@@ -103,6 +103,15 @@ class EventRepositoryTest {
     }
 
     @Test
+    fun newer_team_version_with_changed_keys_is_refused() {
+        val r = repo()
+        r.applyScanned(teamText, true)
+        val impostor = EventKeys.newEvent(info()).let { fairylight.core.event.TeamCode(it.event.copy(version = 2), it.teamKey, it.signingKey, it.wristPrivateKey) }
+        assertEquals(ScanOutcome.Refused(RefusalReason.KEYS_CHANGED), r.applyScanned(CodeFormat.encodeTeam(impostor), true))
+        assertEquals(team, (r.mode.value as EventMode.Team).team)
+    }
+
+    @Test
     fun garbage_is_invalid() {
         assertEquals(ScanOutcome.Refused(RefusalReason.INVALID_CODE), repo().applyScanned("hello", true))
     }

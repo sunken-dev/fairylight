@@ -2,7 +2,7 @@ package fairylight.core.event
 
 import java.security.MessageDigest
 
-enum class TeamCodeDecision { ACCEPT_NEWER, SAME, REJECT_OLDER, CONFLICT_KEEP_CURRENT, CONFLICT_TAKE_SCANNED, OTHER_EVENT }
+enum class TeamCodeDecision { ACCEPT_NEWER, SAME, REJECT_OLDER, CONFLICT_KEEP_CURRENT, CONFLICT_TAKE_SCANNED, OTHER_EVENT, KEYS_CHANGED }
 
 /** Time and version rules from the plan's "Event setup and security" section. */
 object EventRules {
@@ -28,6 +28,9 @@ object EventRules {
     fun compareTeamCodes(current: TeamCode, scanned: TeamCode): TeamCodeDecision = when {
         current.event.eventId != scanned.event.eventId -> TeamCodeDecision.OTHER_EVENT
         scanned.event.version < current.event.version -> TeamCodeDecision.REJECT_OLDER
+        // Guests cannot rescan, so the signing and wrist keys never change within an event.
+        !scanned.signingKey.contentEquals(current.signingKey) ||
+            !scanned.wristPrivateKey.contentEquals(current.wristPrivateKey) -> TeamCodeDecision.KEYS_CHANGED
         scanned.event.version > current.event.version -> TeamCodeDecision.ACCEPT_NEWER
         scanned == current -> TeamCodeDecision.SAME
         compareUnsigned(digest(scanned), digest(current)) > 0 -> TeamCodeDecision.CONFLICT_TAKE_SCANNED

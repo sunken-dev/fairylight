@@ -50,7 +50,7 @@ class EventRulesTest {
     @Test
     fun conflict_with_equal_team_keys_still_has_one_winner() {
         val a = TeamCode(info.copy(version = 2), teamKey = byteArrayOf(1), signingKey = byteArrayOf(1), wristPrivateKey = byteArrayOf(8))
-        val b = TeamCode(info.copy(version = 2), teamKey = byteArrayOf(1), signingKey = byteArrayOf(2), wristPrivateKey = byteArrayOf(8))
+        val b = TeamCode(info.copy(version = 2, zones = listOf("Bar", "Garden")), teamKey = byteArrayOf(1), signingKey = byteArrayOf(1), wristPrivateKey = byteArrayOf(8))
         val ab = EventRules.compareTeamCodes(a, b)
         val ba = EventRules.compareTeamCodes(b, a)
         val winnerAb = if (ab == TeamCodeDecision.CONFLICT_TAKE_SCANNED) b else a
@@ -64,6 +64,8 @@ class EventRulesTest {
         assertEquals(TeamCodeDecision.REJECT_OLDER, EventRules.compareTeamCodes(team(2, 1), team(1, 5)))
         assertEquals(TeamCodeDecision.SAME, EventRules.compareTeamCodes(team(2, 1), team(2, 1)))
         assertEquals(TeamCodeDecision.OTHER_EVENT, EventRules.compareTeamCodes(team(2, 1), team(3, 1, event = 2)))
+        val changedSigning = TeamCode(info.copy(version = 3), teamKey = byteArrayOf(5), signingKey = byteArrayOf(1), wristPrivateKey = byteArrayOf(8))
+        assertEquals(TeamCodeDecision.KEYS_CHANGED, EventRules.compareTeamCodes(team(2, 1), changedSigning))
     }
 
     @Test

@@ -35,7 +35,7 @@ sealed interface ScanOutcome {
     data class Refused(val reason: RefusalReason) : ScanOutcome
 }
 
-enum class RefusalReason { INVALID_CODE, UNSUPPORTED_VERSION, OLDER_TEAM_CODE, OTHER_EVENT_ACTIVE, NO_SCREEN_LOCK, EXPIRED }
+enum class RefusalReason { INVALID_CODE, UNSUPPORTED_VERSION, OLDER_TEAM_CODE, KEYS_CHANGED, OTHER_EVENT_ACTIVE, NO_SCREEN_LOCK, EXPIRED }
 
 /** The phone's role for tonight: no event, guest (entrance code) or team (team code). */
 class EventRepository(private val store: EventStore, private val wallClock: () -> Long) {
@@ -112,6 +112,7 @@ class EventRepository(private val store: EventStore, private val wallClock: () -
                 joined(code.event, conflict = true)
             }
             TeamCodeDecision.OTHER_EVENT -> ScanOutcome.Refused(RefusalReason.OTHER_EVENT_ACTIVE)
+            TeamCodeDecision.KEYS_CHANGED -> ScanOutcome.Refused(RefusalReason.KEYS_CHANGED)
         }
     }
 
