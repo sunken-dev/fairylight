@@ -37,7 +37,7 @@ class MeshStore(
         if (from != null && !admit(from, budgetFor(envelope, from), now)) return false
         remember(envelope.id)
         entries[envelope.id] = Entry(envelope, now)
-        if (entries.size > capacity) evictOldest()
+        if (entries.size > capacity && evictOldest() == envelope.id) return false
         return true
     }
 
@@ -62,11 +62,12 @@ class MeshStore(
         entry.envelope.copy(ageMillis = entry.envelope.ageMillis + (clock.nowMillis() - entry.receivedAt))
 
     /** Entries are kept in arrival order, so the first match is the earliest stored. */
-    private fun evictOldest() {
+    private fun evictOldest(): MessageId {
         val victim = entries.values.firstOrNull { !it.envelope.body.urgent }
             ?: entries.values.firstOrNull { it.envelope.body !is GuestAlert }
             ?: entries.values.first()
         entries.remove(victim.envelope.id)
+        return victim.envelope.id
     }
 
     private fun budgetFor(envelope: Envelope, from: PeerId): Budget = when {
@@ -81,8 +82,11 @@ class MeshStore(
     }
 
     private fun admit(neighbour: PeerId, budget: Budget, now: Long): Boolean {
+        recent.values.removeAll { times ->
+            while (times.isNotEmpty() && times.first() <= now - RATE_WINDOW_MILLIS) times.removeFirst()
+            times.isEmpty()
+        }
         val times = recent.getOrPut(neighbour to budget) { ArrayDeque() }
-        while (times.isNotEmpty() && times.first() <= now - RATE_WINDOW_MILLIS) times.removeFirst()
         if (times.size >= budget.perMinute()) return false
         times.addLast(now)
         return true

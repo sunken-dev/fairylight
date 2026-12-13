@@ -120,9 +120,19 @@ class MeshStoreTest {
     }
 
     @Test
-    fun rate_limit_does_not_apply_to_replies() {
+    fun replies_do_not_use_the_alert_budget() {
         repeat(5) { assertTrue(store.offer(reply(MessageId(1_000L + it), ReplyKind.RECEIVED), from = PeerId(5))) }
         assertTrue(store.offer(alert(origin = PeerId(5)), from = PeerId(5)))
+    }
+
+    @Test
+    fun message_evicted_on_arrival_is_not_accepted() {
+        val small = MeshStore(clock, capacity = 2)
+        small.offer(alert(PeerId(1)))
+        small.offer(alert(PeerId(2)))
+        val wrist = envelope(WristNumber(MessageId(9), byteArrayOf(1)))
+        assertFalse(small.offer(wrist), "it would be dropped at once, so it must not be delivered or relayed")
+        assertFalse(wrist.id in small.ids())
     }
 
     @Test
