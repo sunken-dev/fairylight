@@ -169,4 +169,7 @@
     <string name="debug_device">Gerät</string>
     <string name="debug_export">Technisches Protokoll exportieren</string>
     <string name="debug_opened">Debug-Ansicht geöffnet</string>
+    <string name="event_ended_channel">Veranstaltungsstatus</string>
+    <string name="event_ended_title">Die Veranstaltung ist vorbei</string>
+    <string name="event_ended_text">%1$s ist vorbei. Fairylight hat die Veranstaltung auf diesem Handy verlassen und ihre Daten gelöscht.</string>
 </resources>

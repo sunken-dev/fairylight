@@ -6,9 +6,12 @@ import fairylight.core.event.EventInfo
 object ServiceLifetime {
     private const val WITHOUT_EVENT_MILLIS = 12 * 60 * 60 * 1_000L
 
-    fun shouldRun(nowWall: Long, event: EventInfo?, lastUseWall: Long, switchedOffUntil: Long?): Boolean = when {
+    private const val OPEN_ALERT_GRACE_MILLIS = 60 * 60 * 1_000L
+
+    /** With an open alert the mesh stays on up to an hour past expiry, so "Someone is coming" can still arrive. */
+    fun shouldRun(nowWall: Long, event: EventInfo?, lastUseWall: Long, switchedOffUntil: Long?, alertOpen: Boolean): Boolean = when {
         switchedOffUntil != null && nowWall < switchedOffUntil -> false
-        event != null -> nowWall < event.expiresAtMillis
+        event != null -> nowWall < event.expiresAtMillis || (alertOpen && nowWall - event.expiresAtMillis < OPEN_ALERT_GRACE_MILLIS)
         else -> nowWall - lastUseWall < WITHOUT_EVENT_MILLIS
     }
 

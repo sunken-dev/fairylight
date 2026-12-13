@@ -9,7 +9,7 @@ object EventRules {
     private const val HOUR = 3_600_000L
     private const val EXPIRY_AFTER_END = 4 * HOUR
     private const val CLOCK_TOLERANCE = HOUR
-    private const val MAX_WIPE_DELAY = 24 * HOUR
+    private const val MAX_WIPE_DELAY = HOUR
 
     fun defaultExpiry(endMillis: Long): Long = endMillis + EXPIRY_AFTER_END
 
@@ -17,7 +17,7 @@ object EventRules {
     fun clockLooksWrong(nowWall: Long, event: EventInfo): Boolean =
         event.createdAtMillis - nowWall > CLOCK_TOLERANCE || nowWall > event.expiresAtMillis
 
-    /** An open alert or missing person delays the wipe, by a day at most. */
+    /** An open alert or missing person delays the wipe, by an hour at most (user decision). */
     fun shouldWipe(nowWall: Long, event: EventInfo, somethingOpen: Boolean): Boolean = when {
         nowWall < event.expiresAtMillis -> false
         nowWall - event.expiresAtMillis >= MAX_WIPE_DELAY -> true

@@ -26,6 +26,6 @@ open class FairylightApp : Application() {
     protected open fun storageAead(): Aead? = keystoreAead(this)
 
     private companion object {
-        const val WIPE_CHECK_MILLIS = 60 * 60 * 1_000L
+        const val WIPE_CHECK_MILLIS = 5 * 60 * 1_000L
     }
 }

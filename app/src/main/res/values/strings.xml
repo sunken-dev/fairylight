@@ -170,4 +170,7 @@
     <string name="debug_device">Device</string>
     <string name="debug_export">Export technical log</string>
     <string name="debug_opened">Debug screen opened</string>
+    <string name="event_ended_channel">Event status</string>
+    <string name="event_ended_title">The event has ended</string>
+    <string name="event_ended_text">%1$s has ended. Fairylight has left the event on this phone and its data is deleted.</string>
 </resources>

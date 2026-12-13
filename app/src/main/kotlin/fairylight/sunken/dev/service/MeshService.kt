@@ -14,6 +14,7 @@ import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
+import fairylight.core.GuestPhase
 import fairylight.sunken.dev.FairylightApp
 import fairylight.sunken.dev.MainActivity
 import fairylight.sunken.dev.R
@@ -73,9 +74,12 @@ class MeshService : Service() {
         var lastBeat = 0L
         while (kotlinx.coroutines.currentCoroutineContext().isActive) {
             val now = System.currentTimeMillis()
+            container.wipeIfExpired()
             val prefs = container.settings.service.first()
             val event = container.events.mode.value.event
-            if (!ServiceLifetime.shouldRun(now, event, prefs.lastUseWall, prefs.switchedOffUntil)) {
+            val phase = container.realTracker.state.value.phase
+            val alertOpen = phase == GuestPhase.SENT || phase == GuestPhase.RECEIVED
+            if (!ServiceLifetime.shouldRun(now, event, prefs.lastUseWall, prefs.switchedOffUntil, alertOpen)) {
                 container.techLog.log("service", "lifetime over")
                 container.settings.heartbeat(now, bootCount(this), expected = false)
                 shutDown()

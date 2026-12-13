@@ -33,10 +33,10 @@ class EventRulesTest {
     }
 
     @Test
-    fun open_item_delays_wipe_by_at_most_a_day() {
+    fun open_item_delays_wipe_by_at_most_an_hour() {
         assertFalse(EventRules.shouldWipe(110 * hour, info, somethingOpen = true))
-        assertFalse(EventRules.shouldWipe(134 * hour - 1, info, somethingOpen = true))
-        assertTrue(EventRules.shouldWipe(134 * hour, info, somethingOpen = true))
+        assertFalse(EventRules.shouldWipe(111 * hour - 1, info, somethingOpen = true))
+        assertTrue(EventRules.shouldWipe(111 * hour, info, somethingOpen = true))
     }
 
     @Test

@@ -25,6 +25,7 @@ import fairylight.sunken.dev.event.EventMode
 import fairylight.sunken.dev.event.EventRepository
 import fairylight.sunken.dev.event.EventStore
 import fairylight.sunken.dev.event.event
+import fairylight.sunken.dev.event.EventEndedNotifier
 import fairylight.sunken.dev.guest.OpenAlertStore
 import fairylight.sunken.dev.guest.ReplyFeedback
 import fairylight.sunken.dev.guest.ReplyNotifier
@@ -52,7 +53,8 @@ import java.security.SecureRandom
 private val Context.settingsDataStore by preferencesDataStore(name = "settings")
 
 /** Process-wide objects, created once in [FairylightApp]. */
-class AppContainer(context: Context, storageAead: Aead?) {
+class AppContainer(context: Context, storageAead: Aead?, onEventEnded: ((String) -> Unit)? = null) {
+    private val announceEventEnded: (String) -> Unit = onEventEnded ?: EventEndedNotifier(context.applicationContext)::show
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val clock = MonotonicClock { SystemClock.elapsedRealtime() }
     val random = SecureRandom()
@@ -131,10 +133,18 @@ class AppContainer(context: Context, storageAead: Aead?) {
         ReplyFeedback(realTracker, VibratorReplyHaptics(context.applicationContext), notifier::show).start(appScope)
     }
 
-    /** Wipes tonight's data once the event has expired; an open alert delays it by at most a day. */
+    /**
+     * Leaves tonight's event once it has expired (an open alert delays this by at most an hour),
+     * tells the user, and switches the background mesh off until the app is opened again.
+     */
     fun wipeIfExpired(): Boolean {
         val phase = realTracker.state.value.phase
-        return events.wipeIfExpired(somethingOpen = phase == GuestPhase.SENT || phase == GuestPhase.RECEIVED)
+        val name = events.mode.value.event?.name ?: return false
+        if (!events.wipeIfExpired(somethingOpen = phase == GuestPhase.SENT || phase == GuestPhase.RECEIVED)) return false
+        techLog.log("event", "ended and left automatically")
+        announceEventEnded(name)
+        appScope.launch { settings.switchOffUntil(System.currentTimeMillis() + EVENT_ENDED_QUIET_MILLIS) }
+        return true
     }
 
     private val recent = ArrayDeque<Pair<Long, fairylight.core.Envelope>>()
@@ -163,6 +173,7 @@ class AppContainer(context: Context, storageAead: Aead?) {
 }
 
 private const val LOG_TAG = "Fairylight"
+private const val EVENT_ENDED_QUIET_MILLIS = 12 * 60 * 60 * 1_000L
 
 private fun verifierFor(mode: EventMode): ReplyVerifier? = when (mode) {
     EventMode.None -> null

@@ -51,7 +51,7 @@ class AppContainerTest {
             com.google.crypto.tink.aead.PredefinedAeadParameters.AES256_GCM, EventKeys.config,
         ).getPrimitive(EventKeys.config, com.google.crypto.tink.Aead::class.java)
         val now = System.currentTimeMillis()
-        val expired = EventKeys.newEvent(EventInfo(EventId(9), "Party", now - 10 * 3_600_000L, now - 3_600_000L, 1, listOf("Bar")))
+        val expired = EventKeys.newEvent(EventInfo(EventId(9), "Party", now - 10 * 3_600_000L, now - 10 * 60_000L, 1, listOf("Bar")))
         fairylight.sunken.dev.event.EventStore(java.io.File(context.filesDir, "event.bin"), aead)
             .write(CodeFormat.encodeEntrance(EventKeys.entranceFor(expired)))
         fairylight.sunken.dev.guest.OpenAlertStore(java.io.File(context.filesDir, "open-alert"))
@@ -64,6 +64,25 @@ class AppContainerTest {
         assertEquals(false, fresh.wipeIfExpired())
         runBlocking { withTimeout(5_000) { while (fresh.realNode.storedCount == 0) kotlinx.coroutines.delay(10) } }
         assertEquals("the restored alert is offered to the mesh again", 1, fresh.realNode.storedCount)
+    }
+
+    @Test
+    fun ended_event_is_left_automatically_and_announced() {
+        val context = ApplicationProvider.getApplicationContext<FairylightApp>()
+        val aead = com.google.crypto.tink.KeysetHandle.generateNew(
+            com.google.crypto.tink.aead.PredefinedAeadParameters.AES256_GCM, EventKeys.config,
+        ).getPrimitive(EventKeys.config, com.google.crypto.tink.Aead::class.java)
+        val now = System.currentTimeMillis()
+        val ended = EventKeys.newEvent(EventInfo(EventId(11), "Party", now - 10 * 3_600_000L, now - 1_000L, 1, listOf("Bar")))
+        fairylight.sunken.dev.event.EventStore(java.io.File(context.filesDir, "event.bin"), aead)
+            .write(CodeFormat.encodeEntrance(EventKeys.entranceFor(ended)))
+        val announced = mutableListOf<String>()
+        val fresh = AppContainer(context, aead, onEventEnded = { announced += it })
+
+        assertEquals(true, fresh.wipeIfExpired())
+
+        assertEquals(fairylight.sunken.dev.event.EventMode.None, fresh.events.mode.value)
+        assertEquals(listOf("Party"), announced)
     }
 
     @Test
