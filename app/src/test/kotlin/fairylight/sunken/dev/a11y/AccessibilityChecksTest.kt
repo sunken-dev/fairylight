@@ -124,4 +124,7 @@ class AccessibilityChecksTest {
 
     @Test
     fun team_home() = check { fairylight.sunken.dev.ui.team.TeamHomeScreen(team, deviceSecure = false, onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {}) }
+
+    @Test
+    fun meter_card() = check { fairylight.sunken.dev.ui.debug.MeterCard(trend = fairylight.core.ble.Trend.WARMER, rssi = -60) }
 }
