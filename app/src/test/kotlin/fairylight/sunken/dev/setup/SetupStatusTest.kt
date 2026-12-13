@@ -1,0 +1,71 @@
+package fairylight.sunken.dev.setup
+
+import android.Manifest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class SetupStatusTest {
+    private val ok = SetupStatus(
+        missingPermissions = emptyList(),
+        bluetoothOn = true,
+        locationOn = true,
+        batteryUnrestricted = true,
+        vendorStepNeeded = false,
+    )
+
+    @Test
+    fun permissions_by_sdk() {
+        assertEquals(listOf(Manifest.permission.ACCESS_FINE_LOCATION), requiredPermissions(26))
+        assertEquals(listOf(Manifest.permission.ACCESS_FINE_LOCATION), requiredPermissions(30))
+        val bt = listOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_ADVERTISE, Manifest.permission.BLUETOOTH_CONNECT)
+        assertEquals(bt, requiredPermissions(31))
+        assertEquals(bt + Manifest.permission.POST_NOTIFICATIONS, requiredPermissions(33))
+        assertEquals(bt + Manifest.permission.POST_NOTIFICATIONS, requiredPermissions(37))
+    }
+
+    @Test
+    fun next_step_order() {
+        val all = ok.copy(
+            missingPermissions = listOf("x"),
+            bluetoothOn = false,
+            locationOn = false,
+            batteryUnrestricted = false,
+            vendorStepNeeded = true,
+        )
+        assertEquals(SetupStep.PERMISSIONS, nextStep(all, 30))
+        assertEquals(SetupStep.LOCATION, nextStep(all.copy(missingPermissions = emptyList()), 30))
+        assertEquals(SetupStep.BLUETOOTH, nextStep(all.copy(missingPermissions = emptyList(), locationOn = true), 30))
+        assertEquals(SetupStep.BATTERY, nextStep(ok.copy(batteryUnrestricted = false, vendorStepNeeded = true), 30))
+        assertEquals(SetupStep.VENDOR, nextStep(ok.copy(vendorStepNeeded = true), 30))
+    }
+
+    @Test
+    fun location_step_only_up_to_api_30() {
+        assertEquals(SetupStep.LOCATION, nextStep(ok.copy(locationOn = false), 30))
+        assertEquals(SetupStep.READY, nextStep(ok.copy(locationOn = false), 31))
+    }
+
+    @Test
+    fun ready_when_everything_ok() {
+        assertEquals(SetupStep.READY, nextStep(ok, 37))
+    }
+
+    @Test
+    fun vendor_list_case_insensitive() {
+        assertTrue(vendorNeedsExtraStep("samsung"))
+        assertTrue(vendorNeedsExtraStep("Xiaomi"))
+        assertTrue(vendorNeedsExtraStep("OnePlus"))
+        assertTrue(vendorNeedsExtraStep("HUAWEI"))
+        assertFalse(vendorNeedsExtraStep("Google"))
+        assertFalse(vendorNeedsExtraStep(""))
+    }
+
+    @Test
+    fun vendor_family_groups_brands() {
+        assertEquals(VendorFamily.XIAOMI, vendorFamily("POCO"))
+        assertEquals(VendorFamily.OPPO, vendorFamily("realme"))
+        assertEquals(VendorFamily.OTHER, vendorFamily("Fairphone"))
+    }
+}

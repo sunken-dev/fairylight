@@ -12,6 +12,7 @@ import fairylight.core.PeerId
 import fairylight.core.followNode
 import fairylight.core.practice.PracticeSession
 import fairylight.sunken.dev.settings.SettingsRepository
+import fairylight.sunken.dev.setup.SetupChecker
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -26,6 +27,7 @@ class AppContainer(context: Context) {
     val random = SecureRandom()
 
     val settings = SettingsRepository(context.applicationContext.settingsDataStore)
+    val setupChecker = SetupChecker(context.applicationContext)
 
     private val selfId = PeerId(random.nextInt())
 

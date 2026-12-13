@@ -11,7 +11,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
@@ -20,7 +19,6 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import fairylight.sunken.dev.AppContainer
-import fairylight.sunken.dev.R
 import fairylight.sunken.dev.haptics.VibratorReplyHaptics
 import fairylight.sunken.dev.ui.guest.GuestHomeScreen
 import fairylight.sunken.dev.ui.guest.GuestHomeViewModel
@@ -29,7 +27,11 @@ import fairylight.sunken.dev.ui.practice.PracticeScreen
 import fairylight.sunken.dev.ui.practice.TutorialStep
 import fairylight.sunken.dev.ui.practice.nextTutorialStep
 import kotlinx.coroutines.launch
-import fairylight.sunken.dev.ui.common.PlaceholderScreen
+import fairylight.sunken.dev.ui.setup.SetupBanner
+import fairylight.sunken.dev.ui.setup.SetupRoute
+import fairylight.sunken.dev.ui.setup.rememberSetupStatus
+import fairylight.sunken.dev.ui.welcome.WelcomeScreen
+import kotlinx.coroutines.flow.first
 import fairylight.sunken.dev.ui.settings.SettingsScreen
 
 @Composable
@@ -45,13 +47,20 @@ fun FairylightNavHost(start: Route, container: AppContainer) {
         ),
         entryProvider = entryProvider {
             entry<Route.Welcome> {
-                PlaceholderScreen(stringResource(R.string.app_name), stringResource(R.string.action_next), showLogo = true) {
-                    backStack.replaceAll(Route.GuestHome)
-                }
+                WelcomeScreen(onStart = { backStack.add(Route.Setup) })
             }
             entry<Route.Setup> {
-                PlaceholderScreen(stringResource(R.string.settings_setup), stringResource(R.string.navigate_back)) {
-                    backStack.removeLastOrNull()
+                val scope = rememberCoroutineScope()
+                SetupRoute(container.setupChecker, container.settings) {
+                    scope.launch {
+                        container.settings.setSetupDone(true)
+                        if (backStack.firstOrNull() == Route.Welcome) {
+                            val tutorialDone = container.settings.tutorialDone.first()
+                            backStack.replaceAll(if (tutorialDone) Route.GuestHome else Route.Practice)
+                        } else {
+                            backStack.removeLastOrNull()
+                        }
+                    }
                 }
             }
             entry<Route.Practice> {
@@ -100,12 +109,14 @@ fun FairylightNavHost(start: Route, container: AppContainer) {
                     )
                 }
                 val ui by vm.ui.collectAsStateWithLifecycle()
+                val setup = rememberSetupStatus(container.setupChecker, container.settings)
                 GuestHomeScreen(
                     ui = ui,
                     practiceBanner = false,
                     onBulbTriggered = vm::onBulbTriggered,
                     onWristNumberSubmitted = vm::onWristNumberSubmitted,
                     onOpenSettings = { backStack.add(Route.Settings) },
+                    banner = { SetupBanner(setup.step, onFix = { backStack.add(Route.Setup) }) },
                 )
             }
             entry<Route.Settings> {

@@ -1,0 +1,132 @@
+package fairylight.sunken.dev.ui.setup
+
+import android.annotation.SuppressLint
+import android.bluetooth.BluetoothAdapter
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import androidx.activity.compose.LocalActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.core.app.ActivityCompat
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import fairylight.sunken.dev.settings.SettingsRepository
+import fairylight.sunken.dev.setup.DONT_KILL_MY_APP_URL
+import fairylight.sunken.dev.setup.SetupChecker
+import fairylight.sunken.dev.setup.SetupStatus
+import fairylight.sunken.dev.setup.SetupStep
+import fairylight.sunken.dev.setup.nextStep
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+/** Current setup status, re-checked on every resume and every minute while shown. */
+class SetupStatusHolder(private val checker: SetupChecker) {
+    var status by mutableStateOf<SetupStatus?>(null)
+        private set
+    private var vendorConfirmed = false
+
+    fun refresh(vendorStepConfirmed: Boolean = vendorConfirmed) {
+        vendorConfirmed = vendorStepConfirmed
+        status = checker.status(vendorStepConfirmed)
+    }
+
+    val step: SetupStep get() = status?.let { nextStep(it, Build.VERSION.SDK_INT) } ?: SetupStep.READY
+}
+
+@Composable
+fun rememberSetupStatus(checker: SetupChecker, settings: SettingsRepository): SetupStatusHolder {
+    val holder = remember(checker) { SetupStatusHolder(checker) }
+    val vendorConfirmed by settings.vendorStepConfirmed.collectAsStateWithLifecycle(initialValue = false)
+    LifecycleResumeEffect(holder, vendorConfirmed) {
+        holder.refresh(vendorConfirmed)
+        onPauseOrDispose { }
+    }
+    LaunchedEffect(holder, vendorConfirmed) {
+        while (true) {
+            delay(RECHECK_MILLIS)
+            holder.refresh(vendorConfirmed)
+        }
+    }
+    return holder
+}
+
+@Composable
+fun SetupRoute(checker: SetupChecker, settings: SettingsRepository, onDone: () -> Unit) {
+    val context = LocalContext.current
+    val activity = LocalActivity.current
+    val uriHandler = LocalUriHandler.current
+    val scope = rememberCoroutineScope()
+    val holder = rememberSetupStatus(checker, settings)
+    val status = holder.status ?: return
+    val step = holder.step
+    var askedForPermissions by rememberSaveable { mutableStateOf(false) }
+
+    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        askedForPermissions = true
+        holder.refresh()
+    }
+    val settingsLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        holder.refresh()
+    }
+    val permanentlyDenied = askedForPermissions && status.missingPermissions.isNotEmpty() && activity != null &&
+        status.missingPermissions.none { ActivityCompat.shouldShowRequestPermissionRationale(activity, it) }
+
+    fun launch(intent: Intent) {
+        try {
+            settingsLauncher.launch(intent)
+        } catch (_: ActivityNotFoundException) {
+            settingsLauncher.launch(appDetails(context))
+        } catch (_: SecurityException) {
+            settingsLauncher.launch(appDetails(context))
+        }
+    }
+
+    SetupStepContent(
+        step = step,
+        permissionsPermanentlyDenied = permanentlyDenied,
+        vendor = checker.vendor,
+        onPrimary = {
+            when (step) {
+                SetupStep.PERMISSIONS -> permissionLauncher.launch(status.missingPermissions.toTypedArray())
+                SetupStep.LOCATION -> launch(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+                SetupStep.BLUETOOTH -> launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE))
+                SetupStep.BATTERY -> launch(batteryExemption(context))
+                SetupStep.VENDOR -> scope.launch { settings.setVendorStepConfirmed(true) }
+                SetupStep.READY -> onDone()
+            }
+        },
+        onOpenAppSettings = { launch(appDetails(context)) },
+        onOpenHelp = { uriHandler.openUri(DONT_KILL_MY_APP_URL) },
+        modifier = Modifier.safeDrawingPadding(),
+    )
+}
+
+/**
+ * The direct exemption dialog the plan asks for. Google Play only allows it for some app
+ * categories (spec: to be checked before release); [SetupRoute] falls back to app details.
+ */
+@SuppressLint("BatteryLife")
+private fun batteryExemption(context: Context) =
+    Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.fromParts("package", context.packageName, null))
+
+private fun appDetails(context: Context) =
+    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+
+private const val RECHECK_MILLIS = 60_000L
+
