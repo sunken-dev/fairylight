@@ -17,7 +17,7 @@ fun replySigningBytes(eventId: EventId, alertId: MessageId, kind: ReplyKind): By
         .put(SIGNING_PREFIX)
         .putInt(eventId.value)
         .putLong(alertId.value)
-        .put(kind.ordinal.toByte())
+        .put(kind.wire)
         .array()
 
 private val SIGNING_PREFIX = "FLR1".encodeToByteArray()

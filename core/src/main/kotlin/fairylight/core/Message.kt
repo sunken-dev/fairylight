@@ -22,7 +22,8 @@ data class GuestAlert(val zone: ZoneId?) : Body {
     override val urgent: Boolean get() = true
 }
 
-enum class ReplyKind { RECEIVED, COMING }
+/** [wire] is part of signed bytes and must never change for an existing kind. */
+enum class ReplyKind(val wire: Byte) { RECEIVED(1), COMING(2) }
 
 /** A team reply to a guest alert, signed with the event's signing key. */
 class AlertReply(val alertId: MessageId, val kind: ReplyKind, val signature: ByteArray) : Body {
