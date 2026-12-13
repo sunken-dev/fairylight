@@ -1,0 +1,46 @@
+package fairylight.core.event
+
+import java.security.MessageDigest
+
+enum class TeamCodeDecision { ACCEPT_NEWER, SAME, REJECT_OLDER, CONFLICT_KEEP_CURRENT, CONFLICT_TAKE_SCANNED, OTHER_EVENT }
+
+/** Time and version rules from the plan's "Event setup and security" section. */
+object EventRules {
+    private const val HOUR = 3_600_000L
+    private const val EXPIRY_AFTER_END = 4 * HOUR
+    private const val CLOCK_TOLERANCE = HOUR
+    private const val MAX_WIPE_DELAY = 24 * HOUR
+
+    fun defaultExpiry(endMillis: Long): Long = endMillis + EXPIRY_AFTER_END
+
+    /** Offline nothing corrects the clock, so warn when it disagrees with the code. */
+    fun clockLooksWrong(nowWall: Long, event: EventInfo): Boolean =
+        nowWall < event.createdAtMillis - CLOCK_TOLERANCE || nowWall > event.expiresAtMillis
+
+    /** An open alert or missing person delays the wipe, by a day at most. */
+    fun shouldWipe(nowWall: Long, event: EventInfo, somethingOpen: Boolean): Boolean = when {
+        nowWall >= event.expiresAtMillis + MAX_WIPE_DELAY -> true
+        nowWall >= event.expiresAtMillis -> !somethingOpen
+        else -> false
+    }
+
+    /** Keys only change by scanning; a newer version wins, and equal versions with different keys resolve the same way on every phone. */
+    fun compareTeamCodes(current: TeamCode, scanned: TeamCode): TeamCodeDecision = when {
+        current.event.eventId != scanned.event.eventId -> TeamCodeDecision.OTHER_EVENT
+        scanned.event.version < current.event.version -> TeamCodeDecision.REJECT_OLDER
+        scanned.event.version > current.event.version -> TeamCodeDecision.ACCEPT_NEWER
+        scanned == current -> TeamCodeDecision.SAME
+        compareUnsigned(digest(scanned.teamKey), digest(current.teamKey)) > 0 -> TeamCodeDecision.CONFLICT_TAKE_SCANNED
+        else -> TeamCodeDecision.CONFLICT_KEEP_CURRENT
+    }
+
+    private fun digest(bytes: ByteArray): ByteArray = MessageDigest.getInstance("SHA-256").digest(bytes)
+
+    private fun compareUnsigned(a: ByteArray, b: ByteArray): Int {
+        for (i in 0 until minOf(a.size, b.size)) {
+            val c = (a[i].toInt() and 0xFF) - (b[i].toInt() and 0xFF)
+            if (c != 0) return c
+        }
+        return a.size - b.size
+    }
+}

@@ -1,0 +1,100 @@
+package fairylight.core.event
+
+import fairylight.core.EventId
+import java.util.Base64
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertTrue
+
+class CodeFormatTest {
+    private val info = EventInfo(
+        eventId = EventId(123456),
+        name = "Kellerparty ✨ Ünïcode",
+        createdAtMillis = 1_765_000_000_000,
+        expiresAtMillis = 1_765_050_000_000,
+        version = 3,
+        zones = (1..32).map { "Zone $it" },
+    )
+    private val entrance = EntranceCode(info, verifyKey = ByteArray(40) { it.toByte() }, wristKey = ByteArray(50) { (it * 3).toByte() })
+    private val team = TeamCode(info, teamKey = ByteArray(60) { 1 }, signingKey = ByteArray(70) { 2 }, wristPrivateKey = ByteArray(80) { 3 })
+
+    @Test
+    fun entrance_round_trip() {
+        val text = CodeFormat.encodeEntrance(entrance)
+        assertTrue(text.startsWith("https://${CodeFormat.ENTRANCE_HOST}/e#"))
+        assertEquals(DecodedCode.Entrance(entrance), CodeFormat.decode(text))
+    }
+
+    @Test
+    fun team_round_trip() {
+        val text = CodeFormat.encodeTeam(team)
+        assertTrue(text.startsWith("FLT1:"))
+        assertEquals(DecodedCode.Team(team), CodeFormat.decode(text))
+    }
+
+    @Test
+    fun foreign_text_is_not_fairylight() {
+        assertEquals(DecodedCode.Invalid(InvalidReason.NOT_FAIRYLIGHT), CodeFormat.decode("https://example.com/hello"))
+        assertEquals(DecodedCode.Invalid(InvalidReason.NOT_FAIRYLIGHT), CodeFormat.decode(""))
+    }
+
+    @Test
+    fun unknown_format_version_is_unsupported() {
+        val bytes = payload(CodeFormat.encodeTeam(team)).also { it[0] = 9 }
+        assertEquals(DecodedCode.Invalid(InvalidReason.UNSUPPORTED_VERSION), CodeFormat.decode("FLT1:" + b64(bytes)))
+    }
+
+    @Test
+    fun every_truncation_is_malformed() {
+        val bytes = payload(CodeFormat.encodeTeam(team))
+        for (len in 1 until bytes.size) {
+            val decoded = CodeFormat.decode("FLT1:" + b64(bytes.copyOf(len)))
+            assertEquals(DecodedCode.Invalid(InvalidReason.MALFORMED), decoded, "length $len")
+        }
+    }
+
+    @Test
+    fun trailing_bytes_are_malformed() {
+        val bytes = payload(CodeFormat.encodeEntrance(entrance)) + byteArrayOf(0)
+        assertEquals(DecodedCode.Invalid(InvalidReason.MALFORMED), CodeFormat.decode(entranceText(bytes)))
+    }
+
+    @Test
+    fun oversized_length_field_is_malformed() {
+        val bytes = payload(CodeFormat.encodeEntrance(entrance))
+        bytes[bytes.size - 52] = 0x7F
+        assertIs<DecodedCode.Invalid>(CodeFormat.decode(entranceText(bytes)))
+    }
+
+    @Test
+    fun invalid_base64_is_malformed() {
+        assertEquals(DecodedCode.Invalid(InvalidReason.MALFORMED), CodeFormat.decode("FLT1:***"))
+    }
+
+    @Test
+    fun team_payload_behind_entrance_prefix_is_malformed() {
+        val bytes = payload(CodeFormat.encodeTeam(team))
+        assertEquals(DecodedCode.Invalid(InvalidReason.MALFORMED), CodeFormat.decode(entranceText(bytes)))
+    }
+
+    @Test
+    fun too_many_zones_cannot_be_encoded_or_decoded() {
+        val tooMany = info.copy(zones = (1..33).map { "Z$it" })
+        kotlin.test.assertFailsWith<IllegalArgumentException> { CodeFormat.encodeTeam(TeamCode(tooMany, byteArrayOf(1), byteArrayOf(1), byteArrayOf(1))) }
+    }
+
+    @Test
+    fun expiry_before_creation_is_malformed() {
+        val bad = payload(CodeFormat.encodeTeam(team))
+        // createdAt sits after: version(1) kind(1) eventId(4) nameLen(2) name
+        val nameLen = info.name.encodeToByteArray().size
+        val createdAt = 8 + nameLen
+        java.nio.ByteBuffer.wrap(bad, createdAt, 8).putLong(Long.MAX_VALUE)
+        assertEquals(DecodedCode.Invalid(InvalidReason.MALFORMED), CodeFormat.decode("FLT1:" + b64(bad)))
+    }
+
+    private fun payload(text: String): ByteArray = Base64.getUrlDecoder().decode(text.substringAfter('#').substringAfter("FLT1:"))
+    private fun b64(bytes: ByteArray) = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
+    private fun entranceText(bytes: ByteArray) = "https://${CodeFormat.ENTRANCE_HOST}/e#" + b64(bytes)
+}
