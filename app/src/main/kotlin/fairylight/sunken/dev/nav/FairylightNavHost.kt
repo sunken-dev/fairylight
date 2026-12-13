@@ -23,13 +23,13 @@ import fairylight.sunken.dev.ui.guest.Utf8Sealer
 import fairylight.sunken.dev.ui.practice.PracticeScreen
 import fairylight.sunken.dev.ui.practice.TutorialStep
 import fairylight.sunken.dev.ui.practice.TutorialViewModel
-import kotlinx.coroutines.launch
+import fairylight.sunken.dev.ui.settings.SettingsScreen
 import fairylight.sunken.dev.ui.setup.SetupBanner
 import fairylight.sunken.dev.ui.setup.SetupRoute
 import fairylight.sunken.dev.ui.setup.rememberSetupStatus
 import fairylight.sunken.dev.ui.welcome.WelcomeScreen
 import kotlinx.coroutines.flow.first
-import fairylight.sunken.dev.ui.settings.SettingsScreen
+import kotlinx.coroutines.launch
 
 @Composable
 fun FairylightNavHost(start: Route, container: AppContainer) {

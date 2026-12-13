@@ -46,24 +46,24 @@ fun GuestHomeScreen(
     Scaffold(
         topBar = {
             Column {
-            TopAppBar(
-                title = { Text(stringResource(if (practiceBanner) R.string.settings_practice else R.string.app_name)) },
-                navigationIcon = {
-                    if (onClose != null) {
-                        IconButton(onClick = onClose) {
-                            Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.practice_close))
+                TopAppBar(
+                    title = { Text(stringResource(if (practiceBanner) R.string.settings_practice else R.string.app_name)) },
+                    navigationIcon = {
+                        if (onClose != null) {
+                            IconButton(onClick = onClose) {
+                                Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.practice_close))
+                            }
                         }
-                    }
-                },
-                actions = {
-                    if (onOpenSettings != null) {
-                        IconButton(onClick = onOpenSettings) {
-                            Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.settings_title))
+                    },
+                    actions = {
+                        if (onOpenSettings != null) {
+                            IconButton(onClick = onOpenSettings) {
+                                Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.settings_title))
+                            }
                         }
-                    }
-                },
-            )
-            if (practiceBanner) PracticeBanner()
+                    },
+                )
+                if (practiceBanner) PracticeBanner()
             }
         },
     ) { padding ->
