@@ -37,6 +37,21 @@ Record device model, Android version and app version for every run.
 - [ ] Several calls in a row are all answered.
 - [ ] Closing practice returns to where you came from; nothing practised appears on another phone.
 
+## Event codes
+
+- [ ] Organizer: Settings › Organize an event › name, end time, zones › Create. A phone without screen lock is refused with a way to set one.
+- [ ] Codes screen keeps the screen on and at full brightness; it returns to normal brightness when leaving it.
+- [ ] Entrance code: Share as image works; a printed poster is read by the phone camera (opens the download link) and by the app scanner, also in a dark room.
+- [ ] Team code: shown on screen only; another phone reads it off the screen; team mode needs a screen lock.
+- [ ] A guest who scans the entrance code then sees replies advance (once Bluetooth arrives) and can add a wrist number; without the code the wrist field is replaced by a hint.
+- [ ] New team code version: other team phones accept it; scanning the old version afterwards is refused as older.
+- [ ] A second entrance or team code for the same event with different keys is refused ("does not match tonight's event").
+- [ ] Wrong phone clock (set it a day early) shows the clock warning after scanning.
+- [ ] After the expiry time the event is gone (Settings shows no "Leave event"); with an alert open it stays at most a day longer.
+- [ ] Leave event asks for confirmation and removes the codes; the app restarts without the event.
+- [ ] Scanner: first time asks for camera permission; after "Don't allow" it explains and offers app settings; TalkBack reads the result after scanning.
+- [ ] Phone without camera (or emulator without one): the scanner explains instead of showing a black screen.
+
 ## Accessibility
 
 - [ ] TalkBack: walk welcome → setup → practice → guest home. Every control is announced with a name; the light is "Call the awareness team, button"; double tap opens the confirmation; status changes are announced, in practice prefixed with "Practice".
