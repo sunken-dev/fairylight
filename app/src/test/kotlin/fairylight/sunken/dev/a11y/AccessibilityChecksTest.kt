@@ -90,4 +90,38 @@ class AccessibilityChecksTest {
     fun settings() = check {
         SettingsScreen(EventSettingsState.TEAM, onBack = {}, onPractice = {}, onSetupGuide = {}, onScan = {}, onOrganize = {}, onShowCodes = {}, onLeaveEvent = {})
     }
+
+    private val team = fairylight.sunken.dev.crypto.EventKeys.newEvent(
+        fairylight.core.event.EventInfo(fairylight.core.EventId(1), "Kellerparty", 0, 3_600_000, 1, listOf("Bar", "Garden")),
+    )
+
+    @Test
+    fun scan_result_refused() = check {
+        fairylight.sunken.dev.ui.scan.ScanResultContent(
+            fairylight.sunken.dev.event.ScanOutcome.Refused(fairylight.sunken.dev.event.RefusalReason.NO_SCREEN_LOCK), {}, {}, {},
+        )
+    }
+
+    @Test
+    fun scan_result_joined() = check {
+        fairylight.sunken.dev.ui.scan.ScanResultContent(
+            fairylight.sunken.dev.event.ScanOutcome.Joined(fairylight.sunken.dev.event.EventMode.Team(team), clockWarning = true, conflict = true), {}, {}, {},
+        )
+    }
+
+    @Test
+    fun new_event() {
+        val aead = com.google.crypto.tink.KeysetHandle.generateNew(
+            com.google.crypto.tink.aead.PredefinedAeadParameters.AES256_GCM, fairylight.sunken.dev.crypto.EventKeys.config,
+        ).getPrimitive(fairylight.sunken.dev.crypto.EventKeys.config, com.google.crypto.tink.Aead::class.java)
+        val repo = fairylight.sunken.dev.event.EventRepository(fairylight.sunken.dev.event.EventStore(null, aead)) { 0L }
+        val vm = fairylight.sunken.dev.ui.organizer.NewEventViewModel(repo, wallClock = { 0L }, defaultEnd = 3_600_000L)
+        check { fairylight.sunken.dev.ui.organizer.NewEventScreen(vm, deviceSecure = { true }, onCreated = {}, onBack = {}) }
+    }
+
+    @Test
+    fun codes() = check { fairylight.sunken.dev.ui.organizer.CodesContent(team, {}, {}) }
+
+    @Test
+    fun team_home() = check { fairylight.sunken.dev.ui.team.TeamHomeScreen(team, {}, {}) }
 }
