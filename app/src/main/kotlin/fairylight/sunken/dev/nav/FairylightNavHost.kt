@@ -20,6 +20,7 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import fairylight.sunken.dev.AppContainer
+import fairylight.sunken.dev.haptics.NoReplyHaptics
 import fairylight.sunken.dev.haptics.VibratorReplyHaptics
 import fairylight.sunken.dev.ui.guest.GuestHomeScreen
 import fairylight.sunken.dev.ui.guest.GuestHomeViewModel
@@ -120,7 +121,8 @@ fun FairylightNavHost(start: Route, container: AppContainer) {
                         sealer = container.wristSealer,
                         eventId = container.currentEventId,
                         saved = createSavedStateHandle(),
-                        haptics = VibratorReplyHaptics(appContext),
+                        // Real replies are felt through the app-wide ReplyFeedback, also with the screen closed.
+                        haptics = NoReplyHaptics,
                     )
                 }
                 val ui by vm.ui.collectAsStateWithLifecycle()

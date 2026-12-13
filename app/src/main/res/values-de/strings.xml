@@ -152,4 +152,6 @@
     <string name="service_title">Fairylight ist an</string>
     <string name="service_text">Gibt Rufe in der Nähe weiter, auch bei ausgeschaltetem Bildschirm.</string>
     <string name="service_switch_off">Bis zum Ende der Veranstaltung ausschalten</string>
+    <string name="reply_channel">Antworten vom Team</string>
+    <string name="reply_received">Das Team hat deinen Ruf erhalten</string>
 </resources>

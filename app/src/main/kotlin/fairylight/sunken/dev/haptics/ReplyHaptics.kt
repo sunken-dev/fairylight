@@ -12,6 +12,12 @@ interface ReplyHaptics {
     fun coming()
 }
 
+object NoReplyHaptics : ReplyHaptics {
+    override fun received() = Unit
+
+    override fun coming() = Unit
+}
+
 class VibratorReplyHaptics(context: Context) : ReplyHaptics {
     private val vibrator: Vibrator =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {

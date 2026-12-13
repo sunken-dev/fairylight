@@ -24,6 +24,9 @@ import fairylight.sunken.dev.event.EventRepository
 import fairylight.sunken.dev.event.EventStore
 import fairylight.sunken.dev.event.event
 import fairylight.sunken.dev.guest.OpenAlertStore
+import fairylight.sunken.dev.guest.ReplyFeedback
+import fairylight.sunken.dev.guest.ReplyNotifier
+import fairylight.sunken.dev.haptics.VibratorReplyHaptics
 import fairylight.sunken.dev.guest.openAlertOf
 import fairylight.sunken.dev.guest.restoreOpenAlert
 import fairylight.sunken.dev.service.MeshService
@@ -95,6 +98,8 @@ class AppContainer(context: Context, storageAead: Aead?) {
             }
         }
         appScope.launch { events.mode.collect { realTracker.useVerifier(verifierFor(it)) } }
+        val notifier = ReplyNotifier(context.applicationContext)
+        ReplyFeedback(realTracker, VibratorReplyHaptics(context.applicationContext), notifier::show).start(appScope)
     }
 
     /** Wipes tonight's data once the event has expired; an open alert delays it by at most a day. */

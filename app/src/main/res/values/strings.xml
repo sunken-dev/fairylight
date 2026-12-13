@@ -153,4 +153,6 @@
     <string name="service_title">Fairylight is on</string>
     <string name="service_text">Passing on calls nearby, also with the screen off.</string>
     <string name="service_switch_off">Switch off until the event ends</string>
+    <string name="reply_channel">Replies from the team</string>
+    <string name="reply_received">The team received your call</string>
 </resources>
