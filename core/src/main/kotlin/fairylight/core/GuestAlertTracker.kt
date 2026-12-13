@@ -59,6 +59,12 @@ class GuestAlertTracker(
         }
     }
 
+    /** Back to no alert, e.g. when tonight's event is wiped or left. */
+    @Synchronized
+    fun reset() {
+        _state.update { GuestAlertState(noPeersNearby = it.noPeersNearby, hasEventCode = verifier != null) }
+    }
+
     /** Adopts the verifier of a newly scanned code; an open alert stays open and can now advance. */
     @Synchronized
     fun useVerifier(verifier: ReplyVerifier?) {

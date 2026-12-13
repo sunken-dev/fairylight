@@ -180,6 +180,16 @@ class GuestAlertTrackerTest {
     }
 
     @Test
+    fun reset_returns_to_idle_and_ignores_later_replies() {
+        val a = sentAlert()
+        tracker.reset()
+        assertEquals(GuestPhase.IDLE, phase())
+        assertNull(tracker.state.value.alertId)
+        tracker.onReceived(reply(a.id, ReplyKind.COMING, validSignature))
+        assertEquals(GuestPhase.IDLE, phase())
+    }
+
+    @Test
     fun state_exposes_timestamps_for_saving() {
         clock.now = 10
         val a = sentAlert()
