@@ -123,5 +123,5 @@ class AccessibilityChecksTest {
     fun codes() = check { fairylight.sunken.dev.ui.organizer.CodesContent(team, {}, {}) }
 
     @Test
-    fun team_home() = check { fairylight.sunken.dev.ui.team.TeamHomeScreen(team, {}, {}) }
+    fun team_home() = check { fairylight.sunken.dev.ui.team.TeamHomeScreen(team, deviceSecure = false, onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {}) }
 }

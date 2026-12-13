@@ -25,11 +25,24 @@ class TeamHomeScreenTest {
         var codes = 0
         val team = EventKeys.newEvent(EventInfo(EventId(1), "Kellerparty", 0, 3_600_000, 2, listOf("Bar", "Garden")))
         rule.setContent {
-            FairylightTheme { TeamHomeScreen(team = team, onShowCodes = { codes++ }, onOpenSettings = {}) }
+            FairylightTheme { TeamHomeScreen(team = team, deviceSecure = true, onShowCodes = { codes++ }, onOpenSettings = {}, onSetScreenLock = {}) }
         }
         rule.onNodeWithText("Kellerparty", substring = true).assertIsDisplayed()
         rule.onNodeWithText("Garden").performScrollTo().assertIsDisplayed()
         rule.onNodeWithText("Show codes").performScrollTo().performClick()
         assertEquals(1, codes)
+        rule.onNodeWithText("This phone has no screen lock", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun warns_when_screen_lock_was_removed() {
+        var lock = 0
+        val team = EventKeys.newEvent(EventInfo(EventId(1), "Kellerparty", 0, 3_600_000, 2, listOf("Bar")))
+        rule.setContent {
+            FairylightTheme { TeamHomeScreen(team = team, deviceSecure = false, onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = { lock++ }) }
+        }
+        rule.onNodeWithText("This phone has no screen lock", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("Set a screen lock").performScrollTo().performClick()
+        assertEquals(1, lock)
     }
 }

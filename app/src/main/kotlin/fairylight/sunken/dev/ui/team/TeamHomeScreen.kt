@@ -36,7 +36,13 @@ import java.time.format.FormatStyle
 /** Team mode home. Alerts, sightings and the other team features come with the team plan. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TeamHomeScreen(team: TeamCode, onShowCodes: () -> Unit, onOpenSettings: () -> Unit) {
+fun TeamHomeScreen(
+    team: TeamCode,
+    deviceSecure: Boolean,
+    onShowCodes: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onSetScreenLock: () -> Unit,
+) {
     val event = team.event
     val expiry = Instant.ofEpochMilli(event.expiresAtMillis).atZone(ZoneId.systemDefault())
         .format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT))
@@ -56,6 +62,10 @@ fun TeamHomeScreen(team: TeamCode, onShowCodes: () -> Unit, onOpenSettings: () -
             Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            if (!deviceSecure) {
+                GuestStatusCard(stringResource(R.string.team_no_screen_lock), StatusTone.WARNING)
+                Button(onClick = onSetScreenLock, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.scan_set_screen_lock)) }
+            }
             Text(event.name, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
             Text(stringResource(R.string.team_event_info, event.version, expiry), style = MaterialTheme.typography.bodyLarge)
             GuestStatusCard(stringResource(R.string.team_coming_soon), StatusTone.INFO)

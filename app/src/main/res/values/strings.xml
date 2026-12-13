@@ -148,4 +148,5 @@
     <string name="settings_leave_text">Tonight\'s codes are removed from this phone. You can scan them again later.</string>
     <string name="settings_leave_confirm">Leave</string>
     <string name="scan_not_saved">This phone could not save the code. Try again; if it keeps failing, restart the phone.</string>
+    <string name="team_no_screen_lock">This phone has no screen lock any more. Set one, or leave the event: anyone holding the phone could act as the team.</string>
 </resources>

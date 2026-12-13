@@ -2,6 +2,10 @@ package fairylight.sunken.dev.nav
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
@@ -124,10 +128,25 @@ fun FairylightNavHost(start: Route, container: AppContainer) {
                 val mode by container.events.mode.collectAsStateWithLifecycle()
                 val currentMode = mode
                 if (currentMode is EventMode.Team) {
+                    var secure by remember { mutableStateOf(isDeviceSecure(appContext)) }
+                    LifecycleResumeEffect(Unit) {
+                        secure = isDeviceSecure(appContext)
+                        onPauseOrDispose { }
+                    }
                     TeamHomeScreen(
                         team = currentMode.team,
+                        deviceSecure = secure,
                         onShowCodes = { backStack.add(Route.Codes) },
                         onOpenSettings = { backStack.add(Route.Settings) },
+                        onSetScreenLock = {
+                            try {
+                                appContext.startActivity(
+                                    android.content.Intent(android.provider.Settings.ACTION_SECURITY_SETTINGS)
+                                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+                                )
+                            } catch (_: android.content.ActivityNotFoundException) {
+                            }
+                        },
                     )
                 } else {
                     GuestHomeScreen(
