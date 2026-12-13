@@ -52,6 +52,23 @@ Record device model, Android version and app version for every run.
 - [ ] Scanner: first time asks for camera permission; after "Don't allow" it explains and offers app settings; TalkBack reads the result after scanning.
 - [ ] Phone without camera (or emulator without one): the scanner explains instead of showing a black screen.
 
+## Radio (two or more phones)
+
+Use the debug screen (Settings › tap "About" 7 times; team phones or development builds) and export the technical log after each run.
+
+- [ ] Fast path: phone A sends an alert with both screens off; phone B's debug screen lists it within a few seconds. Note the time.
+- [ ] Sync path: phone A holds a message while B is out of range; bring B into range; B receives it through a sync (debug: "sync … s ago"). Note the time.
+- [ ] Three phones in a line (A–B–C, A and C out of range of each other): an alert from A reaches C.
+- [ ] Ten hours in a pocket with the screen off: the service still runs (notification present), heartbeats continue in the log, battery use noted (Settings › Battery).
+- [ ] Discovery: time until another phone appears in "Phones in range" after both apps start.
+- [ ] Meter: follow a peer in the debug screen and walk towards and away from it; "Warmer"/"Colder" match, TalkBack reads the change.
+- [ ] Bluetooth off and on while running: the banner shows; the radio resumes; no crash.
+- [ ] "Switch off until the event ends" in the notification: the radio stops and stays off after toggling Bluetooth; opening the app turns it back on.
+- [ ] Revoke "Nearby devices" while running: no crash; banner shows; setup guide asks again.
+- [ ] Airplane mode with Bluetooth on: still works.
+- [ ] Samsung and Xiaomi: after a night, the log shows no heartbeat gap; if it does, the setup guide shows the maker's battery step again.
+- [ ] Android 8–11 phone: works with location on; refuses to scan with location off.
+
 ## Accessibility
 
 - [ ] TalkBack: walk welcome → setup → practice → guest home. Every control is announced with a name; the light is "Call the awareness team, button"; double tap opens the confirmation; status changes are announced, in practice prefixed with "Practice".
