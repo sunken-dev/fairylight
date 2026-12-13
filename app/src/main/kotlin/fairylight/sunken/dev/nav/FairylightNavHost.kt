@@ -21,6 +21,7 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import fairylight.sunken.dev.AppContainer
 import fairylight.sunken.dev.haptics.NoReplyHaptics
+import fairylight.sunken.dev.service.MeshService
 import fairylight.sunken.dev.haptics.VibratorReplyHaptics
 import fairylight.sunken.dev.ui.guest.GuestHomeScreen
 import fairylight.sunken.dev.ui.guest.GuestHomeViewModel
@@ -63,6 +64,7 @@ fun FairylightNavHost(start: Route, container: AppContainer) {
             entry<Route.Setup> {
                 val scope = rememberCoroutineScope()
                 SetupRoute(container.setupChecker, container.settings) {
+                    MeshService.start(appContext)
                     scope.launch {
                         container.settings.setSetupDone(true)
                         if (backStack.firstOrNull() == Route.Welcome) {

@@ -6,7 +6,7 @@ import android.os.Bundle
 import androidx.core.content.ContextCompat
 import fairylight.sunken.dev.service.HeartbeatGap
 import fairylight.sunken.dev.service.MeshService
-import fairylight.sunken.dev.setup.requiredPermissions
+import fairylight.sunken.dev.setup.meshPermissions
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -27,9 +27,8 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         val container = (application as FairylightApp).container
-        val granted = requiredPermissions(Build.VERSION.SDK_INT).all {
-            ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED
-        }
+        val granted = meshPermissions(Build.VERSION.SDK_INT)
+            .all { ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED }
         lifecycleScope.launch {
             val now = System.currentTimeMillis()
             val prefs = container.settings.service.first()

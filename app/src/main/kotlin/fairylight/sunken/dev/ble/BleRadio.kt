@@ -38,6 +38,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.util.concurrent.ConcurrentHashMap
@@ -111,15 +112,15 @@ class BleRadio(
             _state.update { it.copy(running = false, bluetoothOn = false) }
             return
         }
-        advertiser = BleAdvertiser(bluetooth, log) { _transmitFailures.update { it + 1 } }
+        advertiser = BleAdvertiser(bluetooth, clock::nowMillis, log) { _transmitFailures.update { it + 1 } }
         scanner = BleScanner(bluetooth, ScanThrottle(clock), clock::nowMillis, log, ::onScanResult)
         server = GattSyncServer(context, scope, { node.answerSync(it) }, log).also { it.start() }
         client = GattSyncClient(context, log)
         _state.update { RadioState(running = true, bluetoothOn = true, canAdvertise = advertiser?.canAdvertise == true) }
         loops = scope.launch {
-            launch { advertiseLoop() }
-            launch { scanLoop() }
-            launch { syncLoop() }
+            launch { contained("advertise") { advertiseLoop() } }
+            launch { contained("scan") { scanLoop() } }
+            launch { contained("sync") { syncLoop() } }
         }
         log("radio started")
     }
@@ -138,9 +139,25 @@ class BleRadio(
         log("radio stopped")
     }
 
+    /** Runs a loop forever; an unexpected Bluetooth exception is logged and the loop restarts. */
+    private suspend fun contained(name: String, loop: suspend () -> Unit) {
+        while (currentCoroutineContext().isActive) {
+            try {
+                loop()
+                return
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: RuntimeException) {
+                log("$name loop failed: ${e.javaClass.simpleName}")
+                _transmitFailures.update { it + 1 }
+                delay(LOOP_RESTART_MILLIS)
+            }
+        }
+    }
+
     private suspend fun advertiseLoop() {
         var alternate = false
-        while (scope.isActive) {
+        while (currentCoroutineContext().isActive) {
             val self = node.self
             val open = ownAlertOpen()
             val presence = Adverts.encode(PresenceAdvert(self, eventTag(ownEvent()), node.digest.value, open))
@@ -164,7 +181,7 @@ class BleRadio(
     }
 
     private suspend fun scanLoop() {
-        while (scope.isActive) {
+        while (currentCoroutineContext().isActive) {
             scanner?.ensure(wantLowLatency = ownAlertOpen() || fastPath.current().isNotEmpty())
             val before = peerTable.peers.value
             peerTable.tick()
@@ -177,7 +194,7 @@ class BleRadio(
     }
 
     private suspend fun syncLoop() {
-        while (scope.isActive) {
+        while (currentCoroutineContext().isActive) {
             delay(SYNC_CHECK_MILLIS)
             val ours = node.digest.value
             val peer = peerTable.peers.value.firstOrNull { peer ->
@@ -193,11 +210,8 @@ class BleRadio(
                 if (answer != null) gotNews = node.applySync(answer, peer).worthPullingAgain
                 answer != null
             } catch (e: CancellationException) {
-                if (!scope.isActive) {
-                    scheduler.finished(peer, ok = false, theirDigest = theirDigest)
-                    throw e
-                }
-                false
+                scheduler.finished(peer, ok = false, theirDigest = theirDigest)
+                throw e
             }
             scheduler.finished(peer, ok, theirDigest, gotNews)
             if (ok) _lastSync.update { it + (peer to clock.nowMillis()) } else log("sync with a peer failed")
@@ -246,5 +260,6 @@ class BleRadio(
     private companion object {
         const val SCAN_CHECK_MILLIS = 5_000L
         const val SYNC_CHECK_MILLIS = 2_000L
+        const val LOOP_RESTART_MILLIS = 5_000L
     }
 }

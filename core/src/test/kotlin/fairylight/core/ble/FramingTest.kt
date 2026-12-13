@@ -61,6 +61,15 @@ class FramingTest {
     }
 
     @Test
+    fun frame_size_never_exceeds_the_512_byte_attribute_limit() {
+        kotlin.test.assertEquals(20, Framing.frameSize(23))
+        kotlin.test.assertEquals(244, Framing.frameSize(247))
+        kotlin.test.assertEquals(512, Framing.frameSize(517))
+        kotlin.test.assertEquals(512, Framing.frameSize(9_999))
+        kotlin.test.assertEquals(20, Framing.frameSize(5))
+    }
+
+    @Test
     fun oversize_is_rejected() {
         val r = Framing.Reassembler(maxBytes = 50)
         val frames = Framing.split(ByteArray(100), 20)

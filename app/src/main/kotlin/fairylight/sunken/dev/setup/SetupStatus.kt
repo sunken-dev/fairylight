@@ -20,6 +20,10 @@ fun requiredPermissions(sdkInt: Int): List<String> = buildList {
     if (sdkInt >= Build.VERSION_CODES.TIRAMISU) add(Manifest.permission.POST_NOTIFICATIONS)
 }
 
+/** What the background mesh itself needs; notifications are optional for it. */
+@SuppressLint("InlinedApi")
+fun meshPermissions(sdkInt: Int): List<String> = requiredPermissions(sdkInt) - Manifest.permission.POST_NOTIFICATIONS
+
 data class SetupStatus(
     val missingPermissions: List<String>,
     val bluetoothOn: Boolean,

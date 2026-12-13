@@ -82,8 +82,7 @@ class GattSyncClient(private val context: Context, private val log: (String) -> 
     private suspend fun exchange(gatt: BluetoothGatt, events: Channel<Event>, request: ByteArray, maxAnswerBytes: Int): ByteArray? {
         val connected = withTimeoutOrNull(MeshTiming.GATT_CONNECT_TIMEOUT_MILLIS) { events.next<Event.Connection>() }
         if (connected?.connected != true) return null
-        gatt.requestMtu(MeshTiming.REQUESTED_MTU)
-        val mtu = events.next<Event.Mtu>().mtu
+        val mtu = if (gatt.requestMtu(MeshTiming.REQUESTED_MTU)) events.next<Event.Mtu>().mtu else DEFAULT_MTU
         if (!gatt.discoverServices() || !events.next<Event.Services>().ok) return null
         val service = gatt.getService(BleIds.SERVICE) ?: return null
         val requestCharacteristic = service.getCharacteristic(BleIds.SYNC_REQUEST) ?: return null
@@ -91,7 +90,7 @@ class GattSyncClient(private val context: Context, private val log: (String) -> 
         val config = data.getDescriptor(BleIds.CLIENT_CONFIG) ?: return null
         if (!gatt.setCharacteristicNotification(data, true)) return null
         if (!writeDescriptor(gatt, config) || !events.next<Event.Written>().ok) return null
-        for (frame in Framing.split(request, mtu - 3)) {
+        for (frame in Framing.split(request, Framing.frameSize(mtu))) {
             if (!writeCharacteristic(gatt, requestCharacteristic, frame) || !events.next<Event.Written>().ok) return null
         }
         val reassembler = Framing.Reassembler(maxAnswerBytes)
@@ -126,7 +125,11 @@ class GattSyncClient(private val context: Context, private val log: (String) -> 
     @Suppress("DEPRECATION") // Value-taking overloads exist only from API 33.
     private fun writeCharacteristic(gatt: BluetoothGatt, characteristic: BluetoothGattCharacteristic, value: ByteArray): Boolean =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            gatt.writeCharacteristic(characteristic, value, BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT) == BluetoothStatusCodes.SUCCESS
+            try {
+                gatt.writeCharacteristic(characteristic, value, BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT) == BluetoothStatusCodes.SUCCESS
+            } catch (_: IllegalArgumentException) {
+                false
+            }
         } else {
             characteristic.writeType = BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
             characteristic.value = value

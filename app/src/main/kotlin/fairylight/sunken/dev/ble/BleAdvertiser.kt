@@ -13,33 +13,53 @@ import android.bluetooth.le.AdvertisingSetParameters
  * screen off; the 13-byte payload travels in the scan response.
  */
 @SuppressLint("MissingPermission") // Only started after the setup guide confirmed the permissions.
-class BleAdvertiser(private val adapter: BluetoothAdapter, private val log: (String) -> Unit, private val onFailure: () -> Unit) {
+class BleAdvertiser(
+    private val adapter: BluetoothAdapter,
+    private val now: () -> Long,
+    private val log: (String) -> Unit,
+    private val onFailure: () -> Unit,
+) {
+    private var presenceRetryAt = 0L
     private var presence: AdvertisingSet? = null
     private var presenceCallback: AdvertisingSetCallback? = null
     private var presenceLowLatency = false
     private var alert: AdvertisingSet? = null
     private var alertCallback: AdvertisingSetCallback? = null
 
-    /** False once the controller refused a second set; alerts then alternate in the presence set. */
-    var secondSetAvailable = true
+    /** False when the controller cannot run a second set; alerts then alternate in the presence set. */
+    @Volatile
+    var secondSetAvailable = adapter.isMultipleAdvertisementSupported
         private set
 
     val canAdvertise: Boolean get() = adapter.bluetoothLeAdvertiser != null
 
     fun secondAdvertisingSetAvailable(): Boolean = secondSetAvailable
 
+    private companion object {
+        const val RETRY_AFTER_FAILURE_MILLIS = 30_000L
+    }
+
+    @Synchronized
     fun showPresence(payload: ByteArray, lowLatency: Boolean) {
         val current = presence
         if (current != null && lowLatency == presenceLowLatency) {
-            current.setScanResponseData(scanResponse(payload))
+            guarded { current.setScanResponseData(scanResponse(payload)) }
             return
         }
+        if (presenceCallback != null && current == null) return // still starting
+        if (now() < presenceRetryAt) return
         stopPresence()
         presenceLowLatency = lowLatency
-        presenceCallback = start(payload, connectable = true, lowLatency = lowLatency) { presence = it }
+        presenceCallback = start(payload, connectable = true, lowLatency = lowLatency, onFailed = {
+            synchronized(this) {
+                presenceCallback = null
+                presenceRetryAt = now() + RETRY_AFTER_FAILURE_MILLIS
+            }
+        }) { synchronized(this) { presence = it } }
     }
 
     /** Shows [payload] in the alert set, or stops it when null. Returns false when no second set exists. */
+    @Synchronized
     fun showAlert(payload: ByteArray?): Boolean {
         if (payload == null) {
             stopAlert()
@@ -48,16 +68,21 @@ class BleAdvertiser(private val adapter: BluetoothAdapter, private val log: (Str
         if (!secondSetAvailable) return false
         val current = alert
         if (current != null) {
-            current.setScanResponseData(scanResponse(payload))
+            guarded { current.setScanResponseData(scanResponse(payload)) }
         } else if (alertCallback == null) {
-            alertCallback = start(payload, connectable = false, lowLatency = true, onTooMany = {
-                secondSetAvailable = false
-                alertCallback = null
-            }) { alert = it }
+            // Any failure of the second set means alerts alternate in the presence set instead.
+            alertCallback = start(payload, connectable = false, lowLatency = true, onFailed = {
+                synchronized(this) {
+                    secondSetAvailable = false
+                    alertCallback = null
+                }
+            }) { synchronized(this) { alert = it } }
+            if (alertCallback == null) secondSetAvailable = false
         }
-        return true
+        return secondSetAvailable
     }
 
+    @Synchronized
     fun stop() {
         stopPresence()
         stopAlert()
@@ -87,7 +112,7 @@ class BleAdvertiser(private val adapter: BluetoothAdapter, private val log: (Str
         payload: ByteArray,
         connectable: Boolean,
         lowLatency: Boolean,
-        onTooMany: () -> Unit = {},
+        onFailed: () -> Unit,
         onStarted: (AdvertisingSet) -> Unit,
     ): AdvertisingSetCallback? {
         val advertiser = adapter.bluetoothLeAdvertiser ?: return null
@@ -110,7 +135,7 @@ class BleAdvertiser(private val adapter: BluetoothAdapter, private val log: (Str
                 } else {
                     log("advertising set failed: status=$status connectable=$connectable")
                     onFailure()
-                    if (status == ADVERTISE_FAILED_TOO_MANY_ADVERTISERS) onTooMany()
+                    onFailed()
                 }
             }
         }
@@ -125,6 +150,18 @@ class BleAdvertiser(private val adapter: BluetoothAdapter, private val log: (Str
             log("advertising rejected: ${e.message}")
             onFailure()
             null
+        } catch (e: IllegalStateException) {
+            log("advertising not possible now: ${e.message}")
+            onFailure()
+            null
+        }
+    }
+
+    private inline fun guarded(block: () -> Unit) {
+        try {
+            block()
+        } catch (_: SecurityException) {
+        } catch (_: IllegalStateException) {
         }
     }
 

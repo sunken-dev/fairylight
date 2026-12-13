@@ -17,7 +17,7 @@ class BleScanner(
     private val log: (String) -> Unit,
     private val onResult: (ScanResult) -> Unit,
 ) {
-    private var running = false
+    @Volatile private var running = false
     private var lowLatency = false
     private var startedAt = 0L
 
@@ -33,6 +33,7 @@ class BleScanner(
     }
 
     /** Starts, switches mode, or restarts a long-running scan; respects Android's start limit. */
+    @Synchronized
     fun ensure(wantLowLatency: Boolean) {
         val due = running && (wantLowLatency != lowLatency || throttle.dueForRestart(startedAt))
         if (running && !due) return
@@ -56,6 +57,7 @@ class BleScanner(
         }
     }
 
+    @Synchronized
     fun stop() {
         if (!running) return
         running = false

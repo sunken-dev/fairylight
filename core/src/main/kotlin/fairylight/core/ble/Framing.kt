@@ -9,6 +9,15 @@ import java.io.ByteArrayOutputStream
  */
 object Framing {
     private const val HEADER = 3
+    private const val ATT_HEADER = 3
+    private const val MAX_ATTRIBUTE = 512
+    private const val MIN_MTU = 23
+
+    /**
+     * Frame size for a negotiated MTU. Android 14+ always negotiates 517, but a single
+     * attribute value may not exceed 512 bytes.
+     */
+    fun frameSize(mtu: Int): Int = (mtu.coerceAtLeast(MIN_MTU) - ATT_HEADER).coerceAtMost(MAX_ATTRIBUTE)
 
     fun split(payload: ByteArray, chunk: Int): List<ByteArray> {
         require(chunk > HEADER) { "Chunk too small" }
