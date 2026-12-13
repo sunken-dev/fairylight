@@ -101,6 +101,7 @@ class MeshNodeTest {
         runCurrent()
 
         assertEquals(2, got.size)
+        assertEquals(2, node.transmitFailures.value)
     }
 
     @Test

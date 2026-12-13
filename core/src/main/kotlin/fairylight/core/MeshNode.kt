@@ -3,9 +3,12 @@ package fairylight.core
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.security.SecureRandom
 
@@ -28,6 +31,11 @@ class MeshNode(
     val delivered: SharedFlow<Envelope> = _delivered.asSharedFlow()
 
     val peers: StateFlow<Set<PeerId>> = radio.peers
+
+    private val _transmitFailures = MutableStateFlow(0)
+
+    /** How often transmitting failed since start; shown on the debug screen. */
+    val transmitFailures: StateFlow<Int> = _transmitFailures.asStateFlow()
 
     init {
         scope.launch { radio.incoming.collect { accept(it.envelope, it.from) } }
@@ -53,6 +61,7 @@ class MeshNode(
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
+            _transmitFailures.update { it + 1 }
         }
     }
 
