@@ -8,7 +8,9 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import org.junit.Assert.assertEquals
 import androidx.compose.ui.unit.Density
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import fairylight.core.GuestAlertState
@@ -24,7 +26,9 @@ class GuestHomeScreenTest {
     @get:Rule
     val rule = createComposeRule()
 
-    private fun show(ui: GuestUi, fontScale: Float = 1f) {
+    private var scanned = 0
+
+    private fun show(ui: GuestUi, fontScale: Float = 1f, onScanCode: (() -> Unit)? = null) {
         rule.setContent {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
@@ -35,6 +39,7 @@ class GuestHomeScreenTest {
                         onBulbTriggered = {},
                         onWristNumberSubmitted = {},
                         onOpenSettings = {},
+                        onScanCode = onScanCode,
                     )
                 }
             }
@@ -106,6 +111,19 @@ class GuestHomeScreenTest {
         show(state(GuestPhase.SENT, canAddWrist = false))
         rule.onNodeWithText("Wrist number (optional)").assertDoesNotExist()
         rule.onNodeWithText("Scan tonight's code at the entrance to add your wrist number.").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun scan_card_shown_without_event() {
+        show(state(GuestPhase.IDLE), onScanCode = { scanned++ })
+        rule.onNodeWithText("Scan code").performScrollTo().performClick()
+        assertEquals(1, scanned)
+    }
+
+    @Test
+    fun no_scan_card_with_event() {
+        show(state(GuestPhase.IDLE), onScanCode = null)
+        rule.onNodeWithText("Scan code").assertDoesNotExist()
     }
 
     @Test

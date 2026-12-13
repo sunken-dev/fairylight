@@ -10,7 +10,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -37,6 +40,7 @@ fun GuestHomeScreen(
     onWristNumberSubmitted: (String) -> Unit,
     onOpenSettings: (() -> Unit)?,
     onClose: (() -> Unit)? = null,
+    onScanCode: (() -> Unit)? = null,
     banner: @Composable () -> Unit = {},
 ) {
     val alert = ui.alert
@@ -80,6 +84,7 @@ fun GuestHomeScreen(
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().clearAndSetSemantics {},
             )
+            if (onScanCode != null) ScanCodeCard(onScanCode)
             stateText(alert.phase)?.let { (text, tone) ->
                 GuestStatusCard(
                     text = stringResource(text),
@@ -109,4 +114,17 @@ private fun stateText(phase: GuestPhase): Pair<Int, StatusTone>? = when (phase) 
     GuestPhase.SENT -> R.string.guest_state_sent to StatusTone.PROGRESS
     GuestPhase.RECEIVED -> R.string.guest_state_received to StatusTone.PROGRESS
     GuestPhase.COMING -> R.string.guest_state_coming to StatusTone.GOOD
+}
+
+@Composable
+private fun ScanCodeCard(onScan: () -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(stringResource(R.string.guest_scan_hint), style = MaterialTheme.typography.bodyLarge)
+            FilledTonalButton(onClick = onScan, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.guest_scan_action)) }
+        }
+    }
 }

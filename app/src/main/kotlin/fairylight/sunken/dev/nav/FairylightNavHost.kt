@@ -29,7 +29,9 @@ import fairylight.sunken.dev.ui.organizer.NewEventScreen
 import fairylight.sunken.dev.ui.organizer.NewEventViewModel
 import fairylight.sunken.dev.ui.scan.ScanScreen
 import fairylight.sunken.dev.ui.scan.ScanViewModel
+import fairylight.sunken.dev.ui.settings.EventSettingsState
 import fairylight.sunken.dev.ui.settings.SettingsScreen
+import fairylight.sunken.dev.ui.team.TeamHomeScreen
 import fairylight.sunken.dev.ui.setup.SetupBanner
 import fairylight.sunken.dev.ui.setup.SetupRoute
 import fairylight.sunken.dev.ui.setup.rememberSetupStatus
@@ -119,14 +121,25 @@ fun FairylightNavHost(start: Route, container: AppContainer) {
                 }
                 val ui by vm.ui.collectAsStateWithLifecycle()
                 val setup = rememberSetupStatus(container.setupChecker, container.settings)
-                GuestHomeScreen(
-                    ui = ui,
-                    practiceBanner = false,
-                    onBulbTriggered = vm::onBulbTriggered,
-                    onWristNumberSubmitted = vm::onWristNumberSubmitted,
-                    onOpenSettings = { backStack.add(Route.Settings) },
-                    banner = { SetupBanner(setup.step, onFix = { backStack.add(Route.Setup) }) },
-                )
+                val mode by container.events.mode.collectAsStateWithLifecycle()
+                val currentMode = mode
+                if (currentMode is EventMode.Team) {
+                    TeamHomeScreen(
+                        team = currentMode.team,
+                        onShowCodes = { backStack.add(Route.Codes) },
+                        onOpenSettings = { backStack.add(Route.Settings) },
+                    )
+                } else {
+                    GuestHomeScreen(
+                        ui = ui,
+                        practiceBanner = false,
+                        onBulbTriggered = vm::onBulbTriggered,
+                        onWristNumberSubmitted = vm::onWristNumberSubmitted,
+                        onOpenSettings = { backStack.add(Route.Settings) },
+                        onScanCode = if (currentMode == EventMode.None) ({ backStack.add(Route.Scan) }) else null,
+                        banner = { SetupBanner(setup.step, onFix = { backStack.add(Route.Setup) }) },
+                    )
+                }
             }
             entry<Route.Scan> {
                 val vm = viewModel { ScanViewModel(container.events, deviceSecure = { isDeviceSecure(appContext) }) }
@@ -158,10 +171,20 @@ fun FairylightNavHost(start: Route, container: AppContainer) {
                 }
             }
             entry<Route.Settings> {
+                val mode by container.events.mode.collectAsStateWithLifecycle()
                 SettingsScreen(
+                    event = when (mode) {
+                        EventMode.None -> EventSettingsState.NONE
+                        is EventMode.Guest -> EventSettingsState.GUEST
+                        is EventMode.Team -> EventSettingsState.TEAM
+                    },
                     onBack = { backStack.removeLastOrNull() },
                     onPractice = { backStack.add(Route.Practice) },
                     onSetupGuide = { backStack.add(Route.Setup) },
+                    onScan = { backStack.add(Route.Scan) },
+                    onOrganize = { backStack.add(Route.NewEvent) },
+                    onShowCodes = { backStack.add(Route.Codes) },
+                    onLeaveEvent = { container.events.leave() },
                 )
             }
         },

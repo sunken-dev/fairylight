@@ -131,4 +131,20 @@
     <string name="codes_new_version_confirm">Create new version</string>
     <string name="scan_camera_denied">Camera access is off. Turn it on for Fairylight in the app settings.</string>
     <string name="scan_no_camera">This phone has no camera. Ask someone from the team to set it up for you.</string>
+    <string name="guest_scan_hint">Scan tonight\'s code at the entrance so this phone can show when the team has your call.</string>
+    <string name="guest_scan_action">Scan code</string>
+    <string name="team_title">Team</string>
+    <string name="team_event_info">Team code version %1$d · expires %2$s</string>
+    <string name="team_coming_soon">Alerts, sightings and the other team tools arrive in the next version of this test app.</string>
+    <string name="team_show_codes">Show codes</string>
+    <string name="settings_scan">Scan a code</string>
+    <string name="settings_scan_summary">Entrance code for guests, team code at the meeting point</string>
+    <string name="settings_organize">Organize an event</string>
+    <string name="settings_organize_summary">Create the codes for a new party</string>
+    <string name="settings_codes_summary">Entrance and team code for tonight</string>
+    <string name="settings_leave">Leave event</string>
+    <string name="settings_leave_summary">Remove tonight\'s codes from this phone</string>
+    <string name="settings_leave_title">Leave the event?</string>
+    <string name="settings_leave_text">Tonight\'s codes are removed from this phone. You can scan them again later.</string>
+    <string name="settings_leave_confirm">Leave</string>
 </resources>

@@ -18,6 +18,7 @@ import fairylight.sunken.dev.ui.guest.GuestHomeScreen
 import fairylight.sunken.dev.ui.guest.GuestUi
 import fairylight.sunken.dev.ui.practice.PracticeScreen
 import fairylight.sunken.dev.ui.practice.TutorialStep
+import fairylight.sunken.dev.ui.settings.EventSettingsState
 import fairylight.sunken.dev.ui.settings.SettingsScreen
 import fairylight.sunken.dev.ui.setup.SetupBanner
 import fairylight.sunken.dev.ui.setup.SetupStepContent
@@ -86,5 +87,7 @@ class AccessibilityChecksTest {
     }
 
     @Test
-    fun settings() = check { SettingsScreen(onBack = {}, onPractice = {}, onSetupGuide = {}) }
+    fun settings() = check {
+        SettingsScreen(EventSettingsState.TEAM, onBack = {}, onPractice = {}, onSetupGuide = {}, onScan = {}, onOrganize = {}, onShowCodes = {}, onLeaveEvent = {})
+    }
 }

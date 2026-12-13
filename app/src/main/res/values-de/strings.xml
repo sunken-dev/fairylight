@@ -130,4 +130,20 @@
     <string name="codes_new_version_confirm">Neue Version erstellen</string>
     <string name="scan_camera_denied">Der Kamerazugriff ist aus. Schalte ihn für Fairylight in den App-Einstellungen ein.</string>
     <string name="scan_no_camera">Dieses Handy hat keine Kamera. Bitte jemanden vom Team, es für dich einzurichten.</string>
+    <string name="guest_scan_hint">Scanne den Code von heute am Eingang, damit dieses Handy anzeigen kann, wann das Team deinen Ruf hat.</string>
+    <string name="guest_scan_action">Code scannen</string>
+    <string name="team_title">Team</string>
+    <string name="team_event_info">Team-Code-Version %1$d · läuft ab %2$s</string>
+    <string name="team_coming_soon">Rufe, Sichtungen und die anderen Team-Werkzeuge kommen mit der nächsten Version dieser Test-App.</string>
+    <string name="team_show_codes">Codes zeigen</string>
+    <string name="settings_scan">Code scannen</string>
+    <string name="settings_scan_summary">Eingangscode für Gäste, Team-Code am Treffpunkt</string>
+    <string name="settings_organize">Veranstaltung organisieren</string>
+    <string name="settings_organize_summary">Codes für eine neue Party erstellen</string>
+    <string name="settings_codes_summary">Eingangs- und Team-Code für heute</string>
+    <string name="settings_leave">Veranstaltung verlassen</string>
+    <string name="settings_leave_summary">Die heutigen Codes von diesem Handy entfernen</string>
+    <string name="settings_leave_title">Veranstaltung verlassen?</string>
+    <string name="settings_leave_text">Die heutigen Codes werden von diesem Handy entfernt. Du kannst sie später wieder scannen.</string>
+    <string name="settings_leave_confirm">Verlassen</string>
 </resources>
