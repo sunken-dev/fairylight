@@ -7,9 +7,10 @@ import java.nio.BufferUnderflowException
 import java.nio.ByteBuffer
 
 /**
- * Pull sync over one GATT exchange. The connecting phone sends the ids it holds (newest
- * first, capped); the other phone answers with what is missing (urgent, then newest),
- * cut to a byte budget. Anything malformed yields null / an empty list.
+ * Pull sync over one GATT exchange. The connecting phone sends the ids of its newest
+ * messages (capped); the other phone answers with those of its own newest messages that
+ * are missing (urgent first, then newest), cut to a byte budget. Malformed framing yields
+ * null / an empty list; single envelopes this version cannot read are skipped.
  */
 object SyncProtocol {
     fun request(ids: List<MessageId>): ByteArray {
@@ -31,7 +32,7 @@ object SyncProtocol {
         val encoded = mutableListOf<ByteArray>()
         var size = 2
         for (env in envelopes) {
-            val bytes = EnvelopeCodec.encode(env)
+            val bytes = EnvelopeCodec.encodeOrNull(env) ?: continue
             if (size + 2 + bytes.size > maxBytes || encoded.size == 0xFFFF) break
             encoded += bytes
             size += 2 + bytes.size
@@ -44,11 +45,13 @@ object SyncProtocol {
     fun parseResponse(bytes: ByteArray): List<Envelope> = try {
         val buffer = ByteBuffer.wrap(bytes)
         val count = buffer.getShort().toInt() and 0xFFFF
+        if (count > buffer.remaining() / 2) throw BufferUnderflowException()
+        // Envelopes this version does not understand (a newer phone) are skipped, not fatal.
         val envelopes = List(count) {
             val length = buffer.getShort().toInt() and 0xFFFF
             if (length > buffer.remaining()) throw BufferUnderflowException()
-            EnvelopeCodec.decode(ByteArray(length).also { buffer.get(it) }) ?: throw BufferUnderflowException()
-        }
+            EnvelopeCodec.decode(ByteArray(length).also { buffer.get(it) })
+        }.filterNotNull()
         if (buffer.hasRemaining()) emptyList() else envelopes
     } catch (_: BufferUnderflowException) {
         emptyList()

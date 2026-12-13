@@ -27,8 +27,22 @@ object EnvelopeCodec {
     private const val TYPE_WRIST: Byte = 3
     private const val NO_ZONE = 0xFF
     private const val MAX_AGE_SECONDS = 0xFFFF_FFFFL
+    private const val HEADER_MAX = 1 + 8 + 1 + 4 + 4 + 1 + 4
+
+    /** Null when the envelope does not fit into [MAX_BYTES]. */
+    fun encodeOrNull(env: Envelope): ByteArray? = try {
+        encode(env)
+    } catch (_: IllegalArgumentException) {
+        null
+    }
 
     fun encode(env: Envelope): ByteArray {
+        val bodySize = when (val body = env.body) {
+            is GuestAlert -> 1
+            is AlertReply -> 10 + body.signature.size
+            is WristNumber -> 10 + body.ciphertext.size
+        }
+        require(HEADER_MAX + 1 + bodySize <= MAX_BYTES) { "Envelope too large" }
         val buffer = ByteBuffer.allocate(MAX_BYTES)
         buffer.put(VERSION).putLong(env.id.value)
         buffer.put(if (env.eventId != null) FLAG_EVENT.toByte() else 0)

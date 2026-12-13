@@ -37,6 +37,7 @@ object Framing {
                 broken = false
                 reset()
             }
+            if (seq == 0 && expected != 0) reset()
             if (seq != expected) return fail()
             if (buffer.size() + frame.size - HEADER > maxBytes) return fail()
             buffer.write(frame, HEADER, frame.size - HEADER)

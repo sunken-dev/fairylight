@@ -45,6 +45,16 @@ class SchedulingTest {
     }
 
     @Test
+    fun a_sync_without_news_is_not_repeated_until_their_digest_changes() {
+        val s = SyncScheduler(clock)
+        s.started(PeerId(1))
+        s.finished(PeerId(1), ok = true, theirDigest = 5, gotNews = false)
+        clock.advance(10 * MeshTiming.SYNC_COOLDOWN_MILLIS)
+        assertFalse(s.shouldSync(PeerId(1), 5, 6))
+        assertTrue(s.shouldSync(PeerId(1), 7, 6))
+    }
+
+    @Test
     fun scan_throttle_allows_four_starts_per_thirty_seconds() {
         val t = ScanThrottle(clock)
         repeat(4) { assertTrue(t.mayStart()) }

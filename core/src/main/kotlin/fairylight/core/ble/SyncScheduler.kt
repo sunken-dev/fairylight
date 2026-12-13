@@ -5,7 +5,13 @@ import fairylight.core.PeerId
 
 /** Decides when to pull from a peer: only when digests differ, with a cooldown and failure backoff. */
 class SyncScheduler(private val clock: MonotonicClock) {
-    private class State(var nextAllowed: Long = 0, var lastDigest: Int? = null, var failures: Int = 0, var running: Boolean = false)
+    private class State(
+        var nextAllowed: Long = 0,
+        var lastDigest: Int? = null,
+        var failures: Int = 0,
+        var running: Boolean = false,
+        var exhausted: Boolean = false,
+    )
 
     private val states = HashMap<PeerId, State>()
 
@@ -14,6 +20,9 @@ class SyncScheduler(private val clock: MonotonicClock) {
         if (theirDigest == ourDigest) return false
         val state = states[peer] ?: return true
         if (state.running) return false
+        // Nothing new last time and they hold the same set: pulling again cannot help
+        // (e.g. they still hold messages this phone already evicted).
+        if (state.exhausted && state.lastDigest == theirDigest) return false
         if (state.failures == 0 && state.lastDigest != theirDigest) return true
         return clock.nowMillis() >= state.nextAllowed
     }
@@ -24,13 +33,14 @@ class SyncScheduler(private val clock: MonotonicClock) {
     }
 
     @Synchronized
-    fun finished(peer: PeerId, ok: Boolean, theirDigest: Int) {
+    fun finished(peer: PeerId, ok: Boolean, theirDigest: Int, gotNews: Boolean = true) {
         val state = states.getOrPut(peer) { State() }
         state.running = false
         val now = clock.nowMillis()
         if (ok) {
             state.failures = 0
             state.lastDigest = theirDigest
+            state.exhausted = !gotNews
             state.nextAllowed = now + MeshTiming.SYNC_COOLDOWN_MILLIS
         } else {
             state.failures++

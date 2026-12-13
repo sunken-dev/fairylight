@@ -4,7 +4,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import fairylight.core.ble.MeshTiming
 import fairylight.core.ble.SyncProtocol
-import fairylight.core.ble.digestOf
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -35,7 +34,7 @@ class MeshNode(
 
     val peers: StateFlow<Set<PeerId>> = radio.peers
 
-    private val _digest = MutableStateFlow(digestOf(store.ids()))
+    private val _digest = MutableStateFlow(store.digest())
 
     /** Fingerprint of everything this phone holds; advertised so peers know when to sync. */
     val digest: StateFlow<Int> = _digest.asStateFlow()
@@ -60,26 +59,32 @@ class MeshNode(
     /** Sync request listing what this phone holds. */
     fun syncRequest(): ByteArray = SyncProtocol.request(store.recentIds(MeshTiming.SYNC_MAX_IDS))
 
-    /** Answer to a peer's sync request: what it lacks, urgent first, within [maxBytes]. */
+    /** Answer to a peer's sync request: what it lacks, urgent first, within [maxBytes]; each copy counts one hop. */
     fun answerSync(request: ByteArray, maxBytes: Int = MeshTiming.SYNC_MAX_RESPONSE_BYTES): ByteArray {
         val theirs = SyncProtocol.parseRequest(request) ?: return SyncProtocol.response(emptyList())
-        return SyncProtocol.response(store.missingFor(theirs), maxBytes)
+        val missing = store.missingAmongRecent(theirs, MeshTiming.SYNC_MAX_IDS).mapNotNull(store::forwardable)
+        return SyncProtocol.response(missing, maxBytes)
     }
 
-    /** Takes in a peer's answer as if each message had been heard from [from]. */
-    suspend fun applySync(response: ByteArray, from: PeerId) {
-        SyncProtocol.parseResponse(response).forEach { accept(it, from) }
+    /**
+     * Takes in a peer's answer; returns how many messages were new. Sync bypasses the
+     * per-neighbour budgets (it is bounded by size and by this phone deciding when to pull),
+     * so a big catch-up never blocks live alerts from the same neighbour.
+     */
+    suspend fun applySync(response: ByteArray, from: PeerId): Int =
+        SyncProtocol.parseResponse(response).count { accept(it, from = null) }
+
+    /** Computes and publishes together, so concurrent accepts cannot publish an older digest last. */
+    private fun refreshDigest() = synchronized(_digest) {
+        _digest.value = store.digest()
     }
 
-    private fun refreshDigest() {
-        _digest.value = digestOf(store.ids())
-    }
-
-    private suspend fun accept(envelope: Envelope, from: PeerId) {
-        if (!store.offer(envelope, from)) return
+    private suspend fun accept(envelope: Envelope, from: PeerId?): Boolean {
+        if (!store.offer(envelope, from)) return false
         refreshDigest()
         _delivered.emit(envelope)
         store.forwardable(envelope)?.let { transmit(it) }
+        return true
     }
 
     /** Transmission failures must not stop this node from receiving; the store keeps the message for later syncs. */

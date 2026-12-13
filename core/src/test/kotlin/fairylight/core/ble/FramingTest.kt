@@ -44,8 +44,20 @@ class FramingTest {
         val frames = Framing.split(ByteArray(100), 20)
         val r = Framing.Reassembler(10_000)
         r.add(frames[0])
-        r.add(frames[0])
-        frames.drop(1).forEach { assertNull(r.add(it)) }
+        r.add(frames[1])
+        r.add(frames[1])
+        frames.drop(2).forEach { assertNull(r.add(it)) }
+    }
+
+    @Test
+    fun a_new_message_can_restart_mid_way() {
+        val r = Framing.Reassembler(10_000)
+        val abandoned = Framing.split(ByteArray(100) { 1 }, 20)
+        r.add(abandoned[0])
+        r.add(abandoned[1])
+        val fresh = byteArrayOf(4, 5, 6)
+        val frames = Framing.split(fresh, 20)
+        kotlin.test.assertContentEquals(fresh, r.add(frames.single()))
     }
 
     @Test

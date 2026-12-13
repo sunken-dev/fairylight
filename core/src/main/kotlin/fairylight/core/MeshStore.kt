@@ -1,5 +1,7 @@
 package fairylight.core
 
+import fairylight.core.ble.digestOf
+
 /**
  * Holds every message this phone knows about. Copies are harmless: a message is
  * stored once per id, and ids stay remembered after eviction so floods cannot replay
@@ -51,6 +53,16 @@ class MeshStore(
     @Synchronized
     fun recentIds(limit: Int): List<MessageId> =
         entries.values.map(::aged).sortedBy { it.ageMillis }.take(limit).map { it.id }
+
+    /** Of this phone's [limit] newest messages, those the other side lacks: urgent first, then newest. */
+    @Synchronized
+    fun missingAmongRecent(theirIds: Set<MessageId>, limit: Int): List<Envelope> =
+        entries.values.map(::aged).sortedBy { it.ageMillis }.take(limit)
+            .filter { it.id !in theirIds }
+            .sortedWith(compareByDescending<Envelope> { it.body.urgent }.thenBy { it.ageMillis })
+
+    @Synchronized
+    fun digest(): Int = digestOf(entries.keys.toList())
 
     /** What the other side lacks: urgent first, then newest first. */
     @Synchronized

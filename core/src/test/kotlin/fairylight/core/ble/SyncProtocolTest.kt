@@ -79,6 +79,76 @@ class SyncProtocolTest {
         assertEquals(alert.id, atB.first().id, "urgent alert first")
     }
 
+    private fun node(id: Int, air: InMemoryAir, scope: kotlinx.coroutines.CoroutineScope, capacity: Int = 2_000) =
+        MeshNode(PeerId(id), air.radioFor(PeerId(id)), MeshStore(clock, capacity = capacity), scope)
+
+    @Test
+    fun large_stores_still_sync_the_one_missing_message() = runTest {
+        val air = InMemoryAir()
+        val a = node(1, air, backgroundScope)
+        val b = node(2, air, backgroundScope)
+        runCurrent()
+        repeat(700) { a.send(AlertReply(MessageId(it.toLong()), ReplyKind.COMING, ByteArray(64)), null) }
+        b.applySync(SyncProtocol.response(SyncProtocol.parseResponse(a.answerSync(SyncProtocol.request(emptyList()), maxBytes = 1_000_000)), 1_000_000), PeerId(1))
+        clock.advance(1_000)
+        val x = a.send(WristNumber(MessageId(9), ByteArray(10)), null)
+        runCurrent()
+        val answer = SyncProtocol.parseResponse(a.answerSync(b.syncRequest()))
+        assertEquals(listOf(x.id), answer.map { it.id })
+    }
+
+    @Test
+    fun synced_messages_count_one_more_hop() = runTest {
+        val air = InMemoryAir()
+        val a = node(1, air, backgroundScope)
+        val sent = a.send(GuestAlert(null), null)
+        val answer = SyncProtocol.parseResponse(a.answerSync(SyncProtocol.request(emptyList())))
+        assertEquals(sent.hops + 1, answer.single().hops)
+    }
+
+    @Test
+    fun sync_does_not_use_up_the_neighbours_alert_budget() = runTest {
+        val air = InMemoryAir()
+        val a = node(1, air, backgroundScope)
+        val b = node(2, air, backgroundScope)
+        val atB = mutableListOf<fairylight.core.Envelope>()
+        backgroundScope.launch { b.delivered.collect { atB += it } }
+        runCurrent()
+        val alerts = (1..40).map { envelope(GuestAlert(null), origin = PeerId(100 + it)) }
+        b.applySync(SyncProtocol.response(alerts), from = PeerId(1))
+        runCurrent()
+        assertEquals(40, atB.size)
+        air.link(PeerId(1), PeerId(2))
+        a.send(GuestAlert(null), null)
+        runCurrent()
+        assertEquals(41, atB.size, "a live alert from the same neighbour still gets through")
+    }
+
+    @Test
+    fun apply_sync_reports_how_many_messages_were_new() = runTest {
+        val air = InMemoryAir()
+        val b = node(2, air, backgroundScope)
+        val response = SyncProtocol.response(listOf(envelope(GuestAlert(null))))
+        assertEquals(1, b.applySync(response, PeerId(1)))
+        assertEquals(0, b.applySync(response, PeerId(1)))
+    }
+
+    @Test
+    fun unknown_envelopes_are_skipped_not_fatal() {
+        val good = fairylight.core.wire.EnvelopeCodec.encode(envelope(GuestAlert(null)))
+        val unknown = good.copyOf().also { it[0] = 9 }
+        val bytes = java.nio.ByteBuffer.allocate(2 + 2 + unknown.size + 2 + good.size)
+            .putShort(2).putShort(unknown.size.toShort()).put(unknown).putShort(good.size.toShort()).put(good).array()
+        assertEquals(1, SyncProtocol.parseResponse(bytes).size)
+    }
+
+    @Test
+    fun envelope_too_large_to_encode_is_skipped() {
+        val huge = envelope(WristNumber(MessageId(1), ByteArray(2_000)))
+        val small = envelope(GuestAlert(null))
+        assertEquals(listOf(small.id), SyncProtocol.parseResponse(SyncProtocol.response(listOf(huge, small))).map { it.id })
+    }
+
     @Test
     fun nothing_to_send_when_in_sync() = runTest {
         val air = InMemoryAir()
