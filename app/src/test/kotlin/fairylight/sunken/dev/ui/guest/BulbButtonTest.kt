@@ -2,14 +2,32 @@ package fairylight.sunken.dev.ui.guest
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.SemanticsActions.OnClick
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.requestFocus
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performCustomAccessibilityActionWithLabel
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -26,7 +44,7 @@ class BulbButtonTest {
     val rule = createComposeRule()
 
     private var triggered = 0
-    private val label = "Hold for 2 seconds to call the awareness team"
+    private val label = "Call the awareness team"
 
     private fun show(enabled: Boolean = true) {
         rule.mainClock.autoAdvance = false
@@ -69,9 +87,9 @@ class BulbButtonTest {
     }
 
     @Test
-    fun accessibility_action_asks_for_confirmation_then_triggers() {
+    fun accessibility_click_asks_for_confirmation_then_triggers() {
         show()
-        bulb().performCustomAccessibilityActionWithLabel("Call the awareness team")
+        bulb().performSemanticsAction(SemanticsActions.OnClick)
         rule.mainClock.advanceTimeBy(500)
         assertEquals(0, triggered)
         rule.onNodeWithText("Call now").performClick()
@@ -97,6 +115,71 @@ class BulbButtonTest {
         rule.mainClock.advanceTimeBy(3_000)
         bulb().performTouchInput { up() }
         bulb().assertIsNotEnabled()
+        assertEquals(0, triggered)
+    }
+
+    @Test
+    fun disabling_mid_hold_does_not_trigger() {
+        var enabled by mutableStateOf(true)
+        rule.mainClock.autoAdvance = false
+        rule.setContent { FairylightTheme { BulbButton(onTriggered = { triggered++ }, enabled = enabled) } }
+        bulb().performTouchInput { down(center) }
+        rule.mainClock.advanceTimeBy(1_000)
+        enabled = false
+        rule.mainClock.advanceTimeBy(3_000)
+        assertEquals(0, triggered)
+    }
+
+    @Test
+    fun scrolling_the_screen_over_the_bulb_does_not_trigger() {
+        rule.mainClock.autoAdvance = false
+        rule.setContent {
+            FairylightTheme {
+                Box(Modifier.height(400.dp)) {
+                    Column(Modifier.verticalScroll(rememberScrollState())) {
+                        Spacer(Modifier.height(100.dp))
+                        BulbButton(onTriggered = { triggered++ }, enabled = true)
+                        Spacer(Modifier.height(1_000.dp))
+                    }
+                }
+            }
+        }
+        bulb().performTouchInput { down(center) }
+        repeat(12) {
+            bulb().performTouchInput { moveBy(androidx.compose.ui.geometry.Offset(0f, -15f)) }
+            rule.mainClock.advanceTimeBy(250)
+        }
+        bulb().performTouchInput { up() }
+        rule.mainClock.advanceTimeBy(100)
+        assertEquals(0, triggered)
+    }
+
+    @Test
+    fun keyboard_enter_asks_for_confirmation() {
+        show()
+        bulb().requestFocus()
+        bulb().performKeyInput { pressKey(Key.Enter) }
+        rule.mainClock.advanceTimeBy(500)
+        rule.onNodeWithText("Call now").assertIsDisplayed()
+        assertEquals(0, triggered)
+    }
+
+    @Test
+    fun disabled_bulb_offers_no_accessibility_action() {
+        show(enabled = false)
+        bulb().assert(SemanticsMatcher.keyNotDefined(OnClick))
+    }
+
+    @Test
+    fun open_dialog_closes_when_bulb_becomes_disabled() {
+        var enabled by mutableStateOf(true)
+        rule.mainClock.autoAdvance = false
+        rule.setContent { FairylightTheme { BulbButton(onTriggered = { triggered++ }, enabled = enabled) } }
+        bulb().performSemanticsAction(SemanticsActions.OnClick)
+        rule.mainClock.advanceTimeBy(500)
+        enabled = false
+        rule.mainClock.advanceTimeBy(500)
+        rule.onNodeWithText("Call now").assertDoesNotExist()
         assertEquals(0, triggered)
     }
 }

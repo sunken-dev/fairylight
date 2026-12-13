@@ -89,7 +89,7 @@ class GuestHomeScreenTest {
     @Test
     fun renders_at_font_scale_2() {
         show(state(GuestPhase.SENT, fallback = true), fontScale = 2f)
-        rule.onNodeWithContentDescription("Hold for 2 seconds to call the awareness team").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithContentDescription("Call the awareness team").performScrollTo().assertIsDisplayed()
         rule.onNodeWithText("No answer yet. Go to the bar or the meeting point.").performScrollTo().assertIsDisplayed()
         rule.onNodeWithContentDescription("Settings").assertIsDisplayed()
     }

@@ -9,6 +9,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.size
@@ -17,6 +18,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -33,14 +35,18 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.isOutOfBounds
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
@@ -50,14 +56,14 @@ import fairylight.sunken.dev.R
 import fairylight.sunken.dev.ui.theme.Glow
 import fairylight.sunken.dev.ui.theme.Ink
 import fairylight.sunken.dev.ui.theme.LocalReducedMotion
-import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
 /**
  * The guest's help button. Holding it for [holdMillis] calls [onTriggered] once; releasing
- * early or sliding off cancels. Accessibility services get the same function through a
- * click and a custom action, both behind a confirmation dialog, because holding is not
- * possible for everyone.
+ * early, sliding off, a parent scrolling, or the bulb becoming disabled cancels.
+ * Accessibility services and keyboards (Enter, Space, D-pad centre) get the same function
+ * behind a confirmation dialog, because holding is not possible for everyone.
  */
 @Composable
 fun BulbButton(
@@ -67,13 +73,18 @@ fun BulbButton(
     holdMillis: Long = 2_000,
 ) {
     val view = LocalView.current
-    val scope = rememberCoroutineScope()
     val currentOnTriggered by rememberUpdatedState(onTriggered)
     var progress by remember { mutableFloatStateOf(0f) }
     var confirming by rememberSaveable { mutableStateOf(false) }
 
-    val label = stringResource(R.string.bulb_label)
-    val actionLabel = stringResource(R.string.bulb_action)
+    val label = stringResource(R.string.bulb_action)
+
+    LaunchedEffect(enabled) {
+        if (!enabled) {
+            confirming = false
+            progress = 0f
+        }
+    }
 
     fun trigger() {
         view.performHapticFeedback(
@@ -101,44 +112,58 @@ fun BulbButton(
                 contentDescription = label
                 role = Role.Button
                 if (enabled) {
-                    onClick(label = actionLabel) {
+                    onClick {
                         confirming = true
                         true
                     }
-                    customActions = listOf(
-                        CustomAccessibilityAction(actionLabel) {
-                            confirming = true
-                            true
-                        },
-                    )
                 } else {
                     disabled()
                 }
             }
+            .onKeyEvent { event ->
+                val activates = event.key == Key.Enter || event.key == Key.Spacebar ||
+                    event.key == Key.DirectionCenter || event.key == Key.NumPadEnter
+                if (enabled && activates && event.type == KeyEventType.KeyUp) {
+                    confirming = true
+                    true
+                } else {
+                    false
+                }
+            }
+            .focusable(enabled)
             .pointerInput(enabled, holdMillis) {
                 if (!enabled) return@pointerInput
-                awaitEachGesture {
-                    awaitFirstDown()
-                    var holdJob: Job? = null
-                    holdJob = scope.launch {
-                        val start = withFrameMillis { it }
-                        while (true) {
-                            val elapsed = withFrameMillis { it } - start
-                            progress = (elapsed.toFloat() / holdMillis).coerceAtMost(1f)
-                            if (elapsed >= holdMillis) break
+                // The hold timer is a child of the gesture, so restarting or cancelling the
+                // gesture (e.g. the bulb becoming disabled) also stops the timer.
+                coroutineScope {
+                    awaitEachGesture {
+                        awaitFirstDown()
+                        val holdJob = launch {
+                            val start = withFrameMillis { it }
+                            while (true) {
+                                val elapsed = withFrameMillis { it } - start
+                                progress = (elapsed.toFloat() / holdMillis).coerceAtMost(1f)
+                                if (elapsed >= holdMillis) break
+                            }
+                            trigger()
                         }
-                        trigger()
+                        try {
+                            while (true) {
+                                // Final pass: a scrolling parent has had its chance to consume the move.
+                                val change = awaitPointerEvent(PointerEventPass.Final).changes.first()
+                                val cancelled = !change.pressed || change.isConsumed ||
+                                    change.isOutOfBounds(size, extendedTouchPadding)
+                                if (cancelled) break
+                            }
+                        } finally {
+                            holdJob.cancel()
+                            progress = 0f
+                        }
                     }
-                    while (true) {
-                        val change = awaitPointerEvent().changes.first()
-                        if (!change.pressed || change.isOutOfBounds(size, extendedTouchPadding)) break
-                    }
-                    holdJob.cancel()
-                    progress = 0f
                 }
             },
     ) {
-        drawBulb(glowAlpha = if (enabled) glowAlpha else 0.15f, progress = progress)
+        drawBulb(glowAlpha = if (enabled) glowAlpha else 0.15f, bodyAlpha = if (enabled) 1f else 0.4f, progress = progress)
     }
 
     if (confirming) {
@@ -149,7 +174,7 @@ fun BulbButton(
             confirmButton = {
                 TextButton(onClick = {
                     confirming = false
-                    trigger()
+                    if (enabled) trigger()
                 }) { Text(stringResource(R.string.bulb_confirm_ok)) }
             },
             dismissButton = {
@@ -160,7 +185,7 @@ fun BulbButton(
     }
 }
 
-private fun DrawScope.drawBulb(glowAlpha: Float, progress: Float) {
+private fun DrawScope.drawBulb(glowAlpha: Float, bodyAlpha: Float, progress: Float) {
     val c = center
     val r = size.minDimension / 2
     drawCircle(
@@ -170,7 +195,7 @@ private fun DrawScope.drawBulb(glowAlpha: Float, progress: Float) {
     )
     val bodySize = Size(r * 0.62f, r * 1.0f)
     val topLeft = Offset(c.x - bodySize.width / 2, c.y - bodySize.height / 2)
-    drawOval(Glow, topLeft, bodySize)
+    drawOval(Glow, topLeft, bodySize, alpha = bodyAlpha)
     drawOval(Ink, topLeft, bodySize, style = Stroke(width = r * 0.06f))
     if (progress > 0f) {
         val ring = r * 0.86f
