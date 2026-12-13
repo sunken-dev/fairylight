@@ -24,8 +24,8 @@ import kotlinx.coroutines.launch
 data class GuestUi(val alert: GuestAlertState, val wristNumberSent: Boolean, val canAddWristNumber: Boolean)
 
 /**
- * The guest's alert screen. With [saved] the open alert survives process death; practice
- * passes null because a restored practice alert would have no simulated team to answer it.
+ * The guest's alert screen. The open alert itself is kept by AppContainer; [saved] only keeps
+ * whether the wrist number was sent (practice passes null and keeps nothing).
  */
 class GuestHomeViewModel(
     private val node: MeshNode,
@@ -35,8 +35,6 @@ class GuestHomeViewModel(
     private val saved: SavedStateHandle?,
     private val haptics: ReplyHaptics,
     closeables: List<AutoCloseable> = emptyList(),
-    /** False when the app restores open alerts itself (AppContainer); [saved] then only keeps the wrist flag. */
-    private val restoreAlert: Boolean = true,
 ) : ViewModel(*closeables.toTypedArray()) {
 
     /** True from the moment a call is triggered until the tracker knows about it. */
@@ -49,11 +47,9 @@ class GuestHomeViewModel(
             .stateIn(viewModelScope, SharingStarted.Eagerly, GuestUi(tracker.state.value, wristSent.value, sealer.value != null))
 
     init {
-        restoreIfNeeded()
         viewModelScope.launch {
             var previous = tracker.state.value.phase
             tracker.state.collect { state ->
-                save(state)
                 if (state.phase != previous) {
                     when (state.phase) {
                         GuestPhase.RECEIVED -> haptics.received()
@@ -96,30 +92,7 @@ class GuestHomeViewModel(
         saved?.set(KEY_WRIST_SENT, value)
     }
 
-    /** After process death the tracker is new and empty; bring back the open alert. */
-    private fun restoreIfNeeded() {
-        if (!restoreAlert) return
-        val saved = saved ?: return
-        if (tracker.state.value.phase != GuestPhase.IDLE) return
-        val id = saved.get<Long>(KEY_ALERT_ID) ?: return
-        val phase = saved.get<String>(KEY_PHASE)?.let(GuestPhase::valueOf) ?: return
-        val sentAt = saved.get<Long>(KEY_SENT_AT) ?: return
-        tracker.restore(MessageId(id), phase, sentAt, saved.get<Long>(KEY_RECEIVED_AT))
-    }
-
-    private fun save(state: GuestAlertState) {
-        val saved = saved ?: return
-        saved[KEY_ALERT_ID] = state.alertId?.value
-        saved[KEY_PHASE] = state.phase.name
-        saved[KEY_SENT_AT] = state.sentAtMillis
-        saved[KEY_RECEIVED_AT] = state.receivedAtMillis
-    }
-
     private companion object {
-        const val KEY_ALERT_ID = "alertId"
-        const val KEY_PHASE = "phase"
-        const val KEY_SENT_AT = "sentAt"
-        const val KEY_RECEIVED_AT = "receivedAt"
         const val KEY_WRIST_SENT = "wristSent"
     }
 }

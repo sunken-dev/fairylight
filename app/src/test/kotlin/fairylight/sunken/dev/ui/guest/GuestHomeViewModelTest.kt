@@ -160,23 +160,7 @@ class GuestHomeViewModelTest {
     }
 
     @Test
-    fun restores_alert_from_saved_state() = runTest(dispatcher) {
-        val saved = SavedStateHandle()
-        val first = Fixture(this, saved)
-        runCurrent()
-        first.vm.onBulbTriggered()
-        runCurrent()
-        val alertId = first.vm.ui.value.alert.alertId
-
-        val second = Fixture(this, saved)
-        runCurrent()
-        assertEquals(GuestPhase.SENT, second.vm.ui.value.alert.phase)
-        assertEquals(alertId, second.vm.ui.value.alert.alertId)
-        assertEquals(0, second.haptics.received)
-    }
-
-    @Test
-    fun wrist_flag_survives_but_alert_is_not_restored_when_the_app_owns_restore() = runTest(dispatcher) {
+    fun wrist_flag_survives_but_the_alert_is_left_to_the_app() = runTest(dispatcher) {
         val saved = SavedStateHandle()
         val first = Fixture(this, saved)
         runCurrent()
@@ -185,7 +169,7 @@ class GuestHomeViewModelTest {
         first.vm.onWristNumberSubmitted("12")
         runCurrent()
         val tracker = GuestAlertTracker(clock) { _, _ -> true }
-        val second = GuestHomeViewModel(first.guest, tracker, MutableStateFlow(PracticeWristSealer), MutableStateFlow(null), saved, CountingHaptics(), restoreAlert = false)
+        val second = GuestHomeViewModel(first.guest, tracker, MutableStateFlow(PracticeWristSealer), MutableStateFlow(null), saved, CountingHaptics())
         runCurrent()
         assertEquals(GuestPhase.IDLE, second.ui.value.alert.phase)
         assertTrue(second.ui.value.wristNumberSent)
