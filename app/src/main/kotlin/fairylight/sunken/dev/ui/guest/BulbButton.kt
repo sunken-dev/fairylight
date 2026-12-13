@@ -118,7 +118,7 @@ fun BulbButton(
                 contentDescription = label
                 role = Role.Button
                 if (enabled) {
-                    onClick {
+                    onClick(label = label) {
                         confirming = true
                         true
                     }

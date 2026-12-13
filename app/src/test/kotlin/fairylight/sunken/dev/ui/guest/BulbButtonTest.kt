@@ -186,6 +186,13 @@ class BulbButtonTest {
     }
 
     @Test
+    fun talkback_hears_what_double_tap_does() {
+        show()
+        val action = bulb().fetchSemanticsNode().config[SemanticsActions.OnClick]
+        assertEquals("Call the awareness team", action.label)
+    }
+
+    @Test
     fun pressing_the_glow_corner_does_nothing() {
         show()
         bulb().performTouchInput { down(Offset(2f, 2f)) }
