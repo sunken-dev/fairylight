@@ -147,6 +147,14 @@ class EventRepositoryTest {
     }
 
     @Test
+    fun store_without_file_keeps_nothing() {
+        val memoryOnly = EventRepository(EventStore(null, aead)) { now }
+        memoryOnly.applyScanned(entranceText, true)
+        assertTrue(memoryOnly.mode.value is EventMode.Guest)
+        assertEquals(EventMode.None, EventRepository(EventStore(null, aead)) { now }.mode.value)
+    }
+
+    @Test
     fun garbage_is_invalid() {
         assertEquals(ScanOutcome.Refused(RefusalReason.INVALID_CODE), repo().applyScanned("hello", true))
     }

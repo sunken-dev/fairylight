@@ -22,8 +22,8 @@ open class FairylightApp : Application() {
         }
     }
 
-    /** Key for data at rest; backed by the Android Keystore. */
-    protected open fun storageAead(): Aead = keystoreAead(this)
+    /** Key for data at rest, backed by the Android Keystore; null when that is unavailable. */
+    protected open fun storageAead(): Aead? = keystoreAead(this)
 
     private companion object {
         const val WIPE_CHECK_MILLIS = 60 * 60 * 1_000L

@@ -38,7 +38,7 @@ import java.security.SecureRandom
 private val Context.settingsDataStore by preferencesDataStore(name = "settings")
 
 /** Process-wide objects, created once in [FairylightApp]. */
-class AppContainer(context: Context, storageAead: Aead) {
+class AppContainer(context: Context, storageAead: Aead?) {
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val clock = MonotonicClock { SystemClock.elapsedRealtime() }
     val random = SecureRandom()
@@ -54,7 +54,10 @@ class AppContainer(context: Context, storageAead: Aead) {
     /** Without an event code replies cannot be verified and alerts stay "Sent". */
     val realTracker = GuestAlertTracker(clock, verifier = null).also { appScope.followNode(it, realNode) }
 
-    val events = EventRepository(EventStore(File(context.filesDir, "event.bin"), storageAead), System::currentTimeMillis)
+    val events = EventRepository(
+        EventStore(storageAead?.let { File(context.filesDir, "event.bin") }, storageAead),
+        System::currentTimeMillis,
+    )
 
     val currentEventId: StateFlow<EventId?> =
         events.mode.map { it.event?.eventId }.stateIn(appScope, SharingStarted.Eagerly, events.mode.value.event?.eventId)
