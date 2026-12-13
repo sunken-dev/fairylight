@@ -1,8 +1,13 @@
 package fairylight.sunken.dev.crypto
 
+import com.google.crypto.tink.Aead
 import com.google.crypto.tink.Configuration
+import com.google.crypto.tink.HybridDecrypt
+import com.google.crypto.tink.HybridEncrypt
 import com.google.crypto.tink.InsecureSecretKeyAccess
 import com.google.crypto.tink.KeysetHandle
+import com.google.crypto.tink.PublicKeySign
+import com.google.crypto.tink.PublicKeyVerify
 import com.google.crypto.tink.TinkProtoKeysetFormat
 import com.google.crypto.tink.config.TinkConfig2026
 import com.google.crypto.tink.aead.PredefinedAeadParameters
@@ -11,6 +16,7 @@ import com.google.crypto.tink.signature.PredefinedSignatureParameters
 import fairylight.core.event.EntranceCode
 import fairylight.core.event.EventInfo
 import fairylight.core.event.TeamCode
+import java.security.GeneralSecurityException
 
 /**
  * Creates and derives the keys of an event (plan: "Event setup and security"):
@@ -41,6 +47,28 @@ object EventKeys {
         verifyKey = TinkProtoKeysetFormat.serializeKeysetWithoutSecret(secret(team.signingKey).publicKeysetHandle, config),
         wristKey = TinkProtoKeysetFormat.serializeKeysetWithoutSecret(secret(team.wristPrivateKey).publicKeysetHandle, config),
     )
+
+    /** True when every key builds the primitive it is meant for; QR codes can carry anything. */
+    fun isUsable(code: EntranceCode): Boolean = usable {
+        public(code.verifyKey).getPrimitive(config, PublicKeyVerify::class.java)
+        public(code.wristKey).getPrimitive(config, HybridEncrypt::class.java)
+    }
+
+    fun isUsable(code: TeamCode): Boolean = usable {
+        secret(code.teamKey).getPrimitive(config, Aead::class.java)
+        secret(code.signingKey).getPrimitive(config, PublicKeySign::class.java)
+        secret(code.wristPrivateKey).getPrimitive(config, HybridDecrypt::class.java)
+        isUsable(entranceFor(code)) || throw GeneralSecurityException("Public keys unusable")
+    }
+
+    private inline fun usable(build: () -> Unit): Boolean = try {
+        build()
+        true
+    } catch (_: GeneralSecurityException) {
+        false
+    } catch (_: IllegalArgumentException) {
+        false
+    }
 
     internal fun secret(bytes: ByteArray): KeysetHandle =
         TinkProtoKeysetFormat.parseKeyset(bytes, InsecureSecretKeyAccess.get(), config)

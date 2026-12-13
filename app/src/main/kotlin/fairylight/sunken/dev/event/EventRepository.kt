@@ -47,8 +47,10 @@ class EventRepository(private val store: EventStore, private val wallClock: () -
         is DecodedCode.Invalid -> ScanOutcome.Refused(
             if (decoded.reason == InvalidReason.UNSUPPORTED_VERSION) RefusalReason.UNSUPPORTED_VERSION else RefusalReason.INVALID_CODE,
         )
-        is DecodedCode.Entrance -> applyEntrance(decoded.code)
-        is DecodedCode.Team -> applyTeam(decoded.code, deviceSecure)
+        is DecodedCode.Entrance ->
+            if (EventKeys.isUsable(decoded.code)) applyEntrance(decoded.code) else ScanOutcome.Refused(RefusalReason.INVALID_CODE)
+        is DecodedCode.Team ->
+            if (EventKeys.isUsable(decoded.code)) applyTeam(decoded.code, deviceSecure) else ScanOutcome.Refused(RefusalReason.INVALID_CODE)
     }
 
     /** Creates a new event on this phone, which becomes a team phone for it. */
@@ -131,8 +133,8 @@ class EventRepository(private val store: EventStore, private val wallClock: () -
     }
 
     private fun load(): EventMode = when (val decoded = store.read()?.let(CodeFormat::decode)) {
-        is DecodedCode.Entrance -> EventMode.Guest(decoded.code)
-        is DecodedCode.Team -> EventMode.Team(decoded.code)
+        is DecodedCode.Entrance -> if (EventKeys.isUsable(decoded.code)) EventMode.Guest(decoded.code) else EventMode.None.also { store.clear() }
+        is DecodedCode.Team -> if (EventKeys.isUsable(decoded.code)) EventMode.Team(decoded.code) else EventMode.None.also { store.clear() }
         is DecodedCode.Invalid -> EventMode.None.also { store.clear() }
         null -> EventMode.None
     }

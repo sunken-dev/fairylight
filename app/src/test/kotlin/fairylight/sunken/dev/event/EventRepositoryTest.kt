@@ -103,6 +103,15 @@ class EventRepositoryTest {
     }
 
     @Test
+    fun code_with_unusable_keys_is_invalid_and_not_stored() {
+        val bad = fairylight.core.event.EntranceCode(team.event, byteArrayOf(9, 9, 9), EventKeys.entranceFor(team).wristKey)
+        val r = repo()
+        assertEquals(ScanOutcome.Refused(RefusalReason.INVALID_CODE), r.applyScanned(CodeFormat.encodeEntrance(bad), true))
+        assertEquals(EventMode.None, r.mode.value)
+        assertFalse(file().exists())
+    }
+
+    @Test
     fun newer_team_version_with_changed_keys_is_refused() {
         val r = repo()
         r.applyScanned(teamText, true)
