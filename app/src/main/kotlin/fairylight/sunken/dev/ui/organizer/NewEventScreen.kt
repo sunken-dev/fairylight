@@ -198,6 +198,7 @@ private fun errorText(error: NewEventError): Int = when (error) {
     NewEventError.TOO_LONG -> R.string.organizer_error_too_long
     NewEventError.NO_ZONES -> R.string.organizer_error_zones
     NewEventError.NO_SCREEN_LOCK -> R.string.scan_no_screen_lock
+    NewEventError.NOT_SAVED -> R.string.scan_not_saved
 }
 
 private fun zoneProblemText(problem: ZoneProblem): Int = when (problem) {

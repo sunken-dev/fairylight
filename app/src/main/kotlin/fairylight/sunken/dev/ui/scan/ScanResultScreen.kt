@@ -112,4 +112,5 @@ fun refusalText(reason: RefusalReason): Int = when (reason) {
     RefusalReason.OTHER_EVENT_ACTIVE -> R.string.scan_other_event
     RefusalReason.NO_SCREEN_LOCK -> R.string.scan_no_screen_lock
     RefusalReason.EXPIRED -> R.string.scan_expired
+    RefusalReason.NOT_SAVED -> R.string.scan_not_saved
 }

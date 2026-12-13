@@ -35,7 +35,7 @@ sealed interface ScanOutcome {
     data class Refused(val reason: RefusalReason) : ScanOutcome
 }
 
-enum class RefusalReason { INVALID_CODE, UNSUPPORTED_VERSION, OLDER_TEAM_CODE, KEYS_CHANGED, OTHER_EVENT_ACTIVE, NO_SCREEN_LOCK, EXPIRED }
+enum class RefusalReason { INVALID_CODE, UNSUPPORTED_VERSION, OLDER_TEAM_CODE, KEYS_CHANGED, OTHER_EVENT_ACTIVE, NO_SCREEN_LOCK, EXPIRED, NOT_SAVED }
 
 /** The phone's role for tonight: no event, guest (entrance code) or team (team code). */
 class EventRepository(private val store: EventStore, private val wallClock: () -> Long) {
@@ -53,15 +53,15 @@ class EventRepository(private val store: EventStore, private val wallClock: () -
             if (EventKeys.isUsable(decoded.code)) applyTeam(decoded.code, deviceSecure) else ScanOutcome.Refused(RefusalReason.INVALID_CODE)
     }
 
-    /** Creates a new event on this phone, which becomes a team phone for it. */
+    /** Creates a new event on this phone, which becomes a team phone for it; null when it could not be saved. */
     @Synchronized
-    fun createEvent(info: EventInfo): TeamCode = EventKeys.newEvent(info).also { set(EventMode.Team(it)) }
+    fun createEvent(info: EventInfo): TeamCode? = EventKeys.newEvent(info).takeIf { set(EventMode.Team(it)) }
 
     /** For a lost team phone: everyone else rescans the new version at the meeting point. */
     @Synchronized
     fun newTeamVersion(): TeamCode? {
         val current = _mode.value as? EventMode.Team ?: return null
-        return EventKeys.nextTeamVersion(current.team).also { set(EventMode.Team(it)) }
+        return EventKeys.nextTeamVersion(current.team).takeIf { set(EventMode.Team(it)) }
     }
 
     @Synchronized
@@ -91,7 +91,7 @@ class EventRepository(private val store: EventStore, private val wallClock: () -
             EventMode.None -> null
         }
         if (known != null && !known.hasSameKeys(code)) return ScanOutcome.Refused(RefusalReason.KEYS_CHANGED)
-        if (current !is EventMode.Team) set(EventMode.Guest(code))
+        if (current !is EventMode.Team && !set(EventMode.Guest(code))) return ScanOutcome.Refused(RefusalReason.NOT_SAVED)
         return joined(code.event)
     }
 
@@ -107,21 +107,16 @@ class EventRepository(private val store: EventStore, private val wallClock: () -
             return ScanOutcome.Refused(RefusalReason.KEYS_CHANGED)
         }
         if (current !is EventMode.Team) {
-            set(EventMode.Team(code))
-            return joined(code.event)
+            return if (set(EventMode.Team(code))) joined(code.event) else ScanOutcome.Refused(RefusalReason.NOT_SAVED)
         }
         return when (EventRules.compareTeamCodes(current.team, code)) {
-            TeamCodeDecision.ACCEPT_NEWER -> {
-                set(EventMode.Team(code))
-                joined(code.event)
-            }
+            TeamCodeDecision.ACCEPT_NEWER ->
+                if (set(EventMode.Team(code))) joined(code.event) else ScanOutcome.Refused(RefusalReason.NOT_SAVED)
             TeamCodeDecision.SAME -> joined(code.event)
             TeamCodeDecision.REJECT_OLDER -> ScanOutcome.Refused(RefusalReason.OLDER_TEAM_CODE)
             TeamCodeDecision.CONFLICT_KEEP_CURRENT -> joined(current.team.event, conflict = true)
-            TeamCodeDecision.CONFLICT_TAKE_SCANNED -> {
-                set(EventMode.Team(code))
-                joined(code.event, conflict = true)
-            }
+            TeamCodeDecision.CONFLICT_TAKE_SCANNED ->
+                if (set(EventMode.Team(code))) joined(code.event, conflict = true) else ScanOutcome.Refused(RefusalReason.NOT_SAVED)
             TeamCodeDecision.OTHER_EVENT -> ScanOutcome.Refused(RefusalReason.OTHER_EVENT_ACTIVE)
             TeamCodeDecision.KEYS_CHANGED -> ScanOutcome.Refused(RefusalReason.KEYS_CHANGED)
         }
@@ -132,13 +127,15 @@ class EventRepository(private val store: EventStore, private val wallClock: () -
 
     private fun expired(event: EventInfo) = wallClock() >= event.expiresAtMillis
 
-    private fun set(mode: EventMode) {
-        when (mode) {
-            EventMode.None -> store.clear()
+    /** Stores first, then switches; when storing fails nothing changes. */
+    private fun set(mode: EventMode): Boolean {
+        val stored = when (mode) {
+            EventMode.None -> true.also { store.clear() }
             is EventMode.Guest -> store.write(CodeFormat.encodeEntrance(mode.entrance))
             is EventMode.Team -> store.write(CodeFormat.encodeTeam(mode.team))
         }
-        _mode.value = mode
+        if (stored) _mode.value = mode
+        return stored
     }
 
     private fun load(): EventMode = when (val decoded = store.read()?.let(CodeFormat::decode)) {

@@ -2,6 +2,7 @@ package fairylight.sunken.dev.event
 
 import com.google.crypto.tink.Aead
 import java.io.File
+import java.io.IOException
 import java.security.GeneralSecurityException
 
 /**
@@ -17,16 +18,22 @@ class EventStore(private val file: File?, private val aead: Aead?) {
         } catch (_: GeneralSecurityException) {
             clear()
             null
+        } catch (_: IOException) {
+            null
         }
     }
 
-    fun write(text: String) {
-        if (file == null || aead == null) return
+    /** False when the code could not be stored (full disk, Keystore failure); nothing changed then. */
+    fun write(text: String): Boolean {
+        if (file == null || aead == null) return true
         val tmp = File(file.parentFile, file.name + ".tmp")
-        tmp.writeBytes(aead.encrypt(text.encodeToByteArray(), ASSOCIATED_DATA))
-        if (!tmp.renameTo(file)) {
-            file.delete()
-            tmp.renameTo(file)
+        return try {
+            tmp.writeBytes(aead.encrypt(text.encodeToByteArray(), ASSOCIATED_DATA))
+            tmp.renameTo(file) || (file.delete() && tmp.renameTo(file))
+        } catch (_: GeneralSecurityException) {
+            false
+        } catch (_: IOException) {
+            false
         }
     }
 

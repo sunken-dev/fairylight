@@ -154,6 +154,26 @@ class EventRepositoryTest {
         assertEquals(EventMode.None, EventRepository(EventStore(null, aead)) { now }.mode.value)
     }
 
+    private val failingAead = object : Aead {
+        override fun encrypt(plaintext: ByteArray, associatedData: ByteArray): ByteArray = throw java.security.GeneralSecurityException("keystore gone")
+        override fun decrypt(ciphertext: ByteArray, associatedData: ByteArray): ByteArray = throw java.security.GeneralSecurityException("keystore gone")
+    }
+
+    @Test
+    fun storage_failure_refuses_instead_of_crashing() {
+        val r = EventRepository(EventStore(file(), failingAead)) { now }
+        assertEquals(ScanOutcome.Refused(RefusalReason.NOT_SAVED), r.applyScanned(entranceText, true))
+        assertEquals(EventMode.None, r.mode.value)
+        assertEquals(null, r.createEvent(info(id = 9)))
+        assertEquals(EventMode.None, r.mode.value)
+    }
+
+    @Test
+    fun unreadable_file_means_no_event() {
+        file().mkdirs()
+        assertEquals(EventMode.None, repo().mode.value)
+    }
+
     @Test
     fun garbage_is_invalid() {
         assertEquals(ScanOutcome.Refused(RefusalReason.INVALID_CODE), repo().applyScanned("hello", true))

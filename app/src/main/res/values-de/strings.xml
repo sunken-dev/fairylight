@@ -146,4 +146,5 @@
     <string name="settings_leave_title">Veranstaltung verlassen?</string>
     <string name="settings_leave_text">Die heutigen Codes werden von diesem Handy entfernt. Du kannst sie später wieder scannen.</string>
     <string name="settings_leave_confirm">Verlassen</string>
+    <string name="scan_not_saved">Dieses Handy konnte den Code nicht speichern. Versuch es noch einmal; wenn es weiter nicht klappt, starte das Handy neu.</string>
 </resources>

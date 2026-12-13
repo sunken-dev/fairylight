@@ -14,7 +14,7 @@ import java.time.Instant
 import java.time.LocalTime
 import java.time.ZoneId
 
-enum class NewEventError { NAME_MISSING, NAME_TOO_LONG, END_IN_PAST, TOO_LONG, NO_ZONES, NO_SCREEN_LOCK }
+enum class NewEventError { NAME_MISSING, NAME_TOO_LONG, END_IN_PAST, TOO_LONG, NO_ZONES, NO_SCREEN_LOCK, NOT_SAVED }
 
 enum class ZoneProblem { BLANK, DUPLICATE, TOO_LONG, TOO_MANY }
 
@@ -67,7 +67,7 @@ class NewEventViewModel(
             _state.value = current.copy(errors = setOf(NewEventError.NO_SCREEN_LOCK))
             return false
         }
-        repository.createEvent(
+        val created = repository.createEvent(
             EventInfo(
                 eventId = EventId(random.nextInt()),
                 name = current.name.trim(),
@@ -77,7 +77,8 @@ class NewEventViewModel(
                 zones = current.zones,
             ),
         )
-        return true
+        if (created == null) _state.value = current.copy(errors = setOf(NewEventError.NOT_SAVED))
+        return created != null
     }
 
     private fun change(transform: (NewEventState) -> NewEventState) = _state.update { validate(transform(it)) }
