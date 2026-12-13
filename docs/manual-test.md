@@ -27,6 +27,8 @@ Record device model, Android version and app version for every run.
 - [ ] Without the event code: the alert stays at "Sent" and the scan hint is shown.
 - [ ] After 2 minutes without "Received": the bar/meeting-point hint appears.
 - [ ] Turning Bluetooth off shows the red banner; "Fix" opens the guide.
+- [ ] Process death: with an alert open, turn on Developer options › "Don't keep activities" (or run `adb shell am kill fairylight.sunken.dev` with the app in the background), return to the app: it still shows "Sent", not the idle screen.
+- [ ] Once the bar/meeting-point hint shows, the light can be held again to send a new call.
 
 ## Practice
 
