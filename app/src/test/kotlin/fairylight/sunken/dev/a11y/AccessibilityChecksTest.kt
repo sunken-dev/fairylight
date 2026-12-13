@@ -1,0 +1,90 @@
+package fairylight.sunken.dev.a11y
+
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.dp
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import fairylight.core.GuestAlertState
+import fairylight.core.GuestPhase
+import fairylight.core.MessageId
+import fairylight.sunken.dev.setup.SetupStep
+import fairylight.sunken.dev.setup.VendorFamily
+import fairylight.sunken.dev.ui.guest.GuestHomeScreen
+import fairylight.sunken.dev.ui.guest.GuestUi
+import fairylight.sunken.dev.ui.practice.PracticeScreen
+import fairylight.sunken.dev.ui.practice.TutorialStep
+import fairylight.sunken.dev.ui.settings.SettingsScreen
+import fairylight.sunken.dev.ui.setup.SetupBanner
+import fairylight.sunken.dev.ui.setup.SetupStepContent
+import fairylight.sunken.dev.ui.theme.FairylightTheme
+import fairylight.sunken.dev.ui.welcome.WelcomeScreen
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+
+/**
+ * Every actionable element on every screen has a label and a touch target of at least
+ * 48 dp (Material and WCAG 2.5.8 guidance). The screen is tall so every element is laid out.
+ */
+@RunWith(AndroidJUnit4::class)
+@Config(qualifiers = "w411dp-h2400dp")
+class AccessibilityChecksTest {
+    @get:Rule
+    val rule = createComposeRule()
+
+    private val sent = GuestUi(GuestAlertState(phase = GuestPhase.SENT, alertId = MessageId(1), noPeersNearby = true, showFallback = true), false)
+
+    private fun check(content: @Composable () -> Unit) {
+        rule.setContent { FairylightTheme(content) }
+        val minPx = with(rule.density) { 48.dp.toPx() } - 0.5f
+        val problems = mutableListOf<String>()
+        fun visit(node: SemanticsNode) {
+            val actionable = node.config.getOrNull(SemanticsActions.OnClick) != null
+            if (actionable) {
+                val label = node.config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString()
+                    ?: node.config.getOrNull(SemanticsProperties.Text)?.joinToString()
+                    ?: node.children.firstNotNullOfOrNull { it.config.getOrNull(SemanticsProperties.Text)?.joinToString() }
+                val bounds = node.touchBoundsInRoot
+                if (label.isNullOrBlank()) problems += "unlabelled clickable at $bounds"
+                if (bounds.width < minPx || bounds.height < minPx) problems += "small target '$label' $bounds"
+            }
+            node.children.forEach(::visit)
+        }
+        visit(rule.onRoot(useUnmergedTree = false).fetchSemanticsNode())
+        assertTrue(problems.joinToString("\n"), problems.isEmpty())
+    }
+
+    @Test
+    fun welcome() = check { WelcomeScreen(onStart = {}) }
+
+    @Test
+    fun guest_home_with_open_alert() = check {
+        GuestHomeScreen(sent, practiceBanner = false, onBulbTriggered = {}, onWristNumberSubmitted = {}, onOpenSettings = {},
+            banner = { SetupBanner(SetupStep.BLUETOOTH, onFix = {}) })
+    }
+
+    @Test
+    fun practice_with_guide() = check {
+        PracticeScreen(sent, TutorialStep.WATCH_STATES, {}, {}, {}, {}, {}, {}, {})
+    }
+
+    @Test
+    fun practice_done() = check {
+        PracticeScreen(sent, TutorialStep.DONE, {}, {}, {}, {}, {}, {}, {})
+    }
+
+    @Test
+    fun setup_vendor_step() = check {
+        SetupStepContent(SetupStep.VENDOR, false, VendorFamily.XIAOMI, {}, {}, {})
+    }
+
+    @Test
+    fun settings() = check { SettingsScreen(onBack = {}, onPractice = {}, onSetupGuide = {}) }
+}
