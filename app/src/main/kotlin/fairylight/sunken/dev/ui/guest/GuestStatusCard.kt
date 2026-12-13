@@ -1,0 +1,62 @@
+package fairylight.sunken.dev.ui.guest
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+
+enum class StatusTone { PROGRESS, GOOD, WARNING, INFO }
+
+/** One status line: icon plus text, never color alone, announced when it changes. */
+@Composable
+fun GuestStatusCard(
+    text: String,
+    tone: StatusTone,
+    modifier: Modifier = Modifier,
+    liveRegion: LiveRegionMode = LiveRegionMode.Polite,
+) {
+    val (container, content, icon) = toneStyle(tone)
+    Card(
+        modifier = modifier.fillMaxWidth().semantics(mergeDescendants = true) { this.liveRegion = liveRegion },
+        colors = CardDefaults.cardColors(containerColor = container, contentColor = content),
+    ) {
+        Row(
+            Modifier.padding(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(icon, contentDescription = null)
+            Text(text, style = MaterialTheme.typography.titleMedium)
+        }
+    }
+}
+
+@Composable
+private fun toneStyle(tone: StatusTone): Triple<Color, Color, ImageVector> {
+    val s = MaterialTheme.colorScheme
+    return when (tone) {
+        StatusTone.PROGRESS -> Triple(s.primaryContainer, s.onPrimaryContainer, Icons.AutoMirrored.Filled.Send)
+        StatusTone.GOOD -> Triple(s.tertiaryContainer, s.onTertiaryContainer, Icons.Filled.CheckCircle)
+        StatusTone.WARNING -> Triple(s.errorContainer, s.onErrorContainer, Icons.Filled.Warning)
+        StatusTone.INFO -> Triple(s.surfaceContainerHigh, s.onSurface, Icons.Filled.Info)
+    }
+}

@@ -1,0 +1,94 @@
+package fairylight.sunken.dev.ui.guest
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import fairylight.core.GuestPhase
+import fairylight.sunken.dev.R
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun GuestHomeScreen(
+    ui: GuestUi,
+    practiceBanner: Boolean,
+    onBulbTriggered: () -> Unit,
+    onWristNumberSubmitted: (String) -> Unit,
+    onOpenSettings: () -> Unit,
+    setupBanner: @Composable () -> Unit = {},
+) {
+    val alert = ui.alert
+    val open = alert.phase == GuestPhase.SENT || alert.phase == GuestPhase.RECEIVED
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.app_name)) },
+                actions = {
+                    IconButton(onClick = onOpenSettings) {
+                        Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.settings_title))
+                    }
+                },
+            )
+        },
+    ) { padding ->
+        Column(
+            Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            if (practiceBanner) PracticeBanner()
+            setupBanner()
+            BulbButton(onTriggered = onBulbTriggered, enabled = !open)
+            Text(
+                stringResource(R.string.bulb_label),
+                style = MaterialTheme.typography.titleMedium,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().clearAndSetSemantics {},
+            )
+            stateText(alert.phase)?.let { (text, tone) ->
+                GuestStatusCard(
+                    text = stringResource(text),
+                    tone = tone,
+                    liveRegion = if (alert.phase == GuestPhase.COMING) LiveRegionMode.Assertive else LiveRegionMode.Polite,
+                )
+            }
+            if (open && !alert.hasEventCode) GuestStatusCard(stringResource(R.string.guest_no_code), StatusTone.INFO)
+            if (alert.showFallback) GuestStatusCard(stringResource(R.string.guest_fallback), StatusTone.WARNING)
+            if (alert.noPeersNearby) GuestStatusCard(stringResource(R.string.guest_no_peers), StatusTone.WARNING)
+            if (alert.phase != GuestPhase.IDLE) {
+                if (ui.wristNumberSent) {
+                    GuestStatusCard(stringResource(R.string.wrist_sent), StatusTone.INFO)
+                } else {
+                    WristNumberField(onSubmit = onWristNumberSubmitted, modifier = Modifier.fillMaxWidth())
+                }
+            }
+        }
+    }
+}
+
+private fun stateText(phase: GuestPhase): Pair<Int, StatusTone>? = when (phase) {
+    GuestPhase.IDLE -> null
+    GuestPhase.SENT -> R.string.guest_state_sent to StatusTone.PROGRESS
+    GuestPhase.RECEIVED -> R.string.guest_state_received to StatusTone.PROGRESS
+    GuestPhase.COMING -> R.string.guest_state_coming to StatusTone.GOOD
+}

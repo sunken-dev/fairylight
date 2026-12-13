@@ -25,14 +25,15 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         splash.setKeepOnScreenCondition { start == null }
-        val settings = (application as FairylightApp).container.settings
+        val container = (application as FairylightApp).container
+        val settings = container.settings
         lifecycleScope.launch {
             start = if (settings.setupDone.first()) Route.GuestHome else Route.Welcome
         }
         setContent {
             FairylightTheme {
                 Surface(color = MaterialTheme.colorScheme.background) {
-                    start?.let { FairylightNavHost(it) }
+                    start?.let { FairylightNavHost(it, container) }
                 }
             }
         }

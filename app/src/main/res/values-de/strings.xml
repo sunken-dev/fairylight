@@ -17,4 +17,15 @@
     <string name="bulb_confirm_text">Dein Ruf wird von Handy zu Handy weitergegeben, bis das Team ihn hat. Niemand in deiner Nähe merkt etwas.</string>
     <string name="bulb_confirm_ok">Jetzt rufen</string>
     <string name="bulb_confirm_cancel">Abbrechen</string>
+    <string name="guest_state_sent">Gesendet – wartet, bis das Team ihn empfängt</string>
+    <string name="guest_state_received">Empfangen – wartet auf eine Antwort</string>
+    <string name="guest_state_coming">Jemand kommt</string>
+    <string name="guest_no_peers">Kein Handy mit der App in der Nähe. Geh zur Bar oder zum Treffpunkt.</string>
+    <string name="guest_fallback">Noch keine Antwort. Geh zur Bar oder zum Treffpunkt.</string>
+    <string name="guest_no_code">Scanne den Code von heute am Eingang, damit dieses Handy anzeigen kann, wann das Team deinen Ruf hat.</string>
+    <string name="wrist_label">Armbandnummer (optional)</string>
+    <string name="wrist_hint">Nur das Team kann sie lesen.</string>
+    <string name="wrist_send">Nummer senden</string>
+    <string name="wrist_sent">Armbandnummer gesendet</string>
+    <string name="practice_banner">Übung – es wird nichts gesendet</string>
 </resources>

@@ -1,0 +1,176 @@
+package fairylight.sunken.dev.ui.guest
+
+import androidx.lifecycle.SavedStateHandle
+import fairylight.core.AlertReply
+import fairylight.core.GuestAlert
+import fairylight.core.GuestAlertTracker
+import fairylight.core.GuestPhase
+import fairylight.core.InMemoryAir
+import fairylight.core.MeshNode
+import fairylight.core.MeshStore
+import fairylight.core.MessageId
+import fairylight.core.MonotonicClock
+import fairylight.core.PeerId
+import fairylight.core.ReplyKind
+import fairylight.core.WristNumber
+import fairylight.core.followNode
+import fairylight.sunken.dev.haptics.ReplyHaptics
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class GuestHomeViewModelTest {
+    private val dispatcher = StandardTestDispatcher()
+    private var now = 0L
+    private val clock = MonotonicClock { now }
+
+    private class CountingHaptics : ReplyHaptics {
+        var received = 0
+        var coming = 0
+        override fun received() {
+            received++
+        }
+        override fun coming() {
+            coming++
+        }
+    }
+
+    @Before
+    fun setUp() = Dispatchers.setMain(dispatcher)
+
+    @After
+    fun tearDown() = Dispatchers.resetMain()
+
+    private inner class Fixture(scope: TestScope, saved: SavedStateHandle = SavedStateHandle()) {
+        val air = InMemoryAir()
+        val guest = MeshNode(PeerId(1), air.radioFor(PeerId(1)), MeshStore(clock), scope.backgroundScope)
+        val team = MeshNode(PeerId(2), air.radioFor(PeerId(2)), MeshStore(clock), scope.backgroundScope)
+        val tracker = GuestAlertTracker(clock) { _, _ -> true }.also { scope.backgroundScope.followNode(it, guest) }
+        val haptics = CountingHaptics()
+        val atTeam = mutableListOf<fairylight.core.Envelope>()
+        val vm: GuestHomeViewModel
+
+        init {
+            air.link(PeerId(1), PeerId(2))
+            scope.backgroundScope.launch { team.delivered.collect { atTeam += it } }
+            vm = GuestHomeViewModel(guest, tracker, Utf8Sealer, saved, haptics)
+        }
+    }
+
+    @Test
+    fun trigger_sends_one_alert_and_enters_sent() = runTest(dispatcher) {
+        val f = Fixture(this)
+        runCurrent()
+        f.vm.onBulbTriggered()
+        runCurrent()
+        assertEquals(GuestPhase.SENT, f.vm.ui.value.alert.phase)
+        assertEquals(1, f.atTeam.count { it.body is GuestAlert })
+    }
+
+    @Test
+    fun second_trigger_while_open_is_ignored() = runTest(dispatcher) {
+        val f = Fixture(this)
+        runCurrent()
+        f.vm.onBulbTriggered()
+        runCurrent()
+        f.vm.onBulbTriggered()
+        runCurrent()
+        assertEquals(1, f.atTeam.count { it.body is GuestAlert })
+    }
+
+    @Test
+    fun new_alert_allowed_once_someone_is_coming() = runTest(dispatcher) {
+        val f = Fixture(this)
+        runCurrent()
+        f.vm.onBulbTriggered()
+        runCurrent()
+        val alertId = f.vm.ui.value.alert.alertId!!
+        f.team.send(AlertReply(alertId, ReplyKind.COMING, byteArrayOf(1)), null)
+        runCurrent()
+        f.vm.onBulbTriggered()
+        runCurrent()
+        assertEquals(2, f.atTeam.count { it.body is GuestAlert })
+    }
+
+    @Test
+    fun received_reply_vibrates_once() = runTest(dispatcher) {
+        val f = Fixture(this)
+        runCurrent()
+        f.vm.onBulbTriggered()
+        runCurrent()
+        val alertId = f.vm.ui.value.alert.alertId!!
+        f.team.send(AlertReply(alertId, ReplyKind.RECEIVED, byteArrayOf(1)), null)
+        runCurrent()
+        f.team.send(AlertReply(alertId, ReplyKind.RECEIVED, byteArrayOf(2)), null)
+        runCurrent()
+        assertEquals(1, f.haptics.received)
+        f.team.send(AlertReply(alertId, ReplyKind.COMING, byteArrayOf(1)), null)
+        runCurrent()
+        assertEquals(1, f.haptics.coming)
+    }
+
+    @Test
+    fun restores_alert_from_saved_state() = runTest(dispatcher) {
+        val saved = SavedStateHandle()
+        val first = Fixture(this, saved)
+        runCurrent()
+        first.vm.onBulbTriggered()
+        runCurrent()
+        val alertId = first.vm.ui.value.alert.alertId
+
+        val second = Fixture(this, saved)
+        runCurrent()
+        assertEquals(GuestPhase.SENT, second.vm.ui.value.alert.phase)
+        assertEquals(alertId, second.vm.ui.value.alert.alertId)
+        assertEquals(0, second.haptics.received)
+    }
+
+    @Test
+    fun wrist_number_sent_after_alert() = runTest(dispatcher) {
+        val f = Fixture(this)
+        runCurrent()
+        f.vm.onBulbTriggered()
+        runCurrent()
+        f.vm.onWristNumberSubmitted(" 0427 ")
+        runCurrent()
+        val wrist = f.atTeam.map { it.body }.filterIsInstance<WristNumber>().single()
+        assertEquals(f.vm.ui.value.alert.alertId, wrist.alertId)
+        assertEquals("0427", wrist.ciphertext.decodeToString())
+        assertTrue(f.vm.ui.value.wristNumberSent)
+    }
+
+    @Test
+    fun blank_wrist_number_is_not_sent() = runTest(dispatcher) {
+        val f = Fixture(this)
+        runCurrent()
+        f.vm.onBulbTriggered()
+        runCurrent()
+        f.vm.onWristNumberSubmitted("   ")
+        runCurrent()
+        assertTrue(f.atTeam.none { it.body is WristNumber })
+    }
+
+    @Test
+    fun wrist_number_without_alert_is_ignored() = runTest(dispatcher) {
+        val f = Fixture(this)
+        runCurrent()
+        f.vm.onWristNumberSubmitted("12")
+        runCurrent()
+        assertTrue(f.atTeam.isEmpty())
+    }
+
+    @Suppress("unused")
+    private val unusedId = MessageId(0)
+}

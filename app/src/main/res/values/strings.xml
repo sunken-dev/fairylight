@@ -18,4 +18,15 @@
     <string name="bulb_confirm_text">Your call is passed from phone to phone until the team has it. Nobody around you will notice.</string>
     <string name="bulb_confirm_ok">Call now</string>
     <string name="bulb_confirm_cancel">Cancel</string>
+    <string name="guest_state_sent">Sent – waiting for the team to receive it</string>
+    <string name="guest_state_received">Received – waiting for someone to answer</string>
+    <string name="guest_state_coming">Someone is coming</string>
+    <string name="guest_no_peers">No phone with the app nearby. Go to the bar or the meeting point.</string>
+    <string name="guest_fallback">No answer yet. Go to the bar or the meeting point.</string>
+    <string name="guest_no_code">Scan tonight\'s code at the entrance so this phone can show when the team has your call.</string>
+    <string name="wrist_label">Wrist number (optional)</string>
+    <string name="wrist_hint">Only the team can read it.</string>
+    <string name="wrist_send">Send number</string>
+    <string name="wrist_sent">Wrist number sent</string>
+    <string name="practice_banner">Practice – nothing is sent</string>
 </resources>

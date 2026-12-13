@@ -1,0 +1,96 @@
+package fairylight.sunken.dev.ui.guest
+
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.Density
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import fairylight.core.GuestAlertState
+import fairylight.core.GuestPhase
+import fairylight.core.MessageId
+import fairylight.sunken.dev.ui.theme.FairylightTheme
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class GuestHomeScreenTest {
+    @get:Rule
+    val rule = createComposeRule()
+
+    private fun show(ui: GuestUi, fontScale: Float = 1f) {
+        rule.setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
+                FairylightTheme {
+                    GuestHomeScreen(
+                        ui = ui,
+                        practiceBanner = false,
+                        onBulbTriggered = {},
+                        onWristNumberSubmitted = {},
+                        onOpenSettings = {},
+                    )
+                }
+            }
+        }
+    }
+
+    private fun state(phase: GuestPhase, noPeers: Boolean = false, fallback: Boolean = false) = GuestUi(
+        alert = GuestAlertState(
+            phase = phase,
+            alertId = if (phase == GuestPhase.IDLE) null else MessageId(1),
+            noPeersNearby = noPeers,
+            showFallback = fallback,
+            hasEventCode = true,
+        ),
+        wristNumberSent = false,
+    )
+
+    @Test
+    fun shows_sent_state_text() {
+        show(state(GuestPhase.SENT))
+        rule.onNodeWithText("Sent – waiting for the team to receive it").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun shows_received_state_text() {
+        show(state(GuestPhase.RECEIVED))
+        rule.onNodeWithText("Received – waiting for someone to answer").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun shows_coming_state_text() {
+        show(state(GuestPhase.COMING))
+        rule.onNodeWithText("Someone is coming").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun no_peers_card_visible_when_alone() {
+        show(state(GuestPhase.IDLE, noPeers = true))
+        rule.onNodeWithText("No phone with the app nearby. Go to the bar or the meeting point.").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun fallback_card_visible_when_overdue() {
+        show(state(GuestPhase.SENT, fallback = true))
+        rule.onNodeWithText("No answer yet. Go to the bar or the meeting point.").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun wrist_number_field_offered_after_sending() {
+        show(state(GuestPhase.SENT))
+        rule.onNodeWithText("Wrist number (optional)").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun renders_at_font_scale_2() {
+        show(state(GuestPhase.SENT, fallback = true), fontScale = 2f)
+        rule.onNodeWithContentDescription("Hold for 2 seconds to call the awareness team").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("No answer yet. Go to the bar or the meeting point.").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithContentDescription("Settings").assertIsDisplayed()
+    }
+}
