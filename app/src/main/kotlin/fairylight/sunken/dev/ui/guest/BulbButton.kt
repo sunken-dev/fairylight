@@ -2,6 +2,7 @@ package fairylight.sunken.dev.ui.guest
 
 import android.os.Build
 import android.view.HapticFeedbackConstants
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -20,6 +21,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -36,6 +38,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.unit.IntSize
 import kotlin.math.min
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -92,24 +96,35 @@ fun BulbButton(
         }
     }
 
+    val reducedMotion = LocalReducedMotion.current
+    val pulse = if (reducedMotion) {
+        0.5f
+    } else {
+        val value by rememberInfiniteTransition(label = "glow").animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(1_800, easing = LinearEasing), RepeatMode.Reverse),
+            label = "pulse",
+        )
+        value
+    }
+    // After firing the light fades back from full brightness instead of dropping at once.
+    val flash = remember { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+
     fun trigger() {
+        if (!reducedMotion) {
+            scope.launch {
+                flash.snapTo(1f)
+                flash.animateTo(0f, tween(900))
+            }
+        }
         view.performHapticFeedback(
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.LONG_PRESS,
         )
         currentOnTriggered()
     }
 
-    val glowAlpha = if (LocalReducedMotion.current) {
-        0.55f
-    } else {
-        val pulse by rememberInfiniteTransition(label = "glow").animateFloat(
-            initialValue = 0.35f,
-            targetValue = 0.7f,
-            animationSpec = infiniteRepeatable(tween(1_800, easing = LinearEasing), RepeatMode.Reverse),
-            label = "glowAlpha",
-        )
-        pulse
-    }
 
     Canvas(
         modifier
@@ -169,7 +184,8 @@ fun BulbButton(
                 }
             },
     ) {
-        drawBulb(glowAlpha = if (enabled) glowAlpha else 0.15f, bodyAlpha = if (enabled) 1f else 0.4f, progress = progress, focused = focused)
+        val look = bulbLook(progress = maxOf(progress, flash.value), pulse = pulse)
+        drawBulb(look, enabled = enabled, progress = progress, focused = focused)
     }
 
     if (confirming) {
@@ -191,23 +207,49 @@ fun BulbButton(
     }
 }
 
+/** How the light looks while resting ([pulse] 0..1) or held ([progress] 0..1 until it fires). */
+@Immutable
+data class BulbLook(val color: Color, val glowAlpha: Float, val glowRadius: Float)
+
+private val WhiteHot = Color(0xFFFFFCF0)
+
+fun bulbLook(progress: Float, pulse: Float): BulbLook {
+    val p = progress.coerceIn(0f, 1f)
+    val eased = p * p * (3 - 2 * p)
+    val resting = 0.35f + 0.35f * pulse.coerceIn(0f, 1f)
+    return BulbLook(
+        color = if (p == 0f) Glow else lerp(Glow, WhiteHot, eased),
+        glowAlpha = resting * (1 - eased) + eased,
+        glowRadius = 1f + 0.6f * eased,
+    )
+}
+
 /** Only the round light counts, not the transparent corners of its square. */
 private fun Offset.isOnBulb(size: IntSize): Boolean {
     val radius = min(size.width, size.height) / 2f
     return (this - Offset(size.width / 2f, size.height / 2f)).getDistance() <= radius
 }
 
-private fun DrawScope.drawBulb(glowAlpha: Float, bodyAlpha: Float, progress: Float, focused: Boolean) {
+private fun DrawScope.drawBulb(look: BulbLook, enabled: Boolean, progress: Float, focused: Boolean) {
     val c = center
     val r = size.minDimension / 2
+    // The glow may reach beyond the button's bounds while held; it is not clipped.
+    val glowRadius = r * look.glowRadius
+    val glowAlpha = if (enabled) look.glowAlpha else 0.15f
     drawCircle(
-        brush = Brush.radialGradient(listOf(Glow.copy(alpha = glowAlpha), Glow.copy(alpha = 0f)), center = c, radius = r),
-        radius = r,
+        brush = Brush.radialGradient(
+            0f to look.color.copy(alpha = glowAlpha),
+            0.45f to look.color.copy(alpha = glowAlpha * 0.45f),
+            1f to look.color.copy(alpha = 0f),
+            center = c,
+            radius = glowRadius,
+        ),
+        radius = glowRadius,
         center = c,
     )
     val bodySize = Size(r * 0.62f, r * 1.0f)
     val topLeft = Offset(c.x - bodySize.width / 2, c.y - bodySize.height / 2)
-    drawOval(Glow, topLeft, bodySize, alpha = bodyAlpha)
+    drawOval(look.color, topLeft, bodySize, alpha = if (enabled) 1f else 0.4f)
     drawOval(Ink, topLeft, bodySize, style = Stroke(width = r * 0.06f))
     if (focused) {
         drawCircle(Cream, radius = r * 0.97f, center = c, style = Stroke(width = r * 0.03f))
@@ -215,7 +257,7 @@ private fun DrawScope.drawBulb(glowAlpha: Float, bodyAlpha: Float, progress: Flo
     if (progress > 0f) {
         val ring = r * 0.86f
         drawArc(
-            color = Glow,
+            color = look.color,
             startAngle = -90f,
             sweepAngle = 360f * progress,
             useCenter = false,
