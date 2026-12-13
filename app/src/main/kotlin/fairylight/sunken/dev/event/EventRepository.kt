@@ -1,0 +1,138 @@
+package fairylight.sunken.dev.event
+
+import fairylight.core.event.CodeFormat
+import fairylight.core.event.DecodedCode
+import fairylight.core.event.EntranceCode
+import fairylight.core.event.EventInfo
+import fairylight.core.event.EventRules
+import fairylight.core.event.InvalidReason
+import fairylight.core.event.TeamCode
+import fairylight.core.event.TeamCodeDecision
+import fairylight.sunken.dev.crypto.EventKeys
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+sealed interface EventMode {
+    data object None : EventMode
+
+    data class Guest(val entrance: EntranceCode) : EventMode
+
+    data class Team(val team: TeamCode) : EventMode {
+        val entrance: EntranceCode by lazy { EventKeys.entranceFor(team) }
+    }
+}
+
+val EventMode.event: EventInfo?
+    get() = when (this) {
+        EventMode.None -> null
+        is EventMode.Guest -> entrance.event
+        is EventMode.Team -> team.event
+    }
+
+sealed interface ScanOutcome {
+    data class Joined(val mode: EventMode, val clockWarning: Boolean, val conflict: Boolean = false) : ScanOutcome
+    data class Refused(val reason: RefusalReason) : ScanOutcome
+}
+
+enum class RefusalReason { INVALID_CODE, UNSUPPORTED_VERSION, OLDER_TEAM_CODE, OTHER_EVENT_ACTIVE, NO_SCREEN_LOCK, EXPIRED }
+
+/** The phone's role for tonight: no event, guest (entrance code) or team (team code). */
+class EventRepository(private val store: EventStore, private val wallClock: () -> Long) {
+    private val _mode = MutableStateFlow(load())
+    val mode: StateFlow<EventMode> = _mode.asStateFlow()
+
+    @Synchronized
+    fun applyScanned(text: String, deviceSecure: Boolean): ScanOutcome = when (val decoded = CodeFormat.decode(text)) {
+        is DecodedCode.Invalid -> ScanOutcome.Refused(
+            if (decoded.reason == InvalidReason.UNSUPPORTED_VERSION) RefusalReason.UNSUPPORTED_VERSION else RefusalReason.INVALID_CODE,
+        )
+        is DecodedCode.Entrance -> applyEntrance(decoded.code)
+        is DecodedCode.Team -> applyTeam(decoded.code, deviceSecure)
+    }
+
+    /** Creates a new event on this phone, which becomes a team phone for it. */
+    @Synchronized
+    fun createEvent(info: EventInfo): TeamCode = EventKeys.newEvent(info).also { set(EventMode.Team(it)) }
+
+    /** For a lost team phone: everyone else rescans the new version at the meeting point. */
+    @Synchronized
+    fun newTeamVersion(): TeamCode? {
+        val current = _mode.value as? EventMode.Team ?: return null
+        return EventKeys.nextTeamVersion(current.team).also { set(EventMode.Team(it)) }
+    }
+
+    @Synchronized
+    fun leave() {
+        store.clear()
+        _mode.value = EventMode.None
+    }
+
+    @Synchronized
+    fun wipeIfExpired(somethingOpen: Boolean): Boolean {
+        val event = _mode.value.event ?: return false
+        if (!EventRules.shouldWipe(wallClock(), event, somethingOpen)) return false
+        leave()
+        return true
+    }
+
+    private fun applyEntrance(code: EntranceCode): ScanOutcome {
+        if (expired(code.event)) return ScanOutcome.Refused(RefusalReason.EXPIRED)
+        val current = _mode.value
+        val currentEvent = current.event
+        if (currentEvent != null && currentEvent.eventId != code.event.eventId) {
+            return ScanOutcome.Refused(RefusalReason.OTHER_EVENT_ACTIVE)
+        }
+        if (current !is EventMode.Team) set(EventMode.Guest(code))
+        return joined(code.event)
+    }
+
+    private fun applyTeam(code: TeamCode, deviceSecure: Boolean): ScanOutcome {
+        if (expired(code.event)) return ScanOutcome.Refused(RefusalReason.EXPIRED)
+        if (!deviceSecure) return ScanOutcome.Refused(RefusalReason.NO_SCREEN_LOCK)
+        val current = _mode.value
+        val currentEvent = current.event
+        if (currentEvent != null && currentEvent.eventId != code.event.eventId) {
+            return ScanOutcome.Refused(RefusalReason.OTHER_EVENT_ACTIVE)
+        }
+        if (current !is EventMode.Team) {
+            set(EventMode.Team(code))
+            return joined(code.event)
+        }
+        return when (EventRules.compareTeamCodes(current.team, code)) {
+            TeamCodeDecision.ACCEPT_NEWER -> {
+                set(EventMode.Team(code))
+                joined(code.event)
+            }
+            TeamCodeDecision.SAME -> joined(code.event)
+            TeamCodeDecision.REJECT_OLDER -> ScanOutcome.Refused(RefusalReason.OLDER_TEAM_CODE)
+            TeamCodeDecision.CONFLICT_KEEP_CURRENT -> joined(current.team.event, conflict = true)
+            TeamCodeDecision.CONFLICT_TAKE_SCANNED -> {
+                set(EventMode.Team(code))
+                joined(code.event, conflict = true)
+            }
+            TeamCodeDecision.OTHER_EVENT -> ScanOutcome.Refused(RefusalReason.OTHER_EVENT_ACTIVE)
+        }
+    }
+
+    private fun joined(event: EventInfo, conflict: Boolean = false) =
+        ScanOutcome.Joined(_mode.value, EventRules.clockLooksWrong(wallClock(), event), conflict)
+
+    private fun expired(event: EventInfo) = wallClock() >= event.expiresAtMillis
+
+    private fun set(mode: EventMode) {
+        when (mode) {
+            EventMode.None -> store.clear()
+            is EventMode.Guest -> store.write(CodeFormat.encodeEntrance(mode.entrance))
+            is EventMode.Team -> store.write(CodeFormat.encodeTeam(mode.team))
+        }
+        _mode.value = mode
+    }
+
+    private fun load(): EventMode = when (val decoded = store.read()?.let(CodeFormat::decode)) {
+        is DecodedCode.Entrance -> EventMode.Guest(decoded.code)
+        is DecodedCode.Team -> EventMode.Team(decoded.code)
+        is DecodedCode.Invalid -> EventMode.None.also { store.clear() }
+        null -> EventMode.None
+    }
+}

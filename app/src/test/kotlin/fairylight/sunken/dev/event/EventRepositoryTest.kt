@@ -1,0 +1,161 @@
+package fairylight.sunken.dev.event
+
+import com.google.crypto.tink.Aead
+import com.google.crypto.tink.KeysetHandle
+import com.google.crypto.tink.aead.PredefinedAeadParameters
+import fairylight.core.EventId
+import fairylight.core.event.CodeFormat
+import fairylight.core.event.EventInfo
+import fairylight.sunken.dev.crypto.EventKeys
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+class EventRepositoryTest {
+    @get:Rule
+    val tmp = TemporaryFolder()
+
+    private val hour = 3_600_000L
+    private var now = 1_000 * hour
+    private val aead: Aead = KeysetHandle.generateNew(PredefinedAeadParameters.AES256_GCM, EventKeys.config)
+        .getPrimitive(EventKeys.config, Aead::class.java)
+
+    private fun info(id: Int = 1) = EventInfo(EventId(id), "Party", now, now + 10 * hour, 1, listOf("Bar"))
+    private fun file() = tmp.root.resolve("event.bin")
+    private fun repo() = EventRepository(EventStore(file(), aead)) { now }
+
+    private val team = EventKeys.newEvent(info())
+    private val entranceText = CodeFormat.encodeEntrance(EventKeys.entranceFor(team))
+    private val teamText = CodeFormat.encodeTeam(team)
+
+    @Test
+    fun starts_without_event() {
+        assertEquals(EventMode.None, repo().mode.value)
+    }
+
+    @Test
+    fun guest_code_persists_across_instances() {
+        val joined = repo().applyScanned(entranceText, deviceSecure = false)
+        assertTrue(joined is ScanOutcome.Joined)
+        val mode = repo().mode.value
+        assertTrue(mode is EventMode.Guest && mode.entrance.event == team.event)
+    }
+
+    @Test
+    fun stored_file_does_not_contain_the_code_in_clear() {
+        repo().applyScanned(teamText, deviceSecure = true)
+        assertFalse(file().readBytes().decodeToString().contains("FLT1"))
+    }
+
+    @Test
+    fun team_code_needs_screen_lock() {
+        val r = repo()
+        assertEquals(ScanOutcome.Refused(RefusalReason.NO_SCREEN_LOCK), r.applyScanned(teamText, deviceSecure = false))
+        assertEquals(EventMode.None, r.mode.value)
+    }
+
+    @Test
+    fun guest_upgrades_to_team_and_team_stays_team_on_entrance_scan() {
+        val r = repo()
+        r.applyScanned(entranceText, deviceSecure = true)
+        r.applyScanned(teamText, deviceSecure = true)
+        assertTrue(r.mode.value is EventMode.Team)
+        r.applyScanned(entranceText, deviceSecure = true)
+        assertTrue(r.mode.value is EventMode.Team)
+    }
+
+    @Test
+    fun older_team_version_refused() {
+        val r = repo()
+        r.applyScanned(CodeFormat.encodeTeam(EventKeys.nextTeamVersion(team)), deviceSecure = true)
+        assertEquals(ScanOutcome.Refused(RefusalReason.OLDER_TEAM_CODE), r.applyScanned(teamText, deviceSecure = true))
+    }
+
+    @Test
+    fun newer_team_version_accepted() {
+        val r = repo()
+        r.applyScanned(teamText, deviceSecure = true)
+        r.applyScanned(CodeFormat.encodeTeam(EventKeys.nextTeamVersion(team)), deviceSecure = true)
+        assertEquals(2, (r.mode.value as EventMode.Team).team.event.version)
+    }
+
+    @Test
+    fun conflicting_same_version_codes_end_on_the_same_winner() {
+        val other = EventKeys.nextTeamVersion(team).let { it.copyForTest(version = 1) }
+        val a = repo().also { it.applyScanned(teamText, true) }
+        val outcome = a.applyScanned(CodeFormat.encodeTeam(other), true) as ScanOutcome.Joined
+        assertTrue(outcome.conflict)
+        tmp.root.resolve("event.bin").delete()
+        val b = repo().also { it.applyScanned(CodeFormat.encodeTeam(other), true) }
+        b.applyScanned(teamText, true)
+        assertEquals((a.mode.value as EventMode.Team).team, (b.mode.value as EventMode.Team).team)
+    }
+
+    @Test
+    fun other_event_while_one_is_active_is_refused() {
+        val r = repo()
+        r.applyScanned(entranceText, true)
+        val otherEntrance = CodeFormat.encodeEntrance(EventKeys.entranceFor(EventKeys.newEvent(info(id = 2))))
+        assertEquals(ScanOutcome.Refused(RefusalReason.OTHER_EVENT_ACTIVE), r.applyScanned(otherEntrance, true))
+    }
+
+    @Test
+    fun garbage_is_invalid() {
+        assertEquals(ScanOutcome.Refused(RefusalReason.INVALID_CODE), repo().applyScanned("hello", true))
+    }
+
+    @Test
+    fun expired_code_refused() {
+        now += 11 * hour
+        assertEquals(ScanOutcome.Refused(RefusalReason.EXPIRED), repo().applyScanned(entranceText, true))
+    }
+
+    @Test
+    fun clock_warning_when_phone_clock_is_far_before_creation() {
+        now -= 2 * hour
+        val outcome = repo().applyScanned(entranceText, true) as ScanOutcome.Joined
+        assertTrue(outcome.clockWarning)
+    }
+
+    @Test
+    fun expired_event_is_wiped_and_open_items_delay_it() {
+        repo().applyScanned(entranceText, true)
+        now += 10 * hour
+        val r = repo()
+        assertFalse(r.wipeIfExpired(somethingOpen = true))
+        assertTrue(r.mode.value is EventMode.Guest)
+        assertTrue(r.wipeIfExpired(somethingOpen = false))
+        assertEquals(EventMode.None, r.mode.value)
+        assertEquals(EventMode.None, repo().mode.value)
+    }
+
+    @Test
+    fun leave_clears_storage() {
+        val r = repo()
+        r.applyScanned(entranceText, true)
+        r.leave()
+        assertEquals(EventMode.None, repo().mode.value)
+    }
+
+    @Test
+    fun corrupted_file_means_no_event() {
+        repo().applyScanned(entranceText, true)
+        file().writeBytes(byteArrayOf(1, 2, 3))
+        assertEquals(EventMode.None, repo().mode.value)
+    }
+
+    @Test
+    fun create_event_makes_this_phone_team_and_new_version_bumps() {
+        val r = repo()
+        val created = r.createEvent(info(id = 5))
+        assertEquals((r.mode.value as EventMode.Team).team, created)
+        assertEquals(2, r.newTeamVersion()!!.event.version)
+        assertEquals(2, (repo().mode.value as EventMode.Team).team.event.version)
+    }
+}
+
+private fun fairylight.core.event.TeamCode.copyForTest(version: Int) =
+    fairylight.core.event.TeamCode(event.copy(version = version), teamKey, signingKey, wristPrivateKey)
