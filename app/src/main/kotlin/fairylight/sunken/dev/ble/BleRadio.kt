@@ -1,0 +1,250 @@
+package fairylight.sunken.dev.ble
+
+import android.annotation.SuppressLint
+import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothManager
+import android.bluetooth.le.ScanResult
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import androidx.core.content.ContextCompat
+import fairylight.core.Envelope
+import fairylight.core.EventId
+import fairylight.core.MeshNode
+import fairylight.core.MonotonicClock
+import fairylight.core.PeerId
+import fairylight.core.Radio
+import fairylight.core.Received
+import fairylight.core.ble.Adverts
+import fairylight.core.ble.AlertAdvert
+import fairylight.core.ble.FastPath
+import fairylight.core.ble.MeshTiming
+import fairylight.core.ble.PeerTable
+import fairylight.core.ble.PresenceAdvert
+import fairylight.core.ble.ScanThrottle
+import fairylight.core.ble.SyncScheduler
+import fairylight.core.ble.eventTag
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import java.util.concurrent.ConcurrentHashMap
+
+data class RadioState(
+    val running: Boolean = false,
+    val bluetoothOn: Boolean = false,
+    val canAdvertise: Boolean = false,
+    val secondAdvertisingSet: Boolean = true,
+    val lastError: String? = null,
+)
+
+/**
+ * The real radio: advertisements for presence and guest alerts, a filtered scan, and short
+ * GATT syncs with phones whose digest differs. Failures are logged and counted, never thrown.
+ */
+@SuppressLint("MissingPermission") // Started only when the setup guide reports the permissions as granted.
+class BleRadio(
+    private val context: Context,
+    private val clock: MonotonicClock,
+    private val scope: CoroutineScope,
+    private val log: (String) -> Unit,
+    private val ownEvent: () -> EventId?,
+    private val ownAlertOpen: () -> Boolean,
+) : Radio {
+    private val peerTable = PeerTable(clock)
+    private val scheduler = SyncScheduler(clock)
+    private val fastPath = FastPath(clock, ownEvent)
+    private val devices = ConcurrentHashMap<PeerId, BluetoothDevice>()
+    private val _incoming = MutableSharedFlow<Received>(extraBufferCapacity = 256)
+    private val _samples = MutableSharedFlow<Pair<PeerId, Int>>(extraBufferCapacity = 64)
+    private val _state = MutableStateFlow(RadioState())
+    private val _transmitFailures = MutableStateFlow(0)
+    private val _lastSync = MutableStateFlow<Map<PeerId, Long>>(emptyMap())
+
+    private lateinit var node: MeshNode
+    private var adapter: BluetoothAdapter? = null
+    private var advertiser: BleAdvertiser? = null
+    private var scanner: BleScanner? = null
+    private var server: GattSyncServer? = null
+    private var client: GattSyncClient? = null
+    private var loops: Job? = null
+    private var receiverRegistered = false
+
+    override val peers: StateFlow<Set<PeerId>> = peerTable.peers
+    override val incoming: Flow<Received> = _incoming.asSharedFlow()
+
+    /** Every signal-strength reading of a peer, for the warmer/colder meter. */
+    val samples: SharedFlow<Pair<PeerId, Int>> = _samples.asSharedFlow()
+    val state: StateFlow<RadioState> = _state.asStateFlow()
+    val transmitFailures: StateFlow<Int> = _transmitFailures.asStateFlow()
+    val lastSync: StateFlow<Map<PeerId, Long>> = _lastSync.asStateFlow()
+
+    fun rssi(peer: PeerId): Int? = peerTable.rssi(peer)
+
+    fun attach(node: MeshNode) {
+        this.node = node
+    }
+
+    override suspend fun broadcast(envelope: Envelope) {
+        fastPath.relay(envelope)
+    }
+
+    @Synchronized
+    fun start() {
+        if (loops != null) return
+        val bluetooth = context.getSystemService(BluetoothManager::class.java)?.adapter
+        adapter = bluetooth
+        registerStateReceiver()
+        if (bluetooth == null || !bluetooth.isEnabled) {
+            _state.update { it.copy(running = false, bluetoothOn = false) }
+            return
+        }
+        advertiser = BleAdvertiser(bluetooth, log) { _transmitFailures.update { it + 1 } }
+        scanner = BleScanner(bluetooth, ScanThrottle(clock), clock::nowMillis, log, ::onScanResult)
+        server = GattSyncServer(context, scope, { node.answerSync(it) }, log).also { it.start() }
+        client = GattSyncClient(context, log)
+        _state.update { RadioState(running = true, bluetoothOn = true, canAdvertise = advertiser?.canAdvertise == true) }
+        loops = scope.launch {
+            launch { advertiseLoop() }
+            launch { scanLoop() }
+            launch { syncLoop() }
+        }
+        log("radio started")
+    }
+
+    @Synchronized
+    fun stop() {
+        loops?.cancel()
+        loops = null
+        advertiser?.stop()
+        scanner?.stop()
+        server?.stop()
+        advertiser = null
+        scanner = null
+        server = null
+        _state.update { it.copy(running = false) }
+        log("radio stopped")
+    }
+
+    private suspend fun advertiseLoop() {
+        var alternate = false
+        while (scope.isActive) {
+            val self = node.self
+            val open = ownAlertOpen()
+            val presence = Adverts.encode(PresenceAdvert(self, eventTag(ownEvent()), node.digest.value, open))
+            val alerts = fastPath.current()
+            val ad = advertiser ?: return
+            if (alerts.isEmpty()) {
+                ad.showAlert(null)
+                ad.showPresence(presence, lowLatency = open)
+            } else {
+                val alert = Adverts.encode(alerts[(clock.nowMillis() / MeshTiming.ADVERT_ALTERNATE_MILLIS % alerts.size).toInt()])
+                if (ad.showAlert(alert)) {
+                    ad.showPresence(presence, lowLatency = open)
+                } else {
+                    alternate = !alternate
+                    ad.showPresence(if (alternate) alert else presence, lowLatency = true)
+                }
+            }
+            _state.update { it.copy(secondAdvertisingSet = ad.secondAdvertisingSetAvailable()) }
+            delay(MeshTiming.ADVERT_ALTERNATE_MILLIS)
+        }
+    }
+
+    private suspend fun scanLoop() {
+        while (scope.isActive) {
+            scanner?.ensure(wantLowLatency = ownAlertOpen() || fastPath.current().isNotEmpty())
+            val before = peerTable.peers.value
+            peerTable.tick()
+            (before - peerTable.peers.value).forEach { gone ->
+                scheduler.forget(gone)
+                devices.remove(gone)
+            }
+            delay(SCAN_CHECK_MILLIS)
+        }
+    }
+
+    private suspend fun syncLoop() {
+        while (scope.isActive) {
+            delay(SYNC_CHECK_MILLIS)
+            val ours = node.digest.value
+            val peer = peerTable.peers.value.firstOrNull { peer ->
+                val presence = peerTable.presence(peer)
+                presence != null && devices.containsKey(peer) && scheduler.shouldSync(peer, presence.digest, ours)
+            } ?: continue
+            val theirDigest = peerTable.presence(peer)?.digest ?: continue
+            val device = devices[peer] ?: continue
+            scheduler.started(peer)
+            var gotNews = false
+            val ok = try {
+                val answer = client?.sync(device, node.syncRequest())
+                if (answer != null) gotNews = node.applySync(answer, peer).worthPullingAgain
+                answer != null
+            } catch (e: CancellationException) {
+                if (!scope.isActive) {
+                    scheduler.finished(peer, ok = false, theirDigest = theirDigest)
+                    throw e
+                }
+                false
+            }
+            scheduler.finished(peer, ok, theirDigest, gotNews)
+            if (ok) _lastSync.update { it + (peer to clock.nowMillis()) } else log("sync with a peer failed")
+        }
+    }
+
+    private fun onScanResult(result: ScanResult) {
+        val payload = result.scanRecord?.getServiceData(BleIds.SERVICE_PARCEL) ?: return
+        when (val advert = Adverts.decode(payload)) {
+            is PresenceAdvert -> {
+                if (!::node.isInitialized || advert.peer == node.self) return
+                devices[advert.peer] = result.device
+                peerTable.heard(advert.peer, result.rssi, advert)
+                _samples.tryEmit(advert.peer to result.rssi)
+            }
+            is AlertAdvert -> {
+                val env = fastPath.toEnvelope(advert) ?: return
+                _incoming.tryEmit(Received(env, from = PeerId(result.device.address.hashCode())))
+            }
+        }
+    }
+
+    private fun registerStateReceiver() {
+        if (receiverRegistered) return
+        ContextCompat.registerReceiver(context, stateReceiver, IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED)
+        receiverRegistered = true
+    }
+
+    private val stateReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            when (intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.ERROR)) {
+                BluetoothAdapter.STATE_ON -> {
+                    log("bluetooth on")
+                    stop()
+                    start()
+                }
+                BluetoothAdapter.STATE_TURNING_OFF, BluetoothAdapter.STATE_OFF -> {
+                    log("bluetooth off")
+                    stop()
+                    _state.update { it.copy(bluetoothOn = false) }
+                }
+            }
+        }
+    }
+
+    private companion object {
+        const val SCAN_CHECK_MILLIS = 5_000L
+        const val SYNC_CHECK_MILLIS = 2_000L
+    }
+}

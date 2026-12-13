@@ -2,12 +2,12 @@ package fairylight.sunken.dev
 
 import android.content.Context
 import android.os.SystemClock
+import android.util.Log
 import com.google.crypto.tink.Aead
 import androidx.datastore.preferences.preferencesDataStore
 import fairylight.core.EventId
 import fairylight.core.GuestAlertTracker
 import fairylight.core.GuestPhase
-import fairylight.core.InMemoryAir
 import fairylight.core.MeshNode
 import fairylight.core.MeshStore
 import fairylight.core.MonotonicClock
@@ -15,6 +15,7 @@ import fairylight.core.PeerId
 import fairylight.core.followNode
 import fairylight.core.ReplyVerifier
 import fairylight.core.practice.PracticeSession
+import fairylight.sunken.dev.ble.BleRadio
 import fairylight.sunken.dev.crypto.HpkeWristSealer
 import fairylight.sunken.dev.crypto.TinkReplyVerifier
 import fairylight.sunken.dev.crypto.WristNumberSealer
@@ -48,16 +49,25 @@ class AppContainer(context: Context, storageAead: Aead?) {
 
     private val selfId = PeerId(random.nextInt())
 
-    /** The real mesh node. Until Bluetooth arrives its radio has no peers. */
-    val realNode = MeshNode(selfId, InMemoryAir().radioFor(selfId), MeshStore(clock), appScope, random)
-
-    /** Without an event code replies cannot be verified and alerts stay "Sent". */
-    val realTracker = GuestAlertTracker(clock, verifier = null).also { appScope.followNode(it, realNode) }
-
     val events = EventRepository(
         EventStore(storageAead?.let { File(context.filesDir, "event.bin") }, storageAead),
         System::currentTimeMillis,
     )
+
+    /** The phone's Bluetooth radio; idle until [startRadio] (setup done, permissions granted). */
+    val radio: BleRadio = BleRadio(
+        context = context.applicationContext,
+        clock = clock,
+        scope = appScope,
+        log = { Log.i(LOG_TAG, it) },
+        ownEvent = { events.mode.value.event?.eventId },
+        ownAlertOpen = { realTracker.state.value.phase.let { it == GuestPhase.SENT || it == GuestPhase.RECEIVED } },
+    )
+
+    val realNode = MeshNode(selfId, radio, MeshStore(clock), appScope, random).also(radio::attach)
+
+    /** Without an event code replies cannot be verified and alerts stay "Sent". */
+    val realTracker = GuestAlertTracker(clock, verifier = null).also { appScope.followNode(it, realNode) }
 
     val currentEventId: StateFlow<EventId?> =
         events.mode.map { it.event?.eventId }.stateIn(appScope, SharingStarted.Eagerly, events.mode.value.event?.eventId)
@@ -78,6 +88,8 @@ class AppContainer(context: Context, storageAead: Aead?) {
     /** A fresh simulated world; the caller closes it. */
     fun newPracticeSession(): PracticeSession = PracticeSession(appScope, clock)
 }
+
+private const val LOG_TAG = "Fairylight"
 
 private fun verifierFor(mode: EventMode): ReplyVerifier? = when (mode) {
     EventMode.None -> null
