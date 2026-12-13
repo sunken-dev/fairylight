@@ -25,7 +25,8 @@ class PracticeSession(parent: CoroutineScope, clock: MonotonicClock) : AutoClose
     val tracker = GuestAlertTracker(clock, PracticeKeys.verifier)
 
     init {
-        val team = MeshNode(TEAM, air.radioFor(TEAM), MeshStore(clock), scope)
+        // Practising guests may call again and again; the simulated team never throttles them.
+        val team = MeshNode(TEAM, air.radioFor(TEAM), MeshStore(clock, ownAlertsPerMinute = Int.MAX_VALUE), scope)
         SimulatedTeamPhone(team, scope)
         air.link(GUEST, TEAM)
         scope.followNode(tracker, guestNode)

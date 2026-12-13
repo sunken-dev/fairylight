@@ -15,7 +15,23 @@ enum class TutorialStep {
     }
 }
 
-/** Moves the guide on by itself once the guest has done what the current step asks. */
+/**
+ * Moves the guide on as far as the guest's progress allows, and restarts it when the
+ * practice world is new (e.g. after the app was closed) while the guide was mid-way.
+ */
+fun settleTutorialStep(current: TutorialStep, ui: GuestUi): TutorialStep {
+    if (ui.alert.phase == GuestPhase.IDLE && (current == TutorialStep.WATCH_STATES || current == TutorialStep.WRIST_NUMBER)) {
+        return TutorialStep.HOLD_BULB
+    }
+    var step = current
+    while (true) {
+        val next = nextTutorialStep(step, ui)
+        if (next == step) return step
+        step = next
+    }
+}
+
+/** Moves the guide on by one step once the guest has done what the current step asks. */
 fun nextTutorialStep(current: TutorialStep, ui: GuestUi): TutorialStep = when {
     current == TutorialStep.HOLD_BULB && ui.alert.phase != GuestPhase.IDLE -> TutorialStep.WATCH_STATES
     current == TutorialStep.WATCH_STATES && ui.alert.phase == GuestPhase.COMING -> TutorialStep.WRIST_NUMBER

@@ -13,8 +13,15 @@ class MeshStore(
     private val clock: MonotonicClock,
     private val maxHops: Int = 8,
     private val capacity: Int = 2_000,
+    private val ownAlertsPerMinute: Int = 3,
 ) {
-    private enum class Budget(val perMinute: Int) { OWN_ALERT(3), RELAYED_ALERT(30), OTHER(60) }
+    private enum class Budget { OWN_ALERT, RELAYED_ALERT, OTHER }
+
+    private fun Budget.perMinute(): Int = when (this) {
+        Budget.OWN_ALERT -> ownAlertsPerMinute
+        Budget.RELAYED_ALERT -> 30
+        Budget.OTHER -> 60
+    }
     private class Entry(val envelope: Envelope, val receivedAt: Long)
 
     private val entries = LinkedHashMap<MessageId, Entry>()
@@ -76,7 +83,7 @@ class MeshStore(
     private fun admit(neighbour: PeerId, budget: Budget, now: Long): Boolean {
         val times = recent.getOrPut(neighbour to budget) { ArrayDeque() }
         while (times.isNotEmpty() && times.first() <= now - RATE_WINDOW_MILLIS) times.removeFirst()
-        if (times.size >= budget.perMinute) return false
+        if (times.size >= budget.perMinute()) return false
         times.addLast(now)
         return true
     }

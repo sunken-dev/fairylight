@@ -20,11 +20,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import fairylight.sunken.dev.ui.theme.PracticeBannerContainer
+import fairylight.sunken.dev.ui.theme.PracticeBannerContent
 
-enum class StatusTone { PROGRESS, GOOD, WARNING, INFO }
+enum class StatusTone { PROGRESS, GOOD, WARNING, INFO, PRACTICE }
 
 /** One status line: icon plus text, never color alone, announced when it changes. */
 @Composable
@@ -33,10 +36,14 @@ fun GuestStatusCard(
     tone: StatusTone,
     modifier: Modifier = Modifier,
     liveRegion: LiveRegionMode = LiveRegionMode.Polite,
+    announcementPrefix: String? = null,
 ) {
     val (container, content, icon) = toneStyle(tone)
     Card(
-        modifier = modifier.fillMaxWidth().semantics(mergeDescendants = true) { this.liveRegion = liveRegion },
+        modifier = modifier.fillMaxWidth().semantics(mergeDescendants = true) {
+            this.liveRegion = liveRegion
+            if (announcementPrefix != null) contentDescription = announcementPrefix + text
+        },
         colors = CardDefaults.cardColors(containerColor = container, contentColor = content),
     ) {
         Row(
@@ -58,5 +65,6 @@ private fun toneStyle(tone: StatusTone): Triple<Color, Color, ImageVector> {
         StatusTone.GOOD -> Triple(s.tertiaryContainer, s.onTertiaryContainer, Icons.Filled.CheckCircle)
         StatusTone.WARNING -> Triple(s.errorContainer, s.onErrorContainer, Icons.Filled.Warning)
         StatusTone.INFO -> Triple(s.surfaceContainerHigh, s.onSurface, Icons.Filled.Info)
+        StatusTone.PRACTICE -> Triple(PracticeBannerContainer, PracticeBannerContent, Icons.Filled.Info)
     }
 }

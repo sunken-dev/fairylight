@@ -41,8 +41,10 @@ fun GuestHomeScreen(
 ) {
     val alert = ui.alert
     val open = alert.phase == GuestPhase.SENT || alert.phase == GuestPhase.RECEIVED
+    val prefix = if (practiceBanner) stringResource(R.string.practice_prefix) else null
     Scaffold(
         topBar = {
+            Column {
             TopAppBar(
                 title = { Text(stringResource(if (practiceBanner) R.string.settings_practice else R.string.app_name)) },
                 navigationIcon = {
@@ -60,6 +62,8 @@ fun GuestHomeScreen(
                     }
                 },
             )
+            if (practiceBanner) PracticeBanner()
+            }
         },
     ) { padding ->
         Column(
@@ -67,7 +71,6 @@ fun GuestHomeScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            if (practiceBanner) PracticeBanner()
             banner()
             BulbButton(onTriggered = onBulbTriggered, enabled = !open)
             Text(
@@ -81,11 +84,12 @@ fun GuestHomeScreen(
                     text = stringResource(text),
                     tone = tone,
                     liveRegion = if (alert.phase == GuestPhase.COMING) LiveRegionMode.Assertive else LiveRegionMode.Polite,
+                    announcementPrefix = prefix,
                 )
             }
-            if (open && !alert.hasEventCode) GuestStatusCard(stringResource(R.string.guest_no_code), StatusTone.INFO)
-            if (alert.showFallback) GuestStatusCard(stringResource(R.string.guest_fallback), StatusTone.WARNING)
-            if (alert.noPeersNearby) GuestStatusCard(stringResource(R.string.guest_no_peers), StatusTone.WARNING)
+            if (open && !alert.hasEventCode) GuestStatusCard(stringResource(R.string.guest_no_code), StatusTone.INFO, announcementPrefix = prefix)
+            if (alert.showFallback) GuestStatusCard(stringResource(R.string.guest_fallback), StatusTone.WARNING, announcementPrefix = prefix)
+            if (alert.noPeersNearby) GuestStatusCard(stringResource(R.string.guest_no_peers), StatusTone.WARNING, announcementPrefix = prefix)
             if (alert.phase != GuestPhase.IDLE) {
                 if (ui.wristNumberSent) {
                     GuestStatusCard(stringResource(R.string.wrist_sent), StatusTone.INFO)

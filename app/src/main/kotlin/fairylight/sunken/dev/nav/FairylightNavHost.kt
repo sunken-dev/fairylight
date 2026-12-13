@@ -25,7 +25,7 @@ import fairylight.sunken.dev.ui.guest.GuestHomeViewModel
 import fairylight.sunken.dev.ui.guest.Utf8Sealer
 import fairylight.sunken.dev.ui.practice.PracticeScreen
 import fairylight.sunken.dev.ui.practice.TutorialStep
-import fairylight.sunken.dev.ui.practice.nextTutorialStep
+import fairylight.sunken.dev.ui.practice.settleTutorialStep
 import kotlinx.coroutines.launch
 import fairylight.sunken.dev.ui.setup.SetupBanner
 import fairylight.sunken.dev.ui.setup.SetupRoute
@@ -77,13 +77,15 @@ fun FairylightNavHost(start: Route, container: AppContainer) {
                 }
                 val ui by vm.ui.collectAsStateWithLifecycle()
                 var step by rememberSaveable { mutableStateOf(TutorialStep.HOLD_BULB) }
-                LaunchedEffect(ui) { step = nextTutorialStep(step, ui) }
-                val scope = rememberCoroutineScope()
+                LaunchedEffect(ui, step) {
+                    step = settleTutorialStep(step, ui)
+                    if (step == TutorialStep.DONE) container.appScope.launch { container.settings.setTutorialDone(true) }
+                }
                 fun leave() {
                     if (backStack.size > 1) backStack.removeLastOrNull() else backStack.replaceAll(Route.GuestHome)
                 }
                 fun finish() {
-                    scope.launch { container.settings.setTutorialDone(true) }
+                    container.appScope.launch { container.settings.setTutorialDone(true) }
                     leave()
                 }
                 PracticeScreen(

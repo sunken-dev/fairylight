@@ -73,4 +73,5 @@
     <string name="banner_battery">Akkusparen kann Fairylight in der Tasche stoppen.</string>
     <string name="banner_vendor">Prüfe die eigene Akku-Einstellung deines Handys für Fairylight.</string>
     <string name="banner_fix">Beheben</string>
+    <string name="practice_prefix">"Übung: "</string>
 </resources>

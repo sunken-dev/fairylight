@@ -1,6 +1,12 @@
 package fairylight.sunken.dev.ui.practice
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.unit.Density
+import fairylight.core.GuestPhase
+import fairylight.core.MessageId
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -21,11 +27,13 @@ class PracticeScreenTest {
 
     private val calls = mutableListOf<String>()
 
-    private fun show(step: TutorialStep) {
+    private fun show(step: TutorialStep, phase: GuestPhase = GuestPhase.IDLE, fontScale: Float = 1f) {
         rule.setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
             FairylightTheme {
                 PracticeScreen(
-                    ui = GuestUi(GuestAlertState(), wristNumberSent = false),
+                    ui = GuestUi(GuestAlertState(phase = phase, alertId = if (phase == GuestPhase.IDLE) null else MessageId(1), hasEventCode = true), wristNumberSent = false),
                     step = step,
                     onBulbTriggered = {},
                     onWristNumberSubmitted = {},
@@ -36,13 +44,21 @@ class PracticeScreenTest {
                     onClose = { calls += "close" },
                 )
             }
+            }
         }
     }
 
     @Test
-    fun practice_banner_always_visible() {
-        show(TutorialStep.SANDBOX)
-        rule.onNodeWithText("Practice – nothing is sent").performScrollTo().assertIsDisplayed()
+    fun practice_banner_stays_visible_while_scrolling() {
+        show(TutorialStep.SANDBOX, phase = GuestPhase.SENT, fontScale = 2f)
+        rule.onNodeWithText("Wrist number (optional)").performScrollTo()
+        rule.onNodeWithText("Practice – nothing is sent").assertIsDisplayed()
+    }
+
+    @Test
+    fun practice_status_is_announced_as_practice() {
+        show(TutorialStep.SANDBOX, phase = GuestPhase.COMING)
+        rule.onNode(hasContentDescription("Practice: Someone is coming")).assertExists()
     }
 
     @Test

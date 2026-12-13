@@ -45,6 +45,17 @@ class PracticeSessionTest {
     }
 
     @Test
+    fun repeated_practice_alerts_are_all_answered() = runTest {
+        val session = PracticeSession(backgroundScope, clock())
+        runCurrent()
+        repeat(5) {
+            session.alert()
+            advanceTimeBy(8_000)
+            assertEquals(GuestPhase.COMING, session.tracker.state.value.phase, "alert ${it + 1}")
+        }
+    }
+
+    @Test
     fun practice_traffic_never_reaches_real_node() = runTest {
         val realAir = InMemoryAir()
         val real = MeshNode(PeerId(1), realAir.radioFor(PeerId(1)), MeshStore(clock()), backgroundScope)
