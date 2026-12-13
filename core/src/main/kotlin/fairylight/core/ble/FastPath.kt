@@ -22,6 +22,8 @@ class FastPath(private val clock: MonotonicClock, private val ownEvent: () -> Ev
         val body = envelope.body as? GuestAlert ?: return
         if (envelope.id in relayed) return
         relayed[envelope.id] = Relayed(AlertAdvert(envelope.id, body.zone, envelope.hops, eventTag(envelope.eventId)), clock.nowMillis())
+        // Bounded: a sender changing its address could otherwise grow the list and drown real alerts.
+        while (relayed.size > MAX_RELAYED) relayed.remove(relayed.keys.first())
     }
 
     /** Alerts to advertise now, newest first. */
@@ -38,7 +40,8 @@ class FastPath(private val clock: MonotonicClock, private val ownEvent: () -> Ev
         return Envelope(advert.alertId, eventId, UNKNOWN_ORIGIN, advert.hops, ageMillis = 0, body = GuestAlert(advert.zone))
     }
 
-    private companion object {
-        val UNKNOWN_ORIGIN = PeerId(0)
+    companion object {
+        const val MAX_RELAYED = 16
+        private val UNKNOWN_ORIGIN = PeerId(0)
     }
 }

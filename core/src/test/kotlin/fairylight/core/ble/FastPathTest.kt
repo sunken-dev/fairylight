@@ -37,6 +37,18 @@ class FastPathTest {
     }
 
     @Test
+    fun relay_list_is_capped_and_keeps_the_newest() {
+        val fast = FastPath(clock) { null }
+        repeat(100) {
+            fast.relay(envelope(GuestAlert(null), id = MessageId(it.toLong())))
+            clock.advance(1)
+        }
+        val current = fast.current()
+        assertEquals(FastPath.MAX_RELAYED, current.size)
+        assertEquals(MessageId(99), current.first().alertId)
+    }
+
+    @Test
     fun heard_alert_becomes_an_envelope_for_our_event() {
         val fast = FastPath(clock) { EventId(7) }
         val env = fast.toEnvelope(AlertAdvert(MessageId(3), ZoneId(1), hops = 2, eventTag = eventTag(EventId(7))))!!
