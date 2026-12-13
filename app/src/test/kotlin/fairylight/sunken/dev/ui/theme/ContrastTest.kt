@@ -1,0 +1,50 @@
+package fairylight.sunken.dev.ui.theme
+
+import androidx.compose.ui.graphics.Color
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ContrastTest {
+    @Test
+    fun contrast_of_black_on_white_is_21() {
+        assertEquals(21.0, contrastRatio(Color.Black, Color.White), 0.01)
+    }
+
+    @Test
+    fun contrast_is_symmetric() {
+        assertEquals(contrastRatio(Color.Red, Color.Blue), contrastRatio(Color.Blue, Color.Red), 0.0001)
+    }
+
+    @Test
+    fun all_theme_text_pairs_reach_aa() {
+        val s = FairylightColorScheme
+        val pairs = mapOf(
+            "primary" to (s.onPrimary to s.primary),
+            "primaryContainer" to (s.onPrimaryContainer to s.primaryContainer),
+            "secondary" to (s.onSecondary to s.secondary),
+            "secondaryContainer" to (s.onSecondaryContainer to s.secondaryContainer),
+            "tertiary" to (s.onTertiary to s.tertiary),
+            "tertiaryContainer" to (s.onTertiaryContainer to s.tertiaryContainer),
+            "background" to (s.onBackground to s.background),
+            "surface" to (s.onSurface to s.surface),
+            "surfaceVariant" to (s.onSurfaceVariant to s.surfaceVariant),
+            "secondaryTextOnSurface" to (s.onSurfaceVariant to s.surface),
+            "surfaceContainer" to (s.onSurface to s.surfaceContainer),
+            "surfaceContainerHigh" to (s.onSurface to s.surfaceContainerHigh),
+            "surfaceContainerHighest" to (s.onSurface to s.surfaceContainerHighest),
+            "error" to (s.onError to s.error),
+            "errorContainer" to (s.onErrorContainer to s.errorContainer),
+            "practiceBanner" to (PracticeBannerContent to PracticeBannerContainer),
+            "readyBanner" to (ReadyContent to ReadyContainer),
+        )
+        val failing = pairs.filterValues { (fg, bg) -> contrastRatio(fg, bg) < 4.5 }.keys
+        assertTrue("Pairs below 4.5:1: $failing", failing.isEmpty())
+    }
+
+    @Test
+    fun outline_is_visible_against_background() {
+        val s = FairylightColorScheme
+        assertTrue(contrastRatio(s.outline, s.background) >= 3.0)
+    }
+}

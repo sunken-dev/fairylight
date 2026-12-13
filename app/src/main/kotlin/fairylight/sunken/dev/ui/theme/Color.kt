@@ -1,0 +1,58 @@
+package fairylight.sunken.dev.ui.theme
+
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import kotlin.math.max
+import kotlin.math.min
+
+val Night = Color(0xFF0E1020)
+val Glow = Color(0xFFFFD866)
+val Cream = Color(0xFFF6F0E2)
+val Ink = Color(0xFF131210)
+
+val PracticeBannerContainer = Color(0xFF3B2E5A)
+val PracticeBannerContent = Color(0xFFEDE3FF)
+val ReadyContainer = Color(0xFF1E4A2B)
+val ReadyContent = Color(0xFFD7F5DD)
+
+/** Dark-only brand scheme; every on/container pair reaches WCAG AA (see ContrastTest). */
+val FairylightColorScheme: ColorScheme = darkColorScheme(
+    primary = Glow,
+    onPrimary = Ink,
+    primaryContainer = Color(0xFF4A3E12),
+    onPrimaryContainer = Color(0xFFFFEDB3),
+    secondary = Color(0xFFC6B3F0),
+    onSecondary = Ink,
+    secondaryContainer = PracticeBannerContainer,
+    onSecondaryContainer = PracticeBannerContent,
+    tertiary = Color(0xFF9ED7A3),
+    onTertiary = Ink,
+    tertiaryContainer = ReadyContainer,
+    onTertiaryContainer = ReadyContent,
+    background = Night,
+    onBackground = Cream,
+    surface = Night,
+    onSurface = Cream,
+    surfaceVariant = Color(0xFF262A40),
+    onSurfaceVariant = Color(0xFFCFC9BB),
+    surfaceContainerLowest = Color(0xFF090B16),
+    surfaceContainerLow = Color(0xFF141729),
+    surfaceContainer = Color(0xFF191C30),
+    surfaceContainerHigh = Color(0xFF212538),
+    surfaceContainerHighest = Color(0xFF2B2F44),
+    outline = Color(0xFF8E8A9C),
+    outlineVariant = Color(0xFF45485C),
+    error = Color(0xFFFF8F87),
+    onError = Ink,
+    errorContainer = Color(0xFF6B1D1A),
+    onErrorContainer = Color(0xFFFFDAD6),
+)
+
+/** WCAG 2.x contrast ratio between two opaque colors (1.0 to 21.0). */
+fun contrastRatio(foreground: Color, background: Color): Double {
+    val a = foreground.luminance().toDouble()
+    val b = background.luminance().toDouble()
+    return (max(a, b) + 0.05) / (min(a, b) + 0.05)
+}

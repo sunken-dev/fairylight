@@ -1,4 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name" translatable="false">Fairylight</string>
+    <string name="navigate_back">Back</string>
+    <string name="action_next">Next</string>
+    <string name="settings_title">Settings</string>
+    <string name="settings_practice">Practice</string>
+    <string name="settings_practice_summary">Try everything without sending anything</string>
+    <string name="settings_setup">Setup guide</string>
+    <string name="settings_setup_summary">Check Bluetooth, permissions and battery</string>
+    <string name="settings_language">Language</string>
+    <string name="settings_language_summary">Choose the app language</string>
+    <string name="settings_about">About</string>
+    <string name="settings_version">Version %1$s</string>
 </resources>

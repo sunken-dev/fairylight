@@ -1,0 +1,22 @@
+package fairylight.sunken.dev.nav
+
+import androidx.navigation3.runtime.NavKey
+import kotlinx.serialization.Serializable
+
+@Serializable
+sealed interface Route : NavKey {
+    @Serializable
+    data object Welcome : Route
+
+    @Serializable
+    data object Setup : Route
+
+    @Serializable
+    data object Practice : Route
+
+    @Serializable
+    data object GuestHome : Route
+
+    @Serializable
+    data object Settings : Route
+}

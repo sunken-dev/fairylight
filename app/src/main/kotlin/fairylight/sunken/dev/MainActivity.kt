@@ -4,29 +4,35 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.lifecycle.lifecycleScope
+import fairylight.sunken.dev.nav.FairylightNavHost
+import fairylight.sunken.dev.nav.Route
+import fairylight.sunken.dev.ui.theme.FairylightTheme
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
+    private var start by mutableStateOf<Route?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
-        installSplashScreen()
+        val splash = installSplashScreen()
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        splash.setKeepOnScreenCondition { start == null }
+        val settings = (application as FairylightApp).container.settings
+        lifecycleScope.launch {
+            start = if (settings.setupDone.first()) Route.GuestHome else Route.Welcome
+        }
         setContent {
-            MaterialTheme {
-                Surface(Modifier.fillMaxSize()) {
-                    Image(
-                        painter = painterResource(R.drawable.ic_logo),
-                        contentDescription = stringResource(R.string.app_name),
-                        modifier = Modifier.safeDrawingPadding(),
-                    )
+            FairylightTheme {
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    start?.let { FairylightNavHost(it) }
                 }
             }
         }
