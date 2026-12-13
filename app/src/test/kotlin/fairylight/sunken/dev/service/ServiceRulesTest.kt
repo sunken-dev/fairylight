@@ -43,10 +43,10 @@ class ServiceRulesTest {
     @Test
     fun gap_only_within_the_same_boot_while_expected() {
         val min = 60_000L
-        assertFalse(HeartbeatGap.detected(lastHeartbeatWall = 0, lastBoot = 3, nowWall = 14 * min, currentBoot = 3, serviceExpected = true))
-        assertTrue(HeartbeatGap.detected(lastHeartbeatWall = 0, lastBoot = 3, nowWall = 16 * min, currentBoot = 3, serviceExpected = true))
-        assertFalse(HeartbeatGap.detected(lastHeartbeatWall = 0, lastBoot = 3, nowWall = 16 * min, currentBoot = 4, serviceExpected = true))
-        assertFalse(HeartbeatGap.detected(lastHeartbeatWall = 0, lastBoot = 3, nowWall = 16 * min, currentBoot = 3, serviceExpected = false))
+        assertFalse(HeartbeatGap.detected(lastHeartbeatWall = 0, lastBoot = 3, nowWall = 59 * min, currentBoot = 3, serviceExpected = true))
+        assertTrue(HeartbeatGap.detected(lastHeartbeatWall = 0, lastBoot = 3, nowWall = 61 * min, currentBoot = 3, serviceExpected = true))
+        assertFalse(HeartbeatGap.detected(lastHeartbeatWall = 0, lastBoot = 3, nowWall = 61 * min, currentBoot = 4, serviceExpected = true))
+        assertFalse(HeartbeatGap.detected(lastHeartbeatWall = 0, lastBoot = 3, nowWall = 61 * min, currentBoot = 3, serviceExpected = false))
     }
 
     @Test

@@ -111,6 +111,12 @@ class AppContainer(context: Context, storageAead: Aead?) {
                 .distinctUntilChanged()
                 .collect { open -> if (open != null) openAlerts.save(open) else openAlerts.clear() }
         }
+        // Sending an alert counts as using the app for the background lifetime (spec: "12 h after the last open or alert").
+        appScope.launch {
+            realTracker.state.map { it.alertId }.distinctUntilChanged().collect { id ->
+                if (id != null) settings.markUsed(System.currentTimeMillis())
+            }
+        }
         var previousEvent = events.mode.value.event?.eventId
         appScope.launch(start = CoroutineStart.UNDISPATCHED) {
             events.mode.collect { mode ->

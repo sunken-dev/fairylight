@@ -23,7 +23,11 @@ object ServiceLifetime {
  */
 object HeartbeatGap {
     const val HEARTBEAT_MILLIS = 5 * 60_000L
-    private const val MAX_GAP_MILLIS = 15 * 60_000L
+    /**
+     * Generous on purpose: with the screen off and nobody nearby the processor may sleep and
+     * delay heartbeats without the service being killed (to be measured in the field test).
+     */
+    private const val MAX_GAP_MILLIS = 60 * 60_000L
 
     fun detected(lastHeartbeatWall: Long, lastBoot: Int, nowWall: Long, currentBoot: Int, serviceExpected: Boolean): Boolean =
         serviceExpected && lastBoot == currentBoot && nowWall - lastHeartbeatWall > MAX_GAP_MILLIS

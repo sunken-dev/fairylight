@@ -17,6 +17,7 @@ import androidx.core.content.ContextCompat
 import fairylight.sunken.dev.FairylightApp
 import fairylight.sunken.dev.MainActivity
 import fairylight.sunken.dev.R
+import fairylight.sunken.dev.event.EventMode
 import fairylight.sunken.dev.event.event
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -106,16 +107,17 @@ class MeshService : Service() {
         val switchOff = PendingIntent.getService(
             this, 1, Intent(this, MeshService::class.java).setAction(ACTION_SWITCH_OFF), PendingIntent.FLAG_IMMUTABLE,
         )
-        return NotificationCompat.Builder(this, CHANNEL_ID)
+        val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_launcher_monochrome)
             .setContentTitle(getString(R.string.service_title))
             .setContentText(getString(R.string.service_text))
             .setOngoing(true)
             .setSilent(true)
             .setContentIntent(open)
-            .addAction(0, getString(R.string.service_switch_off), switchOff)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
-            .build()
+        // Guests leaving early may switch off; team phones stay on duty (spec).
+        if (container.events.mode.value !is EventMode.Team) builder.addAction(0, getString(R.string.service_switch_off), switchOff)
+        return builder.build()
     }
 
     companion object {
