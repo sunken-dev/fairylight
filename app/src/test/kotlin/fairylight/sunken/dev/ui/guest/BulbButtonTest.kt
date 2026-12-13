@@ -18,6 +18,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
@@ -158,6 +159,7 @@ class BulbButtonTest {
     fun keyboard_enter_asks_for_confirmation() {
         show()
         bulb().requestFocus()
+        bulb().assertIsFocused()
         bulb().performKeyInput { pressKey(Key.Enter) }
         rule.mainClock.advanceTimeBy(500)
         rule.onNodeWithText("Call now").assertIsDisplayed()

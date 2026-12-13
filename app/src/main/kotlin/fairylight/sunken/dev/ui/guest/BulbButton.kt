@@ -10,6 +10,8 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.size
@@ -53,6 +55,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import fairylight.sunken.dev.R
+import fairylight.sunken.dev.ui.theme.Cream
 import fairylight.sunken.dev.ui.theme.Glow
 import fairylight.sunken.dev.ui.theme.Ink
 import fairylight.sunken.dev.ui.theme.LocalReducedMotion
@@ -76,6 +79,8 @@ fun BulbButton(
     val currentOnTriggered by rememberUpdatedState(onTriggered)
     var progress by remember { mutableFloatStateOf(0f) }
     var confirming by rememberSaveable { mutableStateOf(false) }
+    val interactionSource = remember { MutableInteractionSource() }
+    val focused by interactionSource.collectIsFocusedAsState()
 
     val label = stringResource(R.string.bulb_action)
 
@@ -130,7 +135,7 @@ fun BulbButton(
                     false
                 }
             }
-            .focusable(enabled)
+            .focusable(enabled, interactionSource)
             .pointerInput(enabled, holdMillis) {
                 if (!enabled) return@pointerInput
                 // The hold timer is a child of the gesture, so restarting or cancelling the
@@ -163,7 +168,7 @@ fun BulbButton(
                 }
             },
     ) {
-        drawBulb(glowAlpha = if (enabled) glowAlpha else 0.15f, bodyAlpha = if (enabled) 1f else 0.4f, progress = progress)
+        drawBulb(glowAlpha = if (enabled) glowAlpha else 0.15f, bodyAlpha = if (enabled) 1f else 0.4f, progress = progress, focused = focused)
     }
 
     if (confirming) {
@@ -185,7 +190,7 @@ fun BulbButton(
     }
 }
 
-private fun DrawScope.drawBulb(glowAlpha: Float, bodyAlpha: Float, progress: Float) {
+private fun DrawScope.drawBulb(glowAlpha: Float, bodyAlpha: Float, progress: Float, focused: Boolean) {
     val c = center
     val r = size.minDimension / 2
     drawCircle(
@@ -197,6 +202,9 @@ private fun DrawScope.drawBulb(glowAlpha: Float, bodyAlpha: Float, progress: Flo
     val topLeft = Offset(c.x - bodySize.width / 2, c.y - bodySize.height / 2)
     drawOval(Glow, topLeft, bodySize, alpha = bodyAlpha)
     drawOval(Ink, topLeft, bodySize, style = Stroke(width = r * 0.06f))
+    if (focused) {
+        drawCircle(Cream, radius = r * 0.97f, center = c, style = Stroke(width = r * 0.03f))
+    }
     if (progress > 0f) {
         val ring = r * 0.86f
         drawArc(
