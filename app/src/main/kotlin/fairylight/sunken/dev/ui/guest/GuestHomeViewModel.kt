@@ -11,6 +11,7 @@ import fairylight.core.MeshNode
 import fairylight.core.MessageId
 import fairylight.core.WristNumber
 import fairylight.sunken.dev.haptics.ReplyHaptics
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -19,17 +20,24 @@ import kotlinx.coroutines.launch
 
 data class GuestUi(val alert: GuestAlertState, val wristNumberSent: Boolean)
 
+/**
+ * The guest's alert screen. With [saved] the open alert survives process death; practice
+ * passes null because a restored practice alert would have no simulated team to answer it.
+ */
 class GuestHomeViewModel(
     private val node: MeshNode,
     private val tracker: GuestAlertTracker,
     private val sealer: WristNumberSealer,
-    private val saved: SavedStateHandle,
+    private val saved: SavedStateHandle?,
     private val haptics: ReplyHaptics,
-) : ViewModel() {
+    closeables: List<AutoCloseable> = emptyList(),
+) : ViewModel(*closeables.toTypedArray()) {
+
+    private val wristSent = MutableStateFlow(saved?.get<Boolean>(KEY_WRIST_SENT) ?: false)
 
     val ui: StateFlow<GuestUi> =
-        combine(tracker.state, saved.getStateFlow(KEY_WRIST_SENT, false), ::GuestUi)
-            .stateIn(viewModelScope, SharingStarted.Eagerly, GuestUi(tracker.state.value, saved[KEY_WRIST_SENT] ?: false))
+        combine(tracker.state, wristSent, ::GuestUi)
+            .stateIn(viewModelScope, SharingStarted.Eagerly, GuestUi(tracker.state.value, wristSent.value))
 
     init {
         restoreIfNeeded()
@@ -52,7 +60,7 @@ class GuestHomeViewModel(
     fun onBulbTriggered() {
         val phase = tracker.state.value.phase
         if (phase == GuestPhase.SENT || phase == GuestPhase.RECEIVED) return
-        saved[KEY_WRIST_SENT] = false
+        setWristSent(false)
         viewModelScope.launch {
             tracker.onSent(node.send(GuestAlert(zone = null), eventId = null))
         }
@@ -62,12 +70,18 @@ class GuestHomeViewModel(
         val alertId = tracker.state.value.alertId ?: return
         val trimmed = number.trim()
         if (trimmed.isEmpty()) return
-        saved[KEY_WRIST_SENT] = true
+        setWristSent(true)
         viewModelScope.launch { node.send(WristNumber(alertId, sealer.seal(trimmed)), eventId = null) }
     }
 
     /** After process death the tracker is new and empty; bring back the open alert. */
+    private fun setWristSent(value: Boolean) {
+        wristSent.value = value
+        saved?.set(KEY_WRIST_SENT, value)
+    }
+
     private fun restoreIfNeeded() {
+        val saved = saved ?: return
         if (tracker.state.value.phase != GuestPhase.IDLE) return
         val id = saved.get<Long>(KEY_ALERT_ID) ?: return
         val phase = saved.get<String>(KEY_PHASE)?.let(GuestPhase::valueOf) ?: return
@@ -76,6 +90,7 @@ class GuestHomeViewModel(
     }
 
     private fun save(state: GuestAlertState) {
+        val saved = saved ?: return
         saved[KEY_ALERT_ID] = state.alertId?.value
         saved[KEY_PHASE] = state.phase.name
         saved[KEY_SENT_AT] = state.sentAtMillis

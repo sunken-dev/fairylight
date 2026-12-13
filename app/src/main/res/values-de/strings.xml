@@ -28,4 +28,13 @@
     <string name="wrist_send">Nummer senden</string>
     <string name="wrist_sent">Armbandnummer gesendet</string>
     <string name="practice_banner">Übung – es wird nichts gesendet</string>
+    <string name="practice_close">Übung beenden</string>
+    <string name="tutorial_hold">Halte das Licht 2 Sekunden lang. Beim Üben wird nichts gesendet.</string>
+    <string name="tutorial_watch">Sieh zu, wie sich der Status ändert: Gesendet, dann Empfangen, dann Jemand kommt. Jeden Schritt spürst du auch als kurze Vibration.</string>
+    <string name="tutorial_wrist">Wenn du willst, gib deine Armbandnummer ein. Sie hilft dem Team, dich zu finden, und nur das Team kann sie lesen.</string>
+    <string name="tutorial_done_title">Du bist bereit</string>
+    <string name="tutorial_done">Wenn du Hilfe brauchst, halte das Licht. Kommt keine Antwort, geh zur Bar oder zum Treffpunkt.</string>
+    <string name="tutorial_skip">Überspringen</string>
+    <string name="tutorial_keep">Weiter üben</string>
+    <string name="tutorial_finish">Fertig</string>
 </resources>

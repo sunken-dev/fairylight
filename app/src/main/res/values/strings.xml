@@ -29,4 +29,13 @@
     <string name="wrist_send">Send number</string>
     <string name="wrist_sent">Wrist number sent</string>
     <string name="practice_banner">Practice – nothing is sent</string>
+    <string name="practice_close">Close practice</string>
+    <string name="tutorial_hold">Hold the light for 2 seconds. Nothing is sent while you practise.</string>
+    <string name="tutorial_watch">Watch the status change: Sent, then Received, then Someone is coming. You also feel each step as a short vibration.</string>
+    <string name="tutorial_wrist">If you like, add your wrist number. It helps the team find you, and only the team can read it.</string>
+    <string name="tutorial_done_title">You\'re ready</string>
+    <string name="tutorial_done">When you need help, hold the light. If no answer comes, go to the bar or the meeting point.</string>
+    <string name="tutorial_skip">Skip</string>
+    <string name="tutorial_keep">Keep practising</string>
+    <string name="tutorial_finish">Finish</string>
 </resources>

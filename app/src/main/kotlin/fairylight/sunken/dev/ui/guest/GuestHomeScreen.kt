@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -34,18 +35,28 @@ fun GuestHomeScreen(
     practiceBanner: Boolean,
     onBulbTriggered: () -> Unit,
     onWristNumberSubmitted: (String) -> Unit,
-    onOpenSettings: () -> Unit,
-    setupBanner: @Composable () -> Unit = {},
+    onOpenSettings: (() -> Unit)?,
+    onClose: (() -> Unit)? = null,
+    banner: @Composable () -> Unit = {},
 ) {
     val alert = ui.alert
     val open = alert.phase == GuestPhase.SENT || alert.phase == GuestPhase.RECEIVED
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.app_name)) },
+                title = { Text(stringResource(if (practiceBanner) R.string.settings_practice else R.string.app_name)) },
+                navigationIcon = {
+                    if (onClose != null) {
+                        IconButton(onClick = onClose) {
+                            Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.practice_close))
+                        }
+                    }
+                },
                 actions = {
-                    IconButton(onClick = onOpenSettings) {
-                        Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.settings_title))
+                    if (onOpenSettings != null) {
+                        IconButton(onClick = onOpenSettings) {
+                            Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.settings_title))
+                        }
                     }
                 },
             )
@@ -57,7 +68,7 @@ fun GuestHomeScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             if (practiceBanner) PracticeBanner()
-            setupBanner()
+            banner()
             BulbButton(onTriggered = onBulbTriggered, enabled = !open)
             Text(
                 stringResource(R.string.bulb_label),

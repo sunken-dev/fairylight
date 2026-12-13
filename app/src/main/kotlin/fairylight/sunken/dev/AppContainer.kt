@@ -10,6 +10,7 @@ import fairylight.core.MeshStore
 import fairylight.core.MonotonicClock
 import fairylight.core.PeerId
 import fairylight.core.followNode
+import fairylight.core.practice.PracticeSession
 import fairylight.sunken.dev.settings.SettingsRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -33,4 +34,7 @@ class AppContainer(context: Context) {
 
     /** No event code yet, so replies cannot be verified and alerts stay "Sent". */
     val realTracker = GuestAlertTracker(clock, verifier = null).also { appScope.followNode(it, realNode) }
+
+    /** A fresh simulated world; the caller closes it. */
+    fun newPracticeSession(): PracticeSession = PracticeSession(appScope, clock)
 }

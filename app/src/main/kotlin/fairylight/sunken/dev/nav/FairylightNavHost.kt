@@ -1,7 +1,12 @@
 package fairylight.sunken.dev.nav
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.createSavedStateHandle
@@ -20,6 +25,10 @@ import fairylight.sunken.dev.haptics.VibratorReplyHaptics
 import fairylight.sunken.dev.ui.guest.GuestHomeScreen
 import fairylight.sunken.dev.ui.guest.GuestHomeViewModel
 import fairylight.sunken.dev.ui.guest.Utf8Sealer
+import fairylight.sunken.dev.ui.practice.PracticeScreen
+import fairylight.sunken.dev.ui.practice.TutorialStep
+import fairylight.sunken.dev.ui.practice.nextTutorialStep
+import kotlinx.coroutines.launch
 import fairylight.sunken.dev.ui.common.PlaceholderScreen
 import fairylight.sunken.dev.ui.settings.SettingsScreen
 
@@ -46,9 +55,39 @@ fun FairylightNavHost(start: Route, container: AppContainer) {
                 }
             }
             entry<Route.Practice> {
-                PlaceholderScreen(stringResource(R.string.settings_practice), stringResource(R.string.navigate_back)) {
-                    backStack.removeLastOrNull()
+                val vm = viewModel {
+                    val session = container.newPracticeSession()
+                    GuestHomeViewModel(
+                        node = session.guestNode,
+                        tracker = session.tracker,
+                        sealer = Utf8Sealer,
+                        saved = null,
+                        haptics = VibratorReplyHaptics(appContext),
+                        closeables = listOf(session),
+                    )
                 }
+                val ui by vm.ui.collectAsStateWithLifecycle()
+                var step by rememberSaveable { mutableStateOf(TutorialStep.HOLD_BULB) }
+                LaunchedEffect(ui) { step = nextTutorialStep(step, ui) }
+                val scope = rememberCoroutineScope()
+                fun leave() {
+                    if (backStack.size > 1) backStack.removeLastOrNull() else backStack.replaceAll(Route.GuestHome)
+                }
+                fun finish() {
+                    scope.launch { container.settings.setTutorialDone(true) }
+                    leave()
+                }
+                PracticeScreen(
+                    ui = ui,
+                    step = step,
+                    onBulbTriggered = vm::onBulbTriggered,
+                    onWristNumberSubmitted = vm::onWristNumberSubmitted,
+                    onNext = { step = step.next() },
+                    onSkip = { finish() },
+                    onFinish = { finish() },
+                    onKeepPractising = { step = TutorialStep.SANDBOX },
+                    onClose = { leave() },
+                )
             }
             entry<Route.GuestHome> {
                 val vm = viewModel {
