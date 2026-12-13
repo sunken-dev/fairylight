@@ -1,0 +1,170 @@
+# Fairylight PoC – Android app design
+
+Date: 2026-12-13 · Source: `Fairylight Android build plan.md` (the "plan") · Package: `fairylight.sunken.dev`
+
+## Intent
+
+A working Android app that guests, the awareness team and the organizer can hold in their hands during a pitch, and that already does the real thing: a guest holds the light, the alert travels phone to phone over Bluetooth, the team sees it and answers, the guest feels the answer. "Fully functional, without polish and extras": every feature in the plan's *Features*, *Setup guide*, *Event setup and security*, *Debug screen* and *Finding the person* sections works end to end; visuals are clean and consistent but not final, and items the plan marks *later* are out.
+
+The plan's build order (radio test → venue walk → …) is a field-validation order. This PoC builds steps 1, 3, 4, 5, 6 in code at once; steps 2 and 7 (venue walk, field test) stay manual and happen with this app.
+
+## Audiences and what success looks like
+
+- **Guests:** understand in seconds what the bulb does and trust that it is discreet (dark, silent, vibration only).
+- **Awareness team:** see that alerts, "I'm coming", sightings, broadcast, missing person and status work between real phones, offline.
+- **Organizer:** can create an event, show the two codes, and see that setup is one scan and data is wiped afterwards.
+- **Pitch robustness:** the demo works with one phone (practice mode) and with two or more (real Bluetooth).
+
+## Goals, non-goals, anti-goals
+
+Goals
+- All plan features for guest, team and organizer, offline, over real BLE.
+- Practice mode that doubles as the interactive tutorial (user decision).
+- Accessibility and usability on par with current Android and Material 3 guidance.
+- Clean architecture with the mesh/protocol logic in a pure-Kotlin module (plan: reusable for iPhone).
+
+Non-goals (this PoC)
+- iPhone app, relay boards / nRF52840, turn-around bearing, help buttons.
+- Play Store publishing, data-safety form, Play declarations (but the manifest is written so they are possible).
+- Final visual polish, marketing screens, more than two languages.
+- Guaranteed delivery (the plan's limits stand: fallback to bar / meeting point).
+
+Anti-goals (failure even if it "works")
+- A practice/tutorial message ever leaves the phone or is shown as real on another phone.
+- A guest sees "received" or "someone is coming" without a valid signed reply.
+- Anything that makes a guest's screen bright or noisy, or makes the alert hard to trigger for someone with limited motor control or using TalkBack.
+- Personal data surviving the event wipe.
+
+## Approaches considered
+
+- **A. Real BLE (advertisement fast path + GATT reliable path) with a practice mode — chosen.** Only option that answers "does it actually work in the cellar". Cost: biggest build; background BLE varies by vendor and can only be verified on real phones.
+- B. All screens on a simulated network only. Faster, but proves nothing about the radio.
+- C. Google Nearby Connections. Less radio code, but depends on Play services, gives less control over screen-off and battery behaviour, and fits the later iPhone plan worse.
+
+## User-decided
+
+- Approach A.
+- Practice mode **is** the tutorial.
+- Gradle wrapper; JDK auto-provisioned by Gradle; Nix allowed for temporary use only, nothing installed permanently.
+- Git repository in this folder.
+- Logo may be reworked; PNG and SVG stay in sync and get better quality.
+
+## Product design
+
+### Modes and navigation
+- First start: **Welcome → Setup guide → Practice (tutorial) → Guest home**. Tutorial can be skipped and replayed from Settings.
+- **Guest** is the default. **Team** unlocks by scanning a team code (requires a screen lock, checked via `KeyguardManager.isDeviceSecure`). **Anchor** is a team-phone sub-mode for old phones on power at a fixed spot (zone chosen once, keeps only event + zone, screen-saver-like status screen).
+- **Organizer** tools ("New event", "New team code version", show entrance/team code) live in Settings, reachable by anyone (trust comes from where codes are shown, per plan) and from team mode.
+
+### Guest
+- Home: dark screen, one large glowing bulb (the logo's body), label "Hold for 2 seconds to call the awareness team". Progress ring fills while holding; release before 2 s cancels with no side effect.
+- Accessible trigger: TalkBack users get a custom accessibility action "Call the awareness team" plus a confirm dialog; Switch Access / keyboard get the same action. Holding stays the primary gesture.
+- States (user decision): **Sent** (waiting for received) → **Received** (waiting for acknowledge) → **Someone is coming**. *Received* is sent automatically, signed, by the first team phone that gets the alert (it starts ringing at the same moment). *Someone is coming* needs a team member to tap "I'm coming". Both later states only after a verified signed reply naming this alert. Anchors do not count as "received"; they cannot sign. Plus *No app phone nearby* (immediately when no peer heard in the last N seconds) and the fallback hints at 2 min (no received) and +5 min (nobody coming): "Go to the bar or the meeting point".
+- Without tonight's entrance code: sending works, state stays at "sending" with an explanation; scan prompt shown.
+- After sending: optional wrist number field (never delays the alert); sent encrypted to the team public key over the reliable path.
+- Replies arrive as distinct vibration patterns, no sound, no screen wake.
+- Public alerts from the team are shown as a full-width card (verified signature only).
+- Warmer/colder meter visible to team on a selected alert, see below.
+- Notification action "Switch off until the event ends" for guests leaving early.
+
+### Team
+- One-time short name; zone picker (team taps their zone).
+- Tabs (bottom navigation bar): **Alerts**, **Sightings**, **Team** (broadcast + status list + missing persons), **More** (public alert, codes, debug).
+- Alerts: zone, age ("x min ago" from carried age), wrist number marked *unverified*, actions *I'm coming* and *Resolved*. Phones ring and vibrate until someone is coming, also in silent mode (alarm audio usage + notification channel; full-screen intent where allowed — to be checked on device).
+- Sightings (user decision, first draft): **who** (wrist number, optional "unknown") and **where** (zone, preselected to the reporter's zone). No category / "what" yet. Every sighting records its time. When a wrist number is reported, the sighting shows how often and when that number was already reported (list of earlier times and zones); repeats are highlighted.
+- Broadcast: one-tap text to all team phones.
+- Status: free/busy, "last heard x min ago", newest wins by per-phone counter.
+- Missing person: wrist number + short note, open until marked found.
+- Public alert: compose → confirm dialog → signed broadcast to all guest phones; footnote that it never replaces the evacuation procedure.
+- "Someone is still on the old code" banner after a team-code version bump.
+
+### Organizer
+- New event: name, date, expiry (default end + a few hours, per plan), zone short names. Generates team key (AEAD), signing key pair, wrist-number encryption key pair, event ID, version.
+- Shows team code (screen only, warning not to print) and entrance code (printable/shareable as image). Entrance code contains download link, event ID, expiry, public verify key, public encryption key.
+- New team code version: new AEAD key, same signing key.
+- Clock check on scan: warn when phone clock is outside the code's validity window.
+
+### Setup guide and health checks
+Exactly the plan's five screens, one sentence + one button each; Android-version-aware (location on 8–11; BLUETOOTH_SCAN/ADVERTISE/CONNECT on 12+; POST_NOTIFICATIONS on 13+). Battery: direct `ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` dialog, fallback to app settings page (Play policy to be checked before release, not blocking the PoC). Vendor step for Samsung/Xiaomi/… with illustrated instructions (drawn simply, linking dontkillmyapp.com) and re-shown when the app detects a gap in its own heartbeat log. Re-check on every start and periodically while running; any gap → notification + red banner with "Fix".
+
+### Practice mode = tutorial
+- Runs entirely in-process: a `SimulatedTransport` with fake peers replaces the BLE transport. Nothing is transmitted; the BLE service keeps running for real traffic but practice messages never enter the real store (separate in-memory store).
+- Persistent banner "Practice – nothing is sent", distinct accent, announced to TalkBack.
+- Guided steps with coach marks: guest — hold the bulb, watch the three states arrive from a simulated team phone, add wrist number; team — receive a simulated alert, tap "I'm coming", log a sighting, see the meter move. Each step can be skipped; the whole tutorial is replayable from Settings ("Practice").
+- Doubles as the pitch fallback on a single phone.
+
+### Debug screen
+Per plan: seven taps on version number, only after team code scanned (always in debug builds). Peers + RSSI, last messages (type, time, origin, hops), queue + last sync, device/Android/app version, battery, permissions, advertise capability, log export (technical log only, survives wipe).
+
+### Finding the person
+Warmer/colder meter: RSSI of the alert's sender (followed by its per-event random ID), averaged over a few seconds, shown as trend (warmer/colder/steady) with text, haptic tick and icon — never color alone. Guest phone advertises at a faster interval while its alert is open. Falls back to zone when not heard directly.
+
+### Data lifetime
+Everything event-scoped in Room; wiped at expiry (delayed by an open alert or missing person, at most one day). Technical log kept (rotating file). Background activity stops at expiry.
+
+## Technical design
+
+### Modules
+- `:core` – pure Kotlin/JVM, no Android: message model, compact binary codec (sizes driven by 31-byte advertisement), dedup by message ID + event ID, store-and-forward policy (urgent first), per-origin rate limit, hop/age accounting, per-phone counters, alert state machine (guest + team), sync summary (digest) and diff, fallback timers, meter smoothing. Crypto is passed in as small function-typed interfaces so `:core` stays platform-free; one fake implementation for tests. Fully unit-tested, including a multi-node in-memory mesh test ("message reaches a node never in range of the sender").
+- `:app` – Android: Compose UI, ViewModels, BLE transport, foreground service, Tink crypto, Room, DataStore, CameraX + ML Kit, notifications.
+- Builder may split `:app` further if it helps build times; not required.
+
+### Stack (latest stable versions at build time, verified against official docs)
+- Kotlin 2.5.x, AGP 9.5.x, Gradle wrapper latest stable, version catalog (`libs.versions.toml`). Research on 2026-12-13 indicated these; builder confirms before pinning.
+- compileSdk/targetSdk: latest stable API (≥ 36, Play requirement); minSdk 26 (plan: Android 8.0).
+- Jetpack Compose (BOM), Material 3, Navigation (current recommended Compose navigation library), Lifecycle/ViewModel, Room, DataStore, CameraX, ML Kit `barcode-scanning` (bundled model, fully offline), Tink (`tink-android`), ZXing core or equivalent only for *generating* QR codes.
+- Manual dependency injection via one `AppContainer` (no Hilt — no second use case yet; trade-off named).
+- Coroutines/Flow throughout; no RxJava.
+
+### Bluetooth
+- App service UUID (128-bit). Advertising payload: fast-path alert (type, alert ID, zone, hops) or sync summary, plus per-event random ID; no device name. Scanning with a service-UUID filter (keeps working screen-off), scan restart about every 25 min, ≤ 5 starts / 30 s.
+- Reliable path: GATT server + client, short connections, retry with backoff, urgent first; signed and encrypted messages only travel here.
+- Foreground service type `connectedDevice`, started while the app is in foreground; persistent notification with stop action.
+- Phones that cannot advertise still scan and relay.
+
+### Crypto (Tink)
+- Signing: Ed25519 (replies, public alerts). Team payloads: AEAD (team key). Wrist numbers: HPKE to the team public key. Keys only change by scanning; guest phones take the public keys only from the entrance code.
+- Codes: compact binary, base64url in the QR, versioned.
+- Exact Tink key-template choices and min API compatibility: builder verifies.
+
+### Accessibility and usability (must)
+- All interactive elements ≥ 48 dp, content descriptions, semantic headings, merged semantics for list items, live regions for state changes, custom accessibility actions for hold-to-alert and list item actions.
+- Font scaling up to 200 % without clipping; no text in images.
+- Contrast ≥ WCAG AA on the dark theme; status never by color alone (icon + text).
+- Respects "remove animations"; haptics have text equivalents.
+- Edge-to-edge with correct insets; predictive back; rotation and process-death survive (SavedStateHandle).
+- Plain language, one action per screen in the setup guide.
+- Languages: English (default) and German. *Builder/assistant call — plan lists languages as open; easy to change.*
+
+### Visual design
+- Dark-only Material 3 theme with brand colors from the logo (firefly yellow primary, deep night background, cream on-surface, rainbow only as accent in the logo/brand moments). No dynamic color (brand + guaranteed contrast).
+- Logo reworked as a clean, hand-built vector (SVG master in `branding/`), exported PNG and Android VectorDrawable from the same source. Adaptive icon (foreground in safe zone, night-blue background, cream strokes so the outline survives on dark), monochrome layer for themed icons. Bulb on guest home derived from the logo body.
+
+### Toolchain
+- Gradle wrapper committed; JDK 21 via Gradle toolchains + foojay resolver (auto-download).
+- Android SDK: Gradle cannot fetch the base SDK. A small `scripts/bootstrap-sdk.sh` downloads Google's command-line tools into gitignored `.android-sdk/`, accepts licenses, and `local.properties` points there; AGP then auto-downloads platforms/build-tools. Nothing outside the project directory. (Nix only if the download path fails.)
+- `./gradlew check` is the project check: unit tests (`:core` JVM, `:app` local tests with Robolectric for ViewModels/UI where practical), Android Lint, and a basic Compose UI test pass that runs on JVM. Instrumented BLE tests are manual on two real phones with a written checklist (`docs/manual-test.md`).
+
+### Commits
+Small and focused per CLAUDE.md; each commit builds and passes `check`.
+
+## Decisions made during builder check (assistant calls, open to correction)
+- **Service lifetime for guests:** the foreground service starts once setup is done. With an entrance code it runs until expiry. Without a code it runs while the app is used and for 12 h after the last open or alert, then stops (notification explains, one tap restarts). Alerts without an event ID are shown to the team with a "no event code" label and deduplicated by alert ID alone.
+- **Practice scope:** guided tutorial first, then a free sandbox. It covers guest, team and organizer flows with a fake event, needs no team code or screen lock, and never touches real keys or the real store.
+- **Re-issuing the team code:** any team phone can create a new team-code version, because the team code already carries the signing key and the event's key material. Highest version wins; a tie is broken deterministically by key hash, and the UI warns "two different codes with the same version". Creating a new event puts that phone into team mode.
+- **Entrance QR format:** a single URL `https://<configurable-host>/e#<base64url payload>`. The phone camera opens the download page; the in-app scanner reads the fragment. Placeholder host for the PoC, no App Links.
+
+## Left to the builder
+- Exact binary layouts, UUIDs, timing constants (advertise intervals, peer-timeout for "no phone nearby"), retry policy.
+- Room schema, navigation library choice within current Google recommendation, package structure.
+- Illustration content for vendor battery steps.
+- Exact coach-mark mechanics in the tutorial.
+
+## Schedule and testing
+No near deadline; thorough testing on many devices is planned before the pitch (user). So the build follows the design's full scope; `docs/manual-test.md` lists the on-device checks per device.
+
+## Known risks / to be checked on device
+- Ringing in silent mode and full-screen intent permission on Android 14+.
+- Background BLE on aggressive vendors (Samsung, Xiaomi).
+- Whether anchor-based zones require location permission on 12+ (`neverForLocation` flag vs. RSSI-based zone).
+- Play policy for the direct battery-exemption dialog.
