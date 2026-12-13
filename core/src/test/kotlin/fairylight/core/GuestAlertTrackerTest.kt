@@ -1,0 +1,148 @@
+package fairylight.core
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class GuestAlertTrackerTest {
+    private val clock = FakeClock()
+    private val validSignature = byteArrayOf(7)
+    private val verifier = ReplyVerifier { reply, _ -> reply.signature.contentEquals(validSignature) }
+    private val tracker = GuestAlertTracker(clock, verifier)
+
+    private fun sentAlert(): Envelope = alert().also(tracker::onSent)
+
+    private fun phase() = tracker.state.value.phase
+
+    @Test
+    fun starts_idle() {
+        assertEquals(GuestPhase.IDLE, phase())
+        assertNull(tracker.state.value.alertId)
+    }
+
+    @Test
+    fun sent_then_valid_received_then_coming() {
+        val a = sentAlert()
+        assertEquals(GuestPhase.SENT, phase())
+        tracker.onReceived(reply(a.id, ReplyKind.RECEIVED, validSignature))
+        assertEquals(GuestPhase.RECEIVED, phase())
+        tracker.onReceived(reply(a.id, ReplyKind.COMING, validSignature))
+        assertEquals(GuestPhase.COMING, phase())
+    }
+
+    @Test
+    fun reply_for_other_alert_is_ignored() {
+        sentAlert()
+        tracker.onReceived(reply(MessageId(-1), ReplyKind.RECEIVED, validSignature))
+        assertEquals(GuestPhase.SENT, phase())
+    }
+
+    @Test
+    fun reply_failing_verification_is_ignored() {
+        val a = sentAlert()
+        tracker.onReceived(reply(a.id, ReplyKind.COMING, byteArrayOf(0)))
+        assertEquals(GuestPhase.SENT, phase())
+    }
+
+    @Test
+    fun coming_without_received_goes_straight_to_coming() {
+        val a = sentAlert()
+        tracker.onReceived(reply(a.id, ReplyKind.COMING, validSignature))
+        assertEquals(GuestPhase.COMING, phase())
+    }
+
+    @Test
+    fun late_received_does_not_undo_coming() {
+        val a = sentAlert()
+        tracker.onReceived(reply(a.id, ReplyKind.COMING, validSignature))
+        tracker.onReceived(reply(a.id, ReplyKind.RECEIVED, validSignature))
+        assertEquals(GuestPhase.COMING, phase())
+    }
+
+    @Test
+    fun reply_without_open_alert_is_ignored() {
+        tracker.onReceived(reply(MessageId(1), ReplyKind.RECEIVED, validSignature))
+        assertEquals(GuestPhase.IDLE, phase())
+    }
+
+    @Test
+    fun without_verifier_stays_sent_and_reports_no_event_code() {
+        val noCode = GuestAlertTracker(clock, verifier = null)
+        val a = alert().also(noCode::onSent)
+        noCode.onReceived(reply(a.id, ReplyKind.COMING, validSignature))
+        assertEquals(GuestPhase.SENT, noCode.state.value.phase)
+        assertFalse(noCode.state.value.hasEventCode)
+        assertTrue(tracker.state.value.hasEventCode)
+    }
+
+    @Test
+    fun fallback_after_two_minutes_without_received() {
+        sentAlert()
+        clock.advance(119_999)
+        tracker.tick()
+        assertFalse(tracker.state.value.showFallback)
+        clock.advance(1)
+        tracker.tick()
+        assertTrue(tracker.state.value.showFallback)
+    }
+
+    @Test
+    fun fallback_five_minutes_after_received_without_coming() {
+        val a = sentAlert()
+        clock.advance(130_000)
+        tracker.tick()
+        tracker.onReceived(reply(a.id, ReplyKind.RECEIVED, validSignature))
+        assertFalse(tracker.state.value.showFallback, "a late receipt restarts the wait")
+        clock.advance(299_999)
+        tracker.tick()
+        assertFalse(tracker.state.value.showFallback)
+        clock.advance(1)
+        tracker.tick()
+        assertTrue(tracker.state.value.showFallback)
+    }
+
+    @Test
+    fun fallback_cleared_by_coming() {
+        val a = sentAlert()
+        clock.advance(120_000)
+        tracker.tick()
+        tracker.onReceived(reply(a.id, ReplyKind.COMING, validSignature))
+        tracker.tick()
+        assertFalse(tracker.state.value.showFallback)
+    }
+
+    @Test
+    fun no_peers_flag_follows_peer_count() {
+        tracker.onPeersChanged(0)
+        assertTrue(tracker.state.value.noPeersNearby)
+        tracker.onPeersChanged(2)
+        assertFalse(tracker.state.value.noPeersNearby)
+    }
+
+    @Test
+    fun restore_resumes_phase_and_timers() {
+        clock.now = 1_000_000
+        tracker.restore(MessageId(5), GuestPhase.RECEIVED, sentAtMillis = 700_000, receivedAtMillis = 800_000)
+        assertEquals(GuestPhase.RECEIVED, phase())
+        assertEquals(MessageId(5), tracker.state.value.alertId)
+        tracker.tick()
+        assertFalse(tracker.state.value.showFallback)
+        clock.now = 1_100_000
+        tracker.tick()
+        assertTrue(tracker.state.value.showFallback)
+        tracker.onReceived(reply(MessageId(5), ReplyKind.COMING, validSignature))
+        assertEquals(GuestPhase.COMING, phase())
+    }
+
+    @Test
+    fun state_exposes_timestamps_for_saving() {
+        clock.now = 10
+        val a = sentAlert()
+        clock.now = 20
+        tracker.onReceived(reply(a.id, ReplyKind.RECEIVED, validSignature))
+        assertEquals(10, tracker.state.value.sentAtMillis)
+        assertEquals(20, tracker.state.value.receivedAtMillis)
+    }
+}

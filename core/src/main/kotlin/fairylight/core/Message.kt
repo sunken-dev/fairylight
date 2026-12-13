@@ -1,0 +1,49 @@
+package fairylight.core
+
+/**
+ * A message as it travels through the mesh. [ageMillis] is the time since creation as
+ * accumulated by every phone that held it, so no phone ever compares clocks.
+ */
+data class Envelope(
+    val id: MessageId,
+    val eventId: EventId?,
+    val origin: PeerId,
+    val hops: Int,
+    val ageMillis: Long,
+    val body: Body,
+)
+
+sealed interface Body {
+    /** Urgent messages are passed on before everything else. */
+    val urgent: Boolean
+}
+
+data class GuestAlert(val zone: ZoneId?) : Body {
+    override val urgent: Boolean get() = true
+}
+
+enum class ReplyKind { RECEIVED, COMING }
+
+/** A team reply to a guest alert, signed with the event's signing key. */
+class AlertReply(val alertId: MessageId, val kind: ReplyKind, val signature: ByteArray) : Body {
+    override val urgent: Boolean get() = true
+
+    override fun equals(other: Any?): Boolean =
+        other is AlertReply && alertId == other.alertId && kind == other.kind && signature.contentEquals(other.signature)
+
+    override fun hashCode(): Int = (alertId.hashCode() * 31 + kind.hashCode()) * 31 + signature.contentHashCode()
+
+    override fun toString(): String = "AlertReply(alertId=$alertId, kind=$kind)"
+}
+
+/** A wrist number attached to an alert, sealed so only the team can read it. */
+class WristNumber(val alertId: MessageId, val ciphertext: ByteArray) : Body {
+    override val urgent: Boolean get() = false
+
+    override fun equals(other: Any?): Boolean =
+        other is WristNumber && alertId == other.alertId && ciphertext.contentEquals(other.ciphertext)
+
+    override fun hashCode(): Int = alertId.hashCode() * 31 + ciphertext.contentHashCode()
+
+    override fun toString(): String = "WristNumber(alertId=$alertId)"
+}

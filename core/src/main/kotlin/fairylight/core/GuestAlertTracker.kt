@@ -1,0 +1,90 @@
+package fairylight.core
+
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+
+enum class GuestPhase { IDLE, SENT, RECEIVED, COMING }
+
+data class GuestAlertState(
+    val phase: GuestPhase = GuestPhase.IDLE,
+    val alertId: MessageId? = null,
+    val noPeersNearby: Boolean = false,
+    val showFallback: Boolean = false,
+    val hasEventCode: Boolean = false,
+    val sentAtMillis: Long? = null,
+    val receivedAtMillis: Long? = null,
+)
+
+/**
+ * The guest's view of their own alert. RECEIVED and COMING are only entered on a reply
+ * that names this alert and passes [verifier]; without a verifier (no event code
+ * scanned yet) the alert stays SENT.
+ */
+class GuestAlertTracker(
+    private val clock: MonotonicClock,
+    private val verifier: ReplyVerifier?,
+) {
+    private val _state = MutableStateFlow(GuestAlertState(hasEventCode = verifier != null))
+    val state: StateFlow<GuestAlertState> = _state.asStateFlow()
+
+    @Synchronized
+    fun onSent(alert: Envelope) {
+        _state.update {
+            it.copy(
+                phase = GuestPhase.SENT,
+                alertId = alert.id,
+                showFallback = false,
+                sentAtMillis = clock.nowMillis(),
+                receivedAtMillis = null,
+            )
+        }
+    }
+
+    @Synchronized
+    fun onReceived(env: Envelope) {
+        val reply = env.body as? AlertReply ?: return
+        val current = _state.value
+        if (current.alertId != reply.alertId || current.phase == GuestPhase.IDLE) return
+        if (verifier == null || !verifier.verify(reply, env.eventId)) return
+        when (reply.kind) {
+            ReplyKind.RECEIVED -> if (current.phase == GuestPhase.SENT) {
+                _state.update {
+                    it.copy(phase = GuestPhase.RECEIVED, showFallback = false, receivedAtMillis = clock.nowMillis())
+                }
+            }
+            ReplyKind.COMING -> _state.update { it.copy(phase = GuestPhase.COMING, showFallback = false) }
+        }
+    }
+
+    @Synchronized
+    fun onPeersChanged(count: Int) {
+        _state.update { it.copy(noPeersNearby = count == 0) }
+    }
+
+    @Synchronized
+    fun tick() {
+        val s = _state.value
+        val now = clock.nowMillis()
+        val overdue = when (s.phase) {
+            GuestPhase.SENT -> s.sentAtMillis != null && now - s.sentAtMillis >= RECEIVE_TIMEOUT_MILLIS
+            GuestPhase.RECEIVED -> s.receivedAtMillis != null && now - s.receivedAtMillis >= COMING_TIMEOUT_MILLIS
+            else -> false
+        }
+        if (overdue != s.showFallback) _state.update { it.copy(showFallback = overdue) }
+    }
+
+    @Synchronized
+    fun restore(alertId: MessageId, phase: GuestPhase, sentAtMillis: Long, receivedAtMillis: Long?) {
+        _state.update {
+            it.copy(phase = phase, alertId = alertId, sentAtMillis = sentAtMillis, receivedAtMillis = receivedAtMillis)
+        }
+        tick()
+    }
+
+    companion object {
+        const val RECEIVE_TIMEOUT_MILLIS = 2 * 60_000L
+        const val COMING_TIMEOUT_MILLIS = 5 * 60_000L
+    }
+}
