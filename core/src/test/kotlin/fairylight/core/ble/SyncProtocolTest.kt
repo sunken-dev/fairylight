@@ -153,6 +153,22 @@ class SyncProtocolTest {
     }
 
     @Test
+    fun resent_alert_is_stored_and_transmitted_again() = runTest {
+        val air = InMemoryAir()
+        val a = node(1, air, backgroundScope)
+        val b = node(2, air, backgroundScope)
+        val atB = mutableListOf<fairylight.core.Envelope>()
+        backgroundScope.launch { b.delivered.collect { atB += it } }
+        air.link(PeerId(1), PeerId(2))
+        runCurrent()
+        val restored = envelope(GuestAlert(null), origin = PeerId(1), id = MessageId(555))
+        a.resend(restored)
+        runCurrent()
+        assertEquals(1, a.storedCount)
+        assertEquals(listOf(MessageId(555)), atB.map { it.id })
+    }
+
+    @Test
     fun apply_sync_reports_how_many_messages_were_new() = runTest {
         val air = InMemoryAir()
         val b = node(2, air, backgroundScope)

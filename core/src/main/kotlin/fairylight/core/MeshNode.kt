@@ -56,6 +56,13 @@ class MeshNode(
         return envelope
     }
 
+    /** Puts a message this phone created back into the mesh, e.g. an open alert after a restart. */
+    suspend fun resend(envelope: Envelope) {
+        store.offer(envelope)
+        refreshDigest()
+        store.forwardable(envelope.copy(hops = 0))?.let { transmit(it) }
+    }
+
     /** How many messages this phone holds (debug screen). */
     val storedCount: Int get() = store.ids().size
 

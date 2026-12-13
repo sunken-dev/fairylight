@@ -62,6 +62,8 @@ class AppContainerTest {
         assertEquals(GuestPhase.SENT, fresh.realTracker.state.value.phase)
         assertEquals(fairylight.core.MessageId(43), fresh.realTracker.state.value.alertId)
         assertEquals(false, fresh.wipeIfExpired())
+        runBlocking { withTimeout(5_000) { while (fresh.realNode.storedCount == 0) kotlinx.coroutines.delay(10) } }
+        assertEquals("the restored alert is offered to the mesh again", 1, fresh.realNode.storedCount)
     }
 
     @Test

@@ -5,7 +5,9 @@ import android.os.SystemClock
 import android.util.Log
 import com.google.crypto.tink.Aead
 import androidx.datastore.preferences.preferencesDataStore
+import fairylight.core.Envelope
 import fairylight.core.EventId
+import fairylight.core.GuestAlert
 import fairylight.core.GuestAlertTracker
 import fairylight.core.GuestPhase
 import fairylight.core.MeshNode
@@ -95,7 +97,13 @@ class AppContainer(context: Context, storageAead: Aead?) {
     init {
         val boot = MeshService.bootCount(context)
         openAlerts.load()?.let { saved ->
-            if (!restoreOpenAlert(realTracker, saved, boot, events.mode.value.event?.eventId)) openAlerts.clear()
+            if (restoreOpenAlert(realTracker, saved, boot, events.mode.value.event?.eventId)) {
+                // The mesh store lives in memory: offer the restored alert to nearby phones again.
+                val alert = Envelope(saved.alertId, saved.eventId, realNode.self, hops = 0, ageMillis = 0, body = GuestAlert(zone = null))
+                appScope.launch { realNode.resend(alert) }
+            } else {
+                openAlerts.clear()
+            }
         }
         appScope.launch {
             realTracker.state
