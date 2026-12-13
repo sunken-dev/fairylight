@@ -155,4 +155,19 @@
     <string name="service_switch_off">Switch off until the event ends</string>
     <string name="reply_channel">Replies from the team</string>
     <string name="reply_received">The team received your call</string>
+    <string name="meter_warmer">Warmer – you are getting closer</string>
+    <string name="meter_colder">Colder – you are moving away</string>
+    <string name="meter_steady">Steady</string>
+    <string name="meter_lost">Signal lost</string>
+    <string name="meter_signal">Signal %1$d dBm</string>
+    <string name="debug_title">Debug</string>
+    <string name="debug_radio">Radio</string>
+    <string name="debug_peers">Phones in range</string>
+    <string name="debug_no_peers">No phone with Fairylight heard in the last 30 seconds.</string>
+    <string name="debug_follow">follow with the meter</string>
+    <string name="debug_meter">Meter for %1$s</string>
+    <string name="debug_messages">Last messages</string>
+    <string name="debug_device">Device</string>
+    <string name="debug_export">Export technical log</string>
+    <string name="debug_opened">Debug screen opened</string>
 </resources>

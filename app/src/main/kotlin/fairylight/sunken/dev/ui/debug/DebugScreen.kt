@@ -1,0 +1,130 @@
+package fairylight.sunken.dev.ui.debug
+
+import android.Manifest
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.BatteryManager
+import android.os.Build
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import fairylight.sunken.dev.BuildConfig
+import fairylight.sunken.dev.R
+import fairylight.sunken.dev.service.TechLog
+import fairylight.sunken.dev.setup.requiredPermissions
+import java.io.File
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DebugScreen(viewModel: DebugViewModel, techLog: TechLog, onBack: () -> Unit) {
+    val ui by viewModel.ui.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.debug_title)) },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.navigate_back))
+                    }
+                },
+            )
+        },
+    ) { padding ->
+        LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(16.dp)) {
+            item { Section(stringResource(R.string.debug_radio)) }
+            item {
+                Line(
+                    "running=${ui.radio.running} bluetooth=${ui.radio.bluetoothOn} advertise=${ui.radio.canAdvertise} " +
+                        "secondSet=${ui.radio.secondAdvertisingSet} failures=${ui.transmitFailures}",
+                )
+            }
+            item { Line("messages=${ui.storedMessages} digest=${"%08x".format(ui.digest)}") }
+            item { Section(stringResource(R.string.debug_peers)) }
+            if (ui.peers.isEmpty()) item { Line(stringResource(R.string.debug_no_peers)) }
+            items(ui.peers, key = { it.peer.value }) { row ->
+                ListItem(
+                    supportingContent = {
+                        Text("rssi=${row.rssi ?: "?"} dBm · sync=${row.secondsSinceSync?.let { "${it}s ago" } ?: "never"}")
+                    },
+                    modifier = Modifier.clickable(role = Role.Button, onClickLabel = stringResource(R.string.debug_follow)) {
+                        viewModel.followWithMeter(row.peer)
+                    },
+                ) { Text("peer %08x".format(row.peer.value)) }
+            }
+            ui.meterPeer?.let { peer ->
+                item { Section(stringResource(R.string.debug_meter, "%08x".format(peer.value))) }
+                item { MeterCard(trend = ui.trend, rssi = ui.peers.firstOrNull { it.peer == peer }?.rssi) }
+            }
+            item { Section(stringResource(R.string.debug_messages)) }
+            items(ui.messages) { m -> Line("${m.type} · ${m.ageSeconds}s · from %08x · hops ${m.hops}".format(m.origin)) }
+            item { Section(stringResource(R.string.debug_device)) }
+            item { Line(deviceInfo(context)) }
+            item {
+                Button(onClick = { shareLog(context, techLog) }, modifier = Modifier.padding(vertical = 16.dp)) {
+                    Text(stringResource(R.string.debug_export))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Section(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.titleMedium,
+        modifier = Modifier.padding(top = 16.dp, bottom = 4.dp).semantics { heading() },
+    )
+}
+
+@Composable
+private fun Line(text: String) {
+    Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 2.dp))
+}
+
+private fun deviceInfo(context: Context): String {
+    val battery = context.getSystemService(BatteryManager::class.java)?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+    val permissions = requiredPermissions(Build.VERSION.SDK_INT).joinToString { permission ->
+        val granted = ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
+        permission.removePrefix("android.permission.") + if (granted) "=yes" else "=no"
+    }
+    return "${Build.MANUFACTURER} ${Build.MODEL} · Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) · app ${BuildConfig.VERSION_NAME} · battery ${battery ?: "?"}% · $permissions"
+}
+
+private fun shareLog(context: Context, techLog: TechLog) {
+    val file = techLog.export(File(context.cacheDir, "logs"))
+    val uri = FileProvider.getUriForFile(context, "${context.packageName}.codes", file)
+    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    context.startActivity(Intent.createChooser(send, null))
+}
+
+@Suppress("unused")
+private val keepManifestImport = Manifest.permission.BLUETOOTH

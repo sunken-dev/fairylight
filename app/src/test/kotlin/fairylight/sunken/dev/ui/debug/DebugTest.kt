@@ -1,0 +1,75 @@
+package fairylight.sunken.dev.ui.debug
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import fairylight.core.PeerId
+import fairylight.core.ble.Trend
+import fairylight.sunken.dev.ui.theme.FairylightTheme
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class DebugTest {
+    @get:Rule
+    val rule = createComposeRule()
+
+    @Test
+    fun seven_quick_taps_open_debug() {
+        var now = 0L
+        val counter = TapCounter(now = { now })
+        repeat(6) {
+            assertFalse(counter.tap())
+            now += 500
+        }
+        assertTrue(counter.tap())
+    }
+
+    @Test
+    fun a_pause_resets_the_count() {
+        var now = 0L
+        val counter = TapCounter(now = { now })
+        repeat(5) { counter.tap() }
+        now += 3_001
+        repeat(6) { assertFalse(counter.tap()) }
+        assertTrue(counter.tap())
+    }
+
+    @Test
+    fun peers_are_sorted_by_signal_and_show_last_sync() {
+        val rows = peerRows(
+            peers = setOf(PeerId(1), PeerId(2)),
+            rssi = { if (it == PeerId(1)) -80 else -50 },
+            lastSync = mapOf(PeerId(1) to 1_000L),
+            now = 61_000L,
+        )
+        assertEquals(listOf(PeerId(2), PeerId(1)), rows.map { it.peer })
+        assertEquals(60L, rows[1].secondsSinceSync)
+        assertEquals(null, rows[0].secondsSinceSync)
+    }
+
+    @Test
+    fun meter_card_says_the_trend_in_words() {
+        val texts = mapOf(
+            Trend.WARMER to "Warmer – you are getting closer",
+            Trend.COLDER to "Colder – you are moving away",
+            Trend.STEADY to "Steady",
+            Trend.LOST to "Signal lost",
+        )
+        var trend by mutableStateOf(Trend.WARMER)
+        rule.setContent { FairylightTheme { MeterCard(trend = trend, rssi = -60) } }
+        texts.forEach { (t, text) ->
+            trend = t
+            rule.waitForIdle()
+            rule.onNodeWithText(text).assertIsDisplayed()
+        }
+    }
+}

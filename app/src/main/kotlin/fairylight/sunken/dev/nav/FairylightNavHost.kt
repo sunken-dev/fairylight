@@ -19,7 +19,13 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import androidx.compose.ui.res.stringResource
 import fairylight.sunken.dev.AppContainer
+import fairylight.sunken.dev.BuildConfig
+import fairylight.sunken.dev.R
+import fairylight.sunken.dev.ui.debug.DebugScreen
+import fairylight.sunken.dev.ui.debug.DebugViewModel
+import fairylight.sunken.dev.ui.debug.TapCounter
 import fairylight.sunken.dev.haptics.NoReplyHaptics
 import fairylight.sunken.dev.service.MeshService
 import fairylight.sunken.dev.haptics.VibratorReplyHaptics
@@ -193,8 +199,22 @@ fun FairylightNavHost(start: Route, container: AppContainer) {
                     )
                 }
             }
+            entry<Route.Debug> {
+                val vm = viewModel {
+                    DebugViewModel(
+                        radio = container.radio,
+                        stored = { container.realNode.storedCount },
+                        digest = { container.realNode.digest.value },
+                        messages = container::recentMessages,
+                        clock = container.clock,
+                    )
+                }
+                DebugScreen(viewModel = vm, techLog = container.techLog, onBack = { backStack.removeLastOrNull() })
+            }
             entry<Route.Settings> {
                 val mode by container.events.mode.collectAsStateWithLifecycle()
+                val taps = remember { TapCounter(now = container.clock::nowMillis) }
+                val debugOpened = stringResource(R.string.debug_opened)
                 SettingsScreen(
                     event = when (mode) {
                         EventMode.None -> EventSettingsState.NONE
@@ -208,6 +228,13 @@ fun FairylightNavHost(start: Route, container: AppContainer) {
                     onOrganize = { backStack.add(Route.NewEvent) },
                     onShowCodes = { backStack.add(Route.Codes) },
                     onLeaveEvent = { container.events.leave() },
+                    onAboutTapped = {
+                        // Hidden debug screen: only for team phones or development builds (spec: Debug screen).
+                        if (taps.tap() && (mode is EventMode.Team || BuildConfig.DEBUG)) {
+                            android.widget.Toast.makeText(appContext, debugOpened, android.widget.Toast.LENGTH_SHORT).show()
+                            backStack.add(Route.Debug)
+                        }
+                    },
                 )
             }
         },

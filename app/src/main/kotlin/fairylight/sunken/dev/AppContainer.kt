@@ -31,6 +31,7 @@ import fairylight.sunken.dev.guest.openAlertOf
 import fairylight.sunken.dev.guest.restoreOpenAlert
 import fairylight.sunken.dev.service.MeshService
 import fairylight.sunken.dev.service.TechLog
+import fairylight.sunken.dev.ui.debug.MessageRow
 import fairylight.sunken.dev.settings.SettingsRepository
 import fairylight.sunken.dev.setup.SetupChecker
 import kotlinx.coroutines.CoroutineScope
@@ -119,6 +120,27 @@ class AppContainer(context: Context, storageAead: Aead?) {
     fun wipeIfExpired(): Boolean {
         val phase = realTracker.state.value.phase
         return events.wipeIfExpired(somethingOpen = phase == GuestPhase.SENT || phase == GuestPhase.RECEIVED)
+    }
+
+    private val recent = ArrayDeque<Pair<Long, fairylight.core.Envelope>>()
+
+    /** The last 50 messages heard, newest first, for the debug screen. */
+    fun recentMessages(): List<MessageRow> = synchronized(recent) {
+        val now = clock.nowMillis()
+        recent.map { (at, env) ->
+            MessageRow(env.body.javaClass.simpleName, (env.ageMillis + now - at) / 1_000, env.origin.value, env.hops)
+        }
+    }
+
+    init {
+        appScope.launch {
+            realNode.delivered.collect { env ->
+                synchronized(recent) {
+                    recent.addFirst(clock.nowMillis() to env)
+                    while (recent.size > 50) recent.removeLast()
+                }
+            }
+        }
     }
 
     /** A fresh simulated world; the caller closes it. */

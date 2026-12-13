@@ -48,6 +48,7 @@ fun SettingsScreen(
     onOrganize: () -> Unit,
     onShowCodes: () -> Unit,
     onLeaveEvent: () -> Unit,
+    onAboutTapped: () -> Unit = {},
 ) {
     val context = LocalContext.current
     var confirmLeave by rememberSaveable { mutableStateOf(false) }
@@ -113,7 +114,10 @@ fun SettingsScreen(
                 )
             }
             HorizontalDivider()
-            ListItem(supportingContent = { Text(stringResource(R.string.settings_version, BuildConfig.VERSION_NAME)) }) {
+            ListItem(
+                supportingContent = { Text(stringResource(R.string.settings_version, BuildConfig.VERSION_NAME)) },
+                modifier = Modifier.clickable(onClick = onAboutTapped),
+            ) {
                 Text(stringResource(R.string.settings_about))
             }
         }
