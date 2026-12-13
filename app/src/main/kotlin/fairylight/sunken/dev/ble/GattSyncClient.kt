@@ -71,6 +71,9 @@ class GattSyncClient(private val context: Context, private val log: (String) -> 
             withTimeoutOrNull(MeshTiming.SYNC_TIMEOUT_MILLIS) { exchange(gatt, events, request, maxAnswerBytes) }
         } catch (_: Disconnected) {
             null
+        } catch (e: RuntimeException) {
+            log("sync exchange failed: ${e.javaClass.simpleName}")
+            null
         } finally {
             try {
                 gatt.disconnect()

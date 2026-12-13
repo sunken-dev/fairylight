@@ -216,15 +216,17 @@ class BleRadio(
             val device = devices[peer] ?: continue
             scheduler.started(peer)
             var gotNews = false
-            val ok = try {
+            var ok = false
+            try {
                 val answer = client?.sync(device, node.syncRequest())
                 if (answer != null) gotNews = node.applySync(answer, peer).worthPullingAgain
-                answer != null
-            } catch (e: CancellationException) {
-                scheduler.finished(peer, ok = false, theirDigest = theirDigest)
-                throw e
+                ok = answer != null
+            } catch (e: RuntimeException) {
+                log("sync error: ${e.javaClass.simpleName}")
+            } finally {
+                // Always settle the peer, also on cancellation, so it can be pulled again later.
+                scheduler.finished(peer, ok, theirDigest, gotNews)
             }
-            scheduler.finished(peer, ok, theirDigest, gotNews)
             if (ok) _lastSync.update { it + (peer to clock.nowMillis()) } else log("sync with a peer failed")
         }
     }

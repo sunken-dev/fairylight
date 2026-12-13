@@ -20,6 +20,7 @@ class BleAdvertiser(
     private val onFailure: () -> Unit,
 ) {
     private var presenceRetryAt = 0L
+    private var presenceStartedAt = 0L
     private var stopped = false
     private var presence: AdvertisingSet? = null
     private var presenceCallback: AdvertisingSetCallback? = null
@@ -38,6 +39,7 @@ class BleAdvertiser(
 
     private companion object {
         const val RETRY_AFTER_FAILURE_MILLIS = 30_000L
+        const val START_TIMEOUT_MILLIS = 10_000L
     }
 
     @Synchronized
@@ -48,10 +50,14 @@ class BleAdvertiser(
             guarded { current.setScanResponseData(scanResponse(payload)) }
             return
         }
-        if (presenceCallback != null && current == null) return // still starting
+        if (presenceCallback != null && current == null) {
+            if (now() - presenceStartedAt < START_TIMEOUT_MILLIS) return // still starting
+            log("advertising set start timed out")
+        }
         if (now() < presenceRetryAt) return
         stopPresence()
         presenceLowLatency = lowLatency
+        presenceStartedAt = now()
         presenceCallback = start(payload, connectable = true, lowLatency = lowLatency, onFailed = {
             synchronized(this) {
                 presenceCallback = null
