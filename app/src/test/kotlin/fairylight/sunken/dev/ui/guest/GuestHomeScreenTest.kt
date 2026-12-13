@@ -41,7 +41,7 @@ class GuestHomeScreenTest {
         }
     }
 
-    private fun state(phase: GuestPhase, noPeers: Boolean = false, fallback: Boolean = false) = GuestUi(
+    private fun state(phase: GuestPhase, noPeers: Boolean = false, fallback: Boolean = false, canAddWrist: Boolean = true) = GuestUi(
         alert = GuestAlertState(
             phase = phase,
             alertId = if (phase == GuestPhase.IDLE) null else MessageId(1),
@@ -50,6 +50,7 @@ class GuestHomeScreenTest {
             hasEventCode = true,
         ),
         wristNumberSent = false,
+        canAddWristNumber = canAddWrist,
     )
 
     @Test
@@ -98,6 +99,13 @@ class GuestHomeScreenTest {
     fun wrist_number_field_offered_after_sending() {
         show(state(GuestPhase.SENT))
         rule.onNodeWithText("Wrist number (optional)").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun without_code_wrist_number_shows_hint() {
+        show(state(GuestPhase.SENT, canAddWrist = false))
+        rule.onNodeWithText("Wrist number (optional)").assertDoesNotExist()
+        rule.onNodeWithText("Scan tonight's code at the entrance to add your wrist number.").performScrollTo().assertIsDisplayed()
     }
 
     @Test

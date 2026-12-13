@@ -75,4 +75,5 @@
     <string name="banner_vendor">Check your phone\'s own battery setting for Fairylight.</string>
     <string name="banner_fix">Fix</string>
     <string name="practice_prefix">"Practice: "</string>
+    <string name="wrist_needs_code">Scan tonight\'s code at the entrance to add your wrist number.</string>
 </resources>

@@ -39,7 +39,7 @@ class AccessibilityChecksTest {
     @get:Rule
     val rule = createComposeRule()
 
-    private val sent = GuestUi(GuestAlertState(phase = GuestPhase.SENT, alertId = MessageId(1), noPeersNearby = true, showFallback = true), false)
+    private val sent = GuestUi(GuestAlertState(phase = GuestPhase.SENT, alertId = MessageId(1), noPeersNearby = true, showFallback = true), false, canAddWristNumber = true)
 
     private fun check(content: @Composable () -> Unit) {
         rule.setContent { FairylightTheme(content) }

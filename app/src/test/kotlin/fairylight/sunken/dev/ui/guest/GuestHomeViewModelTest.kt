@@ -14,7 +14,16 @@ import fairylight.core.PeerId
 import fairylight.core.ReplyKind
 import fairylight.core.WristNumber
 import fairylight.core.followNode
+import fairylight.core.EventId
+import fairylight.core.event.EventInfo
+import fairylight.sunken.dev.crypto.EventKeys
+import fairylight.sunken.dev.crypto.HpkeWristOpener
+import fairylight.sunken.dev.crypto.HpkeWristSealer
+import fairylight.sunken.dev.crypto.WristNumberSealer
 import fairylight.sunken.dev.haptics.ReplyHaptics
+import fairylight.sunken.dev.ui.practice.PracticeWristSealer
+import kotlinx.coroutines.flow.MutableStateFlow
+import org.junit.Assert.assertFalse
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
@@ -53,7 +62,12 @@ class GuestHomeViewModelTest {
     @After
     fun tearDown() = Dispatchers.resetMain()
 
-    private inner class Fixture(scope: TestScope, saved: SavedStateHandle = SavedStateHandle()) {
+    private inner class Fixture(
+        scope: TestScope,
+        saved: SavedStateHandle = SavedStateHandle(),
+        sealer: WristNumberSealer? = PracticeWristSealer,
+        eventId: EventId? = null,
+    ) {
         val air = InMemoryAir()
         val guest = MeshNode(PeerId(1), air.radioFor(PeerId(1)), MeshStore(clock), scope.backgroundScope)
         val team = MeshNode(PeerId(2), air.radioFor(PeerId(2)), MeshStore(clock), scope.backgroundScope)
@@ -65,7 +79,7 @@ class GuestHomeViewModelTest {
         init {
             air.link(PeerId(1), PeerId(2))
             scope.backgroundScope.launch { team.delivered.collect { atTeam += it } }
-            vm = GuestHomeViewModel(guest, tracker, Utf8Sealer, saved, haptics)
+            vm = GuestHomeViewModel(guest, tracker, MutableStateFlow(sealer), MutableStateFlow(eventId), saved, haptics)
         }
     }
 
@@ -173,6 +187,41 @@ class GuestHomeViewModelTest {
         assertEquals(f.vm.ui.value.alert.alertId, wrist.alertId)
         assertEquals("0427", wrist.ciphertext.decodeToString())
         assertTrue(f.vm.ui.value.wristNumberSent)
+    }
+
+    @Test
+    fun alert_carries_event_id_when_code_active() = runTest(dispatcher) {
+        val f = Fixture(this, eventId = EventId(7))
+        runCurrent()
+        f.vm.onBulbTriggered()
+        runCurrent()
+        assertEquals(EventId(7), f.atTeam.single { it.body is GuestAlert }.eventId)
+    }
+
+    @Test
+    fun wrist_number_is_sealed_for_the_team() = runTest(dispatcher) {
+        val team = EventKeys.newEvent(EventInfo(EventId(7), "P", 0, 1_000, 1, listOf("Bar")))
+        val f = Fixture(this, sealer = HpkeWristSealer(EventKeys.entranceFor(team)), eventId = EventId(7))
+        runCurrent()
+        f.vm.onBulbTriggered()
+        runCurrent()
+        f.vm.onWristNumberSubmitted("0427")
+        runCurrent()
+        val wrist = f.atTeam.map { it.body }.filterIsInstance<WristNumber>().single()
+        assertFalse(wrist.ciphertext.decodeToString().contains("0427"))
+        assertEquals("0427", HpkeWristOpener(team).open(wrist.alertId, wrist.ciphertext))
+    }
+
+    @Test
+    fun without_code_wrist_number_cannot_be_added() = runTest(dispatcher) {
+        val f = Fixture(this, sealer = null)
+        runCurrent()
+        f.vm.onBulbTriggered()
+        runCurrent()
+        assertFalse(f.vm.ui.value.canAddWristNumber)
+        f.vm.onWristNumberSubmitted("12")
+        runCurrent()
+        assertTrue(f.atTeam.none { it.body is WristNumber })
     }
 
     @Test

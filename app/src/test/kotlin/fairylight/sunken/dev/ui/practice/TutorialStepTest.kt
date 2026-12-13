@@ -7,7 +7,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class TutorialStepTest {
-    private fun ui(phase: GuestPhase, wristSent: Boolean = false) = GuestUi(GuestAlertState(phase = phase), wristSent)
+    private fun ui(phase: GuestPhase, wristSent: Boolean = false) = GuestUi(GuestAlertState(phase = phase), wristSent, canAddWristNumber = true)
 
     @Test
     fun holding_the_bulb_moves_on_to_watching_states() {

@@ -33,7 +33,7 @@ class PracticeScreenTest {
             CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
             FairylightTheme {
                 PracticeScreen(
-                    ui = GuestUi(GuestAlertState(phase = phase, alertId = if (phase == GuestPhase.IDLE) null else MessageId(1), hasEventCode = true), wristNumberSent = false),
+                    ui = GuestUi(GuestAlertState(phase = phase, alertId = if (phase == GuestPhase.IDLE) null else MessageId(1), hasEventCode = true), wristNumberSent = false, canAddWristNumber = true),
                     step = step,
                     onBulbTriggered = {},
                     onWristNumberSubmitted = {},

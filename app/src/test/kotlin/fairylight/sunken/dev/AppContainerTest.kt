@@ -4,7 +4,11 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import fairylight.core.Envelope
 import fairylight.core.GuestAlert
+import fairylight.core.EventId
 import fairylight.core.GuestPhase
+import fairylight.core.event.CodeFormat
+import fairylight.core.event.EventInfo
+import fairylight.sunken.dev.crypto.EventKeys
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -18,6 +22,18 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class AppContainerTest {
     private val container = ApplicationProvider.getApplicationContext<FairylightApp>().container
+
+    @Test
+    fun scanning_entrance_code_lets_the_real_tracker_verify_replies() = runBlocking {
+        val now = System.currentTimeMillis()
+        val team = EventKeys.newEvent(EventInfo(EventId(3), "Party", now - 1_000, now + 3_600_000, 1, listOf("Bar")))
+        container.events.applyScanned(CodeFormat.encodeEntrance(EventKeys.entranceFor(team)), deviceSecure = false)
+        withTimeout(5_000) { container.realTracker.state.first { it.hasEventCode } }
+        assertEquals(EventId(3), container.currentEventId.value)
+        container.events.leave()
+        withTimeout(5_000) { container.realTracker.state.first { !it.hasEventCode } }
+        Unit
+    }
 
     @Test
     fun practice_never_reaches_the_real_node() = runBlocking {

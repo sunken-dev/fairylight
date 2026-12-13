@@ -74,4 +74,5 @@
     <string name="banner_vendor">Prüfe die eigene Akku-Einstellung deines Handys für Fairylight.</string>
     <string name="banner_fix">Beheben</string>
     <string name="practice_prefix">"Übung: "</string>
+    <string name="wrist_needs_code">Scanne den Code von heute am Eingang, um deine Armbandnummer hinzuzufügen.</string>
 </resources>

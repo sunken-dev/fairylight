@@ -94,6 +94,8 @@ fun GuestHomeScreen(
             if (alert.phase != GuestPhase.IDLE) {
                 if (ui.wristNumberSent) {
                     GuestStatusCard(stringResource(R.string.wrist_sent), StatusTone.INFO)
+                } else if (!ui.canAddWristNumber) {
+                    GuestStatusCard(stringResource(R.string.wrist_needs_code), StatusTone.INFO)
                 } else {
                     WristNumberField(onSubmit = onWristNumberSubmitted, modifier = Modifier.fillMaxWidth())
                 }

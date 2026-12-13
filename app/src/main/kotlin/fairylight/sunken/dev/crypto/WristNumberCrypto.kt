@@ -10,11 +10,11 @@ import java.nio.ByteBuffer
 import java.security.GeneralSecurityException
 
 /** Seals a guest's wrist number so only team phones of this event can read it. */
-class HpkeWristSealer(private val entrance: EntranceCode) {
+class HpkeWristSealer(private val entrance: EntranceCode) : WristNumberSealer {
     private val encrypt: HybridEncrypt =
         EventKeys.public(entrance.wristKey).getPrimitive(EventKeys.config, HybridEncrypt::class.java)
 
-    fun seal(alertId: MessageId, number: String): ByteArray =
+    override fun seal(alertId: MessageId, number: String): ByteArray =
         encrypt.encrypt(number.encodeToByteArray(), wristContext(entrance.event.eventId, alertId))
 }
 

@@ -19,8 +19,8 @@ import fairylight.sunken.dev.AppContainer
 import fairylight.sunken.dev.haptics.VibratorReplyHaptics
 import fairylight.sunken.dev.ui.guest.GuestHomeScreen
 import fairylight.sunken.dev.ui.guest.GuestHomeViewModel
-import fairylight.sunken.dev.ui.guest.Utf8Sealer
 import fairylight.sunken.dev.ui.practice.PracticeScreen
+import fairylight.sunken.dev.ui.practice.PracticeWristSealer
 import fairylight.sunken.dev.ui.practice.TutorialStep
 import fairylight.sunken.dev.ui.practice.TutorialViewModel
 import fairylight.sunken.dev.ui.settings.SettingsScreen
@@ -28,6 +28,7 @@ import fairylight.sunken.dev.ui.setup.SetupBanner
 import fairylight.sunken.dev.ui.setup.SetupRoute
 import fairylight.sunken.dev.ui.setup.rememberSetupStatus
 import fairylight.sunken.dev.ui.welcome.WelcomeScreen
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -66,7 +67,8 @@ fun FairylightNavHost(start: Route, container: AppContainer) {
                     GuestHomeViewModel(
                         node = session.guestNode,
                         tracker = session.tracker,
-                        sealer = Utf8Sealer,
+                        sealer = MutableStateFlow(PracticeWristSealer),
+                        eventId = MutableStateFlow(null),
                         saved = null,
                         haptics = VibratorReplyHaptics(appContext),
                         closeables = listOf(session),
@@ -103,7 +105,8 @@ fun FairylightNavHost(start: Route, container: AppContainer) {
                     GuestHomeViewModel(
                         node = container.realNode,
                         tracker = container.realTracker,
-                        sealer = Utf8Sealer,
+                        sealer = container.wristSealer,
+                        eventId = container.currentEventId,
                         saved = createSavedStateHandle(),
                         haptics = VibratorReplyHaptics(appContext),
                     )
