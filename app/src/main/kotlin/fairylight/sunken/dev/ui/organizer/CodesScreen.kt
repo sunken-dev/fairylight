@@ -105,6 +105,7 @@ fun CodesContent(team: TeamCode, onShareEntrance: (String) -> Unit, onNewVersion
             }
         }
         val isTeam = tab == 1
+        if (isTeam) BlockScreenshots()
         QrCodeImage(
             text = if (isTeam) teamText else entranceText,
             contentDescription = stringResource(if (isTeam) R.string.codes_team_description else R.string.codes_entrance_description, team.event.name),
@@ -140,6 +141,16 @@ fun CodesContent(team: TeamCode, onShareEntrance: (String) -> Unit, onNewVersion
             },
             dismissButton = { TextButton(onClick = { confirming = false }) { Text(stringResource(R.string.bulb_confirm_cancel)) } },
         )
+    }
+}
+
+/** The team code must never be captured: no screenshots, no recents preview while it is shown. */
+@Composable
+private fun BlockScreenshots() {
+    val window = LocalActivity.current?.window ?: return
+    DisposableEffect(window) {
+        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        onDispose { window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }
     }
 }
 
