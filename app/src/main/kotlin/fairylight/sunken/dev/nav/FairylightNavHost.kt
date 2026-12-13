@@ -50,6 +50,9 @@ import fairylight.sunken.dev.ui.setup.SetupRoute
 import fairylight.sunken.dev.ui.setup.rememberSetupStatus
 import fairylight.sunken.dev.ui.welcome.WelcomeScreen
 import fairylight.sunken.dev.ui.common.NightBackdrop
+import fairylight.sunken.dev.ui.join.Home
+import fairylight.sunken.dev.ui.join.JoinEventScreen
+import fairylight.sunken.dev.ui.join.homeFor
 import fairylight.sunken.dev.ui.theme.LocalReducedMotion
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -147,7 +150,14 @@ fun FairylightNavHost(start: Route, container: AppContainer) {
                 val setup = rememberSetupStatus(container.setupChecker, container.settings)
                 val mode by container.events.mode.collectAsStateWithLifecycle()
                 val currentMode = mode
-                if (currentMode is EventMode.Team) {
+                if (homeFor(currentMode) == Home.JOIN) {
+                    JoinEventScreen(
+                        onScan = { backStack.add(Route.Scan) },
+                        onPractice = { backStack.add(Route.Practice) },
+                        onOrganize = { backStack.add(Route.NewEvent) },
+                        onOpenSettings = { backStack.add(Route.Settings) },
+                    )
+                } else if (currentMode is EventMode.Team) {
                     var secure by remember { mutableStateOf(isDeviceSecure(appContext)) }
                     LifecycleResumeEffect(Unit) {
                         secure = isDeviceSecure(appContext)
@@ -175,7 +185,6 @@ fun FairylightNavHost(start: Route, container: AppContainer) {
                         onBulbTriggered = vm::onBulbTriggered,
                         onWristNumberSubmitted = vm::onWristNumberSubmitted,
                         onOpenSettings = { backStack.add(Route.Settings) },
-                        onScanCode = if (currentMode == EventMode.None) ({ backStack.add(Route.Scan) }) else null,
                         banner = { SetupBanner(setup.step, onFix = { backStack.add(Route.Setup) }) },
                     )
                 }

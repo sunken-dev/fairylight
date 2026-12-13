@@ -173,6 +173,10 @@
     <string name="event_ended_channel">Event status</string>
     <string name="event_ended_title">The event has ended</string>
     <string name="event_ended_text">%1$s has ended. Fairylight has left the event on this phone and its data is deleted.</string>
+    <string name="join_title">Join tonight\'s event</string>
+    <string name="join_text">Scan the code on the poster at the entrance. Then you can call the awareness team from anywhere in the venue, even without reception.</string>
+    <string name="join_scan">Scan the code</string>
+    <string name="join_practice">Practise first</string>
     <string name="settings_group_event">Event</string>
     <string name="settings_group_help">Help</string>
     <string name="settings_group_app">App</string>
