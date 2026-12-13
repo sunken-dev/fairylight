@@ -2,7 +2,8 @@ package fairylight.sunken.dev.ui.codes
 
 import com.google.zxing.BinaryBitmap
 import com.google.zxing.RGBLuminanceSource
-import com.google.zxing.common.HybridBinarizer
+import com.google.zxing.DecodeHintType
+import com.google.zxing.common.GlobalHistogramBinarizer
 import com.google.zxing.qrcode.QRCodeReader
 import fairylight.core.EventId
 import fairylight.core.event.CodeFormat
@@ -19,15 +20,20 @@ class QrCodeTest {
 
     @Test
     fun matrix_decodes_back_to_the_same_text() {
-        texts.forEach { text ->
+        val many = texts + (1..100).flatMap {
+            val t = EventKeys.newEvent(EventInfo(EventId(it), "Party $it", 0, 1_000, 1, (1..10).map { z -> "Zone $z" }))
+            listOf(CodeFormat.encodeEntrance(EventKeys.entranceFor(t)), CodeFormat.encodeTeam(t))
+        }
+        many.forEach { text ->
             val matrix = qrMatrix(text)
             val scale = 4
             val size = matrix.width * scale
             val pixels = IntArray(size * size) { i ->
                 if (matrix[(i % size) / scale, (i / size) / scale]) 0xFF000000.toInt() else 0xFFFFFFFF.toInt()
             }
-            val bitmap = BinaryBitmap(HybridBinarizer(RGBLuminanceSource(size, size, pixels)))
-            assertEquals(text, QRCodeReader().decode(bitmap).text)
+            // A rendered code is pixel-perfect, which ZXing's camera-oriented binarizer handles poorly.
+            val bitmap = BinaryBitmap(GlobalHistogramBinarizer(RGBLuminanceSource(size, size, pixels)))
+            assertEquals(text, QRCodeReader().decode(bitmap, mapOf(DecodeHintType.PURE_BARCODE to true)).text)
         }
     }
 
