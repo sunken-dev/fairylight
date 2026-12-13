@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -30,7 +31,7 @@ fun WelcomeScreen(onStart: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Image(painterResource(R.drawable.ic_logo), contentDescription = null)
+        Image(painterResource(R.drawable.ic_logo), contentDescription = null, modifier = Modifier.widthIn(max = 280.dp).fillMaxWidth(0.7f))
         Text(
             stringResource(R.string.welcome_title),
             style = MaterialTheme.typography.headlineMedium,

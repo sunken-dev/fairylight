@@ -1,15 +1,14 @@
 # Branding
 
-`generate.mjs` is the single source of the logo geometry. It writes:
+The original logo in the repository root (`logo.svg`, `logo.png`) is the source of every app image.
+`export-icons.sh` renders it into:
 
-- `branding/logo.svg` and `/logo.svg` – vector master
-- `app/src/main/res/drawable/ic_logo.xml` – in-app logo
-- `app/src/main/res/drawable/ic_launcher_foreground.xml` – adaptive icon foreground (inside the 66 dp safe zone)
-- `app/src/main/res/drawable/ic_launcher_monochrome.xml` – themed-icon layer
+- `app/src/main/res/drawable-nodpi/ic_logo.png` – in-app logo (welcome screen)
+- `app/src/main/res/drawable-*dpi/ic_launcher_foreground.png` – adaptive icon and splash screen (artwork inside the 66 dp safe zone)
+- `app/src/main/res/drawable-*dpi/ic_launcher_monochrome.png` – themed icon and notification icon
 
-Regenerate everything after changing the geometry:
+Run it after changing the logo:
 
 ```sh
-node branding/generate.mjs
-nix run nixpkgs#librsvg -- -w 1254 -h 1254 branding/logo.svg -o logo.png
+branding/export-icons.sh
 ```
