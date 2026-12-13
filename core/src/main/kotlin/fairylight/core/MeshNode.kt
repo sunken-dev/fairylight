@@ -1,5 +1,6 @@
 package fairylight.core
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -11,6 +12,8 @@ import java.security.SecureRandom
 /**
  * Store-and-forward on top of a [Radio]. Every message is delivered locally once and
  * re-transmitted once with one more hop. [Envelope.hops] counts radio transmissions.
+ *
+ * [delivered] has no replay: subscribe before messages can arrive (see [followNode]).
  */
 class MeshNode(
     val self: PeerId,
@@ -27,20 +30,30 @@ class MeshNode(
     val peers: StateFlow<Set<PeerId>> = radio.peers
 
     init {
-        scope.launch { radio.incoming.collect(::accept) }
+        scope.launch { radio.incoming.collect { accept(it.envelope, it.from) } }
     }
 
     suspend fun send(body: Body, eventId: EventId?): Envelope {
         val envelope = Envelope(randomMessageId(random), eventId, self, hops = 0, ageMillis = 0, body = body)
         store.offer(envelope)
-        store.forwardable(envelope)?.let { radio.broadcast(it) }
+        store.forwardable(envelope)?.let { transmit(it) }
         return envelope
     }
 
-    private suspend fun accept(envelope: Envelope) {
-        if (!store.offer(envelope)) return
+    private suspend fun accept(envelope: Envelope, from: PeerId) {
+        if (!store.offer(envelope, from)) return
         _delivered.emit(envelope)
-        store.forwardable(envelope)?.let { radio.broadcast(it) }
+        store.forwardable(envelope)?.let { transmit(it) }
+    }
+
+    /** Transmission failures must not stop this node from receiving; the store keeps the message for later syncs. */
+    private suspend fun transmit(envelope: Envelope) {
+        try {
+            radio.broadcast(envelope)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+        }
     }
 
     private companion object {

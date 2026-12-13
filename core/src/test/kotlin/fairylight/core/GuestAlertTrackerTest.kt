@@ -137,6 +137,28 @@ class GuestAlertTrackerTest {
     }
 
     @Test
+    fun restore_received_without_receipt_time_uses_send_time() {
+        clock.now = 400_000
+        tracker.restore(MessageId(5), GuestPhase.RECEIVED, sentAtMillis = 100_000, receivedAtMillis = null)
+        assertTrue(tracker.state.value.showFallback)
+    }
+
+    @Test
+    fun restore_after_reboot_shows_fallback() {
+        clock.now = 5_000
+        tracker.restore(MessageId(5), GuestPhase.SENT, sentAtMillis = 9_000_000, receivedAtMillis = null)
+        assertTrue(tracker.state.value.showFallback, "monotonic clock went backwards: the wait is unknown, so be safe")
+    }
+
+    @Test
+    fun new_alert_ignores_replies_to_the_previous_one() {
+        val first = sentAlert()
+        sentAlert()
+        tracker.onReceived(reply(first.id, ReplyKind.COMING, validSignature))
+        assertEquals(GuestPhase.SENT, phase())
+    }
+
+    @Test
     fun state_exposes_timestamps_for_saving() {
         clock.now = 10
         val a = sentAlert()

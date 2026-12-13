@@ -45,32 +45,90 @@ class MeshStoreTest {
     }
 
     @Test
-    fun missing_lists_oldest_first_within_same_urgency() {
+    fun missing_lists_newest_first_within_same_urgency() {
         val young = envelope(GuestAlert(null), origin = PeerId(1), ageMillis = 1_000)
         val old = envelope(GuestAlert(null), origin = PeerId(2), ageMillis = 9_000)
-        store.offer(young)
         store.offer(old)
-        assertEquals(listOf(old.id, young.id), store.missingFor(emptySet()).map { it.id })
+        store.offer(young)
+        assertEquals(listOf(young.id, old.id), store.missingFor(emptySet()).map { it.id })
     }
 
     @Test
-    fun fourth_alert_from_same_origin_within_a_minute_is_dropped() {
-        repeat(3) { assertTrue(store.offer(alert(PeerId(5)))) }
+    fun fourth_alert_from_same_neighbour_within_a_minute_is_dropped() {
+        repeat(3) { assertTrue(store.offer(alert(), from = PeerId(5))) }
         clock.advance(59_999)
-        assertFalse(store.offer(alert(PeerId(5))))
-        assertTrue(store.offer(alert(PeerId(6))))
+        assertFalse(store.offer(alert(), from = PeerId(5)))
+        assertTrue(store.offer(alert(), from = PeerId(6)))
     }
 
     @Test
     fun alert_after_a_minute_is_accepted() {
-        repeat(3) { store.offer(alert(PeerId(5))) }
+        repeat(3) { store.offer(alert(), from = PeerId(5)) }
         clock.advance(60_000)
-        assertTrue(store.offer(alert(PeerId(5))))
+        assertTrue(store.offer(alert(), from = PeerId(5)))
+    }
+
+    @Test
+    fun window_slides_with_staggered_alerts() {
+        store.offer(alert(), from = PeerId(5))
+        clock.advance(30_000)
+        store.offer(alert(), from = PeerId(5))
+        clock.advance(29_000)
+        store.offer(alert(), from = PeerId(5))
+        clock.advance(1_000)
+        assertTrue(store.offer(alert(), from = PeerId(5)), "first alert left the window at 60 s")
+        assertFalse(store.offer(alert(), from = PeerId(5)))
+    }
+
+    @Test
+    fun forged_origin_cannot_use_up_a_victims_quota() {
+        val victim = PeerId(77)
+        repeat(3) { store.offer(alert(origin = victim), from = PeerId(66)) }
+        assertTrue(store.offer(alert(origin = victim), from = victim))
+    }
+
+    @Test
+    fun own_messages_are_not_rate_limited() {
+        repeat(5) { assertTrue(store.offer(alert())) }
     }
 
     @Test
     fun rate_limit_does_not_apply_to_replies() {
-        repeat(5) { assertTrue(store.offer(reply(MessageId(1_000L + it), ReplyKind.RECEIVED))) }
+        repeat(5) { assertTrue(store.offer(reply(MessageId(1_000L + it), ReplyKind.RECEIVED), from = PeerId(5))) }
+    }
+
+    @Test
+    fun negative_or_excessive_hops_are_rejected() {
+        assertFalse(store.offer(alert().copy(hops = -1)))
+        assertFalse(store.offer(alert().copy(hops = Int.MAX_VALUE)))
+        assertFalse(store.offer(alert().copy(hops = 9)))
+        assertTrue(store.offer(alert().copy(hops = 8)))
+    }
+
+    @Test
+    fun negative_age_is_rejected() {
+        assertFalse(store.offer(envelope(GuestAlert(null), ageMillis = -1)))
+    }
+
+    @Test
+    fun full_store_evicts_oldest_message() {
+        val small = MeshStore(clock, capacity = 2)
+        val old = envelope(GuestAlert(null), ageMillis = 9_000)
+        val mid = envelope(GuestAlert(null), ageMillis = 5_000)
+        val fresh = envelope(GuestAlert(null), ageMillis = 0)
+        small.offer(old)
+        small.offer(mid)
+        assertTrue(small.offer(fresh))
+        assertEquals(setOf(mid.id, fresh.id), small.ids())
+    }
+
+    @Test
+    fun evicted_message_is_not_accepted_again_as_new() {
+        val small = MeshStore(clock, capacity = 1)
+        val first = envelope(GuestAlert(null), ageMillis = 9_000)
+        small.offer(first)
+        small.offer(envelope(GuestAlert(null)))
+        assertFalse(small.offer(first), "seen ids are remembered beyond capacity so floods cannot replay")
     }
 
     @Test

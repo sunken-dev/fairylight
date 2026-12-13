@@ -9,8 +9,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
 /**
- * A simulated shared medium. Radios only hear peers they are linked to. Used by practice
- * mode and by tests; nothing here touches real hardware.
+ * A simulated shared medium. Radios only hear peers they are linked to, and like real
+ * radios they drop what arrives while their inbox is full. Used by practice mode and by
+ * tests; nothing here touches real hardware.
  */
 class InMemoryAir {
     private val radios = HashMap<PeerId, AirRadio>()
@@ -35,14 +36,14 @@ class InMemoryAir {
 
     private inner class AirRadio(private val self: PeerId) : Radio {
         val neighbours = MutableStateFlow<Set<PeerId>>(emptySet())
-        private val inbox = MutableSharedFlow<Envelope>(extraBufferCapacity = INBOX_CAPACITY)
+        private val inbox = MutableSharedFlow<Received>(extraBufferCapacity = INBOX_CAPACITY)
 
         override val peers: StateFlow<Set<PeerId>> = neighbours.asStateFlow()
-        override val incoming: Flow<Envelope> = inbox.asSharedFlow()
+        override val incoming: Flow<Received> = inbox.asSharedFlow()
 
         override suspend fun broadcast(envelope: Envelope) {
             val targets = synchronized(this@InMemoryAir) { neighbours.value.map(::radio) }
-            targets.forEach { it.inbox.emit(envelope) }
+            targets.forEach { it.inbox.tryEmit(Received(envelope, from = self)) }
         }
     }
 

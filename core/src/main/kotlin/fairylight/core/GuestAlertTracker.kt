@@ -68,8 +68,8 @@ class GuestAlertTracker(
         val s = _state.value
         val now = clock.nowMillis()
         val overdue = when (s.phase) {
-            GuestPhase.SENT -> s.sentAtMillis != null && now - s.sentAtMillis >= RECEIVE_TIMEOUT_MILLIS
-            GuestPhase.RECEIVED -> s.receivedAtMillis != null && now - s.receivedAtMillis >= COMING_TIMEOUT_MILLIS
+            GuestPhase.SENT -> overdue(now, s.sentAtMillis, RECEIVE_TIMEOUT_MILLIS)
+            GuestPhase.RECEIVED -> overdue(now, s.receivedAtMillis ?: s.sentAtMillis, COMING_TIMEOUT_MILLIS)
             else -> false
         }
         if (overdue != s.showFallback) _state.update { it.copy(showFallback = overdue) }
@@ -82,6 +82,10 @@ class GuestAlertTracker(
         }
         tick()
     }
+
+    /** A start time in the future means the monotonic clock restarted (reboot): treat as overdue. */
+    private fun overdue(now: Long, since: Long?, timeout: Long): Boolean =
+        since != null && (now < since || now - since >= timeout)
 
     companion object {
         const val RECEIVE_TIMEOUT_MILLIS = 2 * 60_000L

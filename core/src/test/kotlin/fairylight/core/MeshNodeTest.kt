@@ -90,6 +90,36 @@ class MeshNodeTest {
     }
 
     @Test
+    fun failing_broadcast_does_not_stop_receiving() = runTest {
+        val radio = FlakyRadio()
+        val node = MeshNode(PeerId(1), radio, MeshStore(clock), backgroundScope)
+        val got = collect(node)
+        runCurrent()
+
+        radio.deliver(alert(origin = PeerId(2)))
+        radio.deliver(alert(origin = PeerId(3)))
+        runCurrent()
+
+        assertEquals(2, got.size)
+    }
+
+    @Test
+    fun relaying_stops_at_max_hops() = runTest {
+        val air = InMemoryAir()
+        val nodes = (1..4).map { id -> MeshNode(PeerId(id), air.radioFor(PeerId(id)), MeshStore(clock, maxHops = 2), backgroundScope) }
+        (1..3).forEach { air.link(PeerId(it), PeerId(it + 1)) }
+        val atThird = collect(nodes[2])
+        val atFourth = collect(nodes[3])
+        runCurrent()
+
+        nodes[0].send(GuestAlert(zone = null), null)
+        runCurrent()
+
+        assertEquals(1, atThird.size)
+        assertEquals(emptyList(), atFourth)
+    }
+
+    @Test
     fun peers_reflect_links() = runTest {
         val air = InMemoryAir()
         val a = backgroundScope.node(air, 1)
@@ -98,5 +128,15 @@ class MeshNodeTest {
         assertEquals(setOf(PeerId(2)), a.peers.value)
         air.unlink(PeerId(1), PeerId(2))
         assertEquals(emptySet(), a.peers.value)
+    }
+}
+
+private class FlakyRadio : Radio {
+    private val inbox = kotlinx.coroutines.flow.MutableSharedFlow<Received>(extraBufferCapacity = 8)
+    override val peers = kotlinx.coroutines.flow.MutableStateFlow(setOf(PeerId(2)))
+    override val incoming = inbox
+    override suspend fun broadcast(envelope: Envelope): Unit = throw IllegalStateException("adapter off")
+    fun deliver(envelope: Envelope) {
+        inbox.tryEmit(Received(envelope, from = envelope.origin))
     }
 }
