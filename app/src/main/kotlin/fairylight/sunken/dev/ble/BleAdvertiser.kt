@@ -20,6 +20,7 @@ class BleAdvertiser(
     private val onFailure: () -> Unit,
 ) {
     private var presenceRetryAt = 0L
+    private var stopped = false
     private var presence: AdvertisingSet? = null
     private var presenceCallback: AdvertisingSetCallback? = null
     private var presenceLowLatency = false
@@ -41,6 +42,7 @@ class BleAdvertiser(
 
     @Synchronized
     fun showPresence(payload: ByteArray, lowLatency: Boolean) {
+        if (stopped) return
         val current = presence
         if (current != null && lowLatency == presenceLowLatency) {
             guarded { current.setScanResponseData(scanResponse(payload)) }
@@ -61,6 +63,7 @@ class BleAdvertiser(
     /** Shows [payload] in the alert set, or stops it when null. Returns false when no second set exists. */
     @Synchronized
     fun showAlert(payload: ByteArray?): Boolean {
+        if (stopped) return true
         if (payload == null) {
             stopAlert()
             return true
@@ -82,8 +85,10 @@ class BleAdvertiser(
         return secondSetAvailable
     }
 
+    /** Final: a stopped advertiser never starts a set again (a new one is created on restart). */
     @Synchronized
     fun stop() {
+        stopped = true
         stopPresence()
         stopAlert()
     }

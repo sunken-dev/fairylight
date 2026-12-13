@@ -83,6 +83,9 @@ class BleRadio(
     private var loops: Job? = null
     private var receiverRegistered = false
 
+    /** Set by [start], cleared by [stop]: Bluetooth coming back on restarts only a wanted radio. */
+    @Volatile private var wanted = false
+
     override val peers: StateFlow<Set<PeerId>> = peerTable.peers
     override val incoming: Flow<Received> = _incoming.asSharedFlow()
 
@@ -104,6 +107,7 @@ class BleRadio(
 
     @Synchronized
     fun start() {
+        wanted = true
         if (loops != null) return
         val bluetooth = context.getSystemService(BluetoothManager::class.java)?.adapter
         adapter = bluetooth
@@ -127,6 +131,13 @@ class BleRadio(
 
     @Synchronized
     fun stop() {
+        wanted = false
+        halt()
+    }
+
+    /** Stops radio activity but keeps the wish to run (used while Bluetooth is off). */
+    @Synchronized
+    private fun halt() {
         loops?.cancel()
         loops = null
         advertiser?.stop()
@@ -245,12 +256,14 @@ class BleRadio(
             when (intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.ERROR)) {
                 BluetoothAdapter.STATE_ON -> {
                     log("bluetooth on")
-                    stop()
-                    start()
+                    if (wanted) {
+                        halt()
+                        start()
+                    }
                 }
                 BluetoothAdapter.STATE_TURNING_OFF, BluetoothAdapter.STATE_OFF -> {
                     log("bluetooth off")
-                    stop()
+                    halt()
                     _state.update { it.copy(bluetoothOn = false) }
                 }
             }

@@ -69,6 +69,8 @@ class GattSyncClient(private val context: Context, private val log: (String) -> 
         } ?: return null
         return try {
             withTimeoutOrNull(MeshTiming.SYNC_TIMEOUT_MILLIS) { exchange(gatt, events, request, maxAnswerBytes) }
+        } catch (_: Disconnected) {
+            null
         } finally {
             try {
                 gatt.disconnect()
@@ -136,12 +138,15 @@ class GattSyncClient(private val context: Context, private val log: (String) -> 
             gatt.writeCharacteristic(characteristic)
         }
 
+    /** The peer went away mid-exchange: an ordinary failed sync, never a cancellation of the caller. */
+    private class Disconnected : Exception()
+
     /** Waits for the next event of type [T]; a disconnect while waiting ends the exchange. */
     private suspend inline fun <reified T : Event> Channel<Event>.next(): T {
         while (true) {
             val event = receive()
             if (event is T) return event
-            if (event is Event.Connection && !event.connected) throw kotlinx.coroutines.CancellationException("disconnected")
+            if (event is Event.Connection && !event.connected) throw Disconnected()
         }
     }
 

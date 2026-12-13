@@ -18,6 +18,7 @@ class BleScanner(
     private val onResult: (ScanResult) -> Unit,
 ) {
     @Volatile private var running = false
+    private var stopped = false
     private var lowLatency = false
     private var startedAt = 0L
 
@@ -35,10 +36,11 @@ class BleScanner(
     /** Starts, switches mode, or restarts a long-running scan; respects Android's start limit. */
     @Synchronized
     fun ensure(wantLowLatency: Boolean) {
+        if (stopped) return
         val due = running && (wantLowLatency != lowLatency || throttle.dueForRestart(startedAt))
         if (running && !due) return
         if (!throttle.mayStart()) return
-        stop()
+        stopScan()
         val scanner = adapter.bluetoothLeScanner ?: return
         val settings = ScanSettings.Builder()
             .setScanMode(if (wantLowLatency) ScanSettings.SCAN_MODE_LOW_LATENCY else ScanSettings.SCAN_MODE_BALANCED)
@@ -57,8 +59,14 @@ class BleScanner(
         }
     }
 
+    /** Final: a stopped scanner never scans again (a new one is created on restart). */
     @Synchronized
     fun stop() {
+        stopped = true
+        stopScan()
+    }
+
+    private fun stopScan() {
         if (!running) return
         running = false
         try {
