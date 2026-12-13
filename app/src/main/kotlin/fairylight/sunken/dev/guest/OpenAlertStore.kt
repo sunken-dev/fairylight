@@ -1,5 +1,6 @@
 package fairylight.sunken.dev.guest
 
+import fairylight.core.EventId
 import fairylight.core.GuestAlertState
 import fairylight.core.GuestAlertTracker
 import fairylight.core.GuestPhase
@@ -8,20 +9,38 @@ import java.io.File
 import java.io.IOException
 
 /** The guest's open alert as kept across process death; times are elapsed-realtime of [boot]. */
-data class OpenAlert(val alertId: MessageId, val phase: GuestPhase, val sentAt: Long, val receivedAt: Long?, val boot: Int)
+data class OpenAlert(
+    val alertId: MessageId,
+    val phase: GuestPhase,
+    val sentAt: Long,
+    val receivedAt: Long?,
+    val boot: Int,
+    val eventId: EventId?,
+)
 
-/** One tiny file, read synchronously at start so the expiry wipe already sees the open alert. */
+/**
+ * One tiny file, read synchronously at start so the expiry wipe already sees the open alert.
+ * It belongs to tonight's event and is cleared with it.
+ */
 class OpenAlertStore(private val file: File) {
     fun save(alert: OpenAlert) {
+        val tmp = File(file.parentFile, file.name + ".tmp")
         try {
-            file.writeText(listOf(alert.alertId.value, alert.phase.name, alert.sentAt, alert.receivedAt ?: "", alert.boot).joinToString(";"))
+            tmp.writeText(
+                listOf(alert.alertId.value, alert.phase.name, alert.sentAt, alert.receivedAt ?: "", alert.boot, alert.eventId?.value ?: "")
+                    .joinToString(";"),
+            )
+            if (!tmp.renameTo(file)) {
+                file.delete()
+                tmp.renameTo(file)
+            }
         } catch (_: IOException) {
         }
     }
 
     fun load(): OpenAlert? = try {
         val parts = file.readText().split(";")
-        if (parts.size != 5) {
+        if (parts.size != 6) {
             null
         } else {
             OpenAlert(
@@ -30,6 +49,7 @@ class OpenAlertStore(private val file: File) {
                 sentAt = parts[2].toLong(),
                 receivedAt = parts[3].takeIf { it.isNotEmpty() }?.toLong(),
                 boot = parts[4].toInt(),
+                eventId = parts[5].takeIf { it.isNotEmpty() }?.let { EventId(it.toInt()) },
             )
         }
     } catch (_: IOException) {
@@ -44,21 +64,24 @@ class OpenAlertStore(private val file: File) {
 }
 
 /** What to keep for [state]; null when no alert is open. */
-fun openAlertOf(state: GuestAlertState, boot: Int): OpenAlert? {
+fun openAlertOf(state: GuestAlertState, boot: Int, eventId: EventId?): OpenAlert? {
     val id = state.alertId ?: return null
     val sentAt = state.sentAtMillis ?: return null
     if (state.phase == GuestPhase.IDLE) return null
-    return OpenAlert(id, state.phase, sentAt, state.receivedAtMillis, boot)
+    return OpenAlert(id, state.phase, sentAt, state.receivedAtMillis, boot, eventId)
 }
 
 /**
- * Brings the alert back into [tracker]. After a reboot the elapsed-realtime clock restarted,
- * so the waiting time is unknown: the times are set into the future, which the tracker treats
- * as overdue and shows the bar/meeting-point hint at once.
+ * Brings the alert back into [tracker] when it belongs to [currentEvent]; returns whether it
+ * did. After a reboot (or when the boot count is unknown, 0) the elapsed-realtime clock
+ * restarted, so the waiting time is unknown: the times are set into the future, which the
+ * tracker treats as overdue and shows the bar/meeting-point hint at once.
  */
-fun restoreOpenAlert(tracker: GuestAlertTracker, alert: OpenAlert, currentBoot: Int) {
-    val sameBoot = alert.boot == currentBoot
+fun restoreOpenAlert(tracker: GuestAlertTracker, alert: OpenAlert, currentBoot: Int, currentEvent: EventId?): Boolean {
+    if (alert.eventId != currentEvent) return false
+    val sameBoot = currentBoot != 0 && alert.boot == currentBoot
     val sentAt = if (sameBoot) alert.sentAt else Long.MAX_VALUE
     val receivedAt = if (sameBoot) alert.receivedAt else alert.receivedAt?.let { Long.MAX_VALUE }
     tracker.restore(alert.alertId, alert.phase, sentAt, receivedAt)
+    return true
 }

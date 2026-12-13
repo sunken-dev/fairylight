@@ -1,5 +1,6 @@
 package fairylight.sunken.dev.guest
 
+import fairylight.core.EventId
 import fairylight.core.GuestAlertTracker
 import fairylight.core.GuestPhase
 import fairylight.core.MessageId
@@ -17,7 +18,7 @@ class OpenAlertStoreTest {
     val tmp = TemporaryFolder()
 
     private fun store() = OpenAlertStore(tmp.root.resolve("open-alert"))
-    private val saved = OpenAlert(MessageId(-7), GuestPhase.RECEIVED, sentAt = 1_000, receivedAt = 2_000, boot = 3)
+    private val saved = OpenAlert(MessageId(-7), GuestPhase.RECEIVED, sentAt = 1_000, receivedAt = 2_000, boot = 3, eventId = EventId(5))
 
     @Test
     fun round_trip_and_clear() {
@@ -37,7 +38,7 @@ class OpenAlertStoreTest {
     fun restore_in_the_same_boot_keeps_timers() {
         var now = 2_500L
         val tracker = GuestAlertTracker(MonotonicClock { now }, verifier = null)
-        restoreOpenAlert(tracker, saved, currentBoot = 3)
+        assertTrue(restoreOpenAlert(tracker, saved, currentBoot = 3, currentEvent = EventId(5)))
         assertEquals(GuestPhase.RECEIVED, tracker.state.value.phase)
         assertFalse(tracker.state.value.showFallback)
         now = 2_000 + GuestAlertTracker.COMING_TIMEOUT_MILLIS
@@ -48,15 +49,37 @@ class OpenAlertStoreTest {
     @Test
     fun restore_after_a_reboot_shows_the_fallback_at_once() {
         val tracker = GuestAlertTracker(MonotonicClock { 50_000L }, verifier = null)
-        restoreOpenAlert(tracker, saved, currentBoot = 4)
+        restoreOpenAlert(tracker, saved, currentBoot = 4, currentEvent = EventId(5))
         assertEquals(GuestPhase.RECEIVED, tracker.state.value.phase)
         assertTrue(tracker.state.value.showFallback)
     }
 
     @Test
     fun state_to_save_only_for_open_alerts() {
-        assertNull(openAlertOf(fairylight.core.GuestAlertState(), boot = 1))
+        assertNull(openAlertOf(fairylight.core.GuestAlertState(), boot = 1, eventId = null))
         val state = fairylight.core.GuestAlertState(phase = GuestPhase.SENT, alertId = MessageId(1), sentAtMillis = 5)
-        assertEquals(OpenAlert(MessageId(1), GuestPhase.SENT, 5, null, 1), openAlertOf(state, boot = 1))
+        assertEquals(OpenAlert(MessageId(1), GuestPhase.SENT, 5, null, 1, null), openAlertOf(state, boot = 1, eventId = null))
+    }
+
+    @Test
+    fun alert_of_another_event_is_not_restored() {
+        val tracker = GuestAlertTracker(MonotonicClock { 0L }, verifier = null)
+        assertFalse(restoreOpenAlert(tracker, saved, currentBoot = 3, currentEvent = EventId(6)))
+        assertFalse(restoreOpenAlert(tracker, saved, currentBoot = 3, currentEvent = null))
+        assertEquals(GuestPhase.IDLE, tracker.state.value.phase)
+    }
+
+    @Test
+    fun unknown_boot_count_counts_as_a_reboot() {
+        val tracker = GuestAlertTracker(MonotonicClock { 2_500L }, verifier = null)
+        restoreOpenAlert(tracker, saved.copy(boot = 0), currentBoot = 0, currentEvent = EventId(5))
+        assertTrue(tracker.state.value.showFallback)
+    }
+
+    @Test
+    fun alert_without_event_round_trips() {
+        val noEvent = saved.copy(eventId = null)
+        store().save(noEvent)
+        assertEquals(noEvent, store().load())
     }
 }

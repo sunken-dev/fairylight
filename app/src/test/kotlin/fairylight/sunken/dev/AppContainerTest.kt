@@ -39,10 +39,24 @@ class AppContainerTest {
     fun open_alert_is_restored_before_the_first_wipe_check() {
         val context = ApplicationProvider.getApplicationContext<FairylightApp>()
         fairylight.sunken.dev.guest.OpenAlertStore(java.io.File(context.filesDir, "open-alert"))
-            .save(fairylight.sunken.dev.guest.OpenAlert(fairylight.core.MessageId(42), GuestPhase.SENT, sentAt = 1, receivedAt = null, boot = 0))
+            .save(fairylight.sunken.dev.guest.OpenAlert(fairylight.core.MessageId(42), GuestPhase.SENT, sentAt = 1, receivedAt = null, boot = 0, eventId = null))
         val fresh = AppContainer(context, storageAead = null)
         assertEquals(GuestPhase.SENT, fresh.realTracker.state.value.phase)
         assertEquals(fairylight.core.MessageId(42), fresh.realTracker.state.value.alertId)
+    }
+
+    @Test
+    fun leaving_the_event_clears_the_open_alert() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<FairylightApp>()
+        val now = System.currentTimeMillis()
+        val team = EventKeys.newEvent(EventInfo(EventId(4), "Party", now - 1_000, now + 3_600_000, 1, listOf("Bar")))
+        container.events.applyScanned(CodeFormat.encodeEntrance(EventKeys.entranceFor(team)), deviceSecure = false)
+        container.realTracker.onSent(fairylight.core.Envelope(fairylight.core.MessageId(77), EventId(4), fairylight.core.PeerId(1), 0, 0, fairylight.core.GuestAlert(null)))
+        withTimeout(5_000) { while (!java.io.File(context.filesDir, "open-alert").exists()) kotlinx.coroutines.delay(10) }
+        container.events.leave()
+        withTimeout(5_000) { container.realTracker.state.first { it.phase == GuestPhase.IDLE } }
+        withTimeout(5_000) { while (java.io.File(context.filesDir, "open-alert").exists()) kotlinx.coroutines.delay(10) }
+        Unit
     }
 
     @Test

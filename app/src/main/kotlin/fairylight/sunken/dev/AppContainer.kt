@@ -38,6 +38,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -91,13 +92,25 @@ class AppContainer(context: Context, storageAead: Aead?) {
 
     init {
         val boot = MeshService.bootCount(context)
-        openAlerts.load()?.let { restoreOpenAlert(realTracker, it, boot) }
+        openAlerts.load()?.let { saved ->
+            if (!restoreOpenAlert(realTracker, saved, boot, events.mode.value.event?.eventId)) openAlerts.clear()
+        }
         appScope.launch {
-            realTracker.state.collect { state ->
-                openAlertOf(state, boot)?.let(openAlerts::save) ?: openAlerts.clear()
+            realTracker.state
+                .map { openAlertOf(it, boot, events.mode.value.event?.eventId) }
+                .distinctUntilChanged()
+                .collect { open -> if (open != null) openAlerts.save(open) else openAlerts.clear() }
+        }
+        appScope.launch {
+            var previousEvent = events.mode.value.event?.eventId
+            events.mode.collect { mode ->
+                realTracker.useVerifier(verifierFor(mode))
+                // An open alert belongs to its event: leaving, wiping or replacing the event ends it too.
+                val currentEvent = mode.event?.eventId
+                if (previousEvent != null && currentEvent != previousEvent) realTracker.reset()
+                previousEvent = currentEvent
             }
         }
-        appScope.launch { events.mode.collect { realTracker.useVerifier(verifierFor(it)) } }
         val notifier = ReplyNotifier(context.applicationContext)
         ReplyFeedback(realTracker, VibratorReplyHaptics(context.applicationContext), notifier::show).start(appScope)
     }
