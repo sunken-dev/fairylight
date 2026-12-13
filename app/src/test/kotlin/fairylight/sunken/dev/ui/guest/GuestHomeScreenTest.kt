@@ -3,6 +3,8 @@ package fairylight.sunken.dev.ui.guest
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -78,6 +80,18 @@ class GuestHomeScreenTest {
     fun fallback_card_visible_when_overdue() {
         show(state(GuestPhase.SENT, fallback = true))
         rule.onNodeWithText("No answer yet. Go to the bar or the meeting point.").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun bulb_enabled_again_when_fallback_shows() {
+        show(state(GuestPhase.SENT, fallback = true))
+        rule.onNodeWithContentDescription("Call the awareness team").assertIsEnabled()
+    }
+
+    @Test
+    fun bulb_disabled_while_waiting() {
+        show(state(GuestPhase.SENT))
+        rule.onNodeWithContentDescription("Call the awareness team").assertIsNotEnabled()
     }
 
     @Test

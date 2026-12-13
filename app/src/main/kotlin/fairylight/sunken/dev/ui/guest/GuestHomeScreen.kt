@@ -41,6 +41,7 @@ fun GuestHomeScreen(
 ) {
     val alert = ui.alert
     val open = alert.phase == GuestPhase.SENT || alert.phase == GuestPhase.RECEIVED
+    val canCall = !open || alert.showFallback
     val prefix = if (practiceBanner) stringResource(R.string.practice_prefix) else null
     Scaffold(
         topBar = {
@@ -72,7 +73,7 @@ fun GuestHomeScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             banner()
-            BulbButton(onTriggered = onBulbTriggered, enabled = !open)
+            BulbButton(onTriggered = onBulbTriggered, enabled = canCall)
             Text(
                 stringResource(R.string.bulb_label),
                 style = MaterialTheme.typography.titleMedium,

@@ -105,6 +105,20 @@ class GuestHomeViewModelTest {
     }
 
     @Test
+    fun guest_can_call_again_once_fallback_shows() = runTest(dispatcher) {
+        val f = Fixture(this)
+        runCurrent()
+        f.vm.onBulbTriggered()
+        runCurrent()
+        now += GuestAlertTracker.RECEIVE_TIMEOUT_MILLIS
+        f.tracker.tick()
+        runCurrent()
+        f.vm.onBulbTriggered()
+        runCurrent()
+        assertEquals(2, f.atTeam.count { it.body is GuestAlert })
+    }
+
+    @Test
     fun received_reply_vibrates_once() = runTest(dispatcher) {
         val f = Fixture(this)
         runCurrent()

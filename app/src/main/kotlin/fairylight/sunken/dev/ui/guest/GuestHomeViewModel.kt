@@ -57,9 +57,11 @@ class GuestHomeViewModel(
         }
     }
 
+    /** A new call is possible when nothing is open, someone is coming, or the wait is overdue. */
     fun onBulbTriggered() {
-        val phase = tracker.state.value.phase
-        if (phase == GuestPhase.SENT || phase == GuestPhase.RECEIVED) return
+        val state = tracker.state.value
+        val waiting = state.phase == GuestPhase.SENT || state.phase == GuestPhase.RECEIVED
+        if (waiting && !state.showFallback) return
         setWristSent(false)
         viewModelScope.launch {
             tracker.onSent(node.send(GuestAlert(zone = null), eventId = null))
