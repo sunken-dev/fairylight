@@ -3,10 +3,7 @@ package fairylight.sunken.dev.nav
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.createSavedStateHandle
@@ -25,7 +22,7 @@ import fairylight.sunken.dev.ui.guest.GuestHomeViewModel
 import fairylight.sunken.dev.ui.guest.Utf8Sealer
 import fairylight.sunken.dev.ui.practice.PracticeScreen
 import fairylight.sunken.dev.ui.practice.TutorialStep
-import fairylight.sunken.dev.ui.practice.settleTutorialStep
+import fairylight.sunken.dev.ui.practice.TutorialViewModel
 import kotlinx.coroutines.launch
 import fairylight.sunken.dev.ui.setup.SetupBanner
 import fairylight.sunken.dev.ui.setup.SetupRoute
@@ -76,9 +73,10 @@ fun FairylightNavHost(start: Route, container: AppContainer) {
                     )
                 }
                 val ui by vm.ui.collectAsStateWithLifecycle()
-                var step by rememberSaveable { mutableStateOf(TutorialStep.HOLD_BULB) }
-                LaunchedEffect(ui, step) {
-                    step = settleTutorialStep(step, ui)
+                val tutorial = viewModel { TutorialViewModel() }
+                val step by tutorial.step.collectAsStateWithLifecycle()
+                LaunchedEffect(ui) { tutorial.settle(ui) }
+                LaunchedEffect(step) {
                     if (step == TutorialStep.DONE) container.appScope.launch { container.settings.setTutorialDone(true) }
                 }
                 fun leave() {
@@ -93,10 +91,10 @@ fun FairylightNavHost(start: Route, container: AppContainer) {
                     step = step,
                     onBulbTriggered = vm::onBulbTriggered,
                     onWristNumberSubmitted = vm::onWristNumberSubmitted,
-                    onNext = { step = step.next() },
+                    onNext = tutorial::next,
                     onSkip = { finish() },
                     onFinish = { finish() },
-                    onKeepPractising = { step = TutorialStep.SANDBOX },
+                    onKeepPractising = tutorial::keepPractising,
                     onClose = { leave() },
                 )
             }

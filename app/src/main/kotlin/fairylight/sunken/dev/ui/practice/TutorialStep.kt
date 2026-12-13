@@ -15,14 +15,8 @@ enum class TutorialStep {
     }
 }
 
-/**
- * Moves the guide on as far as the guest's progress allows, and restarts it when the
- * practice world is new (e.g. after the app was closed) while the guide was mid-way.
- */
+/** Moves the guide on as far as the guest's progress allows. */
 fun settleTutorialStep(current: TutorialStep, ui: GuestUi): TutorialStep {
-    if (ui.alert.phase == GuestPhase.IDLE && (current == TutorialStep.WATCH_STATES || current == TutorialStep.WRIST_NUMBER)) {
-        return TutorialStep.HOLD_BULB
-    }
     var step = current
     while (true) {
         val next = nextTutorialStep(step, ui)

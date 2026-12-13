@@ -39,10 +39,23 @@ class TutorialStepTest {
     }
 
     @Test
-    fun restored_guide_restarts_when_practice_world_is_new() {
-        assertEquals(TutorialStep.HOLD_BULB, settleTutorialStep(TutorialStep.WRIST_NUMBER, ui(GuestPhase.IDLE)))
-        assertEquals(TutorialStep.HOLD_BULB, settleTutorialStep(TutorialStep.WATCH_STATES, ui(GuestPhase.IDLE)))
-        assertEquals(TutorialStep.SANDBOX, settleTutorialStep(TutorialStep.SANDBOX, ui(GuestPhase.IDLE)))
+    fun next_while_idle_moves_on_and_stays() {
+        val idle = ui(GuestPhase.IDLE)
+        assertEquals(TutorialStep.WATCH_STATES, settleTutorialStep(TutorialStep.HOLD_BULB.next(), idle))
+        assertEquals(TutorialStep.WRIST_NUMBER, settleTutorialStep(TutorialStep.WATCH_STATES.next(), idle))
+    }
+
+    @Test
+    fun tutorial_view_model_starts_at_first_step_and_settles() {
+        val vm = TutorialViewModel()
+        assertEquals(TutorialStep.HOLD_BULB, vm.step.value)
+        vm.next()
+        vm.settle(ui(GuestPhase.IDLE))
+        assertEquals(TutorialStep.WATCH_STATES, vm.step.value)
+        vm.settle(ui(GuestPhase.COMING, wristSent = true))
+        assertEquals(TutorialStep.DONE, vm.step.value)
+        vm.keepPractising()
+        assertEquals(TutorialStep.SANDBOX, vm.step.value)
     }
 
     @Test
