@@ -64,7 +64,7 @@ class CodeFormatTest {
     fun oversized_length_field_is_malformed() {
         val bytes = payload(CodeFormat.encodeEntrance(entrance))
         bytes[bytes.size - 52] = 0x7F
-        assertIs<DecodedCode.Invalid>(CodeFormat.decode(entranceText(bytes)))
+        assertEquals(DecodedCode.Invalid(InvalidReason.MALFORMED), CodeFormat.decode(entranceText(bytes)))
     }
 
     @Test
@@ -82,6 +82,45 @@ class CodeFormatTest {
     fun too_many_zones_cannot_be_encoded_or_decoded() {
         val tooMany = info.copy(zones = (1..33).map { "Z$it" })
         kotlin.test.assertFailsWith<IllegalArgumentException> { CodeFormat.encodeTeam(TeamCode(tooMany, byteArrayOf(1), byteArrayOf(1), byteArrayOf(1))) }
+    }
+
+    @Test
+    fun zone_count_above_limit_is_malformed_on_decode() {
+        val bytes = payload(CodeFormat.encodeTeam(team))
+        val zoneCountAt = 2 + 4 + 2 + info.name.encodeToByteArray().size + 8 + 8 + 4
+        assertEquals(32, bytes[zoneCountAt].toInt())
+        bytes[zoneCountAt] = 33
+        assertEquals(DecodedCode.Invalid(InvalidReason.MALFORMED), CodeFormat.decode("FLT1:" + b64(bytes)))
+    }
+
+    @Test
+    fun extreme_times_are_malformed() {
+        fun withTimes(created: Long, expires: Long): DecodedCode {
+            val bytes = payload(CodeFormat.encodeTeam(team))
+            val at = 8 + info.name.encodeToByteArray().size
+            java.nio.ByteBuffer.wrap(bytes, at, 16).putLong(created).putLong(expires)
+            return CodeFormat.decode("FLT1:" + b64(bytes))
+        }
+        val malformed = DecodedCode.Invalid(InvalidReason.MALFORMED)
+        assertEquals(malformed, withTimes(info.createdAtMillis, Long.MAX_VALUE))
+        assertEquals(malformed, withTimes(-1, 1_000))
+        assertEquals(malformed, withTimes(0, 8L * 24 * 3_600_000))
+        assertIs<DecodedCode.Team>(withTimes(0, 7L * 24 * 3_600_000))
+    }
+
+    @Test
+    fun random_and_mutated_input_never_throws() {
+        val random = kotlin.random.Random(42)
+        val valid = payload(CodeFormat.encodeTeam(team))
+        repeat(20_000) {
+            val bytes = if (it % 2 == 0) {
+                random.nextBytes(random.nextInt(0, 300))
+            } else {
+                valid.copyOf().also { b -> repeat(random.nextInt(1, 5)) { b[random.nextInt(b.size)] = random.nextInt().toByte() } }
+            }
+            CodeFormat.decode("FLT1:" + b64(bytes))
+            CodeFormat.decode(entranceText(bytes))
+        }
     }
 
     @Test

@@ -15,5 +15,8 @@ data class EventInfo(
         const val MAX_NAME_LENGTH = 60
         const val MAX_ZONES = 32
         const val MAX_ZONE_LENGTH = 24
+
+        /** A code is valid for at most a week; also keeps time arithmetic far from overflow. */
+        const val MAX_SPAN_MILLIS = 7L * 24 * 3_600_000
     }
 }

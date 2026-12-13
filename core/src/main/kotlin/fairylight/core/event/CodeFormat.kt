@@ -99,7 +99,9 @@ object CodeFormat {
         require(event.name.isNotBlank() && event.name.length <= EventInfo.MAX_NAME_LENGTH) { "Bad name" }
         require(event.zones.size <= EventInfo.MAX_ZONES) { "Too many zones" }
         require(event.zones.all { it.isNotBlank() && it.length <= EventInfo.MAX_ZONE_LENGTH }) { "Bad zone" }
+        require(event.createdAtMillis >= 0) { "Creation before 1970" }
         require(event.expiresAtMillis > event.createdAtMillis) { "Expiry before creation" }
+        require(event.expiresAtMillis - event.createdAtMillis <= EventInfo.MAX_SPAN_MILLIS) { "Event too long" }
         require(event.version >= 1) { "Bad version" }
     }
 

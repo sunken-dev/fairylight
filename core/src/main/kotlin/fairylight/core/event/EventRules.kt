@@ -15,13 +15,13 @@ object EventRules {
 
     /** Offline nothing corrects the clock, so warn when it disagrees with the code. */
     fun clockLooksWrong(nowWall: Long, event: EventInfo): Boolean =
-        nowWall < event.createdAtMillis - CLOCK_TOLERANCE || nowWall > event.expiresAtMillis
+        event.createdAtMillis - nowWall > CLOCK_TOLERANCE || nowWall > event.expiresAtMillis
 
     /** An open alert or missing person delays the wipe, by a day at most. */
     fun shouldWipe(nowWall: Long, event: EventInfo, somethingOpen: Boolean): Boolean = when {
-        nowWall >= event.expiresAtMillis + MAX_WIPE_DELAY -> true
-        nowWall >= event.expiresAtMillis -> !somethingOpen
-        else -> false
+        nowWall < event.expiresAtMillis -> false
+        nowWall - event.expiresAtMillis >= MAX_WIPE_DELAY -> true
+        else -> !somethingOpen
     }
 
     /** Keys only change by scanning; a newer version wins, and equal versions with different keys resolve the same way on every phone. */
@@ -30,11 +30,13 @@ object EventRules {
         scanned.event.version < current.event.version -> TeamCodeDecision.REJECT_OLDER
         scanned.event.version > current.event.version -> TeamCodeDecision.ACCEPT_NEWER
         scanned == current -> TeamCodeDecision.SAME
-        compareUnsigned(digest(scanned.teamKey), digest(current.teamKey)) > 0 -> TeamCodeDecision.CONFLICT_TAKE_SCANNED
+        compareUnsigned(digest(scanned), digest(current)) > 0 -> TeamCodeDecision.CONFLICT_TAKE_SCANNED
         else -> TeamCodeDecision.CONFLICT_KEEP_CURRENT
     }
 
-    private fun digest(bytes: ByteArray): ByteArray = MessageDigest.getInstance("SHA-256").digest(bytes)
+    /** Hash of the whole code, so any difference decides the same way on every phone. */
+    private fun digest(code: TeamCode): ByteArray =
+        MessageDigest.getInstance("SHA-256").digest(CodeFormat.encodeTeam(code).encodeToByteArray())
 
     private fun compareUnsigned(a: ByteArray, b: ByteArray): Int {
         for (i in 0 until minOf(a.size, b.size)) {
