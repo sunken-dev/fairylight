@@ -60,11 +60,16 @@ class OpenAlertStore(private val file: File) {
 
     fun clear() {
         file.delete()
+        File(file.parentFile, file.name + ".tmp").delete()
     }
 }
 
-/** What to keep for [state]; null when no alert is open. */
+/**
+ * What to keep for [state]; null when no alert is open or it has no event. An alert sent
+ * without tonight's code cannot be confirmed anyway and nothing would ever end it.
+ */
 fun openAlertOf(state: GuestAlertState, boot: Int, eventId: EventId?): OpenAlert? {
+    if (eventId == null) return null
     val id = state.alertId ?: return null
     val sentAt = state.sentAtMillis ?: return null
     if (state.phase == GuestPhase.IDLE) return null
@@ -78,7 +83,7 @@ fun openAlertOf(state: GuestAlertState, boot: Int, eventId: EventId?): OpenAlert
  * tracker treats as overdue and shows the bar/meeting-point hint at once.
  */
 fun restoreOpenAlert(tracker: GuestAlertTracker, alert: OpenAlert, currentBoot: Int, currentEvent: EventId?): Boolean {
-    if (alert.eventId != currentEvent) return false
+    if (alert.eventId == null || alert.eventId != currentEvent) return false
     val sameBoot = currentBoot != 0 && alert.boot == currentBoot
     val sentAt = if (sameBoot) alert.sentAt else Long.MAX_VALUE
     val receivedAt = if (sameBoot) alert.receivedAt else alert.receivedAt?.let { Long.MAX_VALUE }

@@ -56,9 +56,9 @@ class OpenAlertStoreTest {
 
     @Test
     fun state_to_save_only_for_open_alerts() {
-        assertNull(openAlertOf(fairylight.core.GuestAlertState(), boot = 1, eventId = null))
+        assertNull(openAlertOf(fairylight.core.GuestAlertState(), boot = 1, eventId = EventId(5)))
         val state = fairylight.core.GuestAlertState(phase = GuestPhase.SENT, alertId = MessageId(1), sentAtMillis = 5)
-        assertEquals(OpenAlert(MessageId(1), GuestPhase.SENT, 5, null, 1, null), openAlertOf(state, boot = 1, eventId = null))
+        assertEquals(OpenAlert(MessageId(1), GuestPhase.SENT, 5, null, 1, EventId(5)), openAlertOf(state, boot = 1, eventId = EventId(5)))
     }
 
     @Test
@@ -77,9 +77,17 @@ class OpenAlertStoreTest {
     }
 
     @Test
-    fun alert_without_event_round_trips() {
-        val noEvent = saved.copy(eventId = null)
-        store().save(noEvent)
-        assertEquals(noEvent, store().load())
+    fun alerts_without_an_event_are_not_kept() {
+        val state = fairylight.core.GuestAlertState(phase = GuestPhase.SENT, alertId = MessageId(1), sentAtMillis = 5)
+        assertNull(openAlertOf(state, boot = 1, eventId = null))
+        val tracker = GuestAlertTracker(MonotonicClock { 0L }, verifier = null)
+        assertFalse(restoreOpenAlert(tracker, saved.copy(eventId = null), currentBoot = 3, currentEvent = null))
+    }
+
+    @Test
+    fun clear_also_removes_a_left_over_temp_file() {
+        tmp.root.resolve("open-alert.tmp").writeText("stale")
+        store().clear()
+        assertFalse(tmp.root.resolve("open-alert.tmp").exists())
     }
 }

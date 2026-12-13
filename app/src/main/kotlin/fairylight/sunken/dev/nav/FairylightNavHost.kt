@@ -128,7 +128,8 @@ fun FairylightNavHost(start: Route, container: AppContainer) {
                         tracker = container.realTracker,
                         sealer = container.wristSealer,
                         eventId = container.currentEventId,
-                        saved = createSavedStateHandle(),
+                        // The container keeps and restores the open alert; a second copy in saved state could bring back a wiped one.
+                        saved = null,
                         // Real replies are felt through the app-wide ReplyFeedback, also with the screen closed.
                         haptics = NoReplyHaptics,
                     )

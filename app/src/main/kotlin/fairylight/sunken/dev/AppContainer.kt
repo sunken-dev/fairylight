@@ -35,6 +35,7 @@ import fairylight.sunken.dev.ui.debug.MessageRow
 import fairylight.sunken.dev.settings.SettingsRepository
 import fairylight.sunken.dev.setup.SetupChecker
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.SharingStarted
@@ -102,8 +103,8 @@ class AppContainer(context: Context, storageAead: Aead?) {
                 .distinctUntilChanged()
                 .collect { open -> if (open != null) openAlerts.save(open) else openAlerts.clear() }
         }
-        appScope.launch {
-            var previousEvent = events.mode.value.event?.eventId
+        var previousEvent = events.mode.value.event?.eventId
+        appScope.launch(start = CoroutineStart.UNDISPATCHED) {
             events.mode.collect { mode ->
                 realTracker.useVerifier(verifierFor(mode))
                 // An open alert belongs to its event: leaving, wiping or replacing the event ends it too.
