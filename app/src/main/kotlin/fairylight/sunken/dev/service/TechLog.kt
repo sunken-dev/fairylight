@@ -1,0 +1,33 @@
+package fairylight.sunken.dev.service
+
+import java.io.File
+import java.time.Instant
+
+/**
+ * Technical log for field tests: radio, service and sync events only — never names, wrist
+ * numbers or message contents. Two rotating files; it survives the event wipe on purpose.
+ */
+class TechLog(private val dir: File, private val maxBytes: Long = 256 * 1_024L, private val wallClock: () -> Long = System::currentTimeMillis) {
+    private val current = File(dir, "tech.log")
+    private val previous = File(dir, "tech.1.log")
+
+    @Synchronized
+    fun log(tag: String, message: String) {
+        dir.mkdirs()
+        current.appendText("${Instant.ofEpochMilli(wallClock())} $tag $message\n")
+        if (current.length() > maxBytes) {
+            previous.delete()
+            current.renameTo(previous)
+        }
+    }
+
+    /** Both files in order, as one text file in [outDir], for sharing. */
+    @Synchronized
+    fun export(outDir: File): File {
+        outDir.mkdirs()
+        val out = File(outDir, "fairylight-tech-log.txt")
+        out.writeText("")
+        listOf(previous, current).filter(File::exists).forEach { out.appendText(it.readText()) }
+        return out
+    }
+}

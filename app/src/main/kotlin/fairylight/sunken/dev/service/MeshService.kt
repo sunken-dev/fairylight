@@ -1,0 +1,133 @@
+package fairylight.sunken.dev.service
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.os.Build
+import android.os.IBinder
+import android.provider.Settings
+import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
+import androidx.core.content.ContextCompat
+import fairylight.sunken.dev.FairylightApp
+import fairylight.sunken.dev.MainActivity
+import fairylight.sunken.dev.R
+import fairylight.sunken.dev.event.event
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+
+/**
+ * Keeps the Bluetooth mesh running with the screen off (foreground service, type
+ * connectedDevice). Started only from the visible app; stops itself when its lifetime ends
+ * or the guest switches it off from the notification.
+ */
+class MeshService : Service() {
+    private val container get() = (application as FairylightApp).container
+    private var loop: Job? = null
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_SWITCH_OFF) {
+            container.appScope.launch {
+                val event = container.events.mode.value.event
+                container.settings.switchOffUntil(ServiceLifetime.switchOffUntil(System.currentTimeMillis(), event))
+                container.techLog.log("service", "switched off by user")
+            }
+            shutDown()
+            return START_NOT_STICKY
+        }
+        try {
+            val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE else 0
+            ServiceCompat.startForeground(this, NOTIFICATION_ID, notification(), type)
+        } catch (e: RuntimeException) {
+            // Not allowed from the background, or a Bluetooth permission was revoked.
+            container.techLog.log("service", "could not start in foreground: ${e.javaClass.simpleName}")
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        container.radio.start()
+        if (loop == null) loop = container.appScope.launch { keepAlive() }
+        container.techLog.log("service", "started")
+        return START_STICKY
+    }
+
+    override fun onDestroy() {
+        loop?.cancel()
+        loop = null
+        container.radio.stop()
+        container.techLog.log("service", "stopped")
+        super.onDestroy()
+    }
+
+    private suspend fun keepAlive() {
+        var lastBeat = 0L
+        while (kotlinx.coroutines.currentCoroutineContext().isActive) {
+            val now = System.currentTimeMillis()
+            val prefs = container.settings.service.first()
+            val event = container.events.mode.value.event
+            if (!ServiceLifetime.shouldRun(now, event, prefs.lastUseWall, prefs.switchedOffUntil)) {
+                container.techLog.log("service", "lifetime over")
+                container.settings.heartbeat(now, bootCount(this), expected = false)
+                shutDown()
+                return
+            }
+            if (now - lastBeat >= HeartbeatGap.HEARTBEAT_MILLIS) {
+                container.settings.heartbeat(now, bootCount(this), expected = true)
+                container.techLog.log("service", "heartbeat peers=${container.radio.peers.value.size}")
+                lastBeat = now
+            }
+            delay(CHECK_MILLIS)
+        }
+    }
+
+    private fun shutDown() {
+        container.appScope.launch { container.settings.heartbeat(System.currentTimeMillis(), bootCount(this@MeshService), expected = false) }
+        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+        stopSelf()
+    }
+
+    private fun notification(): Notification {
+        val manager = getSystemService(NotificationManager::class.java)
+        manager.createNotificationChannel(
+            NotificationChannel(CHANNEL_ID, getString(R.string.service_channel), NotificationManager.IMPORTANCE_LOW).apply {
+                setShowBadge(false)
+            },
+        )
+        val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+        val switchOff = PendingIntent.getService(
+            this, 1, Intent(this, MeshService::class.java).setAction(ACTION_SWITCH_OFF), PendingIntent.FLAG_IMMUTABLE,
+        )
+        return NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_launcher_monochrome)
+            .setContentTitle(getString(R.string.service_title))
+            .setContentText(getString(R.string.service_text))
+            .setOngoing(true)
+            .setSilent(true)
+            .setContentIntent(open)
+            .addAction(0, getString(R.string.service_switch_off), switchOff)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+            .build()
+    }
+
+    companion object {
+        private const val NOTIFICATION_ID = 1
+        private const val CHANNEL_ID = "mesh"
+        private const val ACTION_SWITCH_OFF = "fairylight.sunken.dev.SWITCH_OFF"
+        private const val CHECK_MILLIS = 60_000L
+
+        fun start(context: Context) {
+            ContextCompat.startForegroundService(context, Intent(context, MeshService::class.java))
+        }
+
+        fun bootCount(context: Context): Int = Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, 0)
+    }
+}

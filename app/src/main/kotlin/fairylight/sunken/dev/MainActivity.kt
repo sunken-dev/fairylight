@@ -4,6 +4,8 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import androidx.core.content.ContextCompat
+import fairylight.sunken.dev.service.HeartbeatGap
+import fairylight.sunken.dev.service.MeshService
 import fairylight.sunken.dev.setup.requiredPermissions
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -28,7 +30,16 @@ class MainActivity : ComponentActivity() {
         val granted = requiredPermissions(Build.VERSION.SDK_INT).all {
             ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED
         }
-        if (granted) container.radio.start()
+        lifecycleScope.launch {
+            val now = System.currentTimeMillis()
+            val prefs = container.settings.service.first()
+            if (HeartbeatGap.detected(prefs.lastHeartbeatWall, prefs.lastHeartbeatBoot, now, MeshService.bootCount(this@MainActivity), prefs.serviceExpected)) {
+                container.techLog.log("service", "heartbeat gap detected")
+                container.settings.setVendorStepConfirmed(false)
+            }
+            container.settings.markUsed(now)
+            if (granted) MeshService.start(this@MainActivity)
+        }
     }
 
     private var start by mutableStateOf<Route?>(null)

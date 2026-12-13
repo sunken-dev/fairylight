@@ -23,6 +23,7 @@ import fairylight.sunken.dev.event.EventMode
 import fairylight.sunken.dev.event.EventRepository
 import fairylight.sunken.dev.event.EventStore
 import fairylight.sunken.dev.event.event
+import fairylight.sunken.dev.service.TechLog
 import fairylight.sunken.dev.settings.SettingsRepository
 import fairylight.sunken.dev.setup.SetupChecker
 import kotlinx.coroutines.CoroutineScope
@@ -45,6 +46,7 @@ class AppContainer(context: Context, storageAead: Aead?) {
     val random = SecureRandom()
 
     val settings = SettingsRepository(context.applicationContext.settingsDataStore)
+    val techLog = TechLog(File(context.noBackupFilesDir, "tech"))
     val setupChecker = SetupChecker(context.applicationContext)
 
     private val selfId = PeerId(random.nextInt())
@@ -59,7 +61,10 @@ class AppContainer(context: Context, storageAead: Aead?) {
         context = context.applicationContext,
         clock = clock,
         scope = appScope,
-        log = { Log.i(LOG_TAG, it) },
+        log = {
+            Log.i(LOG_TAG, it)
+            techLog.log("radio", it)
+        },
         ownEvent = { events.mode.value.event?.eventId },
         ownAlertOpen = { realTracker.state.value.phase.let { it == GuestPhase.SENT || it == GuestPhase.RECEIVED } },
     )
