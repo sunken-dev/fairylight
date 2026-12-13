@@ -33,6 +33,9 @@ class GuestHomeViewModel(
     closeables: List<AutoCloseable> = emptyList(),
 ) : ViewModel(*closeables.toTypedArray()) {
 
+    /** True from the moment a call is triggered until the tracker knows about it. */
+    private var sending = false
+
     private val wristSent = MutableStateFlow(saved?.get<Boolean>(KEY_WRIST_SENT) ?: false)
 
     val ui: StateFlow<GuestUi> =
@@ -61,10 +64,15 @@ class GuestHomeViewModel(
     fun onBulbTriggered() {
         val state = tracker.state.value
         val waiting = state.phase == GuestPhase.SENT || state.phase == GuestPhase.RECEIVED
-        if (waiting && !state.showFallback) return
+        if (sending || (waiting && !state.showFallback)) return
+        sending = true
         setWristSent(false)
         viewModelScope.launch {
-            tracker.onSent(node.send(GuestAlert(zone = null), eventId = null))
+            try {
+                tracker.onSent(node.send(GuestAlert(zone = null), eventId = null))
+            } finally {
+                sending = false
+            }
         }
     }
 

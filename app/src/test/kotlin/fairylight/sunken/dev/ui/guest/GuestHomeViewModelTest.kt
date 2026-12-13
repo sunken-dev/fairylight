@@ -91,6 +91,16 @@ class GuestHomeViewModelTest {
     }
 
     @Test
+    fun two_triggers_before_the_send_completes_send_one_alert() = runTest(dispatcher) {
+        val f = Fixture(this)
+        runCurrent()
+        f.vm.onBulbTriggered()
+        f.vm.onBulbTriggered()
+        runCurrent()
+        assertEquals(1, f.atTeam.count { it.body is GuestAlert })
+    }
+
+    @Test
     fun new_alert_allowed_once_someone_is_coming() = runTest(dispatcher) {
         val f = Fixture(this)
         runCurrent()
