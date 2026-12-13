@@ -1,27 +1,42 @@
 package fairylight.sunken.dev.ui.settings
 
+import fairylight.sunken.dev.ui.common.transparentBarColors
+import androidx.compose.ui.graphics.Color
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ExitToApp
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.Create
+import androidx.compose.material.icons.filled.Face
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -30,7 +45,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import fairylight.sunken.dev.ui.common.IconBadge
 import fairylight.sunken.dev.BuildConfig
 import fairylight.sunken.dev.R
 
@@ -53,8 +73,10 @@ fun SettingsScreen(
     val context = LocalContext.current
     var confirmLeave by rememberSaveable { mutableStateOf(false) }
     Scaffold(
+        containerColor = Color.Transparent,
         topBar = {
-            TopAppBar(
+            CenterAlignedTopAppBar(
+                colors = transparentBarColors(),
                 title = { Text(stringResource(R.string.settings_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -64,61 +86,52 @@ fun SettingsScreen(
             )
         },
     ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())) {
-            SettingsRow(
-                title = stringResource(R.string.settings_scan),
-                summary = stringResource(R.string.settings_scan_summary),
-                onClick = onScan,
-            )
-            if (event == EventSettingsState.NONE) {
-                SettingsRow(
-                    title = stringResource(R.string.settings_organize),
-                    summary = stringResource(R.string.settings_organize_summary),
-                    onClick = onOrganize,
-                )
+        Column(
+            Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            SettingsGroup(stringResource(R.string.settings_group_event)) {
+                SettingsRow(Icons.Filled.Search, stringResource(R.string.settings_scan), stringResource(R.string.settings_scan_summary), onScan)
+                if (event == EventSettingsState.NONE) {
+                    SettingsRow(Icons.Filled.Create, stringResource(R.string.settings_organize), stringResource(R.string.settings_organize_summary), onOrganize)
+                }
+                if (event == EventSettingsState.TEAM) {
+                    SettingsRow(Icons.Filled.Share, stringResource(R.string.team_show_codes), stringResource(R.string.settings_codes_summary), onShowCodes)
+                }
+                if (event != EventSettingsState.NONE) {
+                    SettingsRow(
+                        Icons.AutoMirrored.Filled.ExitToApp,
+                        stringResource(R.string.settings_leave),
+                        stringResource(R.string.settings_leave_summary),
+                        onClick = { confirmLeave = true },
+                    )
+                }
             }
-            if (event == EventSettingsState.TEAM) {
-                SettingsRow(
-                    title = stringResource(R.string.team_show_codes),
-                    summary = stringResource(R.string.settings_codes_summary),
-                    onClick = onShowCodes,
-                )
+            SettingsGroup(stringResource(R.string.settings_group_help)) {
+                SettingsRow(Icons.Filled.PlayArrow, stringResource(R.string.settings_practice), stringResource(R.string.settings_practice_summary), onPractice)
+                SettingsRow(Icons.Filled.Build, stringResource(R.string.settings_setup), stringResource(R.string.settings_setup_summary), onSetupGuide)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    SettingsRow(
+                        Icons.Filled.Face,
+                        stringResource(R.string.settings_language),
+                        stringResource(R.string.settings_language_summary),
+                        onClick = {
+                            context.startActivity(
+                                Intent(Settings.ACTION_APP_LOCALE_SETTINGS, Uri.fromParts("package", context.packageName, null)),
+                            )
+                        },
+                    )
+                }
             }
-            if (event != EventSettingsState.NONE) {
-                SettingsRow(
-                    title = stringResource(R.string.settings_leave),
-                    summary = stringResource(R.string.settings_leave_summary),
-                    onClick = { confirmLeave = true },
-                )
-            }
-            HorizontalDivider()
-            SettingsRow(
-                title = stringResource(R.string.settings_practice),
-                summary = stringResource(R.string.settings_practice_summary),
-                onClick = onPractice,
-            )
-            SettingsRow(
-                title = stringResource(R.string.settings_setup),
-                summary = stringResource(R.string.settings_setup_summary),
-                onClick = onSetupGuide,
-            )
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                SettingsRow(
-                    title = stringResource(R.string.settings_language),
-                    summary = stringResource(R.string.settings_language_summary),
-                    onClick = {
-                        context.startActivity(
-                            Intent(Settings.ACTION_APP_LOCALE_SETTINGS, Uri.fromParts("package", context.packageName, null)),
-                        )
-                    },
-                )
-            }
-            HorizontalDivider()
-            ListItem(
-                supportingContent = { Text(stringResource(R.string.settings_version, BuildConfig.VERSION_NAME)) },
-                modifier = Modifier.clickable(onClick = onAboutTapped),
-            ) {
-                Text(stringResource(R.string.settings_about))
+            SettingsGroup(stringResource(R.string.settings_group_app)) {
+                ListItem(
+                    leadingContent = { IconBadge(Icons.Filled.Info, MaterialTheme.colorScheme.surfaceContainerHighest, MaterialTheme.colorScheme.onSurfaceVariant) },
+                    supportingContent = { Text(stringResource(R.string.settings_version, BuildConfig.VERSION_NAME)) },
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                    modifier = Modifier.clickable(onClick = onAboutTapped),
+                ) {
+                    Text(stringResource(R.string.settings_about))
+                }
             }
         }
     }
@@ -140,9 +153,28 @@ fun SettingsScreen(
 }
 
 @Composable
-private fun SettingsRow(title: String, summary: String, onClick: () -> Unit) {
+private fun SettingsGroup(title: String, content: @Composable () -> Unit) {
+    Text(
+        title,
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp).semantics { heading() },
+    )
+    Card(
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(vertical = 4.dp)) { content() }
+    }
+}
+
+@Composable
+private fun SettingsRow(icon: ImageVector, title: String, summary: String, onClick: () -> Unit) {
     ListItem(
+        leadingContent = { IconBadge(icon, MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer) },
         supportingContent = { Text(summary) },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         modifier = Modifier.clickable(role = Role.Button, onClick = onClick),
     ) { Text(title) }
 }

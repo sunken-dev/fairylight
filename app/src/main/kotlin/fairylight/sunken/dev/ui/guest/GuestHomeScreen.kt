@@ -1,5 +1,7 @@
 package fairylight.sunken.dev.ui.guest
 
+import fairylight.sunken.dev.ui.common.transparentBarColors
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,7 +21,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,9 +50,11 @@ fun GuestHomeScreen(
     val canCall = !open || alert.showFallback
     val prefix = if (practiceBanner) stringResource(R.string.practice_prefix) else null
     Scaffold(
+        containerColor = Color.Transparent,
         topBar = {
             Column {
-                TopAppBar(
+                CenterAlignedTopAppBar(
+                colors = transparentBarColors(),
                     title = { Text(stringResource(if (practiceBanner) R.string.settings_practice else R.string.app_name)) },
                     navigationIcon = {
                         if (onClose != null) {

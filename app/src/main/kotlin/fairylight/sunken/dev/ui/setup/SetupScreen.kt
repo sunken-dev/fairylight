@@ -17,7 +17,7 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -27,7 +27,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.text.style.TextAlign
+import fairylight.sunken.dev.ui.common.BigButton
+import fairylight.sunken.dev.ui.common.IconBadge
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import fairylight.sunken.dev.R
@@ -51,25 +55,37 @@ fun SetupStepContent(
         verticalArrangement = Arrangement.spacedBy(20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Icon(
+        LinearProgressIndicator(
+            progress = { (step.ordinal + 1f) / SetupStep.entries.size },
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp).clearAndSetSemantics {},
+        )
+        val ready = step == SetupStep.READY
+        IconBadge(
             content.icon,
-            contentDescription = null,
-            tint = if (step == SetupStep.READY) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary,
+            container = if (ready) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.primaryContainer,
+            content = if (ready) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onPrimaryContainer,
+            size = 88.dp,
             modifier = Modifier.padding(top = 24.dp),
         )
         Text(
             stringResource(content.title),
             style = MaterialTheme.typography.headlineSmall,
+            textAlign = TextAlign.Center,
             modifier = Modifier.semantics { heading() },
         )
-        Text(stringResource(content.text), style = MaterialTheme.typography.bodyLarge)
+        Text(
+            stringResource(content.text),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
         if (step == SetupStep.VENDOR) VendorInstructions(vendor)
         if (step == SetupStep.PERMISSIONS && permissionsPermanentlyDenied) {
             Button(onClick = onOpenAppSettings, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.setup_open_app_settings))
             }
         } else {
-            Button(onClick = onPrimary, modifier = Modifier.fillMaxWidth()) { Text(stringResource(content.action)) }
+            BigButton(stringResource(content.action), onPrimary)
         }
         if (step == SetupStep.VENDOR) {
             OutlinedButton(onClick = onOpenAppSettings, modifier = Modifier.fillMaxWidth()) {
@@ -92,7 +108,8 @@ private fun VendorInstructions(vendor: VendorFamily) {
     }
     Card(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
     ) {
         Text(stringResource(path), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(16.dp))
     }

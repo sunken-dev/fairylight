@@ -1,5 +1,7 @@
 package fairylight.sunken.dev.ui.organizer
 
+import fairylight.sunken.dev.ui.common.transparentBarColors
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -29,7 +31,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
-import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
@@ -68,8 +70,10 @@ fun NewEventScreen(viewModel: NewEventViewModel, deviceSecure: () -> Boolean, on
     val end = Instant.ofEpochMilli(state.endMillis).atZone(zone)
 
     Scaffold(
+        containerColor = Color.Transparent,
         topBar = {
-            TopAppBar(
+            CenterAlignedTopAppBar(
+                colors = transparentBarColors(),
                 title = { Text(stringResource(R.string.organizer_new_event)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {

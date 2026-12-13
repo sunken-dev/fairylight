@@ -1,5 +1,7 @@
 package fairylight.sunken.dev.ui.organizer
 
+import fairylight.sunken.dev.ui.common.transparentBarColors
+import androidx.compose.ui.graphics.Color
 import android.view.WindowManager
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Arrangement
@@ -25,7 +27,7 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -59,8 +61,10 @@ fun CodesScreen(team: TeamCode, onNewVersion: () -> Unit, onBack: () -> Unit) {
     val shareTitle = stringResource(R.string.codes_entrance)
     KeepScreenBright()
     Scaffold(
+        containerColor = Color.Transparent,
         topBar = {
-            TopAppBar(
+            CenterAlignedTopAppBar(
+                colors = transparentBarColors(),
                 title = { Text(stringResource(R.string.codes_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {

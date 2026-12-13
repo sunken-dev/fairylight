@@ -172,4 +172,7 @@
     <string name="event_ended_channel">Veranstaltungsstatus</string>
     <string name="event_ended_title">Die Veranstaltung ist vorbei</string>
     <string name="event_ended_text">%1$s ist vorbei. Fairylight hat die Veranstaltung auf diesem Handy verlassen und ihre Daten gelöscht.</string>
+    <string name="settings_group_event">Veranstaltung</string>
+    <string name="settings_group_help">Hilfe</string>
+    <string name="settings_group_app">App</string>
 </resources>

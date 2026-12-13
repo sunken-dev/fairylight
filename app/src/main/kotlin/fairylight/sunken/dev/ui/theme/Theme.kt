@@ -14,6 +14,7 @@ fun FairylightTheme(content: @Composable () -> Unit) {
         MaterialTheme(
             colorScheme = FairylightColorScheme,
             typography = FairylightTypography,
+            shapes = FairylightShapes,
             content = content,
         )
     }
