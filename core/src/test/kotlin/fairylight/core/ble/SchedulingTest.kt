@@ -1,0 +1,84 @@
+package fairylight.core.ble
+
+import fairylight.core.FakeClock
+import fairylight.core.PeerId
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class SchedulingTest {
+    private val clock = FakeClock()
+
+    @Test
+    fun sync_only_when_digests_differ() {
+        val s = SyncScheduler(clock)
+        assertFalse(s.shouldSync(PeerId(1), theirDigest = 5, ourDigest = 5))
+        assertTrue(s.shouldSync(PeerId(1), theirDigest = 5, ourDigest = 6))
+    }
+
+    @Test
+    fun cooldown_after_success_unless_their_digest_changed() {
+        val s = SyncScheduler(clock)
+        s.started(PeerId(1))
+        assertFalse(s.shouldSync(PeerId(1), 5, 6), "in progress")
+        s.finished(PeerId(1), ok = true, theirDigest = 5)
+        assertFalse(s.shouldSync(PeerId(1), 5, 6))
+        assertTrue(s.shouldSync(PeerId(1), 7, 6))
+        clock.advance(MeshTiming.SYNC_COOLDOWN_MILLIS)
+        assertTrue(s.shouldSync(PeerId(1), 5, 6))
+    }
+
+    @Test
+    fun failures_back_off_exponentially_up_to_a_minute() {
+        val s = SyncScheduler(clock)
+        val waits = mutableListOf<Long>()
+        repeat(6) {
+            s.started(PeerId(1))
+            s.finished(PeerId(1), ok = false, theirDigest = 5)
+            var waited = 0L
+            while (!s.shouldSync(PeerId(1), 9, 6)) { clock.advance(1_000); waited += 1_000 }
+            waits += waited
+        }
+        assertEquals(listOf(5_000L, 10_000L, 20_000L, 40_000L, 60_000L, 60_000L), waits)
+    }
+
+    @Test
+    fun scan_throttle_allows_four_starts_per_thirty_seconds() {
+        val t = ScanThrottle(clock)
+        repeat(4) { assertTrue(t.mayStart()) }
+        assertFalse(t.mayStart())
+        clock.advance(MeshTiming.SCAN_WINDOW_MILLIS)
+        assertTrue(t.mayStart())
+    }
+
+    @Test
+    fun scan_restart_due_after_25_minutes() {
+        val t = ScanThrottle(clock)
+        assertFalse(t.dueForRestart(startedAt = 0))
+        clock.advance(MeshTiming.SCAN_RESTART_MILLIS)
+        assertTrue(t.dueForRestart(startedAt = 0))
+    }
+
+    @Test
+    fun peers_expire_and_rssi_is_smoothed() {
+        val table = PeerTable(clock)
+        table.heard(PeerId(1), rssi = -60, presence = null)
+        table.heard(PeerId(1), rssi = -80, presence = null)
+        assertEquals(-66, table.rssi(PeerId(1)))
+        assertEquals(setOf(PeerId(1)), table.peers.value)
+        clock.advance(MeshTiming.PEER_TIMEOUT_MILLIS)
+        table.tick()
+        assertEquals(emptySet(), table.peers.value)
+        assertNull(table.rssi(PeerId(1)))
+    }
+
+    @Test
+    fun presence_is_remembered_per_peer() {
+        val table = PeerTable(clock)
+        val p = PresenceAdvert(PeerId(1), 3, 99, ownAlertOpen = false)
+        table.heard(PeerId(1), -50, p)
+        assertEquals(p, table.presence(PeerId(1)))
+    }
+}

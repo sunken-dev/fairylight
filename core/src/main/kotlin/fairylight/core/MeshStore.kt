@@ -47,6 +47,11 @@ class MeshStore(
     @Synchronized
     fun ids(): Set<MessageId> = entries.keys.toSet()
 
+    /** Ids of the newest messages first, for a sync request. */
+    @Synchronized
+    fun recentIds(limit: Int): List<MessageId> =
+        entries.values.map(::aged).sortedBy { it.ageMillis }.take(limit).map { it.id }
+
     /** What the other side lacks: urgent first, then newest first. */
     @Synchronized
     fun missingFor(theirIds: Set<MessageId>): List<Envelope> =

@@ -2,6 +2,9 @@ package fairylight.core
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import fairylight.core.ble.MeshTiming
+import fairylight.core.ble.SyncProtocol
+import fairylight.core.ble.digestOf
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -32,6 +35,11 @@ class MeshNode(
 
     val peers: StateFlow<Set<PeerId>> = radio.peers
 
+    private val _digest = MutableStateFlow(digestOf(store.ids()))
+
+    /** Fingerprint of everything this phone holds; advertised so peers know when to sync. */
+    val digest: StateFlow<Int> = _digest.asStateFlow()
+
     private val _transmitFailures = MutableStateFlow(0)
 
     /** How often transmitting failed since start; shown on the debug screen. */
@@ -44,12 +52,32 @@ class MeshNode(
     suspend fun send(body: Body, eventId: EventId?): Envelope {
         val envelope = Envelope(randomMessageId(random), eventId, self, hops = 0, ageMillis = 0, body = body)
         store.offer(envelope)
+        refreshDigest()
         store.forwardable(envelope)?.let { transmit(it) }
         return envelope
     }
 
+    /** Sync request listing what this phone holds. */
+    fun syncRequest(): ByteArray = SyncProtocol.request(store.recentIds(MeshTiming.SYNC_MAX_IDS))
+
+    /** Answer to a peer's sync request: what it lacks, urgent first, within [maxBytes]. */
+    fun answerSync(request: ByteArray, maxBytes: Int = MeshTiming.SYNC_MAX_RESPONSE_BYTES): ByteArray {
+        val theirs = SyncProtocol.parseRequest(request) ?: return SyncProtocol.response(emptyList())
+        return SyncProtocol.response(store.missingFor(theirs), maxBytes)
+    }
+
+    /** Takes in a peer's answer as if each message had been heard from [from]. */
+    suspend fun applySync(response: ByteArray, from: PeerId) {
+        SyncProtocol.parseResponse(response).forEach { accept(it, from) }
+    }
+
+    private fun refreshDigest() {
+        _digest.value = digestOf(store.ids())
+    }
+
     private suspend fun accept(envelope: Envelope, from: PeerId) {
         if (!store.offer(envelope, from)) return
+        refreshDigest()
         _delivered.emit(envelope)
         store.forwardable(envelope)?.let { transmit(it) }
     }
