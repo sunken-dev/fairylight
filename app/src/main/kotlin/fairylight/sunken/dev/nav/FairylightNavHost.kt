@@ -14,6 +14,7 @@ import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavBackStack
+import androidx.navigation3.runtime.NavEntryDecorator
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
@@ -48,6 +49,8 @@ import fairylight.sunken.dev.ui.setup.SetupBanner
 import fairylight.sunken.dev.ui.setup.SetupRoute
 import fairylight.sunken.dev.ui.setup.rememberSetupStatus
 import fairylight.sunken.dev.ui.welcome.WelcomeScreen
+import fairylight.sunken.dev.ui.common.NightBackdrop
+import fairylight.sunken.dev.ui.theme.LocalReducedMotion
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -56,13 +59,20 @@ import kotlinx.coroutines.launch
 fun FairylightNavHost(start: Route, container: AppContainer) {
     val appContext = LocalContext.current.applicationContext
     val backStack = rememberNavBackStack(start)
+    val reducedMotion = LocalReducedMotion.current
+    // Every screen paints its own opaque backdrop, so sliding screens never show through each other.
+    val backdrop = remember { NavEntryDecorator<NavKey>(decorate = { entry -> NightBackdrop { entry.Content() } }) }
     NavDisplay(
         backStack = backStack,
         onBack = { backStack.removeLastOrNull() },
         entryDecorators = listOf(
             rememberSaveableStateHolderNavEntryDecorator(),
             rememberViewModelStoreNavEntryDecorator(),
+            backdrop,
         ),
+        transitionSpec = { forward(reducedMotion) },
+        popTransitionSpec = { backward(reducedMotion) },
+        predictivePopTransitionSpec = { _ -> backward(reducedMotion) },
         entryProvider = entryProvider {
             entry<Route.Welcome> {
                 WelcomeScreen(onStart = { backStack.add(Route.Setup) })
