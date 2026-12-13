@@ -24,7 +24,7 @@ data class GuestAlertState(
  */
 class GuestAlertTracker(
     private val clock: MonotonicClock,
-    private val verifier: ReplyVerifier?,
+    private var verifier: ReplyVerifier?,
 ) {
     private val _state = MutableStateFlow(GuestAlertState(hasEventCode = verifier != null))
     val state: StateFlow<GuestAlertState> = _state.asStateFlow()
@@ -47,7 +47,8 @@ class GuestAlertTracker(
         val reply = env.body as? AlertReply ?: return
         val current = _state.value
         if (current.alertId != reply.alertId || current.phase == GuestPhase.IDLE) return
-        if (verifier == null || !verifier.verify(reply, env.eventId)) return
+        val verifier = verifier ?: return
+        if (!verifier.verify(reply, env.eventId)) return
         when (reply.kind) {
             ReplyKind.RECEIVED -> if (current.phase == GuestPhase.SENT) {
                 _state.update {
@@ -56,6 +57,13 @@ class GuestAlertTracker(
             }
             ReplyKind.COMING -> _state.update { it.copy(phase = GuestPhase.COMING, showFallback = false) }
         }
+    }
+
+    /** Adopts the verifier of a newly scanned code; an open alert stays open and can now advance. */
+    @Synchronized
+    fun useVerifier(verifier: ReplyVerifier?) {
+        this.verifier = verifier
+        _state.update { it.copy(hasEventCode = verifier != null) }
     }
 
     @Synchronized

@@ -159,6 +159,27 @@ class GuestAlertTrackerTest {
     }
 
     @Test
+    fun scanning_code_while_alert_open_lets_later_replies_advance() {
+        val noCode = GuestAlertTracker(clock, verifier = null)
+        val a = alert().also(noCode::onSent)
+        noCode.onReceived(reply(a.id, ReplyKind.RECEIVED, validSignature))
+        assertEquals(GuestPhase.SENT, noCode.state.value.phase)
+        noCode.useVerifier(verifier)
+        assertTrue(noCode.state.value.hasEventCode)
+        noCode.onReceived(reply(a.id, ReplyKind.COMING, validSignature))
+        assertEquals(GuestPhase.COMING, noCode.state.value.phase)
+    }
+
+    @Test
+    fun removing_verifier_reports_no_event_code() {
+        tracker.useVerifier(null)
+        assertFalse(tracker.state.value.hasEventCode)
+        val a = sentAlert()
+        tracker.onReceived(reply(a.id, ReplyKind.COMING, validSignature))
+        assertEquals(GuestPhase.SENT, phase())
+    }
+
+    @Test
     fun state_exposes_timestamps_for_saving() {
         clock.now = 10
         val a = sentAlert()
