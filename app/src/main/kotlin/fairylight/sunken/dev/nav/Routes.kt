@@ -22,4 +22,10 @@ sealed interface Route : NavKey {
 
     @Serializable
     data object Scan : Route
+
+    @Serializable
+    data object NewEvent : Route
+
+    @Serializable
+    data object Codes : Route
 }

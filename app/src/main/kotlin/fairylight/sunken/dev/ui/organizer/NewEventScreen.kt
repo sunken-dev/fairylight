@@ -1,0 +1,208 @@
+package fairylight.sunken.dev.ui.organizer
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.InputChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.rememberTimePickerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import fairylight.sunken.dev.R
+import fairylight.sunken.dev.ui.guest.GuestStatusCard
+import fairylight.sunken.dev.ui.guest.StatusTone
+import java.time.Instant
+import java.time.LocalTime
+import java.time.ZoneId
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun NewEventScreen(viewModel: NewEventViewModel, deviceSecure: () -> Boolean, onCreated: () -> Unit, onBack: () -> Unit) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    var zoneInput by rememberSaveable { mutableStateOf("") }
+    var zoneProblem by rememberSaveable { mutableStateOf<ZoneProblem?>(null) }
+    var pickDate by rememberSaveable { mutableStateOf(false) }
+    var pickTime by rememberSaveable { mutableStateOf(false) }
+    var triedToCreate by rememberSaveable { mutableStateOf(false) }
+    val zone = ZoneId.systemDefault()
+    val end = Instant.ofEpochMilli(state.endMillis).atZone(zone)
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.organizer_new_event)) },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.navigate_back))
+                    }
+                },
+            )
+        },
+    ) { padding ->
+        Column(
+            Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            OutlinedTextField(
+                value = state.name,
+                onValueChange = viewModel::setName,
+                label = { Text(stringResource(R.string.organizer_name)) },
+                isError = triedToCreate && state.errors.any { it == NewEventError.NAME_MISSING || it == NewEventError.NAME_TOO_LONG },
+                supportingText = { Text(stringResource(R.string.organizer_name_hint)) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Text(stringResource(R.string.organizer_end), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { pickDate = true }) {
+                    Text(end.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)))
+                }
+                OutlinedButton(onClick = { pickTime = true }) {
+                    Text(end.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)))
+                }
+            }
+            Text(
+                stringResource(
+                    R.string.organizer_expiry,
+                    Instant.ofEpochMilli(state.expiresAtMillis).atZone(zone).format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT)),
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Text(stringResource(R.string.organizer_zones), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                state.zones.forEach { z ->
+                    InputChip(
+                        selected = false,
+                        onClick = { viewModel.removeZone(z) },
+                        label = { Text(z) },
+                        trailingIcon = {
+                            Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.organizer_remove_zone, z))
+                        },
+                    )
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val add = {
+                    zoneProblem = viewModel.addZone(zoneInput)
+                    if (zoneProblem == null) zoneInput = ""
+                }
+                OutlinedTextField(
+                    value = zoneInput,
+                    onValueChange = {
+                        zoneInput = it
+                        zoneProblem = null
+                    },
+                    label = { Text(stringResource(R.string.organizer_add_zone)) },
+                    isError = zoneProblem != null,
+                    supportingText = zoneProblem?.let { { Text(stringResource(zoneProblemText(it))) } },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { add() }),
+                    modifier = Modifier.weight(1f),
+                )
+                Button(onClick = add) { Text(stringResource(R.string.organizer_add)) }
+            }
+            if (triedToCreate) {
+                state.errors.forEach { GuestStatusCard(stringResource(errorText(it)), StatusTone.WARNING) }
+            }
+            Button(
+                onClick = {
+                    triedToCreate = true
+                    if (viewModel.create(deviceSecure())) onCreated()
+                },
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text(stringResource(R.string.organizer_create)) }
+        }
+    }
+
+    if (pickDate) {
+        val dateState = rememberDatePickerState(
+            initialSelectedDateMillis = end.toLocalDate().atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
+        )
+        DatePickerDialog(
+            onDismissRequest = { pickDate = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    dateState.selectedDateMillis?.let { utc ->
+                        val date = Instant.ofEpochMilli(utc).atZone(ZoneOffset.UTC).toLocalDate()
+                        viewModel.setEnd(date.atTime(end.toLocalTime()).atZone(zone).toInstant().toEpochMilli())
+                    }
+                    pickDate = false
+                }) { Text(stringResource(R.string.organizer_ok)) }
+            },
+            dismissButton = { TextButton(onClick = { pickDate = false }) { Text(stringResource(R.string.bulb_confirm_cancel)) } },
+        ) { DatePicker(state = dateState) }
+    }
+
+    if (pickTime) {
+        val timeState = rememberTimePickerState(initialHour = end.hour, initialMinute = end.minute)
+        AlertDialog(
+            onDismissRequest = { pickTime = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    val time = LocalTime.of(timeState.hour, timeState.minute)
+                    viewModel.setEnd(end.toLocalDate().atTime(time).atZone(zone).toInstant().toEpochMilli())
+                    pickTime = false
+                }) { Text(stringResource(R.string.organizer_ok)) }
+            },
+            dismissButton = { TextButton(onClick = { pickTime = false }) { Text(stringResource(R.string.bulb_confirm_cancel)) } },
+            text = { TimePicker(state = timeState) },
+        )
+    }
+}
+
+private fun errorText(error: NewEventError): Int = when (error) {
+    NewEventError.NAME_MISSING -> R.string.organizer_error_name
+    NewEventError.NAME_TOO_LONG -> R.string.organizer_error_name_long
+    NewEventError.END_IN_PAST -> R.string.organizer_error_past
+    NewEventError.TOO_LONG -> R.string.organizer_error_too_long
+    NewEventError.NO_ZONES -> R.string.organizer_error_zones
+    NewEventError.NO_SCREEN_LOCK -> R.string.scan_no_screen_lock
+}
+
+private fun zoneProblemText(problem: ZoneProblem): Int = when (problem) {
+    ZoneProblem.BLANK -> R.string.organizer_zone_blank
+    ZoneProblem.DUPLICATE -> R.string.organizer_zone_duplicate
+    ZoneProblem.TOO_LONG -> R.string.organizer_zone_long
+    ZoneProblem.TOO_MANY -> R.string.organizer_zone_many
+}

@@ -1,0 +1,159 @@
+package fairylight.sunken.dev.ui.organizer
+
+import android.view.WindowManager
+import androidx.activity.compose.LocalActivity
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import fairylight.core.event.CodeFormat
+import fairylight.core.event.TeamCode
+import fairylight.sunken.dev.R
+import fairylight.sunken.dev.crypto.EventKeys
+import fairylight.sunken.dev.ui.codes.QrCodeImage
+import fairylight.sunken.dev.ui.codes.shareEntranceQr
+import fairylight.sunken.dev.ui.guest.GuestStatusCard
+import fairylight.sunken.dev.ui.guest.StatusTone
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun CodesScreen(team: TeamCode, onNewVersion: () -> Unit, onBack: () -> Unit) {
+    val context = LocalContext.current
+    val shareTitle = stringResource(R.string.codes_entrance)
+    KeepScreenBright()
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.codes_title)) },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.navigate_back))
+                    }
+                },
+            )
+        },
+    ) { padding ->
+        CodesContent(
+            team = team,
+            onShareEntrance = { shareEntranceQr(context, it, shareTitle) },
+            onNewVersion = onNewVersion,
+            modifier = Modifier.padding(padding),
+        )
+    }
+}
+
+/** Entrance code (public, shareable) and team code (secret, screen only) for one event. */
+@Composable
+fun CodesContent(team: TeamCode, onShareEntrance: (String) -> Unit, onNewVersion: () -> Unit, modifier: Modifier = Modifier) {
+    var tab by rememberSaveable { mutableIntStateOf(0) }
+    var confirming by rememberSaveable { mutableStateOf(false) }
+    val entranceText = remember(team) { CodeFormat.encodeEntrance(EventKeys.entranceFor(team)) }
+    val teamText = remember(team) { CodeFormat.encodeTeam(team) }
+    val expiry = Instant.ofEpochMilli(team.event.expiresAtMillis).atZone(ZoneId.systemDefault())
+        .format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT))
+    val labels = listOf(stringResource(R.string.codes_entrance), stringResource(R.string.codes_team))
+
+    Column(
+        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            labels.forEachIndexed { index, label ->
+                SegmentedButton(
+                    selected = tab == index,
+                    onClick = { tab = index },
+                    shape = SegmentedButtonDefaults.itemShape(index, labels.size),
+                ) { Text(label) }
+            }
+        }
+        val isTeam = tab == 1
+        QrCodeImage(
+            text = if (isTeam) teamText else entranceText,
+            contentDescription = stringResource(if (isTeam) R.string.codes_team_description else R.string.codes_entrance_description, team.event.name),
+            modifier = Modifier.fillMaxWidth().widthIn(max = 480.dp),
+        )
+        Text(
+            stringResource(R.string.codes_info, team.event.name, team.event.version, expiry),
+            style = MaterialTheme.typography.bodyLarge,
+        )
+        if (isTeam) {
+            GuestStatusCard(stringResource(R.string.codes_team_warning), StatusTone.WARNING)
+            OutlinedButton(onClick = { confirming = true }, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.codes_new_version))
+            }
+        } else {
+            Text(stringResource(R.string.codes_entrance_hint), style = MaterialTheme.typography.bodyMedium)
+            Button(onClick = { onShareEntrance(entranceText) }, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.codes_share))
+            }
+        }
+    }
+
+    if (confirming) {
+        AlertDialog(
+            onDismissRequest = { confirming = false },
+            title = { Text(stringResource(R.string.codes_new_version_title)) },
+            text = { Text(stringResource(R.string.codes_new_version_text)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirming = false
+                    onNewVersion()
+                }) { Text(stringResource(R.string.codes_new_version_confirm)) }
+            },
+            dismissButton = { TextButton(onClick = { confirming = false }) { Text(stringResource(R.string.bulb_confirm_cancel)) } },
+        )
+    }
+}
+
+/** Codes are read off this screen by other phones: keep it on and at full brightness meanwhile. */
+@Composable
+private fun KeepScreenBright() {
+    val window = LocalActivity.current?.window ?: return
+    DisposableEffect(window) {
+        val previous = window.attributes.screenBrightness
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        window.attributes = window.attributes.apply { screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_FULL }
+        onDispose {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            window.attributes = window.attributes.apply { screenBrightness = previous }
+        }
+    }
+}

@@ -1,0 +1,110 @@
+package fairylight.sunken.dev.ui.organizer
+
+import androidx.lifecycle.ViewModel
+import fairylight.core.EventId
+import fairylight.core.event.EventInfo
+import fairylight.core.event.EventRules
+import fairylight.sunken.dev.event.EventRepository
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import java.security.SecureRandom
+import java.time.Instant
+import java.time.LocalTime
+import java.time.ZoneId
+
+enum class NewEventError { NAME_MISSING, NAME_TOO_LONG, END_IN_PAST, TOO_LONG, NO_ZONES, NO_SCREEN_LOCK }
+
+enum class ZoneProblem { BLANK, DUPLICATE, TOO_LONG, TOO_MANY }
+
+data class NewEventState(
+    val name: String,
+    val endMillis: Long,
+    val zones: List<String>,
+    val errors: Set<NewEventError>,
+) {
+    val expiresAtMillis: Long get() = EventRules.defaultExpiry(endMillis)
+}
+
+/** The organizer's "New event" form (spec: Organizer). Creating it makes this phone a team phone. */
+class NewEventViewModel(
+    private val repository: EventRepository,
+    private val wallClock: () -> Long,
+    defaultEnd: Long = nextFourAm(wallClock()),
+) : ViewModel() {
+    private val _state = MutableStateFlow(validate(NewEventState("", defaultEnd, DEFAULT_ZONES, emptySet())))
+    val state: StateFlow<NewEventState> = _state.asStateFlow()
+
+    fun setName(name: String) = change { it.copy(name = name) }
+
+    fun setEnd(endMillis: Long) = change { it.copy(endMillis = endMillis) }
+
+    fun addZone(zone: String): ZoneProblem? {
+        val name = zone.trim()
+        val zones = _state.value.zones
+        val problem = when {
+            name.isEmpty() -> ZoneProblem.BLANK
+            name.length > EventInfo.MAX_ZONE_LENGTH -> ZoneProblem.TOO_LONG
+            zones.any { it.equals(name, ignoreCase = true) } -> ZoneProblem.DUPLICATE
+            zones.size >= EventInfo.MAX_ZONES -> ZoneProblem.TOO_MANY
+            else -> null
+        }
+        if (problem == null) change { it.copy(zones = it.zones + name) }
+        return problem
+    }
+
+    fun removeZone(zone: String) = change { it.copy(zones = it.zones - zone) }
+
+    /** True when the event was created; otherwise the reasons are in [state]. */
+    fun create(deviceSecure: Boolean): Boolean {
+        val current = validate(_state.value)
+        if (current.errors.isNotEmpty()) {
+            _state.value = current
+            return false
+        }
+        if (!deviceSecure) {
+            _state.value = current.copy(errors = setOf(NewEventError.NO_SCREEN_LOCK))
+            return false
+        }
+        repository.createEvent(
+            EventInfo(
+                eventId = EventId(random.nextInt()),
+                name = current.name.trim(),
+                createdAtMillis = wallClock(),
+                expiresAtMillis = current.expiresAtMillis,
+                version = 1,
+                zones = current.zones,
+            ),
+        )
+        return true
+    }
+
+    private fun change(transform: (NewEventState) -> NewEventState) = _state.update { validate(transform(it)) }
+
+    private fun validate(state: NewEventState): NewEventState {
+        val now = wallClock()
+        val name = state.name.trim()
+        val errors = buildSet {
+            if (name.isEmpty()) add(NewEventError.NAME_MISSING)
+            if (name.length > EventInfo.MAX_NAME_LENGTH) add(NewEventError.NAME_TOO_LONG)
+            if (state.endMillis <= now) add(NewEventError.END_IN_PAST)
+            if (state.expiresAtMillis - now > EventInfo.MAX_SPAN_MILLIS) add(NewEventError.TOO_LONG)
+            if (state.zones.isEmpty()) add(NewEventError.NO_ZONES)
+        }
+        return state.copy(errors = errors)
+    }
+
+    private companion object {
+        val DEFAULT_ZONES = listOf("Meeting point", "Bar", "Main room")
+        val random = SecureRandom()
+
+        /** Parties end in the early morning: default to the next 04:00 local time. */
+        fun nextFourAm(now: Long): Long {
+            val zone = ZoneId.systemDefault()
+            val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+            val candidate = today.atTime(LocalTime.of(4, 0)).atZone(zone).toInstant().toEpochMilli()
+            return if (candidate > now) candidate else today.plusDays(1).atTime(LocalTime.of(4, 0)).atZone(zone).toInstant().toEpochMilli()
+        }
+    }
+}

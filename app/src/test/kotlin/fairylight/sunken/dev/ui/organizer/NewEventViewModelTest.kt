@@ -1,0 +1,97 @@
+package fairylight.sunken.dev.ui.organizer
+
+import com.google.crypto.tink.Aead
+import com.google.crypto.tink.KeysetHandle
+import com.google.crypto.tink.aead.PredefinedAeadParameters
+import fairylight.sunken.dev.crypto.EventKeys
+import fairylight.sunken.dev.event.EventMode
+import fairylight.sunken.dev.event.EventRepository
+import fairylight.sunken.dev.event.EventStore
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class NewEventViewModelTest {
+    private val hour = 3_600_000L
+    private val now = 1_765_000_000_000L
+    private val aead: Aead = KeysetHandle.generateNew(PredefinedAeadParameters.AES256_GCM, EventKeys.config)
+        .getPrimitive(EventKeys.config, Aead::class.java)
+    private val repo = EventRepository(EventStore(null, aead)) { now }
+    private val vm = NewEventViewModel(repo, wallClock = { now }, defaultEnd = now + 6 * hour)
+
+    private fun errors() = vm.state.value.errors
+
+    @Test
+    fun defaults_are_valid_once_named() {
+        assertTrue(NewEventError.NAME_MISSING in errors())
+        vm.setName("Kellerparty")
+        assertEquals(emptySet<NewEventError>(), errors())
+        assertEquals(listOf("Meeting point", "Bar", "Main room"), vm.state.value.zones)
+        assertEquals(now + 10 * hour, vm.state.value.expiresAtMillis)
+    }
+
+    @Test
+    fun end_in_the_past_is_an_error() {
+        vm.setName("P")
+        vm.setEnd(now - 1)
+        assertTrue(NewEventError.END_IN_PAST in errors())
+    }
+
+    @Test
+    fun event_longer_than_a_week_is_an_error() {
+        vm.setName("P")
+        vm.setEnd(now + 7 * 24 * hour - 4 * hour)
+        assertEquals(emptySet<NewEventError>(), errors())
+        vm.setEnd(now + 7 * 24 * hour - 4 * hour + 1)
+        assertTrue(NewEventError.TOO_LONG in errors())
+    }
+
+    @Test
+    fun name_too_long_is_an_error() {
+        vm.setName("x".repeat(61))
+        assertTrue(NewEventError.NAME_TOO_LONG in errors())
+    }
+
+    @Test
+    fun zones_reject_blank_duplicate_too_long_and_too_many() {
+        assertEquals(ZoneProblem.BLANK, vm.addZone("  "))
+        assertEquals(ZoneProblem.DUPLICATE, vm.addZone("bar"))
+        assertEquals(ZoneProblem.TOO_LONG, vm.addZone("x".repeat(25)))
+        repeat(29) { assertEquals(null, vm.addZone("Zone $it")) }
+        assertEquals(32, vm.state.value.zones.size)
+        assertEquals(ZoneProblem.TOO_MANY, vm.addZone("One more"))
+    }
+
+    @Test
+    fun removing_all_zones_is_an_error() {
+        vm.setName("P")
+        listOf("Meeting point", "Bar", "Main room").forEach(vm::removeZone)
+        assertTrue(NewEventError.NO_ZONES in errors())
+    }
+
+    @Test
+    fun create_makes_this_phone_team_with_the_given_zones() {
+        vm.setName("Kellerparty")
+        vm.addZone("Garden")
+        val created = vm.create(deviceSecure = true)
+        assertTrue(created)
+        val mode = repo.mode.value as EventMode.Team
+        assertEquals("Kellerparty", mode.team.event.name)
+        assertEquals(listOf("Meeting point", "Bar", "Main room", "Garden"), mode.team.event.zones)
+        assertEquals(now, mode.team.event.createdAtMillis)
+    }
+
+    @Test
+    fun create_needs_a_screen_lock() {
+        vm.setName("Kellerparty")
+        assertEquals(false, vm.create(deviceSecure = false))
+        assertTrue(NewEventError.NO_SCREEN_LOCK in errors())
+        assertEquals(EventMode.None, repo.mode.value)
+    }
+
+    @Test
+    fun create_with_errors_does_nothing() {
+        assertEquals(false, vm.create(deviceSecure = true))
+        assertEquals(EventMode.None, repo.mode.value)
+    }
+}

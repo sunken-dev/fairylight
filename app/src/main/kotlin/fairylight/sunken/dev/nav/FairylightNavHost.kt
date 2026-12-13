@@ -23,6 +23,10 @@ import fairylight.sunken.dev.ui.practice.PracticeScreen
 import fairylight.sunken.dev.ui.practice.PracticeWristSealer
 import fairylight.sunken.dev.ui.practice.TutorialStep
 import fairylight.sunken.dev.ui.practice.TutorialViewModel
+import fairylight.sunken.dev.event.EventMode
+import fairylight.sunken.dev.ui.organizer.CodesScreen
+import fairylight.sunken.dev.ui.organizer.NewEventScreen
+import fairylight.sunken.dev.ui.organizer.NewEventViewModel
 import fairylight.sunken.dev.ui.scan.ScanScreen
 import fairylight.sunken.dev.ui.scan.ScanViewModel
 import fairylight.sunken.dev.ui.settings.SettingsScreen
@@ -127,6 +131,31 @@ fun FairylightNavHost(start: Route, container: AppContainer) {
             entry<Route.Scan> {
                 val vm = viewModel { ScanViewModel(container.events, deviceSecure = { isDeviceSecure(appContext) }) }
                 ScanScreen(viewModel = vm, onDone = { backStack.removeLastOrNull() }, onBack = { backStack.removeLastOrNull() })
+            }
+            entry<Route.NewEvent> {
+                val vm = viewModel { NewEventViewModel(container.events, wallClock = System::currentTimeMillis) }
+                NewEventScreen(
+                    viewModel = vm,
+                    deviceSecure = { isDeviceSecure(appContext) },
+                    onCreated = {
+                        backStack.removeLastOrNull()
+                        backStack.add(Route.Codes)
+                    },
+                    onBack = { backStack.removeLastOrNull() },
+                )
+            }
+            entry<Route.Codes> {
+                val mode by container.events.mode.collectAsStateWithLifecycle()
+                val team = (mode as? EventMode.Team)?.team
+                if (team == null) {
+                    LaunchedEffect(Unit) { backStack.removeLastOrNull() }
+                } else {
+                    CodesScreen(
+                        team = team,
+                        onNewVersion = { container.events.newTeamVersion() },
+                        onBack = { backStack.removeLastOrNull() },
+                    )
+                }
             }
             entry<Route.Settings> {
                 SettingsScreen(
