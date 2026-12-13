@@ -129,4 +129,6 @@
     <string name="codes_new_version_title">Create a new team code version?</string>
     <string name="codes_new_version_text">Use this when a team phone is lost. Everyone on the team then scans the new code. Guests do not need to.</string>
     <string name="codes_new_version_confirm">Create new version</string>
+    <string name="scan_camera_denied">Camera access is off. Turn it on for Fairylight in the app settings.</string>
+    <string name="scan_no_camera">This phone has no camera. Ask someone from the team to set it up for you.</string>
 </resources>

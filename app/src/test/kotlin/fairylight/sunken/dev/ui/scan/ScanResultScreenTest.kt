@@ -1,6 +1,7 @@
 package fairylight.sunken.dev.ui.scan
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -65,9 +66,16 @@ class ScanResultScreenTest {
     }
 
     @Test
-    fun missing_screen_lock_offers_security_settings() {
+    fun missing_screen_lock_offers_security_settings_and_retry() {
         show(ScanOutcome.Refused(RefusalReason.NO_SCREEN_LOCK))
         rule.onNodeWithText("Set a screen lock").performClick()
-        assertEquals(listOf("security"), calls)
+        rule.onNodeWithText("Try again").performClick()
+        assertEquals(listOf("security", "retry"), calls)
+    }
+
+    @Test
+    fun result_heading_takes_focus_so_it_is_read_out() {
+        show(ScanOutcome.Refused(RefusalReason.EXPIRED))
+        rule.onNodeWithText("This code has expired.").assertIsFocused()
     }
 }

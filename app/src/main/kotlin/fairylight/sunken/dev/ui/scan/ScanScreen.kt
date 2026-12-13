@@ -1,6 +1,9 @@
 package fairylight.sunken.dev.ui.scan
 
 import android.Manifest
+import android.annotation.SuppressLint
+import android.content.ActivityNotFoundException
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -9,8 +12,10 @@ import android.provider.Settings
 import android.view.HapticFeedbackConstants
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.mlkit.vision.MlKitAnalyzer
+import androidx.camera.view.CameraController
 import androidx.camera.view.LifecycleCameraController
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.layout.Arrangement
@@ -55,7 +60,6 @@ import com.google.mlkit.vision.barcode.BarcodeScannerOptions
 import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.barcode.common.Barcode
 import fairylight.sunken.dev.R
-import fairylight.sunken.dev.event.ScanOutcome
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -65,7 +69,7 @@ fun ScanScreen(viewModel: ScanViewModel, onDone: () -> Unit, onBack: () -> Unit)
     val outcome by viewModel.outcome.collectAsStateWithLifecycle()
 
     LaunchedEffect(outcome) {
-        if (outcome is ScanOutcome.Joined) {
+        if (viewModel.takeSuccessFeedback()) {
             view.performHapticFeedback(
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.LONG_PRESS,
             )
@@ -90,7 +94,7 @@ fun ScanScreen(viewModel: ScanViewModel, onDone: () -> Unit, onBack: () -> Unit)
                 outcome = current,
                 onDone = onDone,
                 onRetry = viewModel::retry,
-                onOpenSecuritySettings = { context.startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS)) },
+                onOpenSecuritySettings = { context.startSafely(Intent(Settings.ACTION_SECURITY_SETTINGS)) },
                 modifier = Modifier.padding(padding),
             )
         } else {
@@ -115,6 +119,10 @@ private fun CameraPermissionGate(modifier: Modifier, content: @Composable () -> 
         hasPermission = granted()
         onPauseOrDispose { }
     }
+    if (!context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)) {
+        Text(stringResource(R.string.scan_no_camera), style = MaterialTheme.typography.bodyLarge, modifier = modifier.padding(24.dp))
+        return
+    }
     if (hasPermission) {
         content()
         return
@@ -125,9 +133,10 @@ private fun CameraPermissionGate(modifier: Modifier, content: @Composable () -> 
     ) {
         Text(stringResource(R.string.scan_camera_reason), style = MaterialTheme.typography.bodyLarge)
         if (asked) {
+            Text(stringResource(R.string.scan_camera_denied), style = MaterialTheme.typography.bodyLarge)
             Button(
                 onClick = {
-                    context.startActivity(
+                    context.startSafely(
                         Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)),
                     )
                 },
@@ -147,7 +156,18 @@ private fun QrCamera(onCode: (String) -> Unit, modifier: Modifier) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val currentOnCode by rememberUpdatedState(onCode)
-    val controller = remember { LifecycleCameraController(context) }
+    val controller = remember {
+        LifecycleCameraController(context).apply {
+            setEnabledUseCases(CameraController.IMAGE_ANALYSIS)
+            // Tablets may only have a front camera; a code can be held up to it. Any camera at all
+            // is checked before this composable is shown.
+            @SuppressLint("UnsupportedChromeOsCameraSystemFeature")
+            val hasBackCamera = context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA)
+            if (!hasBackCamera) {
+                cameraSelector = CameraSelector.DEFAULT_FRONT_CAMERA
+            }
+        }
+    }
     val description = stringResource(R.string.scan_camera_description)
 
     DisposableEffect(lifecycleOwner) {
@@ -172,4 +192,12 @@ private fun QrCamera(onCode: (String) -> Unit, modifier: Modifier) {
         factory = { PreviewView(it).apply { this.controller = controller } },
         modifier = modifier.semantics { contentDescription = description },
     )
+}
+
+private fun Context.startSafely(intent: Intent) {
+    try {
+        startActivity(intent)
+    } catch (_: ActivityNotFoundException) {
+        startActivity(Intent(Settings.ACTION_SETTINGS))
+    }
 }

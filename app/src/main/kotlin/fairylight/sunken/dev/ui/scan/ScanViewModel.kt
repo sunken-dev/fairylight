@@ -22,6 +22,7 @@ class ScanViewModel(
     private val _outcome = MutableStateFlow<ScanOutcome?>(null)
     val outcome: StateFlow<ScanOutcome?> = _outcome.asStateFlow()
     private val busy = AtomicBoolean(false)
+    private var feedbackGiven = false
 
     fun onScanned(text: String) {
         if (_outcome.value != null || !busy.compareAndSet(false, true)) return
@@ -36,5 +37,13 @@ class ScanViewModel(
 
     fun retry() {
         _outcome.value = null
+        feedbackGiven = false
+    }
+
+    /** True exactly once per successful scan, so a rotation does not vibrate again. */
+    fun takeSuccessFeedback(): Boolean {
+        if (_outcome.value !is ScanOutcome.Joined || feedbackGiven) return false
+        feedbackGiven = true
+        return true
     }
 }

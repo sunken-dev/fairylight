@@ -74,6 +74,14 @@ class ScanViewModelTest {
     }
 
     @Test
+    fun success_feedback_is_given_once() = runTest(dispatcher) {
+        vm.onScanned(CodeFormat.encodeEntrance(EventKeys.entranceFor(team)))
+        runCurrent()
+        assertTrue(vm.takeSuccessFeedback())
+        assertEquals(false, vm.takeSuccessFeedback())
+    }
+
+    @Test
     fun hostile_payload_is_refused_as_invalid() = runTest(dispatcher) {
         val hostile = byteArrayOf(1, 2) + kotlin.random.Random(3).nextBytes(4_000)
         vm.onScanned("FLT1:" + java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(hostile))
