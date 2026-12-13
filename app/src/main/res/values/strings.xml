@@ -76,4 +76,24 @@
     <string name="banner_fix">Fix</string>
     <string name="practice_prefix">"Practice: "</string>
     <string name="wrist_needs_code">Scan tonight\'s code at the entrance to add your wrist number.</string>
+    <string name="scan_title">Scan a code</string>
+    <string name="scan_camera_reason">Fairylight uses the camera only to read tonight\'s code. Nothing is recorded.</string>
+    <string name="scan_allow_camera">Allow camera</string>
+    <string name="scan_camera_description">Camera view. Point it at the code on the poster or on a team phone.</string>
+    <string name="scan_joined_guest">You\'re connected to %1$s</string>
+    <string name="scan_joined_guest_text">This phone can now show when the team has your call, and your wrist number reaches only the team.</string>
+    <string name="scan_joined_team">Team mode is on for %1$s</string>
+    <string name="scan_joined_team_text">This phone now receives calls for the team. Keep it with you and charged.</string>
+    <string name="scan_clock_warning">Your phone\'s clock looks wrong. Check the date and time in your phone\'s settings.</string>
+    <string name="scan_conflict">Two different team codes are in use. Ask the lead which one is current.</string>
+    <string name="scan_done">Done</string>
+    <string name="scan_try_again">Try again</string>
+    <string name="scan_set_screen_lock">Set a screen lock</string>
+    <string name="scan_invalid">This is not a Fairylight code.</string>
+    <string name="scan_unsupported">This code needs a newer version of Fairylight.</string>
+    <string name="scan_older">This team code is older than the one on this phone.</string>
+    <string name="scan_keys_changed">This code does not match tonight\'s event on this phone. Ask the team at the meeting point.</string>
+    <string name="scan_other_event">This phone is already set up for another event. Leave it in Settings first.</string>
+    <string name="scan_no_screen_lock">Team mode needs a screen lock, so a lost phone cannot be used by others.</string>
+    <string name="scan_expired">This code has expired.</string>
 </resources>

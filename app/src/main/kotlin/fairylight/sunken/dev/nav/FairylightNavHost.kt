@@ -23,6 +23,8 @@ import fairylight.sunken.dev.ui.practice.PracticeScreen
 import fairylight.sunken.dev.ui.practice.PracticeWristSealer
 import fairylight.sunken.dev.ui.practice.TutorialStep
 import fairylight.sunken.dev.ui.practice.TutorialViewModel
+import fairylight.sunken.dev.ui.scan.ScanScreen
+import fairylight.sunken.dev.ui.scan.ScanViewModel
 import fairylight.sunken.dev.ui.settings.SettingsScreen
 import fairylight.sunken.dev.ui.setup.SetupBanner
 import fairylight.sunken.dev.ui.setup.SetupRoute
@@ -122,6 +124,10 @@ fun FairylightNavHost(start: Route, container: AppContainer) {
                     banner = { SetupBanner(setup.step, onFix = { backStack.add(Route.Setup) }) },
                 )
             }
+            entry<Route.Scan> {
+                val vm = viewModel { ScanViewModel(container.events, deviceSecure = { isDeviceSecure(appContext) }) }
+                ScanScreen(viewModel = vm, onDone = { backStack.removeLastOrNull() }, onBack = { backStack.removeLastOrNull() })
+            }
             entry<Route.Settings> {
                 SettingsScreen(
                     onBack = { backStack.removeLastOrNull() },
@@ -138,3 +144,6 @@ fun NavBackStack<NavKey>.replaceAll(route: Route) {
     clear()
     add(route)
 }
+
+private fun isDeviceSecure(context: android.content.Context): Boolean =
+    context.getSystemService(android.app.KeyguardManager::class.java).isDeviceSecure

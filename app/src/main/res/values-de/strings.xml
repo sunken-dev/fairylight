@@ -75,4 +75,24 @@
     <string name="banner_fix">Beheben</string>
     <string name="practice_prefix">"Übung: "</string>
     <string name="wrist_needs_code">Scanne den Code von heute am Eingang, um deine Armbandnummer hinzuzufügen.</string>
+    <string name="scan_title">Code scannen</string>
+    <string name="scan_camera_reason">Fairylight nutzt die Kamera nur, um den Code von heute zu lesen. Es wird nichts aufgenommen.</string>
+    <string name="scan_allow_camera">Kamera erlauben</string>
+    <string name="scan_camera_description">Kamerabild. Richte es auf den Code auf dem Plakat oder auf einem Team-Handy.</string>
+    <string name="scan_joined_guest">Du bist mit %1$s verbunden</string>
+    <string name="scan_joined_guest_text">Dieses Handy kann jetzt anzeigen, wann das Team deinen Ruf hat, und deine Armbandnummer erreicht nur das Team.</string>
+    <string name="scan_joined_team">Team-Modus ist an für %1$s</string>
+    <string name="scan_joined_team_text">Dieses Handy empfängt jetzt Rufe für das Team. Trag es bei dir und halte es geladen.</string>
+    <string name="scan_clock_warning">Die Uhr deines Handys scheint falsch zu gehen. Prüfe Datum und Uhrzeit in den Einstellungen.</string>
+    <string name="scan_conflict">Zwei verschiedene Team-Codes sind im Umlauf. Frag die Leitung, welcher aktuell ist.</string>
+    <string name="scan_done">Fertig</string>
+    <string name="scan_try_again">Erneut versuchen</string>
+    <string name="scan_set_screen_lock">Displaysperre einrichten</string>
+    <string name="scan_invalid">Das ist kein Fairylight-Code.</string>
+    <string name="scan_unsupported">Dieser Code braucht eine neuere Version von Fairylight.</string>
+    <string name="scan_older">Dieser Team-Code ist älter als der auf diesem Handy.</string>
+    <string name="scan_keys_changed">Dieser Code passt nicht zur heutigen Veranstaltung auf diesem Handy. Frag das Team am Treffpunkt.</string>
+    <string name="scan_other_event">Dieses Handy ist schon für eine andere Veranstaltung eingerichtet. Verlasse sie zuerst in den Einstellungen.</string>
+    <string name="scan_no_screen_lock">Der Team-Modus braucht eine Displaysperre, damit ein verlorenes Handy nicht von anderen benutzt werden kann.</string>
+    <string name="scan_expired">Dieser Code ist abgelaufen.</string>
 </resources>

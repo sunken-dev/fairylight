@@ -1,0 +1,102 @@
+package fairylight.sunken.dev.ui.scan
+
+import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import fairylight.sunken.dev.R
+import fairylight.sunken.dev.event.EventMode
+import fairylight.sunken.dev.event.RefusalReason
+import fairylight.sunken.dev.event.ScanOutcome
+import fairylight.sunken.dev.event.event
+import fairylight.sunken.dev.ui.guest.GuestStatusCard
+import fairylight.sunken.dev.ui.guest.StatusTone
+
+@Composable
+fun ScanResultContent(
+    outcome: ScanOutcome,
+    onDone: () -> Unit,
+    onRetry: () -> Unit,
+    onOpenSecuritySettings: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        when (outcome) {
+            is ScanOutcome.Joined -> {
+                val name = outcome.mode.event?.name.orEmpty()
+                Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.tertiary)
+                Heading(
+                    stringResource(
+                        if (outcome.mode is EventMode.Team) R.string.scan_joined_team else R.string.scan_joined_guest,
+                        name,
+                    ),
+                )
+                Text(
+                    stringResource(if (outcome.mode is EventMode.Team) R.string.scan_joined_team_text else R.string.scan_joined_guest_text),
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+                if (outcome.clockWarning) GuestStatusCard(stringResource(R.string.scan_clock_warning), StatusTone.WARNING)
+                if (outcome.conflict) GuestStatusCard(stringResource(R.string.scan_conflict), StatusTone.WARNING)
+                Button(onClick = onDone, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.scan_done)) }
+            }
+            is ScanOutcome.Refused -> {
+                Icon(Icons.Filled.Warning, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+                Heading(stringResource(refusalText(outcome.reason)))
+                if (outcome.reason == RefusalReason.NO_SCREEN_LOCK) {
+                    Button(onClick = onOpenSecuritySettings, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.scan_set_screen_lock))
+                    }
+                } else {
+                    Button(onClick = onRetry, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.scan_try_again)) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Heading(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.headlineSmall,
+        modifier = Modifier.semantics {
+            heading()
+            liveRegion = LiveRegionMode.Polite
+        },
+    )
+}
+
+@StringRes
+fun refusalText(reason: RefusalReason): Int = when (reason) {
+    RefusalReason.INVALID_CODE -> R.string.scan_invalid
+    RefusalReason.UNSUPPORTED_VERSION -> R.string.scan_unsupported
+    RefusalReason.OLDER_TEAM_CODE -> R.string.scan_older
+    RefusalReason.KEYS_CHANGED -> R.string.scan_keys_changed
+    RefusalReason.OTHER_EVENT_ACTIVE -> R.string.scan_other_event
+    RefusalReason.NO_SCREEN_LOCK -> R.string.scan_no_screen_lock
+    RefusalReason.EXPIRED -> R.string.scan_expired
+}

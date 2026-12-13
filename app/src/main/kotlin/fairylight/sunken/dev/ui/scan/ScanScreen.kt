@@ -1,0 +1,175 @@
+package fairylight.sunken.dev.ui.scan
+
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import android.view.HapticFeedbackConstants
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.camera.core.ImageAnalysis
+import androidx.camera.mlkit.vision.MlKitAnalyzer
+import androidx.camera.view.LifecycleCameraController
+import androidx.camera.view.PreviewView
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.google.mlkit.vision.barcode.BarcodeScannerOptions
+import com.google.mlkit.vision.barcode.BarcodeScanning
+import com.google.mlkit.vision.barcode.common.Barcode
+import fairylight.sunken.dev.R
+import fairylight.sunken.dev.event.ScanOutcome
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ScanScreen(viewModel: ScanViewModel, onDone: () -> Unit, onBack: () -> Unit) {
+    val context = LocalContext.current
+    val view = LocalView.current
+    val outcome by viewModel.outcome.collectAsStateWithLifecycle()
+
+    LaunchedEffect(outcome) {
+        if (outcome is ScanOutcome.Joined) {
+            view.performHapticFeedback(
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.LONG_PRESS,
+            )
+        }
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.scan_title)) },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.navigate_back))
+                    }
+                },
+            )
+        },
+    ) { padding ->
+        val current = outcome
+        if (current != null) {
+            ScanResultContent(
+                outcome = current,
+                onDone = onDone,
+                onRetry = viewModel::retry,
+                onOpenSecuritySettings = { context.startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS)) },
+                modifier = Modifier.padding(padding),
+            )
+        } else {
+            CameraPermissionGate(Modifier.padding(padding)) {
+                QrCamera(onCode = viewModel::onScanned, modifier = Modifier.fillMaxSize())
+            }
+        }
+    }
+}
+
+@Composable
+private fun CameraPermissionGate(modifier: Modifier, content: @Composable () -> Unit) {
+    val context = LocalContext.current
+    fun granted() = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+    var hasPermission by remember { mutableStateOf(granted()) }
+    var asked by rememberSaveable { mutableStateOf(false) }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        asked = true
+        hasPermission = it
+    }
+    LifecycleResumeEffect(Unit) {
+        hasPermission = granted()
+        onPauseOrDispose { }
+    }
+    if (hasPermission) {
+        content()
+        return
+    }
+    Column(
+        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
+    ) {
+        Text(stringResource(R.string.scan_camera_reason), style = MaterialTheme.typography.bodyLarge)
+        if (asked) {
+            Button(
+                onClick = {
+                    context.startActivity(
+                        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)),
+                    )
+                },
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text(stringResource(R.string.setup_open_app_settings)) }
+        } else {
+            Button(onClick = { launcher.launch(Manifest.permission.CAMERA) }, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.scan_allow_camera))
+            }
+        }
+    }
+}
+
+/** Camera preview that reports QR codes, read fully offline by ML Kit's bundled model. */
+@Composable
+private fun QrCamera(onCode: (String) -> Unit, modifier: Modifier) {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val currentOnCode by rememberUpdatedState(onCode)
+    val controller = remember { LifecycleCameraController(context) }
+    val description = stringResource(R.string.scan_camera_description)
+
+    DisposableEffect(lifecycleOwner) {
+        val scanner = BarcodeScanning.getClient(
+            BarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build(),
+        )
+        val executor = ContextCompat.getMainExecutor(context)
+        controller.setImageAnalysisAnalyzer(
+            executor,
+            MlKitAnalyzer(listOf(scanner), ImageAnalysis.COORDINATE_SYSTEM_ORIGINAL, executor) { result ->
+                result.getValue(scanner)?.firstNotNullOfOrNull { it.rawValue }?.let(currentOnCode)
+            },
+        )
+        controller.bindToLifecycle(lifecycleOwner)
+        onDispose {
+            controller.unbind()
+            scanner.close()
+        }
+    }
+
+    AndroidView(
+        factory = { PreviewView(it).apply { this.controller = controller } },
+        modifier = modifier.semantics { contentDescription = description },
+    )
+}

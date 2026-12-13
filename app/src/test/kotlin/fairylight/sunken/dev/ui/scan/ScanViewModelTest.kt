@@ -1,0 +1,83 @@
+package fairylight.sunken.dev.ui.scan
+
+import com.google.crypto.tink.Aead
+import com.google.crypto.tink.KeysetHandle
+import com.google.crypto.tink.aead.PredefinedAeadParameters
+import fairylight.core.EventId
+import fairylight.core.event.CodeFormat
+import fairylight.core.event.EventInfo
+import fairylight.sunken.dev.crypto.EventKeys
+import fairylight.sunken.dev.event.EventMode
+import fairylight.sunken.dev.event.EventRepository
+import fairylight.sunken.dev.event.EventStore
+import fairylight.sunken.dev.event.RefusalReason
+import fairylight.sunken.dev.event.ScanOutcome
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class ScanViewModelTest {
+    private val dispatcher = StandardTestDispatcher()
+    private val now = System.currentTimeMillis()
+    private val aead: Aead = KeysetHandle.generateNew(PredefinedAeadParameters.AES256_GCM, EventKeys.config)
+        .getPrimitive(EventKeys.config, Aead::class.java)
+    private val team = EventKeys.newEvent(EventInfo(EventId(1), "Party", now - 1_000, now + 3_600_000, 1, listOf("Bar")))
+    private val repo = EventRepository(EventStore(null, aead)) { now }
+    private var secure = true
+    private val vm by lazy { ScanViewModel(repo, deviceSecure = { secure }, work = dispatcher) }
+
+    @Before
+    fun setUp() = Dispatchers.setMain(dispatcher)
+
+    @After
+    fun tearDown() = Dispatchers.resetMain()
+
+    @Test
+    fun first_scan_wins_and_later_frames_are_ignored() = runTest(dispatcher) {
+        vm.onScanned(CodeFormat.encodeEntrance(EventKeys.entranceFor(team)))
+        vm.onScanned("garbage")
+        runCurrent()
+        vm.onScanned("garbage")
+        runCurrent()
+        assertTrue(vm.outcome.value is ScanOutcome.Joined)
+        assertTrue(repo.mode.value is EventMode.Guest)
+    }
+
+    @Test
+    fun team_code_without_screen_lock_is_refused() = runTest(dispatcher) {
+        secure = false
+        vm.onScanned(CodeFormat.encodeTeam(team))
+        runCurrent()
+        assertEquals(ScanOutcome.Refused(RefusalReason.NO_SCREEN_LOCK), vm.outcome.value)
+    }
+
+    @Test
+    fun retry_allows_a_new_scan() = runTest(dispatcher) {
+        vm.onScanned("garbage")
+        runCurrent()
+        vm.retry()
+        assertNull(vm.outcome.value)
+        vm.onScanned(CodeFormat.encodeEntrance(EventKeys.entranceFor(team)))
+        runCurrent()
+        assertTrue(vm.outcome.value is ScanOutcome.Joined)
+    }
+
+    @Test
+    fun hostile_payload_is_refused_as_invalid() = runTest(dispatcher) {
+        val hostile = byteArrayOf(1, 2) + kotlin.random.Random(3).nextBytes(4_000)
+        vm.onScanned("FLT1:" + java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(hostile))
+        runCurrent()
+        assertEquals(ScanOutcome.Refused(RefusalReason.INVALID_CODE), vm.outcome.value)
+    }
+}
