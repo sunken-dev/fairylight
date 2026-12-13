@@ -121,6 +121,32 @@ class EventRepositoryTest {
     }
 
     @Test
+    fun guest_refuses_entrance_code_with_same_event_but_other_keys() {
+        val r = repo()
+        r.applyScanned(entranceText, true)
+        val fake = EventKeys.entranceFor(EventKeys.newEvent(info()))
+        assertEquals(ScanOutcome.Refused(RefusalReason.KEYS_CHANGED), r.applyScanned(CodeFormat.encodeEntrance(fake), true))
+        assertEquals(EventKeys.entranceFor(team), (r.mode.value as EventMode.Guest).entrance)
+    }
+
+    @Test
+    fun team_refuses_entrance_code_with_other_keys() {
+        val r = repo()
+        r.applyScanned(teamText, true)
+        val fake = EventKeys.entranceFor(EventKeys.newEvent(info()))
+        assertEquals(ScanOutcome.Refused(RefusalReason.KEYS_CHANGED), r.applyScanned(CodeFormat.encodeEntrance(fake), true))
+    }
+
+    @Test
+    fun guest_refuses_team_code_whose_keys_do_not_match_the_entrance() {
+        val r = repo()
+        r.applyScanned(entranceText, true)
+        val impostor = EventKeys.newEvent(info())
+        assertEquals(ScanOutcome.Refused(RefusalReason.KEYS_CHANGED), r.applyScanned(CodeFormat.encodeTeam(impostor), true))
+        assertTrue(r.mode.value is EventMode.Guest)
+    }
+
+    @Test
     fun garbage_is_invalid() {
         assertEquals(ScanOutcome.Refused(RefusalReason.INVALID_CODE), repo().applyScanned("hello", true))
     }

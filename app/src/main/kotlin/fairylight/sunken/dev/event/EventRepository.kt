@@ -85,6 +85,12 @@ class EventRepository(private val store: EventStore, private val wallClock: () -
         if (currentEvent != null && currentEvent.eventId != code.event.eventId) {
             return ScanOutcome.Refused(RefusalReason.OTHER_EVENT_ACTIVE)
         }
+        val known = when (current) {
+            is EventMode.Guest -> current.entrance
+            is EventMode.Team -> current.entrance
+            EventMode.None -> null
+        }
+        if (known != null && !known.hasSameKeys(code)) return ScanOutcome.Refused(RefusalReason.KEYS_CHANGED)
         if (current !is EventMode.Team) set(EventMode.Guest(code))
         return joined(code.event)
     }
@@ -96,6 +102,9 @@ class EventRepository(private val store: EventStore, private val wallClock: () -
         val currentEvent = current.event
         if (currentEvent != null && currentEvent.eventId != code.event.eventId) {
             return ScanOutcome.Refused(RefusalReason.OTHER_EVENT_ACTIVE)
+        }
+        if (current is EventMode.Guest && !current.entrance.hasSameKeys(EventKeys.entranceFor(code))) {
+            return ScanOutcome.Refused(RefusalReason.KEYS_CHANGED)
         }
         if (current !is EventMode.Team) {
             set(EventMode.Team(code))
@@ -139,3 +148,7 @@ class EventRepository(private val store: EventStore, private val wallClock: () -
         null -> EventMode.None
     }
 }
+
+/** Within one event the public keys never change; a code with other keys is not tonight's. */
+private fun EntranceCode.hasSameKeys(other: EntranceCode): Boolean =
+    verifyKey.contentEquals(other.verifyKey) && wristKey.contentEquals(other.wristKey)
