@@ -55,29 +55,56 @@ class MeshStoreTest {
 
     @Test
     fun fourth_alert_from_same_neighbour_within_a_minute_is_dropped() {
-        repeat(3) { assertTrue(store.offer(alert(), from = PeerId(5))) }
+        repeat(3) { assertTrue(store.offer(alert(origin = PeerId(5)), from = PeerId(5))) }
         clock.advance(59_999)
-        assertFalse(store.offer(alert(), from = PeerId(5)))
-        assertTrue(store.offer(alert(), from = PeerId(6)))
+        assertFalse(store.offer(alert(origin = PeerId(5)), from = PeerId(5)))
+        assertTrue(store.offer(alert(origin = PeerId(6)), from = PeerId(6)))
+    }
+
+    @Test
+    fun relayed_alerts_from_many_guests_pass_a_busy_neighbour() {
+        repeat(5) { i -> assertTrue(store.offer(alert(origin = PeerId(100 + i)), from = PeerId(5))) }
+    }
+
+    @Test
+    fun relayed_alerts_have_a_larger_but_finite_budget() {
+        repeat(30) { i -> store.offer(alert(origin = PeerId(100 + i)), from = PeerId(5)) }
+        assertFalse(store.offer(alert(origin = PeerId(999)), from = PeerId(5)))
+    }
+
+    @Test
+    fun replies_have_a_per_neighbour_budget() {
+        repeat(60) { i -> assertTrue(store.offer(reply(MessageId(5_000L + i), ReplyKind.RECEIVED), from = PeerId(5))) }
+        assertFalse(store.offer(reply(MessageId(9_999), ReplyKind.RECEIVED), from = PeerId(5)))
+    }
+
+    @Test
+    fun reply_flood_does_not_evict_guest_alerts() {
+        val small = MeshStore(clock, capacity = 10)
+        val real = envelope(GuestAlert(null), ageMillis = 600_000)
+        small.offer(real)
+        repeat(10) { i -> small.offer(reply(MessageId(7_000L + i), ReplyKind.RECEIVED), from = PeerId(200 + i)) }
+        assertTrue(real.id in small.ids())
     }
 
     @Test
     fun alert_after_a_minute_is_accepted() {
-        repeat(3) { store.offer(alert(), from = PeerId(5)) }
+        repeat(3) { store.offer(alert(origin = PeerId(5)), from = PeerId(5)) }
         clock.advance(60_000)
-        assertTrue(store.offer(alert(), from = PeerId(5)))
+        assertTrue(store.offer(alert(origin = PeerId(5)), from = PeerId(5)))
     }
 
     @Test
     fun window_slides_with_staggered_alerts() {
-        store.offer(alert(), from = PeerId(5))
+        val own = PeerId(5)
+        store.offer(alert(origin = own), from = own)
         clock.advance(30_000)
-        store.offer(alert(), from = PeerId(5))
+        store.offer(alert(origin = own), from = own)
         clock.advance(29_000)
-        store.offer(alert(), from = PeerId(5))
+        store.offer(alert(origin = own), from = own)
         clock.advance(1_000)
-        assertTrue(store.offer(alert(), from = PeerId(5)), "first alert left the window at 60 s")
-        assertFalse(store.offer(alert(), from = PeerId(5)))
+        assertTrue(store.offer(alert(origin = own), from = own), "first alert left the window at 60 s")
+        assertFalse(store.offer(alert(origin = own), from = own))
     }
 
     @Test
@@ -95,6 +122,7 @@ class MeshStoreTest {
     @Test
     fun rate_limit_does_not_apply_to_replies() {
         repeat(5) { assertTrue(store.offer(reply(MessageId(1_000L + it), ReplyKind.RECEIVED), from = PeerId(5))) }
+        assertTrue(store.offer(alert(origin = PeerId(5)), from = PeerId(5)))
     }
 
     @Test
@@ -111,15 +139,19 @@ class MeshStoreTest {
     }
 
     @Test
-    fun full_store_evicts_oldest_message() {
-        val small = MeshStore(clock, capacity = 2)
-        val old = envelope(GuestAlert(null), ageMillis = 9_000)
-        val mid = envelope(GuestAlert(null), ageMillis = 5_000)
-        val fresh = envelope(GuestAlert(null), ageMillis = 0)
-        small.offer(old)
-        small.offer(mid)
-        assertTrue(small.offer(fresh))
-        assertEquals(setOf(mid.id, fresh.id), small.ids())
+    fun full_store_evicts_earliest_stored_message_of_lowest_priority() {
+        val small = MeshStore(clock, capacity = 3)
+        val a1 = alert()
+        val wrist = envelope(WristNumber(MessageId(1), byteArrayOf(1)))
+        val r1 = reply(MessageId(2), ReplyKind.RECEIVED)
+        small.offer(a1)
+        small.offer(r1)
+        small.offer(wrist)
+        small.offer(reply(MessageId(3), ReplyKind.COMING))
+        assertFalse(wrist.id in small.ids(), "non-urgent goes first")
+        small.offer(reply(MessageId(4), ReplyKind.COMING))
+        assertFalse(r1.id in small.ids(), "then the earliest reply")
+        assertTrue(a1.id in small.ids(), "guest alerts go last")
     }
 
     @Test

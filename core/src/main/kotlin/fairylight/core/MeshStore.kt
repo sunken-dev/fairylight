@@ -3,21 +3,23 @@ package fairylight.core
 /**
  * Holds every message this phone knows about. Copies are harmless: a message is
  * stored once per id, and ids stay remembered after eviction so floods cannot replay
- * them. New guest alerts are rate-limited per transmitting neighbour (not per claimed
- * origin, which anyone can forge). Messages with impossible hop counts or ages are
+ * them. Budgets apply per transmitting neighbour (never per claimed origin, which anyone
+ * can forge): a phone's own alerts, alerts it relays, and everything else each have
+ * their own per-minute budget. When full, the store drops non-urgent messages first,
+ * then replies, and guest alerts last. Messages with impossible hop counts or ages are
  * rejected.
  */
 class MeshStore(
     private val clock: MonotonicClock,
     private val maxHops: Int = 8,
-    private val alertsPerNeighbourPerMinute: Int = 3,
     private val capacity: Int = 2_000,
 ) {
+    private enum class Budget(val perMinute: Int) { OWN_ALERT(3), RELAYED_ALERT(30), OTHER(60) }
     private class Entry(val envelope: Envelope, val receivedAt: Long)
 
     private val entries = LinkedHashMap<MessageId, Entry>()
     private val seen = LinkedHashSet<MessageId>()
-    private val recentAlerts = HashMap<PeerId, ArrayDeque<Long>>()
+    private val recent = HashMap<Pair<PeerId, Budget>, ArrayDeque<Long>>()
 
     /** [from] is the neighbour that transmitted it; null for messages this phone created. */
     @Synchronized
@@ -25,7 +27,7 @@ class MeshStore(
         if (envelope.id in seen) return false
         if (envelope.hops !in 0..maxHops || envelope.ageMillis < 0) return false
         val now = clock.nowMillis()
-        if (from != null && envelope.body is GuestAlert && !admitAlert(from, now)) return false
+        if (from != null && !admit(from, budgetFor(envelope, from), now)) return false
         remember(envelope.id)
         entries[envelope.id] = Entry(envelope, now)
         if (entries.size > capacity) evictOldest()
@@ -52,9 +54,18 @@ class MeshStore(
     private fun aged(entry: Entry): Envelope =
         entry.envelope.copy(ageMillis = entry.envelope.ageMillis + (clock.nowMillis() - entry.receivedAt))
 
+    /** Entries are kept in arrival order, so the first match is the earliest stored. */
     private fun evictOldest() {
-        val oldest = entries.values.maxBy { aged(it).ageMillis }
-        entries.remove(oldest.envelope.id)
+        val victim = entries.values.firstOrNull { !it.envelope.body.urgent }
+            ?: entries.values.firstOrNull { it.envelope.body !is GuestAlert }
+            ?: entries.values.first()
+        entries.remove(victim.envelope.id)
+    }
+
+    private fun budgetFor(envelope: Envelope, from: PeerId): Budget = when {
+        envelope.body !is GuestAlert -> Budget.OTHER
+        envelope.origin == from -> Budget.OWN_ALERT
+        else -> Budget.RELAYED_ALERT
     }
 
     private fun remember(id: MessageId) {
@@ -62,10 +73,10 @@ class MeshStore(
         if (seen.size > capacity * SEEN_FACTOR) seen.remove(seen.first())
     }
 
-    private fun admitAlert(neighbour: PeerId, now: Long): Boolean {
-        val times = recentAlerts.getOrPut(neighbour) { ArrayDeque() }
+    private fun admit(neighbour: PeerId, budget: Budget, now: Long): Boolean {
+        val times = recent.getOrPut(neighbour to budget) { ArrayDeque() }
         while (times.isNotEmpty() && times.first() <= now - RATE_WINDOW_MILLIS) times.removeFirst()
-        if (times.size >= alertsPerNeighbourPerMinute) return false
+        if (times.size >= budget.perMinute) return false
         times.addLast(now)
         return true
     }
