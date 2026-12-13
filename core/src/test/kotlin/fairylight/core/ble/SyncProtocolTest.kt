@@ -89,8 +89,11 @@ class SyncProtocolTest {
         val b = node(2, air, backgroundScope)
         runCurrent()
         repeat(700) { a.send(AlertReply(MessageId(it.toLong()), ReplyKind.COMING, ByteArray(64)), null) }
-        b.applySync(SyncProtocol.response(SyncProtocol.parseResponse(a.answerSync(SyncProtocol.request(emptyList()), maxBytes = 1_000_000)), 1_000_000), PeerId(1))
-        clock.advance(1_000)
+        val everything = SyncProtocol.response(SyncProtocol.parseResponse(a.answerSync(SyncProtocol.request(emptyList()), maxBytes = 1_000_000)), 1_000_000)
+        repeat(3) {
+            b.applySync(everything, PeerId(1))
+            clock.advance(60_000)
+        }
         val x = a.send(WristNumber(MessageId(9), ByteArray(10)), null)
         runCurrent()
         val answer = SyncProtocol.parseResponse(a.answerSync(b.syncRequest()))
@@ -122,6 +125,15 @@ class SyncProtocolTest {
         a.send(GuestAlert(null), null)
         runCurrent()
         assertEquals(41, atB.size, "a live alert from the same neighbour still gets through")
+    }
+
+    @Test
+    fun sync_alerts_from_one_neighbour_are_still_budgeted() = runTest {
+        val air = InMemoryAir()
+        val b = node(2, air, backgroundScope)
+        val flood = (1..200).map { envelope(GuestAlert(null), origin = PeerId(1000 + it)) }
+        val accepted = b.applySync(SyncProtocol.response(flood, maxBytes = 1_000_000), from = PeerId(1))
+        assertEquals(MeshTiming.SYNC_ALERTS_PER_MINUTE, accepted)
     }
 
     @Test

@@ -66,21 +66,17 @@ class MeshNode(
         return SyncProtocol.response(missing, maxBytes)
     }
 
-    /**
-     * Takes in a peer's answer; returns how many messages were new. Sync bypasses the
-     * per-neighbour budgets (it is bounded by size and by this phone deciding when to pull),
-     * so a big catch-up never blocks live alerts from the same neighbour.
-     */
+    /** Takes in a peer's answer; returns how many messages were new (sync has its own budgets). */
     suspend fun applySync(response: ByteArray, from: PeerId): Int =
-        SyncProtocol.parseResponse(response).count { accept(it, from = null) }
+        SyncProtocol.parseResponse(response).count { accept(it, from, viaSync = true) }
 
     /** Computes and publishes together, so concurrent accepts cannot publish an older digest last. */
     private fun refreshDigest() = synchronized(_digest) {
         _digest.value = store.digest()
     }
 
-    private suspend fun accept(envelope: Envelope, from: PeerId?): Boolean {
-        if (!store.offer(envelope, from)) return false
+    private suspend fun accept(envelope: Envelope, from: PeerId?, viaSync: Boolean = false): Boolean {
+        if (!store.offer(envelope, from, viaSync)) return false
         refreshDigest()
         _delivered.emit(envelope)
         store.forwardable(envelope)?.let { transmit(it) }

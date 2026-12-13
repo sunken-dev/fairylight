@@ -11,6 +11,7 @@ class SyncScheduler(private val clock: MonotonicClock) {
         var failures: Int = 0,
         var running: Boolean = false,
         var exhausted: Boolean = false,
+        var notBefore: Long = 0,
     )
 
     private val states = HashMap<PeerId, State>()
@@ -20,6 +21,8 @@ class SyncScheduler(private val clock: MonotonicClock) {
         if (theirDigest == ourDigest) return false
         val state = states[peer] ?: return true
         if (state.running) return false
+        // A floor even when their digest keeps changing, so a peer cannot trigger back-to-back pulls.
+        if (clock.nowMillis() < state.notBefore) return false
         // Nothing new last time and they hold the same set: pulling again cannot help
         // (e.g. they still hold messages this phone already evicted).
         if (state.exhausted && state.lastDigest == theirDigest) return false
@@ -37,6 +40,7 @@ class SyncScheduler(private val clock: MonotonicClock) {
         val state = states.getOrPut(peer) { State() }
         state.running = false
         val now = clock.nowMillis()
+        state.notBefore = now + MeshTiming.SYNC_MIN_GAP_MILLIS
         if (ok) {
             state.failures = 0
             state.lastDigest = theirDigest

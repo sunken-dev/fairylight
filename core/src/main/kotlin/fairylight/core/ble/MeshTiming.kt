@@ -7,6 +7,9 @@ object MeshTiming {
     const val SCAN_STARTS_PER_WINDOW = 4
     const val SCAN_WINDOW_MILLIS = 30_000L
     const val SYNC_COOLDOWN_MILLIS = 20_000L
+    const val SYNC_MIN_GAP_MILLIS = 3_000L
+    const val SYNC_ALERTS_PER_MINUTE = 60
+    const val SYNC_OTHERS_PER_MINUTE = 300
     const val SYNC_BACKOFF_MIN_MILLIS = 5_000L
     const val SYNC_BACKOFF_MAX_MILLIS = 60_000L
     const val GATT_CONNECT_TIMEOUT_MILLIS = 8_000L

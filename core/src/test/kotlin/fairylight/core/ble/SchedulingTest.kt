@@ -25,6 +25,7 @@ class SchedulingTest {
         assertFalse(s.shouldSync(PeerId(1), 5, 6), "in progress")
         s.finished(PeerId(1), ok = true, theirDigest = 5)
         assertFalse(s.shouldSync(PeerId(1), 5, 6))
+        clock.advance(MeshTiming.SYNC_MIN_GAP_MILLIS)
         assertTrue(s.shouldSync(PeerId(1), 7, 6))
         clock.advance(MeshTiming.SYNC_COOLDOWN_MILLIS)
         assertTrue(s.shouldSync(PeerId(1), 5, 6))
@@ -51,6 +52,16 @@ class SchedulingTest {
         s.finished(PeerId(1), ok = true, theirDigest = 5, gotNews = false)
         clock.advance(10 * MeshTiming.SYNC_COOLDOWN_MILLIS)
         assertFalse(s.shouldSync(PeerId(1), 5, 6))
+        assertTrue(s.shouldSync(PeerId(1), 7, 6))
+    }
+
+    @Test
+    fun a_changing_digest_cannot_trigger_back_to_back_pulls() {
+        val s = SyncScheduler(clock)
+        s.started(PeerId(1))
+        s.finished(PeerId(1), ok = true, theirDigest = 5)
+        assertFalse(s.shouldSync(PeerId(1), 7, 6))
+        clock.advance(MeshTiming.SYNC_MIN_GAP_MILLIS)
         assertTrue(s.shouldSync(PeerId(1), 7, 6))
     }
 

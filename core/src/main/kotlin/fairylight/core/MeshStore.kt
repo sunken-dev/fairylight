@@ -1,5 +1,6 @@
 package fairylight.core
 
+import fairylight.core.ble.MeshTiming
 import fairylight.core.ble.digestOf
 
 /**
@@ -17,12 +18,14 @@ class MeshStore(
     private val capacity: Int = 2_000,
     private val ownAlertsPerMinute: Int = 3,
 ) {
-    private enum class Budget { OWN_ALERT, RELAYED_ALERT, OTHER }
+    private enum class Budget { OWN_ALERT, RELAYED_ALERT, OTHER, SYNC_ALERT, SYNC_OTHER }
 
     private fun Budget.perMinute(): Int = when (this) {
         Budget.OWN_ALERT -> ownAlertsPerMinute
         Budget.RELAYED_ALERT -> 30
         Budget.OTHER -> 60
+        Budget.SYNC_ALERT -> MeshTiming.SYNC_ALERTS_PER_MINUTE
+        Budget.SYNC_OTHER -> MeshTiming.SYNC_OTHERS_PER_MINUTE
     }
     private class Entry(val envelope: Envelope, val receivedAt: Long)
 
@@ -30,13 +33,17 @@ class MeshStore(
     private val seen = LinkedHashSet<MessageId>()
     private val recent = HashMap<Pair<PeerId, Budget>, ArrayDeque<Long>>()
 
-    /** [from] is the neighbour that transmitted it; null for messages this phone created. */
+    /**
+     * [from] is the neighbour that transmitted it; null for messages this phone created.
+     * Messages pulled by sync ([viaSync]) use separate, larger budgets so a catch-up never
+     * blocks live alerts from the same neighbour, yet a neighbour still cannot flood.
+     */
     @Synchronized
-    fun offer(envelope: Envelope, from: PeerId? = null): Boolean {
+    fun offer(envelope: Envelope, from: PeerId? = null, viaSync: Boolean = false): Boolean {
         if (envelope.id in seen) return false
         if (envelope.hops !in 0..maxHops || envelope.ageMillis < 0) return false
         val now = clock.nowMillis()
-        if (from != null && !admit(from, budgetFor(envelope, from), now)) return false
+        if (from != null && !admit(from, budgetFor(envelope, from, viaSync), now)) return false
         remember(envelope.id)
         entries[envelope.id] = Entry(envelope, now)
         if (entries.size > capacity && evictOldest() == envelope.id) return false
@@ -87,7 +94,9 @@ class MeshStore(
         return victim.envelope.id
     }
 
-    private fun budgetFor(envelope: Envelope, from: PeerId): Budget = when {
+    private fun budgetFor(envelope: Envelope, from: PeerId, viaSync: Boolean): Budget = when {
+        viaSync && envelope.body is GuestAlert -> Budget.SYNC_ALERT
+        viaSync -> Budget.SYNC_OTHER
         envelope.body !is GuestAlert -> Budget.OTHER
         envelope.origin == from -> Budget.OWN_ALERT
         else -> Budget.RELAYED_ALERT
