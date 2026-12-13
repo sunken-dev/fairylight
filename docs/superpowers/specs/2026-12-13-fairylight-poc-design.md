@@ -100,7 +100,7 @@ Per plan: seven taps on version number, only after team code scanned (always in 
 Warmer/colder meter: RSSI of the alert's sender (followed by its per-event random ID), averaged over a few seconds, shown as trend (warmer/colder/steady) with text, haptic tick and icon — never color alone. Guest phone advertises at a faster interval while its alert is open. Falls back to zone when not heard directly.
 
 ### Data lifetime
-Everything event-scoped in Room; wiped at expiry (delayed by an open alert or missing person, at most one day). Technical log kept (rotating file). Background activity stops at expiry.
+Everything event-scoped is wiped at expiry; an open alert or missing person delays this by at most one hour, during which the background mesh keeps running. Then the phone leaves the event automatically and tells the user (user decision 2026-12-14). Technical log kept (rotating file). Background activity stops when the event is left.
 
 ## Technical design
 
