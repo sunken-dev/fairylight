@@ -113,10 +113,9 @@ fun SettingsScreen(
                 )
             }
             HorizontalDivider()
-            ListItem(
-                headlineContent = { Text(stringResource(R.string.settings_about)) },
-                supportingContent = { Text(stringResource(R.string.settings_version, BuildConfig.VERSION_NAME)) },
-            )
+            ListItem(supportingContent = { Text(stringResource(R.string.settings_version, BuildConfig.VERSION_NAME)) }) {
+                Text(stringResource(R.string.settings_about))
+            }
         }
     }
 
@@ -139,8 +138,7 @@ fun SettingsScreen(
 @Composable
 private fun SettingsRow(title: String, summary: String, onClick: () -> Unit) {
     ListItem(
-        headlineContent = { Text(title) },
         supportingContent = { Text(summary) },
         modifier = Modifier.clickable(role = Role.Button, onClick = onClick),
-    )
+    ) { Text(title) }
 }

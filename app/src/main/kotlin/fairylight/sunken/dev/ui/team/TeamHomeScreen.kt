@@ -60,7 +60,7 @@ fun TeamHomeScreen(team: TeamCode, onShowCodes: () -> Unit, onOpenSettings: () -
             Text(stringResource(R.string.team_event_info, event.version, expiry), style = MaterialTheme.typography.bodyLarge)
             GuestStatusCard(stringResource(R.string.team_coming_soon), StatusTone.INFO)
             Text(stringResource(R.string.organizer_zones), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
-            event.zones.forEach { ListItem(headlineContent = { Text(it) }) }
+            event.zones.forEach { ListItem { Text(it) } }
             Button(onClick = onShowCodes, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.team_show_codes)) }
         }
     }
