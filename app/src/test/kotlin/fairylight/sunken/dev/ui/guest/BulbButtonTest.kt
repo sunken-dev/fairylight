@@ -184,4 +184,24 @@ class BulbButtonTest {
         rule.onNodeWithText("Call now").assertDoesNotExist()
         assertEquals(0, triggered)
     }
+
+    @Test
+    fun pressing_the_glow_corner_does_nothing() {
+        show()
+        bulb().performTouchInput { down(Offset(2f, 2f)) }
+        rule.mainClock.advanceTimeBy(3_000)
+        bulb().performTouchInput { up() }
+        rule.mainClock.advanceTimeBy(100)
+        assertEquals(0, triggered)
+    }
+
+    @Test
+    fun sliding_into_the_glow_corner_cancels() {
+        show()
+        bulb().performTouchInput { down(center) }
+        rule.mainClock.advanceTimeBy(500)
+        bulb().performTouchInput { moveTo(Offset(2f, 2f)) }
+        rule.mainClock.advanceTimeBy(3_000)
+        assertEquals(0, triggered)
+    }
 }

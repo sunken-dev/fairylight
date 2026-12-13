@@ -33,6 +33,8 @@ import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.unit.IntSize
+import kotlin.math.min
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -43,7 +45,6 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.isOutOfBounds
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
@@ -142,7 +143,8 @@ fun BulbButton(
                 // gesture (e.g. the bulb becoming disabled) also stops the timer.
                 coroutineScope {
                     awaitEachGesture {
-                        awaitFirstDown()
+                        val down = awaitFirstDown()
+                        if (!down.position.isOnBulb(size)) return@awaitEachGesture
                         val holdJob = launch {
                             val start = withFrameMillis { it }
                             while (true) {
@@ -156,8 +158,7 @@ fun BulbButton(
                             while (true) {
                                 // Final pass: a scrolling parent has had its chance to consume the move.
                                 val change = awaitPointerEvent(PointerEventPass.Final).changes.first()
-                                val cancelled = !change.pressed || change.isConsumed ||
-                                    change.isOutOfBounds(size, extendedTouchPadding)
+                                val cancelled = !change.pressed || change.isConsumed || !change.position.isOnBulb(size)
                                 if (cancelled) break
                             }
                         } finally {
@@ -188,6 +189,12 @@ fun BulbButton(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         )
     }
+}
+
+/** Only the round light counts, not the transparent corners of its square. */
+private fun Offset.isOnBulb(size: IntSize): Boolean {
+    val radius = min(size.width, size.height) / 2f
+    return (this - Offset(size.width / 2f, size.height / 2f)).getDistance() <= radius
 }
 
 private fun DrawScope.drawBulb(glowAlpha: Float, bodyAlpha: Float, progress: Float, focused: Boolean) {
