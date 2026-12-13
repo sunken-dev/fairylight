@@ -84,12 +84,12 @@ class GuestHomeViewModel(
         viewModelScope.launch { node.send(WristNumber(alertId, sealer.seal(trimmed)), eventId = null) }
     }
 
-    /** After process death the tracker is new and empty; bring back the open alert. */
     private fun setWristSent(value: Boolean) {
         wristSent.value = value
         saved?.set(KEY_WRIST_SENT, value)
     }
 
+    /** After process death the tracker is new and empty; bring back the open alert. */
     private fun restoreIfNeeded() {
         val saved = saved ?: return
         if (tracker.state.value.phase != GuestPhase.IDLE) return
