@@ -39,15 +39,22 @@ class MeshStore(
      * blocks live alerts from the same neighbour, yet a neighbour still cannot flood.
      */
     @Synchronized
-    fun offer(envelope: Envelope, from: PeerId? = null, viaSync: Boolean = false): Boolean {
-        if (envelope.id in seen) return false
-        if (envelope.hops !in 0..maxHops || envelope.ageMillis < 0) return false
+    fun offer(envelope: Envelope, from: PeerId? = null, viaSync: Boolean = false): Boolean =
+        offerResult(envelope, from, viaSync) == Offer.ACCEPTED
+
+    enum class Offer { ACCEPTED, KNOWN, INVALID, OVER_BUDGET }
+
+    /** Like [offer], but says why a message was not taken; over-budget messages may come again later. */
+    @Synchronized
+    fun offerResult(envelope: Envelope, from: PeerId? = null, viaSync: Boolean = false): Offer {
+        if (envelope.id in seen) return Offer.KNOWN
+        if (envelope.hops !in 0..maxHops || envelope.ageMillis < 0) return Offer.INVALID
         val now = clock.nowMillis()
-        if (from != null && !admit(from, budgetFor(envelope, from, viaSync), now)) return false
+        if (from != null && !admit(from, budgetFor(envelope, from, viaSync), now)) return Offer.OVER_BUDGET
         remember(envelope.id)
         entries[envelope.id] = Entry(envelope, now)
-        if (entries.size > capacity && evictOldest() == envelope.id) return false
-        return true
+        if (entries.size > capacity && evictOldest() == envelope.id) return Offer.INVALID
+        return Offer.ACCEPTED
     }
 
     @Synchronized

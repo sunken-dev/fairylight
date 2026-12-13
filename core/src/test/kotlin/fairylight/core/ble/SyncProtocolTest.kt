@@ -15,6 +15,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import fairylight.core.SyncResult
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -133,7 +134,22 @@ class SyncProtocolTest {
         val b = node(2, air, backgroundScope)
         val flood = (1..200).map { envelope(GuestAlert(null), origin = PeerId(1000 + it)) }
         val accepted = b.applySync(SyncProtocol.response(flood, maxBytes = 1_000_000), from = PeerId(1))
-        assertEquals(MeshTiming.SYNC_ALERTS_PER_MINUTE, accepted)
+        assertEquals(MeshTiming.SYNC_ALERTS_PER_MINUTE, accepted.newMessages)
+    }
+
+    @Test
+    fun budget_blocked_messages_are_reported_so_the_backlog_keeps_being_pulled() = runTest {
+        val air = InMemoryAir()
+        val b = node(2, air, backgroundScope)
+        val backlog = SyncProtocol.response((1..100).map { envelope(GuestAlert(null), origin = PeerId(1000 + it)) }, 1_000_000)
+        val first = b.applySync(backlog, PeerId(1))
+        assertEquals(SyncResult(newMessages = 60, overBudget = 40), first)
+        val second = b.applySync(backlog, PeerId(1))
+        assertEquals(SyncResult(newMessages = 0, overBudget = 40), second)
+        assertTrue(second.worthPullingAgain)
+        clock.advance(60_000)
+        assertEquals(SyncResult(newMessages = 40, overBudget = 0), b.applySync(backlog, PeerId(1)))
+        assertEquals(false, b.applySync(backlog, PeerId(1)).worthPullingAgain)
     }
 
     @Test
@@ -141,8 +157,8 @@ class SyncProtocolTest {
         val air = InMemoryAir()
         val b = node(2, air, backgroundScope)
         val response = SyncProtocol.response(listOf(envelope(GuestAlert(null))))
-        assertEquals(1, b.applySync(response, PeerId(1)))
-        assertEquals(0, b.applySync(response, PeerId(1)))
+        assertEquals(1, b.applySync(response, PeerId(1)).newMessages)
+        assertEquals(0, b.applySync(response, PeerId(1)).newMessages)
     }
 
     @Test

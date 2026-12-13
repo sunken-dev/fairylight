@@ -66,21 +66,32 @@ class MeshNode(
         return SyncProtocol.response(missing, maxBytes)
     }
 
-    /** Takes in a peer's answer; returns how many messages were new (sync has its own budgets). */
-    suspend fun applySync(response: ByteArray, from: PeerId): Int =
-        SyncProtocol.parseResponse(response).count { accept(it, from, viaSync = true) }
+    /** Takes in a peer's answer (sync has its own budgets) and reports what it brought. */
+    suspend fun applySync(response: ByteArray, from: PeerId): SyncResult {
+        var new = 0
+        var blocked = 0
+        SyncProtocol.parseResponse(response).forEach {
+            when (accept(it, from, viaSync = true)) {
+                MeshStore.Offer.ACCEPTED -> new++
+                MeshStore.Offer.OVER_BUDGET -> blocked++
+                else -> Unit
+            }
+        }
+        return SyncResult(new, blocked)
+    }
 
     /** Computes and publishes together, so concurrent accepts cannot publish an older digest last. */
     private fun refreshDigest() = synchronized(_digest) {
         _digest.value = store.digest()
     }
 
-    private suspend fun accept(envelope: Envelope, from: PeerId?, viaSync: Boolean = false): Boolean {
-        if (!store.offer(envelope, from, viaSync)) return false
+    private suspend fun accept(envelope: Envelope, from: PeerId?, viaSync: Boolean = false): MeshStore.Offer {
+        val result = store.offerResult(envelope, from, viaSync)
+        if (result != MeshStore.Offer.ACCEPTED) return result
         refreshDigest()
         _delivered.emit(envelope)
         store.forwardable(envelope)?.let { transmit(it) }
-        return true
+        return result
     }
 
     /** Transmission failures must not stop this node from receiving; the store keeps the message for later syncs. */
@@ -97,4 +108,9 @@ class MeshNode(
     private companion object {
         const val DELIVERY_CAPACITY = 64
     }
+}
+
+/** What one sync brought: new messages, and messages turned away by the budget (worth pulling again later). */
+data class SyncResult(val newMessages: Int, val overBudget: Int) {
+    val worthPullingAgain: Boolean get() = newMessages > 0 || overBudget > 0
 }
