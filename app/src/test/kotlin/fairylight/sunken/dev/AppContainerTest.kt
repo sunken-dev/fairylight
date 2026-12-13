@@ -36,6 +36,16 @@ class AppContainerTest {
     }
 
     @Test
+    fun open_alert_is_restored_before_the_first_wipe_check() {
+        val context = ApplicationProvider.getApplicationContext<FairylightApp>()
+        fairylight.sunken.dev.guest.OpenAlertStore(java.io.File(context.filesDir, "open-alert"))
+            .save(fairylight.sunken.dev.guest.OpenAlert(fairylight.core.MessageId(42), GuestPhase.SENT, sentAt = 1, receivedAt = null, boot = 0))
+        val fresh = AppContainer(context, storageAead = null)
+        assertEquals(GuestPhase.SENT, fresh.realTracker.state.value.phase)
+        assertEquals(fairylight.core.MessageId(42), fresh.realTracker.state.value.alertId)
+    }
+
+    @Test
     fun practice_never_reaches_the_real_node() = runBlocking {
         val heard = mutableListOf<Envelope>()
         val listening = container.appScope.launch(start = CoroutineStart.UNDISPATCHED) {

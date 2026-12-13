@@ -1,0 +1,64 @@
+package fairylight.sunken.dev.guest
+
+import fairylight.core.GuestAlertState
+import fairylight.core.GuestAlertTracker
+import fairylight.core.GuestPhase
+import fairylight.core.MessageId
+import java.io.File
+import java.io.IOException
+
+/** The guest's open alert as kept across process death; times are elapsed-realtime of [boot]. */
+data class OpenAlert(val alertId: MessageId, val phase: GuestPhase, val sentAt: Long, val receivedAt: Long?, val boot: Int)
+
+/** One tiny file, read synchronously at start so the expiry wipe already sees the open alert. */
+class OpenAlertStore(private val file: File) {
+    fun save(alert: OpenAlert) {
+        try {
+            file.writeText(listOf(alert.alertId.value, alert.phase.name, alert.sentAt, alert.receivedAt ?: "", alert.boot).joinToString(";"))
+        } catch (_: IOException) {
+        }
+    }
+
+    fun load(): OpenAlert? = try {
+        val parts = file.readText().split(";")
+        if (parts.size != 5) {
+            null
+        } else {
+            OpenAlert(
+                alertId = MessageId(parts[0].toLong()),
+                phase = GuestPhase.valueOf(parts[1]),
+                sentAt = parts[2].toLong(),
+                receivedAt = parts[3].takeIf { it.isNotEmpty() }?.toLong(),
+                boot = parts[4].toInt(),
+            )
+        }
+    } catch (_: IOException) {
+        null
+    } catch (_: IllegalArgumentException) {
+        null
+    }
+
+    fun clear() {
+        file.delete()
+    }
+}
+
+/** What to keep for [state]; null when no alert is open. */
+fun openAlertOf(state: GuestAlertState, boot: Int): OpenAlert? {
+    val id = state.alertId ?: return null
+    val sentAt = state.sentAtMillis ?: return null
+    if (state.phase == GuestPhase.IDLE) return null
+    return OpenAlert(id, state.phase, sentAt, state.receivedAtMillis, boot)
+}
+
+/**
+ * Brings the alert back into [tracker]. After a reboot the elapsed-realtime clock restarted,
+ * so the waiting time is unknown: the times are set into the future, which the tracker treats
+ * as overdue and shows the bar/meeting-point hint at once.
+ */
+fun restoreOpenAlert(tracker: GuestAlertTracker, alert: OpenAlert, currentBoot: Int) {
+    val sameBoot = alert.boot == currentBoot
+    val sentAt = if (sameBoot) alert.sentAt else Long.MAX_VALUE
+    val receivedAt = if (sameBoot) alert.receivedAt else alert.receivedAt?.let { Long.MAX_VALUE }
+    tracker.restore(alert.alertId, alert.phase, sentAt, receivedAt)
+}

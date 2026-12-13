@@ -23,6 +23,10 @@ import fairylight.sunken.dev.event.EventMode
 import fairylight.sunken.dev.event.EventRepository
 import fairylight.sunken.dev.event.EventStore
 import fairylight.sunken.dev.event.event
+import fairylight.sunken.dev.guest.OpenAlertStore
+import fairylight.sunken.dev.guest.openAlertOf
+import fairylight.sunken.dev.guest.restoreOpenAlert
+import fairylight.sunken.dev.service.MeshService
 import fairylight.sunken.dev.service.TechLog
 import fairylight.sunken.dev.settings.SettingsRepository
 import fairylight.sunken.dev.setup.SetupChecker
@@ -80,7 +84,16 @@ class AppContainer(context: Context, storageAead: Aead?) {
     val wristSealer: StateFlow<WristNumberSealer?> =
         events.mode.map(::sealerFor).stateIn(appScope, SharingStarted.Eagerly, sealerFor(events.mode.value))
 
+    private val openAlerts = OpenAlertStore(File(context.filesDir, "open-alert"))
+
     init {
+        val boot = MeshService.bootCount(context)
+        openAlerts.load()?.let { restoreOpenAlert(realTracker, it, boot) }
+        appScope.launch {
+            realTracker.state.collect { state ->
+                openAlertOf(state, boot)?.let(openAlerts::save) ?: openAlerts.clear()
+            }
+        }
         appScope.launch { events.mode.collect { realTracker.useVerifier(verifierFor(it)) } }
     }
 
