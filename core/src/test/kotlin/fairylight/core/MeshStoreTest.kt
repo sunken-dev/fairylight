@@ -136,6 +136,20 @@ class MeshStoreTest {
     }
 
     @Test
+    fun concurrent_offers_are_all_stored_once() {
+        val big = MeshStore(clock, capacity = 10_000)
+        val all = (0 until 8).flatMap { t -> (0 until 500).map { i -> envelope(WristNumber(MessageId(i.toLong()), byteArrayOf(t.toByte())), id = MessageId(t * 1_000L + i)) } }
+        val accepted = java.util.concurrent.atomic.AtomicInteger()
+        val threads = all.chunked(500).map { chunk ->
+            Thread { chunk.forEach { if (big.offer(it)) accepted.incrementAndGet(); big.offer(it) } }
+        }
+        threads.forEach(Thread::start)
+        threads.forEach(Thread::join)
+        assertEquals(4_000, accepted.get())
+        assertEquals(4_000, big.ids().size)
+    }
+
+    @Test
     fun negative_or_excessive_hops_are_rejected() {
         assertFalse(store.offer(alert().copy(hops = -1)))
         assertFalse(store.offer(alert().copy(hops = Int.MAX_VALUE)))
