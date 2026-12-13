@@ -35,6 +35,8 @@ class GuestHomeViewModel(
     private val saved: SavedStateHandle?,
     private val haptics: ReplyHaptics,
     closeables: List<AutoCloseable> = emptyList(),
+    /** False when the app restores open alerts itself (AppContainer); [saved] then only keeps the wrist flag. */
+    private val restoreAlert: Boolean = true,
 ) : ViewModel(*closeables.toTypedArray()) {
 
     /** True from the moment a call is triggered until the tracker knows about it. */
@@ -96,6 +98,7 @@ class GuestHomeViewModel(
 
     /** After process death the tracker is new and empty; bring back the open alert. */
     private fun restoreIfNeeded() {
+        if (!restoreAlert) return
         val saved = saved ?: return
         if (tracker.state.value.phase != GuestPhase.IDLE) return
         val id = saved.get<Long>(KEY_ALERT_ID) ?: return

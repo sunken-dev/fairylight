@@ -45,6 +45,26 @@ class AppContainerTest {
     }
 
     @Test
+    fun restored_alert_of_the_current_event_holds_off_the_wipe() {
+        val context = ApplicationProvider.getApplicationContext<FairylightApp>()
+        val aead = com.google.crypto.tink.KeysetHandle.generateNew(
+            com.google.crypto.tink.aead.PredefinedAeadParameters.AES256_GCM, EventKeys.config,
+        ).getPrimitive(EventKeys.config, com.google.crypto.tink.Aead::class.java)
+        val now = System.currentTimeMillis()
+        val expired = EventKeys.newEvent(EventInfo(EventId(9), "Party", now - 10 * 3_600_000L, now - 3_600_000L, 1, listOf("Bar")))
+        fairylight.sunken.dev.event.EventStore(java.io.File(context.filesDir, "event.bin"), aead)
+            .write(CodeFormat.encodeEntrance(EventKeys.entranceFor(expired)))
+        fairylight.sunken.dev.guest.OpenAlertStore(java.io.File(context.filesDir, "open-alert"))
+            .save(fairylight.sunken.dev.guest.OpenAlert(fairylight.core.MessageId(43), GuestPhase.SENT, sentAt = 1, receivedAt = null, boot = 0, eventId = EventId(9)))
+
+        val fresh = AppContainer(context, aead)
+
+        assertEquals(GuestPhase.SENT, fresh.realTracker.state.value.phase)
+        assertEquals(fairylight.core.MessageId(43), fresh.realTracker.state.value.alertId)
+        assertEquals(false, fresh.wipeIfExpired())
+    }
+
+    @Test
     fun leaving_the_event_clears_the_open_alert() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<FairylightApp>()
         val now = System.currentTimeMillis()

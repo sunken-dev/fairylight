@@ -176,6 +176,22 @@ class GuestHomeViewModelTest {
     }
 
     @Test
+    fun wrist_flag_survives_but_alert_is_not_restored_when_the_app_owns_restore() = runTest(dispatcher) {
+        val saved = SavedStateHandle()
+        val first = Fixture(this, saved)
+        runCurrent()
+        first.vm.onBulbTriggered()
+        runCurrent()
+        first.vm.onWristNumberSubmitted("12")
+        runCurrent()
+        val tracker = GuestAlertTracker(clock) { _, _ -> true }
+        val second = GuestHomeViewModel(first.guest, tracker, MutableStateFlow(PracticeWristSealer), MutableStateFlow(null), saved, CountingHaptics(), restoreAlert = false)
+        runCurrent()
+        assertEquals(GuestPhase.IDLE, second.ui.value.alert.phase)
+        assertTrue(second.ui.value.wristNumberSent)
+    }
+
+    @Test
     fun wrist_number_sent_after_alert() = runTest(dispatcher) {
         val f = Fixture(this)
         runCurrent()
