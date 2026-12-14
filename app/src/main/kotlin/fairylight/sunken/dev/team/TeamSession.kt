@@ -71,8 +71,10 @@ class TeamSession(
     private val profile: () -> UserProfile? = { null },
     /** Phones this one hears right now, with signal strength, for the network heartbeat. */
     private val neighbours: () -> Map<PeerId, Int> = { emptyMap() },
-    /** An anchor got a new zone from a team member (via its beacon code). */
-    private val onBeaconZone: (ZoneId) -> Unit = {},
+    /** An anchor got a new zone from a team member (via its beacon code), assigned at the given sender time. */
+    private val onBeaconZone: (ZoneId, Long) -> Unit = { _, _ -> },
+    /** When this anchor's zone last changed, here or by assignment, so older assignments never win after a restart. */
+    private val beaconZoneSince: () -> Long = { 0L },
     /** Public alerts and withdrawals this phone sent; the node never hands them back, but the team list shows them too. */
     private val onOwnMessage: (Envelope) -> Unit = {},
 ) : AutoCloseable {
@@ -321,9 +323,9 @@ class TeamSession(
     /** Only for this phone's own beacon code, only while it is an anchor, and never an older assignment. */
     private fun onBeaconZoneMessage(message: TeamMessage.BeaconZone) {
         if (message.beaconId != memberId || anchor() != true) return
-        if (message.zone.value !in team.event.zones.indices || message.atWall <= lastBeaconZoneAt) return
+        if (message.zone.value !in team.event.zones.indices || message.atWall <= maxOf(lastBeaconZoneAt, beaconZoneSince())) return
         lastBeaconZoneAt = message.atWall
-        onBeaconZone(message.zone)
+        onBeaconZone(message.zone, message.atWall)
     }
 
     /** Spec: the first team phone confirms. A random pause lets one phone go first; the others then see its reply. */

@@ -375,13 +375,51 @@ class TeamSessionTest {
         val kim = session(world, a, "Kim", seed = 1)
         val assigned = mutableListOf<ZoneId>()
         val anchor = TeamSession(team, b, backgroundScope, world.clock, reporterName = { "Anchor" }, random = Random(2), memberId = 2,
-            wallClock = { wallStart + testScheduler.currentTime }, anchor = { true }, onBeaconZone = { assigned += it })
+            wallClock = { wallStart + testScheduler.currentTime }, anchor = { true }, onBeaconZone = { zone, _ -> assigned += zone })
         runCurrent()
         assertTrue(kim.assignBeaconZone(anchor.beaconId, ZoneId(1)))
         assertTrue(kim.assignBeaconZone(99L, ZoneId(0)))
         assertEquals(false, kim.assignBeaconZone(anchor.beaconId, ZoneId(42)))
         runCurrent()
         assertEquals(listOf(ZoneId(1)), assigned)
+    }
+
+    @Test
+    fun an_anchor_ignores_assignments_older_than_its_last_zone_change() = runTest {
+        val world = World(this)
+        val a = world.node(2)
+        val b = world.node(3)
+        world.air.link(PeerId(2), PeerId(3))
+        val kim = session(world, a, "Kim", seed = 1)
+        val assigned = mutableListOf<ZoneId>()
+        // The anchor's zone was changed on the anchor itself after the assignment below was made.
+        val anchor = TeamSession(team, b, backgroundScope, world.clock, reporterName = { "Anchor" }, random = Random(2), memberId = 2,
+            wallClock = { wallStart + testScheduler.currentTime }, anchor = { true }, onBeaconZone = { zone, _ -> assigned += zone },
+            beaconZoneSince = { wallStart + 10_000 })
+        runCurrent()
+        kim.assignBeaconZone(anchor.beaconId, ZoneId(1))
+        runCurrent()
+        assertTrue(assigned.isEmpty())
+        advanceTimeBy(20_000)
+        assertTrue(kim.assignBeaconZone(anchor.beaconId, ZoneId(0)))
+        runCurrent()
+        assertEquals(listOf(ZoneId(0)), assigned)
+    }
+
+    @Test
+    fun a_team_phone_that_is_no_anchor_ignores_beacon_assignments() = runTest {
+        val world = World(this)
+        val a = world.node(2)
+        val b = world.node(3)
+        world.air.link(PeerId(2), PeerId(3))
+        val kim = session(world, a, "Kim", seed = 1)
+        val assigned = mutableListOf<ZoneId>()
+        val sam = TeamSession(team, b, backgroundScope, world.clock, reporterName = { "Sam" }, random = Random(2), memberId = 2,
+            wallClock = { wallStart + testScheduler.currentTime }, onBeaconZone = { zone, _ -> assigned += zone })
+        runCurrent()
+        kim.assignBeaconZone(sam.beaconId, ZoneId(1))
+        runCurrent()
+        assertTrue(assigned.isEmpty())
     }
 
     @Test

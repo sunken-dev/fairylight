@@ -132,6 +132,11 @@ class AppContainer(context: Context, storageAead: Aead?, onEventEnded: ((String)
         anchorSetting.map { it?.zone }.stateIn(appScope, SharingStarted.Eagerly, null)
     }
 
+    /** When this anchor's zone last changed at tonight's event (0 when it is no anchor). */
+    private val anchorZoneChangedAt: StateFlow<Long> = events.mode
+        .flatMapLatest { mode -> mode.event?.let { settings.anchorZoneChangedAt(it.eventId) } ?: flowOf(0L) }
+        .stateIn(appScope, SharingStarted.Eagerly, 0L)
+
     /** This team member's last known zone at tonight's event. */
     val teamZone: StateFlow<ZoneId?> = events.mode
         .flatMapLatest { mode -> mode.event?.let { settings.teamZone(it.eventId) } ?: flowOf(null) }
@@ -199,7 +204,8 @@ class AppContainer(context: Context, storageAead: Aead?, onEventEnded: ((String)
                                 anchor = { anchorSetting.value?.let { it.zone != null } },
                                 onOwnMessage = { env -> publicLog?.onDelivered(env) },
                                 neighbours = { radio.peers.value.associateWith { peer -> radio.rssi(peer) ?: NO_SIGNAL_DBM } },
-                                onBeaconZone = { zone -> appScope.launch { settings.setAnchorZone(it.event.eventId, zone) } },
+                                onBeaconZone = { zone, at -> appScope.launch { settings.setAnchorZone(it.event.eventId, zone, atWall = at) } },
+                                beaconZoneSince = { anchorZoneChangedAt.value },
                             )
                         }
                     }

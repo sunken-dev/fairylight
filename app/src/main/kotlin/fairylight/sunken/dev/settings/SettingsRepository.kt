@@ -80,6 +80,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
             it.remove(LEGACY_TEAM_NAME)
             it.remove(ANCHOR_EVENT)
             it.remove(ANCHOR_ZONE)
+            it.remove(ANCHOR_ZONE_AT)
         }
     }
 
@@ -88,14 +89,21 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         if (it[ANCHOR_EVENT] == eventId.value) it[ANCHOR_ZONE]?.let(::ZoneId) else null
     }
 
-    suspend fun setAnchorZone(eventId: EventId, zone: ZoneId?) {
+    /** Sender time of the anchor's current zone (picked here or assigned by its beacon code); 0 when none. */
+    fun anchorZoneChangedAt(eventId: EventId): Flow<Long> = dataStore.data.map {
+        if (it[ANCHOR_EVENT] == eventId.value) it[ANCHOR_ZONE_AT] ?: 0L else 0L
+    }
+
+    suspend fun setAnchorZone(eventId: EventId, zone: ZoneId?, atWall: Long = System.currentTimeMillis()) {
         dataStore.edit {
             if (zone == null) {
                 it.remove(ANCHOR_EVENT)
                 it.remove(ANCHOR_ZONE)
+                it.remove(ANCHOR_ZONE_AT)
             } else {
                 it[ANCHOR_EVENT] = eventId.value
                 it[ANCHOR_ZONE] = zone.value
+                it[ANCHOR_ZONE_AT] = atWall
             }
         }
     }
@@ -121,6 +129,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         val LEGACY_TEAM_NAME = stringPreferencesKey("team_profile_name")
         val ANCHOR_EVENT = intPreferencesKey("anchor_event")
         val ANCHOR_ZONE = intPreferencesKey("anchor_zone")
+        val ANCHOR_ZONE_AT = longPreferencesKey("anchor_zone_at")
         val USER_NAME = stringPreferencesKey("user_name")
         val USER_PRONOUNS = stringPreferencesKey("user_pronouns")
     }
