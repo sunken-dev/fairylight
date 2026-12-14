@@ -180,4 +180,5 @@
     <string name="settings_group_event">Event</string>
     <string name="settings_group_help">Help</string>
     <string name="settings_group_app">App</string>
+    <string name="scan_camera_title">Camera needed</string>
 </resources>

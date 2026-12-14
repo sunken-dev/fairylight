@@ -12,7 +12,12 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.view.HapticFeedbackConstants
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.core.app.ActivityCompat
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
@@ -102,16 +107,22 @@ fun ScanScreen(viewModel: ScanViewModel, onDone: () -> Unit, onBack: () -> Unit)
                 modifier = Modifier.padding(padding),
             )
         } else {
-            CameraPermissionGate(Modifier.padding(padding)) {
+            CameraPermissionGate(Modifier.padding(padding), onBack = onBack) {
                 QrCamera(onCode = viewModel::onScanned, modifier = Modifier.fillMaxSize())
             }
         }
     }
 }
 
+/**
+ * Asks for the camera with the system prompt as soon as the scanner opens (the guest just
+ * tapped "Scan"). Anything else - a refusal, or no camera at all - is a dialog over the
+ * scanner instead of a separate, mostly empty screen.
+ */
 @Composable
-private fun CameraPermissionGate(modifier: Modifier, content: @Composable () -> Unit) {
+private fun CameraPermissionGate(modifier: Modifier, onBack: () -> Unit, content: @Composable () -> Unit) {
     val context = LocalContext.current
+    val activity = LocalActivity.current
     fun granted() = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
     var hasPermission by remember { mutableStateOf(granted()) }
     var asked by rememberSaveable { mutableStateOf(false) }
@@ -119,37 +130,48 @@ private fun CameraPermissionGate(modifier: Modifier, content: @Composable () -> 
         asked = true
         hasPermission = it
     }
+    val hasCamera = context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)
     LifecycleResumeEffect(Unit) {
         hasPermission = granted()
         onPauseOrDispose { }
     }
-    if (!context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)) {
-        Text(stringResource(R.string.scan_no_camera), style = MaterialTheme.typography.bodyLarge, modifier = modifier.padding(24.dp))
-        return
+    LaunchedEffect(Unit) {
+        if (hasCamera && !hasPermission && !asked) launcher.launch(Manifest.permission.CAMERA)
     }
-    if (hasPermission) {
-        content()
-        return
-    }
-    Column(
-        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
-    ) {
-        Text(stringResource(R.string.scan_camera_reason), style = MaterialTheme.typography.bodyLarge)
-        if (asked) {
-            Text(stringResource(R.string.scan_camera_denied), style = MaterialTheme.typography.bodyLarge)
-            Button(
-                onClick = {
-                    context.startSafely(
-                        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)),
+    when {
+        !hasCamera -> AlertDialog(
+            onDismissRequest = onBack,
+            title = { Text(stringResource(R.string.scan_camera_title)) },
+            text = { Text(stringResource(R.string.scan_no_camera)) },
+            confirmButton = { TextButton(onClick = onBack) { Text(stringResource(R.string.navigate_back)) } },
+        )
+        hasPermission -> Box(modifier) { content() }
+        asked -> {
+            // After a refusal the system may still show its prompt once more; otherwise only app settings help.
+            val canAskAgain = activity != null &&
+                ActivityCompat.shouldShowRequestPermissionRationale(activity, Manifest.permission.CAMERA)
+            AlertDialog(
+                onDismissRequest = onBack,
+                title = { Text(stringResource(R.string.scan_camera_title)) },
+                text = {
+                    Text(
+                        stringResource(R.string.scan_camera_reason) +
+                            if (canAskAgain) "" else "\n\n" + stringResource(R.string.scan_camera_denied),
                     )
                 },
-                modifier = Modifier.fillMaxWidth(),
-            ) { Text(stringResource(R.string.setup_open_app_settings)) }
-        } else {
-            Button(onClick = { launcher.launch(Manifest.permission.CAMERA) }, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.scan_allow_camera))
-            }
+                confirmButton = {
+                    if (canAskAgain) {
+                        TextButton(onClick = { launcher.launch(Manifest.permission.CAMERA) }) { Text(stringResource(R.string.scan_allow_camera)) }
+                    } else {
+                        TextButton(onClick = {
+                            context.startSafely(
+                                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)),
+                            )
+                        }) { Text(stringResource(R.string.setup_open_app_settings)) }
+                    }
+                },
+                dismissButton = { TextButton(onClick = onBack) { Text(stringResource(R.string.navigate_back)) } },
+            )
         }
     }
 }

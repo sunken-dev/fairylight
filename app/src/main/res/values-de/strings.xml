@@ -179,4 +179,5 @@
     <string name="settings_group_event">Veranstaltung</string>
     <string name="settings_group_help">Hilfe</string>
     <string name="settings_group_app">App</string>
+    <string name="scan_camera_title">Kamera benötigt</string>
 </resources>
