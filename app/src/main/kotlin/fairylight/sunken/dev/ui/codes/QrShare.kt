@@ -9,11 +9,21 @@ import java.io.File
 
 /**
  * Shares the entrance code as a QR picture together with a message holding the link, so chat
- * apps show both and a friend can join from either. Never used for the team code.
+ * apps show both and a friend can join from either.
  */
-fun shareEntranceQr(context: Context, text: String, title: String, message: String) {
+fun shareEntranceQr(context: Context, text: String, title: String, message: String) =
+    shareQr(context, text, "entrance-code.png", title, message)
+
+/**
+ * Shares the team code as a QR picture only (for printing or a private chat), after the
+ * organizer unlocked it on the codes screen. The message never contains the code itself.
+ */
+fun shareTeamQr(context: Context, text: String, title: String, message: String) =
+    shareQr(context, text, "team-code.png", title, message)
+
+private fun shareQr(context: Context, text: String, fileName: String, title: String, message: String) {
     val dir = File(context.cacheDir, "codes").apply { mkdirs() }
-    val file = File(dir, "entrance-code.png")
+    val file = File(dir, fileName)
     file.outputStream().use { qrBitmap(text).compress(Bitmap.CompressFormat.PNG, 100, it) }
     val uri = FileProvider.getUriForFile(context, "${context.packageName}.codes", file)
     val send = Intent(Intent.ACTION_SEND)

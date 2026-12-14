@@ -42,7 +42,8 @@ Record device model, Android version and app version for every run.
 - [ ] Organizer: Settings › Organize an event › name, end time, zones › Create. A phone without screen lock is refused with a way to set one.
 - [ ] Codes screen keeps the screen on and at full brightness; it returns to normal brightness when leaving it.
 - [ ] Entrance code: Share as image works; a printed poster is read by the phone camera (opens the download link) and by the app scanner, also in a dark room.
-- [ ] Team code: shown on screen only; another phone reads it off the screen; team mode needs a screen lock.
+- [ ] Team code: shown on screen; another phone reads it off the screen; team mode needs a screen lock.
+- [ ] **Share or print the team code**: the warning is shown; **Share team code** stays disabled until the slider reaches the end (letting go earlier snaps it back, also with TalkBack); the share sheet offers print/chat with the QR image only; a second phone imports the shared image as the team code.
 - [ ] A guest who scans the entrance code then sees replies advance (once Bluetooth arrives) and can add a wrist number; without the code the wrist field is replaced by a hint.
 - [ ] New team code version: other team phones accept it; scanning the old version afterwards is refused as older.
 - [ ] A second entrance or team code for the same event with different keys is refused ("does not match tonight's event").

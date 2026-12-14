@@ -70,7 +70,6 @@ internal fun MoreTab(team: TeamCode, ui: TeamUi, actions: TeamActions, onShowCod
             }
         }
         BigButton(stringResource(R.string.team_show_codes), onShowCodes)
-        OutlinedButton(onClick = actions.shareCode, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.settings_share_code)) }
         OutlinedButton(onClick = actions.editProfile, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.team_edit_profile)) }
         OutlinedButton(onClick = { composing = true }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.public_alert_open)) }
         Text(stringResource(R.string.public_alert_showing), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })

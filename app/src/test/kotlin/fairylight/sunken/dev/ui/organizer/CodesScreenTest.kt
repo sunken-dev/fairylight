@@ -1,6 +1,11 @@
 package fairylight.sunken.dev.ui.organizer
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
+import org.junit.Assert.assertTrue
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -27,7 +32,7 @@ class CodesScreenTest {
     private fun show() {
         rule.setContent {
             FairylightTheme {
-                CodesContent(team = team, onShareEntrance = { calls += "share" }, onNewVersion = { calls += "new" })
+                CodesContent(team = team, onShareEntrance = { calls += "share" }, onNewVersion = { calls += "new" }, onShareTeam = { calls += "team:" + it.take(4) })
             }
         }
     }
@@ -39,6 +44,21 @@ class CodesScreenTest {
         rule.onNodeWithText("Share").performScrollTo().performClick()
         rule.onNodeWithText("Only show this code on screen", substring = true).assertDoesNotExist()
         assertEquals(listOf("share"), calls)
+    }
+
+    @Test
+    fun team_code_is_shared_only_after_reading_the_warning_and_sliding_to_unlock() {
+        show()
+        rule.onNodeWithText("Team code").performClick()
+        rule.onNodeWithText("Share or print the team code").performScrollTo().performClick()
+        rule.onNodeWithText("Anyone who gets this code can act as your awareness team", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("Share team code").assertIsNotEnabled()
+        rule.onNodeWithContentDescription("Unlock sharing").performSemanticsAction(SemanticsActions.SetProgress) { it(0.5f) }
+        rule.onNodeWithText("Share team code").assertIsNotEnabled()
+        rule.onNodeWithContentDescription("Unlock sharing").performSemanticsAction(SemanticsActions.SetProgress) { it(1f) }
+        rule.onNodeWithText("Share team code").assertIsEnabled().performClick()
+        assertEquals(1, calls.size)
+        assertTrue(calls.single().startsWith("team:"))
     }
 
     @Test

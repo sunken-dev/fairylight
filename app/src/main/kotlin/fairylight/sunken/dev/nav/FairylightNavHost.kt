@@ -301,7 +301,6 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                                 imComing = teamVm::imComing,
                                 resolve = teamVm::resolve,
                                 report = teamVm::report,
-                                shareCode = { shareTonightsCode(context, resources, currentMode) },
                                 editProfile = { editingProfile = true },
                                 setMyZone = { zone -> scope.launch { container.settings.setTeamZone(currentMode.team.event.eventId, zone) } },
                                 broadcast = teamVm::broadcast,

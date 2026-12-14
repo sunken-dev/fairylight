@@ -40,7 +40,6 @@ data class TeamActions(
     val imComing: (MessageId) -> Unit = {},
     val resolve: (MessageId) -> Unit = {},
     val report: (who: String?, zone: ZoneId) -> Unit = { _, _ -> },
-    val shareCode: () -> Unit = {},
     val editProfile: () -> Unit = {},
     val setMyZone: (ZoneId) -> Unit = {},
     val broadcast: (String) -> Unit = {},

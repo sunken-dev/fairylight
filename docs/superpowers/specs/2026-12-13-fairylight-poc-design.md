@@ -84,7 +84,7 @@ Anti-goals (failure even if it "works")
 
 ### Organizer
 - New event: name (default: today's date), date, expiry (default end + a few hours, per plan), zone short names, and how guests identify: **wristband number or name** (user decision 2026-12-14; the same choice is meant for "who" in sightings and missing persons). Organizer switch "Reporters choose the zone" (default on); off means a report always uses the reporter's last known zone. Both are carried in the event codes (format version 3: identity byte and a flags byte; version 1 codes mean wristband number, versions 1–2 mean reporters choose). All phones at an event need the same app version: older builds cannot read newer codes and drop team messages with names longer than 20 characters. Generates team key (AEAD), signing key pair, wrist-number encryption key pair, event ID, version.
-- Shows team code (screen only, warning not to print) and entrance code (printable/shareable as image). Entrance code contains download link, event ID, expiry, public verify key, public encryption key.
+- Shows team code (on screen, screenshots blocked) and entrance code (printable/shareable as image). The team code can be shared or printed as an image only after a full warning of the consequences (anyone with it acts as the team; it cannot be taken back) and sliding a slider to the end; the shared message never contains the code text (user decision 2026-12-14). The team home has no share button; sharing lives on the codes screen. Entrance code contains download link, event ID, expiry, public verify key, public encryption key.
 - New team code version: new AEAD key, same signing key.
 - Clock check on scan: warn when phone clock is outside the code's validity window.
 

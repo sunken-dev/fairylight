@@ -50,6 +50,12 @@ import fairylight.sunken.dev.R
 import fairylight.sunken.dev.crypto.EventKeys
 import fairylight.sunken.dev.ui.codes.QrCodeImage
 import fairylight.sunken.dev.ui.codes.shareEntranceQr
+import fairylight.sunken.dev.ui.codes.shareTeamQr
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.Slider
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import fairylight.sunken.dev.ui.guest.GuestStatusCard
 import fairylight.sunken.dev.ui.guest.StatusTone
 import java.time.Instant
@@ -63,6 +69,7 @@ fun CodesScreen(team: TeamCode, onNewVersion: () -> Unit, onBack: () -> Unit, on
     val context = LocalContext.current
     val resources = LocalResources.current
     val shareTitle = stringResource(R.string.codes_entrance)
+    val teamShareTitle = stringResource(R.string.codes_team)
     KeepScreenBright()
     Scaffold(
         containerColor = Color.Transparent,
@@ -90,15 +97,23 @@ fun CodesScreen(team: TeamCode, onNewVersion: () -> Unit, onBack: () -> Unit, on
             onShareEntrance = { shareEntranceQr(context, it, shareTitle, resources.getString(R.string.share_code_message, team.event.name, it)) },
             onNewVersion = onNewVersion,
             modifier = Modifier.padding(padding),
+            onShareTeam = { shareTeamQr(context, it, teamShareTitle, resources.getString(R.string.team_share_message, team.event.name)) },
         )
     }
 }
 
 /** Entrance code (public, shareable) and team code (secret, screen only) for one event. */
 @Composable
-fun CodesContent(team: TeamCode, onShareEntrance: (String) -> Unit, onNewVersion: () -> Unit, modifier: Modifier = Modifier) {
+fun CodesContent(
+    team: TeamCode,
+    onShareEntrance: (String) -> Unit,
+    onNewVersion: () -> Unit,
+    modifier: Modifier = Modifier,
+    onShareTeam: (String) -> Unit = {},
+) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var confirming by rememberSaveable { mutableStateOf(false) }
+    var sharingTeam by rememberSaveable { mutableStateOf(false) }
     val entranceText = remember(team) { CodeFormat.encodeEntrance(EventKeys.entranceFor(team)) }
     val teamText = remember(team) { CodeFormat.encodeTeam(team) }
     val expiry = Instant.ofEpochMilli(team.event.expiresAtMillis).atZone(ZoneId.systemDefault())
@@ -132,6 +147,9 @@ fun CodesContent(team: TeamCode, onShareEntrance: (String) -> Unit, onNewVersion
         )
         if (isTeam) {
             GuestStatusCard(stringResource(R.string.codes_team_warning), StatusTone.WARNING)
+            OutlinedButton(onClick = { sharingTeam = true }, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.codes_team_share))
+            }
             OutlinedButton(onClick = { confirming = true }, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.codes_new_version))
             }
@@ -141,6 +159,16 @@ fun CodesContent(team: TeamCode, onShareEntrance: (String) -> Unit, onNewVersion
                 Text(stringResource(R.string.codes_share))
             }
         }
+    }
+
+    if (sharingTeam) {
+        TeamShareDialog(
+            onShare = {
+                sharingTeam = false
+                onShareTeam(teamText)
+            },
+            onDismiss = { sharingTeam = false },
+        )
     }
 
     if (confirming) {
@@ -158,6 +186,41 @@ fun CodesContent(team: TeamCode, onShareEntrance: (String) -> Unit, onNewVersion
         )
     }
 }
+
+/**
+ * The team code is the event's master key: sharing it needs reading what that means and then
+ * sliding all the way to unlock, so it never happens by a stray tap.
+ */
+@Composable
+private fun TeamShareDialog(onShare: () -> Unit, onDismiss: () -> Unit) {
+    var slide by rememberSaveable { mutableFloatStateOf(0f) }
+    val unlocked = slide >= UNLOCKED_AT
+    val slideLabel = stringResource(R.string.team_share_unlock)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { Icon(Icons.Filled.Warning, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
+        title = { Text(stringResource(R.string.team_share_title)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Text(stringResource(R.string.team_share_warning), style = MaterialTheme.typography.bodyLarge)
+                Text(stringResource(R.string.team_share_slide), style = MaterialTheme.typography.titleSmall)
+                Slider(
+                    value = slide,
+                    onValueChange = { slide = it },
+                    // Letting go before the end snaps back, like a lock screen.
+                    onValueChangeFinished = { if (slide < UNLOCKED_AT) slide = 0f },
+                    modifier = Modifier.fillMaxWidth().semantics { contentDescription = slideLabel },
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = unlocked, onClick = onShare) { Text(stringResource(R.string.team_share_send)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.bulb_confirm_cancel)) } },
+    )
+}
+
+private const val UNLOCKED_AT = 0.98f
 
 /** The team code must never be captured: no screenshots, no recents preview while it is shown. */
 @Composable
