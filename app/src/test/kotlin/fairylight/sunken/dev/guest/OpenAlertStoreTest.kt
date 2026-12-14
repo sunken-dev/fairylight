@@ -21,6 +21,14 @@ class OpenAlertStoreTest {
     private val saved = OpenAlert(MessageId(-7), GuestPhase.RECEIVED, sentAt = 1_000, receivedAt = 2_000, boot = 3, eventId = EventId(5))
 
     @Test
+    fun zone_is_kept_with_the_open_alert() {
+        val store = OpenAlertStore(tmp.root.resolve("zone-alert"))
+        val withZone = saved.copy(zone = fairylight.core.ZoneId(3))
+        store.save(withZone)
+        assertEquals(withZone, store.load())
+    }
+
+    @Test
     fun round_trip_and_clear() {
         store().save(saved)
         assertEquals(saved, store().load())

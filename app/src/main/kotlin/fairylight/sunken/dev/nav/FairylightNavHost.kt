@@ -158,10 +158,26 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                 )
             }
             entry<Route.FindPerson> { key ->
-                val vm = viewModel { FindViewModel(container.radio.samples, container.radio::rssi, fairylight.core.PeerId(key.peer), container.clock) }
+                val alertOf = { container.team.value?.inbox?.alerts?.value?.firstOrNull { it.id.value == key.alertId } }
+                val vm = viewModel {
+                    FindViewModel(
+                        samples = container.radio.samples,
+                        rssi = container.radio::rssi,
+                        peer = alertOf()?.origin ?: fairylight.core.PeerId(0),
+                        clock = container.clock,
+                        openCallers = container.radio::openCallers,
+                        currentPeer = { alertOf()?.origin ?: fairylight.core.PeerId(0) },
+                    )
+                }
                 val trend by vm.trend.collectAsStateWithLifecycle()
                 val signal by vm.signal.collectAsStateWithLifecycle()
-                FindScreen(trend, signal, key.zone, onBack = { backStack.removeLastOrNull() })
+                val session by container.team.collectAsStateWithLifecycle()
+                val alerts = session?.inbox?.alerts?.collectAsStateWithLifecycle()?.value.orEmpty()
+                val findMode by container.events.mode.collectAsStateWithLifecycle()
+                val zone = alerts.firstOrNull { it.id.value == key.alertId }?.zone?.value?.let { z ->
+                    (findMode as? EventMode.Team)?.team?.event?.zones?.getOrNull(z)
+                }
+                FindScreen(trend, signal, zone, onBack = { backStack.removeLastOrNull() })
             }
             entry<Route.TeamPractice> {
                 val holder = viewModel { TeamPracticeHolder(TeamPracticeSession(container.appScope, container.clock)) }
@@ -289,9 +305,7 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                                 reportMissing = teamVm::reportMissing,
                                 markFound = teamVm::markFound,
                                 sendPublicAlert = teamVm::sendPublicAlert,
-                                find = { alert ->
-                                    backStack.add(Route.FindPerson(alert.origin.value, alert.zone?.value?.let(currentMode.team.event.zones::getOrNull)))
-                                },
+                                find = { alert -> backStack.add(Route.FindPerson(alert.id.value)) },
                             ),
                             notificationsAllowed = notificationsOn,
                             onOpenAppSettings = {

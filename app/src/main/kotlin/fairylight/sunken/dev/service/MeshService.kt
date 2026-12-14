@@ -84,9 +84,9 @@ class MeshService : Service() {
     /** Rings while tonight's team session has an alert nobody is coming to; stops when the phone leaves team mode. */
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     private suspend fun ringWhileNeeded() {
-        container.team
+        combine(container.team, container.anchorZone) { session, anchorZone -> session.takeIf { anchorZone == null } }
             .flatMapLatest { session ->
-                if (session == null || container.anchorZone.value != null) {
+                if (session == null) {
                     flowOf(null)
                 } else {
                     combine(session.inbox.ringing, session.inbox.alerts) { ring, alerts ->

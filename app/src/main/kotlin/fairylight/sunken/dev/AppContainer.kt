@@ -117,11 +117,18 @@ class AppContainer(context: Context, storageAead: Aead?, onEventEnded: ((String)
         .map { ProfileState.Loaded(it) }
         .stateIn(appScope, SharingStarted.Eagerly, ProfileState.Loading)
 
-    /** The zone this phone serves as an anchor tonight; null when it is no anchor. */
-    val anchorZone: StateFlow<ZoneId?> by lazy {
+    /** Null until the anchor setting has been read, then whether and where this phone is an anchor. */
+    private val anchorSetting: StateFlow<AnchorSetting?> by lazy {
         events.mode
-            .flatMapLatest { mode -> if (mode is EventMode.Team) settings.anchorZone(mode.team.event.eventId) else flowOf(null) }
+            .flatMapLatest { mode ->
+                if (mode is EventMode.Team) settings.anchorZone(mode.team.event.eventId).map { AnchorSetting(it) } else flowOf(AnchorSetting(null))
+            }
             .stateIn(appScope, SharingStarted.Eagerly, null)
+    }
+
+    /** The zone this phone serves as an anchor tonight; null when it is no anchor (or not known yet). */
+    val anchorZone: StateFlow<ZoneId?> by lazy {
+        anchorSetting.map { it?.zone }.stateIn(appScope, SharingStarted.Eagerly, null)
     }
 
     /** This team member's last known zone at tonight's event. */
@@ -150,7 +157,7 @@ class AppContainer(context: Context, storageAead: Aead?, onEventEnded: ((String)
         openAlerts.load()?.let { saved ->
             if (restoreOpenAlert(realTracker, saved, boot, events.mode.value.event?.eventId)) {
                 // The mesh store lives in memory: offer the restored alert to nearby phones again.
-                val alert = Envelope(saved.alertId, saved.eventId, realNode.self, hops = 0, ageMillis = 0, body = GuestAlert(zone = null))
+                val alert = Envelope(saved.alertId, saved.eventId, realNode.self, hops = 0, ageMillis = 0, body = GuestAlert(zone = saved.zone))
                 appScope.launch { realNode.resend(alert) }
             } else {
                 openAlerts.clear()
@@ -191,7 +198,7 @@ class AppContainer(context: Context, storageAead: Aead?, onEventEnded: ((String)
                                 reporterName = { (userProfileState.value as? ProfileState.Loaded)?.profile?.display },
                                 memberId = memberIdFor(memberSalt, it.event.eventId),
                                 zoneForAlerts = { anchorZone.value ?: teamZone.value },
-                                anchor = { anchorZone.value != null },
+                                anchor = { anchorSetting.value?.let { it.zone != null } },
                             )
                         }
                     }
@@ -269,6 +276,8 @@ class AppContainer(context: Context, storageAead: Aead?, onEventEnded: ((String)
 }
 
 private const val LOG_TAG = "Fairylight"
+
+private data class AnchorSetting(val zone: ZoneId?)
 
 /** One-way: member ids of two events cannot be linked to the same phone. */
 private fun memberIdFor(salt: Long, eventId: EventId): Long {

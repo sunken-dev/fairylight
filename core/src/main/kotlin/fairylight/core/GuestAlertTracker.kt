@@ -15,6 +15,8 @@ data class GuestAlertState(
     val hasEventCode: Boolean = false,
     val sentAtMillis: Long? = null,
     val receivedAtMillis: Long? = null,
+    /** The zone the alert was sent with, so it can be sent again unchanged. */
+    val zone: ZoneId? = null,
 )
 
 /**
@@ -38,6 +40,7 @@ class GuestAlertTracker(
                 showFallback = false,
                 sentAtMillis = clock.nowMillis(),
                 receivedAtMillis = null,
+                zone = (alert.body as? GuestAlert)?.zone,
             )
         }
     }
@@ -90,9 +93,9 @@ class GuestAlertTracker(
     }
 
     @Synchronized
-    fun restore(alertId: MessageId, phase: GuestPhase, sentAtMillis: Long, receivedAtMillis: Long?) {
+    fun restore(alertId: MessageId, phase: GuestPhase, sentAtMillis: Long, receivedAtMillis: Long?, zone: ZoneId? = null) {
         _state.update {
-            it.copy(phase = phase, alertId = alertId, sentAtMillis = sentAtMillis, receivedAtMillis = receivedAtMillis)
+            it.copy(phase = phase, alertId = alertId, sentAtMillis = sentAtMillis, receivedAtMillis = receivedAtMillis, zone = zone)
         }
         tick()
     }

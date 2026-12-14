@@ -43,15 +43,19 @@ class PeerTable(private val clock: MonotonicClock) {
     @Synchronized
     fun presence(peer: PeerId): PresenceAdvert? = seen[peer]?.presence
 
-    /** Zone of the strongest anchor heard within [maxAgeMillis], or null. */
+    /** Zone of the strongest anchor of this event ([eventTag]) heard within [maxAgeMillis], or null. */
     @Synchronized
-    fun strongestAnchor(maxAgeMillis: Long): ZoneId? {
+    fun strongestAnchor(maxAgeMillis: Long, eventTag: Short): ZoneId? {
         val now = clock.nowMillis()
         return seen.values
-            .filter { it.presence?.anchorZone != null && now - it.lastSeen <= maxAgeMillis }
+            .filter { it.presence?.anchorZone != null && it.presence?.eventTag == eventTag && now - it.lastSeen <= maxAgeMillis }
             .maxByOrNull { it.rssi }
             ?.presence?.anchorZone
     }
+
+    /** Phones that currently advertise an open call of their own (guest phones waiting for help). */
+    @Synchronized
+    fun openAlertPeers(): Set<PeerId> = seen.filterValues { it.presence?.ownAlertOpen == true }.keys.toSet()
 
     private fun publish() {
         _peers.value = seen.keys.toSet()

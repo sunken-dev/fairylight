@@ -5,6 +5,7 @@ import fairylight.core.GuestAlertState
 import fairylight.core.GuestAlertTracker
 import fairylight.core.GuestPhase
 import fairylight.core.MessageId
+import fairylight.core.ZoneId
 import java.io.File
 import java.io.IOException
 
@@ -16,6 +17,7 @@ data class OpenAlert(
     val receivedAt: Long?,
     val boot: Int,
     val eventId: EventId?,
+    val zone: ZoneId? = null,
 )
 
 /**
@@ -27,7 +29,7 @@ class OpenAlertStore(private val file: File) {
         val tmp = File(file.parentFile, file.name + ".tmp")
         try {
             tmp.writeText(
-                listOf(alert.alertId.value, alert.phase.name, alert.sentAt, alert.receivedAt ?: "", alert.boot, alert.eventId?.value ?: "")
+                listOf(alert.alertId.value, alert.phase.name, alert.sentAt, alert.receivedAt ?: "", alert.boot, alert.eventId?.value ?: "", alert.zone?.value ?: "")
                     .joinToString(";"),
             )
             if (!tmp.renameTo(file)) {
@@ -40,7 +42,8 @@ class OpenAlertStore(private val file: File) {
 
     fun load(): OpenAlert? = try {
         val parts = file.readText().split(";")
-        if (parts.size != 6) {
+        // Six fields: written before the zone was kept.
+        if (parts.size !in 6..7) {
             null
         } else {
             OpenAlert(
@@ -50,6 +53,7 @@ class OpenAlertStore(private val file: File) {
                 receivedAt = parts[3].takeIf { it.isNotEmpty() }?.toLong(),
                 boot = parts[4].toInt(),
                 eventId = parts[5].takeIf { it.isNotEmpty() }?.let { EventId(it.toInt()) },
+                zone = parts.getOrNull(6)?.takeIf { it.isNotEmpty() }?.let { ZoneId(it.toInt()) },
             )
         }
     } catch (_: IOException) {
@@ -73,7 +77,7 @@ fun openAlertOf(state: GuestAlertState, boot: Int, eventId: EventId?): OpenAlert
     val id = state.alertId ?: return null
     val sentAt = state.sentAtMillis ?: return null
     if (state.phase == GuestPhase.IDLE) return null
-    return OpenAlert(id, state.phase, sentAt, state.receivedAtMillis, boot, eventId)
+    return OpenAlert(id, state.phase, sentAt, state.receivedAtMillis, boot, eventId, state.zone)
 }
 
 /**
@@ -87,6 +91,6 @@ fun restoreOpenAlert(tracker: GuestAlertTracker, alert: OpenAlert, currentBoot: 
     val sameBoot = currentBoot != 0 && alert.boot == currentBoot
     val sentAt = if (sameBoot) alert.sentAt else Long.MAX_VALUE
     val receivedAt = if (sameBoot) alert.receivedAt else alert.receivedAt?.let { Long.MAX_VALUE }
-    tracker.restore(alert.alertId, alert.phase, sentAt, receivedAt)
+    tracker.restore(alert.alertId, alert.phase, sentAt, receivedAt, alert.zone)
     return true
 }

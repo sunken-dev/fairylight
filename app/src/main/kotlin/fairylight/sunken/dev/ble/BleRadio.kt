@@ -101,7 +101,13 @@ class BleRadio(
     fun rssi(peer: PeerId): Int? = peerTable.rssi(peer)
 
     /** Zone of the strongest anchor heard in the last 30 s, for a guest alert. */
-    fun strongestAnchorZone(): ZoneId? = peerTable.strongestAnchor(ANCHOR_MAX_AGE_MILLIS)
+    fun strongestAnchorZone(): ZoneId? {
+        val event = ownEvent() ?: return null
+        return peerTable.strongestAnchor(ANCHOR_MAX_AGE_MILLIS, eventTag(event))
+    }
+
+    /** Phones advertising an open call, for the Find meter when the caller is not known. */
+    fun openCallers(): Set<PeerId> = peerTable.openAlertPeers()
 
     fun attach(node: MeshNode) {
         this.node = node

@@ -28,7 +28,7 @@ data class TeamAlert(
     val resolvedBy: String?,
     /** The guest's phone, for the warmer/colder meter. */
     val origin: PeerId = PeerId(0),
-    /** Heard straight from the guest's phone or one hop away, so this phone is near it. */
+    /** Heard straight from the guest's phone (a send counts as one hop), so this phone is near it. */
     val heardDirectly: Boolean = false,
     /** Sender time of the team message that added [zone]; null when the alert carried its own zone. */
     val zoneAddedAt: Long? = null,

@@ -30,6 +30,23 @@ class FindViewModelTest {
     fun tearDown() = Dispatchers.resetMain()
 
     @Test
+    fun unknown_caller_follows_the_nearest_phone_with_an_open_call() = runTest(dispatcher) {
+        val samples = MutableSharedFlow<Pair<PeerId, Int>>(extraBufferCapacity = 64)
+        val rssi = mapOf(PeerId(5) to -60, PeerId(6) to -85)
+        val vm = FindViewModel(
+            samples, rssi = { rssi[it] }, peer = PeerId(0), clock = MonotonicClock { testScheduler.currentTime },
+            openCallers = { setOf(PeerId(5), PeerId(6)) },
+        )
+        runCurrent()
+        repeat(6) { samples.emit(PeerId(5) to -80); samples.emit(PeerId(6) to -50); advanceTimeBy(500) }
+        repeat(6) { samples.emit(PeerId(5) to -60); samples.emit(PeerId(6) to -90); advanceTimeBy(500) }
+        runCurrent()
+        assertEquals(PeerId(5), vm.following.value)
+        assertEquals(Trend.WARMER, vm.trend.value)
+        vm.viewModelScope.cancel()
+    }
+
+    @Test
     fun getting_closer_reads_warmer_and_silence_reads_lost() = runTest(dispatcher) {
         val samples = MutableSharedFlow<Pair<PeerId, Int>>(extraBufferCapacity = 64)
         val vm = FindViewModel(samples, rssi = { -60 }, peer = PeerId(5), clock = MonotonicClock { testScheduler.currentTime })

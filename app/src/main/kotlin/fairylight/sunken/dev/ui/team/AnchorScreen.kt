@@ -5,6 +5,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
@@ -21,7 +22,11 @@ import fairylight.sunken.dev.ui.common.CenteredColumn
  */
 @Composable
 fun AnchorScreen(zone: String, phonesInRange: Int, charging: Boolean, onStop: () -> Unit) {
-    LocalView.current.keepScreenOn = charging
+    val view = LocalView.current
+    DisposableEffect(view, charging) {
+        view.keepScreenOn = charging
+        onDispose { view.keepScreenOn = false }
+    }
     CenteredColumn {
         Text(stringResource(R.string.anchor_title, zone), style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
         Text(stringResource(R.string.anchor_phones, phonesInRange), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)

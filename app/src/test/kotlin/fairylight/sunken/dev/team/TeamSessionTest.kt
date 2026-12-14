@@ -346,6 +346,25 @@ class TeamSessionTest {
     }
 
     @Test
+    fun an_anchor_sends_no_status_also_while_its_setting_loads() = runTest {
+        val world = World(this)
+        val a = world.node(2)
+        val b = world.node(3)
+        world.air.link(PeerId(2), PeerId(3))
+        val heard = mutableListOf<fairylight.core.Envelope>()
+        backgroundScope.launch { b.delivered.collect { heard += it } }
+        var anchor: Boolean? = null
+        TeamSession(team, a, backgroundScope, world.clock, reporterName = { "Anchor" }, random = Random(1), memberId = 9,
+            wallClock = { wallStart + testScheduler.currentTime }, anchor = { anchor })
+        runCurrent()
+        advanceTimeBy(1_000)
+        anchor = true
+        advanceTimeBy(60_000)
+        runCurrent()
+        assertTrue(heard.none { it.body is fairylight.core.TeamPayload })
+    }
+
+    @Test
     fun sightings_with_invalid_zones_from_other_phones_are_ignored() = runTest {
         val world = World(this)
         val a = world.node(2)
