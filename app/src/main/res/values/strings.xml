@@ -235,4 +235,7 @@
         <item quantity="other">Seen %d times before</item>
     </plurals>
     <string name="team_edit_profile">Change name or zone</string>
+    <string name="ringing_channel">Alerts for the team</string>
+    <string name="ringing_title">Someone needs help</string>
+    <string name="ringing_text">Zone: %1$s. Tap to open.</string>
 </resources>

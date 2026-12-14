@@ -23,6 +23,11 @@ import fairylight.sunken.dev.event.event
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import fairylight.core.team.TeamAlertPhase
+import fairylight.sunken.dev.team.AlertRinger
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
@@ -34,6 +39,8 @@ import kotlinx.coroutines.launch
 class MeshService : Service() {
     private val container get() = (application as FairylightApp).container
     private var loop: Job? = null
+    private var ringing: Job? = null
+    private val ringer by lazy { AlertRinger(applicationContext) }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -58,6 +65,7 @@ class MeshService : Service() {
         }
         container.radio.start()
         if (loop == null) loop = container.appScope.launch { keepAlive() }
+        if (ringing == null) ringing = container.appScope.launch { ringWhileNeeded() }
         container.techLog.log("service", "started")
         return START_STICKY
     }
@@ -65,9 +73,31 @@ class MeshService : Service() {
     override fun onDestroy() {
         loop?.cancel()
         loop = null
+        ringing?.cancel()
+        ringing = null
+        ringer.update(ringing = false, place = null)
         container.radio.stop()
         container.techLog.log("service", "stopped")
         super.onDestroy()
+    }
+
+    /** Rings while tonight's team session has an alert nobody is coming to; stops when the phone leaves team mode. */
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    private suspend fun ringWhileNeeded() {
+        container.team
+            .flatMapLatest { session ->
+                if (session == null) {
+                    flowOf(null)
+                } else {
+                    combine(session.inbox.ringing, session.inbox.alerts) { ring, alerts ->
+                        if (!ring) null else alerts.firstOrNull { it.hasEventCode && it.open && it.phase != TeamAlertPhase.COMING }
+                    }
+                }
+            }
+            .collect { alert ->
+                val zones = container.events.mode.value.event?.zones.orEmpty()
+                ringer.update(ringing = alert != null, place = alert?.zone?.value?.let(zones::getOrNull))
+            }
     }
 
     private suspend fun keepAlive() {
