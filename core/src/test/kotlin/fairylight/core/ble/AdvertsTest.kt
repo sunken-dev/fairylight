@@ -20,6 +20,14 @@ class AdvertsTest {
     }
 
     @Test
+    fun anchor_zone_round_trips_in_the_presence_advert() {
+        val anchor = PresenceAdvert(PeerId(7), eventTag = 1, digest = 2, ownAlertOpen = false, anchorZone = ZoneId(4))
+        assertEquals(anchor, Adverts.decode(Adverts.encode(anchor)))
+        val plain = PresenceAdvert(PeerId(7), eventTag = 1, digest = 2, ownAlertOpen = false)
+        assertEquals(plain, Adverts.decode(Adverts.encode(plain)))
+    }
+
+    @Test
     fun alert_round_trip_is_13_bytes() {
         listOf(ZoneId(3), null).forEach { zone ->
             val a = AlertAdvert(MessageId(Long.MIN_VALUE + 7), zone, hops = 4, eventTag = -2)

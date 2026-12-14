@@ -7,8 +7,11 @@ import fairylight.core.ZoneId
 import java.nio.ByteBuffer
 import java.security.MessageDigest
 
-/** Always on: who is here, for which event, and a fingerprint of the messages this phone holds. */
-data class PresenceAdvert(val peer: PeerId, val eventTag: Short, val digest: Int, val ownAlertOpen: Boolean)
+/**
+ * Always on: who is here, for which event, and a fingerprint of the messages this phone holds.
+ * Anchors (team phones at fixed spots) also name their zone; it is an unauthenticated hint.
+ */
+data class PresenceAdvert(val peer: PeerId, val eventTag: Short, val digest: Int, val ownAlertOpen: Boolean, val anchorZone: ZoneId? = null)
 
 /** The fast path: a guest alert small enough for an advertisement, repeated by every phone that hears it. */
 data class AlertAdvert(val alertId: MessageId, val zone: ZoneId?, val hops: Int, val eventTag: Short)
@@ -19,6 +22,7 @@ object Adverts {
     private const val KIND_PRESENCE: Byte = 0xF1.toByte()
     private const val KIND_ALERT: Byte = 0xF2.toByte()
     private const val FLAG_ALERT_OPEN = 1
+    private const val FLAG_ANCHOR = 2
     private const val NO_ZONE = 0xFF
 
     fun encode(advert: PresenceAdvert): ByteArray = ByteBuffer.allocate(SIZE)
@@ -26,8 +30,8 @@ object Adverts {
         .putInt(advert.peer.value)
         .putShort(advert.eventTag)
         .putInt(advert.digest)
-        .put(if (advert.ownAlertOpen) FLAG_ALERT_OPEN.toByte() else 0)
-        .put(0)
+        .put(((if (advert.ownAlertOpen) FLAG_ALERT_OPEN else 0) or (if (advert.anchorZone != null) FLAG_ANCHOR else 0)).toByte())
+        .put(advert.anchorZone?.let { require(it.value in 0..254) { "Zone out of range" }; (it.value + 1).toByte() } ?: 0)
         .array()
 
     fun encode(advert: AlertAdvert): ByteArray = ByteBuffer.allocate(SIZE)
@@ -47,9 +51,13 @@ object Adverts {
                 val tag = buffer.getShort()
                 val digest = buffer.getInt()
                 val flags = buffer.get().toInt()
-                val reserved = buffer.get().toInt()
-                if (flags and FLAG_ALERT_OPEN.inv() != 0 || reserved != 0) null
-                else PresenceAdvert(peer, tag, digest, flags and FLAG_ALERT_OPEN != 0)
+                val zoneByte = buffer.get().toInt() and 0xFF
+                val anchor = flags and FLAG_ANCHOR != 0
+                when {
+                    flags and (FLAG_ALERT_OPEN or FLAG_ANCHOR).inv() != 0 -> null
+                    anchor != (zoneByte != 0) -> null
+                    else -> PresenceAdvert(peer, tag, digest, flags and FLAG_ALERT_OPEN != 0, if (anchor) ZoneId(zoneByte - 1) else null)
+                }
             }
             KIND_ALERT -> {
                 val id = MessageId(buffer.getLong())

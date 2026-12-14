@@ -2,6 +2,7 @@ package fairylight.core.ble
 
 import fairylight.core.MonotonicClock
 import fairylight.core.PeerId
+import fairylight.core.ZoneId
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -41,6 +42,16 @@ class PeerTable(private val clock: MonotonicClock) {
 
     @Synchronized
     fun presence(peer: PeerId): PresenceAdvert? = seen[peer]?.presence
+
+    /** Zone of the strongest anchor heard within [maxAgeMillis], or null. */
+    @Synchronized
+    fun strongestAnchor(maxAgeMillis: Long): ZoneId? {
+        val now = clock.nowMillis()
+        return seen.values
+            .filter { it.presence?.anchorZone != null && now - it.lastSeen <= maxAgeMillis }
+            .maxByOrNull { it.rssi }
+            ?.presence?.anchorZone
+    }
 
     private fun publish() {
         _peers.value = seen.keys.toSet()
