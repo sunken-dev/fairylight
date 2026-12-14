@@ -123,6 +123,7 @@
     <string name="codes_info">%1$s · Version %2$d · läuft ab %3$s</string>
     <string name="codes_entrance_hint">Druck ihn als Plakat für den Eingang aus. Gäste scannen ihn, wenn sie ankommen.</string>
     <string name="codes_share">Teilen</string>
+    <string name="codes_go_to_event">Zur Veranstaltung</string>
     <string name="codes_team_warning">Zeig diesen Code nur auf dem Bildschirm. Nie drucken oder teilen. Wer ein Foto davon hat, kann sich als Team ausgeben.</string>
     <string name="codes_new_version">Neue Team-Code-Version</string>
     <string name="codes_new_version_title">Neue Team-Code-Version erstellen?</string>

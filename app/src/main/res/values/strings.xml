@@ -124,6 +124,7 @@
     <string name="codes_info">%1$s · Version %2$d · expires %3$s</string>
     <string name="codes_entrance_hint">Print it as a poster at the entrance. Guests scan it when they arrive.</string>
     <string name="codes_share">Share</string>
+    <string name="codes_go_to_event">Go to event</string>
     <string name="codes_team_warning">Only show this code on screen. Never print or share it. Anyone with a photo of it can act as the team.</string>
     <string name="codes_new_version">New team code version</string>
     <string name="codes_new_version_title">Create a new team code version?</string>

@@ -7,6 +7,8 @@ import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
@@ -57,7 +59,7 @@ import java.time.format.FormatStyle
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CodesScreen(team: TeamCode, onNewVersion: () -> Unit, onBack: () -> Unit) {
+fun CodesScreen(team: TeamCode, onNewVersion: () -> Unit, onBack: () -> Unit, onGoToEvent: () -> Unit = onBack) {
     val context = LocalContext.current
     val resources = LocalResources.current
     val shareTitle = stringResource(R.string.codes_entrance)
@@ -74,6 +76,13 @@ fun CodesScreen(team: TeamCode, onNewVersion: () -> Unit, onBack: () -> Unit) {
                     }
                 },
             )
+        },
+        bottomBar = {
+            // The obvious way on to the event; the back gesture still works too.
+            Button(
+                onClick = onGoToEvent,
+                modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp).heightIn(min = 56.dp),
+            ) { Text(stringResource(R.string.codes_go_to_event), style = MaterialTheme.typography.titleMedium) }
         },
     ) { padding ->
         CodesContent(

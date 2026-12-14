@@ -394,6 +394,7 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                         team = team,
                         onNewVersion = { container.events.newTeamVersion() },
                         onBack = { backStack.removeLastOrNull() },
+                        onGoToEvent = { backStack.replaceAll(Route.GuestHome) },
                     )
                 }
             }

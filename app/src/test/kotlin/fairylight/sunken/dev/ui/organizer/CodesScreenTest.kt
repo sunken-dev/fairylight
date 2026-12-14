@@ -42,6 +42,15 @@ class CodesScreenTest {
     }
 
     @Test
+    fun go_to_event_is_always_offered() {
+        rule.setContent {
+            FairylightTheme { CodesScreen(team = team, onNewVersion = {}, onBack = { calls += "back" }, onGoToEvent = { calls += "event" }) }
+        }
+        rule.onNodeWithText("Go to event").assertIsDisplayed().performClick()
+        assertEquals(listOf("event"), calls)
+    }
+
+    @Test
     fun team_tab_warns_and_offers_a_new_version_after_confirming() {
         show()
         rule.onNodeWithText("Team code").performClick()
