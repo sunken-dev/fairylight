@@ -413,13 +413,17 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                 } else {
                     val devices by current.network.devices.collectAsStateWithLifecycle()
                     val sent = stringResource(R.string.beacon_assigned)
+                    val assignScope = rememberCoroutineScope()
                     AssignBeaconScreen(
                         event = team.event,
                         devices = devices,
                         onAssign = { beacon, zone ->
-                            container.appScope.launch { current.assignBeaconZone(beacon, zone) }
-                            android.widget.Toast.makeText(appContext, sent, android.widget.Toast.LENGTH_SHORT).show()
-                            backStack.removeLastOrNull()
+                            assignScope.launch {
+                                if (current.assignBeaconZone(beacon, zone)) {
+                                    android.widget.Toast.makeText(appContext, sent, android.widget.Toast.LENGTH_SHORT).show()
+                                    backStack.removeLastOrNull()
+                                }
+                            }
                         },
                         onBack = { backStack.removeLastOrNull() },
                     )

@@ -14,6 +14,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -108,6 +109,14 @@ fun AssignBeaconScreen(
                         modifier = Modifier.fillMaxWidth(),
                     ) { Text(stringResource(R.string.beacon_assign)) }
                 }
+                OutlinedButton(
+                    onClick = {
+                        beacon = null
+                        notABeacon = false
+                        zone = null
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text(stringResource(R.string.beacon_scan_again)) }
             }
         }
     }

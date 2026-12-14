@@ -363,6 +363,7 @@
     <string name="beacon_unknown">Beacon gefunden. Es hat sich noch nicht gemeldet.</string>
     <string name="beacon_pick_zone">Wo ist dieses Beacon?</string>
     <string name="beacon_assign">Zone zuweisen</string>
+    <string name="beacon_scan_again">Anderes Beacon scannen</string>
     <string name="beacon_assigned">Zone an das Beacon gesendet.</string>
     <string name="team_open_network">Netzwerk</string>
     <string name="anchor_code">Beacon-Code. Team-Mitglieder scannen ihn, um die Zone zuzuweisen.</string>

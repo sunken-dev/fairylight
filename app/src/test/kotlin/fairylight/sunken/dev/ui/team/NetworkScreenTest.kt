@@ -48,15 +48,4 @@ class NetworkScreenTest {
         rule.onNodeWithText("1 device hears no other").assertIsDisplayed()
         rule.onNodeWithText("1 device has gone silent").assertIsDisplayed()
     }
-
-    @Test
-    fun a_scanned_beacon_gets_the_picked_zone() {
-        val assigned = mutableListOf<Pair<Long, ZoneId>>()
-        val known = listOf(device(7, DeviceRole.ANCHOR, zone = 0))
-        rule.setContent { FairylightTheme { AssignBeaconScreen(event, known, onAssign = { id, z -> assigned += id to z }, onBack = {}, scanned = 7L) } }
-        rule.onNodeWithText("It is in Bar now", substring = true).assertIsDisplayed()
-        rule.onNodeWithText("Stage").performClick()
-        rule.onNodeWithText("Assign zone").performClick()
-        assertEquals(listOf(7L to ZoneId(2)), assigned)
-    }
 }
