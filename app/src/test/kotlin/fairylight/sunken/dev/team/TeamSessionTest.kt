@@ -265,12 +265,45 @@ class TeamSessionTest {
         val b = world.node(3)
         world.air.link(PeerId(2), PeerId(3))
         val old = session(world, a, "Kim", seed = 1)
-        val newer = session(world, b, "Sam", seed = 2, code = EventKeys.nextTeamVersion(team))
+        val updated = session(world, b, "Sam", seed = 2)
+        updated.adopt(EventKeys.nextTeamVersion(team))
         runCurrent()
         old.broadcast("Still here")
         runCurrent()
-        assertTrue(newer.olderCodeSeenAt.value != null)
-        assertTrue(newer.board.broadcasts.value.isEmpty())
+        assertTrue(updated.olderCodeSeenAt.value != null)
+        assertTrue(updated.board.broadcasts.value.isEmpty())
+    }
+
+    @Test
+    fun forged_old_version_payloads_do_not_raise_the_banner() = runTest {
+        val world = World(this)
+        val a = world.node(2)
+        val b = world.node(3)
+        world.air.link(PeerId(2), PeerId(3))
+        val updated = session(world, b, "Sam", seed = 2)
+        updated.adopt(EventKeys.nextTeamVersion(team))
+        runCurrent()
+        a.send(fairylight.core.TeamPayload(1, ByteArray(60) { 7 }), eventId)
+        runCurrent()
+        assertEquals(null, updated.olderCodeSeenAt.value)
+    }
+
+    @Test
+    fun status_is_sent_on_change_and_then_only_rarely() = runTest {
+        val world = World(this)
+        val a = world.node(2)
+        val b = world.node(3)
+        world.air.link(PeerId(2), PeerId(3))
+        val heard = mutableListOf<fairylight.core.Envelope>()
+        backgroundScope.launch { b.delivered.collect { heard += it } }
+        val kim = session(world, a, "Kim")
+        runCurrent()
+        kim.setBusy(true)
+        runCurrent()
+        advanceTimeBy(60 * 60_000)
+        runCurrent()
+        val payloads = heard.count { it.body is fairylight.core.TeamPayload }
+        assertTrue("status messages in one hour: $payloads", payloads in 2..7)
     }
 
     @Test

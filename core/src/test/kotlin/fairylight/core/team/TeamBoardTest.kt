@@ -17,6 +17,13 @@ class TeamBoardTest {
     }
 
     @Test
+    fun a_full_board_drops_the_oldest_broadcast() {
+        repeat(501) { board.onMessage(TeamMessage.Broadcast(MessageId(it.toLong()), it.toLong(), "m$it", "Kim")) }
+        assertEquals("m500", board.broadcasts.value.first().text)
+        assertEquals(500, board.broadcasts.value.size)
+    }
+
+    @Test
     fun newest_status_wins_per_member_even_with_the_same_name() {
         board.onMessage(TeamMessage.Status(member = 1, atWall = 20, name = "Kim", busy = true))
         board.onMessage(TeamMessage.Status(member = 1, atWall = 10, name = "Kim", busy = false))

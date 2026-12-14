@@ -28,9 +28,10 @@ class PublicAlertLog(private val eventId: EventId, private val verify: (Envelope
     @Synchronized
     fun onDelivered(env: Envelope) {
         val alert = env.body as? PublicAlert ?: return
-        if (env.eventId != eventId || env.id in byId || byId.size >= MAX_ALERTS) return
+        if (env.eventId != eventId || env.id in byId) return
         if (!verify(env, alert)) return
         byId[env.id] = ShownPublicAlert(env.id, alert.atWall, alert.text)
+        if (byId.size > MAX_ALERTS) byId.values.minByOrNull { it.atWall }?.let { byId.remove(it.id) }
         _alerts.value = byId.values.sortedByDescending { it.atWall }
     }
 

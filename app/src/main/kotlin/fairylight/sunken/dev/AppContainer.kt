@@ -181,7 +181,7 @@ class AppContainer(context: Context, storageAead: Aead?, onEventEnded: ((String)
                                 appScope,
                                 clock,
                                 reporterName = { (userProfileState.value as? ProfileState.Loaded)?.profile?.display },
-                                memberId = memberSalt * 31 + it.event.eventId.value,
+                                memberId = memberIdFor(memberSalt, it.event.eventId),
                             )
                         }
                     }
@@ -259,6 +259,13 @@ class AppContainer(context: Context, storageAead: Aead?, onEventEnded: ((String)
 }
 
 private const val LOG_TAG = "Fairylight"
+
+/** One-way: member ids of two events cannot be linked to the same phone. */
+private fun memberIdFor(salt: Long, eventId: EventId): Long {
+    val digest = java.security.MessageDigest.getInstance("SHA-256")
+        .digest(java.nio.ByteBuffer.allocate(12).putLong(salt).putInt(eventId.value).array())
+    return java.nio.ByteBuffer.wrap(digest).getLong()
+}
 private const val EVENT_ENDED_QUIET_MILLIS = 12 * 60 * 60 * 1_000L
 
 private fun verifierFor(mode: EventMode): ReplyVerifier? = when (mode) {

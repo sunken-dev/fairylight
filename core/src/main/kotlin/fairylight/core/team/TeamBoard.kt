@@ -40,8 +40,9 @@ class TeamBoard {
     @Synchronized
     fun onMessage(message: TeamMessage) {
         when (message) {
-            is TeamMessage.Broadcast -> if (message.id !in broadcastById && broadcastById.size < MAX_ENTRIES) {
+            is TeamMessage.Broadcast -> if (message.id !in broadcastById) {
                 broadcastById[message.id] = message
+                if (broadcastById.size > MAX_ENTRIES) broadcastById.values.minByOrNull { it.atWall }?.let { broadcastById.remove(it.id) }
                 _broadcasts.value = broadcastById.values.sortedByDescending { it.atWall }
             }
             is TeamMessage.Status -> {
@@ -52,10 +53,15 @@ class TeamBoard {
                     _statuses.value = statusByMember.values.sortedWith(compareBy<MemberStatus> { it.busy }.thenBy { it.name.lowercase() })
                 }
             }
-            is TeamMessage.Missing -> if (message.id !in missingById && missingById.size < MAX_ENTRIES) {
+            is TeamMessage.Missing -> if (message.id !in missingById) {
                 var person = MissingPerson(message.id, message.who, message.note, message.by, message.atWall)
                 earlyFound.remove(message.id)?.let { person = person.copy(foundBy = it.by, foundAtWall = it.atWall) }
                 missingById[message.id] = person
+                if (missingById.size > MAX_ENTRIES) {
+                    // Found people go first; open ones only when nothing else is left.
+                    val victim = missingById.values.filter { !it.open }.minByOrNull { it.atWall } ?: missingById.values.minBy { it.atWall }
+                    missingById.remove(victim.id)
+                }
                 publishMissing()
             }
             is TeamMessage.Found -> {

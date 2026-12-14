@@ -41,6 +41,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -129,7 +130,8 @@ fun GuestHomeScreen(
             Box(Modifier.onSizeChanged { bannerHeight = it.height }) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     banner()
-                    publicAlerts.forEach { PublicAlertCard(it) }
+                    // The newest two only, so the firefly stays reachable.
+                    publicAlerts.take(2).forEach { alert -> key(alert.id.value) { PublicAlertCard(alert) } }
                 }
             }
             Column(
@@ -187,12 +189,15 @@ private val PRACTICE_GUIDE_SPACE = 200.dp
 @Composable
 private fun PublicAlertCard(alert: ShownPublicAlert) {
     Card(
-        modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Assertive },
+        modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer, contentColor = MaterialTheme.colorScheme.onErrorContainer),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(stringResource(R.string.public_alert_from_team), style = MaterialTheme.typography.titleMedium)
+            Text(
+                stringResource(R.string.public_alert_from_team) + " · " + fairylight.sunken.dev.ui.team.clockTime(alert.atWall),
+                style = MaterialTheme.typography.titleMedium,
+            )
             Text(alert.text, style = MaterialTheme.typography.titleLarge)
             Text(stringResource(R.string.public_alert_footnote), style = MaterialTheme.typography.bodyMedium)
         }

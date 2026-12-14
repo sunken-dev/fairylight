@@ -64,11 +64,19 @@ class TeamSession(
     private val scope = CoroutineScope(parent.coroutineContext + job)
     private val eventId = team.event.eventId
 
-    @Volatile private var team = team
-    @Volatile private var cipher = TinkTeamCipher(team)
-    @Volatile private var signer = TinkReplySigner(team)
-    @Volatile private var publicSigner = TinkPublicAlertSigner(team)
-    @Volatile private var opener = HpkeWristOpener(team)
+    /** Everything that depends on the team code version, swapped together so a message never mixes versions. */
+    private class Keys(val team: TeamCode) {
+        val cipher = TinkTeamCipher(team)
+        val signer = TinkReplySigner(team)
+        val publicSigner = TinkPublicAlertSigner(team)
+        val opener = HpkeWristOpener(team)
+    }
+
+    @Volatile private var keys = Keys(team)
+    private val team: TeamCode get() = keys.team
+
+    /** Ciphers of earlier team code versions this phone held, to recognise phones still on them. */
+    private val olderCiphers = java.util.concurrent.ConcurrentHashMap<Int, TinkTeamCipher>()
 
     val inbox = TeamAlertInbox(eventId, TinkReplyVerifier(EventKeys.entranceFor(team)), clock)
     val sightings = SightingLog(team.event.identity)
@@ -85,9 +93,11 @@ class TeamSession(
     init {
         scope.launch(start = CoroutineStart.UNDISPATCHED) { node.delivered.collect(::onDelivered) }
         scope.launch {
+            // Status goes out when it changes and otherwise only rarely: every status is a new
+            // message that all phones store and sync, and they must not crowd out older reports.
             while (isActive) {
                 announceStatus()
-                delay(STATUS_EVERY_MILLIS)
+                delay(STATUS_HEARTBEAT_MILLIS)
             }
         }
     }
@@ -95,11 +105,9 @@ class TeamSession(
     /** Takes over a newer team code version of the same event; everything shown stays. */
     fun adopt(newer: TeamCode) {
         require(newer.event.eventId == eventId) { "A different event needs a new session" }
-        team = newer
-        cipher = TinkTeamCipher(newer)
-        signer = TinkReplySigner(newer)
-        publicSigner = TinkPublicAlertSigner(newer)
-        opener = HpkeWristOpener(newer)
+        val current = keys
+        olderCiphers[current.team.event.version] = current.cipher
+        keys = Keys(newer)
     }
 
     suspend fun imComing(alertId: MessageId) {
@@ -145,7 +153,7 @@ class TeamSession(
         if (trimmed.isEmpty()) return false
         val id = randomMessageId(SecureRandom())
         val at = wallClock()
-        node.send(PublicAlert(at, trimmed, publicSigner.sign(id, at, trimmed)), eventId, id)
+        node.send(PublicAlert(at, trimmed, keys.publicSigner.sign(id, at, trimmed)), eventId, id)
         return true
     }
 
@@ -157,8 +165,9 @@ class TeamSession(
 
     override fun close() = job.cancel()
 
+    /** Own status is not put on this phone's board: the list shows the others. */
     private suspend fun announceStatus() {
-        sendAndApply(TeamMessage.Status(memberId, wallClock(), myName(), _busy.value))
+        send(TeamMessage.Status(memberId, wallClock(), myName(), _busy.value))
     }
 
     private fun onDelivered(env: Envelope) {
@@ -169,7 +178,7 @@ class TeamSession(
             }
             is AlertReply -> inbox.onDelivered(env)
             is WristNumber -> if (env.eventId == eventId) {
-                opener.open(body.alertId, body.ciphertext)
+                keys.opener.open(body.alertId, body.ciphertext)
                     ?.let(team.event.identity::limit)
                     ?.takeIf { it.isNotEmpty() }
                     ?.let { inbox.onGuestText(body.alertId, it) }
@@ -180,14 +189,18 @@ class TeamSession(
     }
 
     private fun onTeamPayload(payload: TeamPayload) {
-        val mine = team.event.version
+        val current = keys
+        val mine = current.team.event.version
         if (payload.keyVersion < mine) {
-            _olderCodeSeenAt.value = wallClock()
+            // The version is in clear and could be forged: only a message that really opens with
+            // the older key proves that a team phone is still on that code.
+            val older = olderCiphers[payload.keyVersion]?.open(payload.ciphertext)?.let(TeamCodec::decode)
+            if (older != null && TeamTime.plausible(older.atWall, current.team.event, wallClock())) _olderCodeSeenAt.value = wallClock()
             return
         }
         if (payload.keyVersion > mine) return
-        val message = cipher.open(payload.ciphertext)?.let(TeamCodec::decode) ?: return
-        if (!TeamTime.plausible(message.atWall, team.event, wallClock())) return
+        val message = current.cipher.open(payload.ciphertext)?.let(TeamCodec::decode) ?: return
+        if (!TeamTime.plausible(message.atWall, current.team.event, wallClock())) return
         apply(message)
     }
 
@@ -211,15 +224,20 @@ class TeamSession(
     }
 
     private suspend fun reply(alertId: MessageId, kind: ReplyKind) {
-        val sent = node.send(AlertReply(alertId, kind, signer.sign(alertId, kind)), eventId)
+        val sent = node.send(AlertReply(alertId, kind, keys.signer.sign(alertId, kind)), eventId)
         inbox.onDelivered(sent)
     }
 
     private suspend fun sendAndApply(message: TeamMessage): Boolean {
-        val plain = TeamCodec.encodeOrNull(message) ?: return false
-        val current = team
-        node.send(TeamPayload(current.event.version, cipher.seal(plain)), eventId)
+        if (!send(message)) return false
         apply(message)
+        return true
+    }
+
+    private suspend fun send(message: TeamMessage): Boolean {
+        val plain = TeamCodec.encodeOrNull(message) ?: return false
+        val current = keys
+        node.send(TeamPayload(current.team.event.version, current.cipher.seal(plain)), eventId)
         return true
     }
 
@@ -227,7 +245,7 @@ class TeamSession(
 
     private companion object {
         const val RECEIVED_JITTER_MILLIS = 1_500L
-        const val STATUS_EVERY_MILLIS = 2 * 60_000L
+        const val STATUS_HEARTBEAT_MILLIS = 15 * 60_000L
         const val FALLBACK_NAME = "Team"
     }
 }
