@@ -83,7 +83,7 @@ Use the debug screen (Settings › tap "About" 7 times; team phones or developme
 
 Needs two or three phones on the same build: one guest phone, one or two team phones (scan the team code from **Show codes** on the organizer phone; a screen lock is required).
 
-- [ ] Settings › **Your name**: name (nickname hint visible) and pronouns are saved. In team mode without a name the dialog appears once; with a name nothing is asked. **More › Change name or zone** opens it again.
+- [ ] Settings › **Your name**: name (nickname hint visible) and pronouns are saved. In team mode without a name the dialog appears once; with a name nothing is asked. **More › Change your name** opens it again.
 - [ ] With 10+ zones the zone list scrolls and every row is easy to tap. **Your zone · Change** on Sightings sets the last known zone; reporting from a zone updates it.
 - [ ] Organizer turns **Reporters choose the zone** off: the report dialog shows the last zone fixed.
 - [ ] Guest holds the firefly. Within a few seconds each team phone shows the alert under **Alerts** (zone, "just now", "Nobody has answered yet") and **rings**: alarm sound and vibration, repeating.

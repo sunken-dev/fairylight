@@ -77,6 +77,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         dataStore.edit {
             it.remove(TEAM_EVENT)
             it.remove(TEAM_ZONE)
+            it.remove(LEGACY_TEAM_NAME)
         }
     }
 
@@ -97,6 +98,8 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         val SERVICE_EXPECTED = booleanPreferencesKey("service_expected")
         val TEAM_EVENT = intPreferencesKey("team_profile_event")
         val TEAM_ZONE = intPreferencesKey("team_profile_zone")
+        /** Per-event name written by earlier versions; only removed, never read. */
+        val LEGACY_TEAM_NAME = stringPreferencesKey("team_profile_name")
         val USER_NAME = stringPreferencesKey("user_name")
         val USER_PRONOUNS = stringPreferencesKey("user_pronouns")
     }

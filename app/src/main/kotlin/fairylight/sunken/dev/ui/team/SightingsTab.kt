@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -48,7 +50,10 @@ internal fun SightingsTab(team: TeamCode, ui: TeamUi, actions: TeamActions) {
                     style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.weight(1f),
                 )
-                TextButton(onClick = { changingZone = true }) { Text(stringResource(R.string.my_zone_change)) }
+                val changeLabel = stringResource(R.string.my_zone_change_description)
+                TextButton(onClick = { changingZone = true }, modifier = Modifier.semantics { contentDescription = changeLabel }) {
+                    Text(stringResource(R.string.my_zone_change))
+                }
             }
         }
         item { BigButton(stringResource(R.string.sighting_report), { reporting = true }) }
@@ -126,8 +131,9 @@ private fun ReportDialog(team: TeamCode, lastZone: ZoneId?, onSend: (String?, Zo
     var zone by rememberSaveable { mutableStateOf(known) }
     // The organizer can fix reports to the reporter's last known zone; only without one is it picked here.
     val canPick = team.event.reporterPicksZone || known == null
+    val chosen = if (canPick) zone else known
     val cleaned = identity.limit(who)
-    val ready = zone != null && (unknown || cleaned.isNotEmpty())
+    val ready = chosen != null && (unknown || cleaned.isNotEmpty())
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.sighting_report)) },
@@ -166,7 +172,7 @@ private fun ReportDialog(team: TeamCode, lastZone: ZoneId?, onSend: (String?, Zo
             }
         },
         confirmButton = {
-            TextButton(enabled = ready, onClick = { zone?.let { onSend(if (unknown) null else cleaned, ZoneId(it)) } }) {
+            TextButton(enabled = ready, onClick = { chosen?.let { onSend(if (unknown) null else cleaned, ZoneId(it)) } }) {
                 Text(stringResource(R.string.sighting_send))
             }
         },

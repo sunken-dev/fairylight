@@ -6,6 +6,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
+import androidx.datastore.preferences.core.edit
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -43,6 +44,22 @@ class SettingsRepositoryTest {
     @Test(expected = IllegalArgumentException::class)
     fun empty_names_are_refused() {
         withRepository { repo -> repo.setUserProfile(UserProfile(" ", null)) }
+    }
+
+    @Test
+    fun names_stored_per_event_by_older_versions_are_removed_with_the_event() {
+        val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+        val store = PreferenceDataStoreFactory.create(scope = scope) { tmp.root.resolve("legacy.preferences_pb") }
+        val oldName = androidx.datastore.preferences.core.stringPreferencesKey("team_profile_name")
+        try {
+            runBlocking {
+                store.edit { it[oldName] = "Old name" }
+                SettingsRepository(store).clearTeamZone()
+                assertEquals(null, store.data.first()[oldName])
+            }
+        } finally {
+            scope.cancel()
+        }
     }
 
     @Test

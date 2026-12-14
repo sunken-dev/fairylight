@@ -2,6 +2,7 @@ package fairylight.sunken.dev.ui.team
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.hasScrollToIndexAction
@@ -165,6 +166,30 @@ class TeamHomeScreenTest {
         rule.onNodeWithText("Unknown").performClick()
         rule.onNodeWithText("Send").performClick()
         assertEquals(listOf<Pair<String?, ZoneId>>(null to ZoneId(1)), reports)
+    }
+
+    @Test
+    fun without_choosing_and_without_a_known_zone_the_zone_is_picked_once() {
+        val fixedTeam = EventKeys.newEvent(EventInfo(EventId(3), "Fixed", 0, 3_600_000, 1, listOf("Bar", "Garden"), reporterPicksZone = false))
+        val reports = mutableListOf<Pair<String?, ZoneId>>()
+        rule.setContent {
+            FairylightTheme {
+                TeamHomeScreen(team = fixedTeam, deviceSecure = true, ui = TeamUi.EMPTY.copy(myZone = null, monoNow = now), actions = TeamActions(report = { w, z -> reports += w to z }), onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {})
+            }
+        }
+        rule.onNodeWithText("Sightings").performClick()
+        rule.onNodeWithText("Report someone").performClick()
+        rule.onNodeWithText("Unknown").performClick()
+        rule.onNodeWithText("Bar").performClick()
+        rule.onNodeWithText("Send").performClick()
+        assertEquals(listOf<Pair<String?, ZoneId>>(null to ZoneId(0)), reports)
+    }
+
+    @Test
+    fun change_button_says_what_it_changes() {
+        show()
+        rule.onNodeWithText("Sightings").performClick()
+        rule.onNode(hasContentDescription("Change your zone")).assertExists()
     }
 
     @Test
