@@ -8,7 +8,10 @@ import kotlin.math.max
 import kotlin.math.min
 
 val Night = Color(0xFF0E1020)
+/** The firefly's light: warm white, used only for the light itself and glows around it. */
+val FireflyLight = Color(0xFFFFF8EA)
 val Glow = Color(0xFFFFD866)
+val Lavender = Color(0xFFC9B9FF)
 val Cream = Color(0xFFF6F0E2)
 val Ink = Color(0xFF131210)
 
@@ -19,11 +22,11 @@ val ReadyContent = Color(0xFFD7F5DD)
 
 /** Dark-only brand scheme; every on/container pair reaches WCAG AA (see ContrastTest). */
 val FairylightColorScheme: ColorScheme = darkColorScheme(
-    primary = Glow,
-    onPrimary = Ink,
-    primaryContainer = Color(0xFF4A3E12),
-    onPrimaryContainer = Color(0xFFFFEDB3),
-    secondary = Color(0xFFC6B3F0),
+    primary = Lavender,
+    onPrimary = Color(0xFF1C1535),
+    primaryContainer = Color(0xFF392E66),
+    onPrimaryContainer = Color(0xFFE9E1FF),
+    secondary = Color(0xFF9FCDF2),
     onSecondary = Ink,
     secondaryContainer = PracticeBannerContainer,
     onSecondaryContainer = PracticeBannerContent,

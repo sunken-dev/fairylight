@@ -26,7 +26,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import fairylight.sunken.dev.R
-import fairylight.sunken.dev.ui.theme.Glow
+import fairylight.sunken.dev.ui.theme.Lavender
 
 /** Colours for every top bar: transparent so the night backdrop shows through. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -57,7 +57,7 @@ fun GlowingLogo(modifier: Modifier = Modifier, width: Dp = 240.dp) {
             .size(width)
             .drawBehind {
                 drawCircle(
-                    Brush.radialGradient(listOf(Glow.copy(alpha = 0.35f), Color.Transparent)),
+                    Brush.radialGradient(listOf(Lavender.copy(alpha = 0.28f), Color.Transparent)),
                     radius = size.minDimension / 1.6f,
                 )
             },
