@@ -1,6 +1,12 @@
 package fairylight.sunken.dev.ui.team
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Box
+import fairylight.sunken.dev.ui.theme.LocalReducedMotion
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.Alignment
@@ -108,7 +114,13 @@ fun TeamHomeScreen(
         },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
-            if (ui.olderCodeSeen) {
+            // Slides in and out instead of pushing the list down at once.
+            val reducedMotion = LocalReducedMotion.current
+            AnimatedVisibility(
+                ui.olderCodeSeen,
+                enter = if (reducedMotion) EnterTransition.None else expandVertically(),
+                exit = if (reducedMotion) ExitTransition.None else shrinkVertically(),
+            ) {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
                     GuestStatusCard(stringResource(R.string.team_old_code), StatusTone.WARNING)
                 }

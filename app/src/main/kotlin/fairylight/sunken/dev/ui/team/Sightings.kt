@@ -47,7 +47,7 @@ internal fun SightingCard(team: TeamCode, ui: TeamUi, row: SightingRow) {
     val entry = row.entry
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
+        shape = MaterialTheme.shapes.extraLarge,
         colors = CardDefaults.cardColors(
             containerColor = if (repeated) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
             contentColor = if (repeated) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
@@ -58,7 +58,7 @@ internal fun SightingCard(team: TeamCode, ui: TeamUi, row: SightingRow) {
             Text(zoneName(team.event, entry.zone), style = MaterialTheme.typography.titleMedium)
             Text(
                 stringResource(R.string.sighting_time_by, clockTime(entry.atWall), ago(ui.wallNow, entry.atWall), entry.reporter),
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodyMedium.merge(TabularNumbers),
             )
             if (repeated) {
                 Text(
@@ -67,7 +67,7 @@ internal fun SightingCard(team: TeamCode, ui: TeamUi, row: SightingRow) {
                     modifier = Modifier.padding(top = 6.dp),
                 )
                 row.earlier.forEach { before ->
-                    Text("${clockTime(before.atWall)} · ${zoneName(team.event, before.zone)}", style = MaterialTheme.typography.bodyMedium)
+                    Text("${clockTime(before.atWall)} · ${zoneName(team.event, before.zone)}", style = MaterialTheme.typography.bodyMedium.merge(TabularNumbers))
                 }
             }
         }

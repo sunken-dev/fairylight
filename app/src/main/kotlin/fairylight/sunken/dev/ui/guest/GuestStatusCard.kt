@@ -1,6 +1,8 @@
 package fairylight.sunken.dev.ui.guest
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
+import fairylight.sunken.dev.ui.theme.LocalReducedMotion
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -39,8 +41,10 @@ fun GuestStatusCard(
     announcementPrefix: String? = null,
 ) {
     val (container, content, icon) = toneStyle(tone)
+    val reducedMotion = LocalReducedMotion.current
     Card(
-        modifier = modifier.fillMaxWidth().semantics(mergeDescendants = true) {
+        // A new text of another length grows or shrinks the card smoothly instead of snapping.
+        modifier = modifier.fillMaxWidth().then(if (reducedMotion) Modifier else Modifier.animateContentSize()).semantics(mergeDescendants = true) {
             this.liveRegion = liveRegion
             if (announcementPrefix != null) contentDescription = announcementPrefix + text
         },

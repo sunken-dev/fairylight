@@ -100,7 +100,7 @@ internal fun TeamToolsTab(team: TeamCode, ui: TeamUi, actions: TeamActions) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(personText(team.event.identity, person.who), style = MaterialTheme.typography.titleLarge)
                     if (person.note.isNotBlank()) Text(person.note, style = MaterialTheme.typography.bodyLarge)
-                    Text("${clockTime(person.atWall)} · ${person.by}", style = MaterialTheme.typography.bodyMedium)
+                    Text("${clockTime(person.atWall)} · ${person.by}", style = MaterialTheme.typography.bodyMedium.merge(TabularNumbers))
                     if (person.open) {
                         Button(onClick = { actions.markFound(person.id) }) { Text(stringResource(R.string.missing_found)) }
                     } else {
