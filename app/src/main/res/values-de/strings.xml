@@ -195,6 +195,11 @@
     <string name="name_label">Dein Name (freiwillig)</string>
     <string name="name_send">Namen senden</string>
     <string name="name_sent">Name gesendet</string>
+    <string name="name_or_number_label">Dein Name oder deine Armbandnummer (freiwillig)</string>
+    <string name="name_or_number_send">Senden</string>
+    <string name="name_or_number_sent">An das Team gesendet</string>
+    <string name="identity_name_or_number">Name oder Armbandnummer</string>
+    <string name="missing_who">Wer? Name, Nummer oder wie die Person aussieht</string>
     <string name="share_target_label">Mit Fairylight beitreten</string>
     <string name="share_no_code">Kein Fairylight-Code gefunden.</string>
     <string name="import_reading">Code wird gelesen…</string>

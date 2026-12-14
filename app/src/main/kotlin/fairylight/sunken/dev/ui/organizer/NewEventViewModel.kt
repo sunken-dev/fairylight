@@ -24,7 +24,7 @@ data class NewEventState(
     val endMillis: Long,
     val zones: List<String>,
     val errors: Set<NewEventError>,
-    val identity: GuestIdentity = GuestIdentity.WRIST_NUMBER,
+    val identity: GuestIdentity = GuestIdentity.NAME,
     val reporterPicksZone: Boolean = true,
 ) {
     val expiresAtMillis: Long get() = EventRules.defaultExpiry(endMillis)

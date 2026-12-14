@@ -34,6 +34,12 @@ class CodeFormatTest {
     }
 
     @Test
+    fun name_or_number_round_trips() {
+        val both = EntranceCode(info.copy(identity = GuestIdentity.NAME_OR_NUMBER), entrance.verifyKey, entrance.wristKey)
+        assertEquals(DecodedCode.Entrance(both), CodeFormat.decode(CodeFormat.encodeEntrance(both)))
+    }
+
+    @Test
     fun guest_identity_round_trips() {
         val byName = EntranceCode(info.copy(identity = GuestIdentity.NAME), entrance.verifyKey, entrance.wristKey)
         assertEquals(DecodedCode.Entrance(byName), CodeFormat.decode(CodeFormat.encodeEntrance(byName)))

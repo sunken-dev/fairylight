@@ -15,7 +15,9 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
@@ -120,14 +122,20 @@ fun NewEventScreen(viewModel: NewEventViewModel, deviceSecure: () -> Boolean, on
                 style = MaterialTheme.typography.bodyMedium,
             )
             Text(stringResource(R.string.organizer_identity), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                GuestIdentity.entries.forEachIndexed { index, identity ->
-                    SegmentedButton(
-                        selected = state.identity == identity,
-                        onClick = { viewModel.setIdentity(identity) },
-                        shape = SegmentedButtonDefaults.itemShape(index, GuestIdentity.entries.size),
-                    ) { Text(stringResource(identityLabel(identity))) }
-                }
+            // Name first; both can be on. At least one stays on.
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(
+                    selected = state.identity.allowsName,
+                    onClick = { GuestIdentity.of(name = !state.identity.allowsName, number = state.identity.allowsNumber)?.let(viewModel::setIdentity) },
+                    label = { Text(stringResource(R.string.identity_name)) },
+                    leadingIcon = if (state.identity.allowsName) ({ Icon(Icons.Filled.Check, contentDescription = null) }) else null,
+                )
+                FilterChip(
+                    selected = state.identity.allowsNumber,
+                    onClick = { GuestIdentity.of(name = state.identity.allowsName, number = !state.identity.allowsNumber)?.let(viewModel::setIdentity) },
+                    label = { Text(stringResource(R.string.identity_wrist_number)) },
+                    leadingIcon = if (state.identity.allowsNumber) ({ Icon(Icons.Filled.Check, contentDescription = null) }) else null,
+                )
             }
             Text(stringResource(R.string.organizer_identity_hint), style = MaterialTheme.typography.bodyMedium)
             Row(
@@ -226,6 +234,7 @@ fun NewEventScreen(viewModel: NewEventViewModel, deviceSecure: () -> Boolean, on
 fun identityLabel(identity: GuestIdentity): Int = when (identity) {
     GuestIdentity.WRIST_NUMBER -> R.string.identity_wrist_number
     GuestIdentity.NAME -> R.string.identity_name
+    GuestIdentity.NAME_OR_NUMBER -> R.string.identity_name_or_number
 }
 
 private fun errorText(error: NewEventError): Int = when (error) {

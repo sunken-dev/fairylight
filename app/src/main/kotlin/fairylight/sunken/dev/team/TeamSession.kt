@@ -192,7 +192,8 @@ class TeamSession(
     }
 
     suspend fun reportMissing(who: String, note: String): Boolean {
-        val cleaned = team.event.identity.limit(who)
+        // Free text: a name, a number or what the person looks like, whatever the event asks guests for.
+        val cleaned = fairylight.core.event.GuestIdentity.NAME.limit(who).take(TeamMessage.MAX_WHO_LENGTH)
         if (cleaned.isEmpty()) return false
         return sendAndApply(TeamMessage.Missing(MessageId(random.nextLong()), wallClock(), cleaned, note.trim().take(TeamMessage.MAX_NOTE_LENGTH), myName()))
     }

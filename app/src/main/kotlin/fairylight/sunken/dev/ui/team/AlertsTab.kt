@@ -195,7 +195,7 @@ private fun AlertCard(team: TeamCode, ui: TeamUi, alert: TeamAlert, actions: Tea
                         style = MaterialTheme.typography.bodyMedium.merge(TabularNumbers),
                     )
                     alert.guest?.let {
-                        val text = if (team.event.identity == GuestIdentity.WRIST_NUMBER) R.string.alert_guest_number else R.string.alert_guest_name
+                        val text = if (isWristNumber(team.event.identity, it)) R.string.alert_guest_number else R.string.alert_guest_name
                         Text(stringResource(text, it), style = MaterialTheme.typography.bodyLarge)
                     }
                     if (!alert.hasEventCode) Text(stringResource(R.string.alert_no_code), style = MaterialTheme.typography.bodyMedium)

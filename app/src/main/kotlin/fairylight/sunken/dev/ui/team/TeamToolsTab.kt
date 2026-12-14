@@ -98,7 +98,7 @@ internal fun TeamToolsTab(team: TeamCode, ui: TeamUi, actions: TeamActions) {
                 ),
             ) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(personText(team.event.identity, person.who), style = MaterialTheme.typography.titleLarge)
+                    Text(person.who, style = MaterialTheme.typography.titleLarge)
                     if (person.note.isNotBlank()) Text(person.note, style = MaterialTheme.typography.bodyLarge)
                     Text("${clockTime(person.atWall)} · ${person.by}", style = MaterialTheme.typography.bodyMedium.merge(TabularNumbers))
                     if (person.open) {
@@ -174,7 +174,6 @@ private fun InfoCard(text: String) {
 
 @Composable
 private fun MissingDialog(team: TeamCode, onSend: (String, String) -> Unit, onDismiss: () -> Unit) {
-    val identity = team.event.identity
     var who by rememberSaveable { mutableStateOf("") }
     var note by rememberSaveable { mutableStateOf("") }
     AlertDialog(
@@ -184,8 +183,8 @@ private fun MissingDialog(team: TeamCode, onSend: (String, String) -> Unit, onDi
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(
                     value = who,
-                    onValueChange = { who = it.take(identity.maxLength) },
-                    label = { Text(stringResource(if (identity == fairylight.core.event.GuestIdentity.NAME) R.string.sighting_who_name else R.string.sighting_who_number)) },
+                    onValueChange = { who = it.take(TeamMessage.MAX_WHO_LENGTH) },
+                    label = { Text(stringResource(R.string.missing_who)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -197,7 +196,10 @@ private fun MissingDialog(team: TeamCode, onSend: (String, String) -> Unit, onDi
                 )
             }
         },
-        confirmButton = { TextButton(enabled = identity.limit(who).isNotEmpty(), onClick = { onSend(who, note) }) { Text(stringResource(R.string.sighting_send)) } },
+        confirmButton = { TextButton(enabled = MISSING_WHO.limit(who).isNotEmpty(), onClick = { onSend(who, note) }) { Text(stringResource(R.string.sighting_send)) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.bulb_confirm_cancel)) } },
     )
 }
+
+/** Missing persons are described freely: a name, a number or what they look like. */
+private val MISSING_WHO = fairylight.core.event.GuestIdentity.NAME

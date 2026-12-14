@@ -160,7 +160,7 @@ fun GuestHomeScreen(
                 if (alert.noPeersNearby) GuestStatusCard(stringResource(R.string.guest_no_peers), StatusTone.WARNING, announcementPrefix = prefix)
                 if (alert.phase != GuestPhase.IDLE) {
                     if (ui.wristNumberSent) {
-                        GuestStatusCard(stringResource(if (ui.identity == GuestIdentity.NAME) R.string.name_sent else R.string.wrist_sent), StatusTone.INFO)
+                        GuestStatusCard(stringResource(sentText(ui.identity)), StatusTone.INFO)
                     } else if (!ui.canAddWristNumber) {
                         GuestStatusCard(stringResource(R.string.wrist_needs_code), StatusTone.INFO)
                     } else {
@@ -188,6 +188,12 @@ private val PRACTICE_GUIDE_SPACE = 200.dp
 
 /** Room for the status cards below the firefly, reserved even while nothing is open. */
 private val STATUS_SPACE = 200.dp
+
+private fun sentText(identity: GuestIdentity): Int = when (identity) {
+    GuestIdentity.NAME -> R.string.name_sent
+    GuestIdentity.WRIST_NUMBER -> R.string.wrist_sent
+    GuestIdentity.NAME_OR_NUMBER -> R.string.name_or_number_sent
+}
 
 private fun stateText(phase: GuestPhase): Pair<Int, StatusTone>? = when (phase) {
     GuestPhase.IDLE -> null

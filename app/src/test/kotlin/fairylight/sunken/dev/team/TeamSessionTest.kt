@@ -425,6 +425,16 @@ class TeamSessionTest {
     }
 
     @Test
+    fun a_missing_person_is_described_in_free_text_whatever_guests_may_give() = runTest {
+        val world = World(this)
+        val numbersOnly = EventKeys.newEvent(eventInfo().copy(identity = fairylight.core.event.GuestIdentity.WRIST_NUMBER))
+        val kim = session(world, world.node(2), "Kim", code = numbersOnly)
+        assertTrue(kim.reportMissing("Tall, red jacket", ""))
+        runCurrent()
+        assertEquals("Tall, red jacket", kim.board.missing.value.single().who)
+    }
+
+    @Test
     fun a_call_to_an_unknown_zone_is_refused() = runTest {
         val world = World(this)
         val kim = session(world, world.node(2), "Kim")

@@ -32,6 +32,9 @@ internal fun clockTime(wallMillis: Long): String =
 @Composable
 internal fun personText(identity: GuestIdentity, who: String?): String = when {
     who == null -> stringResource(R.string.sighting_unknown_person)
-    identity == GuestIdentity.WRIST_NUMBER -> stringResource(R.string.sighting_number, who)
+    isWristNumber(identity, who) -> stringResource(R.string.sighting_number, who)
     else -> who
 }
+
+/** A wrist number when the event allows them and the text is only digits. */
+internal fun isWristNumber(identity: GuestIdentity, who: String): Boolean = identity.allowsNumber && who.isNotEmpty() && who.all(Char::isDigit)

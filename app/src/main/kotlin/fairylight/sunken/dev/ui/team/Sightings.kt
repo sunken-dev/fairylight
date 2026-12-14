@@ -94,13 +94,13 @@ internal fun ReportDialog(team: TeamCode, lastZone: ZoneId?, onSend: (String?, Z
                 OutlinedTextField(
                     value = who,
                     onValueChange = { input ->
-                        who = (if (identity == GuestIdentity.NAME) input.filterNot(Char::isISOControl) else input.filter(Char::isDigit))
+                        who = (if (identity.allowsName) input.filterNot(Char::isISOControl) else input.filter(Char::isDigit))
                             .take(identity.maxLength)
                         if (who.isNotEmpty()) unknown = false
                     },
-                    label = { Text(stringResource(if (identity == GuestIdentity.NAME) R.string.sighting_who_name else R.string.sighting_who_number)) },
+                    label = { Text(stringResource(whoLabel(identity))) },
                     singleLine = true,
-                    keyboardOptions = if (identity == GuestIdentity.NAME) {
+                    keyboardOptions = if (identity.allowsName) {
                         KeyboardOptions(keyboardType = KeyboardType.Text, capitalization = KeyboardCapitalization.Words, autoCorrectEnabled = false)
                     } else {
                         KeyboardOptions(keyboardType = KeyboardType.Number)
@@ -168,4 +168,10 @@ internal fun CallTeamDialog(team: TeamCode, lastZone: ZoneId?, onCall: (ZoneId) 
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.bulb_confirm_cancel)) } },
     )
+}
+
+internal fun whoLabel(identity: GuestIdentity): Int = when (identity) {
+    GuestIdentity.NAME -> R.string.sighting_who_name
+    GuestIdentity.WRIST_NUMBER -> R.string.sighting_who_number
+    GuestIdentity.NAME_OR_NUMBER -> R.string.identity_name_or_number
 }

@@ -196,6 +196,11 @@
     <string name="name_label">Your name (optional)</string>
     <string name="name_send">Send name</string>
     <string name="name_sent">Name sent</string>
+    <string name="name_or_number_label">Your name or wristband number (optional)</string>
+    <string name="name_or_number_send">Send</string>
+    <string name="name_or_number_sent">Sent to the team</string>
+    <string name="identity_name_or_number">Name or wristband number</string>
+    <string name="missing_who">Who? Name, number or what they look like</string>
     <string name="share_target_label">Join with Fairylight</string>
     <string name="share_no_code">No Fairylight code found.</string>
     <string name="import_reading">Reading the code…</string>

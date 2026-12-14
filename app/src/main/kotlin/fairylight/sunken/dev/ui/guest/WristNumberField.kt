@@ -41,9 +41,14 @@ fun WristNumberField(
     identity: GuestIdentity = GuestIdentity.WRIST_NUMBER,
     initial: String? = null,
 ) {
-    var value by rememberSaveable { mutableStateOf(if (identity == GuestIdentity.NAME) identity.limit(initial ?: "") else "") }
+    var value by rememberSaveable { mutableStateOf(if (identity.allowsName) identity.limit(initial ?: "") else "") }
     val submit = { if (value.isNotBlank()) onSubmit(value) }
-    val byName = identity == GuestIdentity.NAME
+    val byName = identity.allowsName
+    val (labelText, sendText) = when (identity) {
+        GuestIdentity.NAME -> R.string.name_label to R.string.name_send
+        GuestIdentity.WRIST_NUMBER -> R.string.wrist_label to R.string.wrist_send
+        GuestIdentity.NAME_OR_NUMBER -> R.string.name_or_number_label to R.string.name_or_number_send
+    }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(
             value = value,
@@ -53,7 +58,7 @@ fun WristNumberField(
                 val end = if (allowed.length > identity.maxLength && Character.isHighSurrogate(allowed[identity.maxLength - 1])) identity.maxLength - 1 else identity.maxLength
                 value = allowed.take(end)
             },
-            label = { Text(stringResource(if (byName) R.string.name_label else R.string.wrist_label)) },
+            label = { Text(stringResource(labelText)) },
             supportingText = { Text(stringResource(R.string.wrist_hint)) },
             singleLine = true,
             keyboardOptions = if (byName) {
@@ -65,13 +70,13 @@ fun WristNumberField(
             // Sending right next to the input stays visible while the keyboard covers the screen below.
             trailingIcon = {
                 IconButton(onClick = submit, enabled = value.isNotBlank()) {
-                    Icon(Icons.AutoMirrored.Filled.Send, contentDescription = stringResource(if (byName) R.string.name_send else R.string.wrist_send))
+                    Icon(Icons.AutoMirrored.Filled.Send, contentDescription = stringResource(sendText))
                 }
             },
             modifier = Modifier.fillMaxWidth().bringIntoViewOnFocus(),
         )
         FilledTonalButton(onClick = submit, enabled = value.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(if (byName) R.string.name_send else R.string.wrist_send))
+            Text(stringResource(sendText))
         }
     }
 }
