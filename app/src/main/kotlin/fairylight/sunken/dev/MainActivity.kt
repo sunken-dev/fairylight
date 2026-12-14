@@ -32,24 +32,22 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
-    override fun onStart() {
-        super.onStart()
-        val container = (application as FairylightApp).container
-        lifecycleScope.launch {
-            val now = System.currentTimeMillis()
-            val prefs = container.settings.service.first()
-            if (HeartbeatGap.detected(prefs.lastHeartbeatWall, prefs.lastHeartbeatBoot, now, MeshService.bootCount(this@MainActivity), prefs.serviceExpected)) {
-                container.techLog.log("service", "heartbeat gap detected")
-                container.settings.setVendorStepConfirmed(false)
-            }
-            container.settings.clearSwitchOff()
-        }
-    }
-
-    /** The mesh runs only while this phone belongs to an event; joining one while the app is open starts it. */
+    /**
+     * Each time the app comes to the front: notes a heartbeat gap, undoes "Switch off until the
+     * event ends", and only then starts the mesh, which runs while this phone belongs to an event
+     * (also when one is joined while the app is open). The order matters: the service reads the
+     * switch-off when it starts.
+     */
     private fun startMeshWithEvents(container: AppContainer) {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
+                val now = System.currentTimeMillis()
+                val prefs = container.settings.service.first()
+                if (HeartbeatGap.detected(prefs.lastHeartbeatWall, prefs.lastHeartbeatBoot, now, MeshService.bootCount(this@MainActivity), prefs.serviceExpected)) {
+                    container.techLog.log("service", "heartbeat gap detected")
+                    container.settings.setVendorStepConfirmed(false)
+                }
+                container.settings.clearSwitchOff()
                 container.events.mode.map { it.event != null }.distinctUntilChanged().collect { joined ->
                     val granted = meshPermissions(Build.VERSION.SDK_INT)
                         .all { ContextCompat.checkSelfPermission(this@MainActivity, it) == PackageManager.PERMISSION_GRANTED }
