@@ -12,6 +12,9 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.getBoundsInRoot
@@ -113,12 +116,23 @@ class GuestHomeScreenTest {
             }
         }
         rule.onNodeWithText("Newest message", substring = true).assertIsDisplayed()
-        rule.onNodeWithContentDescription("Message 1 of 2", substring = true).assertExists()
+        rule.onNode(hasText("Newest message", substring = true) and SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Message 1 of 2")).assertExists()
         rule.onNodeWithText("Newest message", substring = true).performTouchInput { swipeLeft() }
         rule.waitForIdle()
         rule.onNodeWithText("Older message", substring = true).assertIsDisplayed()
         rule.onNodeWithText("Older message", substring = true).performClick()
         rule.onNodeWithText("Close").assertIsDisplayed()
+    }
+
+    @Test
+    fun many_public_alerts_show_a_counter_instead_of_dots() {
+        val alerts = (10 downTo 1).map { fairylight.core.ShownPublicAlert(MessageId(it.toLong()), it.toLong(), "Message number $it") }
+        rule.setContent {
+            FairylightTheme {
+                GuestHomeScreen(ui = state(GuestPhase.IDLE), practiceBanner = false, onBulbTriggered = {}, onWristNumberSubmitted = {}, onOpenSettings = {}, publicAlerts = alerts)
+            }
+        }
+        rule.onNodeWithText("1 / 10").assertIsDisplayed()
     }
 
     @Test

@@ -33,9 +33,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -68,7 +69,15 @@ fun PublicAlertCarousel(alerts: List<ShownPublicAlert>, modifier: Modifier = Mod
             val alert = alerts[page]
             PublicAlertCard(alert, page, alerts.size, onOpen = { reading = alert.id.value }, live = page == 0)
         }
-        if (alerts.size > 1) PageDots(alerts.size, pager.currentPage)
+        if (alerts.size > MAX_DOTS) {
+            Text(
+                "${pager.currentPage + 1} / ${alerts.size}",
+                style = MaterialTheme.typography.labelLarge.merge(TextStyle(fontFeatureSettings = "tnum")),
+                modifier = Modifier.height(20.dp),
+            )
+        } else if (alerts.size > 1) {
+            PageDots(alerts.size, pager.currentPage)
+        }
     }
     reading?.let { id ->
         val alert = alerts.firstOrNull { it.id.value == id }
@@ -103,7 +112,8 @@ private fun PublicAlertCard(alert: ShownPublicAlert, index: Int, count: Int, onO
             .clickable(onClickLabel = readAll, onClick = onOpen)
             .semantics(mergeDescendants = true) {
                 if (live) liveRegion = LiveRegionMode.Polite
-                if (count > 1) contentDescription = position
+                // The position is extra state: the text itself stays what TalkBack reads.
+                if (count > 1) stateDescription = position
             },
         shape = MaterialTheme.shapes.extraLarge,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer, contentColor = MaterialTheme.colorScheme.onErrorContainer),
@@ -127,8 +137,8 @@ private fun PageDots(count: Int, current: Int) {
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.height(8.dp).clearAndSetSemantics {},
     ) {
-        repeat(count.coerceAtMost(MAX_DOTS)) { index ->
-            val selected = index == current.coerceAtMost(MAX_DOTS - 1)
+        repeat(count) { index ->
+            val selected = index == current
             val color by animateColorAsState(
                 if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
                 label = "dot",
