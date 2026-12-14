@@ -43,7 +43,7 @@ class ScanResultScreenTest {
     @Test
     fun joined_as_guest_names_the_event() {
         show(ScanOutcome.Joined(guest, clockWarning = false))
-        rule.onNodeWithText("You're connected to Kellerparty", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("You joined Kellerparty", substring = true).assertIsDisplayed()
         rule.onNodeWithText("Done").performClick()
         assertEquals(listOf("done"), calls)
     }
@@ -60,7 +60,7 @@ class ScanResultScreenTest {
             assertEquals(reason.name, true, refusalText(reason) != 0)
         }
         show(ScanOutcome.Refused(RefusalReason.OTHER_EVENT_ACTIVE))
-        rule.onNodeWithText("already set up for another event", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("in another event", substring = true).assertIsDisplayed()
         rule.onNodeWithText("Try again").performClick()
         assertEquals(listOf("retry"), calls)
     }

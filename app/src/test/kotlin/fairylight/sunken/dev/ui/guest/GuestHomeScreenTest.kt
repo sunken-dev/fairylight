@@ -86,13 +86,13 @@ class GuestHomeScreenTest {
     @Test
     fun shows_sent_state_text() {
         show(state(GuestPhase.SENT))
-        rule.onNodeWithText("Sent – waiting for the team to receive it").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Sent.\nWaiting for the team.").performScrollTo().assertIsDisplayed()
     }
 
     @Test
     fun shows_received_state_text() {
         show(state(GuestPhase.RECEIVED))
-        rule.onNodeWithText("Received – waiting for someone to answer").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("The team got your call.\nWaiting for an answer.").performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -104,13 +104,13 @@ class GuestHomeScreenTest {
     @Test
     fun no_peers_card_visible_when_alone() {
         show(state(GuestPhase.IDLE, noPeers = true))
-        rule.onNodeWithText("No phone with the app nearby. Go to the bar or the meeting point.").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("No phone with Fairylight nearby.\nGo to the bar or the meeting point.").performScrollTo().assertIsDisplayed()
     }
 
     @Test
     fun fallback_card_visible_when_overdue() {
         show(state(GuestPhase.SENT, fallback = true))
-        rule.onNodeWithText("No answer yet. Go to the bar or the meeting point.").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("No answer yet.\nGo to the bar or the meeting point.").performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -135,7 +135,7 @@ class GuestHomeScreenTest {
     fun without_code_wrist_number_shows_hint() {
         show(state(GuestPhase.SENT, canAddWrist = false))
         rule.onNodeWithText("Wrist number (optional)").assertDoesNotExist()
-        rule.onNodeWithText("Scan tonight's code at the entrance to add your wrist number.").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Scan the code at the entrance\nto add your wrist number.").performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -155,7 +155,7 @@ class GuestHomeScreenTest {
     fun renders_at_font_scale_2() {
         show(state(GuestPhase.SENT, fallback = true), fontScale = 2f)
         rule.onNodeWithContentDescription("Call the awareness team").performScrollTo().assertIsDisplayed()
-        rule.onNodeWithText("No answer yet. Go to the bar or the meeting point.").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("No answer yet.\nGo to the bar or the meeting point.").performScrollTo().assertIsDisplayed()
         rule.onNodeWithContentDescription("Settings").assertIsDisplayed()
     }
 }
