@@ -24,7 +24,7 @@ h="${dims#* }"
 mkdir -p "$res/drawable-nodpi"
 magick "$tmp/art.png" -resize 768x768 "$res/drawable-nodpi/ic_logo.png"
 
-# Adaptive icon layers: 108 dp canvas; the artwork's diagonal stays inside the 66 dp safe circle.
+# Notification icon: one colour, the logo's shape only, inside the 66 dp safe area of a 108 dp canvas.
 for density in mdpi:1 hdpi:1.5 xhdpi:2 xxhdpi:3 xxxhdpi:4; do
   name="${density%%:*}"
   factor="${density##*:}"
@@ -32,9 +32,7 @@ for density in mdpi:1 hdpi:1.5 xhdpi:2 xxhdpi:3 xxxhdpi:4; do
   size="$(awk "BEGIN { d = sqrt($w * $w + $h * $h); s = 66 * $factor / d; printf \"%dx%d\", $w * s, $h * s }")"
   dir="$res/drawable-$name"
   mkdir -p "$dir"
-  magick "$tmp/art.png" -resize "$size" -gravity center -background none -extent "${canvas}x${canvas}" "$dir/ic_launcher_foreground.png"
-  # Themed icon and notification icon: one colour, the logo's shape only.
-  magick "$dir/ic_launcher_foreground.png" -channel RGB -evaluate set 100% +channel "$dir/ic_launcher_monochrome.png"
+  magick "$tmp/art.png" -resize "$size" -gravity center -background none -extent "${canvas}x${canvas}" -channel RGB -evaluate set 100% +channel "$dir/ic_launcher_monochrome.png"
 done
 
 # Hold button layers, cut from logo.png along its outlines (all at the same size and offset):
