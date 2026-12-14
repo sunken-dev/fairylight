@@ -37,6 +37,17 @@ class AlertReply(val alertId: MessageId, val kind: ReplyKind, val signature: Byt
     override fun toString(): String = "AlertReply(alertId=$alertId, kind=$kind)"
 }
 
+/** A message only team phones of this event can read (see fairylight.core.team). */
+class TeamPayload(val ciphertext: ByteArray) : Body {
+    override val urgent: Boolean get() = false
+
+    override fun equals(other: Any?): Boolean = other is TeamPayload && ciphertext.contentEquals(other.ciphertext)
+
+    override fun hashCode(): Int = ciphertext.contentHashCode()
+
+    override fun toString(): String = "TeamPayload(${ciphertext.size} bytes)"
+}
+
 /** A wrist number attached to an alert, sealed so only the team can read it. */
 class WristNumber(val alertId: MessageId, val ciphertext: ByteArray) : Body {
     override val urgent: Boolean get() = false
