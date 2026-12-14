@@ -6,6 +6,11 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import fairylight.core.EventId
+import fairylight.core.ZoneId
+import fairylight.core.team.TeamMessage
+import fairylight.sunken.dev.team.TeamProfile
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -42,6 +47,23 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         it[SERVICE_EXPECTED] = expected
     }
 
+    /** This team member's name and zone for [eventId]; null until set for this event. */
+    fun teamProfile(eventId: EventId): Flow<TeamProfile?> = dataStore.data.map {
+        val name = it[TEAM_NAME]
+        val zone = it[TEAM_ZONE]
+        if (it[TEAM_EVENT] == eventId.value && name != null && zone != null) TeamProfile(name, ZoneId(zone)) else null
+    }
+
+    suspend fun setTeamProfile(eventId: EventId, profile: TeamProfile) {
+        val name = profile.name.trim()
+        require(TeamProfile.validName(name)) { "Team names have 1 to ${TeamMessage.MAX_NAME_LENGTH} characters" }
+        dataStore.edit {
+            it[TEAM_EVENT] = eventId.value
+            it[TEAM_NAME] = name
+            it[TEAM_ZONE] = profile.zone.value
+        }
+    }
+
     private fun flag(key: Preferences.Key<Boolean>): Flow<Boolean> = dataStore.data.map { it[key] ?: false }
 
     private suspend fun set(key: Preferences.Key<Boolean>, value: Boolean) {
@@ -57,6 +79,9 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         val LAST_HEARTBEAT = longPreferencesKey("last_heartbeat_wall")
         val LAST_HEARTBEAT_BOOT = intPreferencesKey("last_heartbeat_boot")
         val SERVICE_EXPECTED = booleanPreferencesKey("service_expected")
+        val TEAM_EVENT = intPreferencesKey("team_profile_event")
+        val TEAM_NAME = stringPreferencesKey("team_profile_name")
+        val TEAM_ZONE = intPreferencesKey("team_profile_zone")
     }
 }
 

@@ -195,4 +195,9 @@
     <string name="settings_share_code">Share the code</string>
     <string name="settings_share_code_summary">Send it to friends, for example in a chat</string>
     <string name="share_code_message">Join %1$s with Fairylight:\n%2$s</string>
+    <string name="team_profile_title">Your team profile</string>
+    <string name="team_profile_text">The team sees your name with your reports. Your zone is chosen first when you report.</string>
+    <string name="team_profile_name">Your name for the team</string>
+    <string name="team_profile_zone">Where are you usually?</string>
+    <string name="team_profile_save">Save</string>
 </resources>

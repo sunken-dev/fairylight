@@ -47,6 +47,9 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
 import fairylight.core.event.TeamCode
 import fairylight.sunken.dev.team.TeamSession
+import fairylight.sunken.dev.team.TeamProfile
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -58,6 +61,7 @@ import java.security.SecureRandom
 private val Context.settingsDataStore by preferencesDataStore(name = "settings")
 
 /** Process-wide objects, created once in [FairylightApp]. */
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class AppContainer(context: Context, storageAead: Aead?, onEventEnded: ((String) -> Unit)? = null) {
     private val announceEventEnded: (String) -> Unit = onEventEnded ?: EventEndedNotifier(context.applicationContext)::show
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -105,6 +109,11 @@ class AppContainer(context: Context, storageAead: Aead?, onEventEnded: ((String)
 
     private val openAlerts = OpenAlertStore(File(context.filesDir, "open-alert"))
 
+    /** This phone's team profile for tonight's event, if it is a team phone and has one. */
+    val teamProfile: StateFlow<TeamProfile?> = events.mode
+        .flatMapLatest { mode -> mode.event?.let { settings.teamProfile(it.eventId) } ?: flowOf(null) }
+        .stateIn(appScope, SharingStarted.Eagerly, null)
+
     private val _team = MutableStateFlow<TeamSession?>(null)
 
     /** The team side of the mesh while this phone is a team phone; null otherwise. */
@@ -140,7 +149,7 @@ class AppContainer(context: Context, storageAead: Aead?, onEventEnded: ((String)
                 val teamCode = (mode as? EventMode.Team)?.team
                 if (teamCode != currentTeam) {
                     _team.value?.close()
-                    _team.value = teamCode?.let { TeamSession(it, realNode, appScope, clock, profile = { null }) }
+                    _team.value = teamCode?.let { TeamSession(it, realNode, appScope, clock, profile = { teamProfile.value }) }
                     currentTeam = teamCode
                 }
                 realTracker.useVerifier(verifierFor(mode))

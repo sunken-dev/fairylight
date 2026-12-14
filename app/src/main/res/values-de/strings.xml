@@ -194,4 +194,9 @@
     <string name="settings_share_code">Code teilen</string>
     <string name="settings_share_code_summary">Schick ihn Freund*innen, zum Beispiel im Chat</string>
     <string name="share_code_message">Mach bei %1$s mit Fairylight mit:\n%2$s</string>
+    <string name="team_profile_title">Dein Team-Profil</string>
+    <string name="team_profile_text">Das Team sieht deinen Namen bei deinen Meldungen. Deine Zone ist beim Melden schon ausgewählt.</string>
+    <string name="team_profile_name">Dein Name fürs Team</string>
+    <string name="team_profile_zone">Wo bist du meistens?</string>
+    <string name="team_profile_save">Speichern</string>
 </resources>
