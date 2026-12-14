@@ -67,6 +67,18 @@ class PublicAlert(val atWall: Long, val text: String, val signature: ByteArray) 
     }
 }
 
+/** Takes a public alert off every guest phone; signed with the event's signing key like the alert itself. */
+class PublicAlertWithdrawal(val alertId: MessageId, val signature: ByteArray) : Body {
+    override val urgent: Boolean get() = true
+
+    override fun equals(other: Any?): Boolean =
+        other is PublicAlertWithdrawal && alertId == other.alertId && signature.contentEquals(other.signature)
+
+    override fun hashCode(): Int = alertId.hashCode() * 31 + signature.contentHashCode()
+
+    override fun toString(): String = "PublicAlertWithdrawal(alertId=$alertId)"
+}
+
 /** A wrist number attached to an alert, sealed so only the team can read it. */
 class WristNumber(val alertId: MessageId, val ciphertext: ByteArray) : Body {
     override val urgent: Boolean get() = false

@@ -283,6 +283,10 @@
     <string name="public_alert_send">An alle Gäste senden</string>
     <string name="public_alert_from_team">Vom Awareness-Team</string>
     <string name="public_alert_footnote">Folge dem Personal. Diese Nachricht ersetzt nie das Räumungskonzept.</string>
+    <string name="public_alert_showing">Auf Gäste-Handys</string>
+    <string name="public_alert_none">Keine Nachricht auf Gäste-Handys.</string>
+    <string name="public_alert_remove">Entfernen</string>
+    <string name="public_alert_remove_title">Von allen Gäste-Handys entfernen?</string>
     <string name="team_tutorial_wait">Gleich kommt ein Ruf. Im Dienst würde dein Handy jetzt klingeln.</string>
     <string name="team_tutorial_coming">Tippe auf „Ich komme“. Der Gast sieht dann, dass jemand unterwegs ist.</string>
     <string name="team_tutorial_sighting">Öffne Sichtungen und melde jemanden. „Unbekannt“ geht auch.</string>

@@ -8,6 +8,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -240,6 +241,20 @@ class TeamHomeScreenTest {
         rule.onNodeWithText("Send to the team").performScrollTo().performClick()
         rule.onNodeWithText("I'm busy").performScrollTo().performClick()
         assertTrue(actions.containsAll(listOf("found:9", "broadcast:All good", "busy:true")))
+    }
+
+    @Test
+    fun public_alerts_on_guest_phones_can_be_removed_after_confirming() {
+        val removed = mutableListOf<MessageId>()
+        val shown = fairylight.core.ShownPublicAlert(MessageId(5), now, "Bar closes at 2")
+        show(TeamUi.EMPTY.copy(monoNow = now, publicAlerts = listOf(shown)), TeamActions(withdrawPublicAlert = { removed += it }))
+        rule.onNodeWithText("More").performClick()
+        rule.onNodeWithText("Bar closes at 2").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Remove").performScrollTo().performClick()
+        assertTrue(removed.isEmpty())
+        rule.onNodeWithText("Remove from all guest phones?").assertIsDisplayed()
+        rule.onAllNodesWithText("Remove")[1].performClick()
+        assertEquals(listOf(MessageId(5)), removed)
     }
 
     @Test

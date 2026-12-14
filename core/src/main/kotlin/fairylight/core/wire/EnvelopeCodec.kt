@@ -10,6 +10,7 @@ import fairylight.core.PeerId
 import fairylight.core.ReplyKind
 import fairylight.core.TeamPayload
 import fairylight.core.PublicAlert
+import fairylight.core.PublicAlertWithdrawal
 import fairylight.core.WristNumber
 import fairylight.core.ZoneId
 import java.nio.BufferUnderflowException
@@ -29,6 +30,7 @@ object EnvelopeCodec {
     private const val TYPE_WRIST: Byte = 3
     private const val TYPE_TEAM: Byte = 4
     private const val TYPE_PUBLIC: Byte = 5
+    private const val TYPE_WITHDRAWAL: Byte = 6
     private const val NO_ZONE = 0xFF
     private const val MAX_AGE_SECONDS = 0xFFFF_FFFFL
     private const val HEADER_MAX = 1 + 8 + 1 + 4 + 4 + 1 + 4
@@ -47,6 +49,7 @@ object EnvelopeCodec {
             is WristNumber -> 10 + body.ciphertext.size
             is TeamPayload -> 4 + body.ciphertext.size
             is PublicAlert -> 8 + 2 + body.text.encodeToByteArray().size + 1 + body.signature.size
+            is PublicAlertWithdrawal -> 8 + 1 + body.signature.size
         }
         require(HEADER_MAX + 1 + bodySize <= MAX_BYTES) { "Envelope too large" }
         val buffer = ByteBuffer.allocate(MAX_BYTES)
@@ -78,6 +81,10 @@ object EnvelopeCodec {
                 require(body.signature.size <= 255) { "Signature too long" }
                 buffer.put(TYPE_PUBLIC).putLong(body.atWall).putShort(text.size.toShort()).put(text)
                 buffer.put(body.signature.size.toByte()).put(body.signature)
+            }
+            is PublicAlertWithdrawal -> {
+                require(body.signature.size <= 255) { "Signature too long" }
+                buffer.put(TYPE_WITHDRAWAL).putLong(body.alertId.value).put(body.signature.size.toByte()).put(body.signature)
             }
         }
         return buffer.array().copyOf(buffer.position())
@@ -136,6 +143,10 @@ object EnvelopeCodec {
             val signature = ByteArray(buffer.get().toInt() and 0xFF).also { buffer.get(it) }
             if (text.isBlank() || text.length > PublicAlert.MAX_TEXT_LENGTH) return null
             PublicAlert(at, text, signature)
+        }
+        TYPE_WITHDRAWAL -> {
+            val alertId = MessageId(buffer.getLong())
+            PublicAlertWithdrawal(alertId, ByteArray(buffer.get().toInt() and 0xFF).also { buffer.get(it) })
         }
         else -> null
     }

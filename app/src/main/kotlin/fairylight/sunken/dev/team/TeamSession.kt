@@ -7,6 +7,7 @@ import fairylight.core.MeshNode
 import fairylight.core.MessageId
 import fairylight.core.MonotonicClock
 import fairylight.core.PublicAlert
+import fairylight.core.PublicAlertWithdrawal
 import fairylight.core.ReplyKind
 import fairylight.core.TeamPayload
 import fairylight.core.WristNumber
@@ -63,6 +64,8 @@ class TeamSession(
     private val zoneForAlerts: () -> ZoneId? = { null },
     /** Anchors relay and add zones, but neither confirm receipt (spec) nor show up as team members; null while unknown. */
     private val anchor: () -> Boolean? = { false },
+    /** Public alerts and withdrawals this phone sent; the node never hands them back, but the team list shows them too. */
+    private val onOwnMessage: (Envelope) -> Unit = {},
 ) : AutoCloseable {
     private val job = SupervisorJob(parent.coroutineContext[Job])
     private val scope = CoroutineScope(parent.coroutineContext + job)
@@ -159,8 +162,13 @@ class TeamSession(
         if (trimmed.isEmpty()) return false
         val id = randomMessageId(SecureRandom())
         val at = wallClock()
-        node.send(PublicAlert(at, trimmed, keys.publicSigner.sign(id, at, trimmed)), eventId, id)
+        onOwnMessage(node.send(PublicAlert(at, trimmed, keys.publicSigner.sign(id, at, trimmed)), eventId, id))
         return true
+    }
+
+    /** Takes a public alert off every guest phone. */
+    suspend fun withdrawPublicAlert(alertId: MessageId) {
+        onOwnMessage(node.send(PublicAlertWithdrawal(alertId, keys.publicSigner.signWithdrawal(alertId)), eventId))
     }
 
     /** Tells the team phones which zone an alert came from, when it carried none. */
@@ -192,7 +200,7 @@ class TeamSession(
                     ?.let { inbox.onGuestText(body.alertId, it) }
             }
             is TeamPayload -> if (env.eventId == eventId) onTeamPayload(body)
-            is PublicAlert -> Unit
+            is PublicAlert, is PublicAlertWithdrawal -> Unit
         }
     }
 

@@ -131,7 +131,7 @@ fun TeamHomeScreen(
                     TeamTab.ALERTS -> AlertsTab(team, ui, actions)
                     TeamTab.SIGHTINGS -> SightingsTab(team, ui, actions)
                     TeamTab.TEAM -> TeamToolsTab(team, ui, actions)
-                    TeamTab.MORE -> MoreTab(team, actions, onShowCodes)
+                    TeamTab.MORE -> MoreTab(team, ui, actions, onShowCodes)
                 }
                 if (bottom != null) {
                     Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(16.dp)) { bottom() }

@@ -144,6 +144,8 @@ class AppContainer(context: Context, storageAead: Aead?, onEventEnded: ((String)
 
     private val _publicAlerts = MutableStateFlow<List<fairylight.core.ShownPublicAlert>>(emptyList())
 
+    @Volatile private var publicLog: fairylight.core.PublicAlertLog? = null
+
     /** Verified public alerts of tonight's event, newest first. */
     val publicAlerts: StateFlow<List<fairylight.core.ShownPublicAlert>> = _publicAlerts.asStateFlow()
 
@@ -193,6 +195,7 @@ class AppContainer(context: Context, storageAead: Aead?, onEventEnded: ((String)
                                 memberId = memberIdFor(memberSalt, it.event.eventId),
                                 zoneForAlerts = { anchorZone.value ?: teamZone.value },
                                 anchor = { anchorSetting.value?.let { it.zone != null } },
+                                onOwnMessage = { env -> publicLog?.onDelivered(env) },
                             )
                         }
                     }
@@ -251,13 +254,15 @@ class AppContainer(context: Context, storageAead: Aead?, onEventEnded: ((String)
         appScope.launch(start = CoroutineStart.UNDISPATCHED) {
             events.mode.collectLatest { mode ->
                 _publicAlerts.value = emptyList()
+                publicLog = null
                 val entrance = when (mode) {
                     is EventMode.Guest -> mode.entrance
                     is EventMode.Team -> mode.entrance
                     EventMode.None -> null
                 } ?: return@collectLatest
                 val verifier = fairylight.sunken.dev.crypto.TinkPublicAlertVerifier(entrance)
-                val log = fairylight.core.PublicAlertLog(entrance.event.eventId, verifier::verify)
+                val log = fairylight.core.PublicAlertLog(entrance.event.eventId, verifier::verify, verifier::verifyWithdrawal)
+                publicLog = log
                 launch { log.alerts.collect { _publicAlerts.value = it } }
                 realNode.delivered.collect(log::onDelivered)
             }

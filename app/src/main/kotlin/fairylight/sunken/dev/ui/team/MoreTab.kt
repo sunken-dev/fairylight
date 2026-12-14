@@ -1,7 +1,10 @@
 package fairylight.sunken.dev.ui.team
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.runtime.key
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
@@ -34,9 +37,10 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
 @Composable
-internal fun MoreTab(team: TeamCode, actions: TeamActions, onShowCodes: () -> Unit) {
+internal fun MoreTab(team: TeamCode, ui: TeamUi, actions: TeamActions, onShowCodes: () -> Unit) {
     val event = team.event
     var composing by rememberSaveable { mutableStateOf(false) }
+    var removing by rememberSaveable { mutableStateOf<Long?>(null) }
     val expiry = Instant.ofEpochMilli(event.expiresAtMillis).atZone(ZoneId.systemDefault())
         .format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT))
     CenteredColumn(spacing = 16.dp) {
@@ -69,6 +73,42 @@ internal fun MoreTab(team: TeamCode, actions: TeamActions, onShowCodes: () -> Un
         OutlinedButton(onClick = actions.shareCode, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.settings_share_code)) }
         OutlinedButton(onClick = actions.editProfile, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.team_edit_profile)) }
         OutlinedButton(onClick = { composing = true }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.public_alert_open)) }
+        Text(stringResource(R.string.public_alert_showing), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+        if (ui.publicAlerts.isEmpty()) {
+            Text(stringResource(R.string.public_alert_none), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        ui.publicAlerts.forEach { alert ->
+            key(alert.id.value) {
+                Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
+                    Row(Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(alert.text, style = MaterialTheme.typography.bodyLarge)
+                            Text(clockTime(alert.atWall), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        TextButton(onClick = { removing = alert.id.value }) { Text(stringResource(R.string.public_alert_remove)) }
+                    }
+                }
+            }
+        }
+    }
+    removing?.let { id ->
+        val alert = ui.publicAlerts.firstOrNull { it.id.value == id }
+        if (alert == null) {
+            removing = null
+        } else {
+            AlertDialog(
+                onDismissRequest = { removing = null },
+                title = { Text(stringResource(R.string.public_alert_remove_title)) },
+                text = { Text(alert.text) },
+                confirmButton = {
+                    TextButton(onClick = {
+                        removing = null
+                        actions.withdrawPublicAlert(alert.id)
+                    }) { Text(stringResource(R.string.public_alert_remove)) }
+                },
+                dismissButton = { TextButton(onClick = { removing = null }) { Text(stringResource(R.string.bulb_confirm_cancel)) } },
+            )
+        }
     }
     if (composing) {
         PublicAlertDialog(onSend = {

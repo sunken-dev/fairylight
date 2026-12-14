@@ -1,6 +1,7 @@
 package fairylight.sunken.dev.ui.team
 
 import fairylight.core.MessageId
+import fairylight.core.ShownPublicAlert
 import fairylight.core.ZoneId
 import fairylight.core.team.SightingEntry
 import fairylight.core.team.TeamAlert
@@ -25,6 +26,8 @@ data class TeamUi(
     val busy: Boolean = false,
     /** A team phone still uses an older team code version (spec: old code banner). */
     val olderCodeSeen: Boolean = false,
+    /** Public alerts showing on guest phones, newest first. */
+    val publicAlerts: List<ShownPublicAlert> = emptyList(),
 ) {
     fun wallTimeOf(monoMillis: Long): Long = wallNow - (monoNow - monoMillis)
 
@@ -45,5 +48,6 @@ data class TeamActions(
     val reportMissing: (who: String, note: String) -> Unit = { _, _ -> },
     val markFound: (MessageId) -> Unit = {},
     val sendPublicAlert: (String) -> Unit = {},
+    val withdrawPublicAlert: (MessageId) -> Unit = {},
     val find: (TeamAlert) -> Unit = {},
 )

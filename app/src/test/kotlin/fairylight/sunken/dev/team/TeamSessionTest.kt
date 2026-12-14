@@ -312,7 +312,7 @@ class TeamSessionTest {
         val guestNode = world.node(1)
         val teamNode = world.node(2)
         world.air.link(PeerId(1), PeerId(2))
-        val log = fairylight.core.PublicAlertLog(eventId, fairylight.sunken.dev.crypto.TinkPublicAlertVerifier(entrance)::verify)
+        val log = guestLog()
         backgroundScope.launch { guestNode.delivered.collect(log::onDelivered) }
         val kim = session(world, teamNode, "Kim")
         runCurrent()
@@ -320,6 +320,33 @@ class TeamSessionTest {
         teamNode.send(fairylight.core.PublicAlert(wallStart, "Forged", ByteArray(64)), eventId)
         runCurrent()
         assertEquals(listOf("Please leave by the main stairs"), log.alerts.value.map { it.text })
+    }
+
+    private fun guestLog(): fairylight.core.PublicAlertLog {
+        val verifier = fairylight.sunken.dev.crypto.TinkPublicAlertVerifier(entrance)
+        return fairylight.core.PublicAlertLog(eventId, verifier::verify, verifier::verifyWithdrawal)
+    }
+
+    @Test
+    fun a_team_member_takes_a_public_alert_back_on_every_phone() = runTest {
+        val world = World(this)
+        val guestNode = world.node(1)
+        val teamNode = world.node(2)
+        world.air.link(PeerId(1), PeerId(2))
+        val atGuest = guestLog()
+        val own = guestLog()
+        backgroundScope.launch { guestNode.delivered.collect(atGuest::onDelivered) }
+        val kim = TeamSession(team, teamNode, backgroundScope, world.clock, reporterName = { "Kim" }, random = Random(1), memberId = 1,
+            wallClock = { wallStart + testScheduler.currentTime }, onOwnMessage = own::onDelivered)
+        runCurrent()
+        assertTrue(kim.sendPublicAlert("Bar closes"))
+        runCurrent()
+        val shown = atGuest.alerts.value.single()
+        assertEquals("the sender sees its own alert", listOf("Bar closes"), own.alerts.value.map { it.text })
+        kim.withdrawPublicAlert(shown.id)
+        runCurrent()
+        assertTrue(atGuest.alerts.value.isEmpty())
+        assertTrue(own.alerts.value.isEmpty())
     }
 
     @Test

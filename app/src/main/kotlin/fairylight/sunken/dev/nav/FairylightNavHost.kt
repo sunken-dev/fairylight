@@ -288,6 +288,7 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                                 onZoneUsed = { zone -> container.appScope.launch { container.settings.setTeamZone(currentMode.team.event.eventId, zone) } },
                                 clock = container.clock,
                                 wallClock = System::currentTimeMillis,
+                                publicAlerts = container.publicAlerts,
                             )
                         }
                         val ui by teamVm.ui.collectAsStateWithLifecycle()
@@ -307,6 +308,7 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                                 reportMissing = teamVm::reportMissing,
                                 markFound = teamVm::markFound,
                                 sendPublicAlert = teamVm::sendPublicAlert,
+                                withdrawPublicAlert = teamVm::withdrawPublicAlert,
                                 find = { alert -> backStack.add(Route.FindPerson(alert.id.value)) },
                             ),
                             notificationsAllowed = notificationsOn,

@@ -7,6 +7,8 @@ import fairylight.core.MonotonicClock
 import fairylight.core.ZoneId
 import fairylight.sunken.dev.team.TeamSession
 import kotlinx.coroutines.delay
+import fairylight.core.ShownPublicAlert
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -22,6 +24,8 @@ class TeamViewModel(
     clock: MonotonicClock,
     wallClock: () -> Long,
     tickMillis: Long = 30_000,
+    /** Public alerts showing on guest phones tonight. */
+    publicAlerts: StateFlow<List<ShownPublicAlert>> = MutableStateFlow(emptyList()),
 ) : ViewModel() {
     private val ticks = flow {
         while (true) {
@@ -30,9 +34,12 @@ class TeamViewModel(
         }
     }
 
-    private val board = combine(session.board.broadcasts, session.board.statuses, session.board.missing, session.busy, session.olderCodeSeenAt) { b, s, m, busy, older ->
-        BoardPart(b, s, m, busy, older)
-    }
+    private val board = combine(
+        combine(session.board.broadcasts, session.board.statuses, session.board.missing, session.busy, session.olderCodeSeenAt) { b, s, m, busy, older ->
+            BoardPart(b, s, m, busy, older)
+        },
+        publicAlerts,
+    ) { part, public -> part.copy(publicAlerts = public) }
 
     val ui: StateFlow<TeamUi> = combine(session.inbox.alerts, session.sightings.entries, myZone, board, ticks) { alerts, entries, zone, part, _ ->
         val wallNow = wallClock()
@@ -47,6 +54,7 @@ class TeamViewModel(
             missing = part.missing,
             busy = part.busy,
             olderCodeSeen = part.olderAt != null && wallNow - part.olderAt < OLD_CODE_BANNER_MILLIS,
+            publicAlerts = part.publicAlerts,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TeamUi.EMPTY.copy(monoNow = clock.nowMillis(), wallNow = wallClock()))
 
@@ -70,12 +78,17 @@ class TeamViewModel(
         viewModelScope.launch { session.sendPublicAlert(text) }
     }
 
+    fun withdrawPublicAlert(id: MessageId) {
+        viewModelScope.launch { session.withdrawPublicAlert(id) }
+    }
+
     private data class BoardPart(
         val broadcasts: List<fairylight.core.team.TeamMessage.Broadcast>,
         val statuses: List<fairylight.core.team.MemberStatus>,
         val missing: List<fairylight.core.team.MissingPerson>,
         val busy: Boolean,
         val olderAt: Long?,
+        val publicAlerts: List<ShownPublicAlert> = emptyList(),
     )
 
     private companion object {
