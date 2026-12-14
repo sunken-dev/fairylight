@@ -20,8 +20,11 @@ enum class InvalidReason { NOT_FAIRYLIGHT, UNSUPPORTED_VERSION, MALFORMED }
  * Version 2 adds the guest identity byte after the zones; version 1 codes mean wrist numbers.
  */
 object CodeFormat {
-    const val ENTRANCE_HOST = "fairylight.example"
+    const val ENTRANCE_HOST = "fairylight.sunken.dev"
     private const val ENTRANCE_PREFIX = "https://$ENTRANCE_HOST/e#"
+
+    /** Placeholder host of codes made before the app had its own domain; still accepted. */
+    private const val LEGACY_ENTRANCE_PREFIX = "https://fairylight.example/e#"
     private const val TEAM_PREFIX = "FLT1:"
     private const val FORMAT_VERSION: Byte = 2
     private const val FORMAT_VERSION_WITHOUT_IDENTITY: Byte = 1
@@ -37,9 +40,17 @@ object CodeFormat {
     fun encodeTeam(code: TeamCode): String =
         TEAM_PREFIX + encoder.encodeToString(write(KIND_TEAM, code.event, code.teamKey, code.signingKey, code.wristPrivateKey))
 
+    private val codeInText = Regex(
+        "(?:" + listOf(ENTRANCE_PREFIX, LEGACY_ENTRANCE_PREFIX, TEAM_PREFIX).joinToString("|") { Regex.escape(it) } + ")[A-Za-z0-9_-]+",
+    )
+
+    /** The first Fairylight code inside shared text (e.g. a chat message with the link), or null. */
+    fun find(text: String): String? = codeInText.find(text)?.value
+
     fun decode(text: String): DecodedCode {
         val (expectedKind, encoded) = when {
             text.startsWith(ENTRANCE_PREFIX) -> KIND_ENTRANCE to text.removePrefix(ENTRANCE_PREFIX)
+            text.startsWith(LEGACY_ENTRANCE_PREFIX) -> KIND_ENTRANCE to text.removePrefix(LEGACY_ENTRANCE_PREFIX)
             text.startsWith(TEAM_PREFIX) -> KIND_TEAM to text.removePrefix(TEAM_PREFIX)
             else -> return DecodedCode.Invalid(InvalidReason.NOT_FAIRYLIGHT)
         }

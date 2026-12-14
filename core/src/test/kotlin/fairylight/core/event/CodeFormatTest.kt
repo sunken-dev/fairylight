@@ -69,6 +69,24 @@ class CodeFormatTest {
         2 + 4 + 2 + info.name.encodeToByteArray().size + 8 + 8 + 4 + 1 + info.zones.sumOf { 2 + it.encodeToByteArray().size }
 
     @Test
+    fun entrance_codes_use_the_app_domain_and_old_links_still_work() {
+        val text = CodeFormat.encodeEntrance(entrance)
+        assertTrue(text.startsWith("https://fairylight.sunken.dev/e#"))
+        val legacy = text.replace("https://fairylight.sunken.dev/", "https://fairylight.example/")
+        assertEquals(DecodedCode.Entrance(entrance), CodeFormat.decode(legacy))
+    }
+
+    @Test
+    fun codes_are_found_inside_shared_text() {
+        val link = CodeFormat.encodeEntrance(entrance)
+        assertEquals(link, CodeFormat.find("Here is tonight's code:\n$link\nSee you!"))
+        assertEquals(link, CodeFormat.find("$link."))
+        val team = CodeFormat.encodeTeam(team)
+        assertEquals(team, CodeFormat.find("team: $team"))
+        assertEquals(null, CodeFormat.find("nothing here https://example.com/e#abc"))
+    }
+
+    @Test
     fun foreign_text_is_not_fairylight() {
         assertEquals(DecodedCode.Invalid(InvalidReason.NOT_FAIRYLIGHT), CodeFormat.decode("https://example.com/hello"))
         assertEquals(DecodedCode.Invalid(InvalidReason.NOT_FAIRYLIGHT), CodeFormat.decode(""))
