@@ -90,12 +90,18 @@ internal fun AlertsTab(team: TeamCode, ui: TeamUi, actions: TeamActions) {
             item(key = "zone") { MyZoneRow(team, ui.myZone, onChange = { changingZone = true }) }
             if (open.isEmpty() && earlier.isEmpty()) {
                 item(key = "empty") {
-                    Text(
-                        stringResource(R.string.alerts_empty),
-                        style = MaterialTheme.typography.titleMedium,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth().padding(top = 48.dp),
-                    )
+                    Column(
+                        Modifier.fillParentMaxHeight(0.8f).fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.size(88.dp)) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(Icons.Filled.Notifications, contentDescription = null, modifier = Modifier.size(40.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
+                            }
+                        }
+                        Text(stringResource(R.string.alerts_empty), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+                    }
                 }
             }
             items(open, key = { "a" + it.id.value }) { alert ->
