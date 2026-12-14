@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Create
 import androidx.compose.material.icons.filled.Face
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
@@ -71,6 +72,8 @@ fun SettingsScreen(
     onLeaveEvent: () -> Unit,
     onAboutTapped: () -> Unit = {},
     onShareCode: () -> Unit = {},
+    profile: String? = null,
+    onEditProfile: () -> Unit = {},
 ) {
     val context = LocalContext.current
     var confirmLeave by rememberSaveable { mutableStateOf(false) }
@@ -92,6 +95,9 @@ fun SettingsScreen(
             Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            SettingsGroup(stringResource(R.string.settings_group_you)) {
+                SettingsRow(Icons.Filled.Person, stringResource(R.string.settings_profile), profile ?: stringResource(R.string.settings_profile_unset), onEditProfile)
+            }
             SettingsGroup(stringResource(R.string.settings_group_event)) {
                 SettingsRow(Icons.Filled.Search, stringResource(R.string.settings_scan), stringResource(R.string.settings_scan_summary), onScan)
                 if (event == EventSettingsState.NONE) {

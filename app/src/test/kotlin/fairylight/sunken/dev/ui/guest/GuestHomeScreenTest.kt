@@ -64,6 +64,23 @@ class GuestHomeScreenTest {
     }
 
     @Test
+    fun name_field_starts_with_my_name_from_settings() {
+        rule.setContent {
+            FairylightTheme {
+                GuestHomeScreen(
+                    ui = state(GuestPhase.SENT).copy(identity = GuestIdentity.NAME),
+                    practiceBanner = false,
+                    onBulbTriggered = {},
+                    onWristNumberSubmitted = {},
+                    onOpenSettings = {},
+                    myName = "Kim (they/them)",
+                )
+            }
+        }
+        rule.onNodeWithText("Kim (they/them)").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
     fun name_events_ask_for_a_name_instead_of_a_number() {
         show(state(GuestPhase.SENT).copy(identity = GuestIdentity.NAME))
         rule.onNodeWithText("Your name (optional)").performScrollTo().performTextInput("Alex B.")

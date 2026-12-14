@@ -68,7 +68,7 @@ Anti-goals (failure even if it "works")
 - Notification action "Switch off until the event ends" for guests leaving early.
 
 ### Team
-- One-time short name; zone picker (team taps their zone).
+- Name and pronouns live in Settings ("Your name": any name or nickname, explicitly not necessarily the real one; pronouns she/her, he/him, they/them, any, none or own text) and are entered once; team reports show "Name (pronouns)", and the guest name field after calling is pre-filled with it (user decision 2026-12-14). Team members have no default zone: the zone is always their last known one (last report or "Your zone · Change" on the Sightings tab). Zones are picked from a scrollable radio list so ten or more stay easy.
 - Tabs (bottom navigation bar): **Alerts**, **Sightings**, **Team** (broadcast + status list + missing persons), **More** (public alert, codes, debug).
 - Alerts: zone, age ("x min ago" from carried age), wrist number marked *unverified*, actions *I'm coming* and *Resolved*. Phones ring and vibrate until someone is coming, also in silent mode (alarm audio usage + notification channel; full-screen intent where allowed — to be checked on device).
 - Sightings (user decision, first draft): **who** (wrist number, optional "unknown") and **where** (zone, preselected to the reporter's zone). No category / "what" yet. Every sighting records its time. When a wrist number is reported, the sighting shows how often and when that number was already reported (list of earlier times and zones); repeats are highlighted.
@@ -80,7 +80,7 @@ Anti-goals (failure even if it "works")
 - "Someone is still on the old code" banner after a team-code version bump.
 
 ### Organizer
-- New event: name, date, expiry (default end + a few hours, per plan), zone short names, and how guests identify: **wristband number or name** (user decision 2026-12-14; the same choice is meant for "who" in sightings and missing persons). Carried in the event codes (format version 2; version 1 codes mean wristband number). Generates team key (AEAD), signing key pair, wrist-number encryption key pair, event ID, version.
+- New event: name (default: today's date), date, expiry (default end + a few hours, per plan), zone short names, and how guests identify: **wristband number or name** (user decision 2026-12-14; the same choice is meant for "who" in sightings and missing persons). Organizer switch "Reporters choose the zone" (default on); off means a report always uses the reporter's last known zone. Both are carried in the event codes (format version 3: identity byte and a flags byte; version 1 codes mean wristband number, versions 1–2 mean reporters choose). Generates team key (AEAD), signing key pair, wrist-number encryption key pair, event ID, version.
 - Shows team code (screen only, warning not to print) and entrance code (printable/shareable as image). Entrance code contains download link, event ID, expiry, public verify key, public encryption key.
 - New team code version: new AEAD key, same signing key.
 - Clock check on scan: warn when phone clock is outside the code's validity window.

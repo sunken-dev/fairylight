@@ -2,6 +2,10 @@ package fairylight.sunken.dev.ui.team
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -16,7 +20,6 @@ import fairylight.core.team.SightingEntry
 import fairylight.core.team.TeamAlert
 import fairylight.core.team.TeamAlertPhase
 import fairylight.sunken.dev.crypto.EventKeys
-import fairylight.sunken.dev.team.TeamProfile
 import fairylight.sunken.dev.ui.theme.FairylightTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -106,9 +109,9 @@ class TeamHomeScreenTest {
     }
 
     @Test
-    fun report_preselects_my_zone_and_sends_who_and_where() {
+    fun report_preselects_my_last_zone_and_sends_who_and_where() {
         val reports = mutableListOf<Pair<String?, ZoneId>>()
-        show(TeamUi.EMPTY.copy(profile = TeamProfile("Kim", ZoneId(1)), monoNow = now), TeamActions(report = { who, zone -> reports += who to zone }))
+        show(TeamUi.EMPTY.copy(myZone = ZoneId(1), monoNow = now), TeamActions(report = { who, zone -> reports += who to zone }))
         rule.onNodeWithText("Sightings").performClick()
         rule.onNodeWithText("Report someone").performClick()
         rule.onNodeWithText("Wrist number").performTextInput("17")
@@ -119,12 +122,60 @@ class TeamHomeScreenTest {
     @Test
     fun unknown_person_is_sent_without_who() {
         val reports = mutableListOf<Pair<String?, ZoneId>>()
-        show(TeamUi.EMPTY.copy(profile = TeamProfile("Kim", ZoneId(0)), monoNow = now), TeamActions(report = { who, zone -> reports += who to zone }))
+        show(TeamUi.EMPTY.copy(myZone = ZoneId(0), monoNow = now), TeamActions(report = { who, zone -> reports += who to zone }))
         rule.onNodeWithText("Sightings").performClick()
         rule.onNodeWithText("Report someone").performClick()
         rule.onNodeWithText("Unknown").performClick()
         rule.onNodeWithText("Send").performClick()
         assertEquals(listOf<Pair<String?, ZoneId>>(null to ZoneId(0)), reports)
+    }
+
+    @Test
+    fun many_zones_are_listed_and_selectable() {
+        val big = EventKeys.newEvent(EventInfo(EventId(2), "Big", 0, 3_600_000, 1, (1..12).map { "Zone $it" }))
+        val reports = mutableListOf<Pair<String?, ZoneId>>()
+        rule.setContent {
+            FairylightTheme {
+                TeamHomeScreen(team = big, deviceSecure = true, ui = TeamUi.EMPTY.copy(monoNow = now), actions = TeamActions(report = { w, z -> reports += w to z }), onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {})
+            }
+        }
+        rule.onNodeWithText("Sightings").performClick()
+        rule.onNodeWithText("Report someone").performClick()
+        rule.onNodeWithText("Unknown").performClick()
+        rule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup) and hasScrollToIndexAction())
+            .performScrollToNode(hasText("Zone 11"))
+        rule.onNodeWithText("Zone 11").performClick()
+        rule.onNodeWithText("Send").performClick()
+        assertEquals(listOf<Pair<String?, ZoneId>>(null to ZoneId(10)), reports)
+    }
+
+    @Test
+    fun without_choosing_the_last_zone_is_shown_and_used() {
+        val fixedTeam = EventKeys.newEvent(EventInfo(EventId(3), "Fixed", 0, 3_600_000, 1, listOf("Bar", "Garden"), reporterPicksZone = false))
+        val reports = mutableListOf<Pair<String?, ZoneId>>()
+        rule.setContent {
+            FairylightTheme {
+                TeamHomeScreen(team = fixedTeam, deviceSecure = true, ui = TeamUi.EMPTY.copy(myZone = ZoneId(1), monoNow = now), actions = TeamActions(report = { w, z -> reports += w to z }), onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {})
+            }
+        }
+        rule.onNodeWithText("Sightings").performClick()
+        rule.onNodeWithText("Report someone").performClick()
+        rule.onNodeWithText("Bar").assertDoesNotExist()
+        rule.onNodeWithText("your last zone", substring = true).assertExists()
+        rule.onNodeWithText("Unknown").performClick()
+        rule.onNodeWithText("Send").performClick()
+        assertEquals(listOf<Pair<String?, ZoneId>>(null to ZoneId(1)), reports)
+    }
+
+    @Test
+    fun my_zone_can_be_changed_from_the_sightings_tab() {
+        val changes = mutableListOf<ZoneId>()
+        show(TeamUi.EMPTY.copy(myZone = null, monoNow = now), TeamActions(setMyZone = { changes += it }))
+        rule.onNodeWithText("Sightings").performClick()
+        rule.onNodeWithText("Your zone: not set", substring = true).assertExists()
+        rule.onNodeWithText("Change").performClick()
+        rule.onNodeWithText("Garden").performClick()
+        assertEquals(listOf(ZoneId(1)), changes)
     }
 
     @Test

@@ -4,7 +4,6 @@ import fairylight.core.MessageId
 import fairylight.core.ZoneId
 import fairylight.core.team.SightingEntry
 import fairylight.core.team.TeamAlert
-import fairylight.sunken.dev.team.TeamProfile
 
 /** A sighting with the earlier sightings of the same person, newest first. */
 data class SightingRow(val entry: SightingEntry, val earlier: List<SightingEntry>)
@@ -13,14 +12,15 @@ data class SightingRow(val entry: SightingEntry, val earlier: List<SightingEntry
 data class TeamUi(
     val alerts: List<TeamAlert>,
     val sightings: List<SightingRow>,
-    val profile: TeamProfile?,
+    /** This member's last known zone tonight; null when not known yet. */
+    val myZone: ZoneId?,
     val monoNow: Long,
     val wallNow: Long,
 ) {
     fun wallTimeOf(monoMillis: Long): Long = wallNow - (monoNow - monoMillis)
 
     companion object {
-        val EMPTY = TeamUi(emptyList(), emptyList(), profile = null, monoNow = 0, wallNow = 0)
+        val EMPTY = TeamUi(emptyList(), emptyList(), myZone = null, monoNow = 0, wallNow = 0)
     }
 }
 
@@ -30,4 +30,5 @@ data class TeamActions(
     val report: (who: String?, zone: ZoneId) -> Unit = { _, _ -> },
     val shareCode: () -> Unit = {},
     val editProfile: () -> Unit = {},
+    val setMyZone: (ZoneId) -> Unit = {},
 )

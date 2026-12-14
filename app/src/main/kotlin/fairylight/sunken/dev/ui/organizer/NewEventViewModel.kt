@@ -25,6 +25,7 @@ data class NewEventState(
     val zones: List<String>,
     val errors: Set<NewEventError>,
     val identity: GuestIdentity = GuestIdentity.WRIST_NUMBER,
+    val reporterPicksZone: Boolean = true,
 ) {
     val expiresAtMillis: Long get() = EventRules.defaultExpiry(endMillis)
 }
@@ -34,8 +35,9 @@ class NewEventViewModel(
     private val repository: EventRepository,
     private val wallClock: () -> Long,
     defaultEnd: Long = nextFourAm(wallClock()),
+    defaultName: String = today(wallClock()),
 ) : ViewModel() {
-    private val _state = MutableStateFlow(validate(NewEventState("", defaultEnd, DEFAULT_ZONES, emptySet())))
+    private val _state = MutableStateFlow(validate(NewEventState(defaultName, defaultEnd, DEFAULT_ZONES, emptySet())))
     val state: StateFlow<NewEventState> = _state.asStateFlow()
 
     fun setName(name: String) = change { it.copy(name = name) }
@@ -43,6 +45,8 @@ class NewEventViewModel(
     fun setEnd(endMillis: Long) = change { it.copy(endMillis = endMillis) }
 
     fun setIdentity(identity: GuestIdentity) = change { it.copy(identity = identity) }
+
+    fun setReporterPicksZone(picks: Boolean) = change { it.copy(reporterPicksZone = picks) }
 
     fun addZone(zone: String): ZoneProblem? {
         val name = zone.trim()
@@ -80,6 +84,7 @@ class NewEventViewModel(
                 version = 1,
                 zones = current.zones,
                 identity = current.identity,
+                reporterPicksZone = current.reporterPicksZone,
             ),
         )
         if (created == null) _state.value = current.copy(errors = setOf(NewEventError.NOT_SAVED))
@@ -104,6 +109,11 @@ class NewEventViewModel(
     private companion object {
         val DEFAULT_ZONES = listOf("Meeting point", "Bar", "Main room")
         val random = SecureRandom()
+
+        /** Tonight's date as the default event name, e.g. "Monday, 14 December 2026". */
+        fun today(now: Long): String = Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault())
+            .format(java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.FULL))
+            .take(EventInfo.MAX_NAME_LENGTH)
 
         /** Parties end in the early morning: default to the next 04:00 local time. */
         fun nextFourAm(now: Long): Long {

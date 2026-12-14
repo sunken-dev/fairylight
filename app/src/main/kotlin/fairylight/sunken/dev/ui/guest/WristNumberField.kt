@@ -24,8 +24,13 @@ import fairylight.sunken.dev.R
 
 /** Optional wrist number or name after an alert, as the event asks; it never delays the alert itself. */
 @Composable
-fun WristNumberField(onSubmit: (String) -> Unit, modifier: Modifier = Modifier, identity: GuestIdentity = GuestIdentity.WRIST_NUMBER) {
-    var value by rememberSaveable { mutableStateOf("") }
+fun WristNumberField(
+    onSubmit: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    identity: GuestIdentity = GuestIdentity.WRIST_NUMBER,
+    initial: String? = null,
+) {
+    var value by rememberSaveable { mutableStateOf(if (identity == GuestIdentity.NAME) identity.limit(initial ?: "") else "") }
     val submit = { if (value.isNotBlank()) onSubmit(value) }
     val byName = identity == GuestIdentity.NAME
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {

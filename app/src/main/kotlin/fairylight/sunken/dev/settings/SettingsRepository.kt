@@ -9,8 +9,7 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import fairylight.core.EventId
 import fairylight.core.ZoneId
-import fairylight.core.team.TeamMessage
-import fairylight.sunken.dev.team.TeamProfile
+import fairylight.sunken.dev.profile.UserProfile
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -47,27 +46,36 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         it[SERVICE_EXPECTED] = expected
     }
 
-    /** This team member's name and zone for [eventId]; null until set for this event. */
-    fun teamProfile(eventId: EventId): Flow<TeamProfile?> = dataStore.data.map {
-        val name = it[TEAM_NAME]
-        val zone = it[TEAM_ZONE]
-        if (it[TEAM_EVENT] == eventId.value && name != null && zone != null) TeamProfile(name, ZoneId(zone)) else null
+    /** Name and pronouns from Settings; null until set. */
+    val userProfile: Flow<UserProfile?> = dataStore.data.map { prefs ->
+        prefs[USER_NAME]?.let { UserProfile(it, prefs[USER_PRONOUNS]) }
     }
 
-    suspend fun setTeamProfile(eventId: EventId, profile: TeamProfile) {
+    suspend fun setUserProfile(profile: UserProfile) {
         val name = profile.name.trim()
-        require(TeamProfile.validName(name)) { "Team names have 1 to ${TeamMessage.MAX_NAME_LENGTH} characters" }
+        require(UserProfile.validName(name)) { "Names have 1 to ${UserProfile.MAX_NAME_LENGTH} characters" }
+        val pronouns = profile.pronouns?.trim()?.take(UserProfile.MAX_PRONOUNS_LENGTH)?.takeIf { it.isNotEmpty() }
         dataStore.edit {
-            it[TEAM_EVENT] = eventId.value
-            it[TEAM_NAME] = name
-            it[TEAM_ZONE] = profile.zone.value
+            it[USER_NAME] = name
+            if (pronouns != null) it[USER_PRONOUNS] = pronouns else it.remove(USER_PRONOUNS)
         }
     }
 
-    suspend fun clearTeamProfile() {
+    /** The last zone this team member reported from or set, for [eventId]; null when unknown. */
+    fun teamZone(eventId: EventId): Flow<ZoneId?> = dataStore.data.map {
+        if (it[TEAM_EVENT] == eventId.value) it[TEAM_ZONE]?.let(::ZoneId) else null
+    }
+
+    suspend fun setTeamZone(eventId: EventId, zone: ZoneId) {
+        dataStore.edit {
+            it[TEAM_EVENT] = eventId.value
+            it[TEAM_ZONE] = zone.value
+        }
+    }
+
+    suspend fun clearTeamZone() {
         dataStore.edit {
             it.remove(TEAM_EVENT)
-            it.remove(TEAM_NAME)
             it.remove(TEAM_ZONE)
         }
     }
@@ -88,8 +96,9 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         val LAST_HEARTBEAT_BOOT = intPreferencesKey("last_heartbeat_boot")
         val SERVICE_EXPECTED = booleanPreferencesKey("service_expected")
         val TEAM_EVENT = intPreferencesKey("team_profile_event")
-        val TEAM_NAME = stringPreferencesKey("team_profile_name")
         val TEAM_ZONE = intPreferencesKey("team_profile_zone")
+        val USER_NAME = stringPreferencesKey("user_name")
+        val USER_PRONOUNS = stringPreferencesKey("user_pronouns")
     }
 }
 

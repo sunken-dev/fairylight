@@ -194,10 +194,6 @@
     <string name="settings_share_code">Code teilen</string>
     <string name="settings_share_code_summary">Schick ihn Freund*innen, zum Beispiel im Chat</string>
     <string name="share_code_message">Mach bei %1$s mit Fairylight mit:\n%2$s</string>
-    <string name="team_profile_title">Dein Team-Profil</string>
-    <string name="team_profile_text">Das Team sieht deinen Namen bei deinen Meldungen. Deine Zone ist beim Melden schon ausgewählt.</string>
-    <string name="team_profile_name">Dein Name fürs Team</string>
-    <string name="team_profile_zone">Wo bist du meistens?</string>
     <string name="team_profile_save">Speichern</string>
     <string name="team_tab_alerts">Rufe</string>
     <string name="team_tab_sightings">Sichtungen</string>
@@ -239,4 +235,27 @@
     <string name="ringing_text">Zone: %1$s. Tippen zum Öffnen.</string>
     <string name="ringing_text_no_zone">Tippen zum Öffnen.</string>
     <string name="team_notifications_off">Benachrichtigungen sind aus. Dieses Handy kann bei Rufen nicht klingeln. Schalte sie in den App-Einstellungen ein.</string>
+    <string name="profile_title">Dein Name</string>
+    <string name="profile_name">Name oder Spitzname</string>
+    <string name="profile_name_hint">Das muss nicht dein echter Name sein. Das Team sieht ihn bei deinen Meldungen und Rufen.</string>
+    <string name="profile_pronouns">Pronomen (freiwillig)</string>
+    <string name="profile_pronouns_none">Keine Pronomen</string>
+    <string name="profile_pronouns_other">Andere</string>
+    <string name="profile_pronouns_own">Deine Pronomen</string>
+    <string-array name="pronoun_presets">
+        <item>sie/ihr</item>
+        <item>er/ihm</item>
+        <item>they/them</item>
+        <item>alle Pronomen</item>
+    </string-array>
+    <string name="settings_profile">Dein Name</string>
+    <string name="settings_profile_unset">Noch nicht festgelegt. Wird für Team-Meldungen genutzt.</string>
+    <string name="settings_group_you">Du</string>
+    <string name="my_zone">Deine Zone: %1$s</string>
+    <string name="my_zone_unknown">nicht festgelegt</string>
+    <string name="my_zone_change">Ändern</string>
+    <string name="my_zone_title">Wo bist du gerade?</string>
+    <string name="sighting_where_fixed">%1$s (deine letzte Zone)</string>
+    <string name="organizer_reporter_zone">Meldende wählen die Zone</string>
+    <string name="organizer_reporter_zone_hint">Wenn das aus ist, nutzt eine Meldung immer die letzte Zone der meldenden Person.</string>
 </resources>

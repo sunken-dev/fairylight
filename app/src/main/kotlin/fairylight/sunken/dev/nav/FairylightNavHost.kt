@@ -48,9 +48,9 @@ import fairylight.sunken.dev.ui.settings.EventSettingsState
 import fairylight.sunken.dev.ui.settings.SettingsScreen
 import fairylight.sunken.dev.ui.team.TeamHomeScreen
 import fairylight.sunken.dev.ui.team.TeamActions
-import fairylight.sunken.dev.ui.team.TeamProfileDialog
+import fairylight.sunken.dev.ui.profile.ProfileDialog
 import fairylight.sunken.dev.ui.team.TeamViewModel
-import fairylight.sunken.dev.team.ProfileState
+import fairylight.sunken.dev.profile.ProfileState
 import androidx.compose.runtime.saveable.rememberSaveable
 import fairylight.sunken.dev.ui.setup.SetupBanner
 import fairylight.sunken.dev.ui.setup.SetupRoute
@@ -182,14 +182,20 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                         onPauseOrDispose { }
                     }
                     val session by container.team.collectAsStateWithLifecycle()
-                    val profileState by container.teamProfileState.collectAsStateWithLifecycle()
+                    val profileState by container.userProfileState.collectAsStateWithLifecycle()
                     val profile = (profileState as? ProfileState.Loaded)?.profile
                     var editingProfile by rememberSaveable { mutableStateOf(false) }
                     val scope = rememberCoroutineScope()
                     val current = session
                     if (current != null) {
                         val teamVm = viewModel(key = "team-${System.identityHashCode(current)}") {
-                            TeamViewModel(current, container.teamProfile, container.clock, System::currentTimeMillis)
+                            TeamViewModel(
+                                session = current,
+                                myZone = container.teamZone,
+                                onZoneUsed = { zone -> container.appScope.launch { container.settings.setTeamZone(currentMode.team.event.eventId, zone) } },
+                                clock = container.clock,
+                                wallClock = System::currentTimeMillis,
+                            )
                         }
                         val ui by teamVm.ui.collectAsStateWithLifecycle()
                         TeamHomeScreen(
@@ -202,6 +208,7 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                                 report = teamVm::report,
                                 shareCode = { shareTonightsCode(context, resources, currentMode) },
                                 editProfile = { editingProfile = true },
+                                setMyZone = { zone -> scope.launch { container.settings.setTeamZone(currentMode.team.event.eventId, zone) } },
                             ),
                             notificationsAllowed = notificationsOn,
                             onOpenAppSettings = {
@@ -228,20 +235,21 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                         )
                     }
                     if ((profileState is ProfileState.Loaded && profile == null) || editingProfile) {
-                        TeamProfileDialog(
-                            zones = currentMode.team.event.zones,
+                        ProfileDialog(
                             initial = profile,
                             onSave = { chosen ->
                                 editingProfile = false
-                                scope.launch { container.settings.setTeamProfile(currentMode.team.event.eventId, chosen) }
+                                scope.launch { container.settings.setUserProfile(chosen) }
                             },
                             onDismiss = if (profile == null) null else ({ editingProfile = false }),
                         )
                     }
                 } else {
+                    val me by container.userProfileState.collectAsStateWithLifecycle()
                     GuestHomeScreen(
                         ui = ui,
                         practiceBanner = false,
+                        myName = (me as? ProfileState.Loaded)?.profile?.display,
                         onBulbTriggered = vm::onBulbTriggered,
                         onWristNumberSubmitted = vm::onWristNumberSubmitted,
                         onOpenSettings = { backStack.add(Route.Settings) },
@@ -300,7 +308,22 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                 val mode by container.events.mode.collectAsStateWithLifecycle()
                 val taps = remember { TapCounter(now = container.clock::nowMillis) }
                 val debugOpened = stringResource(R.string.debug_opened)
+                val me by container.userProfileState.collectAsStateWithLifecycle()
+                var editingMe by rememberSaveable { mutableStateOf(false) }
+                val settingsScope = rememberCoroutineScope()
+                if (editingMe) {
+                    ProfileDialog(
+                        initial = (me as? ProfileState.Loaded)?.profile,
+                        onSave = {
+                            editingMe = false
+                            settingsScope.launch { container.settings.setUserProfile(it) }
+                        },
+                        onDismiss = { editingMe = false },
+                    )
+                }
                 SettingsScreen(
+                    profile = (me as? ProfileState.Loaded)?.profile?.display,
+                    onEditProfile = { editingMe = true },
                     event = when (mode) {
                         EventMode.None -> EventSettingsState.NONE
                         is EventMode.Guest -> EventSettingsState.GUEST

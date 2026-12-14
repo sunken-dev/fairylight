@@ -47,8 +47,8 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
 import fairylight.core.event.TeamCode
 import fairylight.sunken.dev.team.TeamSession
-import fairylight.sunken.dev.team.TeamProfile
-import fairylight.sunken.dev.team.ProfileState
+import fairylight.sunken.dev.profile.ProfileState
+import fairylight.core.ZoneId
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.StateFlow
@@ -110,13 +110,14 @@ class AppContainer(context: Context, storageAead: Aead?, onEventEnded: ((String)
 
     private val openAlerts = OpenAlertStore(File(context.filesDir, "open-alert"))
 
-    /** This phone's team profile for tonight's event; Loading until storage has been read. */
-    val teamProfileState: StateFlow<ProfileState> = events.mode
-        .flatMapLatest { mode -> mode.event?.let { event -> settings.teamProfile(event.eventId).map { ProfileState.Loaded(it) } } ?: flowOf(ProfileState.Loaded(null)) }
+    /** Name and pronouns from Settings; Loading until storage has been read. */
+    val userProfileState: StateFlow<ProfileState> = settings.userProfile
+        .map { ProfileState.Loaded(it) }
         .stateIn(appScope, SharingStarted.Eagerly, ProfileState.Loading)
 
-    val teamProfile: StateFlow<TeamProfile?> = teamProfileState
-        .map { (it as? ProfileState.Loaded)?.profile }
+    /** This team member's last known zone at tonight's event. */
+    val teamZone: StateFlow<ZoneId?> = events.mode
+        .flatMapLatest { mode -> mode.event?.let { settings.teamZone(it.eventId) } ?: flowOf(null) }
         .stateIn(appScope, SharingStarted.Eagerly, null)
 
     private val _team = MutableStateFlow<TeamSession?>(null)
@@ -159,7 +160,7 @@ class AppContainer(context: Context, storageAead: Aead?, onEventEnded: ((String)
                         running.adopt(teamCode)
                     } else {
                         running?.close()
-                        _team.value = teamCode?.let { TeamSession(it, realNode, appScope, clock, profile = { teamProfile.value }) }
+                        _team.value = teamCode?.let { TeamSession(it, realNode, appScope, clock, reporterName = { (userProfileState.value as? ProfileState.Loaded)?.profile?.display }) }
                     }
                     currentTeam = teamCode
                 }
@@ -169,7 +170,7 @@ class AppContainer(context: Context, storageAead: Aead?, onEventEnded: ((String)
                 if (previousEvent != null && currentEvent != previousEvent) {
                     realTracker.reset()
                     // Event-scoped data is wiped with the event (spec: Data lifetime).
-                    appScope.launch { settings.clearTeamProfile() }
+                    appScope.launch { settings.clearTeamZone() }
                 }
                 previousEvent = currentEvent
             }

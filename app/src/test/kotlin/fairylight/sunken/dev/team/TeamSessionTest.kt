@@ -40,7 +40,7 @@ class TeamSessionTest {
     }
 
     private fun TestScope.session(world: World, node: MeshNode, name: String, seed: Int = 1) =
-        TeamSession(team, node, backgroundScope, world.clock, profile = { TeamProfile(name, ZoneId(0)) }, random = Random(seed))
+        TeamSession(team, node, backgroundScope, world.clock, reporterName = { name }, random = Random(seed))
 
     @Test
     fun first_team_phone_confirms_receipt_and_coming_reaches_the_guest() = runTest {

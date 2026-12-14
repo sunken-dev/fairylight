@@ -24,6 +24,7 @@ class NewEventViewModelTest {
 
     @Test
     fun defaults_are_valid_once_named() {
+        vm.setName("")
         assertTrue(NewEventError.NAME_MISSING in errors())
         vm.setName("Kellerparty")
         assertEquals(emptySet<NewEventError>(), errors())
@@ -92,6 +93,16 @@ class NewEventViewModelTest {
     }
 
     @Test
+    fun default_name_is_today_and_reporters_choose_the_zone() {
+        assertTrue(vm.state.value.name.isNotBlank())
+        assertTrue(NewEventError.NAME_MISSING !in vm.state.value.errors)
+        assertEquals(true, vm.state.value.reporterPicksZone)
+        vm.setReporterPicksZone(false)
+        assertEquals(true, vm.create(deviceSecure = true))
+        assertEquals(false, (repo.mode.value as EventMode.Team).team.event.reporterPicksZone)
+    }
+
+    @Test
     fun create_needs_a_screen_lock() {
         vm.setName("Kellerparty")
         assertEquals(false, vm.create(deviceSecure = false))
@@ -101,6 +112,7 @@ class NewEventViewModelTest {
 
     @Test
     fun create_with_errors_does_nothing() {
+        vm.setName("")
         assertEquals(false, vm.create(deviceSecure = true))
         assertEquals(EventMode.None, repo.mode.value)
     }

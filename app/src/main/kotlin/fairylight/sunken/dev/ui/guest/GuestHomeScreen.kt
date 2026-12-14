@@ -65,6 +65,8 @@ fun GuestHomeScreen(
     banner: @Composable () -> Unit = {},
     /** Pinned to the bottom over the content (practice guide); the content never moves for it. */
     bottom: (@Composable () -> Unit)? = null,
+    /** Name and pronouns from Settings, offered as the name after calling. */
+    myName: String? = null,
 ) {
     val alert = ui.alert
     val open = alert.phase == GuestPhase.SENT || alert.phase == GuestPhase.RECEIVED
@@ -151,7 +153,7 @@ fun GuestHomeScreen(
                 } else if (!ui.canAddWristNumber) {
                     GuestStatusCard(stringResource(R.string.wrist_needs_code), StatusTone.INFO)
                 } else {
-                    WristNumberField(onSubmit = onWristNumberSubmitted, modifier = Modifier.fillMaxWidth(), identity = ui.identity)
+                    WristNumberField(onSubmit = onWristNumberSubmitted, modifier = Modifier.fillMaxWidth(), identity = ui.identity, initial = myName)
                 }
             }
             if (bottom != null) Spacer(Modifier.height(with(LocalDensity.current) { bottomReserve.toDp() }))

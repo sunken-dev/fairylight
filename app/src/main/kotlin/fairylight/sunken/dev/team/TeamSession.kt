@@ -40,7 +40,8 @@ class TeamSession(
     private val node: MeshNode,
     parent: CoroutineScope,
     private val clock: MonotonicClock,
-    private val profile: () -> TeamProfile?,
+    /** This member as the team sees them, e.g. "Kim (they/them)"; null when not set yet. */
+    private val reporterName: () -> String?,
     private val random: Random = java.security.SecureRandom().asKotlinRandom(),
 ) : AutoCloseable {
     private val job = SupervisorJob(parent.coroutineContext[Job])
@@ -141,7 +142,7 @@ class TeamSession(
         return node.send(TeamPayload(cipher.seal(plain)), eventId)
     }
 
-    private fun myName(): String = profile()?.name?.trim()?.takeIf(TeamProfile::validName) ?: FALLBACK_NAME
+    private fun myName(): String = reporterName()?.trim()?.takeIf { it.length in 1..TeamMessage.MAX_NAME_LENGTH } ?: FALLBACK_NAME
 
     private companion object {
         const val RECEIVED_JITTER_MILLIS = 1_500L

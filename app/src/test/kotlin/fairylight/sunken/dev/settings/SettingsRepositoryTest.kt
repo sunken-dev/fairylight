@@ -11,7 +11,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import fairylight.core.EventId
 import fairylight.core.ZoneId
-import fairylight.sunken.dev.team.TeamProfile
+import fairylight.sunken.dev.profile.UserProfile
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -32,20 +32,29 @@ class SettingsRepositoryTest {
     }
 
     @Test
-    fun team_profile_is_kept_per_event_and_survives_restart() {
+    fun user_profile_survives_restart() {
         withRepository { repo ->
-            assertEquals(null, repo.teamProfile(EventId(1)).first())
-            repo.setTeamProfile(EventId(1), TeamProfile("  Kim ", ZoneId(2)))
+            assertEquals(null, repo.userProfile.first())
+            repo.setUserProfile(UserProfile("  Kim ", "she/her"))
         }
-        withRepository { repo ->
-            assertEquals(TeamProfile("Kim", ZoneId(2)), repo.teamProfile(EventId(1)).first())
-            assertEquals("another event asks again", null, repo.teamProfile(EventId(2)).first())
-        }
+        withRepository { repo -> assertEquals(UserProfile("Kim", "she/her"), repo.userProfile.first()) }
     }
 
     @Test(expected = IllegalArgumentException::class)
-    fun empty_or_long_names_are_refused() {
-        withRepository { repo -> repo.setTeamProfile(EventId(1), TeamProfile(" ", ZoneId(0))) }
+    fun empty_names_are_refused() {
+        withRepository { repo -> repo.setUserProfile(UserProfile(" ", null)) }
+    }
+
+    @Test
+    fun last_zone_is_kept_per_event_and_cleared() {
+        withRepository { repo ->
+            assertEquals(null, repo.teamZone(EventId(1)).first())
+            repo.setTeamZone(EventId(1), ZoneId(3))
+            assertEquals(ZoneId(3), repo.teamZone(EventId(1)).first())
+            assertEquals(null, repo.teamZone(EventId(2)).first())
+            repo.clearTeamZone()
+            assertEquals(null, repo.teamZone(EventId(1)).first())
+        }
     }
 
     @Test

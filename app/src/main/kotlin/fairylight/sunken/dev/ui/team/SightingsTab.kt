@@ -2,7 +2,8 @@ package fairylight.sunken.dev.ui.team
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -38,7 +39,18 @@ import fairylight.sunken.dev.ui.common.BigButton
 @Composable
 internal fun SightingsTab(team: TeamCode, ui: TeamUi, actions: TeamActions) {
     var reporting by rememberSaveable { mutableStateOf(false) }
+    var changingZone by rememberSaveable { mutableStateOf(false) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    stringResource(R.string.my_zone, ui.myZone?.value?.let(team.event.zones::getOrNull) ?: stringResource(R.string.my_zone_unknown)),
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(onClick = { changingZone = true }) { Text(stringResource(R.string.my_zone_change)) }
+            }
+        }
         item { BigButton(stringResource(R.string.sighting_report), { reporting = true }) }
         if (ui.sightings.isEmpty()) {
             item { Text(stringResource(R.string.sightings_empty), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 8.dp)) }
@@ -48,12 +60,26 @@ internal fun SightingsTab(team: TeamCode, ui: TeamUi, actions: TeamActions) {
     if (reporting) {
         ReportDialog(
             team = team,
-            preselected = ui.profile?.zone,
+            lastZone = ui.myZone,
             onSend = { who, zone ->
                 reporting = false
                 actions.report(who, zone)
             },
             onDismiss = { reporting = false },
+        )
+    }
+    if (changingZone) {
+        AlertDialog(
+            onDismissRequest = { changingZone = false },
+            title = { Text(stringResource(R.string.my_zone_title)) },
+            text = {
+                ZonePicker(team.event.zones, ui.myZone?.value, onSelect = {
+                    changingZone = false
+                    actions.setMyZone(ZoneId(it))
+                })
+            },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = { changingZone = false }) { Text(stringResource(R.string.bulb_confirm_cancel)) } },
         )
     }
 }
@@ -92,11 +118,14 @@ private fun SightingCard(team: TeamCode, ui: TeamUi, row: SightingRow) {
 }
 
 @Composable
-private fun ReportDialog(team: TeamCode, preselected: ZoneId?, onSend: (String?, ZoneId) -> Unit, onDismiss: () -> Unit) {
+private fun ReportDialog(team: TeamCode, lastZone: ZoneId?, onSend: (String?, ZoneId) -> Unit, onDismiss: () -> Unit) {
     val identity = team.event.identity
     var who by rememberSaveable { mutableStateOf("") }
     var unknown by rememberSaveable { mutableStateOf(false) }
-    var zone by rememberSaveable { mutableStateOf(preselected?.value?.takeIf { it in team.event.zones.indices }) }
+    val known = lastZone?.value?.takeIf { it in team.event.zones.indices }
+    var zone by rememberSaveable { mutableStateOf(known) }
+    // The organizer can fix reports to the reporter's last known zone; only without one is it picked here.
+    val canPick = team.event.reporterPicksZone || known == null
     val cleaned = identity.limit(who)
     val ready = zone != null && (unknown || cleaned.isNotEmpty())
     AlertDialog(
@@ -129,10 +158,10 @@ private fun ReportDialog(team: TeamCode, preselected: ZoneId?, onSend: (String?,
                     label = { Text(stringResource(R.string.sighting_who_unknown)) },
                 )
                 Text(stringResource(R.string.sighting_where), style = MaterialTheme.typography.titleSmall)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    team.event.zones.forEachIndexed { index, label ->
-                        FilterChip(selected = zone == index, onClick = { zone = index }, label = { Text(label) })
-                    }
+                if (canPick) {
+                    ZonePicker(team.event.zones, zone, onSelect = { zone = it })
+                } else {
+                    Text(stringResource(R.string.sighting_where_fixed, team.event.zones[known]), style = MaterialTheme.typography.bodyLarge)
                 }
             }
         },

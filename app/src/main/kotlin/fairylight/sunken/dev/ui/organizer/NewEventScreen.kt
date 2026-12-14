@@ -28,6 +28,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -127,6 +130,16 @@ fun NewEventScreen(viewModel: NewEventViewModel, deviceSecure: () -> Boolean, on
                 }
             }
             Text(stringResource(R.string.organizer_identity_hint), style = MaterialTheme.typography.bodyMedium)
+            Row(
+                Modifier.fillMaxWidth().toggleable(value = state.reporterPicksZone, role = Role.Switch, onValueChange = viewModel::setReporterPicksZone),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.organizer_reporter_zone), style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.organizer_reporter_zone_hint), style = MaterialTheme.typography.bodyMedium)
+                }
+                Switch(checked = state.reporterPicksZone, onCheckedChange = null)
+            }
             Text(stringResource(R.string.organizer_zones), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 state.zones.forEach { z ->
