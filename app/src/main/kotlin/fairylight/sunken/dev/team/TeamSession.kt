@@ -128,6 +128,9 @@ class TeamSession(
         scope.launch {
             while (anchor() == null) delay(SETTING_POLL_MILLIS)
             delay(random.nextLong(0, FIRST_HEARTBEAT_JITTER_MILLIS + 1))
+            // The first report knows no neighbours yet; a second one soon after fills in the map.
+            sendHeartbeat()
+            delay(SECOND_HEARTBEAT_MILLIS)
             while (isActive) {
                 sendHeartbeat()
                 delay(NETWORK_HEARTBEAT_MILLIS + random.nextLong(0, HEARTBEAT_JITTER_MILLIS + 1))
@@ -236,7 +239,8 @@ class TeamSession(
             atWall = wallClock(),
             peer = node.self.value,
             role = if (isAnchor) TeamMessage.DeviceRole.ANCHOR else TeamMessage.DeviceRole.TEAM,
-            zone = zoneForAlerts(),
+            // Team members' whereabouts are not part of the network map; only anchors report a zone.
+            zone = if (isAnchor) zoneForAlerts() else null,
             name = if (isAnchor) null else myName(),
             othersInRange = heardNow.keys.count { it.value !in known && it != node.self },
             heard = heard,
@@ -374,6 +378,7 @@ class TeamSession(
         const val NETWORK_HEARTBEAT_MILLIS = 5 * 60_000L
         const val HEARTBEAT_JITTER_MILLIS = 30_000L
         const val FIRST_HEARTBEAT_JITTER_MILLIS = 10_000L
+        const val SECOND_HEARTBEAT_MILLIS = 90_000L
         const val FALLBACK_NAME = "Team"
     }
 }

@@ -355,9 +355,11 @@ class TeamSessionTest {
         val anchor = TeamSession(team, b, backgroundScope, world.clock, reporterName = { "Anchor" }, random = Random(2), memberId = 2,
             wallClock = { wallStart + testScheduler.currentTime }, zoneForAlerts = { ZoneId(1) }, anchor = { true },
             neighbours = { mapOf(PeerId(2) to -58) })
-        advanceTimeBy(11 * 60_000)
+        // First reports plus the early second round: the map is complete within two minutes.
+        advanceTimeBy(2 * 60_000)
         runCurrent()
         val kimSeen = anchor.network.devices.value.single { it.member == 1L }
+        assertEquals("team members report no zone", null, kimSeen.zone)
         assertEquals("Kim", kimSeen.name)
         assertEquals(listOf(2L), kimSeen.heard.map { it.member })
         assertEquals("the guest phone is only counted", 1, kimSeen.othersInRange)
