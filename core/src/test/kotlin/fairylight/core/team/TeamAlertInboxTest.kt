@@ -143,6 +143,37 @@ class TeamAlertInboxTest {
     }
 
     @Test
+    fun origin_and_direct_hearing_are_recorded() {
+        inbox.onDelivered(guestAlert(1).copy(origin = fairylight.core.PeerId(77), hops = 1))
+        assertEquals(fairylight.core.PeerId(77), only().origin)
+        assertTrue(only().heardDirectly)
+        inbox.onDelivered(guestAlert(2).copy(hops = 3))
+        assertEquals(false, inbox.alerts.value.first { it.id == MessageId(2) }.heardDirectly)
+    }
+
+    @Test
+    fun added_zones_resolve_the_same_way_in_any_order() {
+        val early = TeamMessage.AlertZone(MessageId(1), atWall = 10, zone = ZoneId(3))
+        val late = TeamMessage.AlertZone(MessageId(1), atWall = 20, zone = ZoneId(1))
+        val other = TeamAlertInbox(EventId(42), ReplyVerifier { _, _ -> true }, clock)
+        inbox.onDelivered(guestAlert(1, zone = null))
+        inbox.onTeamMessage(late)
+        inbox.onTeamMessage(early)
+        other.onTeamMessage(early)
+        other.onDelivered(guestAlert(1, zone = null))
+        other.onTeamMessage(late)
+        assertEquals(ZoneId(3), only().zone)
+        assertEquals(ZoneId(3), other.alerts.value.single().zone)
+    }
+
+    @Test
+    fun the_alert_own_zone_is_never_replaced() {
+        inbox.onDelivered(guestAlert(1, zone = 2))
+        inbox.onTeamMessage(TeamMessage.AlertZone(MessageId(1), atWall = 1, zone = ZoneId(0)))
+        assertEquals(ZoneId(2), only().zone)
+    }
+
+    @Test
     fun open_alerts_come_first_then_newest() {
         inbox.onDelivered(guestAlert(1))
         clock.advance(1_000)

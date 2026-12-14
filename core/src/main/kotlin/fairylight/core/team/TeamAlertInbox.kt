@@ -6,6 +6,7 @@ import fairylight.core.EventId
 import fairylight.core.GuestAlert
 import fairylight.core.MessageId
 import fairylight.core.MonotonicClock
+import fairylight.core.PeerId
 import fairylight.core.ReplyKind
 import fairylight.core.ReplyVerifier
 import fairylight.core.ZoneId
@@ -25,6 +26,12 @@ data class TeamAlert(
     val guest: String?,
     val hasEventCode: Boolean,
     val resolvedBy: String?,
+    /** The guest's phone, for the warmer/colder meter. */
+    val origin: PeerId = PeerId(0),
+    /** Heard straight from the guest's phone or one hop away, so this phone is near it. */
+    val heardDirectly: Boolean = false,
+    /** Sender time of the team message that added [zone]; null when the alert carried its own zone. */
+    val zoneAddedAt: Long? = null,
 ) {
     val open: Boolean get() = phase != TeamAlertPhase.RESOLVED
 }
@@ -68,7 +75,7 @@ class TeamAlertInbox(
     fun onTeamMessage(message: TeamMessage) {
         when (message) {
             is TeamMessage.AlertResolved -> update(message.alertId, Pending(phase = TeamAlertPhase.RESOLVED, resolvedBy = message.by))
-            is TeamMessage.AlertZone -> update(message.alertId, Pending(zone = message.zone))
+            is TeamMessage.AlertZone -> update(message.alertId, Pending(zone = message.zone, zoneAt = message.atWall))
             else -> Unit
         }
     }
@@ -104,6 +111,8 @@ class TeamAlertInbox(
             guest = null,
             hasEventCode = env.eventId != null,
             resolvedBy = null,
+            origin = env.origin,
+            heardDirectly = env.hops <= 1,
         )
         pending.remove(env.id)?.let { alert = it.applyTo(alert) }
         byId[env.id] = alert
@@ -136,13 +145,18 @@ class TeamAlertInbox(
         val phase: TeamAlertPhase? = null,
         val resolvedBy: String? = null,
         val zone: ZoneId? = null,
+        val zoneAt: Long? = null,
     ) {
-        fun merge(next: Pending) = Pending(
-            guest = guest ?: next.guest,
-            phase = listOfNotNull(phase, next.phase).maxOrNull(),
-            resolvedBy = resolvedBy ?: next.resolvedBy,
-            zone = zone ?: next.zone,
-        )
+        fun merge(next: Pending): Pending {
+            val (z, at) = earlierZone(zone, zoneAt, next.zone, next.zoneAt)
+            return Pending(
+                guest = guest ?: next.guest,
+                phase = listOfNotNull(phase, next.phase).maxOrNull(),
+                resolvedBy = resolvedBy ?: next.resolvedBy,
+                zone = z,
+                zoneAt = at,
+            )
+        }
 
         fun applyTo(alert: TeamAlert): TeamAlert {
             val newPhase = listOfNotNull(alert.phase, phase).max()
@@ -150,14 +164,28 @@ class TeamAlertInbox(
                 guest = alert.guest ?: guest,
                 phase = newPhase,
                 resolvedBy = alert.resolvedBy ?: resolvedBy,
-                // A zone from the alert itself wins; otherwise the first one added by the team.
-                zone = alert.zone ?: zone,
-            )
+            ).let { updated ->
+                // The alert's own zone is never replaced; among added zones the earliest wins on every phone.
+                if (alert.zone != null && alert.zoneAddedAt == null) {
+                    updated
+                } else {
+                    val (z, at) = earlierZone(alert.zone, alert.zoneAddedAt, zone, zoneAt)
+                    updated.copy(zone = z, zoneAddedAt = at)
+                }
+            }
         }
     }
 
     companion object {
         const val MAX_PENDING = 256
+
+        /** Deterministic choice between two added zones: earlier time, then lower zone number. */
+        private fun earlierZone(a: ZoneId?, aAt: Long?, b: ZoneId?, bAt: Long?): Pair<ZoneId?, Long?> = when {
+            a == null || aAt == null -> b to bAt
+            b == null || bAt == null -> a to aAt
+            aAt < bAt || (aAt == bAt && a.value <= b.value) -> a to aAt
+            else -> b to bAt
+        }
         const val MAX_WITHOUT_CODE = 20
     }
 
