@@ -6,6 +6,17 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.focus.onFocusEvent
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -51,10 +62,33 @@ fun WristNumberField(
                 KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Send)
             },
             keyboardActions = KeyboardActions(onSend = { submit() }),
-            modifier = Modifier.fillMaxWidth(),
+            // Sending right next to the input stays visible while the keyboard covers the screen below.
+            trailingIcon = {
+                IconButton(onClick = submit, enabled = value.isNotBlank()) {
+                    Icon(Icons.AutoMirrored.Filled.Send, contentDescription = stringResource(if (byName) R.string.name_send else R.string.wrist_send))
+                }
+            },
+            modifier = Modifier.fillMaxWidth().bringIntoViewOnFocus(),
         )
         FilledTonalButton(onClick = submit, enabled = value.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(if (byName) R.string.name_send else R.string.wrist_send))
         }
     }
 }
+
+/** When the field gets focus, scrolls it (and what follows it) above the keyboard once that has opened. */
+@Composable
+private fun Modifier.bringIntoViewOnFocus(): Modifier {
+    val requester = remember { BringIntoViewRequester() }
+    val scope = rememberCoroutineScope()
+    return this.bringIntoViewRequester(requester).onFocusEvent { state ->
+        if (state.isFocused) {
+            scope.launch {
+                delay(KEYBOARD_SETTLE_MILLIS)
+                requester.bringIntoView()
+            }
+        }
+    }
+}
+
+private const val KEYBOARD_SETTLE_MILLIS = 300L
