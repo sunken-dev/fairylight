@@ -135,6 +135,7 @@ class TeamSession(
     }
 
     suspend fun setBusy(busy: Boolean) {
+        if (_busy.value == busy) return
         _busy.value = busy
         announceStatus()
     }

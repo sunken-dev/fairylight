@@ -100,10 +100,10 @@ Needs two or three phones on the same build: one guest phone, one or two team ph
 
 ## Team tools (plan 4b)
 
-- [ ] **Team** tab: switch **I'm busy** – the other team phone shows "Busy" and "last heard just now"; after 2+ minutes "last heard" still updates.
+- [ ] **Team** tab: switch **I'm busy** – the other team phone shows "Busy" and "last heard just now"; status is re-sent every 15 minutes, so "last heard" stays under about 15 min.
 - [ ] Broadcast "Meet at the bar" – appears on the other team phone with time and name; guests never see it.
 - [ ] Report a missing person – red card on all team phones until **Found** is tapped on one of them.
 - [ ] **More › Public alert to all guests**: write, **Next**, read the evacuation reminder, **Send to all guests** – guest phones of the event show the red card "From the awareness team".
-- [ ] Organizer makes a **New team code version**; one team phone scans it, the other doesn't: the updated phone shows "Someone is still on an old team code" while the old one keeps sending.
+- [ ] Organizer makes a **New team code version**; one team phone that had the old code scans it, the other doesn't: the updated phone shows "Someone is still on an old team code" while the old one keeps sending.
 - [ ] Change the phone clock by +1 hour on one team phone and report a sighting: the other team phones do not show it (times outside the event or far ahead are refused). Reset the clock afterwards.
 - [ ] Settings › **Practice** on a team phone: the simulated alert arrives after a few seconds; I'm coming → report a sighting → "You're ready". Nothing appears on the other phones.

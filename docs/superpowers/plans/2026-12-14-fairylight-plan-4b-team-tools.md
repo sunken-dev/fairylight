@@ -13,9 +13,9 @@
 - Every `TeamMessage` carries `atWall` (epoch ms, the sender's clock) inside the encryption. Receivers ignore messages whose time lies outside [event created − 1 h, event expiry + 1 h] or more than 10 min after the receiver's own clock. Shown times come from `atWall`, never from the relayed age.
 - `TeamPayload(keyVersion: Int, ciphertext)`; wire: u16 version + u16 length + ciphertext.
 - Broadcast text ≤ 200 characters; missing-person note ≤ 120; public alert text ≤ 200.
-- Status: FREE/BUSY per team member (random 8-byte member id per event, stored), newest wins by `atWall`; re-announced every 2 min while the team home is in use or the service runs; "last heard" = newest message time from that member.
+- Status: FREE/BUSY per team member (member id = hash of an install secret and the event), newest wins by `atWall`; sent on change and every 15 min (review: more often crowds out older reports); "last heard" = newest message time from that member.
 - Public alert: envelope body type 5, urgent; Ed25519 signature with the event signing key over "FLP1" | eventId | message id | atWall | UTF-8 text. Guests show only verified ones, newest first, as full-width cards with "This never replaces the evacuation procedure." Confirm dialog before sending.
-- Old code banner: a team phone that receives a `TeamPayload` of its event with a lower key version shows "Someone is still on an old team code" for 10 minutes after the last such message.
+- Old code banner (only on phones that held the older code): a team phone that receives a `TeamPayload` of its event with a lower key version that really opens with that older key shows "Someone is still on an old team code" for 10 minutes after the last such message.
 
 ## Review Focus
 1. A relay changing the envelope age must not change any shown team time.
