@@ -202,6 +202,7 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                         imComing = practiceVm::imComing,
                         resolve = practiceVm::resolve,
                         report = practiceVm::report,
+                        callTeam = practiceVm::callTeam,
                         setMyZone = { holder.zone.value = it },
                         broadcast = practiceVm::broadcast,
                         setBusy = practiceVm::setBusy,
@@ -310,6 +311,7 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                                 sendPublicAlert = teamVm::sendPublicAlert,
                                 withdrawPublicAlert = teamVm::withdrawPublicAlert,
                                 find = { alert -> backStack.add(Route.FindPerson(alert.id.value)) },
+                                callTeam = teamVm::callTeam,
                             ),
                             notificationsAllowed = notificationsOn,
                             onOpenAppSettings = {

@@ -1,86 +1,286 @@
 package fairylight.sunken.dev.ui.team
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Place
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import fairylight.core.ZoneId
 import fairylight.core.event.GuestIdentity
 import fairylight.core.event.TeamCode
 import fairylight.core.team.TeamAlert
 import fairylight.core.team.TeamAlertPhase
 import fairylight.sunken.dev.R
-import fairylight.sunken.dev.ui.common.CenteredColumn
+import fairylight.sunken.dev.ui.theme.LocalReducedMotion
+
+/** One list of everything the team needs to act on or know (spec: Alerts tab): open calls first, then sightings and closed calls by time. */
+private sealed interface FeedItem {
+    val key: String
+
+    data class Alert(val alert: TeamAlert) : FeedItem {
+        override val key get() = "a" + alert.id.value
+    }
+
+    data class Sighting(val row: SightingRow) : FeedItem {
+        override val key get() = "s" + row.entry.id.value
+    }
+}
 
 @Composable
 internal fun AlertsTab(team: TeamCode, ui: TeamUi, actions: TeamActions) {
-    if (ui.alerts.isEmpty()) {
-        CenteredColumn {
-            Text(stringResource(R.string.alerts_empty), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+    var choosing by rememberSaveable { mutableStateOf(false) }
+    var reporting by rememberSaveable { mutableStateOf(false) }
+    var calling by rememberSaveable { mutableStateOf(false) }
+    var changingZone by rememberSaveable { mutableStateOf(false) }
+    val open = ui.alerts.filter { it.open }
+    val earlier = (ui.alerts.filter { !it.open }.map { ui.wallTimeOf(it.heardAtMillis) to FeedItem.Alert(it) } +
+        ui.sightings.map { it.entry.atWall to FeedItem.Sighting(it) })
+        .sortedByDescending { it.first }
+        .map { it.second }
+    val reducedMotion = LocalReducedMotion.current
+    Column(Modifier.fillMaxSize()) {
+        LazyColumn(
+            Modifier.weight(1f).fillMaxWidth(),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item(key = "zone") { MyZoneRow(team, ui.myZone, onChange = { changingZone = true }) }
+            if (open.isEmpty() && earlier.isEmpty()) {
+                item(key = "empty") {
+                    Text(
+                        stringResource(R.string.alerts_empty),
+                        style = MaterialTheme.typography.titleMedium,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth().padding(top = 48.dp),
+                    )
+                }
+            }
+            items(open, key = { "a" + it.id.value }) { alert ->
+                Box(Modifier.feedPlacement(this, reducedMotion)) { AlertCard(team, ui, alert, actions) }
+            }
+            if (earlier.isNotEmpty()) item(key = "earlier") { SectionHeading(stringResource(R.string.feed_earlier)) }
+            items(earlier, key = { it.key }) { item ->
+                Box(Modifier.feedPlacement(this, reducedMotion)) {
+                    when (item) {
+                        is FeedItem.Alert -> AlertCard(team, ui, item.alert, actions)
+                        is FeedItem.Sighting -> SightingCard(team, ui, item.row)
+                    }
+                }
+            }
         }
-        return
+        Button(
+            onClick = { choosing = true },
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).heightIn(min = 56.dp),
+        ) { Text(stringResource(R.string.report_button), style = MaterialTheme.typography.titleMedium) }
     }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        items(ui.alerts, key = { it.id.value }) { alert -> AlertCard(team, ui, alert, actions) }
+    if (choosing) {
+        ReportChoiceDialog(
+            onCall = { choosing = false; calling = true },
+            onSighting = { choosing = false; reporting = true },
+            onDismiss = { choosing = false },
+        )
+    }
+    if (calling) {
+        CallTeamDialog(team, ui.myZone, onCall = { zone -> calling = false; actions.callTeam(zone) }, onDismiss = { calling = false })
+    }
+    if (reporting) {
+        ReportDialog(team, ui.myZone, onSend = { who, zone -> reporting = false; actions.report(who, zone) }, onDismiss = { reporting = false })
+    }
+    if (changingZone) {
+        MyZoneDialog(team, ui.myZone, onSelect = { changingZone = false; actions.setMyZone(it) }, onDismiss = { changingZone = false })
+    }
+}
+
+/** Items slide to their new place instead of jumping; with reduced motion they move at once. */
+private fun Modifier.feedPlacement(scope: LazyItemScope, reducedMotion: Boolean): Modifier =
+    if (reducedMotion) this else with(scope) { this@feedPlacement.animateItem() }
+
+@Composable
+private fun SectionHeading(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(top = 8.dp).semantics { heading() },
+    )
+}
+
+@Composable
+private fun MyZoneRow(team: TeamCode, zone: ZoneId?, onChange: () -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Filled.Place, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+        Text(
+            stringResource(R.string.my_zone, zone?.value?.let(team.event.zones::getOrNull) ?: stringResource(R.string.my_zone_unknown)),
+            style = MaterialTheme.typography.titleMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f).padding(start = 8.dp),
+        )
+        val changeLabel = stringResource(R.string.my_zone_change_description)
+        TextButton(onClick = onChange, modifier = Modifier.clearAndSetSemantics { contentDescription = changeLabel; role = Role.Button; onClick { onChange(); true } }) {
+            Text(stringResource(R.string.my_zone_change))
+        }
     }
 }
 
 @Composable
 private fun AlertCard(team: TeamCode, ui: TeamUi, alert: TeamAlert, actions: TeamActions) {
     val open = alert.open
-    val urgent = alert.phase == TeamAlertPhase.NEW || alert.phase == TeamAlertPhase.RECEIVED
+    val urgent = alert.rings
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
+        shape = MaterialTheme.shapes.extraLarge,
         colors = CardDefaults.cardColors(
             containerColor = if (urgent) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceContainer,
             contentColor = if (urgent) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSurface,
         ),
     ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             // The texts are read as one item; the buttons stay separate actions.
-            Column(Modifier.semantics(mergeDescendants = true) { heading() }, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(zoneName(team.event, alert.zone), style = MaterialTheme.typography.titleLarge)
-            Text("${ago(ui.monoNow, alert.heardAtMillis)} · ${clockTime(ui.wallTimeOf(alert.heardAtMillis))}", style = MaterialTheme.typography.bodyMedium)
-            alert.guest?.let {
-                val text = if (team.event.identity == GuestIdentity.WRIST_NUMBER) R.string.alert_guest_number else R.string.alert_guest_name
-                Text(stringResource(text, it), style = MaterialTheme.typography.bodyLarge)
-            }
-            if (!alert.hasEventCode) Text(stringResource(R.string.alert_no_code), style = MaterialTheme.typography.bodyMedium)
-            Text(phaseText(alert), style = MaterialTheme.typography.titleMedium)
-            }
-            if (open) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
-                    if (urgent) Button(onClick = { actions.imComing(alert.id) }) { Text(stringResource(R.string.alert_coming)) }
-                    OutlinedButton(onClick = { actions.find(alert) }) { Text(stringResource(R.string.alert_find)) }
-                    OutlinedButton(onClick = { actions.resolve(alert.id) }) { Text(stringResource(R.string.alert_resolve)) }
+            Row(Modifier.semantics(mergeDescendants = true) { heading() }, verticalAlignment = Alignment.Top) {
+                KindBadge(if (alert.teammate != null) Icons.Filled.Person else Icons.Filled.Notifications, urgent)
+                Column(Modifier.weight(1f).padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(alertTitle(team, alert), style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        "${ago(ui.monoNow, alert.heardAtMillis)} · ${clockTime(ui.wallTimeOf(alert.heardAtMillis))}",
+                        style = MaterialTheme.typography.bodyMedium.merge(TabularNumbers),
+                    )
+                    alert.guest?.let {
+                        val text = if (team.event.identity == GuestIdentity.WRIST_NUMBER) R.string.alert_guest_number else R.string.alert_guest_name
+                        Text(stringResource(text, it), style = MaterialTheme.typography.bodyLarge)
+                    }
+                    if (!alert.hasEventCode) Text(stringResource(R.string.alert_no_code), style = MaterialTheme.typography.bodyMedium)
+                    Text(phaseText(alert), style = MaterialTheme.typography.titleSmall)
                 }
+            }
+            if (open && !alert.mine) {
+                // Always the same three slots, so the card keeps its size when someone answers.
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    if (urgent) {
+                        Button(onClick = { actions.imComing(alert.id) }, modifier = Modifier.weight(1.3f)) { Text(stringResource(R.string.alert_coming), maxLines = 1) }
+                    } else {
+                        FilledTonalButton(onClick = { actions.find(alert) }, modifier = Modifier.weight(1.3f)) { Text(stringResource(R.string.alert_find), maxLines = 1) }
+                    }
+                    if (urgent) {
+                        OutlinedButton(onClick = { actions.find(alert) }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.alert_find), maxLines = 1) }
+                    }
+                    OutlinedButton(onClick = { actions.resolve(alert.id) }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.alert_resolve), maxLines = 1) }
+                }
+            } else if (open) {
+                OutlinedButton(onClick = { actions.resolve(alert.id) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.alert_resolve)) }
             }
         }
     }
 }
 
 @Composable
-private fun phaseText(alert: TeamAlert): String = when (alert.phase) {
-    TeamAlertPhase.NEW -> stringResource(R.string.alert_state_new)
-    TeamAlertPhase.RECEIVED -> stringResource(R.string.alert_state_received)
-    TeamAlertPhase.COMING -> stringResource(if (alert.comingIsMe) R.string.alert_state_coming_me else R.string.alert_state_coming)
-    TeamAlertPhase.RESOLVED -> stringResource(R.string.alert_state_resolved, alert.resolvedBy ?: "")
+private fun KindBadge(icon: ImageVector, urgent: Boolean) {
+    Surface(
+        shape = MaterialTheme.shapes.medium,
+        color = if (urgent) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.secondaryContainer,
+        contentColor = if (urgent) MaterialTheme.colorScheme.onError else MaterialTheme.colorScheme.onSecondaryContainer,
+        modifier = Modifier.size(44.dp),
+    ) {
+        Box(contentAlignment = Alignment.Center) { Icon(icon, contentDescription = null) }
+    }
+}
+
+@Composable
+private fun alertTitle(team: TeamCode, alert: TeamAlert): String {
+    val zone = zoneName(team.event, alert.zone)
+    return when {
+        alert.mine -> stringResource(R.string.team_call_mine) + " · " + zone
+        alert.teammate != null -> stringResource(R.string.ringing_title_team, alert.teammate!!) + " · " + zone
+        else -> zone
+    }
+}
+
+@Composable
+private fun phaseText(alert: TeamAlert): String = when {
+    alert.phase == TeamAlertPhase.RESOLVED -> stringResource(R.string.alert_state_resolved, alert.resolvedBy ?: "")
+    alert.comingIsMe -> stringResource(R.string.alert_state_coming_me)
+    alert.teammate != null && alert.phase == TeamAlertPhase.COMING ->
+        alert.comingBy?.let { stringResource(R.string.team_call_coming_by, it) } ?: stringResource(R.string.alert_state_coming)
+    alert.teammate != null -> stringResource(R.string.team_call_waiting)
+    alert.phase == TeamAlertPhase.NEW -> stringResource(R.string.alert_state_new)
+    alert.phase == TeamAlertPhase.RECEIVED -> stringResource(R.string.alert_state_received)
+    else -> stringResource(R.string.alert_state_coming)
+}
+
+/** Two big choices, so the right report is one tap away. */
+@Composable
+private fun ReportChoiceDialog(onCall: () -> Unit, onSighting: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.report_choose_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                ChoiceCard(Icons.Filled.Person, stringResource(R.string.call_team), stringResource(R.string.call_team_hint), onCall)
+                ChoiceCard(Icons.Filled.Search, stringResource(R.string.sighting_report), stringResource(R.string.sighting_report_hint), onSighting)
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.bulb_confirm_cancel)) } },
+    )
+}
+
+@Composable
+private fun ChoiceCard(icon: ImageVector, title: String, hint: String, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(Modifier.padding(16.dp).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Column(Modifier.padding(start = 16.dp)) {
+                Text(title, style = MaterialTheme.typography.titleMedium)
+                Text(hint, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
 }

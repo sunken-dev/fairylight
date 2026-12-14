@@ -74,10 +74,11 @@ class TeamHomeScreenTest {
     @Test
     fun no_alerts_explains_that_the_phone_rings() {
         show()
-        rule.onNodeWithText("No alerts", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("Nothing yet", substring = true).assertIsDisplayed()
     }
 
     @Test
+    @Config(qualifiers = "w411dp-h2400dp")
     fun alert_card_shows_zone_age_guest_and_actions() {
         val coming = mutableListOf<MessageId>()
         show(TeamUi.EMPTY.copy(alerts = listOf(alert(guest = "17")), monoNow = now), TeamActions(imComing = { coming += it }))
@@ -86,6 +87,37 @@ class TeamHomeScreenTest {
         rule.onNodeWithText("Wrist number 17", substring = true).assertIsDisplayed()
         rule.onNodeWithText("I'm coming").performClick()
         assertEquals(listOf(MessageId(1)), coming)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h2400dp")
+    fun a_teammate_call_names_the_caller_and_can_be_answered() {
+        val coming = mutableListOf<MessageId>()
+        val call = alert().copy(teammate = "Kim")
+        show(TeamUi.EMPTY.copy(alerts = listOf(call), monoNow = now), TeamActions(imComing = { coming += it }))
+        rule.onNodeWithText("Kim needs backup · Bar").assertIsDisplayed()
+        rule.onNodeWithText("Nobody is coming yet.").assertIsDisplayed()
+        rule.onNodeWithText("I'm coming").performClick()
+        assertEquals(listOf(MessageId(1)), coming)
+    }
+
+    @Test
+    fun my_own_call_shows_who_is_coming_without_answer_buttons() {
+        val call = alert(TeamAlertPhase.COMING).copy(teammate = "Me", mine = true, comingBy = "Sam")
+        show(TeamUi.EMPTY.copy(alerts = listOf(call), monoNow = now))
+        rule.onNodeWithText("You called the team · Bar").assertIsDisplayed()
+        rule.onNodeWithText("Sam is coming.").assertIsDisplayed()
+        rule.onNodeWithText("I'm coming").assertDoesNotExist()
+    }
+
+    @Test
+    fun report_button_calls_the_team_to_my_zone() {
+        val called = mutableListOf<ZoneId>()
+        show(TeamUi.EMPTY.copy(monoNow = now, myZone = ZoneId(1)), TeamActions(callTeam = { called += it }))
+        rule.onNodeWithText("Report").performClick()
+        rule.onNodeWithText("Call teammates to me").performClick()
+        rule.onNodeWithText("Call team").performClick()
+        assertEquals(listOf(ZoneId(1)), called)
     }
 
     @Test
@@ -124,7 +156,7 @@ class TeamHomeScreenTest {
     fun report_preselects_my_last_zone_and_sends_who_and_where() {
         val reports = mutableListOf<Pair<String?, ZoneId>>()
         show(TeamUi.EMPTY.copy(myZone = ZoneId(1), monoNow = now), TeamActions(report = { who, zone -> reports += who to zone }))
-        rule.onNodeWithText("Sightings").performClick()
+        rule.onNodeWithText("Report").performClick()
         rule.onNodeWithText("Report someone").performClick()
         rule.onNodeWithText("Wrist number").performTextInput("17")
         rule.onNodeWithText("Send").performClick()
@@ -135,7 +167,7 @@ class TeamHomeScreenTest {
     fun unknown_person_is_sent_without_who() {
         val reports = mutableListOf<Pair<String?, ZoneId>>()
         show(TeamUi.EMPTY.copy(myZone = ZoneId(0), monoNow = now), TeamActions(report = { who, zone -> reports += who to zone }))
-        rule.onNodeWithText("Sightings").performClick()
+        rule.onNodeWithText("Report").performClick()
         rule.onNodeWithText("Report someone").performClick()
         rule.onNodeWithText("Unknown").performClick()
         rule.onNodeWithText("Send").performClick()
@@ -151,7 +183,7 @@ class TeamHomeScreenTest {
                 TeamHomeScreen(team = big, deviceSecure = true, ui = TeamUi.EMPTY.copy(monoNow = now), actions = TeamActions(report = { w, z -> reports += w to z }), onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {})
             }
         }
-        rule.onNodeWithText("Sightings").performClick()
+        rule.onNodeWithText("Report").performClick()
         rule.onNodeWithText("Report someone").performClick()
         rule.onNodeWithText("Unknown").performClick()
         rule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup) and hasScrollToIndexAction())
@@ -170,7 +202,7 @@ class TeamHomeScreenTest {
                 TeamHomeScreen(team = fixedTeam, deviceSecure = true, ui = TeamUi.EMPTY.copy(myZone = ZoneId(1), monoNow = now), actions = TeamActions(report = { w, z -> reports += w to z }), onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {})
             }
         }
-        rule.onNodeWithText("Sightings").performClick()
+        rule.onNodeWithText("Report").performClick()
         rule.onNodeWithText("Report someone").performClick()
         rule.onNodeWithText("Bar").assertDoesNotExist()
         rule.onNodeWithText("your last zone", substring = true).assertExists()
@@ -188,7 +220,7 @@ class TeamHomeScreenTest {
                 TeamHomeScreen(team = fixedTeam, deviceSecure = true, ui = TeamUi.EMPTY.copy(myZone = null, monoNow = now), actions = TeamActions(report = { w, z -> reports += w to z }), onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {})
             }
         }
-        rule.onNodeWithText("Sightings").performClick()
+        rule.onNodeWithText("Report").performClick()
         rule.onNodeWithText("Report someone").performClick()
         rule.onNodeWithText("Unknown").performClick()
         rule.onNodeWithText("Bar").performClick()
@@ -199,7 +231,6 @@ class TeamHomeScreenTest {
     @Test
     fun change_button_says_what_it_changes() {
         show()
-        rule.onNodeWithText("Sightings").performClick()
         rule.onNode(hasContentDescription("Change your zone")).assertExists()
     }
 
@@ -207,7 +238,6 @@ class TeamHomeScreenTest {
     fun my_zone_can_be_changed_from_the_sightings_tab() {
         val changes = mutableListOf<ZoneId>()
         show(TeamUi.EMPTY.copy(myZone = null, monoNow = now), TeamActions(setMyZone = { changes += it }))
-        rule.onNodeWithText("Sightings").performClick()
         rule.onNodeWithText("Your zone: not set", substring = true).assertExists()
         rule.onNode(hasContentDescription("Change your zone")).performClick()
         rule.onNodeWithText("Garden").performClick()
@@ -314,12 +344,12 @@ class TeamHomeScreenTest {
     }
 
     @Test
+    @Config(qualifiers = "w411dp-h2400dp")
     fun repeated_person_shows_earlier_sightings() {
         val earlier = SightingEntry(MessageId(1), "17", ZoneId(1), "Sam", now - 30 * minute)
         val latest = SightingEntry(MessageId(2), "17", ZoneId(0), "Kim", now - minute)
         show(TeamUi.EMPTY.copy(sightings = listOf(SightingRow(latest, listOf(earlier)), SightingRow(earlier, emptyList())), monoNow = now, wallNow = now))
-        rule.onNodeWithText("Sightings").performClick()
         rule.onNodeWithText("Seen 1 time before", substring = true).assertIsDisplayed()
-        rule.onNodeWithText("Garden", substring = true).assertExists()
+        rule.onNodeWithText("· Garden", substring = true).assertExists()
     }
 }

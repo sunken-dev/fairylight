@@ -42,58 +42,7 @@ import fairylight.sunken.dev.R
 import fairylight.sunken.dev.ui.common.BigButton
 
 @Composable
-internal fun SightingsTab(team: TeamCode, ui: TeamUi, actions: TeamActions) {
-    var reporting by rememberSaveable { mutableStateOf(false) }
-    var changingZone by rememberSaveable { mutableStateOf(false) }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    stringResource(R.string.my_zone, ui.myZone?.value?.let(team.event.zones::getOrNull) ?: stringResource(R.string.my_zone_unknown)),
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.weight(1f),
-                )
-                val changeLabel = stringResource(R.string.my_zone_change_description)
-                TextButton(onClick = { changingZone = true }, modifier = Modifier.clearAndSetSemantics { contentDescription = changeLabel; role = androidx.compose.ui.semantics.Role.Button; onClick { changingZone = true; true } }) {
-                    Text(stringResource(R.string.my_zone_change))
-                }
-            }
-        }
-        item { BigButton(stringResource(R.string.sighting_report), { reporting = true }) }
-        if (ui.sightings.isEmpty()) {
-            item { Text(stringResource(R.string.sightings_empty), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 8.dp)) }
-        }
-        items(ui.sightings, key = { it.entry.id.value }) { row -> SightingCard(team, ui, row) }
-    }
-    if (reporting) {
-        ReportDialog(
-            team = team,
-            lastZone = ui.myZone,
-            onSend = { who, zone ->
-                reporting = false
-                actions.report(who, zone)
-            },
-            onDismiss = { reporting = false },
-        )
-    }
-    if (changingZone) {
-        AlertDialog(
-            onDismissRequest = { changingZone = false },
-            title = { Text(stringResource(R.string.my_zone_title)) },
-            text = {
-                ZonePicker(team.event.zones, ui.myZone?.value, onSelect = {
-                    changingZone = false
-                    actions.setMyZone(ZoneId(it))
-                })
-            },
-            confirmButton = {},
-            dismissButton = { TextButton(onClick = { changingZone = false }) { Text(stringResource(R.string.bulb_confirm_cancel)) } },
-        )
-    }
-}
-
-@Composable
-private fun SightingCard(team: TeamCode, ui: TeamUi, row: SightingRow) {
+internal fun SightingCard(team: TeamCode, ui: TeamUi, row: SightingRow) {
     val repeated = row.earlier.isNotEmpty()
     val entry = row.entry
     Card(
@@ -126,7 +75,7 @@ private fun SightingCard(team: TeamCode, ui: TeamUi, row: SightingRow) {
 }
 
 @Composable
-private fun ReportDialog(team: TeamCode, lastZone: ZoneId?, onSend: (String?, ZoneId) -> Unit, onDismiss: () -> Unit) {
+internal fun ReportDialog(team: TeamCode, lastZone: ZoneId?, onSend: (String?, ZoneId) -> Unit, onDismiss: () -> Unit) {
     val identity = team.event.identity
     var who by rememberSaveable { mutableStateOf("") }
     var unknown by rememberSaveable { mutableStateOf(false) }
@@ -178,6 +127,44 @@ private fun ReportDialog(team: TeamCode, lastZone: ZoneId?, onSend: (String?, Zo
             TextButton(enabled = ready, onClick = { chosen?.let { onSend(if (unknown) null else cleaned, ZoneId(it)) } }) {
                 Text(stringResource(R.string.sighting_send))
             }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.bulb_confirm_cancel)) } },
+    )
+}
+
+@Composable
+internal fun MyZoneDialog(team: TeamCode, current: ZoneId?, onSelect: (ZoneId) -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.my_zone_title)) },
+        text = { ZonePicker(team.event.zones, current?.value, onSelect = { onSelect(ZoneId(it)) }) },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.bulb_confirm_cancel)) } },
+    )
+}
+
+/** Calls the team to the reporter's last known zone, or to a picked one under the same rules as a sighting. */
+@Composable
+internal fun CallTeamDialog(team: TeamCode, lastZone: ZoneId?, onCall: (ZoneId) -> Unit, onDismiss: () -> Unit) {
+    val known = lastZone?.value?.takeIf { it in team.event.zones.indices }
+    var zone by rememberSaveable { mutableStateOf(known) }
+    val canPick = team.event.reporterPicksZone || known == null
+    val chosen = if (canPick) zone else known
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.call_team_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(stringResource(R.string.sighting_where), style = MaterialTheme.typography.titleSmall)
+                if (canPick) {
+                    ZonePicker(team.event.zones, zone, onSelect = { zone = it })
+                } else {
+                    Text(stringResource(R.string.sighting_where_fixed, team.event.zones[known!!]), style = MaterialTheme.typography.bodyLarge)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = chosen != null, onClick = { chosen?.let { onCall(ZoneId(it)) } }) { Text(stringResource(R.string.call_team_send)) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.bulb_confirm_cancel)) } },
     )

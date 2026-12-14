@@ -94,7 +94,8 @@ Needs two or three phones on the same build: one guest phone, one or two team ph
 - [ ] Team taps **I'm coming**: all team phones stop ringing, the guest shows **Someone is coming**, the tapping phone shows "You are coming".
 - [ ] Guest adds a wrist number or name: the team card shows it marked "not checked".
 - [ ] **Resolved** closes the alert on every team phone with the name of who closed it.
-- [ ] **Sightings › Report someone**: own zone is preselected; send a wrist number (or name) and zone. The other team phone shows it with time and reporter. Report the same person again in another zone: the new card is highlighted with "Seen 1 time before" and the earlier time and zone.
+- [ ] **Report › Call teammates to me** on one team phone: the others ring with "<name> needs backup · <zone>"; **I'm coming** on one stops the ringing everywhere and the caller sees "<name> is coming."; **Find** leads to the caller's phone.
+- [ ] **Report › Report someone**: own zone is preselected; send a wrist number (or name) and zone. The other team phone shows it with time and reporter. Report the same person again in another zone: the new card is highlighted with "Seen 1 time before" and the earlier time and zone.
 - [ ] Guests never see sightings or resolutions (check the guest's debug screen: messages arrive as TeamPayload but nothing is shown).
 - [ ] Organizer creates **New team code version**; team phones scan it: open alerts and sightings stay.
 - [ ] Leaving team mode (Settings › Leave event) stops ringing immediately.

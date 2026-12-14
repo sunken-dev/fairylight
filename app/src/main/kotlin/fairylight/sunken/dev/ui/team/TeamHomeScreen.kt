@@ -41,12 +41,11 @@ import fairylight.sunken.dev.ui.guest.StatusTone
 
 private enum class TeamTab(val label: Int, val icon: ImageVector) {
     ALERTS(R.string.team_tab_alerts, Icons.Filled.Notifications),
-    SIGHTINGS(R.string.team_tab_sightings, Icons.Filled.Person),
     TEAM(R.string.team_tab_team, Icons.Filled.AccountCircle),
     MORE(R.string.team_tab_more, Icons.Filled.Menu),
 }
 
-/** Team phone home (spec: tabs Alerts, Sightings, Team, More). */
+/** Team phone home (spec: tabs Alerts, Team, More). */
 @Composable
 fun TeamHomeScreen(
     team: TeamCode,
@@ -64,7 +63,7 @@ fun TeamHomeScreen(
     bottom: (@Composable () -> Unit)? = null,
 ) {
     var tab by rememberSaveable { mutableIntStateOf(TeamTab.ALERTS.ordinal) }
-    val openAlerts = ui.alerts.count { it.open }
+    val openAlerts = ui.alerts.count { it.open && !it.mine }
     Scaffold(
         containerColor = Color.Transparent,
         topBar = {
@@ -127,15 +126,15 @@ fun TeamHomeScreen(
                 }
             }
             Box(Modifier.weight(1f)) {
-                when (TeamTab.entries[tab]) {
+                when (TeamTab.entries.getOrElse(tab) { TeamTab.ALERTS }) {
                     TeamTab.ALERTS -> AlertsTab(team, ui, actions)
-                    TeamTab.SIGHTINGS -> SightingsTab(team, ui, actions)
                     TeamTab.TEAM -> TeamToolsTab(team, ui, actions)
                     TeamTab.MORE -> MoreTab(team, ui, actions, onShowCodes)
                 }
-                if (bottom != null) {
-                    Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(16.dp)) { bottom() }
-                }
+            }
+            // Below the tab content, never over it, so the Report button stays reachable in practice.
+            if (bottom != null) {
+                Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) { bottom() }
             }
         }
     }

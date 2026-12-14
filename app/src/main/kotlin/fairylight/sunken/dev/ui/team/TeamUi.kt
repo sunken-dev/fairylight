@@ -50,4 +50,5 @@ data class TeamActions(
     val sendPublicAlert: (String) -> Unit = {},
     val withdrawPublicAlert: (MessageId) -> Unit = {},
     val find: (TeamAlert) -> Unit = {},
+    val callTeam: (ZoneId) -> Unit = {},
 )
