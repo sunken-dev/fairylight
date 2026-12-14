@@ -38,6 +38,30 @@ sealed interface TeamMessage {
     /** A team member is on the way to a teammate's call. */
     data class Coming(val callId: MessageId, override val atWall: Long, val by: String) : TeamMessage
 
+    enum class DeviceRole(val wire: Byte) { TEAM(1), ANCHOR(2) }
+
+    /** A neighbour in a [Neighbors] report: its radio id ([peer], as in its own report) and signal strength. */
+    data class Heard(val peer: Int, val rssi: Int)
+
+    /**
+     * Network heartbeat (sent as TeamHeartbeat): which team phones and anchors this device
+     * hears. [peer] is this device's radio id, so others' reports can be matched to it;
+     * [othersInRange] only counts other devices (guests) and never identifies them.
+     */
+    data class Neighbors(
+        val member: Long,
+        override val atWall: Long,
+        val peer: Int,
+        val role: DeviceRole,
+        val zone: ZoneId?,
+        val name: String?,
+        val othersInRange: Int,
+        val heard: List<Heard>,
+    ) : TeamMessage
+
+    /** A team member assigns [zone] to the beacon with the permanent code [beaconId]. */
+    data class BeaconZone(val beaconId: Long, override val atWall: Long, val zone: ZoneId, val by: String) : TeamMessage
+
     /** The zone of a guest alert that arrived without one, added by an anchor or team phone that heard it. */
     data class AlertZone(val alertId: MessageId, override val atWall: Long, val zone: ZoneId) : TeamMessage
 
@@ -49,5 +73,6 @@ sealed interface TeamMessage {
         const val MAX_BROADCAST_LENGTH = 200
         const val MAX_NOTE_LENGTH = 120
         const val MAX_PRONOUNS_LENGTH = 16
+        const val MAX_HEARD = 40
     }
 }

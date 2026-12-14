@@ -247,7 +247,7 @@ class TeamSession(
     private fun apply(message: TeamMessage) {
         when (message) {
             is TeamMessage.AlertResolved, is TeamMessage.AlertZone, is TeamMessage.Coming -> inbox.onTeamMessage(message)
-            is TeamMessage.TeamCall -> Unit
+            is TeamMessage.TeamCall, is TeamMessage.Neighbors, is TeamMessage.BeaconZone -> Unit
             is TeamMessage.Sighting -> if (message.zone.value in team.event.zones.indices) {
                 val who = message.who?.let(team.event.identity::limit)?.takeIf { it.isNotEmpty() }
                 sightings.add(SightingEntry(message.id, who, message.zone, message.reporter, message.atWall))

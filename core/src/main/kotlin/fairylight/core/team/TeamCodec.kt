@@ -22,6 +22,9 @@ object TeamCodec {
     private const val KIND_ALERT_ZONE: Byte = 7
     private const val KIND_TEAM_CALL: Byte = 8
     private const val KIND_COMING: Byte = 9
+    private const val KIND_NEIGHBORS: Byte = 10
+    private const val KIND_BEACON_ZONE: Byte = 11
+    private const val NO_ZONE = 0xFF
     private const val NO_WHO: Byte = 0
     private const val HAS_WHO: Byte = 1
 
@@ -51,6 +54,15 @@ object TeamCodec {
             is TeamMessage.TeamCall -> buffer.put(KIND_TEAM_CALL).putLong(message.atWall).putLong(message.id.value).putLong(message.member)
                 .putZone(message.zone).putName(message.from)
             is TeamMessage.Coming -> buffer.put(KIND_COMING).putLong(message.atWall).putLong(message.callId.value).putName(message.by)
+            is TeamMessage.Neighbors -> {
+                require(message.heard.size <= TeamMessage.MAX_HEARD) { "Too many neighbours" }
+                buffer.put(KIND_NEIGHBORS).putLong(message.atWall).putLong(message.member).putInt(message.peer).put(message.role.wire)
+                if (message.zone == null) buffer.put(NO_ZONE.toByte()) else buffer.putZone(message.zone)
+                if (message.name == null) buffer.put(NO_WHO) else buffer.put(HAS_WHO).putName(message.name)
+                buffer.putShort(message.othersInRange.coerceIn(0, 0xFFFF).toShort()).put(message.heard.size.toByte())
+                message.heard.forEach { buffer.putInt(it.peer).put(it.rssi.coerceIn(-128, 127).toByte()) }
+            }
+            is TeamMessage.BeaconZone -> buffer.put(KIND_BEACON_ZONE).putLong(message.atWall).putLong(message.beaconId).putZone(message.zone).putName(message.by)
         }
         require(buffer.position() <= MAX_PLAIN_BYTES) { "Message too large" }
         return buffer.array().copyOf(buffer.position())
@@ -105,6 +117,28 @@ object TeamCodec {
                     TeamMessage.TeamCall(id, at, buffer.getName() ?: return null, zone, member)
                 }
                 KIND_COMING -> TeamMessage.Coming(MessageId(buffer.getLong()), at, buffer.getName() ?: return null)
+                KIND_NEIGHBORS -> {
+                    val member = buffer.getLong()
+                    val peer = buffer.getInt()
+                    val roleWire = buffer.get()
+                    val role = TeamMessage.DeviceRole.entries.firstOrNull { it.wire == roleWire } ?: return null
+                    val zone = (buffer.get().toInt() and 0xFF).takeIf { it != NO_ZONE }?.let(::ZoneId)
+                    val name = when (buffer.get()) {
+                        NO_WHO -> null
+                        HAS_WHO -> buffer.getName() ?: return null
+                        else -> return null
+                    }
+                    val others = buffer.getShort().toInt() and 0xFFFF
+                    val count = buffer.get().toInt() and 0xFF
+                    if (count > TeamMessage.MAX_HEARD) return null
+                    val heard = List(count) { TeamMessage.Heard(buffer.getInt(), buffer.get().toInt()) }
+                    TeamMessage.Neighbors(member, at, peer, role, zone, name, others, heard)
+                }
+                KIND_BEACON_ZONE -> {
+                    val beacon = buffer.getLong()
+                    val zone = ZoneId(buffer.get().toInt() and 0xFF)
+                    TeamMessage.BeaconZone(beacon, at, zone, buffer.getName() ?: return null)
+                }
                 else -> return null
             }
             if (buffer.hasRemaining()) null else message
