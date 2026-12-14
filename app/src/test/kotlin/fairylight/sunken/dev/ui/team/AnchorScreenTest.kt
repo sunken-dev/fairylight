@@ -2,6 +2,7 @@ package fairylight.sunken.dev.ui.team
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -25,5 +26,11 @@ class AnchorScreenTest {
         rule.onNodeWithText("Plug in", substring = true).assertIsDisplayed()
         rule.onNodeWithText("Stop being an anchor").performClick()
         assertEquals(1, stopped)
+    }
+
+    @Test
+    fun shows_its_beacon_code_permanently() {
+        rule.setContent { FairylightTheme { AnchorScreen(zone = "Bar", phonesInRange = 0, charging = true, onStop = {}, beaconCode = "FLB1:00000000000000ff") } }
+        rule.onNodeWithContentDescription("Beacon code", substring = true).assertExists()
     }
 }

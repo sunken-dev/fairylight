@@ -120,4 +120,6 @@ Needs two or three phones on the same build: one guest phone, one or two team ph
 - [ ] A guest next to the anchor holds the firefly: the team alert shows the anchor's zone right away.
 - [ ] Without anchors nearby, a guest alert first shows "Zone unknown"; within about a second the first anchor or team phone that heard it adds its zone, and all team phones show the same zone.
 - [ ] Anchors never confirm "Received" and never ring; a team member does.
+- [ ] The anchor screen shows its beacon code permanently. On a team phone: More › **Assign beacon zone** › scan the anchor's code: it says where the beacon is now; pick another zone › **Assign zone**: within seconds the anchor shows the new zone. Scanning any other QR code says it is no beacon code.
+- [ ] More › **Network** after 10 minutes with two team phones and one anchor: every device is listed with whom it hears (strong/okay/weak) and how many other phones; switch one phone's Bluetooth off: after about 12 minutes it is flagged as silent; carry an anchor out of range: it is flagged as hearing no other device.
 - [ ] **Find** on an open alert: walk towards the guest phone – "Warmer", away – "Colder", with a tick; out of range – "Not heard directly. Go to <zone>." Leaving the screen stops it.

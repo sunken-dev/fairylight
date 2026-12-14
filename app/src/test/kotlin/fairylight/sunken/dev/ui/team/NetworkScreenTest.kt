@@ -1,0 +1,62 @@
+package fairylight.sunken.dev.ui.team
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import fairylight.core.EventId
+import fairylight.core.ZoneId
+import fairylight.core.event.EventInfo
+import fairylight.core.team.HeardLink
+import fairylight.core.team.NetworkDevice
+import fairylight.core.team.TeamMessage.DeviceRole
+import fairylight.sunken.dev.ui.theme.FairylightTheme
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+
+@RunWith(AndroidJUnit4::class)
+class NetworkScreenTest {
+    @get:Rule
+    val rule = createComposeRule()
+
+    private val event = EventInfo(EventId(1), "Party", 0, 3_600_000, 1, listOf("Bar", "Garden", "Stage"))
+    private val minute = 60_000L
+    private val now = 100 * minute
+
+    private fun device(member: Long, role: DeviceRole, zone: Int? = null, name: String? = null, at: Long = now, others: Int = 0, vararg heard: Pair<Long?, Int>) =
+        NetworkDevice(member, member.toInt(), role, zone?.let(::ZoneId), name, others, at, heard.map { HeardLink(it.first?.toInt() ?: 999, it.second, it.first) })
+
+    @Test
+    @Config(qualifiers = "w411dp-h2400dp")
+    fun shows_who_hears_whom_and_flags_cut_off_and_silent_devices() {
+        val devices = listOf(
+            device(1, DeviceRole.ANCHOR, zone = 0, others = 12, heard = arrayOf(2L to -60)),
+            device(2, DeviceRole.TEAM, name = "Kim", heard = arrayOf(1L to -85)),
+            device(3, DeviceRole.ANCHOR, zone = 1, at = now - 20 * minute),
+        )
+        rule.setContent { FairylightTheme { NetworkScreen(event, devices, now, onBack = {}) } }
+        rule.onNodeWithText("3 devices report").assertIsDisplayed()
+        rule.onNodeWithText("Kim · strong").assertIsDisplayed()
+        rule.onNodeWithText("Bar · weak").assertIsDisplayed()
+        rule.onNodeWithText("Also hears 12 other phones").assertIsDisplayed()
+        rule.onNode(hasText("Beacon · Garden") and hasText("Hears no other beacon or team phone.") and hasText("No report for over 12 minutes", substring = true)).assertIsDisplayed()
+        rule.onNodeWithText("1 device hears no other").assertIsDisplayed()
+        rule.onNodeWithText("1 device has gone silent").assertIsDisplayed()
+    }
+
+    @Test
+    fun a_scanned_beacon_gets_the_picked_zone() {
+        val assigned = mutableListOf<Pair<Long, ZoneId>>()
+        val known = listOf(device(7, DeviceRole.ANCHOR, zone = 0))
+        rule.setContent { FairylightTheme { AssignBeaconScreen(event, known, onAssign = { id, z -> assigned += id to z }, onBack = {}, scanned = 7L) } }
+        rule.onNodeWithText("It is in Bar now", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("Stage").performClick()
+        rule.onNodeWithText("Assign zone").performClick()
+        assertEquals(listOf(7L to ZoneId(2)), assigned)
+    }
+}

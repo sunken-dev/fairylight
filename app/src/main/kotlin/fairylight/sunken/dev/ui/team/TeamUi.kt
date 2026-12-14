@@ -48,6 +48,8 @@ data class TeamActions(
     val markFound: (MessageId) -> Unit = {},
     val sendPublicAlert: (String) -> Unit = {},
     val withdrawPublicAlert: (MessageId) -> Unit = {},
+    val assignBeacon: () -> Unit = {},
+    val openNetwork: () -> Unit = {},
     val find: (TeamAlert) -> Unit = {},
     val callTeam: (ZoneId) -> Unit = {},
 )

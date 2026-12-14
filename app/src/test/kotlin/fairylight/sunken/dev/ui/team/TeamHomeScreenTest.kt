@@ -292,6 +292,17 @@ class TeamHomeScreenTest {
     }
 
     @Test
+    @Config(qualifiers = "w411dp-h2400dp")
+    fun more_opens_beacon_assignment_and_the_network() {
+        val opened = mutableListOf<String>()
+        show(actions = TeamActions(assignBeacon = { opened += "assign" }, openNetwork = { opened += "network" }))
+        rule.onNodeWithText("More").performClick()
+        rule.onNodeWithText("Assign beacon zone").performScrollTo().performClick()
+        rule.onNodeWithText("Network").performScrollTo().performClick()
+        assertEquals(listOf("assign", "network"), opened)
+    }
+
+    @Test
     fun public_alerts_on_guest_phones_can_be_removed_after_confirming() {
         val removed = mutableListOf<MessageId>()
         val shown = fairylight.core.ShownPublicAlert(MessageId(5), now, "Bar closes at 2")

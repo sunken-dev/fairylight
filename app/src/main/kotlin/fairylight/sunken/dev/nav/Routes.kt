@@ -42,4 +42,12 @@ sealed interface Route : NavKey {
 
     @Serializable
     data object Debug : Route
+
+    /** Team: scan a beacon's permanent code and give it a zone. */
+    @Serializable
+    data object AssignBeacon : Route
+
+    /** Team: who hears whom among beacons and team phones. */
+    @Serializable
+    data object Network : Route
 }

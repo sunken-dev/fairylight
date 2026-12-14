@@ -330,4 +330,40 @@
     <string name="find_steady">Moment</string>
     <string name="find_not_heard">Nicht gehört</string>
     <string name="find_closeness">Nähe: %1$d %%</string>
+    <string name="network_title">Netzwerk</string>
+    <string name="network_hint">Beacons und Team-Handys melden alle 5 Minuten, wen sie hören. Gäste werden nur gezählt.</string>
+    <string name="network_role_beacon">Beacon</string>
+    <string name="network_role_team">Team</string>
+    <string name="network_reported">Gemeldet %1$s</string>
+    <string name="network_silent_one">Seit über 12 Minuten keine Meldung. Prüfe Akku und Bluetooth.</string>
+    <string name="network_cut_off">Hört kein anderes Beacon und kein Team-Handy.</string>
+    <string name="network_signal_strong">stark</string>
+    <string name="network_signal_ok">okay</string>
+    <string name="network_signal_weak">schwach</string>
+    <plurals name="network_devices">
+        <item quantity="one">%1$d Gerät meldet sich</item>
+        <item quantity="other">%1$d Geräte melden sich</item>
+    </plurals>
+    <plurals name="network_isolated">
+        <item quantity="one">%1$d Gerät hört kein anderes</item>
+        <item quantity="other">%1$d Geräte hören kein anderes</item>
+    </plurals>
+    <plurals name="network_silent">
+        <item quantity="one">%1$d Gerät ist verstummt</item>
+        <item quantity="other">%1$d Geräte sind verstummt</item>
+    </plurals>
+    <plurals name="network_others">
+        <item quantity="one">Hört außerdem %1$d anderes Handy</item>
+        <item quantity="other">Hört außerdem %1$d andere Handys</item>
+    </plurals>
+    <string name="beacon_assign_title">Beacon-Zone zuweisen</string>
+    <string name="beacon_scan_hint">Scanne den Code auf dem Beacon.</string>
+    <string name="beacon_not_a_beacon">Das ist kein Beacon-Code. Scanne den Code auf dem Beacon.</string>
+    <string name="beacon_known">Beacon gefunden. Es ist gerade in %1$s.</string>
+    <string name="beacon_unknown">Beacon gefunden. Es hat sich noch nicht gemeldet.</string>
+    <string name="beacon_pick_zone">Wo ist dieses Beacon?</string>
+    <string name="beacon_assign">Zone zuweisen</string>
+    <string name="beacon_assigned">Zone an das Beacon gesendet.</string>
+    <string name="team_open_network">Netzwerk</string>
+    <string name="anchor_code">Beacon-Code. Team-Mitglieder scannen ihn, um die Zone zuzuweisen.</string>
 </resources>

@@ -32,6 +32,9 @@ import fairylight.sunken.dev.ui.debug.TapCounter
 import fairylight.sunken.dev.haptics.NoReplyHaptics
 import fairylight.sunken.dev.event.event
 import fairylight.sunken.dev.service.MeshService
+import fairylight.sunken.dev.ui.team.AssignBeaconScreen
+import fairylight.sunken.dev.ui.team.NetworkScreen
+import androidx.compose.runtime.produceState
 import fairylight.sunken.dev.haptics.VibratorReplyHaptics
 import fairylight.sunken.dev.ui.guest.GuestHomeScreen
 import fairylight.sunken.dev.ui.guest.GuestHomeViewModel
@@ -280,6 +283,7 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                             phonesInRange = anchorPeers.size,
                             charging = rememberCharging(),
                             onStop = { scope.launch { container.settings.setAnchorZone(currentMode.team.event.eventId, null) } },
+                            beaconCode = current?.let { fairylight.core.event.BeaconCode.encode(it.beaconId) },
                         )
                     } else if (current != null) {
                         val teamVm = viewModel(key = "team-${System.identityHashCode(current)}") {
@@ -309,6 +313,8 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                                 markFound = teamVm::markFound,
                                 sendPublicAlert = teamVm::sendPublicAlert,
                                 withdrawPublicAlert = teamVm::withdrawPublicAlert,
+                                assignBeacon = { backStack.add(Route.AssignBeacon) },
+                                openNetwork = { backStack.add(Route.Network) },
                                 find = { alert -> backStack.add(Route.FindPerson(alert.id.value)) },
                                 callTeam = teamVm::callTeam,
                             ),
@@ -395,6 +401,46 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                         onBack = { backStack.removeLastOrNull() },
                         onGoToEvent = { backStack.replaceAll(Route.GuestHome) },
                     )
+                }
+            }
+            entry<Route.AssignBeacon> {
+                val mode by container.events.mode.collectAsStateWithLifecycle()
+                val session by container.team.collectAsStateWithLifecycle()
+                val team = (mode as? EventMode.Team)?.team
+                val current = session
+                if (team == null || current == null) {
+                    LaunchedEffect(Unit) { backStack.removeLastOrNull() }
+                } else {
+                    val devices by current.network.devices.collectAsStateWithLifecycle()
+                    val sent = stringResource(R.string.beacon_assigned)
+                    AssignBeaconScreen(
+                        event = team.event,
+                        devices = devices,
+                        onAssign = { beacon, zone ->
+                            container.appScope.launch { current.assignBeaconZone(beacon, zone) }
+                            android.widget.Toast.makeText(appContext, sent, android.widget.Toast.LENGTH_SHORT).show()
+                            backStack.removeLastOrNull()
+                        },
+                        onBack = { backStack.removeLastOrNull() },
+                    )
+                }
+            }
+            entry<Route.Network> {
+                val mode by container.events.mode.collectAsStateWithLifecycle()
+                val session by container.team.collectAsStateWithLifecycle()
+                val team = (mode as? EventMode.Team)?.team
+                val current = session
+                if (team == null || current == null) {
+                    LaunchedEffect(Unit) { backStack.removeLastOrNull() }
+                } else {
+                    val devices by current.network.devices.collectAsStateWithLifecycle()
+                    val now by produceState(System.currentTimeMillis()) {
+                        while (true) {
+                            kotlinx.coroutines.delay(30_000)
+                            value = System.currentTimeMillis()
+                        }
+                    }
+                    NetworkScreen(team.event, devices, now, onBack = { backStack.removeLastOrNull() })
                 }
             }
             entry<Route.Debug> {

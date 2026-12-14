@@ -125,7 +125,7 @@ fun ScanScreen(viewModel: ScanViewModel, onDone: () -> Unit, onBack: () -> Unit,
  * scanner instead of a separate, mostly empty screen.
  */
 @Composable
-private fun CameraPermissionGate(modifier: Modifier, onBack: () -> Unit, content: @Composable () -> Unit) {
+internal fun CameraPermissionGate(modifier: Modifier, onBack: () -> Unit, content: @Composable () -> Unit) {
     val context = LocalContext.current
     val activity = LocalActivity.current
     fun granted() = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
@@ -183,7 +183,7 @@ private fun CameraPermissionGate(modifier: Modifier, onBack: () -> Unit, content
 
 /** Camera preview that reports QR codes, read fully offline by ML Kit's bundled model. */
 @Composable
-private fun QrCamera(onCode: (String) -> Unit, modifier: Modifier) {
+internal fun QrCamera(onCode: (String) -> Unit, modifier: Modifier) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val currentOnCode by rememberUpdatedState(onCode)

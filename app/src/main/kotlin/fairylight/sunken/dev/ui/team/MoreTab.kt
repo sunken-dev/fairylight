@@ -71,6 +71,8 @@ internal fun MoreTab(team: TeamCode, ui: TeamUi, actions: TeamActions, onShowCod
         }
         BigButton(stringResource(R.string.team_show_codes), onShowCodes)
         OutlinedButton(onClick = actions.editProfile, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.team_edit_profile)) }
+        OutlinedButton(onClick = actions.assignBeacon, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.beacon_assign_title)) }
+        OutlinedButton(onClick = actions.openNetwork, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.team_open_network)) }
         OutlinedButton(onClick = { composing = true }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.public_alert_open)) }
         Text(stringResource(R.string.public_alert_showing), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
         if (ui.publicAlerts.isEmpty()) {
