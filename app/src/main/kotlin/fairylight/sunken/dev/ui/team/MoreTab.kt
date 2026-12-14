@@ -9,6 +9,13 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -20,8 +27,6 @@ import fairylight.core.event.TeamCode
 import fairylight.sunken.dev.R
 import fairylight.sunken.dev.ui.common.BigButton
 import fairylight.sunken.dev.ui.common.CenteredColumn
-import fairylight.sunken.dev.ui.guest.GuestStatusCard
-import fairylight.sunken.dev.ui.guest.StatusTone
 import fairylight.sunken.dev.ui.organizer.identityLabel
 import java.time.Instant
 import java.time.ZoneId
@@ -31,6 +36,7 @@ import java.time.format.FormatStyle
 @Composable
 internal fun MoreTab(team: TeamCode, actions: TeamActions, onShowCodes: () -> Unit) {
     val event = team.event
+    var composing by rememberSaveable { mutableStateOf(false) }
     val expiry = Instant.ofEpochMilli(event.expiresAtMillis).atZone(ZoneId.systemDefault())
         .format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT))
     CenteredColumn(spacing = 16.dp) {
@@ -62,6 +68,43 @@ internal fun MoreTab(team: TeamCode, actions: TeamActions, onShowCodes: () -> Un
         BigButton(stringResource(R.string.team_show_codes), onShowCodes)
         OutlinedButton(onClick = actions.shareCode, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.settings_share_code)) }
         OutlinedButton(onClick = actions.editProfile, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.team_edit_profile)) }
-        GuestStatusCard(stringResource(R.string.team_coming_soon), StatusTone.INFO)
+        OutlinedButton(onClick = { composing = true }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.public_alert_open)) }
+    }
+    if (composing) {
+        PublicAlertDialog(onSend = {
+            composing = false
+            actions.sendPublicAlert(it)
+        }, onDismiss = { composing = false })
+    }
+}
+
+/** Two steps on purpose: write, then confirm with the reminder that it is no evacuation. */
+@Composable
+private fun PublicAlertDialog(onSend: (String) -> Unit, onDismiss: () -> Unit) {
+    var text by rememberSaveable { mutableStateOf("") }
+    var confirming by rememberSaveable { mutableStateOf(false) }
+    if (!confirming) {
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            title = { Text(stringResource(R.string.public_alert_open)) },
+            text = {
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it.take(fairylight.core.PublicAlert.MAX_TEXT_LENGTH) },
+                    label = { Text(stringResource(R.string.public_alert_label)) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            },
+            confirmButton = { TextButton(enabled = text.isNotBlank(), onClick = { confirming = true }) { Text(stringResource(R.string.action_next)) } },
+            dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.bulb_confirm_cancel)) } },
+        )
+    } else {
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            title = { Text(stringResource(R.string.public_alert_confirm_title)) },
+            text = { Text(stringResource(R.string.public_alert_confirm_text, text.trim())) },
+            confirmButton = { TextButton(onClick = { onSend(text.trim()) }) { Text(stringResource(R.string.public_alert_send)) } },
+            dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.bulb_confirm_cancel)) } },
+        )
     }
 }

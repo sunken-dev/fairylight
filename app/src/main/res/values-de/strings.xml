@@ -134,7 +134,6 @@
     <string name="guest_scan_action">Code scannen</string>
     <string name="team_title">Team</string>
     <string name="team_event_info">Team-Code-Version %1$d · läuft ab %2$s</string>
-    <string name="team_coming_soon">Rundruf, Status und vermisste Personen kommen in der nächsten Test-Version.</string>
     <string name="team_show_codes">Codes zeigen</string>
     <string name="settings_scan">Code scannen</string>
     <string name="settings_scan_summary">Eingangscode oder Team-Code</string>
@@ -259,4 +258,29 @@
     <string name="sighting_where_fixed">%1$s (deine letzte Zone)</string>
     <string name="organizer_reporter_zone">Meldende wählen die Zone</string>
     <string name="organizer_reporter_zone_hint">Wenn das aus ist, nutzt eine Meldung immer die letzte Zone der meldenden Person.</string>
+    <string name="team_tab_team">Team</string>
+    <string name="team_my_status">Mein Status</string>
+    <string name="team_free">Frei</string>
+    <string name="team_busy">Ich bin beschäftigt</string>
+    <string name="team_broadcast_title">Rundruf</string>
+    <string name="team_broadcast_label">Nachricht ans Team</string>
+    <string name="team_broadcast_send">Ans Team senden</string>
+    <string name="team_status_title">Wer ist frei</string>
+    <string name="team_status_busy">Beschäftigt</string>
+    <string name="team_status_free">Frei</string>
+    <string name="team_status_empty">Noch kein anderes Team-Handy gehört.</string>
+    <string name="team_last_heard">zuletzt gehört %1$s</string>
+    <string name="missing_title">Vermisste Personen</string>
+    <string name="missing_report">Vermisste Person melden</string>
+    <string name="missing_note">Kurze Notiz (freiwillig)</string>
+    <string name="missing_found">Gefunden</string>
+    <string name="missing_found_by">Gefunden von %1$s</string>
+    <string name="team_old_code">Jemand nutzt noch einen alten Team-Code. Zeig ihnen den neuen.</string>
+    <string name="public_alert_open">Öffentliche Nachricht an alle Gäste</string>
+    <string name="public_alert_label">Nachricht an alle Gäste</string>
+    <string name="public_alert_confirm_title">An alle Gäste-Handys senden?</string>
+    <string name="public_alert_confirm_text">„%1$s“ Sie erreicht nur Handys mit Fairylight und Bluetooth. Sie ersetzt nie das Räumungskonzept.</string>
+    <string name="public_alert_send">An alle Gäste senden</string>
+    <string name="public_alert_from_team">Vom Awareness-Team</string>
+    <string name="public_alert_footnote">Folge dem Personal. Diese Nachricht ersetzt nie das Räumungskonzept.</string>
 </resources>

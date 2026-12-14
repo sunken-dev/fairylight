@@ -30,15 +30,57 @@ class TeamViewModel(
         }
     }
 
-    val ui: StateFlow<TeamUi> = combine(session.inbox.alerts, session.sightings.entries, myZone, ticks) { alerts, entries, zone, _ ->
+    private val board = combine(session.board.broadcasts, session.board.statuses, session.board.missing, session.busy, session.olderCodeSeenAt) { b, s, m, busy, older ->
+        BoardPart(b, s, m, busy, older)
+    }
+
+    val ui: StateFlow<TeamUi> = combine(session.inbox.alerts, session.sightings.entries, myZone, board, ticks) { alerts, entries, zone, part, _ ->
+        val wallNow = wallClock()
         TeamUi(
             alerts = alerts,
             sightings = entries.map { SightingRow(it, session.sightings.history(it)) },
             myZone = zone,
             monoNow = clock.nowMillis(),
-            wallNow = wallClock(),
+            wallNow = wallNow,
+            broadcasts = part.broadcasts,
+            statuses = part.statuses,
+            missing = part.missing,
+            busy = part.busy,
+            olderCodeSeen = part.olderAt != null && wallNow - part.olderAt < OLD_CODE_BANNER_MILLIS,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TeamUi.EMPTY.copy(monoNow = clock.nowMillis(), wallNow = wallClock()))
+
+    fun broadcast(text: String) {
+        viewModelScope.launch { session.broadcast(text) }
+    }
+
+    fun setBusy(busy: Boolean) {
+        viewModelScope.launch { session.setBusy(busy) }
+    }
+
+    fun reportMissing(who: String, note: String) {
+        viewModelScope.launch { session.reportMissing(who, note) }
+    }
+
+    fun markFound(id: MessageId) {
+        viewModelScope.launch { session.markFound(id) }
+    }
+
+    fun sendPublicAlert(text: String) {
+        viewModelScope.launch { session.sendPublicAlert(text) }
+    }
+
+    private data class BoardPart(
+        val broadcasts: List<fairylight.core.team.TeamMessage.Broadcast>,
+        val statuses: List<fairylight.core.team.MemberStatus>,
+        val missing: List<fairylight.core.team.MissingPerson>,
+        val busy: Boolean,
+        val olderAt: Long?,
+    )
+
+    private companion object {
+        const val OLD_CODE_BANNER_MILLIS = 10 * 60_000L
+    }
 
     fun imComing(alertId: MessageId) {
         viewModelScope.launch { session.imComing(alertId) }

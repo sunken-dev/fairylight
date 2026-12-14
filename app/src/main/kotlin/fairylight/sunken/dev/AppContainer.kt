@@ -50,6 +50,7 @@ import fairylight.sunken.dev.team.TeamSession
 import fairylight.sunken.dev.profile.ProfileState
 import fairylight.core.ZoneId
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -120,6 +121,17 @@ class AppContainer(context: Context, storageAead: Aead?, onEventEnded: ((String)
         .flatMapLatest { mode -> mode.event?.let { settings.teamZone(it.eventId) } ?: flowOf(null) }
         .stateIn(appScope, SharingStarted.Eagerly, null)
 
+    /** Random per install, so this phone's team member id is stable for an event across restarts. */
+    private val memberSalt: Long = File(context.noBackupFilesDir, "member-salt").let { saltFile ->
+        saltFile.takeIf { it.exists() }?.readText()?.toLongOrNull()
+            ?: random.nextLong().also { saltFile.writeText(it.toString()) }
+    }
+
+    private val _publicAlerts = MutableStateFlow<List<fairylight.core.ShownPublicAlert>>(emptyList())
+
+    /** Verified public alerts of tonight's event, newest first. */
+    val publicAlerts: StateFlow<List<fairylight.core.ShownPublicAlert>> = _publicAlerts.asStateFlow()
+
     private val _team = MutableStateFlow<TeamSession?>(null)
 
     /** The team side of the mesh while this phone is a team phone; null otherwise. */
@@ -162,7 +174,16 @@ class AppContainer(context: Context, storageAead: Aead?, onEventEnded: ((String)
                         running.adopt(teamCode)
                     } else {
                         running?.close()
-                        _team.value = teamCode?.let { TeamSession(it, realNode, appScope, clock, reporterName = { (userProfileState.value as? ProfileState.Loaded)?.profile?.display }) }
+                        _team.value = teamCode?.let {
+                            TeamSession(
+                                it,
+                                realNode,
+                                appScope,
+                                clock,
+                                reporterName = { (userProfileState.value as? ProfileState.Loaded)?.profile?.display },
+                                memberId = memberSalt * 31 + it.event.eventId.value,
+                            )
+                        }
                     }
                     currentTeam = teamCode
                 }
@@ -212,6 +233,23 @@ class AppContainer(context: Context, storageAead: Aead?, onEventEnded: ((String)
                     recent.addFirst(clock.nowMillis() to env)
                     while (recent.size > 50) recent.removeLast()
                 }
+            }
+        }
+    }
+
+    init {
+        appScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            events.mode.collectLatest { mode ->
+                _publicAlerts.value = emptyList()
+                val entrance = when (mode) {
+                    is EventMode.Guest -> mode.entrance
+                    is EventMode.Team -> mode.entrance
+                    EventMode.None -> null
+                } ?: return@collectLatest
+                val verifier = fairylight.sunken.dev.crypto.TinkPublicAlertVerifier(entrance)
+                val log = fairylight.core.PublicAlertLog(entrance.event.eventId, verifier::verify)
+                launch { log.alerts.collect { _publicAlerts.value = it } }
+                realNode.delivered.collect(log::onDelivered)
             }
         }
     }

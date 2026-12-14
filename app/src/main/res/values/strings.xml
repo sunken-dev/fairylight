@@ -135,7 +135,6 @@
     <string name="guest_scan_action">Scan code</string>
     <string name="team_title">Team</string>
     <string name="team_event_info">Team code version %1$d · expires %2$s</string>
-    <string name="team_coming_soon">Broadcast, status and missing persons come in the next test version.</string>
     <string name="team_show_codes">Show codes</string>
     <string name="settings_scan">Scan a code</string>
     <string name="settings_scan_summary">Entrance code or team code</string>
@@ -260,4 +259,29 @@
     <string name="sighting_where_fixed">%1$s (your last zone)</string>
     <string name="organizer_reporter_zone">Reporters choose the zone</string>
     <string name="organizer_reporter_zone_hint">If this is off, a report always uses the reporter\'s last zone.</string>
+    <string name="team_tab_team">Team</string>
+    <string name="team_my_status">My status</string>
+    <string name="team_free">Free</string>
+    <string name="team_busy">I\'m busy</string>
+    <string name="team_broadcast_title">Broadcast</string>
+    <string name="team_broadcast_label">Message to the team</string>
+    <string name="team_broadcast_send">Send to the team</string>
+    <string name="team_status_title">Who is free</string>
+    <string name="team_status_busy">Busy</string>
+    <string name="team_status_free">Free</string>
+    <string name="team_status_empty">No other team phone heard yet.</string>
+    <string name="team_last_heard">last heard %1$s</string>
+    <string name="missing_title">Missing persons</string>
+    <string name="missing_report">Report a missing person</string>
+    <string name="missing_note">Short note (optional)</string>
+    <string name="missing_found">Found</string>
+    <string name="missing_found_by">Found by %1$s</string>
+    <string name="team_old_code">Someone is still on an old team code. Show them the new one.</string>
+    <string name="public_alert_open">Public alert to all guests</string>
+    <string name="public_alert_label">Message to all guests</string>
+    <string name="public_alert_confirm_title">Send to all guest phones?</string>
+    <string name="public_alert_confirm_text">"%1$s" It only reaches phones with Fairylight and Bluetooth on. It never replaces the evacuation procedure.</string>
+    <string name="public_alert_send">Send to all guests</string>
+    <string name="public_alert_from_team">From the awareness team</string>
+    <string name="public_alert_footnote">Follow the staff. This message never replaces the evacuation procedure.</string>
 </resources>

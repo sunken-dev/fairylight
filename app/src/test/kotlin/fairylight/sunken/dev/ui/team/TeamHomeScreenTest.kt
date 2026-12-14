@@ -23,7 +23,9 @@ import fairylight.core.team.TeamAlertPhase
 import fairylight.sunken.dev.crypto.EventKeys
 import fairylight.sunken.dev.ui.theme.FairylightTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
+import org.robolectric.annotation.Config
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -201,6 +203,55 @@ class TeamHomeScreenTest {
         rule.onNode(hasContentDescription("Change your zone")).performClick()
         rule.onNodeWithText("Garden").performClick()
         assertEquals(listOf(ZoneId(1)), changes)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h2400dp")
+    fun team_tab_shows_status_broadcasts_and_missing_persons() {
+        val actions = mutableListOf<String>()
+        val ui = TeamUi.EMPTY.copy(
+            monoNow = now,
+            wallNow = now,
+            broadcasts = listOf(fairylight.core.team.TeamMessage.Broadcast(MessageId(1), now - minute, "Meet at the bar", "Kim")),
+            statuses = listOf(fairylight.core.team.MemberStatus(1, "Kim", busy = true, lastHeardWall = now - 3 * minute)),
+            missing = listOf(fairylight.core.team.MissingPerson(MessageId(9), "17", "Red jacket", "Sam", now - 10 * minute)),
+        )
+        show(ui, TeamActions(
+            broadcast = { actions += "broadcast:$it" },
+            setBusy = { actions += "busy:$it" },
+            markFound = { actions += "found:${it.value}" },
+            reportMissing = { who, note -> actions += "missing:$who:$note" },
+        ))
+        rule.onNode(hasText("Team") and SemanticsMatcher.expectValue(SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Tab)).performClick()
+        rule.onNodeWithText("Meet at the bar", substring = true).performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Busy", substring = true).assertExists()
+        rule.onNodeWithText("3 min ago", substring = true).assertExists()
+        rule.onNodeWithText("Red jacket", substring = true).performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Found").performScrollTo().performClick()
+        rule.onNodeWithText("Message to the team").performScrollTo().performTextInput("All good")
+        rule.onNodeWithText("Send to the team").performScrollTo().performClick()
+        rule.onNodeWithText("I'm busy").performScrollTo().performClick()
+        assertTrue(actions.containsAll(listOf("found:9", "broadcast:All good", "busy:true")))
+    }
+
+    @Test
+    fun public_alert_needs_a_confirmation() {
+        val sent = mutableListOf<String>()
+        show(actions = TeamActions(sendPublicAlert = { sent += it }))
+        rule.onNodeWithText("More").performClick()
+        rule.onNodeWithText("Public alert to all guests").performScrollTo().performClick()
+        rule.onNodeWithText("Message to all guests").performTextInput("Please leave by the main stairs")
+        rule.onNodeWithText("Next").performClick()
+        assertTrue(sent.isEmpty())
+        rule.onNodeWithText("never replaces the evacuation procedure", substring = true).assertExists()
+        rule.onNodeWithText("Send to all guests").performClick()
+        assertEquals(listOf("Please leave by the main stairs"), sent)
+    }
+
+    @Test
+    fun old_team_code_banner_shows() {
+        show(TeamUi.EMPTY.copy(monoNow = now, olderCodeSeen = true))
+        rule.onNodeWithText("old team code", substring = true).assertIsDisplayed()
     }
 
     @Test

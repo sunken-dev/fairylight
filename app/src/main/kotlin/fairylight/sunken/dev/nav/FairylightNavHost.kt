@@ -209,6 +209,11 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                                 shareCode = { shareTonightsCode(context, resources, currentMode) },
                                 editProfile = { editingProfile = true },
                                 setMyZone = { zone -> scope.launch { container.settings.setTeamZone(currentMode.team.event.eventId, zone) } },
+                                broadcast = teamVm::broadcast,
+                                setBusy = teamVm::setBusy,
+                                reportMissing = teamVm::reportMissing,
+                                markFound = teamVm::markFound,
+                                sendPublicAlert = teamVm::sendPublicAlert,
                             ),
                             notificationsAllowed = notificationsOn,
                             onOpenAppSettings = {
@@ -246,10 +251,12 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                     }
                 } else {
                     val me by container.userProfileState.collectAsStateWithLifecycle()
+                    val publicAlerts by container.publicAlerts.collectAsStateWithLifecycle()
                     GuestHomeScreen(
                         ui = ui,
                         practiceBanner = false,
                         myName = (me as? ProfileState.Loaded)?.profile?.display,
+                        publicAlerts = publicAlerts,
                         onBulbTriggered = vm::onBulbTriggered,
                         onWristNumberSubmitted = vm::onWristNumberSubmitted,
                         onOpenSettings = { backStack.add(Route.Settings) },

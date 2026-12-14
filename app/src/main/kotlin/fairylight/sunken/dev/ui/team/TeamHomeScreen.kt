@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Settings
@@ -36,10 +37,11 @@ import fairylight.sunken.dev.ui.guest.StatusTone
 private enum class TeamTab(val label: Int, val icon: ImageVector) {
     ALERTS(R.string.team_tab_alerts, Icons.Filled.Notifications),
     SIGHTINGS(R.string.team_tab_sightings, Icons.Filled.Person),
+    TEAM(R.string.team_tab_team, Icons.Filled.AccountCircle),
     MORE(R.string.team_tab_more, Icons.Filled.Menu),
 }
 
-/** Team phone home (spec: tabs Alerts, Sightings, Team, More; the Team tab follows in plan 4b). */
+/** Team phone home (spec: tabs Alerts, Sightings, Team, More). */
 @Composable
 fun TeamHomeScreen(
     team: TeamCode,
@@ -86,6 +88,11 @@ fun TeamHomeScreen(
         },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
+            if (ui.olderCodeSeen) {
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                    GuestStatusCard(stringResource(R.string.team_old_code), StatusTone.WARNING)
+                }
+            }
             if (!deviceSecure) {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
                     GuestStatusCard(stringResource(R.string.team_no_screen_lock), StatusTone.WARNING)
@@ -101,6 +108,7 @@ fun TeamHomeScreen(
             when (TeamTab.entries[tab]) {
                 TeamTab.ALERTS -> AlertsTab(team, ui, actions)
                 TeamTab.SIGHTINGS -> SightingsTab(team, ui, actions)
+                TeamTab.TEAM -> TeamToolsTab(team, ui, actions)
                 TeamTab.MORE -> MoreTab(team, actions, onShowCodes)
             }
         }

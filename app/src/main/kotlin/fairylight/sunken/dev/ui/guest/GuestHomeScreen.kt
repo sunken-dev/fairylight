@@ -49,6 +49,9 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import fairylight.core.GuestPhase
+import fairylight.core.ShownPublicAlert
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import fairylight.core.event.GuestIdentity
 import fairylight.sunken.dev.R
 
@@ -67,6 +70,8 @@ fun GuestHomeScreen(
     bottom: (@Composable () -> Unit)? = null,
     /** Name and pronouns from Settings, offered as the name after calling. */
     myName: String? = null,
+    /** Verified public alerts from the team, newest first. */
+    publicAlerts: List<ShownPublicAlert> = emptyList(),
 ) {
     val alert = ui.alert
     val open = alert.phase == GuestPhase.SENT || alert.phase == GuestPhase.RECEIVED
@@ -121,7 +126,12 @@ fun GuestHomeScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Box(Modifier.onSizeChanged { bannerHeight = it.height }) { banner() }
+            Box(Modifier.onSizeChanged { bannerHeight = it.height }) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    banner()
+                    publicAlerts.forEach { PublicAlertCard(it) }
+                }
+            }
             Column(
                 Modifier.fillMaxWidth().heightIn(min = band.value),
                 verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
@@ -173,6 +183,21 @@ fun GuestHomeScreen(
     }
 }
 private val PRACTICE_GUIDE_SPACE = 200.dp
+
+@Composable
+private fun PublicAlertCard(alert: ShownPublicAlert) {
+    Card(
+        modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Assertive },
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer, contentColor = MaterialTheme.colorScheme.onErrorContainer),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(stringResource(R.string.public_alert_from_team), style = MaterialTheme.typography.titleMedium)
+            Text(alert.text, style = MaterialTheme.typography.titleLarge)
+            Text(stringResource(R.string.public_alert_footnote), style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+}
 
 private fun stateText(phase: GuestPhase): Pair<Int, StatusTone>? = when (phase) {
     GuestPhase.IDLE -> null

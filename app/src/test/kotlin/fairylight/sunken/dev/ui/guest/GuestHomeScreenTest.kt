@@ -81,6 +81,24 @@ class GuestHomeScreenTest {
     }
 
     @Test
+    fun public_alerts_from_the_team_are_shown_with_the_evacuation_note() {
+        rule.setContent {
+            FairylightTheme {
+                GuestHomeScreen(
+                    ui = state(GuestPhase.IDLE),
+                    practiceBanner = false,
+                    onBulbTriggered = {},
+                    onWristNumberSubmitted = {},
+                    onOpenSettings = {},
+                    publicAlerts = listOf(fairylight.core.ShownPublicAlert(MessageId(1), 0, "Please leave by the main stairs")),
+                )
+            }
+        }
+        rule.onNodeWithText("Please leave by the main stairs", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("From the awareness team", substring = true).assertIsDisplayed()
+    }
+
+    @Test
     fun name_events_ask_for_a_name_instead_of_a_number() {
         show(state(GuestPhase.SENT).copy(identity = GuestIdentity.NAME))
         rule.onNodeWithText("Your name (optional)").performScrollTo().performTextInput("Alex B.")
