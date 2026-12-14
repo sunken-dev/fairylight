@@ -17,6 +17,17 @@ class GuestAlertTrackerTest {
     private fun phase() = tracker.state.value.phase
 
     @Test
+    fun coming_time_is_recorded() {
+        val clock = FakeClock(100)
+        val tracker = GuestAlertTracker(clock) { _, _ -> true }
+        val sent = alert()
+        tracker.onSent(sent)
+        clock.advance(50)
+        tracker.onReceived(reply(sent.id, ReplyKind.COMING))
+        kotlin.test.assertEquals(150L, tracker.state.value.comingAtMillis)
+    }
+
+    @Test
     fun starts_idle() {
         assertEquals(GuestPhase.IDLE, phase())
         assertNull(tracker.state.value.alertId)

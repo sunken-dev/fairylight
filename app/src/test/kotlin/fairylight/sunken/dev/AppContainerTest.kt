@@ -67,11 +67,14 @@ class AppContainerTest {
     }
 
     @Test
-    fun the_call_stays_advertised_until_it_is_over() {
-        assertEquals(false, advertisesOpenCall(fairylight.core.GuestPhase.IDLE))
-        assertEquals(true, advertisesOpenCall(fairylight.core.GuestPhase.SENT))
-        assertEquals(true, advertisesOpenCall(fairylight.core.GuestPhase.RECEIVED))
-        assertEquals("someone coming still needs to find the guest", true, advertisesOpenCall(fairylight.core.GuestPhase.COMING))
+    fun the_call_stays_findable_for_a_while_after_someone_is_coming() {
+        val minute = 60_000L
+        fun state(phase: fairylight.core.GuestPhase, comingAt: Long? = null) = fairylight.core.GuestAlertState(phase = phase, comingAtMillis = comingAt)
+        assertEquals(false, advertisesOpenCall(state(fairylight.core.GuestPhase.IDLE), now = 0))
+        assertEquals(true, advertisesOpenCall(state(fairylight.core.GuestPhase.SENT), now = 0))
+        assertEquals(true, advertisesOpenCall(state(fairylight.core.GuestPhase.RECEIVED), now = 0))
+        assertEquals(true, advertisesOpenCall(state(fairylight.core.GuestPhase.COMING, comingAt = 0), now = 14 * minute))
+        assertEquals(false, advertisesOpenCall(state(fairylight.core.GuestPhase.COMING, comingAt = 0), now = 16 * minute))
     }
 
     @Test

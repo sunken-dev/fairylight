@@ -15,6 +15,8 @@ data class GuestAlertState(
     val hasEventCode: Boolean = false,
     val sentAtMillis: Long? = null,
     val receivedAtMillis: Long? = null,
+    /** When "someone is coming" arrived, on the monotonic clock. */
+    val comingAtMillis: Long? = null,
     /** The zone the alert was sent with, so it can be sent again unchanged. */
     val zone: ZoneId? = null,
 )
@@ -58,7 +60,9 @@ class GuestAlertTracker(
                     it.copy(phase = GuestPhase.RECEIVED, showFallback = false, receivedAtMillis = clock.nowMillis())
                 }
             }
-            ReplyKind.COMING -> _state.update { it.copy(phase = GuestPhase.COMING, showFallback = false) }
+            ReplyKind.COMING -> if (current.phase != GuestPhase.COMING) {
+                _state.update { it.copy(phase = GuestPhase.COMING, showFallback = false, comingAtMillis = clock.nowMillis()) }
+            }
         }
     }
 

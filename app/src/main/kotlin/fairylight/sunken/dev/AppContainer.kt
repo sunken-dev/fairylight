@@ -91,7 +91,7 @@ class AppContainer(context: Context, storageAead: Aead?, onEventEnded: ((String)
             techLog.log("radio", it)
         },
         ownEvent = { events.mode.value.event?.eventId },
-        ownAlertOpen = { advertisesOpenCall(realTracker.state.value.phase) },
+        ownAlertOpen = { advertisesOpenCall(realTracker.state.value, clock.nowMillis()) },
         anchorZone = { anchorZone.value },
     )
 
@@ -279,8 +279,18 @@ private const val LOG_TAG = "Fairylight"
 
 private data class AnchorSetting(val zone: ZoneId?)
 
-/** The guest's phone advertises its call (faster, and findable with the meter) until it is over, also while someone is coming. */
-internal fun advertisesOpenCall(phase: GuestPhase): Boolean = phase != GuestPhase.IDLE
+/**
+ * The guest's phone advertises its call (faster, and findable with the meter) while nobody has
+ * come yet, and for a while after "someone is coming" so the helper can still find it. The
+ * guest never hears when the team resolves a call, so this window is what ends it.
+ */
+internal fun advertisesOpenCall(state: fairylight.core.GuestAlertState, now: Long): Boolean = when (state.phase) {
+    GuestPhase.IDLE -> false
+    GuestPhase.SENT, GuestPhase.RECEIVED -> true
+    GuestPhase.COMING -> state.comingAtMillis.let { it == null || now - it < FINDABLE_AFTER_COMING_MILLIS }
+}
+
+private const val FINDABLE_AFTER_COMING_MILLIS = 15 * 60_000L
 
 /** One-way: member ids of two events cannot be linked to the same phone. */
 private fun memberIdFor(salt: Long, eventId: EventId): Long {
