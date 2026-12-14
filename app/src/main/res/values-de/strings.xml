@@ -243,6 +243,7 @@
     <string name="sighting_who_unknown">Unbekannt</string>
     <string name="sighting_where">Wo?</string>
     <string name="sighting_send">Senden</string>
+    <string name="sighting_note">Sonst noch etwas? (freiwillig)</string>
     <string name="sighting_unknown_person">Unbekannte Person</string>
     <string name="sighting_number">Armbandnummer %1$s</string>
     <string name="sighting_time_by">%1$s · %2$s · von %3$s</string>

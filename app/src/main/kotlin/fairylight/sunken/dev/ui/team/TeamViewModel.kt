@@ -109,7 +109,7 @@ class TeamViewModel(
     }
 
     /** Reporting from a zone also makes it this member's last known zone. */
-    fun report(who: String?, zone: ZoneId) {
-        viewModelScope.launch { if (session.reportSighting(who, zone)) onZoneUsed(zone) }
+    fun report(who: String?, zone: ZoneId, note: String? = null) {
+        viewModelScope.launch { if (session.reportSighting(who, zone, note)) onZoneUsed(zone) }
     }
 }

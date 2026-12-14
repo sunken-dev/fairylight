@@ -155,7 +155,7 @@ class TeamHomeScreenTest {
     @Test
     fun report_preselects_my_last_zone_and_sends_who_and_where() {
         val reports = mutableListOf<Pair<String?, ZoneId>>()
-        show(TeamUi.EMPTY.copy(myZone = ZoneId(1), monoNow = now), TeamActions(report = { who, zone -> reports += who to zone }))
+        show(TeamUi.EMPTY.copy(myZone = ZoneId(1), monoNow = now), TeamActions(report = { who, zone, _ -> reports += who to zone }))
         rule.onNodeWithText("Report").performClick()
         rule.onNodeWithText("Report someone").performClick()
         rule.onNodeWithText("Wrist number").performTextInput("17")
@@ -166,7 +166,7 @@ class TeamHomeScreenTest {
     @Test
     fun unknown_person_is_sent_without_who() {
         val reports = mutableListOf<Pair<String?, ZoneId>>()
-        show(TeamUi.EMPTY.copy(myZone = ZoneId(0), monoNow = now), TeamActions(report = { who, zone -> reports += who to zone }))
+        show(TeamUi.EMPTY.copy(myZone = ZoneId(0), monoNow = now), TeamActions(report = { who, zone, _ -> reports += who to zone }))
         rule.onNodeWithText("Report").performClick()
         rule.onNodeWithText("Report someone").performClick()
         rule.onNodeWithText("Unknown").performClick()
@@ -175,22 +175,21 @@ class TeamHomeScreenTest {
     }
 
     @Test
-    fun many_zones_are_listed_and_selectable() {
-        val big = EventKeys.newEvent(EventInfo(EventId(2), "Big", 0, 3_600_000, 1, (1..12).map { "Zone $it" }))
+    @Config(qualifiers = "w411dp-h891dp")
+    fun twenty_zones_fit_on_one_phone_screen_and_are_selectable() {
+        val big = EventKeys.newEvent(EventInfo(EventId(2), "Big", 0, 3_600_000, 1, (1..20).map { "Zone $it" }))
         val reports = mutableListOf<Pair<String?, ZoneId>>()
         rule.setContent {
             FairylightTheme {
-                TeamHomeScreen(team = big, deviceSecure = true, ui = TeamUi.EMPTY.copy(monoNow = now), actions = TeamActions(report = { w, z -> reports += w to z }), onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {})
+                TeamHomeScreen(team = big, deviceSecure = true, ui = TeamUi.EMPTY.copy(monoNow = now), actions = TeamActions(report = { w, z, _ -> reports += w to z }), onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {})
             }
         }
         rule.onNodeWithText("Report").performClick()
         rule.onNodeWithText("Report someone").performClick()
         rule.onNodeWithText("Unknown").performClick()
-        rule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup) and hasScrollToIndexAction())
-            .performScrollToNode(hasText("Zone 11"))
-        rule.onNodeWithText("Zone 11").performClick()
-        rule.onNodeWithText("Send").performClick()
-        assertEquals(listOf<Pair<String?, ZoneId>>(null to ZoneId(10)), reports)
+        rule.onNodeWithText("Zone 20").assertIsDisplayed().performClick()
+        rule.onNodeWithText("Send").assertIsDisplayed().performClick()
+        assertEquals(listOf<Pair<String?, ZoneId>>(null to ZoneId(19)), reports)
     }
 
     @Test
@@ -199,7 +198,7 @@ class TeamHomeScreenTest {
         val reports = mutableListOf<Pair<String?, ZoneId>>()
         rule.setContent {
             FairylightTheme {
-                TeamHomeScreen(team = fixedTeam, deviceSecure = true, ui = TeamUi.EMPTY.copy(myZone = ZoneId(1), monoNow = now), actions = TeamActions(report = { w, z -> reports += w to z }), onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {})
+                TeamHomeScreen(team = fixedTeam, deviceSecure = true, ui = TeamUi.EMPTY.copy(myZone = ZoneId(1), monoNow = now), actions = TeamActions(report = { w, z, _ -> reports += w to z }), onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {})
             }
         }
         rule.onNodeWithText("Report").performClick()
@@ -217,7 +216,7 @@ class TeamHomeScreenTest {
         val reports = mutableListOf<Pair<String?, ZoneId>>()
         rule.setContent {
             FairylightTheme {
-                TeamHomeScreen(team = fixedTeam, deviceSecure = true, ui = TeamUi.EMPTY.copy(myZone = null, monoNow = now), actions = TeamActions(report = { w, z -> reports += w to z }), onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {})
+                TeamHomeScreen(team = fixedTeam, deviceSecure = true, ui = TeamUi.EMPTY.copy(myZone = null, monoNow = now), actions = TeamActions(report = { w, z, _ -> reports += w to z }), onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {})
             }
         }
         rule.onNodeWithText("Report").performClick()

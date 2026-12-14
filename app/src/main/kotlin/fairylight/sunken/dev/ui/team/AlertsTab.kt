@@ -133,7 +133,7 @@ internal fun AlertsTab(team: TeamCode, ui: TeamUi, actions: TeamActions) {
         CallTeamDialog(team, ui.myZone, onCall = { zone -> calling = false; actions.callTeam(zone) }, onDismiss = { calling = false })
     }
     if (reporting) {
-        ReportDialog(team, ui.myZone, onSend = { who, zone -> reporting = false; actions.report(who, zone) }, onDismiss = { reporting = false })
+        ReportDialog(team, ui.myZone, onSend = { who, zone, note -> reporting = false; actions.report(who, zone, note) }, onDismiss = { reporting = false })
     }
     if (changingZone) {
         MyZoneDialog(team, ui.myZone, onSelect = { changingZone = false; actions.setMyZone(it) }, onDismiss = { changingZone = false })

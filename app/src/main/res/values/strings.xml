@@ -244,6 +244,7 @@
     <string name="sighting_who_unknown">Unknown</string>
     <string name="sighting_where">Where?</string>
     <string name="sighting_send">Send</string>
+    <string name="sighting_note">Anything else? (optional)</string>
     <string name="sighting_unknown_person">Unknown person</string>
     <string name="sighting_number">Wrist number %1$s</string>
     <string name="sighting_time_by">%1$s · %2$s · by %3$s</string>

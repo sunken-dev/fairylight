@@ -39,6 +39,7 @@ import fairylight.core.ZoneId
 import fairylight.core.event.GuestIdentity
 import fairylight.core.event.TeamCode
 import fairylight.sunken.dev.R
+import fairylight.core.team.TeamMessage
 import fairylight.sunken.dev.ui.common.BigButton
 
 @Composable
@@ -56,6 +57,7 @@ internal fun SightingCard(team: TeamCode, ui: TeamUi, row: SightingRow) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(personText(team.event.identity, entry.who), style = MaterialTheme.typography.titleLarge)
             Text(zoneName(team.event, entry.zone), style = MaterialTheme.typography.titleMedium)
+            entry.note?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
             Text(
                 stringResource(R.string.sighting_time_by, clockTime(entry.atWall), ago(ui.wallNow, entry.atWall), entry.reporter),
                 style = MaterialTheme.typography.bodyMedium.merge(TabularNumbers),
@@ -75,10 +77,11 @@ internal fun SightingCard(team: TeamCode, ui: TeamUi, row: SightingRow) {
 }
 
 @Composable
-internal fun ReportDialog(team: TeamCode, lastZone: ZoneId?, onSend: (String?, ZoneId) -> Unit, onDismiss: () -> Unit) {
+internal fun ReportDialog(team: TeamCode, lastZone: ZoneId?, onSend: (who: String?, zone: ZoneId, note: String?) -> Unit, onDismiss: () -> Unit) {
     val identity = team.event.identity
     var who by rememberSaveable { mutableStateOf("") }
     var unknown by rememberSaveable { mutableStateOf(false) }
+    var note by rememberSaveable { mutableStateOf("") }
     val known = lastZone?.value?.takeIf { it in team.event.zones.indices }
     var zone by rememberSaveable { mutableStateOf(known) }
     // The organizer can fix reports to the reporter's last known zone; only without one is it picked here.
@@ -86,50 +89,52 @@ internal fun ReportDialog(team: TeamCode, lastZone: ZoneId?, onSend: (String?, Z
     val chosen = if (canPick) zone else known
     val cleaned = identity.limit(who)
     val ready = chosen != null && (unknown || cleaned.isNotEmpty())
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.sighting_report)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(
-                    value = who,
-                    onValueChange = { input ->
-                        who = (if (identity.allowsName) input.filterNot(Char::isISOControl) else input.filter(Char::isDigit))
-                            .take(identity.maxLength)
-                        if (who.isNotEmpty()) unknown = false
-                    },
-                    label = { Text(stringResource(whoLabel(identity))) },
-                    singleLine = true,
-                    keyboardOptions = if (identity.allowsName) {
-                        KeyboardOptions(keyboardType = KeyboardType.Text, capitalization = KeyboardCapitalization.Words, autoCorrectEnabled = false)
-                    } else {
-                        KeyboardOptions(keyboardType = KeyboardType.Number)
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                FilterChip(
-                    selected = unknown,
-                    onClick = {
-                        unknown = !unknown
-                        if (unknown) who = ""
-                    },
-                    label = { Text(stringResource(R.string.sighting_who_unknown)) },
-                )
-                Text(stringResource(R.string.sighting_where), style = MaterialTheme.typography.titleSmall)
-                if (canPick) {
-                    ZonePicker(team.event.zones, zone, onSelect = { zone = it })
-                } else {
-                    Text(stringResource(R.string.sighting_where_fixed, team.event.zones[known]), style = MaterialTheme.typography.bodyLarge)
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(enabled = ready, onClick = { chosen?.let { onSend(if (unknown) null else cleaned, ZoneId(it)) } }) {
-                Text(stringResource(R.string.sighting_send))
-            }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.bulb_confirm_cancel)) } },
-    )
+    ActionSheet(
+        title = stringResource(R.string.sighting_report),
+        actionLabel = stringResource(R.string.sighting_send),
+        actionEnabled = ready,
+        onAction = { chosen?.let { onSend(if (unknown) null else cleaned, ZoneId(it), note.trim().ifEmpty { null }) } },
+        onDismiss = onDismiss,
+    ) {
+        OutlinedTextField(
+            value = who,
+            onValueChange = { input ->
+                who = (if (identity.allowsName) input.filterNot(Char::isISOControl) else input.filter(Char::isDigit))
+                    .take(identity.maxLength)
+                if (who.isNotEmpty()) unknown = false
+            },
+            label = { Text(stringResource(whoLabel(identity))) },
+            singleLine = true,
+            keyboardOptions = if (identity.allowsName) {
+                KeyboardOptions(keyboardType = KeyboardType.Text, capitalization = KeyboardCapitalization.Words, autoCorrectEnabled = false)
+            } else {
+                KeyboardOptions(keyboardType = KeyboardType.Number)
+            },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        FilterChip(
+            selected = unknown,
+            onClick = {
+                unknown = !unknown
+                if (unknown) who = ""
+            },
+            label = { Text(stringResource(R.string.sighting_who_unknown)) },
+        )
+        Text(stringResource(R.string.sighting_where), style = MaterialTheme.typography.titleSmall)
+        if (canPick) {
+            ZonePicker(team.event.zones, zone, onSelect = { zone = it })
+        } else {
+            Text(stringResource(R.string.sighting_where_fixed, team.event.zones[known!!]), style = MaterialTheme.typography.bodyLarge)
+        }
+        OutlinedTextField(
+            value = note,
+            onValueChange = { note = it.take(TeamMessage.MAX_SIGHTING_NOTE_LENGTH) },
+            label = { Text(stringResource(R.string.sighting_note)) },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
 }
 
 @Composable
@@ -150,24 +155,20 @@ internal fun CallTeamDialog(team: TeamCode, lastZone: ZoneId?, onCall: (ZoneId) 
     var zone by rememberSaveable { mutableStateOf(known) }
     val canPick = team.event.reporterPicksZone || known == null
     val chosen = if (canPick) zone else known
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.call_team_title)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(stringResource(R.string.sighting_where), style = MaterialTheme.typography.titleSmall)
-                if (canPick) {
-                    ZonePicker(team.event.zones, zone, onSelect = { zone = it })
-                } else {
-                    Text(stringResource(R.string.sighting_where_fixed, team.event.zones[known!!]), style = MaterialTheme.typography.bodyLarge)
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(enabled = chosen != null, onClick = { chosen?.let { onCall(ZoneId(it)) } }) { Text(stringResource(R.string.call_team_send)) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.bulb_confirm_cancel)) } },
-    )
+    ActionSheet(
+        title = stringResource(R.string.call_team_title),
+        actionLabel = stringResource(R.string.call_team_send),
+        actionEnabled = chosen != null,
+        onAction = { chosen?.let { onCall(ZoneId(it)) } },
+        onDismiss = onDismiss,
+    ) {
+        Text(stringResource(R.string.sighting_where), style = MaterialTheme.typography.titleSmall)
+        if (canPick) {
+            ZonePicker(team.event.zones, zone, onSelect = { zone = it })
+        } else {
+            Text(stringResource(R.string.sighting_where_fixed, team.event.zones[known!!]), style = MaterialTheme.typography.bodyLarge)
+        }
+    }
 }
 
 internal fun whoLabel(identity: GuestIdentity): Int = when (identity) {

@@ -39,7 +39,7 @@ data class TeamUi(
 data class TeamActions(
     val imComing: (MessageId) -> Unit = {},
     val resolve: (MessageId) -> Unit = {},
-    val report: (who: String?, zone: ZoneId) -> Unit = { _, _ -> },
+    val report: (who: String?, zone: ZoneId, note: String?) -> Unit = { _, _, _ -> },
     val editProfile: () -> Unit = {},
     val setMyZone: (ZoneId) -> Unit = {},
     val broadcast: (String) -> Unit = {},
