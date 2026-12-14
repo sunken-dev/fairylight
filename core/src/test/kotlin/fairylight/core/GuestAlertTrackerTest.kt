@@ -17,6 +17,16 @@ class GuestAlertTrackerTest {
     private fun phase() = tracker.state.value.phase
 
     @Test
+    fun a_restored_coming_call_gets_a_fresh_time_and_a_new_call_clears_it() {
+        val clock = FakeClock(500)
+        val tracker = GuestAlertTracker(clock) { _, _ -> true }
+        tracker.restore(MessageId(1), GuestPhase.COMING, sentAtMillis = 100, receivedAtMillis = 200)
+        kotlin.test.assertEquals(500L, tracker.state.value.comingAtMillis)
+        tracker.onSent(alert())
+        kotlin.test.assertEquals(null, tracker.state.value.comingAtMillis)
+    }
+
+    @Test
     fun coming_time_is_recorded() {
         val clock = FakeClock(100)
         val tracker = GuestAlertTracker(clock) { _, _ -> true }

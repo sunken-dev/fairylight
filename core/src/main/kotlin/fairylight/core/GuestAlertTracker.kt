@@ -42,6 +42,7 @@ class GuestAlertTracker(
                 showFallback = false,
                 sentAtMillis = clock.nowMillis(),
                 receivedAtMillis = null,
+                comingAtMillis = null,
                 zone = (alert.body as? GuestAlert)?.zone,
             )
         }
@@ -99,7 +100,15 @@ class GuestAlertTracker(
     @Synchronized
     fun restore(alertId: MessageId, phase: GuestPhase, sentAtMillis: Long, receivedAtMillis: Long?, zone: ZoneId? = null) {
         _state.update {
-            it.copy(phase = phase, alertId = alertId, sentAtMillis = sentAtMillis, receivedAtMillis = receivedAtMillis, zone = zone)
+            it.copy(
+                phase = phase,
+                alertId = alertId,
+                sentAtMillis = sentAtMillis,
+                receivedAtMillis = receivedAtMillis,
+                zone = zone,
+                // When "coming" arrived is not kept across restarts: the findable window starts again now.
+                comingAtMillis = if (phase == GuestPhase.COMING) clock.nowMillis() else null,
+            )
         }
         tick()
     }
