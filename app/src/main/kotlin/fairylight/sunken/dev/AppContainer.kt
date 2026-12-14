@@ -148,8 +148,14 @@ class AppContainer(context: Context, storageAead: Aead?, onEventEnded: ((String)
             events.mode.collect { mode ->
                 val teamCode = (mode as? EventMode.Team)?.team
                 if (teamCode != currentTeam) {
-                    _team.value?.close()
-                    _team.value = teamCode?.let { TeamSession(it, realNode, appScope, clock, profile = { teamProfile.value }) }
+                    val running = _team.value
+                    if (teamCode != null && running != null && teamCode.event.eventId == currentTeam?.event?.eventId) {
+                        // A new team code version of the same event: keep tonight's alerts and sightings.
+                        running.adopt(teamCode)
+                    } else {
+                        running?.close()
+                        _team.value = teamCode?.let { TeamSession(it, realNode, appScope, clock, profile = { teamProfile.value }) }
+                    }
                     currentTeam = teamCode
                 }
                 realTracker.useVerifier(verifierFor(mode))

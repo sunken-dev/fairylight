@@ -134,6 +134,85 @@ class TeamSessionTest {
     }
 
     @Test
+    fun replayed_team_payloads_do_not_add_sightings() = runTest {
+        val world = World(this)
+        val a = world.node(2)
+        val attacker = world.node(4)
+        val b = world.node(3)
+        world.air.link(PeerId(2), PeerId(4))
+        world.air.link(PeerId(4), PeerId(3))
+        val kim = session(world, a, "Kim")
+        val sam = session(world, b, "Sam")
+        val captured = mutableListOf<fairylight.core.Envelope>()
+        backgroundScope.launch { attacker.delivered.collect { captured += it } }
+        runCurrent()
+        kim.reportSighting("17", ZoneId(1))
+        runCurrent()
+        val payload = captured.single { it.body is fairylight.core.TeamPayload }
+        repeat(5) { attacker.send(payload.body, eventId) }
+        runCurrent()
+        assertEquals(1, sam.sightings.entries.value.size)
+    }
+
+    @Test
+    fun relayed_sighting_keeps_its_original_time() = runTest {
+        val world = World(this)
+        val a = world.node(2)
+        val b = world.node(3)
+        world.air.link(PeerId(2), PeerId(3))
+        val kim = session(world, a, "Kim")
+        runCurrent()
+        val captured = mutableListOf<fairylight.core.Envelope>()
+        backgroundScope.launch { b.delivered.collect { captured += it } }
+        kim.reportSighting("17", ZoneId(1))
+        runCurrent()
+        // A later phone hears the same message after it travelled for ten minutes.
+        val c = world.node(5)
+        val late = session(world, c, "Lee")
+        world.air.link(PeerId(3), PeerId(5))
+        runCurrent()
+        val aged = captured.single().copy(ageMillis = 600_000)
+        world.air.radioFor(PeerId(3)).broadcast(aged)
+        runCurrent()
+        assertEquals(testScheduler.currentTime - 600_000, late.sightings.entries.value.single().atMillis)
+    }
+
+    @Test
+    fun a_new_team_code_version_keeps_open_alerts_and_sightings() = runTest {
+        val world = World(this)
+        val guestNode = world.node(1)
+        val teamNode = world.node(2)
+        world.air.link(PeerId(1), PeerId(2))
+        val kim = session(world, teamNode, "Kim")
+        runCurrent()
+        guestNode.send(GuestAlert(null), eventId)
+        kim.reportSighting("17", ZoneId(0))
+        runCurrent()
+        kim.adopt(EventKeys.nextTeamVersion(team))
+        assertEquals(1, kim.inbox.alerts.value.size)
+        assertTrue(kim.inbox.ringing.value)
+        assertEquals(1, kim.sightings.entries.value.size)
+    }
+
+    @Test
+    fun coming_to_a_resolved_alert_sends_nothing() = runTest {
+        val world = World(this)
+        val guestNode = world.node(1)
+        val teamNode = world.node(2)
+        world.air.link(PeerId(1), PeerId(2))
+        val atGuest = mutableListOf<fairylight.core.Envelope>()
+        backgroundScope.launch { guestNode.delivered.collect { atGuest += it } }
+        val kim = session(world, teamNode, "Kim")
+        runCurrent()
+        val alert = guestNode.send(GuestAlert(null), eventId)
+        runCurrent()
+        kim.resolve(alert.id)
+        kim.imComing(alert.id)
+        runCurrent()
+        assertTrue(atGuest.none { (it.body as? fairylight.core.AlertReply)?.kind == fairylight.core.ReplyKind.COMING })
+    }
+
+    @Test
     fun sightings_with_invalid_zones_from_other_phones_are_ignored() = runTest {
         val world = World(this)
         val a = world.node(2)
@@ -142,7 +221,7 @@ class TeamSessionTest {
         val kim = session(world, a, "Kim")
         val sam = session(world, b, "Sam")
         runCurrent()
-        kim.reportSighting("17", ZoneId(9))
+        assertEquals(false, kim.reportSighting("17", ZoneId(9)))
         runCurrent()
         assertTrue(sam.sightings.entries.value.isEmpty())
     }

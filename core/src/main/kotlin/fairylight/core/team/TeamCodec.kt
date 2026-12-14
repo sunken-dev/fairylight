@@ -6,7 +6,7 @@ import java.nio.BufferUnderflowException
 import java.nio.ByteBuffer
 
 /**
- * Plaintext form of a [TeamMessage]: kind | fields; texts are u8-length UTF-8. Decrypted bytes
+ * Plaintext form of a [TeamMessage]: kind | fields (a sighting starts with its 8-byte id); texts are u8-length UTF-8. Decrypted bytes
  * still come from other phones, so [decode] returns null for anything malformed and never throws.
  */
 object TeamCodec {
@@ -26,7 +26,7 @@ object TeamCodec {
         when (message) {
             is TeamMessage.Sighting -> {
                 require(message.zone.value in 0..255) { "Zone out of range" }
-                buffer.put(KIND_SIGHTING).put(message.zone.value.toByte())
+                buffer.put(KIND_SIGHTING).putLong(message.id.value).put(message.zone.value.toByte())
                 if (message.who == null) {
                     buffer.put(NO_WHO)
                 } else {
@@ -45,13 +45,14 @@ object TeamCodec {
         return try {
             val message = when (buffer.get()) {
                 KIND_SIGHTING -> {
+                    val id = MessageId(buffer.getLong())
                     val zone = ZoneId(buffer.get().toInt() and 0xFF)
                     val who = when (buffer.get()) {
                         NO_WHO -> null
                         HAS_WHO -> buffer.getText().takeIf { it.isNotBlank() && it.length <= TeamMessage.MAX_WHO_LENGTH } ?: return null
                         else -> return null
                     }
-                    TeamMessage.Sighting(who, zone, buffer.getName() ?: return null)
+                    TeamMessage.Sighting(id, who, zone, buffer.getName() ?: return null)
                 }
                 KIND_RESOLVED -> TeamMessage.AlertResolved(MessageId(buffer.getLong()), buffer.getName() ?: return null)
                 else -> return null

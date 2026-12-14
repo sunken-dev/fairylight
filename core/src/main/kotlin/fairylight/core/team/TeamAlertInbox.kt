@@ -41,7 +41,9 @@ class TeamAlertInbox(
     private val clock: MonotonicClock,
 ) {
     private val byId = LinkedHashMap<MessageId, TeamAlert>()
-    private val early = HashMap<MessageId, (TeamAlert) -> TeamAlert>()
+    private val pending = object : LinkedHashMap<MessageId, Pending>() {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<MessageId, Pending>): Boolean = size > MAX_PENDING
+    }
     private val _alerts = MutableStateFlow<List<TeamAlert>>(emptyList())
     val alerts: StateFlow<List<TeamAlert>> = _alerts.asStateFlow()
     private val _ringing = MutableStateFlow(false)
@@ -58,20 +60,29 @@ class TeamAlertInbox(
         }
     }
 
+    /** The first text wins: anyone with the entrance code can seal one, so a later one must not replace it. */
     @Synchronized
-    fun onGuestText(alertId: MessageId, text: String) = change(alertId) { it.copy(guest = text) }
+    fun onGuestText(alertId: MessageId, text: String) = update(alertId, Pending(guest = text))
 
     @Synchronized
     fun onTeamMessage(message: TeamMessage) {
-        if (message is TeamMessage.AlertResolved) {
-            change(message.alertId) { it.copy(phase = TeamAlertPhase.RESOLVED, resolvedBy = message.by) }
-        }
+        if (message is TeamMessage.AlertResolved) update(message.alertId, Pending(phase = TeamAlertPhase.RESOLVED, resolvedBy = message.by))
     }
 
     @Synchronized
-    fun markComing(alertId: MessageId) = change(alertId) {
-        if (it.phase == TeamAlertPhase.RESOLVED) it else it.copy(phase = TeamAlertPhase.COMING, comingIsMe = true)
+    fun markComing(alertId: MessageId) {
+        val current = byId[alertId] ?: return
+        if (current.phase == TeamAlertPhase.RESOLVED) return
+        byId[alertId] = current.copy(phase = TeamAlertPhase.COMING, comingIsMe = true)
+        publish()
     }
+
+    @Synchronized
+    fun phaseOf(alertId: MessageId): TeamAlertPhase? = byId[alertId]?.phase
+
+    /** Updates kept for alerts not heard yet (debug and tests). */
+    @Synchronized
+    fun pendingCount(): Int = pending.size
 
     /** Whether this phone should confirm receipt: nobody has yet, and the alert belongs to this event. */
     @Synchronized
@@ -90,28 +101,52 @@ class TeamAlertInbox(
             hasEventCode = env.eventId != null,
             resolvedBy = null,
         )
-        early.remove(env.id)?.let { alert = it(alert) }
+        pending.remove(env.id)?.let { alert = it.applyTo(alert) }
         byId[env.id] = alert
+        if (!alert.hasEventCode) dropOldestWithoutCode()
         publish()
     }
 
-    private fun onReply(reply: AlertReply) = change(reply.alertId) {
-        when {
-            it.phase == TeamAlertPhase.RESOLVED || it.phase == TeamAlertPhase.COMING -> it
-            reply.kind == ReplyKind.COMING -> it.copy(phase = TeamAlertPhase.COMING)
-            else -> it.copy(phase = TeamAlertPhase.RECEIVED)
-        }
-    }
+    private fun onReply(reply: AlertReply) =
+        update(reply.alertId, Pending(phase = if (reply.kind == ReplyKind.COMING) TeamAlertPhase.COMING else TeamAlertPhase.RECEIVED))
 
-    private fun change(alertId: MessageId, update: (TeamAlert) -> TeamAlert) {
+    private fun update(alertId: MessageId, change: Pending) {
         val current = byId[alertId]
         if (current == null) {
-            val before = early[alertId]
-            early[alertId] = if (before == null) update else { a -> update(before(a)) }
+            pending[alertId] = pending[alertId]?.merge(change) ?: change
             return
         }
-        byId[alertId] = update(current)
+        byId[alertId] = change.applyTo(current)
         publish()
+    }
+
+    /** Anyone can send alerts without an event code, so only the newest few are kept. */
+    private fun dropOldestWithoutCode() {
+        val withoutCode = byId.values.filter { !it.hasEventCode }
+        if (withoutCode.size > MAX_WITHOUT_CODE) withoutCode.minByOrNull { it.heardAtMillis }?.let { byId.remove(it.id) }
+    }
+
+    /** What is known about an alert before (or besides) the alert itself: plain data, so it stays small. */
+    private data class Pending(val guest: String? = null, val phase: TeamAlertPhase? = null, val resolvedBy: String? = null) {
+        fun merge(next: Pending) = Pending(
+            guest = guest ?: next.guest,
+            phase = listOfNotNull(phase, next.phase).maxOrNull(),
+            resolvedBy = resolvedBy ?: next.resolvedBy,
+        )
+
+        fun applyTo(alert: TeamAlert): TeamAlert {
+            val newPhase = listOfNotNull(alert.phase, phase).max()
+            return alert.copy(
+                guest = alert.guest ?: guest,
+                phase = newPhase,
+                resolvedBy = alert.resolvedBy ?: resolvedBy,
+            )
+        }
+    }
+
+    companion object {
+        const val MAX_PENDING = 256
+        const val MAX_WITHOUT_CODE = 20
     }
 
     private fun publish() {

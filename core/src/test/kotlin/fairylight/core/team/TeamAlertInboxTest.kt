@@ -112,6 +112,37 @@ class TeamAlertInboxTest {
     }
 
     @Test
+    fun first_guest_text_stays() {
+        inbox.onDelivered(guestAlert(1))
+        inbox.onGuestText(MessageId(1), "17")
+        inbox.onGuestText(MessageId(1), "99")
+        assertEquals("17", only().guest)
+    }
+
+    @Test
+    fun many_updates_for_an_unknown_alert_stay_small_and_safe() {
+        repeat(50_000) {
+            inbox.onGuestText(MessageId(1), "x$it")
+            inbox.onDelivered(reply(MessageId(1), ReplyKind.RECEIVED, good))
+        }
+        inbox.onDelivered(guestAlert(1))
+        assertEquals("x0", only().guest)
+        assertEquals(TeamAlertPhase.RECEIVED, only().phase)
+    }
+
+    @Test
+    fun updates_for_alerts_never_heard_are_capped() {
+        repeat(10_000) { inbox.onGuestText(MessageId(it.toLong() + 1_000), "x") }
+        assertTrue(inbox.pendingCount() <= TeamAlertInbox.MAX_PENDING)
+    }
+
+    @Test
+    fun alerts_without_event_code_are_capped() {
+        repeat(500) { inbox.onDelivered(guestAlert(it.toLong() + 1, eventId = null)) }
+        assertEquals(TeamAlertInbox.MAX_WITHOUT_CODE, inbox.alerts.value.size)
+    }
+
+    @Test
     fun open_alerts_come_first_then_newest() {
         inbox.onDelivered(guestAlert(1))
         clock.advance(1_000)

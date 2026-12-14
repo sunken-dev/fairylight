@@ -5,8 +5,11 @@ import fairylight.core.ZoneId
 
 /** What team phones tell each other, readable only with the team key. */
 sealed interface TeamMessage {
-    /** Someone suspicious was seen: [who] in the event's guest identity, null when unknown. */
-    data class Sighting(val who: String?, val zone: ZoneId, val reporter: String) : TeamMessage
+    /**
+     * Someone suspicious was seen: [who] in the event's guest identity, null when unknown. [id] is
+     * random and inside the encryption, so a copy re-sent in a new envelope is recognised as the same report.
+     */
+    data class Sighting(val id: MessageId, val who: String?, val zone: ZoneId, val reporter: String) : TeamMessage
 
     /** A team member closed a guest alert. */
     data class AlertResolved(val alertId: MessageId, val by: String) : TeamMessage

@@ -28,6 +28,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.random.Random
+import kotlin.random.asKotlinRandom
 
 /**
  * The team side of the mesh for one team code: alerts with their replies, guest texts and
@@ -35,19 +36,21 @@ import kotlin.random.Random
  * phone's own actions are applied locally right away.
  */
 class TeamSession(
-    private val team: TeamCode,
+    team: TeamCode,
     private val node: MeshNode,
     parent: CoroutineScope,
     private val clock: MonotonicClock,
     private val profile: () -> TeamProfile?,
-    private val random: Random = Random.Default,
+    private val random: Random = java.security.SecureRandom().asKotlinRandom(),
 ) : AutoCloseable {
     private val job = SupervisorJob(parent.coroutineContext[Job])
     private val scope = CoroutineScope(parent.coroutineContext + job)
     private val eventId = team.event.eventId
-    private val cipher = TinkTeamCipher(team)
-    private val signer = TinkReplySigner(team)
-    private val opener = HpkeWristOpener(team)
+
+    @Volatile private var team = team
+    @Volatile private var cipher = TinkTeamCipher(team)
+    @Volatile private var signer = TinkReplySigner(team)
+    @Volatile private var opener = HpkeWristOpener(team)
 
     val inbox = TeamAlertInbox(eventId, TinkReplyVerifier(EventKeys.entranceFor(team)), clock)
     val sightings = SightingLog(team.event.identity)
@@ -56,7 +59,18 @@ class TeamSession(
         scope.launch(start = CoroutineStart.UNDISPATCHED) { node.delivered.collect(::onDelivered) }
     }
 
+    /** Takes over a newer team code version of the same event; open alerts and sightings stay. */
+    fun adopt(newer: TeamCode) {
+        require(newer.event.eventId == eventId) { "A different event needs a new session" }
+        team = newer
+        cipher = TinkTeamCipher(newer)
+        signer = TinkReplySigner(newer)
+        opener = HpkeWristOpener(newer)
+    }
+
     suspend fun imComing(alertId: MessageId) {
+        val phase = inbox.phaseOf(alertId) ?: return
+        if (phase == fairylight.core.team.TeamAlertPhase.RESOLVED) return
         inbox.markComing(alertId)
         reply(alertId, ReplyKind.COMING)
     }
@@ -67,12 +81,14 @@ class TeamSession(
         send(message)
     }
 
-    /** [who] in the event's guest identity, or null when unknown. */
-    suspend fun reportSighting(who: String?, zone: ZoneId) {
+    /** [who] in the event's guest identity, or null when unknown; false when the report is not valid. */
+    suspend fun reportSighting(who: String?, zone: ZoneId): Boolean {
+        if (zone.value !in team.event.zones.indices) return false
         val cleaned = who?.let(team.event.identity::limit)?.takeIf { it.isNotEmpty() }
-        val message = TeamMessage.Sighting(cleaned, zone, myName())
-        val sent = send(message) ?: return
-        sightings.add(SightingEntry(sent.id, cleaned, zone, message.reporter, clock.nowMillis()))
+        val message = TeamMessage.Sighting(MessageId(random.nextLong()), cleaned, zone, myName())
+        send(message) ?: return false
+        sightings.add(SightingEntry(message.id, cleaned, zone, message.reporter, clock.nowMillis()))
+        return true
     }
 
     override fun close() = job.cancel()
@@ -101,7 +117,8 @@ class TeamSession(
             is TeamMessage.AlertResolved -> inbox.onTeamMessage(message)
             is TeamMessage.Sighting -> if (message.zone.value in team.event.zones.indices) {
                 val who = message.who?.let(team.event.identity::limit)?.takeIf { it.isNotEmpty() }
-                sightings.add(SightingEntry(env.id, who, message.zone, message.reporter, clock.nowMillis() - env.ageMillis))
+                // The carried age is not authenticated: a relaying phone could shift the shown time (spec note).
+                sightings.add(SightingEntry(message.id, who, message.zone, message.reporter, clock.nowMillis() - env.ageMillis))
             }
         }
     }
