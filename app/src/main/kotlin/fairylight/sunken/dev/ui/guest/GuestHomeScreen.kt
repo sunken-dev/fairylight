@@ -3,6 +3,17 @@ package fairylight.sunken.dev.ui.guest
 import fairylight.sunken.dev.ui.common.transparentBarColors
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -44,6 +55,8 @@ fun GuestHomeScreen(
     onClose: (() -> Unit)? = null,
     onScanCode: (() -> Unit)? = null,
     banner: @Composable () -> Unit = {},
+    /** Pinned to the bottom over the content (practice guide); the content never moves for it. */
+    bottom: (@Composable () -> Unit)? = null,
 ) {
     val alert = ui.alert
     val open = alert.phase == GuestPhase.SENT || alert.phase == GuestPhase.RECEIVED
@@ -75,8 +88,11 @@ fun GuestHomeScreen(
             }
         },
     ) { padding ->
+        // Room kept free under the content for [bottom]; it only grows, so changing guide texts never shift the firefly.
+        var bottomReserve by remember { mutableIntStateOf(0) }
+        BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
         Column(
-            Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -109,10 +125,22 @@ fun GuestHomeScreen(
                     WristNumberField(onSubmit = onWristNumberSubmitted, modifier = Modifier.fillMaxWidth())
                 }
             }
+            if (bottom != null) Spacer(Modifier.height(with(LocalDensity.current) { bottomReserve.toDp() }))
+        }
+        if (bottom != null) {
+            Box(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .heightIn(max = maxHeight / 2)
+                    .verticalScroll(rememberScrollState())
+                    .padding(16.dp)
+                    .onSizeChanged { bottomReserve = maxOf(bottomReserve, it.height) },
+            ) { bottom() }
+        }
         }
     }
 }
-
 private fun stateText(phase: GuestPhase): Pair<Int, StatusTone>? = when (phase) {
     GuestPhase.IDLE -> null
     GuestPhase.SENT -> R.string.guest_state_sent to StatusTone.PROGRESS

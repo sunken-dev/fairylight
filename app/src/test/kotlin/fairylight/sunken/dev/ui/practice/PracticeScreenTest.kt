@@ -3,6 +3,10 @@ package fairylight.sunken.dev.ui.practice
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.unit.Density
 import fairylight.core.GuestPhase
@@ -46,6 +50,26 @@ class PracticeScreenTest {
             }
             }
         }
+    }
+
+    @Test
+    fun firefly_does_not_move_when_the_guide_changes() {
+        var step by mutableStateOf(TutorialStep.HOLD_BULB)
+        rule.setContent {
+            FairylightTheme {
+                PracticeScreen(
+                    ui = GuestUi(GuestAlertState(), wristNumberSent = false, canAddWristNumber = true),
+                    step = step,
+                    onBulbTriggered = {}, onWristNumberSubmitted = {}, onNext = {}, onSkip = {},
+                    onFinish = {}, onKeepPractising = {}, onClose = {},
+                )
+            }
+        }
+        val firefly = hasContentDescription("Call the awareness team")
+        val before = rule.onNode(firefly).getBoundsInRoot()
+        step = TutorialStep.DONE
+        rule.waitForIdle()
+        assertEquals(before, rule.onNode(firefly).getBoundsInRoot())
     }
 
     @Test

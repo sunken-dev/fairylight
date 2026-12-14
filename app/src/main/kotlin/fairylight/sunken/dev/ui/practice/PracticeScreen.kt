@@ -6,7 +6,7 @@ import fairylight.sunken.dev.R
 import fairylight.sunken.dev.ui.guest.GuestHomeScreen
 import fairylight.sunken.dev.ui.guest.GuestUi
 
-/** The guest home on simulated air, with a step-by-step guide on top. */
+/** The guest home on simulated air, with a step-by-step guide pinned to the bottom. */
 @Composable
 fun PracticeScreen(
     ui: GuestUi,
@@ -26,7 +26,7 @@ fun PracticeScreen(
         onWristNumberSubmitted = onWristNumberSubmitted,
         onOpenSettings = null,
         onClose = onClose,
-        banner = {
+        bottom = {
             when (step) {
                 TutorialStep.SANDBOX -> Unit
                 TutorialStep.DONE -> CoachMark(
