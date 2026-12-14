@@ -26,8 +26,8 @@ fun CoachMark(
     text: String,
     primaryLabel: String,
     onPrimary: () -> Unit,
-    secondaryLabel: String,
-    onSecondary: () -> Unit,
+    secondaryLabel: String? = null,
+    onSecondary: () -> Unit = {},
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -48,7 +48,7 @@ fun CoachMark(
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             )
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, androidx.compose.ui.Alignment.End), modifier = Modifier.fillMaxWidth()) {
-                TextButton(onClick = onSecondary) { Text(secondaryLabel) }
+                if (secondaryLabel != null) TextButton(onClick = onSecondary) { Text(secondaryLabel) }
                 Button(onClick = onPrimary) { Text(primaryLabel) }
             }
         }

@@ -1,6 +1,11 @@
 package fairylight.sunken.dev.ui.team
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.Alignment
+import androidx.compose.material.icons.filled.Close
+import fairylight.sunken.dev.ui.guest.PracticeBanner
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -53,20 +58,36 @@ fun TeamHomeScreen(
     actions: TeamActions = TeamActions(),
     notificationsAllowed: Boolean = true,
     onOpenAppSettings: () -> Unit = {},
+    /** Team practice: banner, close button and a guide pinned to the bottom. */
+    practice: Boolean = false,
+    onClose: (() -> Unit)? = null,
+    bottom: (@Composable () -> Unit)? = null,
 ) {
     var tab by rememberSaveable { mutableIntStateOf(TeamTab.ALERTS.ordinal) }
     val openAlerts = ui.alerts.count { it.open }
     Scaffold(
         containerColor = Color.Transparent,
         topBar = {
-            AppTopBar(
-                title = stringResource(R.string.team_title),
-                actions = {
-                    IconButton(onClick = onOpenSettings) {
-                        Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.settings_title))
-                    }
-                },
-            )
+            Column {
+                AppTopBar(
+                    title = stringResource(if (practice) R.string.settings_practice else R.string.team_title),
+                    navigationIcon = {
+                        if (onClose != null) {
+                            IconButton(onClick = onClose) {
+                                Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.practice_close))
+                            }
+                        }
+                    },
+                    actions = {
+                        if (!practice) {
+                            IconButton(onClick = onOpenSettings) {
+                                Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.settings_title))
+                            }
+                        }
+                    },
+                )
+                if (practice) PracticeBanner()
+            }
         },
         bottomBar = {
             NavigationBar(containerColor = Color.Transparent) {
@@ -105,11 +126,16 @@ fun TeamHomeScreen(
                     Button(onClick = onOpenAppSettings, modifier = Modifier.padding(top = 8.dp)) { Text(stringResource(R.string.setup_open_app_settings)) }
                 }
             }
-            when (TeamTab.entries[tab]) {
-                TeamTab.ALERTS -> AlertsTab(team, ui, actions)
-                TeamTab.SIGHTINGS -> SightingsTab(team, ui, actions)
-                TeamTab.TEAM -> TeamToolsTab(team, ui, actions)
-                TeamTab.MORE -> MoreTab(team, actions, onShowCodes)
+            Box(Modifier.weight(1f)) {
+                when (TeamTab.entries[tab]) {
+                    TeamTab.ALERTS -> AlertsTab(team, ui, actions)
+                    TeamTab.SIGHTINGS -> SightingsTab(team, ui, actions)
+                    TeamTab.TEAM -> TeamToolsTab(team, ui, actions)
+                    TeamTab.MORE -> MoreTab(team, actions, onShowCodes)
+                }
+                if (bottom != null) {
+                    Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(16.dp)) { bottom() }
+                }
             }
         }
     }

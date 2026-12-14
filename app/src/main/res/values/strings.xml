@@ -284,4 +284,8 @@
     <string name="public_alert_send">Send to all guests</string>
     <string name="public_alert_from_team">From the awareness team</string>
     <string name="public_alert_footnote">Follow the staff. This message never replaces the evacuation procedure.</string>
+    <string name="team_tutorial_wait">An alert comes in a moment. On duty, your phone would ring now.</string>
+    <string name="team_tutorial_coming">Tap “I\'m coming”. The guest then sees that someone is on the way.</string>
+    <string name="team_tutorial_sighting">Open Sightings and report someone. “Unknown” is fine.</string>
+    <string name="team_tutorial_done">That is the team side. Nothing was sent.</string>
 </resources>

@@ -1,0 +1,33 @@
+package fairylight.sunken.dev.team
+
+import fairylight.core.MonotonicClock
+import fairylight.core.ZoneId
+import fairylight.core.team.TeamAlertPhase
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class TeamPracticeTest {
+    @Test
+    fun the_guide_follows_alert_coming_and_sighting() = runTest {
+        val practice = TeamPracticeSession(backgroundScope, MonotonicClock { testScheduler.currentTime }, wallClock = { 1_765_000_000_000 + testScheduler.currentTime })
+        runCurrent()
+        assertEquals(TeamTutorialStep.WAIT_FOR_ALERT, practice.step.value)
+        advanceTimeBy(TeamPracticeSession.ALERT_AFTER_MILLIS + 100)
+        runCurrent()
+        val alert = practice.session.inbox.alerts.value.single()
+        assertEquals(TeamTutorialStep.TAP_COMING, practice.step.value)
+        practice.session.imComing(alert.id)
+        runCurrent()
+        assertEquals(TeamAlertPhase.COMING, practice.session.inbox.alerts.value.single().phase)
+        assertEquals(TeamTutorialStep.REPORT_SIGHTING, practice.step.value)
+        practice.session.reportSighting(null, ZoneId(1))
+        runCurrent()
+        assertEquals(TeamTutorialStep.DONE, practice.step.value)
+        practice.close()
+    }
+}

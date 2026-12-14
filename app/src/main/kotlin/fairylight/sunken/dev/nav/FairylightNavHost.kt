@@ -50,6 +50,10 @@ import fairylight.sunken.dev.ui.team.TeamHomeScreen
 import fairylight.sunken.dev.ui.team.TeamActions
 import fairylight.sunken.dev.ui.profile.ProfileDialog
 import fairylight.sunken.dev.ui.team.TeamViewModel
+import fairylight.sunken.dev.team.TeamPracticeSession
+import fairylight.sunken.dev.team.TeamTutorialStep
+import fairylight.sunken.dev.ui.practice.CoachMark
+import fairylight.sunken.dev.ui.team.TeamPracticeHolder
 import fairylight.sunken.dev.profile.ProfileState
 import androidx.compose.runtime.saveable.rememberSaveable
 import fairylight.sunken.dev.ui.setup.SetupBanner
@@ -147,6 +151,56 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                     onFinish = { finish() },
                     onKeepPractising = tutorial::keepPractising,
                     onClose = { leave() },
+                )
+            }
+            entry<Route.TeamPractice> {
+                val holder = viewModel { TeamPracticeHolder(TeamPracticeSession(container.appScope, container.clock)) }
+                val practiceVm = viewModel(key = "team-practice") {
+                    TeamViewModel(
+                        session = holder.practice.session,
+                        myZone = holder.zone,
+                        onZoneUsed = { holder.zone.value = it },
+                        clock = container.clock,
+                        wallClock = System::currentTimeMillis,
+                    )
+                }
+                val ui by practiceVm.ui.collectAsStateWithLifecycle()
+                val step by holder.practice.step.collectAsStateWithLifecycle()
+                TeamHomeScreen(
+                    team = holder.practice.team,
+                    deviceSecure = true,
+                    ui = ui,
+                    actions = TeamActions(
+                        imComing = practiceVm::imComing,
+                        resolve = practiceVm::resolve,
+                        report = practiceVm::report,
+                        setMyZone = { holder.zone.value = it },
+                        broadcast = practiceVm::broadcast,
+                        setBusy = practiceVm::setBusy,
+                        reportMissing = practiceVm::reportMissing,
+                        markFound = practiceVm::markFound,
+                    ),
+                    onShowCodes = {},
+                    onOpenSettings = {},
+                    onSetScreenLock = {},
+                    practice = true,
+                    onClose = { backStack.removeLastOrNull() },
+                    bottom = {
+                        val done = step == TeamTutorialStep.DONE
+                        CoachMark(
+                            title = if (done) stringResource(R.string.tutorial_done_title) else null,
+                            text = stringResource(
+                                when (step) {
+                                    TeamTutorialStep.WAIT_FOR_ALERT -> R.string.team_tutorial_wait
+                                    TeamTutorialStep.TAP_COMING -> R.string.team_tutorial_coming
+                                    TeamTutorialStep.REPORT_SIGHTING -> R.string.team_tutorial_sighting
+                                    TeamTutorialStep.DONE -> R.string.team_tutorial_done
+                                },
+                            ),
+                            primaryLabel = stringResource(if (done) R.string.tutorial_finish else R.string.tutorial_skip),
+                            onPrimary = { backStack.removeLastOrNull() },
+                        )
+                    },
                 )
             }
             entry<Route.GuestHome> {
@@ -337,7 +391,7 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                         is EventMode.Team -> EventSettingsState.TEAM
                     },
                     onBack = { backStack.removeLastOrNull() },
-                    onPractice = { backStack.add(Route.Practice) },
+                    onPractice = { backStack.add(if (mode is EventMode.Team) Route.TeamPractice else Route.Practice) },
                     onSetupGuide = { backStack.add(Route.Setup) },
                     onScan = { backStack.add(Route.Scan) },
                     onOrganize = { backStack.add(Route.NewEvent) },

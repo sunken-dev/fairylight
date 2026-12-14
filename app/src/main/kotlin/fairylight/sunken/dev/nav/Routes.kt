@@ -18,6 +18,9 @@ sealed interface Route : NavKey {
     data object GuestHome : Route
 
     @Serializable
+    data object TeamPractice : Route
+
+    @Serializable
     data object Settings : Route
 
     @Serializable

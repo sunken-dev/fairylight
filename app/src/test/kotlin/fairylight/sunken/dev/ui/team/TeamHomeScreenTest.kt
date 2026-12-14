@@ -249,6 +249,24 @@ class TeamHomeScreenTest {
     }
 
     @Test
+    fun practice_shows_the_banner_and_the_guide() {
+        var closed = 0
+        rule.setContent {
+            FairylightTheme {
+                TeamHomeScreen(
+                    team = team, deviceSecure = true, onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {},
+                    practice = true, onClose = { closed++ },
+                    bottom = { androidx.compose.material3.Text("Guide text") },
+                )
+            }
+        }
+        rule.onNodeWithText("Practice – nothing is sent").assertIsDisplayed()
+        rule.onNodeWithText("Guide text").assertIsDisplayed()
+        rule.onNode(androidx.compose.ui.test.hasContentDescription("Close practice")).performClick()
+        assertEquals(1, closed)
+    }
+
+    @Test
     fun old_team_code_banner_shows() {
         show(TeamUi.EMPTY.copy(monoNow = now, olderCodeSeen = true))
         rule.onNodeWithText("old team code", substring = true).assertIsDisplayed()
