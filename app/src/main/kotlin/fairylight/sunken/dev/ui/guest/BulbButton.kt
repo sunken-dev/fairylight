@@ -40,7 +40,13 @@ import kotlin.math.min
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.key.Key
@@ -61,7 +67,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import fairylight.sunken.dev.R
 import fairylight.sunken.dev.ui.theme.Cream
-import fairylight.sunken.dev.ui.theme.Glow
+import fairylight.sunken.dev.ui.theme.FireflyLight
 import fairylight.sunken.dev.ui.theme.Ink
 import fairylight.sunken.dev.ui.theme.LocalReducedMotion
 import kotlinx.coroutines.coroutineScope
@@ -108,6 +114,18 @@ fun BulbButton(
         )
         value
     }
+    // Wing beat: the phase always runs, but the amplitude is zero unless the firefly is held.
+    val flapPhase = if (reducedMotion) {
+        0f
+    } else {
+        val phase by rememberInfiniteTransition(label = "flap").animateFloat(
+            initialValue = 0f,
+            targetValue = (2 * Math.PI).toFloat(),
+            animationSpec = infiniteRepeatable(tween(280, easing = LinearEasing)),
+            label = "flapPhase",
+        )
+        phase
+    }
     // After firing the light fades back from full brightness instead of dropping at once.
     val flash = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
@@ -128,7 +146,7 @@ fun BulbButton(
 
     Canvas(
         modifier
-            .size(240.dp)
+            .size(280.dp)
             .semantics {
                 contentDescription = label
                 role = Role.Button
@@ -185,7 +203,8 @@ fun BulbButton(
             },
     ) {
         val look = bulbLook(progress = maxOf(progress, flash.value), pulse = pulse)
-        drawBulb(look, enabled = enabled, progress = progress, focused = focused)
+        val flap = if (reducedMotion) 0f else wingFlapDegrees(progress) * kotlin.math.sin(flapPhase)
+        drawBulb(look, enabled = enabled, progress = progress, flap = flap, focused = focused)
     }
 
     if (confirming) {
@@ -207,55 +226,85 @@ fun BulbButton(
     }
 }
 
-/** How the light looks while resting ([pulse] 0..1) or held ([progress] 0..1 until it fires). */
+/** How the firefly looks while resting ([pulse] 0..1) or held ([progress] 0..1 until it fires). */
 @Immutable
-data class BulbLook(val color: Color, val glowAlpha: Float, val glowRadius: Float)
+data class BulbLook(val color: Color, val glowAlpha: Float, val glowRadius: Float, val rays: Float)
 
-private val WhiteHot = Color(0xFFFFFCF0)
+/** The body before it is held: greyed out, so lighting it up is the feedback. */
+val UnlitBody = Color(0xFF77738A)
 
 fun bulbLook(progress: Float, pulse: Float): BulbLook {
     val p = progress.coerceIn(0f, 1f)
     val eased = p * p * (3 - 2 * p)
-    val resting = 0.35f + 0.35f * pulse.coerceIn(0f, 1f)
+    val resting = 0.08f + 0.14f * pulse.coerceIn(0f, 1f)
     return BulbLook(
-        color = if (p == 0f) Glow else lerp(Glow, WhiteHot, eased),
+        color = if (p == 0f) UnlitBody else lerp(UnlitBody, FireflyLight, eased),
         glowAlpha = resting * (1 - eased) + eased,
-        glowRadius = 1f + 0.6f * eased,
+        glowRadius = 0.7f + 0.9f * eased,
+        rays = eased,
     )
 }
 
-/** Only the round light counts, not the transparent corners of its square. */
+/** How far each wing swings up and down while held; still when resting. */
+fun wingFlapDegrees(progress: Float): Float = 22f * progress.coerceIn(0f, 1f)
+
+/** Only the round area counts, not the transparent corners of its square. */
 private fun Offset.isOnBulb(size: IntSize): Boolean {
     val radius = min(size.width, size.height) / 2f
     return (this - Offset(size.width / 2f, size.height / 2f)).getDistance() <= radius
 }
 
-private fun DrawScope.drawBulb(look: BulbLook, enabled: Boolean, progress: Float, focused: Boolean) {
+/** The logo's firefly in its own 1254-unit coordinate space (branding geometry). */
+private object FireflyArt {
+    const val CX = 627f
+    const val CY = 615f
+    const val WIDTH = 1_000f
+    const val STROKE = 28f
+    const val HALO = 7f
+    val Rainbow = listOf(0xFFEE7B76, 0xFFF5A86E, 0xFFF9D86B, 0xFF8CCB8F, 0xFF7FA9E0, 0xFFA98AD9).map { Color(it) }
+    val bodyCenter = Offset(CX, 672f)
+    val leftRoot = Offset(586f, 452f)
+    val rightRoot = Offset(2 * CX - 586f, 452f)
+
+    private const val LEFT_WING_OUTLINE = "M586,452 L206,420 C170,417 158,442 174,466 C250,576 440,636 604,532"
+    private const val LEFT_WING = "$LEFT_WING_OUTLINE C590,510 578,480 586,452 Z"
+    val leftWingOutline = path(LEFT_WING_OUTLINE)
+    val rightWingOutline = path(mirror(LEFT_WING_OUTLINE))
+    val leftWing = path(LEFT_WING)
+    val rightWing = path(mirror(LEFT_WING))
+    val antennae = listOf(path("M590,330 L540,272"), path(mirror("M590,330 L540,272")))
+    val head = path("M561,382 A66,66 0 1,0 693,382 A66,66 0 1,0 561,382 Z")
+    val thorax = path("M627,544 C566,508 552,470 584,452 C602,442 618,448 627,460 C636,448 652,442 670,452 C702,470 688,508 627,544 Z")
+    val body = path("M567,672 A60,124 0 1,0 687,672 A60,124 0 1,0 567,672 Z")
+    val rays: List<Pair<Offset, Offset>> = listOf(12, 26, 42, 59, 75, 90, 105, 121, 138, 154, 168).map { deg ->
+        val a = Math.toRadians(deg.toDouble())
+        fun at(r: Float) = Offset(CX + r * kotlin.math.cos(a).toFloat(), 650f + r * kotlin.math.sin(a).toFloat())
+        at(232f) to at(312f)
+    }
+
+    private fun path(d: String): Path = PathParser().parsePathString(d).toPath()
+
+    private fun mirror(d: String): String = Regex("""(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)""").replace(d) {
+        "${2 * CX - it.groupValues[1].toFloat()},${it.groupValues[2]}"
+    }
+}
+
+private fun DrawScope.drawBulb(look: BulbLook, enabled: Boolean, progress: Float, flap: Float, focused: Boolean) {
     val c = center
     val r = size.minDimension / 2
-    // The glow may reach beyond the button's bounds while held; it is not clipped.
-    val glowRadius = r * look.glowRadius
-    val glowAlpha = if (enabled) look.glowAlpha else 0.15f
-    drawCircle(
-        brush = Brush.radialGradient(
-            0f to look.color.copy(alpha = glowAlpha),
-            0.45f to look.color.copy(alpha = glowAlpha * 0.45f),
-            1f to look.color.copy(alpha = 0f),
-            center = c,
-            radius = glowRadius,
-        ),
-        radius = glowRadius,
-        center = c,
-    )
-    val bodySize = Size(r * 0.62f, r * 1.0f)
-    val topLeft = Offset(c.x - bodySize.width / 2, c.y - bodySize.height / 2)
-    drawOval(look.color, topLeft, bodySize, alpha = if (enabled) 1f else 0.4f)
-    drawOval(Ink, topLeft, bodySize, style = Stroke(width = r * 0.06f))
+    val scale = size.minDimension / FireflyArt.WIDTH
+    val alpha = if (enabled) 1f else 0.4f
+    withTransform({
+        translate(c.x - FireflyArt.CX * scale, c.y - FireflyArt.CY * scale)
+        scale(scale, scale, pivot = Offset.Zero)
+    }) {
+        drawFirefly(look, flap, alpha)
+    }
     if (focused) {
         drawCircle(Cream, radius = r * 0.97f, center = c, style = Stroke(width = r * 0.03f))
     }
     if (progress > 0f) {
-        val ring = r * 0.86f
+        val ring = r * 0.93f
         drawArc(
             color = look.color,
             startAngle = -90f,
@@ -263,7 +312,51 @@ private fun DrawScope.drawBulb(look: BulbLook, enabled: Boolean, progress: Float
             useCenter = false,
             topLeft = Offset(c.x - ring, c.y - ring),
             size = Size(ring * 2, ring * 2),
-            style = Stroke(width = r * 0.07f, cap = StrokeCap.Round),
+            style = Stroke(width = r * 0.035f, cap = StrokeCap.Round),
         )
     }
+}
+
+private fun DrawScope.drawFirefly(look: BulbLook, flap: Float, alpha: Float) {
+    val art = FireflyArt
+    // Glow behind the body; it may reach beyond the button's bounds while held (not clipped).
+    val glowRadius = 300f * look.glowRadius
+    drawCircle(
+        brush = Brush.radialGradient(
+            0f to look.color.copy(alpha = look.glowAlpha * alpha),
+            0.4f to look.color.copy(alpha = look.glowAlpha * alpha * 0.4f),
+            1f to look.color.copy(alpha = 0f),
+            center = art.bodyCenter,
+            radius = glowRadius,
+        ),
+        radius = glowRadius,
+        center = art.bodyCenter,
+    )
+    if (look.rays > 0f) {
+        art.rays.forEach { (from, to) ->
+            drawLine(look.color, from, to, strokeWidth = art.STROKE, cap = StrokeCap.Round, alpha = look.rays * alpha)
+        }
+    }
+    val halo = Stroke(width = art.STROKE + 2 * art.HALO, cap = StrokeCap.Round, join = StrokeJoin.Round)
+    val ink = Stroke(width = art.STROKE, cap = StrokeCap.Round, join = StrokeJoin.Round)
+    fun wing(outline: Path, shape: Path, root: Offset, degrees: Float) = rotate(degrees, root) {
+        clipPath(shape) {
+            val top = 428f
+            art.Rainbow.forEachIndexed { i, color ->
+                val bottom = top + (i + 1) * 25f + if (i == art.Rainbow.lastIndex) 80f else 0f
+                drawRect(color, Offset(150f, top + i * 25f), Size(954f, bottom - (top + i * 25f)), alpha = alpha)
+            }
+        }
+        drawPath(outline, Cream, style = halo, alpha = alpha)
+        drawPath(outline, Ink, style = ink, alpha = alpha)
+    }
+    // Positive degrees turn clockwise: the left wing's tip goes up, the right one mirrors it.
+    wing(art.leftWingOutline, art.leftWing, art.leftRoot, flap)
+    wing(art.rightWingOutline, art.rightWing, art.rightRoot, -flap)
+    val parts = art.antennae + listOf(art.head, art.thorax)
+    parts.forEach { drawPath(it, Cream, style = halo, alpha = alpha) }
+    drawPath(art.body, Cream, style = halo, alpha = alpha)
+    drawPath(art.body, look.color, alpha = alpha)
+    parts.forEach { drawPath(it, Ink, style = ink, alpha = alpha) }
+    drawPath(art.body, Ink, style = ink, alpha = alpha)
 }

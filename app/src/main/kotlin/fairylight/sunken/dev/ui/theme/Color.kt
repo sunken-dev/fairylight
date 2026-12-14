@@ -10,7 +10,6 @@ import kotlin.math.min
 val Night = Color(0xFF0E1020)
 /** The firefly's light: warm white, used only for the light itself and glows around it. */
 val FireflyLight = Color(0xFFFFF8EA)
-val Glow = Color(0xFFFFD866)
 val Lavender = Color(0xFFC9B9FF)
 val Cream = Color(0xFFF6F0E2)
 val Ink = Color(0xFF131210)
