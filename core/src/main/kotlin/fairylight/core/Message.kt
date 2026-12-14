@@ -51,6 +51,21 @@ class TeamPayload(val keyVersion: Int, val ciphertext: ByteArray) : Body {
     override fun toString(): String = "TeamPayload(v$keyVersion, ${ciphertext.size} bytes)"
 }
 
+/**
+ * A team phone's or anchor's periodic report of whom it hears, sealed like [TeamPayload]. It is
+ * short-lived: stores drop it after a while and evict it before anything else, so regular
+ * reports never crowd out alerts, sightings or other team messages.
+ */
+class TeamHeartbeat(val keyVersion: Int, val ciphertext: ByteArray) : Body {
+    override val urgent: Boolean get() = false
+
+    override fun equals(other: Any?): Boolean = other is TeamHeartbeat && keyVersion == other.keyVersion && ciphertext.contentEquals(other.ciphertext)
+
+    override fun hashCode(): Int = keyVersion * 31 + ciphertext.contentHashCode()
+
+    override fun toString(): String = "TeamHeartbeat(v$keyVersion, ${ciphertext.size} bytes)"
+}
+
 /** A message from the team to every guest phone, signed with the event's signing key. */
 class PublicAlert(val atWall: Long, val text: String, val signature: ByteArray) : Body {
     override val urgent: Boolean get() = true

@@ -49,7 +49,9 @@ class MeshStore(
     fun offerResult(envelope: Envelope, from: PeerId? = null, viaSync: Boolean = false): Offer {
         if (envelope.id in seen) return Offer.KNOWN
         if (envelope.hops !in 0..maxHops || envelope.ageMillis < 0) return Offer.INVALID
+        if (envelope.body is TeamHeartbeat && envelope.ageMillis >= HEARTBEAT_LIFETIME_MILLIS) return Offer.INVALID
         val now = clock.nowMillis()
+        dropExpiredHeartbeats(now)
         if (from != null && !admit(from, budgetFor(envelope, from, viaSync), now)) return Offer.OVER_BUDGET
         remember(envelope.id)
         entries[envelope.id] = Entry(envelope, now)
@@ -58,25 +60,31 @@ class MeshStore(
     }
 
     @Synchronized
-    fun current(id: MessageId): Envelope? = entries[id]?.let(::aged)
+    fun current(id: MessageId): Envelope? = entries[id]?.let(::aged)?.takeUnless(::expired)
 
     @Synchronized
-    fun ids(): Set<MessageId> = entries.keys.toSet()
+    fun ids(): Set<MessageId> {
+        dropExpiredHeartbeats(clock.nowMillis())
+        return entries.keys.toSet()
+    }
 
     /** Ids of the newest messages first, for a sync request. */
     @Synchronized
     fun recentIds(limit: Int): List<MessageId> =
-        entries.values.map(::aged).sortedBy { it.ageMillis }.take(limit).map { it.id }
+        entries.values.map(::aged).filterNot(::expired).sortedBy { it.ageMillis }.take(limit).map { it.id }
 
     /** Of this phone's [limit] newest messages, those the other side lacks: urgent first, then newest. */
     @Synchronized
     fun missingAmongRecent(theirIds: Set<MessageId>, limit: Int): List<Envelope> =
-        entries.values.map(::aged).sortedBy { it.ageMillis }.take(limit)
+        entries.values.map(::aged).filterNot(::expired).sortedBy { it.ageMillis }.take(limit)
             .filter { it.id !in theirIds }
             .sortedWith(compareByDescending<Envelope> { it.body.urgent }.thenBy { it.ageMillis })
 
     @Synchronized
-    fun digest(): Int = digestOf(entries.keys.toList())
+    fun digest(): Int {
+        dropExpiredHeartbeats(clock.nowMillis())
+        return digestOf(entries.keys.toList())
+    }
 
     /** What the other side lacks: urgent first, then newest first. */
     @Synchronized
@@ -84,6 +92,7 @@ class MeshStore(
         entries.values
             .filter { it.envelope.id !in theirIds }
             .map(::aged)
+            .filterNot(::expired)
             .sortedWith(compareByDescending<Envelope> { it.body.urgent }.thenBy { it.ageMillis })
 
     fun forwardable(envelope: Envelope): Envelope? =
@@ -94,7 +103,8 @@ class MeshStore(
 
     /** Entries are kept in arrival order, so the first match is the earliest stored. */
     private fun evictOldest(): MessageId {
-        val victim = entries.values.firstOrNull { !it.envelope.body.urgent }
+        val victim = entries.values.firstOrNull { it.envelope.body is TeamHeartbeat }
+            ?: entries.values.firstOrNull { !it.envelope.body.urgent }
             ?: entries.values.firstOrNull { it.envelope.body !is GuestAlert }
             ?: entries.values.first()
         entries.remove(victim.envelope.id)
@@ -107,6 +117,12 @@ class MeshStore(
         envelope.body !is GuestAlert -> Budget.OTHER
         envelope.origin == from -> Budget.OWN_ALERT
         else -> Budget.RELAYED_ALERT
+    }
+
+    private fun expired(envelope: Envelope): Boolean = envelope.body is TeamHeartbeat && envelope.ageMillis >= HEARTBEAT_LIFETIME_MILLIS
+
+    private fun dropExpiredHeartbeats(now: Long) {
+        entries.values.removeAll { it.envelope.body is TeamHeartbeat && it.envelope.ageMillis + (now - it.receivedAt) >= HEARTBEAT_LIFETIME_MILLIS }
     }
 
     private fun remember(id: MessageId) {
@@ -125,8 +141,10 @@ class MeshStore(
         return true
     }
 
-    private companion object {
-        const val RATE_WINDOW_MILLIS = 60_000L
-        const val SEEN_FACTOR = 10
+    companion object {
+        /** A network report older than this says nothing about the network now. */
+        const val HEARTBEAT_LIFETIME_MILLIS = 15 * 60_000L
+        private const val RATE_WINDOW_MILLIS = 60_000L
+        private const val SEEN_FACTOR = 10
     }
 }

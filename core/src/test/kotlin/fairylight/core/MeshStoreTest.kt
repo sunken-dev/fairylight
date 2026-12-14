@@ -10,6 +10,28 @@ class MeshStoreTest {
     private val clock = FakeClock()
     private val store = MeshStore(clock)
 
+    private fun beat(id: Long, age: Long = 0) = envelope(TeamHeartbeat(1, byteArrayOf(1, 2, 3)), ageMillis = age, id = MessageId(id))
+
+    @Test
+    fun heartbeats_expire_and_are_never_handed_on_when_too_old() {
+        val beat = beat(1)
+        assertTrue(store.offer(beat))
+        clock.advance(MeshStore.HEARTBEAT_LIFETIME_MILLIS)
+        assertNull(store.current(beat.id))
+        assertTrue(store.missingFor(emptySet()).isEmpty())
+        assertFalse(store.offer(beat(2, age = MeshStore.HEARTBEAT_LIFETIME_MILLIS)), "an expired heartbeat is not taken")
+    }
+
+    @Test
+    fun heartbeats_are_evicted_before_other_messages() {
+        val small = MeshStore(clock, capacity = 2)
+        val sighting = envelope(TeamPayload(1, byteArrayOf(9)), id = MessageId(10))
+        small.offer(sighting)
+        small.offer(beat(1))
+        small.offer(beat(2))
+        assertTrue(sighting.id in small.ids())
+    }
+
     @Test
     fun duplicate_offer_is_rejected() {
         val env = alert()

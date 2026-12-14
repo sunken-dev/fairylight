@@ -29,6 +29,7 @@ class EnvelopeCodecTest {
         env(TeamPayload(keyVersion = 3, ciphertext = ByteArray(90) { (it * 3).toByte() })),
         env(PublicAlert(atWall = 1_765_000_000_000, text = "Please leave by the main stairs ✨", signature = ByteArray(64) { 7 })),
         env(PublicAlertWithdrawal(MessageId(31), signature = ByteArray(64) { 5 })),
+        env(fairylight.core.TeamHeartbeat(keyVersion = 2, ciphertext = ByteArray(70) { (it * 5).toByte() })),
     )
 
     @Test

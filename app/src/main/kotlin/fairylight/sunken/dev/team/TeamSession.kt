@@ -220,7 +220,7 @@ class TeamSession(
                     ?.let { inbox.onGuestText(body.alertId, it) }
             }
             is TeamPayload -> if (env.eventId == eventId) onTeamPayload(body, env)
-            is PublicAlert, is PublicAlertWithdrawal -> Unit
+            is PublicAlert, is PublicAlertWithdrawal, is fairylight.core.TeamHeartbeat -> Unit
         }
     }
 

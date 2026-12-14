@@ -9,6 +9,7 @@ import fairylight.core.MessageId
 import fairylight.core.PeerId
 import fairylight.core.ReplyKind
 import fairylight.core.TeamPayload
+import fairylight.core.TeamHeartbeat
 import fairylight.core.PublicAlert
 import fairylight.core.PublicAlertWithdrawal
 import fairylight.core.WristNumber
@@ -31,6 +32,7 @@ object EnvelopeCodec {
     private const val TYPE_TEAM: Byte = 4
     private const val TYPE_PUBLIC: Byte = 5
     private const val TYPE_WITHDRAWAL: Byte = 6
+    private const val TYPE_HEARTBEAT: Byte = 7
     private const val NO_ZONE = 0xFF
     private const val MAX_AGE_SECONDS = 0xFFFF_FFFFL
     private const val HEADER_MAX = 1 + 8 + 1 + 4 + 4 + 1 + 4
@@ -48,6 +50,7 @@ object EnvelopeCodec {
             is AlertReply -> 10 + body.signature.size
             is WristNumber -> 10 + body.ciphertext.size
             is TeamPayload -> 4 + body.ciphertext.size
+            is TeamHeartbeat -> 4 + body.ciphertext.size
             is PublicAlert -> 8 + 2 + body.text.encodeToByteArray().size + 1 + body.signature.size
             is PublicAlertWithdrawal -> 8 + 1 + body.signature.size
         }
@@ -74,6 +77,10 @@ object EnvelopeCodec {
             is TeamPayload -> {
                 require(body.keyVersion in 1..0xFFFF) { "Team code version out of range" }
                 buffer.put(TYPE_TEAM).putShort(body.keyVersion.toShort()).putShort(body.ciphertext.size.toShort()).put(body.ciphertext)
+            }
+            is TeamHeartbeat -> {
+                require(body.keyVersion in 1..0xFFFF) { "Team code version out of range" }
+                buffer.put(TYPE_HEARTBEAT).putShort(body.keyVersion.toShort()).putShort(body.ciphertext.size.toShort()).put(body.ciphertext)
             }
             is PublicAlert -> {
                 val text = body.text.encodeToByteArray()
@@ -134,6 +141,13 @@ object EnvelopeCodec {
             if (length > buffer.remaining()) throw BufferUnderflowException()
             if (version == 0) return null
             TeamPayload(version, ByteArray(length).also { buffer.get(it) })
+        }
+        TYPE_HEARTBEAT -> {
+            val version = buffer.getShort().toInt() and 0xFFFF
+            val length = buffer.getShort().toInt() and 0xFFFF
+            if (length > buffer.remaining()) throw BufferUnderflowException()
+            if (version == 0) return null
+            TeamHeartbeat(version, ByteArray(length).also { buffer.get(it) })
         }
         TYPE_PUBLIC -> {
             val at = buffer.getLong()
