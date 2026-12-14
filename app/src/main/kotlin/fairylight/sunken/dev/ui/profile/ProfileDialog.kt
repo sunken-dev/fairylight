@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import fairylight.sunken.dev.R
+import fairylight.sunken.dev.ui.common.focusOnShow
 import fairylight.sunken.dev.profile.UserProfile
 
 /** Name (any nickname) and optional pronouns, shown to the team with reports and calls. */
@@ -61,7 +62,7 @@ fun ProfileDialog(initial: UserProfile?, onSave: (UserProfile) -> Unit, onDismis
                     supportingText = { Text(stringResource(R.string.profile_name_hint)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, autoCorrectEnabled = false),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().focusOnShow(),
                 )
                 Text(stringResource(R.string.profile_pronouns), style = MaterialTheme.typography.titleSmall)
                 Column(Modifier.selectableGroup()) {

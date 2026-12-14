@@ -2,6 +2,8 @@ package fairylight.sunken.dev.ui.team
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isFocused
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -111,6 +113,15 @@ class TeamHomeScreenTest {
     }
 
     @Test
+    fun reporting_someone_starts_in_the_who_field() {
+        show(TeamUi.EMPTY.copy(monoNow = now, myZone = ZoneId(1)))
+        rule.onNodeWithText("Report").performClick()
+        rule.onNodeWithText("Report someone").performClick()
+        rule.waitForIdle()
+        rule.onNode(hasSetTextAction() and isFocused()).assertExists()
+    }
+
+    @Test
     fun report_button_calls_the_team_to_my_zone() {
         val called = mutableListOf<ZoneId>()
         show(TeamUi.EMPTY.copy(monoNow = now, myZone = ZoneId(1)), TeamActions(callTeam = { called += it }))
@@ -176,7 +187,25 @@ class TeamHomeScreenTest {
 
     @Test
     @Config(qualifiers = "w411dp-h891dp")
-    fun twenty_zones_fit_on_one_phone_screen_and_are_selectable() {
+    fun calling_teammates_shows_all_twenty_zones_at_once() {
+        val big = EventKeys.newEvent(EventInfo(EventId(2), "Big", 0, 3_600_000, 1, (1..20).map { "Zone $it" }))
+        val called = mutableListOf<ZoneId>()
+        rule.setContent {
+            FairylightTheme {
+                TeamHomeScreen(team = big, deviceSecure = true, ui = TeamUi.EMPTY.copy(monoNow = now), actions = TeamActions(callTeam = { called += it }), onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {})
+            }
+        }
+        rule.onNodeWithText("Report").performClick()
+        rule.onNodeWithText("Call teammates to me").performClick()
+        rule.onNodeWithText("Zone 1").assertIsDisplayed()
+        rule.onNodeWithText("Zone 20").assertIsDisplayed().performClick()
+        rule.onNodeWithText("Call team").assertIsDisplayed().performClick()
+        assertEquals(listOf(ZoneId(19)), called)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun twenty_zones_are_selectable_when_reporting() {
         val big = EventKeys.newEvent(EventInfo(EventId(2), "Big", 0, 3_600_000, 1, (1..20).map { "Zone $it" }))
         val reports = mutableListOf<Pair<String?, ZoneId>>()
         rule.setContent {
@@ -187,7 +216,7 @@ class TeamHomeScreenTest {
         rule.onNodeWithText("Report").performClick()
         rule.onNodeWithText("Report someone").performClick()
         rule.onNodeWithText("Unknown").performClick()
-        rule.onNodeWithText("Zone 20").assertIsDisplayed().performClick()
+        rule.onNodeWithText("Zone 20").performScrollTo().performClick()
         rule.onNodeWithText("Send").assertIsDisplayed().performClick()
         assertEquals(listOf<Pair<String?, ZoneId>>(null to ZoneId(19)), reports)
     }

@@ -28,6 +28,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import fairylight.core.event.TeamCode
 import fairylight.sunken.dev.R
+import fairylight.sunken.dev.ui.common.focusOnShow
 import fairylight.sunken.dev.ui.common.BigButton
 import fairylight.sunken.dev.ui.common.CenteredColumn
 import fairylight.sunken.dev.ui.organizer.identityLabel
@@ -139,7 +140,7 @@ private fun PublicAlertDialog(onSend: (String) -> Unit, onDismiss: () -> Unit) {
                         value = text,
                         onValueChange = { text = it.take(fairylight.core.PublicAlert.MAX_TEXT_LENGTH) },
                         label = { Text(stringResource(R.string.public_alert_label)) },
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().focusOnShow(),
                     )
                 }
             },

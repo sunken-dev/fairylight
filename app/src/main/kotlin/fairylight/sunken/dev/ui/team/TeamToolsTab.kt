@@ -25,9 +25,11 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.RadioButton
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.semantics.Role
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -43,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import fairylight.core.event.TeamCode
 import fairylight.core.team.TeamMessage
 import fairylight.sunken.dev.R
+import fairylight.sunken.dev.ui.common.focusOnShow
 
 /** Team tab: own status, the teammates with their status, broadcast and missing persons. */
 @Composable
@@ -52,13 +55,10 @@ internal fun TeamToolsTab(team: TeamCode, ui: TeamUi, actions: TeamActions) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { SectionTitle(stringResource(R.string.team_my_status)) }
         item {
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                SegmentedButton(selected = !ui.busy, onClick = { actions.setBusy(false) }, shape = SegmentedButtonDefaults.itemShape(0, 2)) {
-                    Text(stringResource(R.string.team_free))
-                }
-                SegmentedButton(selected = ui.busy, onClick = { actions.setBusy(true) }, shape = SegmentedButtonDefaults.itemShape(1, 2)) {
-                    Text(stringResource(R.string.team_busy))
-                }
+            // Radio choices, not toggles: a member is either free or busy.
+            Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                StatusChoice(stringResource(R.string.team_free), selected = !ui.busy, onClick = { actions.setBusy(false) }, modifier = Modifier.weight(1f))
+                StatusChoice(stringResource(R.string.team_busy), selected = ui.busy, onClick = { actions.setBusy(true) }, modifier = Modifier.weight(1f))
             }
         }
         item { Text(stringResource(R.string.team_status_explained), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -160,6 +160,21 @@ private fun TeammateRow(status: MemberStatus, wallNow: Long) {
 }
 
 @Composable
+private fun StatusChoice(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier) {
+    Surface(
+        shape = MaterialTheme.shapes.medium,
+        color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+        contentColor = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+        modifier = modifier.selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
+    ) {
+        Row(Modifier.heightIn(min = 48.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            RadioButton(selected = selected, onClick = null)
+            Text(label, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 8.dp))
+        }
+    }
+}
+
+@Composable
 private fun SectionTitle(text: String) {
     Text(text, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 8.dp).semantics { heading() })
 }
@@ -187,7 +202,7 @@ private fun MissingDialog(team: TeamCode, onSend: (String, String) -> Unit, onDi
                     onValueChange = { who = it.take(TeamMessage.MAX_WHO_LENGTH) },
                     label = { Text(stringResource(R.string.missing_who)) },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().focusOnShow(),
                 )
                 OutlinedTextField(
                     value = note,

@@ -13,6 +13,8 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isFocused
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.swipeLeft
@@ -133,6 +135,13 @@ class GuestHomeScreenTest {
             }
         }
         rule.onNodeWithText("1 / 10").assertIsDisplayed()
+    }
+
+    @Test
+    fun after_calling_the_number_field_has_the_cursor() {
+        show(state(GuestPhase.SENT))
+        rule.waitForIdle()
+        rule.onNode(hasSetTextAction() and isFocused()).assertExists()
     }
 
     @Test

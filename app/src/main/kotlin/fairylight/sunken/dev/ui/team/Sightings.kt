@@ -41,6 +41,7 @@ import fairylight.core.ZoneId
 import fairylight.core.event.GuestIdentity
 import fairylight.core.event.TeamCode
 import fairylight.sunken.dev.R
+import fairylight.sunken.dev.ui.common.focusOnShow
 import fairylight.core.team.TeamMessage
 import fairylight.sunken.dev.ui.common.BigButton
 
@@ -98,6 +99,7 @@ internal fun ReportDialog(team: TeamCode, lastZone: ZoneId?, onSend: (who: Strin
         onAction = { chosen?.let { onSend(if (unknown) null else cleaned, ZoneId(it), note.trim().ifEmpty { null }) } },
         onDismiss = onDismiss,
     ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(
             value = who,
             onValueChange = { input ->
@@ -112,7 +114,7 @@ internal fun ReportDialog(team: TeamCode, lastZone: ZoneId?, onSend: (who: Strin
             } else {
                 KeyboardOptions(keyboardType = KeyboardType.Number)
             },
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.weight(1f).focusOnShow(),
         )
         FilterChip(
             selected = unknown,
@@ -122,6 +124,7 @@ internal fun ReportDialog(team: TeamCode, lastZone: ZoneId?, onSend: (who: Strin
             },
             label = { Text(stringResource(R.string.sighting_who_unknown)) },
         )
+        }
         Text(stringResource(R.string.sighting_where), style = MaterialTheme.typography.titleSmall)
         if (canPick) {
             ZonePicker(team.event.zones, zone, onSelect = { zone = it })
