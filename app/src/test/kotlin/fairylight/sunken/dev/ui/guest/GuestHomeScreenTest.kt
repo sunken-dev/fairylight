@@ -11,6 +11,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.getBoundsInRoot
 import org.junit.Assert.assertTrue
@@ -81,7 +83,7 @@ class GuestHomeScreenTest {
     }
 
     @Test
-    fun public_alerts_from_the_team_are_shown_with_the_evacuation_note() {
+    fun public_alerts_from_the_team_are_shown_without_extra_notes() {
         rule.setContent {
             FairylightTheme {
                 GuestHomeScreen(
@@ -96,6 +98,27 @@ class GuestHomeScreenTest {
         }
         rule.onNodeWithText("Please leave by the main stairs", substring = true).assertIsDisplayed()
         rule.onNodeWithText("From the awareness team", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("evacuation", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun several_public_alerts_are_swiped_through_newest_first_and_open_in_full() {
+        val alerts = listOf(
+            fairylight.core.ShownPublicAlert(MessageId(2), 20, "Newest message"),
+            fairylight.core.ShownPublicAlert(MessageId(1), 10, "Older message"),
+        )
+        rule.setContent {
+            FairylightTheme {
+                GuestHomeScreen(ui = state(GuestPhase.IDLE), practiceBanner = false, onBulbTriggered = {}, onWristNumberSubmitted = {}, onOpenSettings = {}, publicAlerts = alerts)
+            }
+        }
+        rule.onNodeWithText("Newest message", substring = true).assertIsDisplayed()
+        rule.onNodeWithContentDescription("Message 1 of 2", substring = true).assertExists()
+        rule.onNodeWithText("Newest message", substring = true).performTouchInput { swipeLeft() }
+        rule.waitForIdle()
+        rule.onNodeWithText("Older message", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("Older message", substring = true).performClick()
+        rule.onNodeWithText("Close").assertIsDisplayed()
     }
 
     @Test

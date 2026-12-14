@@ -63,7 +63,7 @@ Anti-goals (failure even if it "works")
 - Without tonight's entrance code: sending works, state stays at "sending" with an explanation; scan prompt shown.
 - After sending: optional wrist number **or name**, as the event asks (never delays the alert); sent encrypted to the team public key over the reliable path. Names are at most 40 characters, wrist numbers at most 6 digits.
 - Replies arrive as distinct vibration patterns, no sound, no screen wake.
-- Public alerts from the team are shown as a full-width card (verified signature only).
+- Public alerts from the team are shown as a swipeable carousel of cards, newest first (verified signature only). The carousel has one fixed height that follows the font size, so new messages never move the screen; long texts open in full on tap. The cards carry no evacuation note; that reminder is only in the team's send confirmation (user decision 2026-12-14).
 - Warmer/colder meter visible to team on a selected alert, see below.
 - Notification action "Switch off until the event ends" for guests leaving early.
 

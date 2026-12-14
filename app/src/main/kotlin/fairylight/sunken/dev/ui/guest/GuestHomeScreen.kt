@@ -130,8 +130,7 @@ fun GuestHomeScreen(
             Box(Modifier.onSizeChanged { bannerHeight = it.height }) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     banner()
-                    // The newest two only, so the firefly stays reachable.
-                    publicAlerts.take(2).forEach { alert -> key(alert.id.value) { PublicAlertCard(alert) } }
+                    PublicAlertCarousel(publicAlerts)
                 }
             }
             Column(
@@ -185,24 +184,6 @@ fun GuestHomeScreen(
     }
 }
 private val PRACTICE_GUIDE_SPACE = 200.dp
-
-@Composable
-private fun PublicAlertCard(alert: ShownPublicAlert) {
-    Card(
-        modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer, contentColor = MaterialTheme.colorScheme.onErrorContainer),
-    ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(
-                stringResource(R.string.public_alert_from_team) + " · " + fairylight.sunken.dev.ui.team.clockTime(alert.atWall),
-                style = MaterialTheme.typography.titleMedium,
-            )
-            Text(alert.text, style = MaterialTheme.typography.titleLarge)
-            Text(stringResource(R.string.public_alert_footnote), style = MaterialTheme.typography.bodyMedium)
-        }
-    }
-}
 
 private fun stateText(phase: GuestPhase): Pair<Int, StatusTone>? = when (phase) {
     GuestPhase.IDLE -> null
