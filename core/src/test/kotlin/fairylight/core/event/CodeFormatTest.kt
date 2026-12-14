@@ -56,6 +56,14 @@ class CodeFormatTest {
         assertEquals(DecodedCode.Invalid(InvalidReason.MALFORMED), CodeFormat.decode(entranceText(bytes)))
     }
 
+    @Test
+    fun guest_input_is_limited_by_identity_without_splitting_characters() {
+        assertEquals("123456", GuestIdentity.WRIST_NUMBER.limit(" 12a34567 "))
+        assertEquals("A".repeat(39), GuestIdentity.NAME.limit("A".repeat(39) + "😀"))
+        assertEquals("Alex B.", GuestIdentity.NAME.limit("  Alex\tB.\r\n "))
+        assertEquals(40, GuestIdentity.NAME.limit("x".repeat(60)).length)
+    }
+
     /** Version, kind, event id, name, two times, version, zone count, zones; then the identity byte. */
     private fun identityIndex(): Int =
         2 + 4 + 2 + info.name.encodeToByteArray().size + 8 + 8 + 4 + 1 + info.zones.sumOf { 2 + it.encodeToByteArray().size }
