@@ -9,7 +9,9 @@ res="$root/app/src/main/res"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
-magick() { nix run nixpkgs#imagemagick -- "$@"; }
+# Without dates in the PNG files the output is identical on every run, so git shows only real changes.
+magick() { nix run nixpkgs#imagemagick -- "$@" ; }
+strip_dates() { for f in "$@"; do nix run nixpkgs#imagemagick -- "$f" -define png:exclude-chunks=date,time +set date:create +set date:modify "$f"; done; }
 rsvg() { nix run nixpkgs#librsvg -- "$@"; }
 
 # Render large, then crop to the visible artwork (alpha of at least 50 %).
@@ -51,5 +53,7 @@ for layer in wl wr rays body base; do
   magick "$src" \( +clone -alpha extract "$tmp/$layer.png" -compose multiply -composite \) -alpha off -compose CopyOpacity -composite \
     -crop 940x780+157+240 +repage -resize 75% "$res/drawable-nodpi/firefly_$layer.png"
 done
+
+strip_dates "$res"/drawable-nodpi/*.png "$res"/drawable-*dpi/ic_launcher_monochrome.png
 
 echo "Icons exported from logo.svg"
