@@ -73,6 +73,7 @@ fun NetworkScreen(event: EventInfo, devices: List<NetworkDevice>, wallNow: Long,
                 }
             }
             items(sorted, key = { it.member }) { device -> DeviceCard(event, device, devices, wallNow) }
+            if (devices.isNotEmpty()) item(key = "graph") { NetworkGraph(event, devices, wallNow) }
         }
     }
 }

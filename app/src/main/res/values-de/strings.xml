@@ -340,6 +340,10 @@
     <string name="find_not_heard">Nicht gehört</string>
     <string name="find_closeness">Nähe: %1$d %%</string>
     <string name="network_title">Netzwerk</string>
+    <plurals name="network_graph">
+        <item quantity="one">Netzwerkgrafik: %1$d Geräte, %2$d Verbindung</item>
+        <item quantity="other">Netzwerkgrafik: %1$d Geräte, %2$d Verbindungen</item>
+    </plurals>
     <string name="network_hint">Beacons und Team-Handys melden alle 5 Minuten, wen sie hören. Gäste werden nur gezählt.</string>
     <string name="network_role_beacon">Beacon</string>
     <string name="network_role_team">Team</string>

@@ -3,6 +3,7 @@ package fairylight.sunken.dev.ui.team
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -47,5 +48,15 @@ class NetworkScreenTest {
         rule.onNode(hasText("Beacon · Garden") and hasText("Hears no other beacon or team phone.") and hasText("No report for over 12 minutes", substring = true)).assertIsDisplayed()
         rule.onNodeWithText("1 device hears no other").assertIsDisplayed()
         rule.onNodeWithText("1 device has gone silent").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Network graph: 3 devices, 1 link").assertExists()
+    }
+
+    @Test
+    fun each_pair_of_devices_is_one_link_with_the_better_signal() {
+        val devices = listOf(
+            device(1, DeviceRole.ANCHOR, zone = 0, heard = arrayOf(2L to -85, null to -50)),
+            device(2, DeviceRole.TEAM, name = "Kim", heard = arrayOf(1L to -60)),
+        )
+        assertEquals(listOf(GraphEdge(1, 2, -60)), graphEdges(devices))
     }
 }
