@@ -1,0 +1,124 @@
+package fairylight.core.team
+
+import fairylight.core.EventId
+import fairylight.core.FakeClock
+import fairylight.core.GuestAlert
+import fairylight.core.MessageId
+import fairylight.core.ReplyKind
+import fairylight.core.ReplyVerifier
+import fairylight.core.ZoneId
+import fairylight.core.envelope
+import fairylight.core.reply
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class TeamAlertInboxTest {
+    private val clock = FakeClock(100_000)
+    private val good = byteArrayOf(1)
+    private val inbox = TeamAlertInbox(EventId(42), ReplyVerifier { r, _ -> r.signature.contentEquals(good) }, clock)
+
+    private fun guestAlert(id: Long, eventId: EventId? = EventId(42), age: Long = 0, zone: Int? = 2) =
+        envelope(GuestAlert(zone?.let(::ZoneId)), eventId = eventId, ageMillis = age, id = MessageId(id))
+
+    private fun only() = inbox.alerts.value.single()
+
+    @Test
+    fun alert_of_this_event_is_new_and_rings() {
+        inbox.onDelivered(guestAlert(1, age = 30_000))
+        assertEquals(TeamAlertPhase.NEW, only().phase)
+        assertEquals(ZoneId(2), only().zone)
+        assertEquals(70_000, only().heardAtMillis)
+        assertTrue(only().hasEventCode)
+        assertTrue(inbox.ringing.value)
+        assertTrue(inbox.needsReceived(MessageId(1)))
+    }
+
+    @Test
+    fun alerts_of_other_events_are_ignored() {
+        inbox.onDelivered(guestAlert(1, eventId = EventId(7)))
+        assertTrue(inbox.alerts.value.isEmpty())
+        assertFalse(inbox.ringing.value)
+    }
+
+    @Test
+    fun alert_without_event_code_is_listed_but_does_not_ring() {
+        inbox.onDelivered(guestAlert(1, eventId = null))
+        assertFalse(only().hasEventCode)
+        assertFalse(inbox.ringing.value)
+        assertFalse(inbox.needsReceived(MessageId(1)))
+    }
+
+    @Test
+    fun verified_received_keeps_ringing_and_stops_the_auto_reply() {
+        inbox.onDelivered(guestAlert(1))
+        inbox.onDelivered(reply(MessageId(1), ReplyKind.RECEIVED, good))
+        assertEquals(TeamAlertPhase.RECEIVED, only().phase)
+        assertTrue(inbox.ringing.value)
+        assertFalse(inbox.needsReceived(MessageId(1)))
+    }
+
+    @Test
+    fun unverified_replies_are_ignored() {
+        inbox.onDelivered(guestAlert(1))
+        inbox.onDelivered(reply(MessageId(1), ReplyKind.COMING, byteArrayOf(9)))
+        assertEquals(TeamAlertPhase.NEW, only().phase)
+    }
+
+    @Test
+    fun someone_coming_stops_ringing() {
+        inbox.onDelivered(guestAlert(1))
+        inbox.onDelivered(reply(MessageId(1), ReplyKind.COMING, good))
+        assertEquals(TeamAlertPhase.COMING, only().phase)
+        assertFalse(only().comingIsMe)
+        assertFalse(inbox.ringing.value)
+    }
+
+    @Test
+    fun coming_myself_is_remembered() {
+        inbox.onDelivered(guestAlert(1))
+        inbox.markComing(MessageId(1))
+        assertTrue(only().comingIsMe)
+        assertFalse(inbox.ringing.value)
+    }
+
+    @Test
+    fun resolved_closes_the_alert_with_the_name() {
+        inbox.onDelivered(guestAlert(1))
+        inbox.onTeamMessage(TeamMessage.AlertResolved(MessageId(1), "Kim"))
+        assertEquals(TeamAlertPhase.RESOLVED, only().phase)
+        assertEquals("Kim", only().resolvedBy)
+        assertFalse(inbox.ringing.value)
+    }
+
+    @Test
+    fun replies_and_texts_arriving_before_the_alert_are_applied_when_it_arrives() {
+        inbox.onDelivered(reply(MessageId(1), ReplyKind.COMING, good))
+        inbox.onGuestText(MessageId(1), "17")
+        inbox.onDelivered(guestAlert(1))
+        assertEquals(TeamAlertPhase.COMING, only().phase)
+        assertEquals("17", only().guest)
+    }
+
+    @Test
+    fun guest_text_is_attached_and_duplicates_are_one_entry() {
+        inbox.onDelivered(guestAlert(1))
+        inbox.onDelivered(guestAlert(1))
+        inbox.onGuestText(MessageId(1), "Alex")
+        assertEquals("Alex", only().guest)
+        assertNull(inbox.alerts.value.firstOrNull { it.id == MessageId(2) })
+    }
+
+    @Test
+    fun open_alerts_come_first_then_newest() {
+        inbox.onDelivered(guestAlert(1))
+        clock.advance(1_000)
+        inbox.onDelivered(guestAlert(2))
+        inbox.onTeamMessage(TeamMessage.AlertResolved(MessageId(2), "Kim"))
+        clock.advance(1_000)
+        inbox.onDelivered(guestAlert(3))
+        assertEquals(listOf(3L, 1L, 2L), inbox.alerts.value.map { it.id.value })
+    }
+}
