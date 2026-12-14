@@ -92,6 +92,7 @@ class AppContainer(context: Context, storageAead: Aead?, onEventEnded: ((String)
         },
         ownEvent = { events.mode.value.event?.eventId },
         ownAlertOpen = { realTracker.state.value.phase.let { it == GuestPhase.SENT || it == GuestPhase.RECEIVED } },
+        anchorZone = { anchorZone.value },
     )
 
     val realNode = MeshNode(selfId, radio, MeshStore(clock), appScope, random).also(radio::attach)
@@ -115,6 +116,13 @@ class AppContainer(context: Context, storageAead: Aead?, onEventEnded: ((String)
     val userProfileState: StateFlow<ProfileState> = settings.userProfile
         .map { ProfileState.Loaded(it) }
         .stateIn(appScope, SharingStarted.Eagerly, ProfileState.Loading)
+
+    /** The zone this phone serves as an anchor tonight; null when it is no anchor. */
+    val anchorZone: StateFlow<ZoneId?> by lazy {
+        events.mode
+            .flatMapLatest { mode -> if (mode is EventMode.Team) settings.anchorZone(mode.team.event.eventId) else flowOf(null) }
+            .stateIn(appScope, SharingStarted.Eagerly, null)
+    }
 
     /** This team member's last known zone at tonight's event. */
     val teamZone: StateFlow<ZoneId?> = events.mode
@@ -182,6 +190,8 @@ class AppContainer(context: Context, storageAead: Aead?, onEventEnded: ((String)
                                 clock,
                                 reporterName = { (userProfileState.value as? ProfileState.Loaded)?.profile?.display },
                                 memberId = memberIdFor(memberSalt, it.event.eventId),
+                                zoneForAlerts = { anchorZone.value ?: teamZone.value },
+                                anchor = { anchorZone.value != null },
                             )
                         }
                     }

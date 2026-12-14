@@ -59,6 +59,10 @@ class TeamSession(
     /** Random per phone and event, so status from two members with the same name stays apart. */
     private val memberId: Long = random.nextLong(),
     private val wallClock: () -> Long = System::currentTimeMillis,
+    /** The zone this phone adds to alerts heard without one: its anchor zone or the member's last zone. */
+    private val zoneForAlerts: () -> ZoneId? = { null },
+    /** Anchors relay and add zones, but neither confirm receipt (spec) nor show up as team members. */
+    private val anchor: () -> Boolean = { false },
 ) : AutoCloseable {
     private val job = SupervisorJob(parent.coroutineContext[Job])
     private val scope = CoroutineScope(parent.coroutineContext + job)
@@ -168,6 +172,7 @@ class TeamSession(
 
     /** Own status is not put on this phone's board: the list shows the others. */
     private suspend fun announceStatus() {
+        if (anchor()) return
         send(TeamMessage.Status(memberId, wallClock(), myName(), _busy.value))
     }
 
@@ -175,7 +180,8 @@ class TeamSession(
         when (val body = env.body) {
             is GuestAlert -> {
                 inbox.onDelivered(env)
-                if (inbox.needsReceived(env.id)) confirmLater(env.id)
+                if (!anchor() && inbox.needsReceived(env.id)) confirmLater(env.id)
+                if (body.zone == null && env.eventId == eventId && env.hops <= 1) addZoneLater(env.id)
             }
             is AlertReply -> inbox.onDelivered(env)
             is WristNumber -> if (env.eventId == eventId) {
@@ -224,6 +230,16 @@ class TeamSession(
         }
     }
 
+    /** Spec: the first anchor or team phone that hears an alert without zone adds one; the pause lets one go first. */
+    private fun addZoneLater(alertId: MessageId) {
+        scope.launch {
+            delay(random.nextLong(0, ZONE_JITTER_MILLIS + 1))
+            val zone = zoneForAlerts() ?: return@launch
+            val alert = inbox.alerts.value.firstOrNull { it.id == alertId } ?: return@launch
+            if (alert.zone == null) addAlertZone(alertId, zone)
+        }
+    }
+
     private suspend fun reply(alertId: MessageId, kind: ReplyKind) {
         val sent = node.send(AlertReply(alertId, kind, keys.signer.sign(alertId, kind)), eventId)
         inbox.onDelivered(sent)
@@ -246,6 +262,7 @@ class TeamSession(
 
     private companion object {
         const val RECEIVED_JITTER_MILLIS = 1_500L
+        const val ZONE_JITTER_MILLIS = 1_000L
         const val STATUS_HEARTBEAT_MILLIS = 15 * 60_000L
         const val FALLBACK_NAME = "Team"
     }

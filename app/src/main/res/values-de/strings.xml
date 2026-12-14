@@ -287,4 +287,12 @@
     <string name="team_tutorial_coming">Tippe auf „Ich komme“. Der Gast sieht dann, dass jemand unterwegs ist.</string>
     <string name="team_tutorial_sighting">Öffne Sichtungen und melde jemanden. „Unbekannt“ geht auch.</string>
     <string name="team_tutorial_done">Das ist die Team-Seite. Es wurde nichts gesendet.</string>
+    <string name="anchor_title">Anker · %1$s</string>
+    <string name="anchor_phones">Handys in Reichweite: %1$d</string>
+    <string name="anchor_charging">Lädt. Der Bildschirm bleibt an.</string>
+    <string name="anchor_plug_in">Schließ das Ladegerät an. Dann bleibt der Bildschirm an.</string>
+    <string name="anchor_stop">Kein Anker mehr sein</string>
+    <string name="settings_anchor">Dieses Handy als Anker nutzen</string>
+    <string name="settings_anchor_summary">Für ein altes Handy mit Strom an einem festen Ort. Es sagt Gäste-Handys die Zone.</string>
+    <string name="anchor_pick_zone">Wo bleibt dieses Handy?</string>
 </resources>

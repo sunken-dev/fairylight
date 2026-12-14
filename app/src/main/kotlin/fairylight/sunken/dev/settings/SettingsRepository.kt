@@ -78,6 +78,25 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
             it.remove(TEAM_EVENT)
             it.remove(TEAM_ZONE)
             it.remove(LEGACY_TEAM_NAME)
+            it.remove(ANCHOR_EVENT)
+            it.remove(ANCHOR_ZONE)
+        }
+    }
+
+    /** The zone this phone serves as an anchor for at [eventId]; null when it is no anchor. */
+    fun anchorZone(eventId: EventId): Flow<ZoneId?> = dataStore.data.map {
+        if (it[ANCHOR_EVENT] == eventId.value) it[ANCHOR_ZONE]?.let(::ZoneId) else null
+    }
+
+    suspend fun setAnchorZone(eventId: EventId, zone: ZoneId?) {
+        dataStore.edit {
+            if (zone == null) {
+                it.remove(ANCHOR_EVENT)
+                it.remove(ANCHOR_ZONE)
+            } else {
+                it[ANCHOR_EVENT] = eventId.value
+                it[ANCHOR_ZONE] = zone.value
+            }
         }
     }
 
@@ -100,6 +119,8 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         val TEAM_ZONE = intPreferencesKey("team_profile_zone")
         /** Per-event name written by earlier versions; only removed, never read. */
         val LEGACY_TEAM_NAME = stringPreferencesKey("team_profile_name")
+        val ANCHOR_EVENT = intPreferencesKey("anchor_event")
+        val ANCHOR_ZONE = intPreferencesKey("anchor_zone")
         val USER_NAME = stringPreferencesKey("user_name")
         val USER_PRONOUNS = stringPreferencesKey("user_pronouns")
     }

@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Create
 import androidx.compose.material.icons.filled.Face
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
@@ -74,6 +75,7 @@ fun SettingsScreen(
     onShareCode: () -> Unit = {},
     profile: String? = null,
     onEditProfile: () -> Unit = {},
+    onUseAsAnchor: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     var confirmLeave by rememberSaveable { mutableStateOf(false) }
@@ -108,6 +110,9 @@ fun SettingsScreen(
                 }
                 if (event == EventSettingsState.TEAM) {
                     SettingsRow(Icons.AutoMirrored.Filled.List, stringResource(R.string.team_show_codes), stringResource(R.string.settings_codes_summary), onShowCodes)
+                }
+                if (onUseAsAnchor != null) {
+                    SettingsRow(Icons.Filled.LocationOn, stringResource(R.string.settings_anchor), stringResource(R.string.settings_anchor_summary), onUseAsAnchor)
                 }
                 if (event != EventSettingsState.NONE) {
                     SettingsRow(

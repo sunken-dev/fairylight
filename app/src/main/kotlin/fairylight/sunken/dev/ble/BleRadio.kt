@@ -15,6 +15,7 @@ import fairylight.core.EventId
 import fairylight.core.MeshNode
 import fairylight.core.MonotonicClock
 import fairylight.core.PeerId
+import fairylight.core.ZoneId
 import fairylight.core.Radio
 import fairylight.core.Received
 import fairylight.core.ble.Adverts
@@ -63,6 +64,8 @@ class BleRadio(
     private val log: (String) -> Unit,
     private val ownEvent: () -> EventId?,
     private val ownAlertOpen: () -> Boolean,
+    /** Set when this phone is an anchor: its zone goes into every presence advert. */
+    private val anchorZone: () -> ZoneId? = { null },
 ) : Radio {
     private val peerTable = PeerTable(clock)
     private val scheduler = SyncScheduler(clock)
@@ -96,6 +99,9 @@ class BleRadio(
     val lastSync: StateFlow<Map<PeerId, Long>> = _lastSync.asStateFlow()
 
     fun rssi(peer: PeerId): Int? = peerTable.rssi(peer)
+
+    /** Zone of the strongest anchor heard in the last 30 s, for a guest alert. */
+    fun strongestAnchorZone(): ZoneId? = peerTable.strongestAnchor(ANCHOR_MAX_AGE_MILLIS)
 
     fun attach(node: MeshNode) {
         this.node = node
@@ -171,7 +177,7 @@ class BleRadio(
         while (currentCoroutineContext().isActive) {
             val self = node.self
             val open = ownAlertOpen()
-            val presence = Adverts.encode(PresenceAdvert(self, eventTag(ownEvent()), node.digest.value, open))
+            val presence = Adverts.encode(PresenceAdvert(self, eventTag(ownEvent()), node.digest.value, open, anchorZone()))
             val alerts = fastPath.current()
             val ad = advertiser ?: return
             if (alerts.isEmpty()) {
@@ -273,6 +279,7 @@ class BleRadio(
     }
 
     private companion object {
+        const val ANCHOR_MAX_AGE_MILLIS = 30_000L
         const val SCAN_CHECK_MILLIS = 5_000L
         const val SYNC_CHECK_MILLIS = 2_000L
         const val LOOP_RESTART_MILLIS = 5_000L

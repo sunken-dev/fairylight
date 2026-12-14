@@ -50,6 +50,8 @@ import fairylight.sunken.dev.ui.team.TeamHomeScreen
 import fairylight.sunken.dev.ui.team.TeamActions
 import fairylight.sunken.dev.ui.profile.ProfileDialog
 import fairylight.sunken.dev.ui.team.TeamViewModel
+import fairylight.sunken.dev.ui.team.AnchorScreen
+import fairylight.sunken.dev.ui.team.ZonePicker
 import fairylight.sunken.dev.team.TeamPracticeSession
 import fairylight.sunken.dev.team.TeamTutorialStep
 import fairylight.sunken.dev.ui.practice.CoachMark
@@ -212,6 +214,7 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                         eventId = container.currentEventId,
                         saved = createSavedStateHandle(),
                         identity = container.guestIdentity,
+                        zoneHint = container.radio::strongestAnchorZone,
                         // Real replies are felt through the app-wide ReplyFeedback, also with the screen closed.
                         haptics = NoReplyHaptics,
                     )
@@ -236,12 +239,22 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                         onPauseOrDispose { }
                     }
                     val session by container.team.collectAsStateWithLifecycle()
+                    val anchorZone by container.anchorZone.collectAsStateWithLifecycle()
+                    val anchorPeers by container.radio.peers.collectAsStateWithLifecycle()
                     val profileState by container.userProfileState.collectAsStateWithLifecycle()
                     val profile = (profileState as? ProfileState.Loaded)?.profile
                     var editingProfile by rememberSaveable { mutableStateOf(false) }
                     val scope = rememberCoroutineScope()
                     val current = session
-                    if (current != null) {
+                    val anchoredAt = anchorZone
+                    if (anchoredAt != null) {
+                        AnchorScreen(
+                            zone = currentMode.team.event.zones.getOrElse(anchoredAt.value) { "" },
+                            phonesInRange = anchorPeers.size,
+                            charging = rememberCharging(),
+                            onStop = { scope.launch { container.settings.setAnchorZone(currentMode.team.event.eventId, null) } },
+                        )
+                    } else if (current != null) {
                         val teamVm = viewModel(key = "team-${System.identityHashCode(current)}") {
                             TeamViewModel(
                                 session = current,
@@ -382,7 +395,31 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                         onDismiss = { editingMe = false },
                     )
                 }
+                var pickingAnchor by rememberSaveable { mutableStateOf(false) }
+                val teamMode = mode as? EventMode.Team
+                if (pickingAnchor && teamMode != null) {
+                    androidx.compose.material3.AlertDialog(
+                        onDismissRequest = { pickingAnchor = false },
+                        title = { androidx.compose.material3.Text(stringResource(R.string.anchor_pick_zone)) },
+                        text = {
+                            ZonePicker(teamMode.team.event.zones, null, onSelect = { index ->
+                                pickingAnchor = false
+                                settingsScope.launch {
+                                    container.settings.setAnchorZone(teamMode.team.event.eventId, fairylight.core.ZoneId(index))
+                                }
+                                backStack.removeLastOrNull()
+                            })
+                        },
+                        confirmButton = {},
+                        dismissButton = {
+                            androidx.compose.material3.TextButton(onClick = { pickingAnchor = false }) {
+                                androidx.compose.material3.Text(stringResource(R.string.bulb_confirm_cancel))
+                            }
+                        },
+                    )
+                }
                 SettingsScreen(
+                    onUseAsAnchor = if (teamMode != null) ({ pickingAnchor = true }) else null,
                     profile = (me as? ProfileState.Loaded)?.profile?.display,
                     onEditProfile = { editingMe = true },
                     event = when (mode) {
@@ -409,6 +446,31 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
             }
         },
     )
+}
+
+/** Whether the phone is charging, kept current while shown (anchors keep the screen on only then). */
+@Composable
+private fun rememberCharging(): Boolean {
+    val context = LocalContext.current
+    var charging by remember { mutableStateOf(false) }
+    androidx.compose.runtime.DisposableEffect(context) {
+        val receiver = object : android.content.BroadcastReceiver() {
+            override fun onReceive(c: android.content.Context, intent: android.content.Intent) {
+                val status = intent.getIntExtra(android.os.BatteryManager.EXTRA_STATUS, -1)
+                charging = status == android.os.BatteryManager.BATTERY_STATUS_CHARGING || status == android.os.BatteryManager.BATTERY_STATUS_FULL
+            }
+        }
+        // The battery broadcast is sticky: registering returns the current state right away.
+        val current = androidx.core.content.ContextCompat.registerReceiver(
+            context,
+            receiver,
+            android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED),
+            androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
+        if (current != null) receiver.onReceive(context, current)
+        onDispose { context.unregisterReceiver(receiver) }
+    }
+    return charging
 }
 
 /** Shares tonight's entrance code (never the team code) as picture and link. */

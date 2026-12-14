@@ -86,7 +86,7 @@ class MeshService : Service() {
     private suspend fun ringWhileNeeded() {
         container.team
             .flatMapLatest { session ->
-                if (session == null) {
+                if (session == null || container.anchorZone.value != null) {
                     flowOf(null)
                 } else {
                     combine(session.inbox.ringing, session.inbox.alerts) { ring, alerts ->

@@ -63,6 +63,21 @@ class SettingsRepositoryTest {
     }
 
     @Test
+    fun anchor_zone_is_kept_per_event_and_cleared_with_it() {
+        withRepository { repo ->
+            assertEquals(null, repo.anchorZone(EventId(1)).first())
+            repo.setAnchorZone(EventId(1), ZoneId(2))
+            assertEquals(ZoneId(2), repo.anchorZone(EventId(1)).first())
+            assertEquals(null, repo.anchorZone(EventId(2)).first())
+            repo.setAnchorZone(EventId(1), null)
+            assertEquals(null, repo.anchorZone(EventId(1)).first())
+            repo.setAnchorZone(EventId(1), ZoneId(3))
+            repo.clearTeamZone()
+            assertEquals(null, repo.anchorZone(EventId(1)).first())
+        }
+    }
+
+    @Test
     fun last_zone_is_kept_per_event_and_cleared() {
         withRepository { repo ->
             assertEquals(null, repo.teamZone(EventId(1)).first())

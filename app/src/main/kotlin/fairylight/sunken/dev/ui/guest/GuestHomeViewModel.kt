@@ -43,6 +43,8 @@ class GuestHomeViewModel(
     /** Whether tonight's event asks for a wrist number or a name. */
     private val identity: StateFlow<GuestIdentity> = MutableStateFlow(GuestIdentity.WRIST_NUMBER),
     closeables: List<AutoCloseable> = emptyList(),
+    /** Zone of the strongest anchor heard, added to the alert when known. */
+    private val zoneHint: () -> fairylight.core.ZoneId? = { null },
 ) : ViewModel(*closeables.toTypedArray()) {
 
     /** True from the moment a call is triggered until the tracker knows about it. */
@@ -79,7 +81,7 @@ class GuestHomeViewModel(
         setWristSent(false)
         viewModelScope.launch {
             try {
-                tracker.onSent(node.send(GuestAlert(zone = null), eventId = eventId.value))
+                tracker.onSent(node.send(GuestAlert(zone = zoneHint()), eventId = eventId.value))
             } finally {
                 sending = false
             }

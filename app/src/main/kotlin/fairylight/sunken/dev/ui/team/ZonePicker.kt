@@ -19,7 +19,7 @@ import androidx.compose.ui.unit.dp
 
 /** One large row per zone, scrollable, so even many zones stay easy to pick. */
 @Composable
-internal fun ZonePicker(zones: List<String>, selected: Int?, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
+fun ZonePicker(zones: List<String>, selected: Int?, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
     LazyColumn(modifier.fillMaxWidth().heightIn(max = 320.dp).selectableGroup()) {
         itemsIndexed(zones) { index, zone ->
             Row(

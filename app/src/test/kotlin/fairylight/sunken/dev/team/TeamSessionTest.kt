@@ -323,6 +323,29 @@ class TeamSessionTest {
     }
 
     @Test
+    fun an_anchor_adds_its_zone_to_alerts_without_one_and_does_not_confirm() = runTest {
+        val world = World(this)
+        val guestNode = world.node(1)
+        val anchorNode = world.node(2)
+        val teamNode = world.node(3)
+        world.air.link(PeerId(1), PeerId(2))
+        world.air.link(PeerId(2), PeerId(3))
+        val atGuest = mutableListOf<fairylight.core.Envelope>()
+        backgroundScope.launch { guestNode.delivered.collect { atGuest += it } }
+        TeamSession(team, anchorNode, backgroundScope, world.clock, reporterName = { "Anchor" }, random = Random(1), memberId = 9,
+            wallClock = { wallStart + testScheduler.currentTime }, zoneForAlerts = { ZoneId(1) }, anchor = { true })
+        val member = TeamSession(team, teamNode, backgroundScope, world.clock, reporterName = { "Kim" }, random = Random(2), memberId = 8,
+            wallClock = { wallStart + testScheduler.currentTime })
+        runCurrent()
+        val alert = guestNode.send(GuestAlert(null), eventId)
+        advanceTimeBy(5_000)
+        runCurrent()
+        assertEquals(ZoneId(1), member.inbox.alerts.value.single { it.id == alert.id }.zone)
+        val receipts = atGuest.count { (it.body as? fairylight.core.AlertReply)?.kind == fairylight.core.ReplyKind.RECEIVED }
+        assertEquals("only the team member confirms", 1, receipts)
+    }
+
+    @Test
     fun sightings_with_invalid_zones_from_other_phones_are_ignored() = runTest {
         val world = World(this)
         val a = world.node(2)

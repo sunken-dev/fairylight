@@ -288,4 +288,12 @@
     <string name="team_tutorial_coming">Tap “I\'m coming”. The guest then sees that someone is on the way.</string>
     <string name="team_tutorial_sighting">Open Sightings and report someone. “Unknown” is fine.</string>
     <string name="team_tutorial_done">That is the team side. Nothing was sent.</string>
+    <string name="anchor_title">Anchor · %1$s</string>
+    <string name="anchor_phones">Phones in range: %1$d</string>
+    <string name="anchor_charging">Charging. The screen stays on.</string>
+    <string name="anchor_plug_in">Plug in the charger. Then the screen stays on.</string>
+    <string name="anchor_stop">Stop being an anchor</string>
+    <string name="settings_anchor">Use this phone as an anchor</string>
+    <string name="settings_anchor_summary">For an old phone on power at a fixed spot. It tells guest phones the zone.</string>
+    <string name="anchor_pick_zone">Where does this phone stay?</string>
 </resources>
