@@ -14,7 +14,7 @@ class CodeFormatTest {
         createdAtMillis = 1_765_000_000_000,
         expiresAtMillis = 1_765_050_000_000,
         version = 3,
-        zones = (1..20).map { "Zone $it" },
+        zones = (1..32).map { "Zone $it" },
     )
     private val entrance = EntranceCode(info, verifyKey = ByteArray(40) { it.toByte() }, wristKey = ByteArray(50) { (it * 3).toByte() })
     private val team = TeamCode(info, teamKey = ByteArray(60) { 1 }, signingKey = ByteArray(70) { 2 }, wristPrivateKey = ByteArray(80) { 3 })
@@ -42,10 +42,9 @@ class CodeFormatTest {
     }
 
     @Test
-    fun at_most_twenty_zones_of_twenty_characters() {
-        val tooMany = EntranceCode(info.copy(zones = (1..21).map { "Z$it" }), entrance.verifyKey, entrance.wristKey)
-        val tooLong = EntranceCode(info.copy(zones = listOf("x".repeat(21))), entrance.verifyKey, entrance.wristKey)
-        listOf(tooMany, tooLong).forEach { code -> kotlin.test.assertFailsWith<IllegalArgumentException> { CodeFormat.encodeEntrance(code) } }
+    fun codes_of_earlier_events_with_more_and_longer_zones_still_read() {
+        val earlier = EntranceCode(info.copy(zones = (1..32).map { "Zone number ".padEnd(24, 'x') + "" }.mapIndexed { i, z -> z.take(21) + i }), entrance.verifyKey, entrance.wristKey)
+        assertEquals(DecodedCode.Entrance(earlier), CodeFormat.decode(CodeFormat.encodeEntrance(earlier)))
     }
 
     @Test

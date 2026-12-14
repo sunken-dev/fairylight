@@ -19,14 +19,9 @@ enum class GuestIdentity(val wire: Byte, val maxLength: Int) {
      * characters become spaces and runs of space collapse. Cut at [maxLength] UTF-16 units
      * without splitting a character in two.
      */
-    fun limit(input: String): String {
-        val cleaned = when (this) {
-            WRIST_NUMBER -> input.filter(Char::isDigit)
-            NAME, NAME_OR_NUMBER -> input.map { if (it.isISOControl()) ' ' else it }.joinToString("").replace(Regex("\\s+"), " ").trim()
-        }
-        if (cleaned.length <= maxLength) return cleaned
-        val end = if (Character.isHighSurrogate(cleaned[maxLength - 1])) maxLength - 1 else maxLength
-        return cleaned.substring(0, end).trimEnd()
+    fun limit(input: String): String = when (this) {
+        WRIST_NUMBER -> cut(input.filter(Char::isDigit), maxLength)
+        NAME, NAME_OR_NUMBER -> cleanFreeText(input, maxLength)
     }
 
     companion object {
@@ -40,4 +35,17 @@ enum class GuestIdentity(val wire: Byte, val maxLength: Int) {
             else -> null
         }
     }
+}
+
+/**
+ * Free text from people: control characters become spaces, runs of space collapse, and it is
+ * cut at [maxLength] UTF-16 units without splitting a character in two.
+ */
+fun cleanFreeText(input: String, maxLength: Int): String =
+    cut(input.map { if (it.isISOControl()) ' ' else it }.joinToString("").replace(Regex("\\s+"), " ").trim(), maxLength)
+
+private fun cut(text: String, maxLength: Int): String {
+    if (text.length <= maxLength) return text
+    val end = if (Character.isHighSurrogate(text[maxLength - 1])) maxLength - 1 else maxLength
+    return text.substring(0, end).trimEnd()
 }

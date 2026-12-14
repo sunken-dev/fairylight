@@ -59,9 +59,9 @@ class NewEventViewModel(
         val zones = _state.value.zones
         val problem = when {
             name.isEmpty() -> ZoneProblem.BLANK
-            name.length > EventInfo.MAX_ZONE_LENGTH -> ZoneProblem.TOO_LONG
+            name.length > EventInfo.MAX_NEW_ZONE_LENGTH -> ZoneProblem.TOO_LONG
             zones.any { it.equals(name, ignoreCase = true) } -> ZoneProblem.DUPLICATE
-            zones.size >= EventInfo.MAX_ZONES -> ZoneProblem.TOO_MANY
+            zones.size >= EventInfo.MAX_NEW_ZONES -> ZoneProblem.TOO_MANY
             else -> null
         }
         if (problem == null) change { it.copy(zones = it.zones + name) }

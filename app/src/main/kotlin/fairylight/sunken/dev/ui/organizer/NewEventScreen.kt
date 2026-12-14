@@ -140,12 +140,14 @@ fun NewEventScreen(viewModel: NewEventViewModel, deviceSecure: () -> Boolean, on
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(
                     selected = state.identity.allowsName,
+                    enabled = state.identity != GuestIdentity.NAME,
                     onClick = { GuestIdentity.of(name = !state.identity.allowsName, number = state.identity.allowsNumber)?.let(viewModel::setIdentity) },
                     label = { Text(stringResource(R.string.identity_name)) },
                     leadingIcon = if (state.identity.allowsName) ({ Icon(Icons.Filled.Check, contentDescription = null) }) else null,
                 )
                 FilterChip(
                     selected = state.identity.allowsNumber,
+                    enabled = state.identity != GuestIdentity.WRIST_NUMBER,
                     onClick = { GuestIdentity.of(name = state.identity.allowsName, number = !state.identity.allowsNumber)?.let(viewModel::setIdentity) },
                     label = { Text(stringResource(R.string.identity_wrist_number)) },
                     leadingIcon = if (state.identity.allowsNumber) ({ Icon(Icons.Filled.Check, contentDescription = null) }) else null,
@@ -182,20 +184,20 @@ fun NewEventScreen(viewModel: NewEventViewModel, deviceSecure: () -> Boolean, on
                 OutlinedTextField(
                     value = zoneInput,
                     onValueChange = {
-                        zoneInput = it.take(EventInfo.MAX_ZONE_LENGTH)
+                        zoneInput = it.take(EventInfo.MAX_NEW_ZONE_LENGTH)
                         zoneProblem = null
                     },
                     label = { Text(stringResource(R.string.organizer_add_zone)) },
                     isError = zoneProblem != null,
                     supportingText = {
-                        Text(zoneProblem?.let { stringResource(zoneProblemText(it)) } ?: stringResource(R.string.organizer_zone_count, state.zones.size, EventInfo.MAX_ZONES))
+                        Text(zoneProblem?.let { stringResource(zoneProblemText(it)) } ?: stringResource(R.string.organizer_zone_count, state.zones.size, EventInfo.MAX_NEW_ZONES))
                     },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { add() }),
                     modifier = Modifier.weight(1f),
                 )
-                Button(onClick = add, enabled = state.zones.size < EventInfo.MAX_ZONES, modifier = Modifier.padding(top = 8.dp)) { Text(stringResource(R.string.organizer_add)) }
+                Button(onClick = add, enabled = state.zones.size < EventInfo.MAX_NEW_ZONES, modifier = Modifier.padding(top = 8.dp)) { Text(stringResource(R.string.organizer_add)) }
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 state.zones.forEach { z ->

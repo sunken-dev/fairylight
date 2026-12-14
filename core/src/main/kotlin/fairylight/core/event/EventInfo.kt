@@ -18,8 +18,13 @@ data class EventInfo(
 ) {
     companion object {
         const val MAX_NAME_LENGTH = 60
-        const val MAX_ZONES = 20
-        const val MAX_ZONE_LENGTH = 20
+        /** What a code may carry (also events made with earlier versions). */
+        const val MAX_ZONES = 32
+        const val MAX_ZONE_LENGTH = 24
+
+        /** What a new event may have: few and short zones fit on one screen when reporting. */
+        const val MAX_NEW_ZONES = 20
+        const val MAX_NEW_ZONE_LENGTH = 20
 
         /** A code is valid for at most a week; also keeps time arithmetic far from overflow. */
         const val MAX_SPAN_MILLIS = 7L * 24 * 3_600_000
