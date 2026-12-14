@@ -17,6 +17,7 @@ class TeamCodecTest {
         TeamMessage.Status(member = 5L, atWall = at, name = "Robin", busy = false, pronouns = "they/them"),
         TeamMessage.TeamCall(MessageId(77), at, "Kim (they/them)", ZoneId(3), member = -5L),
         TeamMessage.Coming(MessageId(77), at, "Sam"),
+        TeamMessage.Missing(MessageId(78), at, "Tall, red jacket", note = "", by = "Sam"),
         TeamMessage.Neighbors(
             member = 42L, atWall = at, peer = -7, role = TeamMessage.DeviceRole.ANCHOR, zone = ZoneId(2), name = null, othersInRange = 12,
             heard = listOf(TeamMessage.Heard(peer = 5, rssi = -61), TeamMessage.Heard(peer = -9, rssi = -90)),

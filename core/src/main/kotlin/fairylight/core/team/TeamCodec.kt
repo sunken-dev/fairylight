@@ -48,7 +48,7 @@ object TeamCodec {
             is TeamMessage.Status -> buffer.put(KIND_STATUS).putLong(message.atWall).putLong(message.member)
                 .put(if (message.busy) 1 else 0).putName(message.name).putPronouns(message.pronouns)
             is TeamMessage.Missing -> buffer.put(KIND_MISSING).putLong(message.atWall).putLong(message.id.value)
-                .putWho(message.who).putLongText(message.note, TeamMessage.MAX_NOTE_LENGTH).putName(message.by)
+                .putWho(message.who).putLongText(message.note, TeamMessage.MAX_NOTE_LENGTH, allowEmpty = true).putName(message.by)
             is TeamMessage.Found -> buffer.put(KIND_FOUND).putLong(message.atWall).putLong(message.missingId.value).putName(message.by)
             is TeamMessage.AlertZone -> buffer.put(KIND_ALERT_ZONE).putLong(message.atWall).putLong(message.alertId.value).putZone(message.zone)
             is TeamMessage.TeamCall -> buffer.put(KIND_TEAM_CALL).putLong(message.atWall).putLong(message.id.value).putLong(message.member)
