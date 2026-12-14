@@ -107,3 +107,11 @@ Needs two or three phones on the same build: one guest phone, one or two team ph
 - [ ] Organizer makes a **New team code version**; one team phone that had the old code scans it, the other doesn't: the updated phone shows "Someone is still on an old team code" while the old one keeps sending.
 - [ ] Change the phone clock by +1 hour on one team phone and report a sighting: the other team phones do not show it (times outside the event or far ahead are refused). Reset the clock afterwards.
 - [ ] Settings › **Practice** on a team phone: the simulated alert arrives after a few seconds; I'm coming → report a sighting → "You're ready". Nothing appears on the other phones.
+
+## Anchors, zones and finding (plan 5)
+
+- [ ] On an old team phone: Settings › **Use this phone as an anchor** › pick a zone. It shows "Anchor · Zone", phones in range, and "Plug in the charger…"; plugged in, the screen stays on; on battery it may go dark.
+- [ ] A guest next to the anchor holds the firefly: the team alert shows the anchor's zone right away.
+- [ ] Without anchors nearby, a guest alert first shows "Zone unknown"; within about a second the first anchor or team phone that heard it adds its zone, and all team phones show the same zone.
+- [ ] Anchors never confirm "Received" and never ring; a team member does.
+- [ ] **Find** on an open alert: walk towards the guest phone – "Warmer", away – "Colder", with a tick; out of range – "Not heard directly. Go to <zone>." Leaving the screen stops it.

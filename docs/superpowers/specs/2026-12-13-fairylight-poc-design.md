@@ -97,6 +97,9 @@ Exactly the plan's five screens, one sentence + one button each; Android-version
 ### Debug screen
 Per plan: seven taps on version number, only after team code scanned (always in debug builds). Peers + RSSI, last messages (type, time, origin, hops), queue + last sync, device/Android/app version, battery, permissions, advertise capability, log export (technical log only, survives wipe).
 
+### Anchors and zones (plan 5, decisions 2026-12-14)
+Anchor = team phone sub-mode (Settings › Use this phone as an anchor), zone stored per event, dim status screen that stays on only while charging; anchors neither ring nor confirm "Received" nor send status. The zone travels in the presence advert (unauthenticated hint). Guest alerts carry the zone of the strongest anchor heard in the last 30 s; otherwise the first anchor (its zone) or team phone (its last zone) that heard the alert directly adds an authenticated AlertZone after a random pause of up to 1 s; the earliest added zone wins on every phone, and an alert's own zone is never replaced.
+
 ### Finding the person
 Warmer/colder meter: RSSI of the alert's sender (followed by its per-event random ID), averaged over a few seconds, shown as trend (warmer/colder/steady) with text, haptic tick and icon — never color alone. Guest phone advertises at a faster interval while its alert is open. Falls back to zone when not heard directly.
 
