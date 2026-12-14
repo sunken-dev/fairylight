@@ -34,6 +34,33 @@ class CodeFormatTest {
     }
 
     @Test
+    fun guest_identity_round_trips() {
+        val byName = EntranceCode(info.copy(identity = GuestIdentity.NAME), entrance.verifyKey, entrance.wristKey)
+        assertEquals(DecodedCode.Entrance(byName), CodeFormat.decode(CodeFormat.encodeEntrance(byName)))
+        val teamByName = TeamCode(info.copy(identity = GuestIdentity.NAME), team.teamKey, team.signingKey, team.wristPrivateKey)
+        assertEquals(DecodedCode.Team(teamByName), CodeFormat.decode(CodeFormat.encodeTeam(teamByName)))
+    }
+
+    @Test
+    fun version_one_codes_still_read_as_wrist_number() {
+        val byName = EntranceCode(info.copy(identity = GuestIdentity.NAME), entrance.verifyKey, entrance.wristKey)
+        val v2 = payload(CodeFormat.encodeEntrance(byName))
+        val identityAt = identityIndex()
+        val v1 = (v2.copyOfRange(0, identityAt) + v2.copyOfRange(identityAt + 1, v2.size)).also { it[0] = 1 }
+        assertEquals(DecodedCode.Entrance(entrance), CodeFormat.decode(entranceText(v1)))
+    }
+
+    @Test
+    fun unknown_guest_identity_is_malformed() {
+        val bytes = payload(CodeFormat.encodeEntrance(entrance)).also { it[identityIndex()] = 9 }
+        assertEquals(DecodedCode.Invalid(InvalidReason.MALFORMED), CodeFormat.decode(entranceText(bytes)))
+    }
+
+    /** Version, kind, event id, name, two times, version, zone count, zones; then the identity byte. */
+    private fun identityIndex(): Int =
+        2 + 4 + 2 + info.name.encodeToByteArray().size + 8 + 8 + 4 + 1 + info.zones.sumOf { 2 + it.encodeToByteArray().size }
+
+    @Test
     fun foreign_text_is_not_fairylight() {
         assertEquals(DecodedCode.Invalid(InvalidReason.NOT_FAIRYLIGHT), CodeFormat.decode("https://example.com/hello"))
         assertEquals(DecodedCode.Invalid(InvalidReason.NOT_FAIRYLIGHT), CodeFormat.decode(""))

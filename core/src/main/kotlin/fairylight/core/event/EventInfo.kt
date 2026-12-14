@@ -10,6 +10,7 @@ data class EventInfo(
     val expiresAtMillis: Long,
     val version: Int,
     val zones: List<String>,
+    val identity: GuestIdentity = GuestIdentity.WRIST_NUMBER,
 ) {
     companion object {
         const val MAX_NAME_LENGTH = 60

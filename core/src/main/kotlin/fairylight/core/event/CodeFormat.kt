@@ -17,12 +17,14 @@ enum class InvalidReason { NOT_FAIRYLIGHT, UNSUPPORTED_VERSION, MALFORMED }
  * Text form of the event codes. Entrance codes are web links so a phone camera opens the
  * download page; the app reads the payload after "#". Team codes are never web links.
  * Payload: format version, kind, event fields, then keys; all lengths are u16 prefixes.
+ * Version 2 adds the guest identity byte after the zones; version 1 codes mean wrist numbers.
  */
 object CodeFormat {
     const val ENTRANCE_HOST = "fairylight.example"
     private const val ENTRANCE_PREFIX = "https://$ENTRANCE_HOST/e#"
     private const val TEAM_PREFIX = "FLT1:"
-    private const val FORMAT_VERSION: Byte = 1
+    private const val FORMAT_VERSION: Byte = 2
+    private const val FORMAT_VERSION_WITHOUT_IDENTITY: Byte = 1
     private const val KIND_ENTRANCE: Byte = 1
     private const val KIND_TEAM: Byte = 2
     private const val MAX_KEY_BYTES = 4_096
@@ -59,7 +61,7 @@ object CodeFormat {
         validate(event)
         val name = event.name.encodeToByteArray()
         val zones = event.zones.map { it.encodeToByteArray() }
-        val size = 2 + 4 + 2 + name.size + 8 + 8 + 4 + 1 + zones.sumOf { 2 + it.size } + keys.sumOf { 2 + it.size }
+        val size = 2 + 4 + 2 + name.size + 8 + 8 + 4 + 1 + zones.sumOf { 2 + it.size } + 1 + keys.sumOf { 2 + it.size }
         val buffer = ByteBuffer.allocate(size)
             .put(FORMAT_VERSION).put(kind)
             .putInt(event.eventId.value)
@@ -67,6 +69,7 @@ object CodeFormat {
         buffer.putLong(event.createdAtMillis).putLong(event.expiresAtMillis).putInt(event.version)
         buffer.put(zones.size.toByte())
         zones.forEach { buffer.putBlob(it) }
+        buffer.put(event.identity.wire)
         keys.forEach {
             require(it.size in 1..MAX_KEY_BYTES) { "Key size out of range" }
             buffer.putBlob(it)
@@ -75,7 +78,8 @@ object CodeFormat {
     }
 
     private fun read(buffer: ByteBuffer, expectedKind: Byte): DecodedCode {
-        if (buffer.get() != FORMAT_VERSION) return DecodedCode.Invalid(InvalidReason.UNSUPPORTED_VERSION)
+        val format = buffer.get()
+        if (format != FORMAT_VERSION && format != FORMAT_VERSION_WITHOUT_IDENTITY) return DecodedCode.Invalid(InvalidReason.UNSUPPORTED_VERSION)
         require(buffer.get() == expectedKind) { "Kind does not match prefix" }
         val eventId = EventId(buffer.getInt())
         val name = buffer.getBlob().decodeToString()
@@ -85,7 +89,12 @@ object CodeFormat {
         val zoneCount = buffer.get().toInt() and 0xFF
         require(zoneCount <= EventInfo.MAX_ZONES) { "Too many zones" }
         val zones = List(zoneCount) { buffer.getBlob().decodeToString() }
-        val event = EventInfo(eventId, name, createdAt, expiresAt, version, zones).also(::validate)
+        val identity = if (format == FORMAT_VERSION_WITHOUT_IDENTITY) {
+            GuestIdentity.WRIST_NUMBER
+        } else {
+            requireNotNull(GuestIdentity.fromWire(buffer.get())) { "Unknown guest identity" }
+        }
+        val event = EventInfo(eventId, name, createdAt, expiresAt, version, zones, identity).also(::validate)
         val decoded = if (expectedKind == KIND_ENTRANCE) {
             DecodedCode.Entrance(EntranceCode(event, buffer.getKey(), buffer.getKey()))
         } else {
