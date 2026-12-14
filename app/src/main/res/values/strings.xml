@@ -318,4 +318,9 @@
     <string name="find_lost">Not heard directly. Ask around and keep walking.</string>
     <string name="find_lost_zone">Not heard directly. Go to %1$s.</string>
     <string name="find_guessing">Following the nearest phone with an open call.</string>
+    <string name="find_warmer">Warmer</string>
+    <string name="find_colder">Colder</string>
+    <string name="find_steady">Hold on</string>
+    <string name="find_not_heard">Not heard</string>
+    <string name="find_closeness">Closeness: %1$d%%</string>
 </resources>
