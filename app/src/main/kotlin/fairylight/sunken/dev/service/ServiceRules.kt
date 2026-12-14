@@ -4,19 +4,20 @@ import fairylight.core.event.EventInfo
 
 /** When the background mesh runs (spec: "Service lifetime for guests"). */
 object ServiceLifetime {
-    private const val WITHOUT_EVENT_MILLIS = 12 * 60 * 60 * 1_000L
-
     private const val OPEN_ALERT_GRACE_MILLIS = 60 * 60 * 1_000L
 
-    /** With an open alert the mesh stays on up to an hour past expiry, so "Someone is coming" can still arrive. */
-    fun shouldRun(nowWall: Long, event: EventInfo?, lastUseWall: Long, switchedOffUntil: Long?, alertOpen: Boolean): Boolean = when {
+    /**
+     * Only while this phone belongs to an event: leaving it or its end stops the mesh. With an
+     * open alert the mesh stays on up to an hour past expiry, so "Someone is coming" can still arrive.
+     */
+    fun shouldRun(nowWall: Long, event: EventInfo?, switchedOffUntil: Long?, alertOpen: Boolean): Boolean = when {
+        event == null -> false
         switchedOffUntil != null && nowWall < switchedOffUntil -> false
-        event != null -> nowWall < event.expiresAtMillis || (alertOpen && nowWall - event.expiresAtMillis < OPEN_ALERT_GRACE_MILLIS)
-        else -> nowWall - lastUseWall < WITHOUT_EVENT_MILLIS
+        else -> nowWall < event.expiresAtMillis || (alertOpen && nowWall - event.expiresAtMillis < OPEN_ALERT_GRACE_MILLIS)
     }
 
-    /** "Switch off until the event ends": the end of tonight's event, or 12 hours without one. */
-    fun switchOffUntil(nowWall: Long, event: EventInfo?): Long = event?.expiresAtMillis ?: (nowWall + WITHOUT_EVENT_MILLIS)
+    /** "Switch off until the event ends". */
+    fun switchOffUntil(event: EventInfo): Long = event.expiresAtMillis
 }
 
 /**

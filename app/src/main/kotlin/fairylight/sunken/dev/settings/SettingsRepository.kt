@@ -25,7 +25,6 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
     /** Background service bookkeeping (lifetime and heartbeat gap detection). */
     val service: Flow<ServicePrefs> = dataStore.data.map {
         ServicePrefs(
-            lastUseWall = it[LAST_USE] ?: 0L,
             switchedOffUntil = it[SWITCHED_OFF_UNTIL],
             lastHeartbeatWall = it[LAST_HEARTBEAT] ?: 0L,
             lastHeartbeatBoot = it[LAST_HEARTBEAT_BOOT] ?: -1,
@@ -33,8 +32,9 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         )
     }
 
-    suspend fun markUsed(nowWall: Long) = dataStore.edit {
-        it[LAST_USE] = nowWall
+    /** Opening the app undoes "Switch off until the event ends". */
+    suspend fun clearSwitchOff() = dataStore.edit {
+        it.remove(LAST_USE)
         it.remove(SWITCHED_OFF_UNTIL)
     }
 
@@ -127,7 +127,6 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
 }
 
 data class ServicePrefs(
-    val lastUseWall: Long,
     val switchedOffUntil: Long?,
     val lastHeartbeatWall: Long,
     val lastHeartbeatBoot: Int,

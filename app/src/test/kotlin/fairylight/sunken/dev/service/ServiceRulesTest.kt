@@ -18,32 +18,31 @@ class ServiceRulesTest {
 
     @Test
     fun with_event_runs_until_expiry() {
-        assertTrue(ServiceLifetime.shouldRun(nowWall = 9 * hour, event = event, lastUseWall = 0, switchedOffUntil = null, alertOpen = false))
-        assertFalse(ServiceLifetime.shouldRun(nowWall = 10 * hour, event = event, lastUseWall = 9 * hour, switchedOffUntil = null, alertOpen = false))
+        assertTrue(ServiceLifetime.shouldRun(nowWall = 9 * hour, event = event, switchedOffUntil = null, alertOpen = false))
+        assertFalse(ServiceLifetime.shouldRun(nowWall = 10 * hour, event = event, switchedOffUntil = null, alertOpen = false))
     }
 
     @Test
     fun an_open_alert_keeps_it_running_one_hour_past_expiry() {
-        assertTrue(ServiceLifetime.shouldRun(nowWall = 11 * hour - 1, event = event, lastUseWall = 0, switchedOffUntil = null, alertOpen = true))
-        assertFalse(ServiceLifetime.shouldRun(nowWall = 11 * hour, event = event, lastUseWall = 0, switchedOffUntil = null, alertOpen = true))
+        assertTrue(ServiceLifetime.shouldRun(nowWall = 11 * hour - 1, event = event, switchedOffUntil = null, alertOpen = true))
+        assertFalse(ServiceLifetime.shouldRun(nowWall = 11 * hour, event = event, switchedOffUntil = null, alertOpen = true))
     }
 
     @Test
-    fun without_event_runs_twelve_hours_after_last_use() {
-        assertTrue(ServiceLifetime.shouldRun(nowWall = 12 * hour - 1, event = null, lastUseWall = 0, switchedOffUntil = null, alertOpen = false))
-        assertFalse(ServiceLifetime.shouldRun(nowWall = 12 * hour, event = null, lastUseWall = 0, switchedOffUntil = null, alertOpen = false))
+    fun without_event_it_never_runs() {
+        assertFalse(ServiceLifetime.shouldRun(nowWall = 0, event = null, switchedOffUntil = null, alertOpen = false))
+        assertFalse(ServiceLifetime.shouldRun(nowWall = 0, event = null, switchedOffUntil = null, alertOpen = true))
     }
 
     @Test
     fun switched_off_until_a_time() {
-        assertFalse(ServiceLifetime.shouldRun(nowWall = hour, event = event, lastUseWall = hour, switchedOffUntil = 2 * hour, alertOpen = false))
-        assertTrue(ServiceLifetime.shouldRun(nowWall = 2 * hour, event = event, lastUseWall = hour, switchedOffUntil = 2 * hour, alertOpen = false))
+        assertFalse(ServiceLifetime.shouldRun(nowWall = hour, event = event, switchedOffUntil = 2 * hour, alertOpen = false))
+        assertTrue(ServiceLifetime.shouldRun(nowWall = 2 * hour, event = event, switchedOffUntil = 2 * hour, alertOpen = false))
     }
 
     @Test
-    fun switch_off_lasts_until_event_end_or_twelve_hours() {
-        assertEquals(10 * hour, ServiceLifetime.switchOffUntil(nowWall = hour, event = event))
-        assertEquals(13 * hour, ServiceLifetime.switchOffUntil(nowWall = hour, event = null))
+    fun switch_off_lasts_until_event_end() {
+        assertEquals(10 * hour, ServiceLifetime.switchOffUntil(event))
     }
 
     @Test

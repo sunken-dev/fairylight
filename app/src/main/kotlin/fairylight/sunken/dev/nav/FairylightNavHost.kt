@@ -30,6 +30,7 @@ import fairylight.sunken.dev.ui.codes.shareEntranceQr
 import fairylight.sunken.dev.ui.debug.DebugViewModel
 import fairylight.sunken.dev.ui.debug.TapCounter
 import fairylight.sunken.dev.haptics.NoReplyHaptics
+import fairylight.sunken.dev.event.event
 import fairylight.sunken.dev.service.MeshService
 import fairylight.sunken.dev.haptics.VibratorReplyHaptics
 import fairylight.sunken.dev.ui.guest.GuestHomeScreen
@@ -106,7 +107,7 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
             entry<Route.Setup> {
                 val scope = rememberCoroutineScope()
                 SetupRoute(container.setupChecker, container.settings) {
-                    MeshService.start(appContext)
+                    if (container.events.mode.value.event != null) MeshService.start(appContext)
                     scope.launch {
                         container.settings.setSetupDone(true)
                         if (backStack.firstOrNull() == Route.Welcome) {

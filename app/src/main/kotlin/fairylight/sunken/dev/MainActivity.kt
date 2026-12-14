@@ -23,15 +23,18 @@ import androidx.lifecycle.lifecycleScope
 import fairylight.sunken.dev.nav.FairylightNavHost
 import fairylight.sunken.dev.nav.Route
 import fairylight.sunken.dev.ui.theme.FairylightTheme
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import fairylight.sunken.dev.event.event
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         val container = (application as FairylightApp).container
-        val granted = meshPermissions(Build.VERSION.SDK_INT)
-            .all { ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED }
         lifecycleScope.launch {
             val now = System.currentTimeMillis()
             val prefs = container.settings.service.first()
@@ -39,8 +42,20 @@ class MainActivity : ComponentActivity() {
                 container.techLog.log("service", "heartbeat gap detected")
                 container.settings.setVendorStepConfirmed(false)
             }
-            container.settings.markUsed(now)
-            if (granted) MeshService.start(this@MainActivity)
+            container.settings.clearSwitchOff()
+        }
+    }
+
+    /** The mesh runs only while this phone belongs to an event; joining one while the app is open starts it. */
+    private fun startMeshWithEvents(container: AppContainer) {
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                container.events.mode.map { it.event != null }.distinctUntilChanged().collect { joined ->
+                    val granted = meshPermissions(Build.VERSION.SDK_INT)
+                        .all { ContextCompat.checkSelfPermission(this@MainActivity, it) == PackageManager.PERMISSION_GRANTED }
+                    if (joined && granted) MeshService.start(this@MainActivity)
+                }
+            }
         }
     }
 
@@ -77,6 +92,7 @@ class MainActivity : ComponentActivity() {
             start = if (settings.setupDone.first()) Route.GuestHome else Route.Welcome
         }
         if (savedInstanceState == null) receive(intent)
+        startMeshWithEvents(container)
         setContent {
             FairylightTheme {
                 Surface(color = MaterialTheme.colorScheme.background) {

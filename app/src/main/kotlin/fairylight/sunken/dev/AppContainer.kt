@@ -169,12 +169,6 @@ class AppContainer(context: Context, storageAead: Aead?, onEventEnded: ((String)
                 .distinctUntilChanged()
                 .collect { open -> if (open != null) openAlerts.save(open) else openAlerts.clear() }
         }
-        // Sending an alert counts as using the app for the background lifetime (spec: "12 h after the last open or alert").
-        appScope.launch {
-            realTracker.state.map { it.alertId }.distinctUntilChanged().collect { id ->
-                if (id != null) settings.markUsed(System.currentTimeMillis())
-            }
-        }
         // Event-scoped settings of an event that ended while the app was not running.
         if (events.mode.value.event == null) appScope.launch { settings.clearTeamZone() }
         var previousEvent = events.mode.value.event?.eventId
@@ -221,7 +215,7 @@ class AppContainer(context: Context, storageAead: Aead?, onEventEnded: ((String)
 
     /**
      * Leaves tonight's event once it has expired (an open alert delays this by at most an hour),
-     * tells the user, and switches the background mesh off until the app is opened again.
+     * and tells the user; without an event the background mesh stops (ServiceLifetime).
      */
     fun wipeIfExpired(): Boolean {
         val phase = realTracker.state.value.phase
@@ -229,7 +223,6 @@ class AppContainer(context: Context, storageAead: Aead?, onEventEnded: ((String)
         if (!events.wipeIfExpired(somethingOpen = phase == GuestPhase.SENT || phase == GuestPhase.RECEIVED)) return false
         techLog.log("event", "ended and left automatically")
         announceEventEnded(name)
-        appScope.launch { settings.switchOffUntil(System.currentTimeMillis() + EVENT_ENDED_QUIET_MILLIS) }
         return true
     }
 
@@ -298,7 +291,6 @@ private fun memberIdFor(salt: Long, eventId: EventId): Long {
         .digest(java.nio.ByteBuffer.allocate(12).putLong(salt).putInt(eventId.value).array())
     return java.nio.ByteBuffer.wrap(digest).getLong()
 }
-private const val EVENT_ENDED_QUIET_MILLIS = 12 * 60 * 60 * 1_000L
 
 private fun verifierFor(mode: EventMode): ReplyVerifier? = when (mode) {
     EventMode.None -> null

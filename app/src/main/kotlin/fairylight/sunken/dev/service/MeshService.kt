@@ -21,7 +21,8 @@ import fairylight.sunken.dev.R
 import fairylight.sunken.dev.event.EventMode
 import fairylight.sunken.dev.event.event
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
@@ -47,8 +48,7 @@ class MeshService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_SWITCH_OFF) {
             container.appScope.launch {
-                val event = container.events.mode.value.event
-                container.settings.switchOffUntil(ServiceLifetime.switchOffUntil(System.currentTimeMillis(), event))
+                container.events.mode.value.event?.let { container.settings.switchOffUntil(ServiceLifetime.switchOffUntil(it)) }
                 container.techLog.log("service", "switched off by user")
             }
             shutDown()
@@ -109,7 +109,7 @@ class MeshService : Service() {
             val event = container.events.mode.value.event
             val phase = container.realTracker.state.value.phase
             val alertOpen = phase == GuestPhase.SENT || phase == GuestPhase.RECEIVED
-            if (!ServiceLifetime.shouldRun(now, event, prefs.lastUseWall, prefs.switchedOffUntil, alertOpen)) {
+            if (!ServiceLifetime.shouldRun(now, event, prefs.switchedOffUntil, alertOpen)) {
                 container.techLog.log("service", "lifetime over")
                 container.settings.heartbeat(now, bootCount(this), expected = false)
                 shutDown()
@@ -120,7 +120,8 @@ class MeshService : Service() {
                 container.techLog.log("service", "heartbeat peers=${container.radio.peers.value.size}")
                 lastBeat = now
             }
-            delay(CHECK_MILLIS)
+            // Leaving the event stops the mesh at once, not at the next check.
+            withTimeoutOrNull(CHECK_MILLIS) { container.events.mode.drop(1).first() }
         }
     }
 
