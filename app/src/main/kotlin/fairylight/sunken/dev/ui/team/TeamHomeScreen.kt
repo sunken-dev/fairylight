@@ -6,6 +6,10 @@ import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.runtime.remember
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import fairylight.sunken.dev.ui.theme.LocalReducedMotion
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -145,8 +149,18 @@ fun TeamHomeScreen(
                 }
             }
             // Below the tab content, never over it, so the Report button stays reachable in practice.
+            // Its height only grows, so a shorter next step never moves the content above it.
             if (bottom != null) {
-                Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) { bottom() }
+                var guideHeight by remember { mutableIntStateOf(0) }
+                val density = LocalDensity.current
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = with(density) { guideHeight.toDp() })
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                        .onSizeChanged { guideHeight = maxOf(guideHeight, it.height + with(density) { 16.dp.roundToPx() }) },
+                    contentAlignment = Alignment.BottomCenter,
+                ) { bottom() }
             }
         }
     }

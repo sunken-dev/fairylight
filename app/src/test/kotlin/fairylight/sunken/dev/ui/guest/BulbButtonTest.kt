@@ -215,6 +215,6 @@ class BulbButtonTest {
         show()
         val bounds = bulb().fetchSemanticsNode().boundsInRoot
         val density = rule.density.density
-        assertEquals(true, bounds.height / density >= 330f)
+        assertEquals(true, bounds.height / density >= 300f && bounds.width / density > 280f)
     }
 }

@@ -17,7 +17,8 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.Alignment
@@ -93,6 +94,8 @@ fun BulbButton(
     enabled: Boolean,
     modifier: Modifier = Modifier,
     holdMillis: Long = 2_000,
+    /** Shown under the firefly and part of the touch area, so holding the text works too. */
+    caption: (@Composable () -> Unit)? = null,
 ) {
     val view = LocalView.current
     val currentOnTriggered by rememberUpdatedState(onTriggered)
@@ -163,12 +166,12 @@ fun BulbButton(
     }
 
 
-    // The touch area is larger than the drawing: the whole band around the firefly counts.
+    // The touch area is larger than the drawing: the whole band around the firefly and its text counts.
     Box(
         modifier
             .fillMaxWidth()
             .widthIn(max = TOUCH_WIDTH)
-            .height(TOUCH_HEIGHT)
+            .heightIn(min = TOUCH_HEIGHT)
             .semantics {
                 contentDescription = label
                 role = Role.Button
@@ -224,9 +227,12 @@ fun BulbButton(
             },
         contentAlignment = Alignment.Center,
     ) {
-        Canvas(Modifier.size(280.dp)) {
-            val look = bulbLook(progress = maxOf(progress, flash.value), pulse = pulse)
-            drawBulb(layers, look, enabled = enabled, progress = progress, flap = flap, focused = focused)
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Canvas(Modifier.size(280.dp)) {
+                val look = bulbLook(progress = maxOf(progress, flash.value), pulse = pulse)
+                drawBulb(layers, look, enabled = enabled, progress = progress, flap = flap, focused = focused)
+            }
+            caption?.invoke()
         }
     }
 
@@ -292,7 +298,7 @@ fun wingFlapDegrees(progress: Float): Float {
 }
 
 private val TOUCH_WIDTH = 420.dp
-private val TOUCH_HEIGHT = 340.dp
+private val TOUCH_HEIGHT = 300.dp
 
 /** Sliding a finger out of the touch area cancels the hold. */
 private fun Offset.isInside(size: IntSize): Boolean = x in 0f..size.width.toFloat() && y in 0f..size.height.toFloat()
