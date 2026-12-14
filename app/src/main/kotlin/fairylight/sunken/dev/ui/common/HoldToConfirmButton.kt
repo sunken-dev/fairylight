@@ -2,6 +2,12 @@ package fairylight.sunken.dev.ui.common
 
 import android.view.HapticFeedbackConstants
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
@@ -52,13 +58,23 @@ fun HoldToConfirmButton(text: String, onConfirmed: () -> Unit, modifier: Modifie
             .heightIn(min = 56.dp)
             .clip(CircleShape)
             .background(container)
-            .semantics {
+            .semantics(mergeDescendants = true) {
                 role = Role.Button
                 onClick(label = text) {
                     confirm()
                     true
                 }
             }
+            .onKeyEvent { event ->
+                val activates = event.key == Key.Enter || event.key == Key.Spacebar || event.key == Key.DirectionCenter || event.key == Key.NumPadEnter
+                if (activates && event.type == KeyEventType.KeyUp) {
+                    confirm()
+                    true
+                } else {
+                    false
+                }
+            }
+            .focusable()
             .pointerInput(holdMillis) {
                 coroutineScope {
                     awaitEachGesture {

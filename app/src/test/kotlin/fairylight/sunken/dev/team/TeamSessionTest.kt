@@ -451,9 +451,11 @@ class TeamSessionTest {
         val kim = session(world, a, "Kim", seed = 1)
         val sam = session(world, b, "Sam", seed = 2)
         runCurrent()
-        assertTrue(kim.reportSighting("17", ZoneId(1), note = "  Left towards the exit "))
+        val long = "Tall man, red cap, blue jacket, heading to the side exit near the bar"
+        assertTrue(long.length in 41..80)
+        assertTrue(kim.reportSighting("17", ZoneId(1), note = "  $long\n"))
         runCurrent()
-        assertEquals("Left towards the exit", sam.sightings.entries.value.single().note)
+        assertEquals(long, sam.sightings.entries.value.single().note)
     }
 
     @Test

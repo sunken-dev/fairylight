@@ -31,6 +31,8 @@ import fairylight.sunken.dev.ui.debug.DebugViewModel
 import fairylight.sunken.dev.ui.debug.TapCounter
 import fairylight.sunken.dev.haptics.NoReplyHaptics
 import fairylight.sunken.dev.event.event
+import androidx.compose.ui.Modifier
+import androidx.compose.foundation.verticalScroll
 import fairylight.sunken.dev.service.MeshService
 import fairylight.sunken.dev.ui.team.AssignBeaconScreen
 import fairylight.sunken.dev.ui.team.NetworkScreen
@@ -489,7 +491,7 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                                     container.settings.setAnchorZone(teamMode.team.event.eventId, fairylight.core.ZoneId(index))
                                 }
                                 backStack.removeLastOrNull()
-                            })
+                            }, modifier = Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()))
                         },
                         confirmButton = {},
                         dismissButton = {

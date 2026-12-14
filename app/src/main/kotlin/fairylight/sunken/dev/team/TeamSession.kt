@@ -171,7 +171,7 @@ class TeamSession(
     suspend fun reportSighting(who: String?, zone: ZoneId, note: String? = null): Boolean {
         if (zone.value !in team.event.zones.indices) return false
         val cleaned = who?.let(team.event.identity::limit)?.takeIf { it.isNotEmpty() }
-        val shortNote = note?.let(fairylight.core.event.GuestIdentity.NAME::limit)?.take(TeamMessage.MAX_SIGHTING_NOTE_LENGTH)?.trim()?.takeIf { it.isNotEmpty() }
+        val shortNote = note?.let { fairylight.core.event.cleanFreeText(it, TeamMessage.MAX_SIGHTING_NOTE_LENGTH) }?.takeIf { it.isNotEmpty() }
         return sendAndApply(TeamMessage.Sighting(MessageId(random.nextLong()), wallClock(), cleaned, zone, myName(), shortNote))
     }
 
@@ -321,7 +321,8 @@ class TeamSession(
             is TeamMessage.TeamCall, is TeamMessage.Neighbors -> Unit
             is TeamMessage.Sighting -> if (message.zone.value in team.event.zones.indices) {
                 val who = message.who?.let(team.event.identity::limit)?.takeIf { it.isNotEmpty() }
-                sightings.add(SightingEntry(message.id, who, message.zone, message.reporter, message.atWall, message.note))
+                val note = message.note?.let { fairylight.core.event.cleanFreeText(it, TeamMessage.MAX_SIGHTING_NOTE_LENGTH) }?.takeIf { it.isNotEmpty() }
+                sightings.add(SightingEntry(message.id, who, message.zone, message.reporter, message.atWall, note))
             }
             is TeamMessage.Broadcast, is TeamMessage.Status, is TeamMessage.Missing, is TeamMessage.Found -> board.onMessage(message)
         }

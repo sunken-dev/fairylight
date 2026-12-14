@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
@@ -142,7 +144,7 @@ internal fun MyZoneDialog(team: TeamCode, current: ZoneId?, onSelect: (ZoneId) -
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.my_zone_title)) },
-        text = { ZonePicker(team.event.zones, current?.value, onSelect = { onSelect(ZoneId(it)) }) },
+        text = { ZonePicker(team.event.zones, current?.value, onSelect = { onSelect(ZoneId(it)) }, modifier = Modifier.verticalScroll(rememberScrollState())) },
         confirmButton = {},
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.bulb_confirm_cancel)) } },
     )
