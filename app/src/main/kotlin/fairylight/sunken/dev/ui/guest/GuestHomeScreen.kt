@@ -101,7 +101,7 @@ fun GuestHomeScreen(
             BulbButton(onTriggered = onBulbTriggered, enabled = canCall)
             Text(
                 stringResource(R.string.bulb_label),
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.headlineSmall,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().clearAndSetSemantics {},
             )
