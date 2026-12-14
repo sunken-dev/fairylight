@@ -31,6 +31,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.text.style.TextAlign
 import fairylight.sunken.dev.ui.common.BigButton
+import fairylight.sunken.dev.ui.common.CenteredColumn
 import fairylight.sunken.dev.ui.common.IconBadge
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -50,14 +51,10 @@ fun SetupStepContent(
     modifier: Modifier = Modifier,
 ) {
     val content = stepContent(step, permissionsPermanentlyDenied)
-    Column(
-        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
+    CenteredColumn(modifier) {
         LinearProgressIndicator(
             progress = { (step.ordinal + 1f) / SetupStep.entries.size },
-            modifier = Modifier.fillMaxWidth().padding(top = 8.dp).clearAndSetSemantics {},
+            modifier = Modifier.fillMaxWidth().clearAndSetSemantics {},
         )
         val ready = step == SetupStep.READY
         IconBadge(
@@ -65,7 +62,6 @@ fun SetupStepContent(
             container = if (ready) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.primaryContainer,
             content = if (ready) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onPrimaryContainer,
             size = 88.dp,
-            modifier = Modifier.padding(top = 24.dp),
         )
         Text(
             stringResource(content.title),

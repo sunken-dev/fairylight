@@ -46,11 +46,7 @@ fun ScanResultContent(
     onOpenSecuritySettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(
-        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
+    fairylight.sunken.dev.ui.common.CenteredColumn(modifier) {
         when (outcome) {
             is ScanOutcome.Joined -> {
                 val name = outcome.mode.event?.name.orEmpty()

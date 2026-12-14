@@ -19,15 +19,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import fairylight.sunken.dev.R
 import fairylight.sunken.dev.ui.common.BigButton
+import fairylight.sunken.dev.ui.common.CenteredColumn
 import fairylight.sunken.dev.ui.common.GlowingLogo
 
 @Composable
 fun WelcomeScreen(onStart: () -> Unit) {
-    Column(
-        Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterVertically),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
+    CenteredColumn(Modifier.safeDrawingPadding()) {
         GlowingLogo(width = 260.dp)
         Text(
             stringResource(R.string.welcome_title),

@@ -32,6 +32,7 @@ import fairylight.sunken.dev.R
 import fairylight.sunken.dev.event.EventMode
 import fairylight.sunken.dev.ui.common.AppTopBar
 import fairylight.sunken.dev.ui.common.BigButton
+import fairylight.sunken.dev.ui.common.CenteredColumn
 import fairylight.sunken.dev.ui.common.GlowingLogo
 
 enum class Home { JOIN, GUEST, TEAM }
@@ -58,12 +59,7 @@ fun JoinEventScreen(onScan: () -> Unit, onPractice: () -> Unit, onOrganize: () -
             )
         },
     ) { padding ->
-        Column(
-            Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Spacer(Modifier.height(8.dp))
+        CenteredColumn(Modifier.padding(padding), spacing = 16.dp) {
             GlowingLogo(width = 220.dp)
             Text(
                 stringResource(R.string.join_title),
@@ -83,7 +79,6 @@ fun JoinEventScreen(onScan: () -> Unit, onPractice: () -> Unit, onOrganize: () -
                 Text(stringResource(R.string.join_practice))
             }
             TextButton(onClick = onOrganize) { Text(stringResource(R.string.settings_organize)) }
-            Spacer(Modifier.height(16.dp))
         }
     }
 }

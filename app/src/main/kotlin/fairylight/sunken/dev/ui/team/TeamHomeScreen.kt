@@ -15,7 +15,13 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
+import androidx.compose.material3.Surface
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.style.TextAlign
+import fairylight.sunken.dev.ui.common.BigButton
+import fairylight.sunken.dev.ui.common.CenteredColumn
+import fairylight.sunken.dev.ui.common.GlowingLogo
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -62,20 +68,33 @@ fun TeamHomeScreen(
             )
         },
     ) { padding ->
-        Column(
-            Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
+        CenteredColumn(Modifier.padding(padding), spacing = 16.dp) {
             if (!deviceSecure) {
                 GuestStatusCard(stringResource(R.string.team_no_screen_lock), StatusTone.WARNING)
                 Button(onClick = onSetScreenLock, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.scan_set_screen_lock)) }
             }
-            Text(event.name, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
-            Text(stringResource(R.string.team_event_info, event.version, expiry), style = MaterialTheme.typography.bodyLarge)
+            GlowingLogo(width = 160.dp)
+            Text(event.name, style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
+            Text(
+                stringResource(R.string.team_event_info, event.version, expiry),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
             GuestStatusCard(stringResource(R.string.team_coming_soon), StatusTone.INFO)
             Text(stringResource(R.string.organizer_zones), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
-            event.zones.forEach { ListItem { Text(it) } }
-            Button(onClick = onShowCodes, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.team_show_codes)) }
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                event.zones.forEach { zone ->
+                    Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                        Text(zone, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
+                    }
+                }
+            }
+            BigButton(stringResource(R.string.team_show_codes), onShowCodes)
         }
     }
 }
