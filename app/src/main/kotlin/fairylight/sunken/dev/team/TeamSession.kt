@@ -6,18 +6,24 @@ import fairylight.core.GuestAlert
 import fairylight.core.MeshNode
 import fairylight.core.MessageId
 import fairylight.core.MonotonicClock
+import fairylight.core.PublicAlert
 import fairylight.core.ReplyKind
 import fairylight.core.TeamPayload
 import fairylight.core.WristNumber
 import fairylight.core.ZoneId
 import fairylight.core.event.TeamCode
+import fairylight.core.randomMessageId
 import fairylight.core.team.SightingEntry
 import fairylight.core.team.SightingLog
 import fairylight.core.team.TeamAlertInbox
+import fairylight.core.team.TeamAlertPhase
+import fairylight.core.team.TeamBoard
 import fairylight.core.team.TeamCodec
 import fairylight.core.team.TeamMessage
+import fairylight.core.team.TeamTime
 import fairylight.sunken.dev.crypto.EventKeys
 import fairylight.sunken.dev.crypto.HpkeWristOpener
+import fairylight.sunken.dev.crypto.TinkPublicAlertSigner
 import fairylight.sunken.dev.crypto.TinkReplySigner
 import fairylight.sunken.dev.crypto.TinkReplyVerifier
 import fairylight.sunken.dev.crypto.TinkTeamCipher
@@ -26,14 +32,21 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import java.security.SecureRandom
 import kotlin.random.Random
 import kotlin.random.asKotlinRandom
 
 /**
- * The team side of the mesh for one team code: alerts with their replies, guest texts and
- * resolutions, and sightings. The node never hands a phone its own messages back, so this
- * phone's own actions are applied locally right away.
+ * The team side of the mesh for one event: alerts with their replies, guest texts and
+ * resolutions, sightings, broadcasts, status and missing persons, and public alerts out to
+ * guests. The node never hands a phone its own messages back, so this phone's own actions are
+ * applied locally right away. Team message times come from inside the encryption and are
+ * only accepted when plausible (TeamTime).
  */
 class TeamSession(
     team: TeamCode,
@@ -42,7 +55,10 @@ class TeamSession(
     private val clock: MonotonicClock,
     /** This member as the team sees them, e.g. "Kim (they/them)"; null when not set yet. */
     private val reporterName: () -> String?,
-    private val random: Random = java.security.SecureRandom().asKotlinRandom(),
+    private val random: Random = SecureRandom().asKotlinRandom(),
+    /** Random per phone and event, so status from two members with the same name stays apart. */
+    private val memberId: Long = random.nextLong(),
+    private val wallClock: () -> Long = System::currentTimeMillis,
 ) : AutoCloseable {
     private val job = SupervisorJob(parent.coroutineContext[Job])
     private val scope = CoroutineScope(parent.coroutineContext + job)
@@ -51,48 +67,99 @@ class TeamSession(
     @Volatile private var team = team
     @Volatile private var cipher = TinkTeamCipher(team)
     @Volatile private var signer = TinkReplySigner(team)
+    @Volatile private var publicSigner = TinkPublicAlertSigner(team)
     @Volatile private var opener = HpkeWristOpener(team)
 
     val inbox = TeamAlertInbox(eventId, TinkReplyVerifier(EventKeys.entranceFor(team)), clock)
     val sightings = SightingLog(team.event.identity)
+    val board = TeamBoard()
+
+    private val _busy = MutableStateFlow(false)
+    val busy: StateFlow<Boolean> = _busy.asStateFlow()
+
+    private val _olderCodeSeenAt = MutableStateFlow<Long?>(null)
+
+    /** Wall time of the last message from a team phone still on an older team code version. */
+    val olderCodeSeenAt: StateFlow<Long?> = _olderCodeSeenAt.asStateFlow()
 
     init {
         scope.launch(start = CoroutineStart.UNDISPATCHED) { node.delivered.collect(::onDelivered) }
+        scope.launch {
+            while (isActive) {
+                announceStatus()
+                delay(STATUS_EVERY_MILLIS)
+            }
+        }
     }
 
-    /** Takes over a newer team code version of the same event; open alerts and sightings stay. */
+    /** Takes over a newer team code version of the same event; everything shown stays. */
     fun adopt(newer: TeamCode) {
         require(newer.event.eventId == eventId) { "A different event needs a new session" }
         team = newer
         cipher = TinkTeamCipher(newer)
         signer = TinkReplySigner(newer)
+        publicSigner = TinkPublicAlertSigner(newer)
         opener = HpkeWristOpener(newer)
     }
 
     suspend fun imComing(alertId: MessageId) {
         val phase = inbox.phaseOf(alertId) ?: return
-        if (phase == fairylight.core.team.TeamAlertPhase.RESOLVED) return
+        if (phase == TeamAlertPhase.RESOLVED) return
         inbox.markComing(alertId)
         reply(alertId, ReplyKind.COMING)
     }
 
     suspend fun resolve(alertId: MessageId) {
-        val message = TeamMessage.AlertResolved(alertId, myName())
-        inbox.onTeamMessage(message)
-        send(message)
+        sendAndApply(TeamMessage.AlertResolved(alertId, wallClock(), myName()))
     }
 
     /** [who] in the event's guest identity, or null when unknown; false when the report is not valid. */
     suspend fun reportSighting(who: String?, zone: ZoneId): Boolean {
         if (zone.value !in team.event.zones.indices) return false
         val cleaned = who?.let(team.event.identity::limit)?.takeIf { it.isNotEmpty() }
-        val message = TeamMessage.Sighting(MessageId(random.nextLong()), cleaned, zone, myName())
-        send(message) ?: return false
-        sightings.add(SightingEntry(message.id, cleaned, zone, message.reporter, clock.nowMillis()))
+        return sendAndApply(TeamMessage.Sighting(MessageId(random.nextLong()), wallClock(), cleaned, zone, myName()))
+    }
+
+    suspend fun broadcast(text: String): Boolean {
+        val trimmed = text.trim().take(TeamMessage.MAX_BROADCAST_LENGTH)
+        if (trimmed.isEmpty()) return false
+        return sendAndApply(TeamMessage.Broadcast(MessageId(random.nextLong()), wallClock(), trimmed, myName()))
+    }
+
+    suspend fun setBusy(busy: Boolean) {
+        _busy.value = busy
+        announceStatus()
+    }
+
+    suspend fun reportMissing(who: String, note: String): Boolean {
+        val cleaned = team.event.identity.limit(who)
+        if (cleaned.isEmpty()) return false
+        return sendAndApply(TeamMessage.Missing(MessageId(random.nextLong()), wallClock(), cleaned, note.trim().take(TeamMessage.MAX_NOTE_LENGTH), myName()))
+    }
+
+    suspend fun markFound(missingId: MessageId): Boolean = sendAndApply(TeamMessage.Found(missingId, wallClock(), myName()))
+
+    /** Sends a signed message to every guest phone of this event. */
+    suspend fun sendPublicAlert(text: String): Boolean {
+        val trimmed = text.trim().take(PublicAlert.MAX_TEXT_LENGTH)
+        if (trimmed.isEmpty()) return false
+        val id = randomMessageId(SecureRandom())
+        val at = wallClock()
+        node.send(PublicAlert(at, trimmed, publicSigner.sign(id, at, trimmed)), eventId, id)
         return true
     }
 
+    /** Tells the team phones which zone an alert came from, when it carried none. */
+    suspend fun addAlertZone(alertId: MessageId, zone: ZoneId) {
+        if (zone.value !in team.event.zones.indices) return
+        sendAndApply(TeamMessage.AlertZone(alertId, wallClock(), zone))
+    }
+
     override fun close() = job.cancel()
+
+    private suspend fun announceStatus() {
+        sendAndApply(TeamMessage.Status(memberId, wallClock(), myName(), _busy.value))
+    }
 
     private fun onDelivered(env: Envelope) {
         when (val body = env.body) {
@@ -107,20 +174,31 @@ class TeamSession(
                     ?.takeIf { it.isNotEmpty() }
                     ?.let { inbox.onGuestText(body.alertId, it) }
             }
-            is TeamPayload -> if (env.eventId == eventId) {
-                cipher.open(body.ciphertext)?.let(TeamCodec::decode)?.let { onTeamMessage(it, env) }
-            }
+            is TeamPayload -> if (env.eventId == eventId) onTeamPayload(body)
+            is PublicAlert -> Unit
         }
     }
 
-    private fun onTeamMessage(message: TeamMessage, env: Envelope) {
+    private fun onTeamPayload(payload: TeamPayload) {
+        val mine = team.event.version
+        if (payload.keyVersion < mine) {
+            _olderCodeSeenAt.value = wallClock()
+            return
+        }
+        if (payload.keyVersion > mine) return
+        val message = cipher.open(payload.ciphertext)?.let(TeamCodec::decode) ?: return
+        if (!TeamTime.plausible(message.atWall, team.event, wallClock())) return
+        apply(message)
+    }
+
+    private fun apply(message: TeamMessage) {
         when (message) {
-            is TeamMessage.AlertResolved -> inbox.onTeamMessage(message)
+            is TeamMessage.AlertResolved, is TeamMessage.AlertZone -> inbox.onTeamMessage(message)
             is TeamMessage.Sighting -> if (message.zone.value in team.event.zones.indices) {
                 val who = message.who?.let(team.event.identity::limit)?.takeIf { it.isNotEmpty() }
-                // The carried age is not authenticated: a relaying phone could shift the shown time (spec note).
-                sightings.add(SightingEntry(message.id, who, message.zone, message.reporter, clock.nowMillis() - env.ageMillis))
+                sightings.add(SightingEntry(message.id, who, message.zone, message.reporter, message.atWall))
             }
+            is TeamMessage.Broadcast, is TeamMessage.Status, is TeamMessage.Missing, is TeamMessage.Found -> board.onMessage(message)
         }
     }
 
@@ -137,15 +215,19 @@ class TeamSession(
         inbox.onDelivered(sent)
     }
 
-    private suspend fun send(message: TeamMessage): Envelope? {
-        val plain = TeamCodec.encodeOrNull(message) ?: return null
-        return node.send(TeamPayload(cipher.seal(plain)), eventId)
+    private suspend fun sendAndApply(message: TeamMessage): Boolean {
+        val plain = TeamCodec.encodeOrNull(message) ?: return false
+        val current = team
+        node.send(TeamPayload(current.event.version, cipher.seal(plain)), eventId)
+        apply(message)
+        return true
     }
 
     private fun myName(): String = reporterName()?.trim()?.takeIf { it.length in 1..TeamMessage.MAX_NAME_LENGTH } ?: FALLBACK_NAME
 
     private companion object {
         const val RECEIVED_JITTER_MILLIS = 1_500L
+        const val STATUS_EVERY_MILLIS = 2 * 60_000L
         const val FALLBACK_NAME = "Team"
     }
 }

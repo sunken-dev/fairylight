@@ -207,7 +207,7 @@ class TeamHomeScreenTest {
     fun repeated_person_shows_earlier_sightings() {
         val earlier = SightingEntry(MessageId(1), "17", ZoneId(1), "Sam", now - 30 * minute)
         val latest = SightingEntry(MessageId(2), "17", ZoneId(0), "Kim", now - minute)
-        show(TeamUi.EMPTY.copy(sightings = listOf(SightingRow(latest, listOf(earlier)), SightingRow(earlier, emptyList())), monoNow = now))
+        show(TeamUi.EMPTY.copy(sightings = listOf(SightingRow(latest, listOf(earlier)), SightingRow(earlier, emptyList())), monoNow = now, wallNow = now))
         rule.onNodeWithText("Sightings").performClick()
         rule.onNodeWithText("Seen 1 time before", substring = true).assertIsDisplayed()
         rule.onNodeWithText("Garden", substring = true).assertExists()

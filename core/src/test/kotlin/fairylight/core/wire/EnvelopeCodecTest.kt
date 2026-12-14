@@ -8,6 +8,7 @@ import fairylight.core.MessageId
 import fairylight.core.PeerId
 import fairylight.core.ReplyKind
 import fairylight.core.TeamPayload
+import fairylight.core.PublicAlert
 import fairylight.core.WristNumber
 import fairylight.core.ZoneId
 import kotlin.random.Random
@@ -24,12 +25,13 @@ class EnvelopeCodecTest {
         env(GuestAlert(null), eventId = null),
         env(AlertReply(MessageId(9), ReplyKind.COMING, ByteArray(64) { it.toByte() })),
         env(WristNumber(MessageId(9), ByteArray(57) { (it * 7).toByte() })),
-        env(TeamPayload(ByteArray(90) { (it * 3).toByte() })),
+        env(TeamPayload(keyVersion = 3, ciphertext = ByteArray(90) { (it * 3).toByte() })),
+        env(PublicAlert(atWall = 1_765_000_000_000, text = "Please leave by the main stairs ✨", signature = ByteArray(64) { 7 })),
     )
 
     @Test
     fun team_payload_that_does_not_fit_is_refused() {
-        assertNull(EnvelopeCodec.encodeOrNull(env(TeamPayload(ByteArray(1_000)))))
+        assertNull(EnvelopeCodec.encodeOrNull(env(TeamPayload(1, ByteArray(1_000)))))
     }
 
     @Test

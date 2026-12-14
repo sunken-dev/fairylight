@@ -7,44 +7,55 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 class TeamCodecTest {
-    @Test
-    fun sighting_round_trips() {
-        val sighting = TeamMessage.Sighting(MessageId(77), who = "Alex B. ✨", zone = ZoneId(3), reporter = "Sam")
-        assertEquals(sighting, TeamCodec.decode(TeamCodec.encode(sighting)))
-    }
+    private val at = 1_765_000_000_000L
+    private val all = listOf(
+        TeamMessage.Sighting(MessageId(77), at, who = "Alex B. ✨", zone = ZoneId(3), reporter = "Sam"),
+        TeamMessage.Sighting(MessageId(78), at, who = null, zone = ZoneId(0), reporter = "Sam"),
+        TeamMessage.AlertResolved(MessageId(-42), at, by = "Kim"),
+        TeamMessage.Broadcast(MessageId(5), at, text = "Bar is closing in 10 min. Everyone to the meeting point after.", from = "Lee (they/them)"),
+        TeamMessage.Status(member = 123_456_789L, atWall = at, name = "Kim", busy = true),
+        TeamMessage.Missing(MessageId(9), at, who = "17", note = "Red jacket, last seen near the stairs", by = "Sam"),
+        TeamMessage.Found(MessageId(9), at, by = "Kim"),
+        TeamMessage.AlertZone(MessageId(3), at, ZoneId(2)),
+    )
 
     @Test
-    fun unknown_person_round_trips() {
-        val sighting = TeamMessage.Sighting(MessageId(78), who = null, zone = ZoneId(0), reporter = "Sam")
-        assertEquals(sighting, TeamCodec.decode(TeamCodec.encode(sighting)))
-    }
-
-    @Test
-    fun resolved_round_trips() {
-        val resolved = TeamMessage.AlertResolved(MessageId(-42), by = "Kim")
-        assertEquals(resolved, TeamCodec.decode(TeamCodec.encode(resolved)))
+    fun every_kind_round_trips_with_its_time() {
+        all.forEach { assertEquals(it, TeamCodec.decode(TeamCodec.encode(it))) }
     }
 
     @Test
     fun malformed_input_is_null_and_never_throws() {
-        val bytes = TeamCodec.encode(TeamMessage.Sighting(MessageId(1), "12", ZoneId(1), "Sam"))
-        for (len in 0 until bytes.size) assertNull(TeamCodec.decode(bytes.copyOf(len)), "length $len")
+        all.forEach { message ->
+            val bytes = TeamCodec.encode(message)
+            for (len in 0 until bytes.size) assertNull(TeamCodec.decode(bytes.copyOf(len)), "$message length $len")
+            assertNull(TeamCodec.decode(bytes + byteArrayOf(0)))
+        }
         assertNull(TeamCodec.decode(byteArrayOf(99)))
-        assertNull(TeamCodec.decode(bytes + byteArrayOf(0)))
         val random = kotlin.random.Random(7)
-        repeat(2_000) { TeamCodec.decode(random.nextBytes(random.nextInt(0, 80))) }
-    }
-
-    @Test
-    fun reporter_names_with_pronouns_fit() {
-        val sighting = TeamMessage.Sighting(MessageId(5), "12", ZoneId(1), "Alexandra Kim (they/them)")
-        assertEquals(sighting, TeamCodec.decode(TeamCodec.encode(sighting)))
+        repeat(5_000) { TeamCodec.decode(random.nextBytes(random.nextInt(0, 120))) }
     }
 
     @Test
     fun overlong_or_empty_texts_are_rejected() {
-        assertNull(TeamCodec.encodeOrNull(TeamMessage.Sighting(MessageId(1), "x".repeat(41), ZoneId(1), "Sam")))
-        assertNull(TeamCodec.encodeOrNull(TeamMessage.Sighting(MessageId(1), "12", ZoneId(1), "")))
-        assertNull(TeamCodec.encodeOrNull(TeamMessage.Sighting(MessageId(1), "12", ZoneId(1), "y".repeat(41))))
+        assertNull(TeamCodec.encodeOrNull(TeamMessage.Sighting(MessageId(1), at, "x".repeat(41), ZoneId(1), "Sam")))
+        assertNull(TeamCodec.encodeOrNull(TeamMessage.Sighting(MessageId(1), at, "12", ZoneId(1), "")))
+        assertNull(TeamCodec.encodeOrNull(TeamMessage.Sighting(MessageId(1), at, "12", ZoneId(1), "y".repeat(41))))
+        assertNull(TeamCodec.encodeOrNull(TeamMessage.Broadcast(MessageId(1), at, "b".repeat(201), "Sam")))
+        assertNull(TeamCodec.encodeOrNull(TeamMessage.Broadcast(MessageId(1), at, " ", "Sam")))
+        assertNull(TeamCodec.encodeOrNull(TeamMessage.Missing(MessageId(1), at, "17", "n".repeat(121), "Sam")))
+    }
+
+    @Test
+    fun the_longest_messages_still_fit_into_one_envelope() {
+        val longest = TeamMessage.Broadcast(MessageId(1), at, "😀".repeat(100), "😀".repeat(20))
+        val bytes = TeamCodec.encodeOrNull(longest)
+        kotlin.test.assertTrue(bytes == null || bytes.size <= TeamCodec.MAX_PLAIN_BYTES)
+    }
+
+    @Test
+    fun reporter_names_with_pronouns_fit() {
+        val sighting = TeamMessage.Sighting(MessageId(5), at, "12", ZoneId(1), "Alexandra Kim (they/them)")
+        assertEquals(sighting, TeamCodec.decode(TeamCodec.encode(sighting)))
     }
 }

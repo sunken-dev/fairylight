@@ -9,7 +9,7 @@ import kotlin.test.assertTrue
 
 class SightingLogTest {
     private fun entry(id: Long, who: String?, at: Long, zone: Int = 1) =
-        SightingEntry(MessageId(id), who, ZoneId(zone), reporter = "Sam", atMillis = at)
+        SightingEntry(MessageId(id), who, ZoneId(zone), reporter = "Sam", atWall = at)
 
     @Test
     fun newest_first_and_duplicates_once() {

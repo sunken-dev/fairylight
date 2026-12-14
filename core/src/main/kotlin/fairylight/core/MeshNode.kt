@@ -48,8 +48,9 @@ class MeshNode(
         scope.launch { radio.incoming.collect { accept(it.envelope, it.from) } }
     }
 
-    suspend fun send(body: Body, eventId: EventId?): Envelope {
-        val envelope = Envelope(randomMessageId(random), eventId, self, hops = 0, ageMillis = 0, body = body)
+    /** [id] is chosen up front when the body must sign it (public alerts). */
+    suspend fun send(body: Body, eventId: EventId?, id: MessageId = randomMessageId(random)): Envelope {
+        val envelope = Envelope(id, eventId, self, hops = 0, ageMillis = 0, body = body)
         store.offer(envelope)
         refreshDigest()
         store.forwardable(envelope)?.let { transmit(it) }

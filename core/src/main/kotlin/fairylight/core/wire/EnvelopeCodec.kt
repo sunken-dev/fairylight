@@ -9,6 +9,7 @@ import fairylight.core.MessageId
 import fairylight.core.PeerId
 import fairylight.core.ReplyKind
 import fairylight.core.TeamPayload
+import fairylight.core.PublicAlert
 import fairylight.core.WristNumber
 import fairylight.core.ZoneId
 import java.nio.BufferUnderflowException
@@ -27,6 +28,7 @@ object EnvelopeCodec {
     private const val TYPE_REPLY: Byte = 2
     private const val TYPE_WRIST: Byte = 3
     private const val TYPE_TEAM: Byte = 4
+    private const val TYPE_PUBLIC: Byte = 5
     private const val NO_ZONE = 0xFF
     private const val MAX_AGE_SECONDS = 0xFFFF_FFFFL
     private const val HEADER_MAX = 1 + 8 + 1 + 4 + 4 + 1 + 4
@@ -43,7 +45,8 @@ object EnvelopeCodec {
             is GuestAlert -> 1
             is AlertReply -> 10 + body.signature.size
             is WristNumber -> 10 + body.ciphertext.size
-            is TeamPayload -> 2 + body.ciphertext.size
+            is TeamPayload -> 4 + body.ciphertext.size
+            is PublicAlert -> 8 + 2 + body.text.encodeToByteArray().size + 1 + body.signature.size
         }
         require(HEADER_MAX + 1 + bodySize <= MAX_BYTES) { "Envelope too large" }
         val buffer = ByteBuffer.allocate(MAX_BYTES)
@@ -65,7 +68,17 @@ object EnvelopeCodec {
                 buffer.put(TYPE_WRIST).putLong(body.alertId.value)
                 buffer.putShort(body.ciphertext.size.toShort()).put(body.ciphertext)
             }
-            is TeamPayload -> buffer.put(TYPE_TEAM).putShort(body.ciphertext.size.toShort()).put(body.ciphertext)
+            is TeamPayload -> {
+                require(body.keyVersion in 1..0xFFFF) { "Team code version out of range" }
+                buffer.put(TYPE_TEAM).putShort(body.keyVersion.toShort()).putShort(body.ciphertext.size.toShort()).put(body.ciphertext)
+            }
+            is PublicAlert -> {
+                val text = body.text.encodeToByteArray()
+                require(body.text.isNotBlank() && body.text.length <= PublicAlert.MAX_TEXT_LENGTH) { "Bad public alert text" }
+                require(body.signature.size <= 255) { "Signature too long" }
+                buffer.put(TYPE_PUBLIC).putLong(body.atWall).putShort(text.size.toShort()).put(text)
+                buffer.put(body.signature.size.toByte()).put(body.signature)
+            }
         }
         return buffer.array().copyOf(buffer.position())
     }
@@ -109,9 +122,20 @@ object EnvelopeCodec {
             WristNumber(alertId, ByteArray(length).also { buffer.get(it) })
         }
         TYPE_TEAM -> {
+            val version = buffer.getShort().toInt() and 0xFFFF
             val length = buffer.getShort().toInt() and 0xFFFF
             if (length > buffer.remaining()) throw BufferUnderflowException()
-            TeamPayload(ByteArray(length).also { buffer.get(it) })
+            if (version == 0) return null
+            TeamPayload(version, ByteArray(length).also { buffer.get(it) })
+        }
+        TYPE_PUBLIC -> {
+            val at = buffer.getLong()
+            val length = buffer.getShort().toInt() and 0xFFFF
+            if (length > buffer.remaining()) throw BufferUnderflowException()
+            val text = ByteArray(length).also { buffer.get(it) }.decodeToString()
+            val signature = ByteArray(buffer.get().toInt() and 0xFF).also { buffer.get(it) }
+            if (text.isBlank() || text.length > PublicAlert.MAX_TEXT_LENGTH) return null
+            PublicAlert(at, text, signature)
         }
         else -> null
     }

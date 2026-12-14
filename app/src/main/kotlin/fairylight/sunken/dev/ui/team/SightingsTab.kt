@@ -108,7 +108,7 @@ private fun SightingCard(team: TeamCode, ui: TeamUi, row: SightingRow) {
             Text(personText(team.event.identity, entry.who), style = MaterialTheme.typography.titleLarge)
             Text(zoneName(team.event, entry.zone), style = MaterialTheme.typography.titleMedium)
             Text(
-                stringResource(R.string.sighting_time_by, clockTime(ui.wallTimeOf(entry.atMillis)), ago(ui.monoNow, entry.atMillis), entry.reporter),
+                stringResource(R.string.sighting_time_by, clockTime(entry.atWall), ago(ui.wallNow, entry.atWall), entry.reporter),
                 style = MaterialTheme.typography.bodyMedium,
             )
             if (repeated) {
@@ -118,7 +118,7 @@ private fun SightingCard(team: TeamCode, ui: TeamUi, row: SightingRow) {
                     modifier = Modifier.padding(top = 6.dp),
                 )
                 row.earlier.forEach { before ->
-                    Text("${clockTime(ui.wallTimeOf(before.atMillis))} · ${zoneName(team.event, before.zone)}", style = MaterialTheme.typography.bodyMedium)
+                    Text("${clockTime(before.atWall)} · ${zoneName(team.event, before.zone)}", style = MaterialTheme.typography.bodyMedium)
                 }
             }
         }

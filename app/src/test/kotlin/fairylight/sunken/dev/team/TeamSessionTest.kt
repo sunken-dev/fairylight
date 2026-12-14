@@ -39,8 +39,11 @@ class TeamSessionTest {
         fun node(id: Int) = MeshNode(PeerId(id), air.radioFor(PeerId(id)), MeshStore(clock), scope.backgroundScope)
     }
 
-    private fun TestScope.session(world: World, node: MeshNode, name: String, seed: Int = 1) =
-        TeamSession(team, node, backgroundScope, world.clock, reporterName = { name }, random = Random(seed))
+    private fun TestScope.session(world: World, node: MeshNode, name: String, seed: Int = 1, code: fairylight.core.event.TeamCode = team) =
+        TeamSession(code, node, backgroundScope, world.clock, reporterName = { name }, random = Random(seed), memberId = seed.toLong(), wallClock = { wallStart + testScheduler.currentTime })
+
+    /** Inside the fixture event's validity (eventInfo(): created 1 000, expires 2 000). */
+    private val wallStart = 1_500L
 
     @Test
     fun first_team_phone_confirms_receipt_and_coming_reaches_the_guest() = runTest {
@@ -146,6 +149,7 @@ class TeamSessionTest {
         val captured = mutableListOf<fairylight.core.Envelope>()
         backgroundScope.launch { attacker.delivered.collect { captured += it } }
         runCurrent()
+        captured.clear()
         kim.reportSighting("17", ZoneId(1))
         runCurrent()
         val payload = captured.single { it.body is fairylight.core.TeamPayload }
@@ -164,17 +168,22 @@ class TeamSessionTest {
         runCurrent()
         val captured = mutableListOf<fairylight.core.Envelope>()
         backgroundScope.launch { b.delivered.collect { captured += it } }
+        runCurrent()
+        captured.clear()
         kim.reportSighting("17", ZoneId(1))
         runCurrent()
+        val sighting = captured.single()
         // A later phone hears the same message after it travelled for ten minutes.
         val c = world.node(5)
         val late = session(world, c, "Lee")
         world.air.link(PeerId(3), PeerId(5))
         runCurrent()
-        val aged = captured.single().copy(ageMillis = 600_000)
+        val sentAt = wallStart + testScheduler.currentTime
+        advanceTimeBy(60_000)
+        val aged = sighting.copy(ageMillis = 600_000)
         world.air.radioFor(PeerId(3)).broadcast(aged)
         runCurrent()
-        assertEquals(testScheduler.currentTime - 600_000, late.sightings.entries.value.single().atMillis)
+        assertEquals("a relay cannot change the time", sentAt, late.sightings.entries.value.single().atWall)
     }
 
     @Test
@@ -210,6 +219,74 @@ class TeamSessionTest {
         kim.imComing(alert.id)
         runCurrent()
         assertTrue(atGuest.none { (it.body as? fairylight.core.AlertReply)?.kind == fairylight.core.ReplyKind.COMING })
+    }
+
+    @Test
+    fun team_messages_with_implausible_times_are_ignored() = runTest {
+        val world = World(this)
+        val a = world.node(2)
+        val b = world.node(3)
+        world.air.link(PeerId(2), PeerId(3))
+        val sam = session(world, b, "Sam")
+        runCurrent()
+        val cipher = fairylight.sunken.dev.crypto.TinkTeamCipher(team)
+        val future = fairylight.core.team.TeamMessage.Sighting(fairylight.core.MessageId(5), wallStart + 3_600_000 * 5, "17", ZoneId(0), "Mallory")
+        a.send(fairylight.core.TeamPayload(team.event.version, cipher.seal(fairylight.core.team.TeamCodec.encode(future))), eventId)
+        runCurrent()
+        assertTrue(sam.sightings.entries.value.isEmpty())
+    }
+
+    @Test
+    fun broadcast_status_and_missing_persons_reach_the_other_phone() = runTest {
+        val world = World(this)
+        val a = world.node(2)
+        val b = world.node(3)
+        world.air.link(PeerId(2), PeerId(3))
+        val kim = session(world, a, "Kim", seed = 1)
+        val sam = session(world, b, "Sam", seed = 2)
+        runCurrent()
+        kim.broadcast("Meet at the bar")
+        kim.setBusy(true)
+        kim.reportMissing("17", "Red jacket")
+        runCurrent()
+        assertEquals("Meet at the bar", sam.board.broadcasts.value.single().text)
+        assertEquals(true, sam.board.statuses.value.single { it.name == "Kim" }.busy)
+        val missing = sam.board.missing.value.single()
+        assertEquals("17", missing.who)
+        sam.markFound(missing.id)
+        runCurrent()
+        assertEquals("Sam", kim.board.missing.value.single().foundBy)
+    }
+
+    @Test
+    fun messages_from_an_older_team_code_are_noticed() = runTest {
+        val world = World(this)
+        val a = world.node(2)
+        val b = world.node(3)
+        world.air.link(PeerId(2), PeerId(3))
+        val old = session(world, a, "Kim", seed = 1)
+        val newer = session(world, b, "Sam", seed = 2, code = EventKeys.nextTeamVersion(team))
+        runCurrent()
+        old.broadcast("Still here")
+        runCurrent()
+        assertTrue(newer.olderCodeSeenAt.value != null)
+        assertTrue(newer.board.broadcasts.value.isEmpty())
+    }
+
+    @Test
+    fun public_alerts_reach_guests_only_when_signed() = runTest {
+        val world = World(this)
+        val guestNode = world.node(1)
+        val teamNode = world.node(2)
+        world.air.link(PeerId(1), PeerId(2))
+        val log = fairylight.core.PublicAlertLog(eventId, fairylight.sunken.dev.crypto.TinkPublicAlertVerifier(entrance)::verify)
+        backgroundScope.launch { guestNode.delivered.collect(log::onDelivered) }
+        val kim = session(world, teamNode, "Kim")
+        runCurrent()
+        assertTrue(kim.sendPublicAlert("Please leave by the main stairs"))
+        teamNode.send(fairylight.core.PublicAlert(wallStart, "Forged", ByteArray(64)), eventId)
+        runCurrent()
+        assertEquals(listOf("Please leave by the main stairs"), log.alerts.value.map { it.text })
     }
 
     @Test

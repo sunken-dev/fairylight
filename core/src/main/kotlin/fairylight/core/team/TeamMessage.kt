@@ -3,20 +3,40 @@ package fairylight.core.team
 import fairylight.core.MessageId
 import fairylight.core.ZoneId
 
-/** What team phones tell each other, readable only with the team key. */
+/**
+ * What team phones tell each other, readable only with the team key. Every message carries
+ * [atWall], the sender's clock when it was made, inside the encryption: relaying phones can
+ * neither read nor change it, unlike the age carried outside (see TeamTime).
+ */
 sealed interface TeamMessage {
-    /**
-     * Someone suspicious was seen: [who] in the event's guest identity, null when unknown. [id] is
-     * random and inside the encryption, so a copy re-sent in a new envelope is recognised as the same report.
-     */
-    data class Sighting(val id: MessageId, val who: String?, val zone: ZoneId, val reporter: String) : TeamMessage
+    val atWall: Long
+
+    /** Someone suspicious was seen: [who] in the event's guest identity, null when unknown. [id] is random, so copies are recognised. */
+    data class Sighting(val id: MessageId, override val atWall: Long, val who: String?, val zone: ZoneId, val reporter: String) : TeamMessage
 
     /** A team member closed a guest alert. */
-    data class AlertResolved(val alertId: MessageId, val by: String) : TeamMessage
+    data class AlertResolved(val alertId: MessageId, override val atWall: Long, val by: String) : TeamMessage
+
+    /** A short text to every team phone. */
+    data class Broadcast(val id: MessageId, override val atWall: Long, val text: String, val from: String) : TeamMessage
+
+    /** Free or busy; [member] is a random id per phone and event, so equal names do not collide. */
+    data class Status(val member: Long, override val atWall: Long, val name: String, val busy: Boolean) : TeamMessage
+
+    /** A missing person, open until someone marks them found. */
+    data class Missing(val id: MessageId, override val atWall: Long, val who: String, val note: String, val by: String) : TeamMessage
+
+    data class Found(val missingId: MessageId, override val atWall: Long, val by: String) : TeamMessage
+
+    /** The zone of a guest alert that arrived without one, added by an anchor or team phone that heard it. */
+    data class AlertZone(val alertId: MessageId, override val atWall: Long, val zone: ZoneId) : TeamMessage
 
     companion object {
         const val MAX_WHO_LENGTH = 40
+
         /** A team member as shown to the others: name, optionally with pronouns. */
         const val MAX_NAME_LENGTH = 40
+        const val MAX_BROADCAST_LENGTH = 200
+        const val MAX_NOTE_LENGTH = 120
     }
 }

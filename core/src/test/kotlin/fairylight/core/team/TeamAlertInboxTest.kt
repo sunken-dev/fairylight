@@ -87,7 +87,7 @@ class TeamAlertInboxTest {
     @Test
     fun resolved_closes_the_alert_with_the_name() {
         inbox.onDelivered(guestAlert(1))
-        inbox.onTeamMessage(TeamMessage.AlertResolved(MessageId(1), "Kim"))
+        inbox.onTeamMessage(TeamMessage.AlertResolved(MessageId(1), 0, "Kim"))
         assertEquals(TeamAlertPhase.RESOLVED, only().phase)
         assertEquals("Kim", only().resolvedBy)
         assertFalse(inbox.ringing.value)
@@ -147,7 +147,7 @@ class TeamAlertInboxTest {
         inbox.onDelivered(guestAlert(1))
         clock.advance(1_000)
         inbox.onDelivered(guestAlert(2))
-        inbox.onTeamMessage(TeamMessage.AlertResolved(MessageId(2), "Kim"))
+        inbox.onTeamMessage(TeamMessage.AlertResolved(MessageId(2), 0, "Kim"))
         clock.advance(1_000)
         inbox.onDelivered(guestAlert(3))
         assertEquals(listOf(3L, 1L, 2L), inbox.alerts.value.map { it.id.value })

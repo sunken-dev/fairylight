@@ -37,15 +37,34 @@ class AlertReply(val alertId: MessageId, val kind: ReplyKind, val signature: Byt
     override fun toString(): String = "AlertReply(alertId=$alertId, kind=$kind)"
 }
 
-/** A message only team phones of this event can read (see fairylight.core.team). */
-class TeamPayload(val ciphertext: ByteArray) : Body {
+/**
+ * A message only team phones of this event can read (see fairylight.core.team). [keyVersion] is
+ * the team code version that sealed it, in clear, so phones on an older team code can be noticed.
+ */
+class TeamPayload(val keyVersion: Int, val ciphertext: ByteArray) : Body {
     override val urgent: Boolean get() = false
 
-    override fun equals(other: Any?): Boolean = other is TeamPayload && ciphertext.contentEquals(other.ciphertext)
+    override fun equals(other: Any?): Boolean = other is TeamPayload && keyVersion == other.keyVersion && ciphertext.contentEquals(other.ciphertext)
 
-    override fun hashCode(): Int = ciphertext.contentHashCode()
+    override fun hashCode(): Int = keyVersion * 31 + ciphertext.contentHashCode()
 
-    override fun toString(): String = "TeamPayload(${ciphertext.size} bytes)"
+    override fun toString(): String = "TeamPayload(v$keyVersion, ${ciphertext.size} bytes)"
+}
+
+/** A message from the team to every guest phone, signed with the event's signing key. */
+class PublicAlert(val atWall: Long, val text: String, val signature: ByteArray) : Body {
+    override val urgent: Boolean get() = true
+
+    override fun equals(other: Any?): Boolean =
+        other is PublicAlert && atWall == other.atWall && text == other.text && signature.contentEquals(other.signature)
+
+    override fun hashCode(): Int = (atWall.hashCode() * 31 + text.hashCode()) * 31 + signature.contentHashCode()
+
+    override fun toString(): String = "PublicAlert(atWall=$atWall)"
+
+    companion object {
+        const val MAX_TEXT_LENGTH = 200
+    }
 }
 
 /** A wrist number attached to an alert, sealed so only the team can read it. */

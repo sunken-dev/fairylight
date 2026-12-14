@@ -7,8 +7,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/** One report of a suspicious person; [atMillis] is when it was made, on this phone's monotonic clock. */
-data class SightingEntry(val id: MessageId, val who: String?, val zone: ZoneId, val reporter: String, val atMillis: Long)
+/** One report of a suspicious person; [atWall] is when it was made, by the reporter's clock (tamper-proof, see TeamMessage). */
+data class SightingEntry(val id: MessageId, val who: String?, val zone: ZoneId, val reporter: String, val atWall: Long)
 
 /**
  * Tonight's sightings, so the team sees how often and where someone was already reported.
@@ -24,13 +24,13 @@ class SightingLog(private val identity: GuestIdentity) {
     fun add(entry: SightingEntry) {
         if (entry.id in byId) return
         byId[entry.id] = entry
-        _entries.value = byId.values.sortedByDescending { it.atMillis }
+        _entries.value = byId.values.sortedByDescending { it.atWall }
     }
 
     /** Earlier sightings of the same person, newest first. */
     fun history(entry: SightingEntry): List<SightingEntry> {
         val key = key(entry.who) ?: return emptyList()
-        return entries.value.filter { it.id != entry.id && it.atMillis < entry.atMillis && key(it.who) == key }
+        return entries.value.filter { it.id != entry.id && it.atWall < entry.atWall && key(it.who) == key }
     }
 
     private fun key(who: String?): String? = who?.let { identity.limit(it).lowercase() }?.takeIf { it.isNotEmpty() }

@@ -66,7 +66,11 @@ class TeamAlertInbox(
 
     @Synchronized
     fun onTeamMessage(message: TeamMessage) {
-        if (message is TeamMessage.AlertResolved) update(message.alertId, Pending(phase = TeamAlertPhase.RESOLVED, resolvedBy = message.by))
+        when (message) {
+            is TeamMessage.AlertResolved -> update(message.alertId, Pending(phase = TeamAlertPhase.RESOLVED, resolvedBy = message.by))
+            is TeamMessage.AlertZone -> update(message.alertId, Pending(zone = message.zone))
+            else -> Unit
+        }
     }
 
     @Synchronized
@@ -127,11 +131,17 @@ class TeamAlertInbox(
     }
 
     /** What is known about an alert before (or besides) the alert itself: plain data, so it stays small. */
-    private data class Pending(val guest: String? = null, val phase: TeamAlertPhase? = null, val resolvedBy: String? = null) {
+    private data class Pending(
+        val guest: String? = null,
+        val phase: TeamAlertPhase? = null,
+        val resolvedBy: String? = null,
+        val zone: ZoneId? = null,
+    ) {
         fun merge(next: Pending) = Pending(
             guest = guest ?: next.guest,
             phase = listOfNotNull(phase, next.phase).maxOrNull(),
             resolvedBy = resolvedBy ?: next.resolvedBy,
+            zone = zone ?: next.zone,
         )
 
         fun applyTo(alert: TeamAlert): TeamAlert {
@@ -140,6 +150,8 @@ class TeamAlertInbox(
                 guest = alert.guest ?: guest,
                 phase = newPhase,
                 resolvedBy = alert.resolvedBy ?: resolvedBy,
+                // A zone from the alert itself wins; otherwise the first one added by the team.
+                zone = alert.zone ?: zone,
             )
         }
     }
