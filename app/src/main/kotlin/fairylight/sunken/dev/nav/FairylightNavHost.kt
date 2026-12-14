@@ -35,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.foundation.verticalScroll
 import fairylight.sunken.dev.service.MeshService
 import fairylight.sunken.dev.ui.team.AssignBeaconScreen
+import fairylight.sunken.dev.ui.common.TallestOf
 import fairylight.sunken.dev.ui.team.NetworkScreen
 import androidx.compose.runtime.produceState
 import fairylight.sunken.dev.haptics.VibratorReplyHaptics
@@ -219,21 +220,25 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                     onSetScreenLock = {},
                     practice = true,
                     onClose = { backStack.removeLastOrNull() },
-                    bottom = {
-                        val done = step == TeamTutorialStep.DONE
-                        CoachMark(
-                            title = if (done) stringResource(R.string.tutorial_done_title) else null,
-                            text = stringResource(
-                                when (step) {
-                                    TeamTutorialStep.WAIT_FOR_ALERT -> R.string.team_tutorial_wait
-                                    TeamTutorialStep.TAP_COMING -> R.string.team_tutorial_coming
-                                    TeamTutorialStep.REPORT_SIGHTING -> R.string.team_tutorial_sighting
-                                    TeamTutorialStep.DONE -> R.string.team_tutorial_done
-                                },
-                            ),
-                            primaryLabel = stringResource(if (done) R.string.tutorial_finish else R.string.tutorial_skip),
-                            onPrimary = { backStack.removeLastOrNull() },
-                        )
+                    guide = {
+                        // Every step in the room of the longest one, so the screen never moves between steps.
+                        TallestOf(TeamTutorialStep.entries.size, step.ordinal) { index ->
+                            val shown = TeamTutorialStep.entries[index]
+                            val done = shown == TeamTutorialStep.DONE
+                            CoachMark(
+                                title = if (done) stringResource(R.string.tutorial_done_title) else null,
+                                text = stringResource(
+                                    when (shown) {
+                                        TeamTutorialStep.WAIT_FOR_ALERT -> R.string.team_tutorial_wait
+                                        TeamTutorialStep.TAP_COMING -> R.string.team_tutorial_coming
+                                        TeamTutorialStep.REPORT_SIGHTING -> R.string.team_tutorial_sighting
+                                        TeamTutorialStep.DONE -> R.string.team_tutorial_done
+                                    },
+                                ),
+                                primaryLabel = stringResource(if (done) R.string.tutorial_finish else R.string.tutorial_skip),
+                                onPrimary = { backStack.removeLastOrNull() },
+                            )
+                        }
                     },
                 )
             }

@@ -377,7 +377,7 @@ class TeamHomeScreenTest {
                 TeamHomeScreen(
                     team = team, deviceSecure = true, onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {},
                     practice = true, onClose = { closed++ },
-                    bottom = { androidx.compose.material3.Text("Guide text") },
+                    guide = { androidx.compose.material3.Text("Guide text") },
                 )
             }
         }

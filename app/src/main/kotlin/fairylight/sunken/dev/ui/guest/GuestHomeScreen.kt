@@ -71,8 +71,8 @@ fun GuestHomeScreen(
     onClose: (() -> Unit)? = null,
     onScanCode: (() -> Unit)? = null,
     banner: @Composable () -> Unit = {},
-    /** Pinned to the bottom over the content (practice guide); the content never moves for it. */
-    bottom: (@Composable () -> Unit)? = null,
+    /** The practice guide, at the top under the title; give it a steady height (TallestOf) so nothing moves. */
+    guide: (@Composable () -> Unit)? = null,
     /** Name and pronouns from Settings, offered as the name after calling. */
     myName: String? = null,
     /** Verified public alerts from the team, newest first. */
@@ -104,12 +104,11 @@ fun GuestHomeScreen(
                         }
                     },
                 )
-                if (practiceBanner) PracticeBanner()
+                if (guide != null) Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { guide() }
             }
         },
+        bottomBar = { if (practiceBanner) PracticeBanner() },
     ) { padding ->
-        // Room kept free under the content for [bottom]; it only grows, so changing guide texts never move anything.
-        var bottomReserve by remember { mutableIntStateOf(0) }
         var bannerHeight by remember { mutableIntStateOf(0) }
         var statusHeight by remember { mutableIntStateOf(0) }
         val reducedMotion = LocalReducedMotion.current
@@ -117,10 +116,9 @@ fun GuestHomeScreen(
         // The firefly keeps one place: centred in the space above a status area that is reserved
         // from the start. Status cards fade in and out inside that area, so nothing ever slides.
         val density = LocalDensity.current
-        val guideSpace = if (bottom != null) with(density) { bottomReserve.toDp() }.coerceAtLeast(PRACTICE_GUIDE_SPACE) else 0.dp
         // Only when more status shows than the reserved room does the firefly's space shrink, smoothly.
         val status = maxOf(STATUS_SPACE, with(density) { statusHeight.toDp() })
-        val target = (maxHeight - with(density) { bannerHeight.toDp() } - guideSpace - status - 48.dp).coerceAtLeast(0.dp)
+        val target = (maxHeight - with(density) { bannerHeight.toDp() } - status - 48.dp).coerceAtLeast(0.dp)
         val free by animateDpAsState(target, if (reducedMotion) snap() else tween(300), label = "firefly space")
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
@@ -169,23 +167,10 @@ fun GuestHomeScreen(
                     }
                 }
             }
-            if (bottom != null) Spacer(Modifier.height(with(density) { bottomReserve.toDp() }))
-        }
-        if (bottom != null) {
-            Box(
-                Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .heightIn(max = maxHeight / 2)
-                    .verticalScroll(rememberScrollState())
-                    .padding(16.dp)
-                    .onSizeChanged { bottomReserve = maxOf(bottomReserve, it.height) },
-            ) { bottom() }
         }
         }
     }
 }
-private val PRACTICE_GUIDE_SPACE = 200.dp
 
 /** Room for the status cards below the firefly, reserved even while nothing is open. */
 private val STATUS_SPACE = 200.dp

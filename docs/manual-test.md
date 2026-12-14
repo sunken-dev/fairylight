@@ -34,7 +34,7 @@ Record device model, Android version and app version for every run.
 
 ## Practice
 
-- [ ] The practice banner stays visible while scrolling, at normal and at 200 % font size.
+- [ ] The step guide is at the top, the "nothing is sent" note at the bottom; both stay visible while scrolling, at normal and at 200 % font size. Moving through the steps never moves the firefly or the buttons.
 - [ ] Sent → Received (about 1.5 s) → Someone is coming (about 6 s), each with a distinct vibration (two short / long-short-long).
 - [ ] Several calls in a row are all answered.
 - [ ] Closing practice returns to where you came from; nothing practised appears on another phone.

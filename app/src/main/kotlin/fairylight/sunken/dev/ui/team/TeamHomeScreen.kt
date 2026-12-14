@@ -67,10 +67,10 @@ fun TeamHomeScreen(
     actions: TeamActions = TeamActions(),
     notificationsAllowed: Boolean = true,
     onOpenAppSettings: () -> Unit = {},
-    /** Team practice: banner, close button and a guide pinned to the bottom. */
+    /** Team practice: guide at the top (give it a steady height, see TallestOf), close button, and the practice note at the bottom. */
     practice: Boolean = false,
     onClose: (() -> Unit)? = null,
-    bottom: (@Composable () -> Unit)? = null,
+    guide: (@Composable () -> Unit)? = null,
 ) {
     var tab by rememberSaveable { mutableIntStateOf(TeamTab.ALERTS.ordinal) }
     val openAlerts = ui.alerts.count { it.open && !it.mine }
@@ -95,10 +95,12 @@ fun TeamHomeScreen(
                         }
                     },
                 )
-                if (practice) PracticeBanner()
+                if (guide != null) Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { guide() }
             }
         },
         bottomBar = {
+            Column {
+            if (practice) PracticeBanner()
             NavigationBar(containerColor = Color.Transparent) {
                 TeamTab.entries.forEach { entry ->
                     NavigationBarItem(
@@ -114,6 +116,7 @@ fun TeamHomeScreen(
                         label = { Text(stringResource(entry.label)) },
                     )
                 }
+            }
             }
         },
     ) { padding ->
@@ -147,20 +150,6 @@ fun TeamHomeScreen(
                     TeamTab.TEAM -> TeamToolsTab(team, ui, actions)
                     TeamTab.MORE -> MoreTab(team, ui, actions, onShowCodes)
                 }
-            }
-            // Below the tab content, never over it, so the Report button stays reachable in practice.
-            // Its height only grows, so a shorter next step never moves the content above it.
-            if (bottom != null) {
-                var guideHeight by remember { mutableIntStateOf(0) }
-                val density = LocalDensity.current
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = with(density) { guideHeight.toDp() })
-                        .padding(horizontal = 16.dp, vertical = 8.dp)
-                        .onSizeChanged { guideHeight = maxOf(guideHeight, it.height + with(density) { 16.dp.roundToPx() }) },
-                    contentAlignment = Alignment.BottomCenter,
-                ) { bottom() }
             }
         }
     }

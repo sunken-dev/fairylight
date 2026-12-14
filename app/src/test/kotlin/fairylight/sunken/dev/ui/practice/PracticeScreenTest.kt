@@ -20,6 +20,7 @@ import fairylight.core.GuestAlertState
 import fairylight.sunken.dev.ui.guest.GuestUi
 import fairylight.sunken.dev.ui.theme.FairylightTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -88,25 +89,33 @@ class PracticeScreenTest {
     @Test
     fun first_step_explains_holding() {
         show(TutorialStep.HOLD_BULB)
-        rule.onNodeWithText("Hold the firefly for 2 seconds. Nothing is sent in practice.").performScrollTo().assertIsDisplayed()
-        rule.onNodeWithText("Next").performScrollTo().performClick()
+        rule.onNodeWithText("Hold the firefly for 2 seconds. Nothing is sent in practice.").assertIsDisplayed()
+        rule.onNodeWithText("Next").performClick()
         assertEquals(listOf("next"), calls)
     }
 
     @Test
     fun skip_finishes_tutorial() {
         show(TutorialStep.WATCH_STATES)
-        rule.onNodeWithText("Skip").performScrollTo().performClick()
+        rule.onNodeWithText("Skip").performClick()
         assertEquals(listOf("skip"), calls)
     }
 
     @Test
     fun done_offers_finish_and_keep_practising() {
         show(TutorialStep.DONE)
-        rule.onNodeWithText("You're ready").performScrollTo().assertIsDisplayed()
-        rule.onNodeWithText("Keep practising").performScrollTo().performClick()
-        rule.onNodeWithText("Finish").performScrollTo().performClick()
+        rule.onNodeWithText("You're ready").assertIsDisplayed()
+        rule.onNodeWithText("Keep practising").performClick()
+        rule.onNodeWithText("Finish").performClick()
         assertEquals(listOf("keep", "finish"), calls)
+    }
+
+    @Test
+    fun the_guide_is_above_the_firefly() {
+        show(TutorialStep.HOLD_BULB)
+        val firefly = rule.onNode(hasContentDescription("Call the awareness team")).fetchSemanticsNode().boundsInRoot
+        val guide = rule.onNodeWithText("Hold the firefly", substring = true).fetchSemanticsNode().boundsInRoot
+        assertTrue(guide.bottom <= firefly.top)
     }
 
     @Test
