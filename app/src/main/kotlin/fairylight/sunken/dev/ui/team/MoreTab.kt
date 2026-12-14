@@ -31,6 +31,8 @@ import fairylight.sunken.dev.R
 import fairylight.sunken.dev.ui.common.BigButton
 import fairylight.sunken.dev.ui.common.CenteredColumn
 import fairylight.sunken.dev.ui.organizer.identityLabel
+import fairylight.sunken.dev.ui.guest.GuestStatusCard
+import fairylight.sunken.dev.ui.guest.StatusTone
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -131,12 +133,15 @@ private fun PublicAlertDialog(onSend: (String) -> Unit, onDismiss: () -> Unit) {
             onDismissRequest = onDismiss,
             title = { Text(stringResource(R.string.public_alert_open)) },
             text = {
-                OutlinedTextField(
-                    value = text,
-                    onValueChange = { text = it.take(fairylight.core.PublicAlert.MAX_TEXT_LENGTH) },
-                    label = { Text(stringResource(R.string.public_alert_label)) },
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    GuestStatusCard(stringResource(R.string.public_alert_calm), StatusTone.WARNING)
+                    OutlinedTextField(
+                        value = text,
+                        onValueChange = { text = it.take(fairylight.core.PublicAlert.MAX_TEXT_LENGTH) },
+                        label = { Text(stringResource(R.string.public_alert_label)) },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
             },
             confirmButton = { TextButton(enabled = text.isNotBlank(), onClick = { confirming = true }) { Text(stringResource(R.string.action_next)) } },
             dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.bulb_confirm_cancel)) } },

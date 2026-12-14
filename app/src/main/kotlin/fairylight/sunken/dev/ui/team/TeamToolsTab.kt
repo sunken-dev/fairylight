@@ -61,6 +61,7 @@ internal fun TeamToolsTab(team: TeamCode, ui: TeamUi, actions: TeamActions) {
                 }
             }
         }
+        item { Text(stringResource(R.string.team_status_explained), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         item { SectionTitle(stringResource(R.string.team_status_title)) }
         if (ui.statuses.isEmpty()) item { Text(stringResource(R.string.team_status_empty), style = MaterialTheme.typography.bodyLarge) }
         items(ui.statuses, key = { "s" + it.member }) { status -> TeammateRow(status, ui.wallNow) }

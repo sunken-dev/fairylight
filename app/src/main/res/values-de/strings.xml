@@ -287,6 +287,7 @@
     <string name="organizer_zone_count">Zonen: %1$d / %2$d · je bis zu 20 Zeichen</string>
     <string name="team_tab_team">Team</string>
     <string name="team_my_status">Mein Status</string>
+    <string name="team_status_explained">Frei: Du kannst den nächsten Ruf übernehmen. Beschäftigt: Du bist bei jemandem und kannst gerade nicht kommen. Dein Team sieht das.</string>
     <string name="team_free">Frei</string>
     <string name="team_busy">Ich bin beschäftigt</string>
     <string name="team_broadcast_title">Rundruf</string>
@@ -305,6 +306,7 @@
     <string name="team_old_code">Jemand nutzt noch einen alten Team-Code. Zeig ihnen den neuen.</string>
     <string name="public_alert_open">Öffentliche Nachricht an alle Gäste</string>
     <string name="public_alert_label">Nachricht an alle Gäste</string>
+    <string name="public_alert_calm">Schreib ruhig und klar. Nichts, was Angst machen oder Panik auslösen kann, wie „Feuer“ oder „Lauft“. Im Notfall gilt das Räumungskonzept.</string>
     <string name="public_alert_confirm_title">An alle Gäste-Handys senden?</string>
     <string name="public_alert_confirm_text">„%1$s“ Sie erreicht nur Handys mit Fairylight und Bluetooth. Sie ersetzt nie das Räumungskonzept.</string>
     <string name="public_alert_send">An alle Gäste senden</string>

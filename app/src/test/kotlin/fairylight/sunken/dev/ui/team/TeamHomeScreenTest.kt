@@ -280,7 +280,7 @@ class TeamHomeScreenTest {
         ))
         rule.onNode(hasText("Team") and SemanticsMatcher.expectValue(SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Tab)).performClick()
         rule.onNodeWithText("Meet at the bar", substring = true).performScrollTo().assertIsDisplayed()
-        rule.onNodeWithText("Busy", substring = true).assertExists()
+        rule.onNode(hasText("Kim") and hasText("Busy")).assertExists()
         rule.onNodeWithText("3 min ago", substring = true).assertExists()
         rule.onNodeWithText("Red jacket", substring = true).performScrollTo().assertIsDisplayed()
         rule.onNodeWithText("Found").performScrollTo().performClick()
@@ -299,6 +299,17 @@ class TeamHomeScreenTest {
         rule.onNodeWithText("Assign beacon zone").performScrollTo().performClick()
         rule.onNodeWithText("Network").performScrollTo().performClick()
         assertEquals(listOf("assign", "network"), opened)
+    }
+
+    @Test
+    fun writing_a_public_alert_warns_not_to_scare_people_and_status_is_explained() {
+        show()
+        rule.onNodeWithText("More").performClick()
+        rule.onNodeWithText("Public alert to all guests").performScrollTo().performClick()
+        rule.onNodeWithText("Nothing that could scare people", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("Cancel").performClick()
+        rule.onNode(hasText("Team") and SemanticsMatcher.expectValue(SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Tab)).performClick()
+        rule.onNodeWithText("Busy: you are with someone", substring = true).assertIsDisplayed()
     }
 
     @Test

@@ -288,6 +288,7 @@
     <string name="organizer_zone_count">Zones: %1$d / %2$d · up to 20 characters each</string>
     <string name="team_tab_team">Team</string>
     <string name="team_my_status">My status</string>
+    <string name="team_status_explained">Free: you can take the next call. Busy: you are with someone and cannot come right now. Your teammates see this.</string>
     <string name="team_free">Free</string>
     <string name="team_busy">I\'m busy</string>
     <string name="team_broadcast_title">Broadcast</string>
@@ -306,6 +307,7 @@
     <string name="team_old_code">Someone is still on an old team code. Show them the new one.</string>
     <string name="public_alert_open">Public alert to all guests</string>
     <string name="public_alert_label">Message to all guests</string>
+    <string name="public_alert_calm">Write calmly and clearly. Nothing that could scare people or cause panic, such as “fire” or “run”. In an emergency, follow the evacuation plan.</string>
     <string name="public_alert_confirm_title">Send to all guest phones?</string>
     <string name="public_alert_confirm_text">"%1$s" It only reaches phones with Fairylight and Bluetooth on. It never replaces the evacuation procedure.</string>
     <string name="public_alert_send">Send to all guests</string>
