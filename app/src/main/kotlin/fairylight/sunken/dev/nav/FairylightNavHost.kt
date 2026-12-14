@@ -50,6 +50,7 @@ import fairylight.sunken.dev.ui.team.TeamHomeScreen
 import fairylight.sunken.dev.ui.team.TeamActions
 import fairylight.sunken.dev.ui.team.TeamProfileDialog
 import fairylight.sunken.dev.ui.team.TeamViewModel
+import fairylight.sunken.dev.team.ProfileState
 import androidx.compose.runtime.saveable.rememberSaveable
 import fairylight.sunken.dev.ui.setup.SetupBanner
 import fairylight.sunken.dev.ui.setup.SetupRoute
@@ -174,17 +175,20 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                     )
                 } else if (currentMode is EventMode.Team) {
                     var secure by remember { mutableStateOf(isDeviceSecure(appContext)) }
+                    var notificationsOn by remember { mutableStateOf(androidx.core.app.NotificationManagerCompat.from(appContext).areNotificationsEnabled()) }
                     LifecycleResumeEffect(Unit) {
                         secure = isDeviceSecure(appContext)
+                        notificationsOn = androidx.core.app.NotificationManagerCompat.from(appContext).areNotificationsEnabled()
                         onPauseOrDispose { }
                     }
                     val session by container.team.collectAsStateWithLifecycle()
-                    val profile by container.teamProfile.collectAsStateWithLifecycle()
+                    val profileState by container.teamProfileState.collectAsStateWithLifecycle()
+                    val profile = (profileState as? ProfileState.Loaded)?.profile
                     var editingProfile by rememberSaveable { mutableStateOf(false) }
                     val scope = rememberCoroutineScope()
                     val current = session
                     if (current != null) {
-                        val teamVm = viewModel(key = "team-${currentMode.team.event.eventId.value}") {
+                        val teamVm = viewModel(key = "team-${System.identityHashCode(current)}") {
                             TeamViewModel(current, container.teamProfile, container.clock, System::currentTimeMillis)
                         }
                         val ui by teamVm.ui.collectAsStateWithLifecycle()
@@ -199,6 +203,17 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                                 shareCode = { shareTonightsCode(context, resources, currentMode) },
                                 editProfile = { editingProfile = true },
                             ),
+                            notificationsAllowed = notificationsOn,
+                            onOpenAppSettings = {
+                                try {
+                                    appContext.startActivity(
+                                        android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                            .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, appContext.packageName)
+                                            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+                                    )
+                                } catch (_: android.content.ActivityNotFoundException) {
+                                }
+                            },
                             onShowCodes = { backStack.add(Route.Codes) },
                             onOpenSettings = { backStack.add(Route.Settings) },
                             onSetScreenLock = {
@@ -212,7 +227,7 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                             },
                         )
                     }
-                    if (profile == null || editingProfile) {
+                    if ((profileState is ProfileState.Loaded && profile == null) || editingProfile) {
                         TeamProfileDialog(
                             zones = currentMode.team.event.zones,
                             initial = profile,

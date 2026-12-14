@@ -75,7 +75,7 @@ class MeshService : Service() {
         loop = null
         ringing?.cancel()
         ringing = null
-        ringer.update(ringing = false, place = null)
+        ringer.stop()
         container.radio.stop()
         container.techLog.log("service", "stopped")
         super.onDestroy()
@@ -96,7 +96,7 @@ class MeshService : Service() {
             }
             .collect { alert ->
                 val zones = container.events.mode.value.event?.zones.orEmpty()
-                ringer.update(ringing = alert != null, place = alert?.zone?.value?.let(zones::getOrNull))
+                ringer.update(alert?.id, place = alert?.zone?.value?.let(zones::getOrNull))
             }
     }
 

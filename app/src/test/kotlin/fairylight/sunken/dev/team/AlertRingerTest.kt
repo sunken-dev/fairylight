@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.media.AudioAttributes
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import fairylight.core.MessageId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -26,7 +27,7 @@ class AlertRingerTest {
 
     @Test
     fun rings_insistently_on_an_alarm_channel() {
-        ringer.update(ringing = true, place = "Bar")
+        ringer.update(MessageId(1), place = "Bar")
         val posted = shadowOf(manager).allNotifications.single()
         assertTrue("repeats until stopped", posted.flags and Notification.FLAG_INSISTENT != 0)
         assertEquals(Notification.CATEGORY_ALARM, posted.category)
@@ -38,9 +39,26 @@ class AlertRingerTest {
     }
 
     @Test
-    fun stops_when_nobody_needs_to_ring() {
-        ringer.update(ringing = true, place = "Bar")
-        ringer.update(ringing = false, place = null)
+    fun alerts_without_zone_ring_too() {
+        ringer.update(MessageId(1), place = null)
+        assertEquals(1, shadowOf(manager).allNotifications.size)
+    }
+
+    @Test
+    fun a_second_alert_rings_again() {
+        ringer.update(MessageId(1), place = null)
+        manager.cancelAll()
+        ringer.update(MessageId(2), place = null)
+        assertEquals(1, shadowOf(manager).allNotifications.size)
+    }
+
+    @Test
+    fun stops_when_nobody_needs_to_ring_and_stays_off_once_stopped() {
+        ringer.update(MessageId(1), place = "Bar")
+        ringer.update(null, place = null)
+        assertTrue(shadowOf(manager).allNotifications.isEmpty())
+        ringer.stop()
+        ringer.update(MessageId(3), place = "Bar")
         assertTrue(shadowOf(manager).allNotifications.isEmpty())
     }
 }

@@ -216,7 +216,7 @@
     <string name="alert_state_new">Nobody has answered yet.</string>
     <string name="alert_state_received">Received. Nobody is coming yet.</string>
     <string name="alert_state_coming">Someone is coming.</string>
-    <string name="alert_state_coming_me">You are coming</string>
+    <string name="alert_state_coming_me">You are coming.</string>
     <string name="alert_state_resolved">Resolved by %1$s</string>
     <string name="alert_coming">I\'m coming</string>
     <string name="alert_resolve">Resolved</string>
@@ -238,4 +238,6 @@
     <string name="ringing_channel">Alerts for the team</string>
     <string name="ringing_title">Someone needs help</string>
     <string name="ringing_text">Zone: %1$s. Tap to open.</string>
+    <string name="ringing_text_no_zone">Tap to open.</string>
+    <string name="team_notifications_off">Notifications are off. This phone cannot ring for alerts. Turn them on in the app settings.</string>
 </resources>

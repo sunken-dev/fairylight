@@ -64,6 +64,14 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         }
     }
 
+    suspend fun clearTeamProfile() {
+        dataStore.edit {
+            it.remove(TEAM_EVENT)
+            it.remove(TEAM_NAME)
+            it.remove(TEAM_ZONE)
+        }
+    }
+
     private fun flag(key: Preferences.Key<Boolean>): Flow<Boolean> = dataStore.data.map { it[key] ?: false }
 
     private suspend fun set(key: Preferences.Key<Boolean>, value: Boolean) {

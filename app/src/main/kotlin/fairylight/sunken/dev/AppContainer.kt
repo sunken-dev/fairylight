@@ -48,6 +48,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import fairylight.core.event.TeamCode
 import fairylight.sunken.dev.team.TeamSession
 import fairylight.sunken.dev.team.TeamProfile
+import fairylight.sunken.dev.team.ProfileState
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.StateFlow
@@ -109,9 +110,13 @@ class AppContainer(context: Context, storageAead: Aead?, onEventEnded: ((String)
 
     private val openAlerts = OpenAlertStore(File(context.filesDir, "open-alert"))
 
-    /** This phone's team profile for tonight's event, if it is a team phone and has one. */
-    val teamProfile: StateFlow<TeamProfile?> = events.mode
-        .flatMapLatest { mode -> mode.event?.let { settings.teamProfile(it.eventId) } ?: flowOf(null) }
+    /** This phone's team profile for tonight's event; Loading until storage has been read. */
+    val teamProfileState: StateFlow<ProfileState> = events.mode
+        .flatMapLatest { mode -> mode.event?.let { event -> settings.teamProfile(event.eventId).map { ProfileState.Loaded(it) } } ?: flowOf(ProfileState.Loaded(null)) }
+        .stateIn(appScope, SharingStarted.Eagerly, ProfileState.Loading)
+
+    val teamProfile: StateFlow<TeamProfile?> = teamProfileState
+        .map { (it as? ProfileState.Loaded)?.profile }
         .stateIn(appScope, SharingStarted.Eagerly, null)
 
     private val _team = MutableStateFlow<TeamSession?>(null)
@@ -161,7 +166,11 @@ class AppContainer(context: Context, storageAead: Aead?, onEventEnded: ((String)
                 realTracker.useVerifier(verifierFor(mode))
                 // An open alert belongs to its event: leaving, wiping or replacing the event ends it too.
                 val currentEvent = mode.event?.eventId
-                if (previousEvent != null && currentEvent != previousEvent) realTracker.reset()
+                if (previousEvent != null && currentEvent != previousEvent) {
+                    realTracker.reset()
+                    // Event-scoped data is wiped with the event (spec: Data lifetime).
+                    appScope.launch { settings.clearTeamProfile() }
+                }
                 previousEvent = currentEvent
             }
         }

@@ -55,7 +55,9 @@ private fun AlertCard(team: TeamCode, ui: TeamUi, alert: TeamAlert, actions: Tea
         ),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(zoneName(team.event, alert.zone), style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
+            // The texts are read as one item; the buttons stay separate actions.
+            Column(Modifier.semantics(mergeDescendants = true) { heading() }, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(zoneName(team.event, alert.zone), style = MaterialTheme.typography.titleLarge)
             Text("${ago(ui.monoNow, alert.heardAtMillis)} · ${clockTime(ui.wallTimeOf(alert.heardAtMillis))}", style = MaterialTheme.typography.bodyMedium)
             alert.guest?.let {
                 val text = if (team.event.identity == GuestIdentity.WRIST_NUMBER) R.string.alert_guest_number else R.string.alert_guest_name
@@ -63,6 +65,7 @@ private fun AlertCard(team: TeamCode, ui: TeamUi, alert: TeamAlert, actions: Tea
             }
             if (!alert.hasEventCode) Text(stringResource(R.string.alert_no_code), style = MaterialTheme.typography.bodyMedium)
             Text(phaseText(alert), style = MaterialTheme.typography.titleMedium)
+            }
             if (open) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
                     if (urgent) Button(onClick = { actions.imComing(alert.id) }) { Text(stringResource(R.string.alert_coming)) }

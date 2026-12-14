@@ -215,7 +215,7 @@
     <string name="alert_state_new">Noch niemand hat geantwortet.</string>
     <string name="alert_state_received">Empfangen. Noch kommt niemand.</string>
     <string name="alert_state_coming">Jemand kommt.</string>
-    <string name="alert_state_coming_me">Du kommst</string>
+    <string name="alert_state_coming_me">Du kommst.</string>
     <string name="alert_state_resolved">Erledigt von %1$s</string>
     <string name="alert_coming">Ich komme</string>
     <string name="alert_resolve">Erledigt</string>
@@ -237,4 +237,6 @@
     <string name="ringing_channel">Rufe fürs Team</string>
     <string name="ringing_title">Jemand braucht Hilfe</string>
     <string name="ringing_text">Zone: %1$s. Tippen zum Öffnen.</string>
+    <string name="ringing_text_no_zone">Tippen zum Öffnen.</string>
+    <string name="team_notifications_off">Benachrichtigungen sind aus. Dieses Handy kann bei Rufen nicht klingeln. Schalte sie in den App-Einstellungen ein.</string>
 </resources>

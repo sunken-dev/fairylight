@@ -1,6 +1,7 @@
 package fairylight.sunken.dev.ui.team
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -81,9 +82,25 @@ class TeamHomeScreenTest {
     }
 
     @Test
+    fun alert_card_is_read_as_one_item_with_its_state() {
+        show(TeamUi.EMPTY.copy(alerts = listOf(alert()), monoNow = now))
+        rule.onNode(hasText("Bar", substring = true) and hasText("Nobody has answered yet.", substring = true)).assertExists()
+    }
+
+    @Test
+    fun warns_when_notifications_are_off() {
+        rule.setContent {
+            FairylightTheme {
+                TeamHomeScreen(team = team, deviceSecure = true, notificationsAllowed = false, onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {})
+            }
+        }
+        rule.onNodeWithText("cannot ring", substring = true).assertIsDisplayed()
+    }
+
+    @Test
     fun when_i_am_coming_the_button_is_gone() {
         show(TeamUi.EMPTY.copy(alerts = listOf(alert(TeamAlertPhase.COMING, comingIsMe = true)), monoNow = now))
-        rule.onNodeWithText("You are coming").assertIsDisplayed()
+        rule.onNodeWithText("You are coming", substring = true).assertIsDisplayed()
         rule.onNodeWithText("I'm coming").assertDoesNotExist()
         rule.onNodeWithText("Resolved").assertIsDisplayed()
     }

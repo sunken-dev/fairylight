@@ -14,6 +14,7 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import fairylight.core.MessageId
 import fairylight.sunken.dev.MainActivity
 import fairylight.sunken.dev.R
 
@@ -24,15 +25,18 @@ import fairylight.sunken.dev.R
  */
 class AlertRinger(private val context: Context) {
     private val manager = context.getSystemService(NotificationManager::class.java)
-    private var showing: String? = null
+    private var showing: MessageId? = null
+    private var stopped = false
 
-    fun update(ringing: Boolean, place: String?) {
-        if (!ringing) {
+    /** Rings for [alertId] (null: stop). A new alert rings again even after the sound was silenced by opening the shade. */
+    @Synchronized
+    fun update(alertId: MessageId?, place: String?) {
+        if (alertId == null || stopped) {
             if (showing != null) NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID)
             showing = null
             return
         }
-        if (showing == place) return
+        if (showing == alertId) return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {
@@ -45,7 +49,7 @@ class AlertRinger(private val context: Context) {
             Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE,
         )
-        val text = context.getString(R.string.ringing_text, place ?: context.getString(R.string.alert_zone_unknown))
+        val text = if (place != null) context.getString(R.string.ringing_text, place) else context.getString(R.string.ringing_text_no_zone)
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_launcher_monochrome)
             .setContentTitle(context.getString(R.string.ringing_title))
@@ -58,9 +62,16 @@ class AlertRinger(private val context: Context) {
             .apply { flags = flags or Notification.FLAG_INSISTENT }
         try {
             NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification)
-            showing = place
+            showing = alertId
         } catch (_: SecurityException) {
         }
+    }
+
+    /** Stops ringing for good, e.g. when the service ends; later updates are ignored. */
+    @Synchronized
+    fun stop() {
+        stopped = true
+        update(null, null)
     }
 
     private fun ensureChannel() {

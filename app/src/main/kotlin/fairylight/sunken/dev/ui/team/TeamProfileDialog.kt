@@ -37,7 +37,7 @@ fun TeamProfileDialog(zones: List<String>, initial: TeamProfile?, onSave: (TeamP
                 Text(stringResource(R.string.team_profile_text), style = MaterialTheme.typography.bodyMedium)
                 OutlinedTextField(
                     value = name,
-                    onValueChange = { name = it.take(TeamMessage.MAX_NAME_LENGTH) },
+                    onValueChange = { name = it.filterNot(Char::isISOControl).let { v -> v.take(if (v.length > TeamMessage.MAX_NAME_LENGTH && Character.isHighSurrogate(v[TeamMessage.MAX_NAME_LENGTH - 1])) TeamMessage.MAX_NAME_LENGTH - 1 else TeamMessage.MAX_NAME_LENGTH) } },
                     label = { Text(stringResource(R.string.team_profile_name)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),

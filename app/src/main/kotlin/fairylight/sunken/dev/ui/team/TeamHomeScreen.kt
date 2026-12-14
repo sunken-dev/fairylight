@@ -49,6 +49,8 @@ fun TeamHomeScreen(
     onSetScreenLock: () -> Unit,
     ui: TeamUi = TeamUi.EMPTY,
     actions: TeamActions = TeamActions(),
+    notificationsAllowed: Boolean = true,
+    onOpenAppSettings: () -> Unit = {},
 ) {
     var tab by rememberSaveable { mutableIntStateOf(TeamTab.ALERTS.ordinal) }
     val openAlerts = ui.alerts.count { it.open }
@@ -88,6 +90,12 @@ fun TeamHomeScreen(
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
                     GuestStatusCard(stringResource(R.string.team_no_screen_lock), StatusTone.WARNING)
                     Button(onClick = onSetScreenLock, modifier = Modifier.padding(top = 8.dp)) { Text(stringResource(R.string.scan_set_screen_lock)) }
+                }
+            }
+            if (!notificationsAllowed) {
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                    GuestStatusCard(stringResource(R.string.team_notifications_off), StatusTone.WARNING)
+                    Button(onClick = onOpenAppSettings, modifier = Modifier.padding(top = 8.dp)) { Text(stringResource(R.string.setup_open_app_settings)) }
                 }
             }
             when (TeamTab.entries[tab]) {
