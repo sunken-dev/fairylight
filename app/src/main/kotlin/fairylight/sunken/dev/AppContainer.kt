@@ -42,7 +42,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.asStateFlow
+import fairylight.core.event.TeamCode
+import fairylight.sunken.dev.team.TeamSession
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -101,6 +105,11 @@ class AppContainer(context: Context, storageAead: Aead?, onEventEnded: ((String)
 
     private val openAlerts = OpenAlertStore(File(context.filesDir, "open-alert"))
 
+    private val _team = MutableStateFlow<TeamSession?>(null)
+
+    /** The team side of the mesh while this phone is a team phone; null otherwise. */
+    val team: StateFlow<TeamSession?> = _team.asStateFlow()
+
     init {
         val boot = MeshService.bootCount(context)
         openAlerts.load()?.let { saved ->
@@ -125,8 +134,15 @@ class AppContainer(context: Context, storageAead: Aead?, onEventEnded: ((String)
             }
         }
         var previousEvent = events.mode.value.event?.eventId
+        var currentTeam: TeamCode? = null
         appScope.launch(start = CoroutineStart.UNDISPATCHED) {
             events.mode.collect { mode ->
+                val teamCode = (mode as? EventMode.Team)?.team
+                if (teamCode != currentTeam) {
+                    _team.value?.close()
+                    _team.value = teamCode?.let { TeamSession(it, realNode, appScope, clock, profile = { null }) }
+                    currentTeam = teamCode
+                }
                 realTracker.useVerifier(verifierFor(mode))
                 // An open alert belongs to its event: leaving, wiping or replacing the event ends it too.
                 val currentEvent = mode.event?.eventId

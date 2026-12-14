@@ -1,0 +1,133 @@
+package fairylight.sunken.dev.team
+
+import fairylight.core.AlertReply
+import fairylight.core.Envelope
+import fairylight.core.GuestAlert
+import fairylight.core.MeshNode
+import fairylight.core.MessageId
+import fairylight.core.MonotonicClock
+import fairylight.core.ReplyKind
+import fairylight.core.TeamPayload
+import fairylight.core.WristNumber
+import fairylight.core.ZoneId
+import fairylight.core.event.TeamCode
+import fairylight.core.team.SightingEntry
+import fairylight.core.team.SightingLog
+import fairylight.core.team.TeamAlertInbox
+import fairylight.core.team.TeamCodec
+import fairylight.core.team.TeamMessage
+import fairylight.sunken.dev.crypto.EventKeys
+import fairylight.sunken.dev.crypto.HpkeWristOpener
+import fairylight.sunken.dev.crypto.TinkReplySigner
+import fairylight.sunken.dev.crypto.TinkReplyVerifier
+import fairylight.sunken.dev.crypto.TinkTeamCipher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlin.random.Random
+
+/**
+ * The team side of the mesh for one team code: alerts with their replies, guest texts and
+ * resolutions, and sightings. The node never hands a phone its own messages back, so this
+ * phone's own actions are applied locally right away.
+ */
+class TeamSession(
+    private val team: TeamCode,
+    private val node: MeshNode,
+    parent: CoroutineScope,
+    private val clock: MonotonicClock,
+    private val profile: () -> TeamProfile?,
+    private val random: Random = Random.Default,
+) : AutoCloseable {
+    private val job = SupervisorJob(parent.coroutineContext[Job])
+    private val scope = CoroutineScope(parent.coroutineContext + job)
+    private val eventId = team.event.eventId
+    private val cipher = TinkTeamCipher(team)
+    private val signer = TinkReplySigner(team)
+    private val opener = HpkeWristOpener(team)
+
+    val inbox = TeamAlertInbox(eventId, TinkReplyVerifier(EventKeys.entranceFor(team)), clock)
+    val sightings = SightingLog(team.event.identity)
+
+    init {
+        scope.launch(start = CoroutineStart.UNDISPATCHED) { node.delivered.collect(::onDelivered) }
+    }
+
+    suspend fun imComing(alertId: MessageId) {
+        inbox.markComing(alertId)
+        reply(alertId, ReplyKind.COMING)
+    }
+
+    suspend fun resolve(alertId: MessageId) {
+        val message = TeamMessage.AlertResolved(alertId, myName())
+        inbox.onTeamMessage(message)
+        send(message)
+    }
+
+    /** [who] in the event's guest identity, or null when unknown. */
+    suspend fun reportSighting(who: String?, zone: ZoneId) {
+        val cleaned = who?.let(team.event.identity::limit)?.takeIf { it.isNotEmpty() }
+        val message = TeamMessage.Sighting(cleaned, zone, myName())
+        val sent = send(message) ?: return
+        sightings.add(SightingEntry(sent.id, cleaned, zone, message.reporter, clock.nowMillis()))
+    }
+
+    override fun close() = job.cancel()
+
+    private fun onDelivered(env: Envelope) {
+        when (val body = env.body) {
+            is GuestAlert -> {
+                inbox.onDelivered(env)
+                if (inbox.needsReceived(env.id)) confirmLater(env.id)
+            }
+            is AlertReply -> inbox.onDelivered(env)
+            is WristNumber -> if (env.eventId == eventId) {
+                opener.open(body.alertId, body.ciphertext)
+                    ?.let(team.event.identity::limit)
+                    ?.takeIf { it.isNotEmpty() }
+                    ?.let { inbox.onGuestText(body.alertId, it) }
+            }
+            is TeamPayload -> if (env.eventId == eventId) {
+                cipher.open(body.ciphertext)?.let(TeamCodec::decode)?.let { onTeamMessage(it, env) }
+            }
+        }
+    }
+
+    private fun onTeamMessage(message: TeamMessage, env: Envelope) {
+        when (message) {
+            is TeamMessage.AlertResolved -> inbox.onTeamMessage(message)
+            is TeamMessage.Sighting -> if (message.zone.value in team.event.zones.indices) {
+                val who = message.who?.let(team.event.identity::limit)?.takeIf { it.isNotEmpty() }
+                sightings.add(SightingEntry(env.id, who, message.zone, message.reporter, clock.nowMillis() - env.ageMillis))
+            }
+        }
+    }
+
+    /** Spec: the first team phone confirms. A random pause lets one phone go first; the others then see its reply. */
+    private fun confirmLater(alertId: MessageId) {
+        scope.launch {
+            delay(random.nextLong(0, RECEIVED_JITTER_MILLIS + 1))
+            if (inbox.needsReceived(alertId)) reply(alertId, ReplyKind.RECEIVED)
+        }
+    }
+
+    private suspend fun reply(alertId: MessageId, kind: ReplyKind) {
+        val sent = node.send(AlertReply(alertId, kind, signer.sign(alertId, kind)), eventId)
+        inbox.onDelivered(sent)
+    }
+
+    private suspend fun send(message: TeamMessage): Envelope? {
+        val plain = TeamCodec.encodeOrNull(message) ?: return null
+        return node.send(TeamPayload(cipher.seal(plain)), eventId)
+    }
+
+    private fun myName(): String = profile()?.name?.trim()?.takeIf(TeamProfile::validName) ?: FALLBACK_NAME
+
+    private companion object {
+        const val RECEIVED_JITTER_MILLIS = 1_500L
+        const val FALLBACK_NAME = "Team"
+    }
+}

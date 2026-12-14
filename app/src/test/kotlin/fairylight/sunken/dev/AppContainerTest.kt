@@ -67,6 +67,21 @@ class AppContainerTest {
     }
 
     @Test
+    fun team_mode_runs_a_team_session_until_the_event_is_left() {
+        val context = ApplicationProvider.getApplicationContext<FairylightApp>()
+        val aead = com.google.crypto.tink.KeysetHandle.generateNew(
+            com.google.crypto.tink.aead.PredefinedAeadParameters.AES256_GCM, EventKeys.config,
+        ).getPrimitive(EventKeys.config, com.google.crypto.tink.Aead::class.java)
+        val fresh = AppContainer(context, aead, onEventEnded = {})
+        assertEquals(null, fresh.team.value)
+        val now = System.currentTimeMillis()
+        fresh.events.createEvent(EventInfo(EventId(12), "Party", now, now + 3_600_000L, 1, listOf("Bar")))
+        runBlocking { withTimeout(5_000) { while (fresh.team.value == null) kotlinx.coroutines.delay(10) } }
+        fresh.events.leave()
+        runBlocking { withTimeout(5_000) { while (fresh.team.value != null) kotlinx.coroutines.delay(10) } }
+    }
+
+    @Test
     fun ended_event_is_left_automatically_and_announced() {
         val context = ApplicationProvider.getApplicationContext<FairylightApp>()
         val aead = com.google.crypto.tink.KeysetHandle.generateNew(
