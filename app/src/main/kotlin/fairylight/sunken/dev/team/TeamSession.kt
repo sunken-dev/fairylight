@@ -132,7 +132,7 @@ class TeamSession(
     /** Asks the other team members to come to [zone]; rings on their phones. */
     suspend fun callTeam(zone: ZoneId): Boolean {
         if (zone.value !in team.event.zones.indices) return false
-        val call = TeamMessage.TeamCall(MessageId(random.nextLong()), wallClock(), myName(), zone)
+        val call = TeamMessage.TeamCall(MessageId(random.nextLong()), wallClock(), myName(), zone, memberId)
         if (!send(call)) return false
         inbox.onTeamCall(call, origin = node.self, hops = 0, ageMillis = 0, mine = true)
         return true
@@ -238,7 +238,7 @@ class TeamSession(
         val message = current.cipher.open(payload.ciphertext)?.let(TeamCodec::decode) ?: return
         if (!TeamTime.plausible(message.atWall, current.team.event, wallClock())) return
         if (message is TeamMessage.TeamCall) {
-            if (message.zone.value in current.team.event.zones.indices) inbox.onTeamCall(message, env.origin, env.hops, env.ageMillis, mine = false)
+            if (message.zone.value in current.team.event.zones.indices) inbox.onTeamCall(message, env.origin, env.hops, env.ageMillis, mine = message.member == memberId)
             return
         }
         apply(message)

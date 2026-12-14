@@ -316,6 +316,35 @@ class TeamSessionTest {
     }
 
     @Test
+    fun my_own_call_synced_back_after_a_restart_does_not_ring_me() = runTest {
+        val world = World(this)
+        val a = world.node(2)
+        val b = world.node(3)
+        world.air.link(PeerId(2), PeerId(3))
+        val heardAtSam = mutableListOf<fairylight.core.Envelope>()
+        backgroundScope.launch { b.delivered.collect { heardAtSam += it } }
+        val kim = session(world, a, "Kim", seed = 1)
+        session(world, b, "Sam", seed = 2)
+        runCurrent()
+        heardAtSam.clear()
+        kim.callTeam(ZoneId(1))
+        runCurrent()
+        val callEnvelope = heardAtSam.single()
+        kim.close()
+        world.air.unlink(PeerId(2), PeerId(3))
+        // The same phone after a restart: new node id, same member id for this event; Sam passes the call on again.
+        val restarted = world.node(4)
+        val again = session(world, restarted, "Kim", seed = 1)
+        world.air.link(PeerId(4), PeerId(3))
+        runCurrent()
+        b.resend(callEnvelope)
+        runCurrent()
+        val call = again.inbox.alerts.value.single()
+        assertTrue(call.mine)
+        assertEquals(false, again.inbox.ringing.value)
+    }
+
+    @Test
     fun a_call_to_an_unknown_zone_is_refused() = runTest {
         val world = World(this)
         val kim = session(world, world.node(2), "Kim")

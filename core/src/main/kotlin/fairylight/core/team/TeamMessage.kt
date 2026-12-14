@@ -28,8 +28,12 @@ sealed interface TeamMessage {
 
     data class Found(val missingId: MessageId, override val atWall: Long, val by: String) : TeamMessage
 
-    /** A team member asks the others to come to [zone]; it rings like a guest alert. */
-    data class TeamCall(val id: MessageId, override val atWall: Long, val from: String, val zone: ZoneId) : TeamMessage
+    /**
+     * A team member asks the others to come to [zone]; it rings like a guest alert. [member] is
+     * the caller's member id (see Status), so the caller's phone recognises its own call also
+     * after a restart.
+     */
+    data class TeamCall(val id: MessageId, override val atWall: Long, val from: String, val zone: ZoneId, val member: Long) : TeamMessage
 
     /** A team member is on the way to a teammate's call. */
     data class Coming(val callId: MessageId, override val atWall: Long, val by: String) : TeamMessage

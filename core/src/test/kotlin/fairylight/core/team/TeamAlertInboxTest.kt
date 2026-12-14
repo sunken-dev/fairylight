@@ -25,12 +25,20 @@ class TeamAlertInboxTest {
 
     private fun only() = inbox.alerts.value.single()
 
-    private fun call(id: Long, from: String = "Kim", zone: Int = 1, at: Long = 500) = TeamMessage.TeamCall(MessageId(id), at, from, ZoneId(zone))
+    private fun call(id: Long, from: String = "Kim", zone: Int = 1, at: Long = 500) = TeamMessage.TeamCall(MessageId(id), at, from, ZoneId(zone), member = 7)
+
+    @Test
+    fun a_signed_guest_reply_never_names_who_comes_to_a_teammate_call() {
+        inbox.onTeamCall(call(5), origin = fairylight.core.PeerId(9), hops = 1, ageMillis = 0, mine = false)
+        inbox.onDelivered(reply(MessageId(5), ReplyKind.COMING, good))
+        assertNull(only().comingBy)
+    }
 
     @Test
     fun a_teammate_call_rings_others_with_who_and_where() {
         inbox.onTeamCall(call(5), origin = fairylight.core.PeerId(9), hops = 1, ageMillis = 10_000, mine = false)
         assertEquals("Kim", only().teammate)
+        assertNull(only().comingBy)
         assertEquals(ZoneId(1), only().zone)
         assertEquals(90_000, only().heardAtMillis)
         assertEquals(fairylight.core.PeerId(9), only().origin)
