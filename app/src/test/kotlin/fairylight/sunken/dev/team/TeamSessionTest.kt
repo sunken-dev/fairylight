@@ -443,6 +443,20 @@ class TeamSessionTest {
     }
 
     @Test
+    fun a_sighting_carries_a_short_note() = runTest {
+        val world = World(this)
+        val a = world.node(2)
+        val b = world.node(3)
+        world.air.link(PeerId(2), PeerId(3))
+        val kim = session(world, a, "Kim", seed = 1)
+        val sam = session(world, b, "Sam", seed = 2)
+        runCurrent()
+        assertTrue(kim.reportSighting("17", ZoneId(1), note = "  Left towards the exit "))
+        runCurrent()
+        assertEquals("Left towards the exit", sam.sightings.entries.value.single().note)
+    }
+
+    @Test
     fun a_call_to_an_unknown_zone_is_refused() = runTest {
         val world = World(this)
         val kim = session(world, world.node(2), "Kim")

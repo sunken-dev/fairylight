@@ -41,6 +41,8 @@ object TeamCodec {
                 buffer.put(KIND_SIGHTING).putLong(message.atWall).putLong(message.id.value).putZone(message.zone)
                 if (message.who == null) buffer.put(NO_WHO) else buffer.put(HAS_WHO).putWho(message.who)
                 buffer.putName(message.reporter)
+                require(message.note == null || (message.note.isNotBlank() && message.note.length <= TeamMessage.MAX_SIGHTING_NOTE_LENGTH)) { "Bad note" }
+                buffer.putText(message.note.orEmpty())
             }
             is TeamMessage.AlertResolved -> buffer.put(KIND_RESOLVED).putLong(message.atWall).putLong(message.alertId.value).putName(message.by)
             is TeamMessage.Broadcast -> buffer.put(KIND_BROADCAST).putLong(message.atWall).putLong(message.id.value)
@@ -82,7 +84,10 @@ object TeamCodec {
                         HAS_WHO -> buffer.getWho() ?: return null
                         else -> return null
                     }
-                    TeamMessage.Sighting(id, at, who, zone, buffer.getName() ?: return null)
+                    val reporter = buffer.getName() ?: return null
+                    val note = buffer.getText()
+                    if (note.length > TeamMessage.MAX_SIGHTING_NOTE_LENGTH || (note.isNotEmpty() && note.isBlank())) return null
+                    TeamMessage.Sighting(id, at, who, zone, reporter, note.ifEmpty { null })
                 }
                 KIND_RESOLVED -> TeamMessage.AlertResolved(MessageId(buffer.getLong()), at, buffer.getName() ?: return null)
                 KIND_BROADCAST -> {

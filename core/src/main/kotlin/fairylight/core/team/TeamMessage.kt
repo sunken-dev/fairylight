@@ -12,7 +12,7 @@ sealed interface TeamMessage {
     val atWall: Long
 
     /** Someone suspicious was seen: [who] in the event's guest identity, null when unknown. [id] is random, so copies are recognised. */
-    data class Sighting(val id: MessageId, override val atWall: Long, val who: String?, val zone: ZoneId, val reporter: String) : TeamMessage
+    data class Sighting(val id: MessageId, override val atWall: Long, val who: String?, val zone: ZoneId, val reporter: String, val note: String? = null) : TeamMessage
 
     /** A team member closed a guest alert. */
     data class AlertResolved(val alertId: MessageId, override val atWall: Long, val by: String) : TeamMessage
@@ -74,5 +74,6 @@ sealed interface TeamMessage {
         const val MAX_NOTE_LENGTH = 120
         const val MAX_PRONOUNS_LENGTH = 16
         const val MAX_HEARD = 40
+        const val MAX_SIGHTING_NOTE_LENGTH = 80
     }
 }

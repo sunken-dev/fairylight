@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /** One report of a suspicious person; [atWall] is when it was made, by the reporter's clock (tamper-proof, see TeamMessage). */
-data class SightingEntry(val id: MessageId, val who: String?, val zone: ZoneId, val reporter: String, val atWall: Long)
+data class SightingEntry(val id: MessageId, val who: String?, val zone: ZoneId, val reporter: String, val atWall: Long, val note: String? = null)
 
 /**
  * Tonight's sightings, so the team sees how often and where someone was already reported.
