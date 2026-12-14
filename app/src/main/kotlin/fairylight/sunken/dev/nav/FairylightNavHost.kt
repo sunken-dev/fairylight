@@ -378,7 +378,7 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                 ScanScreen(viewModel = vm, onDone = { backStack.removeLastOrNull() }, onBack = { backStack.removeLastOrNull() }, importing = true)
             }
             entry<Route.NewEvent> {
-                val vm = viewModel { NewEventViewModel(container.events, wallClock = System::currentTimeMillis) }
+                val vm = viewModel { NewEventViewModel(container.events, wallClock = System::currentTimeMillis, draft = container.newEventDraft) }
                 NewEventScreen(
                     viewModel = vm,
                     deviceSecure = { isDeviceSecure(appContext) },

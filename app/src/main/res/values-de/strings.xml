@@ -281,6 +281,9 @@
     <string name="sighting_where_fixed">%1$s (deine letzte Zone)</string>
     <string name="organizer_reporter_zone">Meldende wählen die Zone</string>
     <string name="organizer_reporter_zone_hint">Wenn das aus ist, nutzt eine Meldung immer die letzte Zone der meldenden Person.</string>
+    <string name="organizer_public_alerts">Nachrichten an alle Gäste</string>
+    <string name="organizer_public_alerts_hint">Das Team kann auf allen Gäste-Handys eine Nachricht zeigen, z. B. „Die Bar schließt um 2“. Aus: Gäste-Handys ignorieren solche Nachrichten.</string>
+    <string name="organizer_zone_count">Zonen: %1$d / %2$d · je bis zu 20 Zeichen</string>
     <string name="team_tab_team">Team</string>
     <string name="team_my_status">Mein Status</string>
     <string name="team_free">Frei</string>

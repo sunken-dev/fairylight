@@ -282,6 +282,9 @@
     <string name="sighting_where_fixed">%1$s (your last zone)</string>
     <string name="organizer_reporter_zone">Reporters choose the zone</string>
     <string name="organizer_reporter_zone_hint">If this is off, a report always uses the reporter\'s last zone.</string>
+    <string name="organizer_public_alerts">Messages to all guests</string>
+    <string name="organizer_public_alerts_hint">The team can show a message on every guest phone, e.g. "Bar closes at 2". Off: guest phones ignore such messages.</string>
+    <string name="organizer_zone_count">Zones: %1$d / %2$d · up to 20 characters each</string>
     <string name="team_tab_team">Team</string>
     <string name="team_my_status">My status</string>
     <string name="team_free">Free</string>

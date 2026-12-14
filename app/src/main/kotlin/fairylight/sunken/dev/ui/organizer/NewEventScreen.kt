@@ -9,6 +9,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import fairylight.core.event.EventInfo
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -91,6 +95,16 @@ fun NewEventScreen(viewModel: NewEventViewModel, deviceSecure: () -> Boolean, on
                 },
             )
         },
+        // Always in reach, however many zones the list holds.
+        bottomBar = {
+            Button(
+                onClick = {
+                    triedToCreate = true
+                    if (viewModel.create(deviceSecure())) onCreated()
+                },
+                modifier = Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(horizontal = 16.dp, vertical = 8.dp).heightIn(min = 56.dp),
+            ) { Text(stringResource(R.string.organizer_create), style = MaterialTheme.typography.titleMedium) }
+        },
     ) { padding ->
         Column(
             Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
@@ -148,7 +162,41 @@ fun NewEventScreen(viewModel: NewEventViewModel, deviceSecure: () -> Boolean, on
                 }
                 Switch(checked = state.reporterPicksZone, onCheckedChange = null)
             }
+            Row(
+                Modifier.fillMaxWidth().toggleable(value = state.publicAlerts, role = Role.Switch, onValueChange = viewModel::setPublicAlerts),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.organizer_public_alerts), style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.organizer_public_alerts_hint), style = MaterialTheme.typography.bodyMedium)
+                }
+                Switch(checked = state.publicAlerts, onCheckedChange = null)
+            }
             Text(stringResource(R.string.organizer_zones), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+            // The input sits above the list, so adding zones never moves it.
+            Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val add = {
+                    zoneProblem = viewModel.addZone(zoneInput)
+                    if (zoneProblem == null) zoneInput = ""
+                }
+                OutlinedTextField(
+                    value = zoneInput,
+                    onValueChange = {
+                        zoneInput = it.take(EventInfo.MAX_ZONE_LENGTH)
+                        zoneProblem = null
+                    },
+                    label = { Text(stringResource(R.string.organizer_add_zone)) },
+                    isError = zoneProblem != null,
+                    supportingText = {
+                        Text(zoneProblem?.let { stringResource(zoneProblemText(it)) } ?: stringResource(R.string.organizer_zone_count, state.zones.size, EventInfo.MAX_ZONES))
+                    },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { add() }),
+                    modifier = Modifier.weight(1f),
+                )
+                Button(onClick = add, enabled = state.zones.size < EventInfo.MAX_ZONES, modifier = Modifier.padding(top = 8.dp)) { Text(stringResource(R.string.organizer_add)) }
+            }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 state.zones.forEach { z ->
                     InputChip(
@@ -161,37 +209,9 @@ fun NewEventScreen(viewModel: NewEventViewModel, deviceSecure: () -> Boolean, on
                     )
                 }
             }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                val add = {
-                    zoneProblem = viewModel.addZone(zoneInput)
-                    if (zoneProblem == null) zoneInput = ""
-                }
-                OutlinedTextField(
-                    value = zoneInput,
-                    onValueChange = {
-                        zoneInput = it
-                        zoneProblem = null
-                    },
-                    label = { Text(stringResource(R.string.organizer_add_zone)) },
-                    isError = zoneProblem != null,
-                    supportingText = zoneProblem?.let { { Text(stringResource(zoneProblemText(it))) } },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { add() }),
-                    modifier = Modifier.weight(1f),
-                )
-                Button(onClick = add) { Text(stringResource(R.string.organizer_add)) }
-            }
             if (triedToCreate) {
                 state.errors.forEach { GuestStatusCard(stringResource(errorText(it)), StatusTone.WARNING) }
             }
-            Button(
-                onClick = {
-                    triedToCreate = true
-                    if (viewModel.create(deviceSecure())) onCreated()
-                },
-                modifier = Modifier.fillMaxWidth(),
-            ) { Text(stringResource(R.string.organizer_create)) }
         }
     }
 

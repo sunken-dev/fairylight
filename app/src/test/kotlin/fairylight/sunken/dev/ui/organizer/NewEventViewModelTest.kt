@@ -33,6 +33,29 @@ class NewEventViewModelTest {
     }
 
     @Test
+    fun what_was_entered_survives_leaving_the_screen_until_the_event_is_created() {
+        val draft = kotlinx.coroutines.flow.MutableStateFlow<NewEventState?>(null)
+        val first = NewEventViewModel(repo, wallClock = { now }, defaultEnd = now + 6 * hour, draft = draft)
+        first.setName("Kellerparty")
+        first.addZone("Garden")
+        first.setPublicAlerts(true)
+        val again = NewEventViewModel(repo, wallClock = { now }, defaultEnd = now + 6 * hour, draft = draft)
+        assertEquals("Kellerparty", again.state.value.name)
+        assertTrue("Garden" in again.state.value.zones)
+        assertEquals(true, again.state.value.publicAlerts)
+        assertEquals(true, again.create(deviceSecure = true))
+        assertEquals(null, draft.value)
+        assertEquals(true, (repo.mode.value as EventMode.Team).team.event.publicAlerts)
+    }
+
+    @Test
+    fun public_alerts_are_off_by_default() {
+        vm.setName("Party")
+        vm.create(deviceSecure = true)
+        assertEquals(false, (repo.mode.value as EventMode.Team).team.event.publicAlerts)
+    }
+
+    @Test
     fun end_in_the_past_is_an_error() {
         vm.setName("P")
         vm.setEnd(now - 1)
@@ -58,9 +81,10 @@ class NewEventViewModelTest {
     fun zones_reject_blank_duplicate_too_long_and_too_many() {
         assertEquals(ZoneProblem.BLANK, vm.addZone("  "))
         assertEquals(ZoneProblem.DUPLICATE, vm.addZone("bar"))
-        assertEquals(ZoneProblem.TOO_LONG, vm.addZone("x".repeat(25)))
-        repeat(29) { assertEquals(null, vm.addZone("Zone $it")) }
-        assertEquals(32, vm.state.value.zones.size)
+        assertEquals(ZoneProblem.TOO_LONG, vm.addZone("x".repeat(21)))
+        assertEquals(null, vm.addZone("x".repeat(20)))
+        repeat(16) { assertEquals(null, vm.addZone("Zone $it")) }
+        assertEquals(20, vm.state.value.zones.size)
         assertEquals(ZoneProblem.TOO_MANY, vm.addZone("One more"))
     }
 

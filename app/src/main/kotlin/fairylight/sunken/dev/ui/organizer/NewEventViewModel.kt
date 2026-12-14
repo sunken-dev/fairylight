@@ -26,6 +26,8 @@ data class NewEventState(
     val errors: Set<NewEventError>,
     val identity: GuestIdentity = GuestIdentity.NAME,
     val reporterPicksZone: Boolean = true,
+    /** Off by default: a message to every guest phone can cause panic, so the organizer opts in. */
+    val publicAlerts: Boolean = false,
 ) {
     val expiresAtMillis: Long get() = EventRules.defaultExpiry(endMillis)
 }
@@ -36,8 +38,10 @@ class NewEventViewModel(
     private val wallClock: () -> Long,
     defaultEnd: Long = nextFourAm(wallClock()),
     defaultName: String = today(wallClock()),
+    /** Kept outside this screen, so leaving and coming back keeps what was entered until the event is created. */
+    private val draft: MutableStateFlow<NewEventState?> = MutableStateFlow(null),
 ) : ViewModel() {
-    private val _state = MutableStateFlow(validate(NewEventState(defaultName, defaultEnd, DEFAULT_ZONES, emptySet())))
+    private val _state = MutableStateFlow(validate(draft.value ?: NewEventState(defaultName, defaultEnd, DEFAULT_ZONES, emptySet())))
     val state: StateFlow<NewEventState> = _state.asStateFlow()
 
     fun setName(name: String) = change { it.copy(name = name) }
@@ -47,6 +51,8 @@ class NewEventViewModel(
     fun setIdentity(identity: GuestIdentity) = change { it.copy(identity = identity) }
 
     fun setReporterPicksZone(picks: Boolean) = change { it.copy(reporterPicksZone = picks) }
+
+    fun setPublicAlerts(allowed: Boolean) = change { it.copy(publicAlerts = allowed) }
 
     fun addZone(zone: String): ZoneProblem? {
         val name = zone.trim()
@@ -85,13 +91,17 @@ class NewEventViewModel(
                 zones = current.zones,
                 identity = current.identity,
                 reporterPicksZone = current.reporterPicksZone,
+                publicAlerts = current.publicAlerts,
             ),
         )
-        if (created == null) _state.value = current.copy(errors = setOf(NewEventError.NOT_SAVED))
+        if (created == null) _state.value = current.copy(errors = setOf(NewEventError.NOT_SAVED)) else draft.value = null
         return created != null
     }
 
-    private fun change(transform: (NewEventState) -> NewEventState) = _state.update { validate(transform(it)) }
+    private fun change(transform: (NewEventState) -> NewEventState) {
+        _state.update { validate(transform(it)) }
+        draft.value = _state.value
+    }
 
     private fun validate(state: NewEventState): NewEventState {
         val now = wallClock()
