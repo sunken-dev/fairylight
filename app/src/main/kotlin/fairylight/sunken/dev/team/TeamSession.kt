@@ -202,6 +202,7 @@ class TeamSession(
 
     /** Sends a signed message to every guest phone of this event. */
     suspend fun sendPublicAlert(text: String): Boolean {
+        if (!team.event.publicAlerts) return false
         val trimmed = text.trim().take(PublicAlert.MAX_TEXT_LENGTH)
         if (trimmed.isEmpty()) return false
         val id = randomMessageId(SecureRandom())

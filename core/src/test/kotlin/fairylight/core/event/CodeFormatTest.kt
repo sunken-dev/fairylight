@@ -14,7 +14,7 @@ class CodeFormatTest {
         createdAtMillis = 1_765_000_000_000,
         expiresAtMillis = 1_765_050_000_000,
         version = 3,
-        zones = (1..32).map { "Zone $it" },
+        zones = (1..20).map { "Zone $it" },
     )
     private val entrance = EntranceCode(info, verifyKey = ByteArray(40) { it.toByte() }, wristKey = ByteArray(50) { (it * 3).toByte() })
     private val team = TeamCode(info, teamKey = ByteArray(60) { 1 }, signingKey = ByteArray(70) { 2 }, wristPrivateKey = ByteArray(80) { 3 })
@@ -31,6 +31,21 @@ class CodeFormatTest {
         val text = CodeFormat.encodeTeam(team)
         assertTrue(text.startsWith("FLT1:"))
         assertEquals(DecodedCode.Team(team), CodeFormat.decode(text))
+    }
+
+    @Test
+    fun public_alerts_switch_round_trips() {
+        listOf(true, false).forEach { allowed ->
+            val code = EntranceCode(info.copy(publicAlerts = allowed), entrance.verifyKey, entrance.wristKey)
+            assertEquals(DecodedCode.Entrance(code), CodeFormat.decode(CodeFormat.encodeEntrance(code)))
+        }
+    }
+
+    @Test
+    fun at_most_twenty_zones_of_twenty_characters() {
+        val tooMany = EntranceCode(info.copy(zones = (1..21).map { "Z$it" }), entrance.verifyKey, entrance.wristKey)
+        val tooLong = EntranceCode(info.copy(zones = listOf("x".repeat(21))), entrance.verifyKey, entrance.wristKey)
+        listOf(tooMany, tooLong).forEach { code -> kotlin.test.assertFailsWith<IllegalArgumentException> { CodeFormat.encodeEntrance(code) } }
     }
 
     @Test
@@ -169,8 +184,8 @@ class CodeFormatTest {
     fun zone_count_above_limit_is_malformed_on_decode() {
         val bytes = payload(CodeFormat.encodeTeam(team))
         val zoneCountAt = 2 + 4 + 2 + info.name.encodeToByteArray().size + 8 + 8 + 4
-        assertEquals(32, bytes[zoneCountAt].toInt())
-        bytes[zoneCountAt] = 33
+        assertEquals(EventInfo.MAX_ZONES, bytes[zoneCountAt].toInt())
+        bytes[zoneCountAt] = (EventInfo.MAX_ZONES + 1).toByte()
         assertEquals(DecodedCode.Invalid(InvalidReason.MALFORMED), CodeFormat.decode("FLT1:" + b64(bytes)))
     }
 

@@ -435,6 +435,14 @@ class TeamSessionTest {
     }
 
     @Test
+    fun public_alerts_cannot_be_sent_when_the_event_does_not_allow_them() = runTest {
+        val world = World(this)
+        val closed = EventKeys.newEvent(eventInfo().copy(publicAlerts = false))
+        val kim = session(world, world.node(2), "Kim", code = closed)
+        assertEquals(false, kim.sendPublicAlert("Leave now"))
+    }
+
+    @Test
     fun a_call_to_an_unknown_zone_is_refused() = runTest {
         val world = World(this)
         val kim = session(world, world.node(2), "Kim")

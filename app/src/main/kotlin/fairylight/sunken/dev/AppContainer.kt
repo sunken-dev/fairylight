@@ -148,6 +148,9 @@ class AppContainer(context: Context, storageAead: Aead?, onEventEnded: ((String)
             ?: random.nextLong().also { saltFile.writeText(it.toString()) }
     }
 
+    /** The organizer's unfinished "New event" form, kept while the app runs. */
+    val newEventDraft = MutableStateFlow<fairylight.sunken.dev.ui.organizer.NewEventState?>(null)
+
     private val _publicAlerts = MutableStateFlow<List<fairylight.core.ShownPublicAlert>>(emptyList())
 
     @Volatile private var publicLog: fairylight.core.PublicAlertLog? = null
@@ -277,7 +280,7 @@ class AppContainer(context: Context, storageAead: Aead?, onEventEnded: ((String)
                     EventMode.None -> null
                 } ?: return@collectLatest
                 val verifier = fairylight.sunken.dev.crypto.TinkPublicAlertVerifier(entrance)
-                val log = fairylight.core.PublicAlertLog(entrance.event.eventId, verifier::verify, verifier::verifyWithdrawal)
+                val log = fairylight.core.PublicAlertLog(entrance.event.eventId, verifier::verify, verifier::verifyWithdrawal, allowed = entrance.event.publicAlerts)
                 publicLog = log
                 launch { log.alerts.collect { _publicAlerts.value = it } }
                 realNode.delivered.collect(log::onDelivered)

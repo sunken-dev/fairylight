@@ -35,6 +35,8 @@ class PublicAlertLog(
     private val eventId: EventId,
     private val verify: (Envelope, PublicAlert) -> Boolean,
     private val verifyWithdrawal: (PublicAlertWithdrawal) -> Boolean,
+    /** Off when the organizer did not allow public alerts for the event: nothing is ever shown. */
+    private val allowed: Boolean = true,
 ) {
     private val byId = LinkedHashMap<MessageId, ShownPublicAlert>()
     private val withdrawn = LinkedHashSet<MessageId>()
@@ -43,7 +45,7 @@ class PublicAlertLog(
 
     @Synchronized
     fun onDelivered(env: Envelope) {
-        if (env.eventId != eventId) return
+        if (!allowed || env.eventId != eventId) return
         when (val body = env.body) {
             is PublicAlert -> {
                 if (env.id in byId || env.id in withdrawn) return

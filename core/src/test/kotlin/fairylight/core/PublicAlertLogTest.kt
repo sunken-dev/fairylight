@@ -35,6 +35,13 @@ class PublicAlertLogTest {
     }
 
     @Test
+    fun events_without_public_alerts_show_none_even_when_signed() {
+        val closed = PublicAlertLog(EventId(42), verify = { _, _ -> true }, verifyWithdrawal = { true }, allowed = false)
+        closed.onDelivered(public(1, "Leave now", at = 10))
+        assertTrue(closed.alerts.value.isEmpty())
+    }
+
+    @Test
     fun a_signed_withdrawal_removes_the_alert() {
         log.onDelivered(public(1, "First", at = 10))
         log.onDelivered(public(2, "Second", at = 20))
