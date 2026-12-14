@@ -11,6 +11,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.getBoundsInRoot
+import org.junit.Assert.assertTrue
 import fairylight.core.event.GuestIdentity
 import org.junit.Assert.assertEquals
 import androidx.compose.ui.unit.Density
@@ -20,6 +23,7 @@ import fairylight.core.GuestPhase
 import fairylight.core.MessageId
 import fairylight.sunken.dev.ui.theme.FairylightTheme
 import org.junit.Rule
+import org.robolectric.annotation.Config
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -46,6 +50,17 @@ class GuestHomeScreenTest {
                 }
             }
         }
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun firefly_sits_in_the_middle_while_nothing_is_happening() {
+        show(state(GuestPhase.IDLE))
+        val root = rule.onRoot().getBoundsInRoot()
+        val firefly = rule.onNodeWithContentDescription("Call the awareness team").getBoundsInRoot()
+        val middle = (firefly.top + firefly.bottom) / 2
+        val height = root.bottom - root.top
+        assertTrue("firefly centre at ${middle / height} of the screen", middle > height * 0.38f && middle < height * 0.62f)
     }
 
     @Test

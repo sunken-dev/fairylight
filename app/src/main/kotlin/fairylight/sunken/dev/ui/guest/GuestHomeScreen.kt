@@ -2,6 +2,13 @@ package fairylight.sunken.dev.ui.guest
 
 import fairylight.sunken.dev.ui.common.transparentBarColors
 import androidx.compose.ui.graphics.Color
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.unit.Dp
+import androidx.compose.animation.core.VectorConverter
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import fairylight.sunken.dev.ui.theme.LocalReducedMotion
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -91,20 +98,41 @@ fun GuestHomeScreen(
     ) { padding ->
         // Room kept free under the content for [bottom]; it only grows, so changing guide texts never shift the firefly.
         var bottomReserve by remember { mutableIntStateOf(0) }
+        var bannerHeight by remember { mutableIntStateOf(0) }
+        val reducedMotion = LocalReducedMotion.current
         BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
+        // While nothing is happening the firefly sits in the middle of the free space; once an
+        // alert is open it glides up so the status fits below. The guide's space is a fixed
+        // estimate so the firefly never moves while the guide's text changes.
+        val idle = alert.phase == GuestPhase.IDLE
+        val guideSpace = if (bottom != null) PRACTICE_GUIDE_SPACE else 0.dp
+        val free = maxHeight - with(LocalDensity.current) { bannerHeight.toDp() } - guideSpace - 32.dp
+        val bandTarget = if (idle) free.coerceAtLeast(0.dp) else 0.dp
+        val band = remember { Animatable(bandTarget, Dp.VectorConverter) }
+        var wasIdle by remember { mutableStateOf(idle) }
+        LaunchedEffect(bandTarget, idle) {
+            if (idle != wasIdle && !reducedMotion) band.animateTo(bandTarget, tween(450)) else band.snapTo(bandTarget)
+            wasIdle = idle
+        }
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            banner()
-            BulbButton(onTriggered = onBulbTriggered, enabled = canCall)
-            Text(
-                stringResource(R.string.bulb_label),
-                style = MaterialTheme.typography.headlineSmall,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().clearAndSetSemantics {},
-            )
+            Box(Modifier.onSizeChanged { bannerHeight = it.height }) { banner() }
+            Column(
+                Modifier.fillMaxWidth().heightIn(min = band.value),
+                verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                BulbButton(onTriggered = onBulbTriggered, enabled = canCall)
+                Text(
+                    stringResource(R.string.bulb_label),
+                    style = MaterialTheme.typography.headlineSmall,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().clearAndSetSemantics {},
+                )
+            }
             if (onScanCode != null) ScanCodeCard(onScanCode)
             stateText(alert.phase)?.let { (text, tone) ->
                 GuestStatusCard(
@@ -142,6 +170,8 @@ fun GuestHomeScreen(
         }
     }
 }
+private val PRACTICE_GUIDE_SPACE = 200.dp
+
 private fun stateText(phase: GuestPhase): Pair<Int, StatusTone>? = when (phase) {
     GuestPhase.IDLE -> null
     GuestPhase.SENT -> R.string.guest_state_sent to StatusTone.PROGRESS
