@@ -11,6 +11,8 @@ data class EventInfo(
     val version: Int,
     val zones: List<String>,
     val identity: GuestIdentity = GuestIdentity.WRIST_NUMBER,
+    /** Whether a team member picks the zone of a report, or it is always their own current zone. */
+    val reporterPicksZone: Boolean = true,
 ) {
     companion object {
         const val MAX_NAME_LENGTH = 60

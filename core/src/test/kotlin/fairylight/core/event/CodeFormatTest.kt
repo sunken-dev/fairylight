@@ -42,11 +42,33 @@ class CodeFormatTest {
     }
 
     @Test
+    fun reporter_zone_choice_round_trips() {
+        val fixed = EntranceCode(info.copy(reporterPicksZone = false), entrance.verifyKey, entrance.wristKey)
+        assertEquals(DecodedCode.Entrance(fixed), CodeFormat.decode(CodeFormat.encodeEntrance(fixed)))
+    }
+
+    @Test
+    fun version_two_codes_let_reporters_choose_the_zone() {
+        val byName = EntranceCode(info.copy(identity = GuestIdentity.NAME, reporterPicksZone = false), entrance.verifyKey, entrance.wristKey)
+        val v3 = payload(CodeFormat.encodeEntrance(byName))
+        val flagsAt = identityIndex() + 1
+        val v2 = (v3.copyOfRange(0, flagsAt) + v3.copyOfRange(flagsAt + 1, v3.size)).also { it[0] = 2 }
+        val expected = EntranceCode(info.copy(identity = GuestIdentity.NAME), entrance.verifyKey, entrance.wristKey)
+        assertEquals(DecodedCode.Entrance(expected), CodeFormat.decode(entranceText(v2)))
+    }
+
+    @Test
+    fun unknown_event_flags_are_malformed() {
+        val bytes = payload(CodeFormat.encodeEntrance(entrance)).also { it[identityIndex() + 1] = 0x7F }
+        assertEquals(DecodedCode.Invalid(InvalidReason.MALFORMED), CodeFormat.decode(entranceText(bytes)))
+    }
+
+    @Test
     fun version_one_codes_still_read_as_wrist_number() {
         val byName = EntranceCode(info.copy(identity = GuestIdentity.NAME), entrance.verifyKey, entrance.wristKey)
         val v2 = payload(CodeFormat.encodeEntrance(byName))
         val identityAt = identityIndex()
-        val v1 = (v2.copyOfRange(0, identityAt) + v2.copyOfRange(identityAt + 1, v2.size)).also { it[0] = 1 }
+        val v1 = (v2.copyOfRange(0, identityAt) + v2.copyOfRange(identityAt + 2, v2.size)).also { it[0] = 1 }
         assertEquals(DecodedCode.Entrance(entrance), CodeFormat.decode(entranceText(v1)))
     }
 

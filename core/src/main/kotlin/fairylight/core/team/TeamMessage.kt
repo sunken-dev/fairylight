@@ -16,6 +16,7 @@ sealed interface TeamMessage {
 
     companion object {
         const val MAX_WHO_LENGTH = 40
-        const val MAX_NAME_LENGTH = 20
+        /** A team member as shown to the others: name, optionally with pronouns. */
+        const val MAX_NAME_LENGTH = 40
     }
 }

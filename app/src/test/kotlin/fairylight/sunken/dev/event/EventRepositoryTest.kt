@@ -33,11 +33,11 @@ class EventRepositoryTest {
 
     @Test
     fun team_event_stored_by_an_older_app_version_is_still_loaded() {
-        // The format-1 text of the same code: version byte 1 and no guest identity byte after the zones.
+        // The format-1 text of the same code: version byte 1, no guest identity and no flags byte after the zones.
         val v2 = java.util.Base64.getUrlDecoder().decode(teamText.removePrefix("FLT1:"))
         val event = team.event
         val identityAt = 2 + 4 + 2 + event.name.encodeToByteArray().size + 8 + 8 + 4 + 1 + event.zones.sumOf { 2 + it.encodeToByteArray().size }
-        val v1 = (v2.copyOfRange(0, identityAt) + v2.copyOfRange(identityAt + 1, v2.size)).also { it[0] = 1 }
+        val v1 = (v2.copyOfRange(0, identityAt) + v2.copyOfRange(identityAt + 2, v2.size)).also { it[0] = 1 }
         EventStore(file(), aead).write("FLT1:" + java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(v1))
 
         assertEquals(EventMode.Team(team), repo().mode.value)

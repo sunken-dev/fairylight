@@ -36,9 +36,15 @@ class TeamCodecTest {
     }
 
     @Test
+    fun reporter_names_with_pronouns_fit() {
+        val sighting = TeamMessage.Sighting(MessageId(5), "12", ZoneId(1), "Alexandra Kim (they/them)")
+        assertEquals(sighting, TeamCodec.decode(TeamCodec.encode(sighting)))
+    }
+
+    @Test
     fun overlong_or_empty_texts_are_rejected() {
         assertNull(TeamCodec.encodeOrNull(TeamMessage.Sighting(MessageId(1), "x".repeat(41), ZoneId(1), "Sam")))
         assertNull(TeamCodec.encodeOrNull(TeamMessage.Sighting(MessageId(1), "12", ZoneId(1), "")))
-        assertNull(TeamCodec.encodeOrNull(TeamMessage.Sighting(MessageId(1), "12", ZoneId(1), "y".repeat(21))))
+        assertNull(TeamCodec.encodeOrNull(TeamMessage.Sighting(MessageId(1), "12", ZoneId(1), "y".repeat(41))))
     }
 }
