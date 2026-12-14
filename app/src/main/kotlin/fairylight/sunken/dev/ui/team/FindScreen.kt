@@ -21,7 +21,7 @@ import fairylight.sunken.dev.ui.debug.MeterCard
 
 /** Warmer/colder towards the guest who called; when not heard, the zone is the fallback (spec). */
 @Composable
-fun FindScreen(trend: Trend, signal: Int?, zone: String?, onBack: () -> Unit) {
+fun FindScreen(trend: Trend, signal: Int?, zone: String?, onBack: () -> Unit, guessing: Boolean = false) {
     Scaffold(
         containerColor = Color.Transparent,
         topBar = {
@@ -35,6 +35,7 @@ fun FindScreen(trend: Trend, signal: Int?, zone: String?, onBack: () -> Unit) {
     ) { padding ->
         CenteredColumn(Modifier.padding(padding)) {
             MeterCard(trend, signal)
+            if (guessing) Text(stringResource(R.string.find_guessing), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
             Text(
                 if (trend == Trend.LOST) {
                     if (zone != null) stringResource(R.string.find_lost_zone, zone) else stringResource(R.string.find_lost)

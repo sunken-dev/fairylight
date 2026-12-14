@@ -177,7 +177,8 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                 val zone = alerts.firstOrNull { it.id.value == key.alertId }?.zone?.value?.let { z ->
                     (findMode as? EventMode.Team)?.team?.event?.zones?.getOrNull(z)
                 }
-                FindScreen(trend, signal, zone, onBack = { backStack.removeLastOrNull() })
+                val guessing by vm.guessing.collectAsStateWithLifecycle()
+                FindScreen(trend, signal, zone, onBack = { backStack.removeLastOrNull() }, guessing = guessing)
             }
             entry<Route.TeamPractice> {
                 val holder = viewModel { TeamPracticeHolder(TeamPracticeSession(container.appScope, container.clock)) }

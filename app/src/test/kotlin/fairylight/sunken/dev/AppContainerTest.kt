@@ -67,6 +67,14 @@ class AppContainerTest {
     }
 
     @Test
+    fun the_call_stays_advertised_until_it_is_over() {
+        assertEquals(false, advertisesOpenCall(fairylight.core.GuestPhase.IDLE))
+        assertEquals(true, advertisesOpenCall(fairylight.core.GuestPhase.SENT))
+        assertEquals(true, advertisesOpenCall(fairylight.core.GuestPhase.RECEIVED))
+        assertEquals("someone coming still needs to find the guest", true, advertisesOpenCall(fairylight.core.GuestPhase.COMING))
+    }
+
+    @Test
     fun team_mode_runs_a_team_session_until_the_event_is_left() {
         val context = ApplicationProvider.getApplicationContext<FairylightApp>()
         val aead = com.google.crypto.tink.KeysetHandle.generateNew(

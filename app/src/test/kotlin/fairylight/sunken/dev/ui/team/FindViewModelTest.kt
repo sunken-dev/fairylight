@@ -42,6 +42,7 @@ class FindViewModelTest {
         repeat(6) { samples.emit(PeerId(5) to -60); samples.emit(PeerId(6) to -90); advanceTimeBy(500) }
         runCurrent()
         assertEquals(PeerId(5), vm.following.value)
+        assertEquals(true, vm.guessing.value)
         assertEquals(Trend.WARMER, vm.trend.value)
         vm.viewModelScope.cancel()
     }

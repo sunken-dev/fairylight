@@ -91,7 +91,7 @@ class AppContainer(context: Context, storageAead: Aead?, onEventEnded: ((String)
             techLog.log("radio", it)
         },
         ownEvent = { events.mode.value.event?.eventId },
-        ownAlertOpen = { realTracker.state.value.phase.let { it == GuestPhase.SENT || it == GuestPhase.RECEIVED } },
+        ownAlertOpen = { advertisesOpenCall(realTracker.state.value.phase) },
         anchorZone = { anchorZone.value },
     )
 
@@ -278,6 +278,9 @@ class AppContainer(context: Context, storageAead: Aead?, onEventEnded: ((String)
 private const val LOG_TAG = "Fairylight"
 
 private data class AnchorSetting(val zone: ZoneId?)
+
+/** The guest's phone advertises its call (faster, and findable with the meter) until it is over, also while someone is coming. */
+internal fun advertisesOpenCall(phase: GuestPhase): Boolean = phase != GuestPhase.IDLE
 
 /** One-way: member ids of two events cannot be linked to the same phone. */
 private fun memberIdFor(salt: Long, eventId: EventId): Long {

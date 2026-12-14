@@ -107,7 +107,7 @@ class BleRadio(
     }
 
     /** Phones advertising an open call, for the Find meter when the caller is not known. */
-    fun openCallers(): Set<PeerId> = peerTable.openAlertPeers()
+    fun openCallers(): Set<PeerId> = peerTable.openAlertPeers(eventTag(ownEvent()))
 
     fun attach(node: MeshNode) {
         this.node = node

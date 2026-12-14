@@ -300,4 +300,5 @@
     <string name="find_hint">Geh langsam und folge „wärmer“. Halte das Handy vor dir.</string>
     <string name="find_lost">Nicht direkt gehört. Frag herum und geh weiter.</string>
     <string name="find_lost_zone">Nicht direkt gehört. Geh zu %1$s.</string>
+    <string name="find_guessing">Folgt dem nächsten Handy mit offenem Ruf.</string>
 </resources>

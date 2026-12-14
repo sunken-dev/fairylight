@@ -30,6 +30,10 @@ class FindViewModel(
     private var meter = Meter(clock)
     private val _following = MutableStateFlow<PeerId?>(null)
     val following: StateFlow<PeerId?> = _following.asStateFlow()
+    private val _guessing = MutableStateFlow(false)
+
+    /** True while following the nearest open call because the caller's phone is not known. */
+    val guessing: StateFlow<Boolean> = _guessing.asStateFlow()
     private val _trend = MutableStateFlow(Trend.LOST)
     val trend: StateFlow<Trend> = _trend.asStateFlow()
     private val _signal = MutableStateFlow<Int?>(null)
@@ -58,6 +62,7 @@ class FindViewModel(
                 meter = Meter(clock)
             }
         }
+        _guessing.value = known == null && _following.value != null
     }
 
     private companion object {

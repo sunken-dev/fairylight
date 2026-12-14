@@ -32,7 +32,8 @@ class PeerTableTest {
     fun phones_with_an_open_call_are_known() {
         table.heard(PeerId(1), rssi = -40, presence = PresenceAdvert(PeerId(1), 1, 0, ownAlertOpen = true))
         table.heard(PeerId(2), rssi = -40, presence = PresenceAdvert(PeerId(2), 1, 0, ownAlertOpen = false))
-        assertEquals(setOf(PeerId(1)), table.openAlertPeers())
+        table.heard(PeerId(3), rssi = -40, presence = PresenceAdvert(PeerId(3), eventTag = 9, digest = 0, ownAlertOpen = true))
+        assertEquals(setOf(PeerId(1)), table.openAlertPeers(eventTag = 1))
     }
 
     @Test

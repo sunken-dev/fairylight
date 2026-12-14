@@ -53,9 +53,10 @@ class PeerTable(private val clock: MonotonicClock) {
             ?.presence?.anchorZone
     }
 
-    /** Phones that currently advertise an open call of their own (guest phones waiting for help). */
+    /** Phones of this event ([eventTag]) that advertise an open call of their own (guests waiting for help). */
     @Synchronized
-    fun openAlertPeers(): Set<PeerId> = seen.filterValues { it.presence?.ownAlertOpen == true }.keys.toSet()
+    fun openAlertPeers(eventTag: Short): Set<PeerId> =
+        seen.filterValues { it.presence?.ownAlertOpen == true && it.presence?.eventTag == eventTag }.keys.toSet()
 
     private fun publish() {
         _peers.value = seen.keys.toSet()

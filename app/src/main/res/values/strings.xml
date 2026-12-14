@@ -301,4 +301,5 @@
     <string name="find_hint">Walk slowly and follow warmer. Hold the phone in front of you.</string>
     <string name="find_lost">Not heard directly. Ask around and keep walking.</string>
     <string name="find_lost_zone">Not heard directly. Go to %1$s.</string>
+    <string name="find_guessing">Following the nearest phone with an open call.</string>
 </resources>
