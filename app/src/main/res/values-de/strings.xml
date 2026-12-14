@@ -295,4 +295,9 @@
     <string name="settings_anchor">Dieses Handy als Anker nutzen</string>
     <string name="settings_anchor_summary">Für ein altes Handy mit Strom an einem festen Ort. Es sagt Gäste-Handys die Zone.</string>
     <string name="anchor_pick_zone">Wo bleibt dieses Handy?</string>
+    <string name="alert_find">Finden</string>
+    <string name="find_title">Person finden</string>
+    <string name="find_hint">Geh langsam und folge „wärmer“. Halte das Handy vor dir.</string>
+    <string name="find_lost">Nicht direkt gehört. Frag herum und geh weiter.</string>
+    <string name="find_lost_zone">Nicht direkt gehört. Geh zu %1$s.</string>
 </resources>

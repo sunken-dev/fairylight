@@ -69,6 +69,7 @@ private fun AlertCard(team: TeamCode, ui: TeamUi, alert: TeamAlert, actions: Tea
             if (open) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
                     if (urgent) Button(onClick = { actions.imComing(alert.id) }) { Text(stringResource(R.string.alert_coming)) }
+                    OutlinedButton(onClick = { actions.find(alert) }) { Text(stringResource(R.string.alert_find)) }
                     OutlinedButton(onClick = { actions.resolve(alert.id) }) { Text(stringResource(R.string.alert_resolve)) }
                 }
             }

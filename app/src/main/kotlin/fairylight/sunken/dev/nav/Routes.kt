@@ -20,6 +20,10 @@ sealed interface Route : NavKey {
     @Serializable
     data object TeamPractice : Route
 
+    /** Warmer/colder towards the phone [peer] that called; [zone] is the fallback. */
+    @Serializable
+    data class FindPerson(val peer: Int, val zone: String?) : Route
+
     @Serializable
     data object Settings : Route
 

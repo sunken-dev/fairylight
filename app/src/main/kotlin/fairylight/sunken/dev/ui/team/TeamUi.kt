@@ -45,4 +45,5 @@ data class TeamActions(
     val reportMissing: (who: String, note: String) -> Unit = { _, _ -> },
     val markFound: (MessageId) -> Unit = {},
     val sendPublicAlert: (String) -> Unit = {},
+    val find: (TeamAlert) -> Unit = {},
 )

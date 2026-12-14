@@ -104,6 +104,14 @@ class TeamHomeScreenTest {
     }
 
     @Test
+    fun open_alerts_can_be_found_with_the_meter() {
+        val found = mutableListOf<MessageId>()
+        show(TeamUi.EMPTY.copy(alerts = listOf(alert()), monoNow = now), TeamActions(find = { found += it.id }))
+        rule.onNodeWithText("Find").performClick()
+        assertEquals(listOf(MessageId(1)), found)
+    }
+
+    @Test
     fun when_i_am_coming_the_button_is_gone() {
         show(TeamUi.EMPTY.copy(alerts = listOf(alert(TeamAlertPhase.COMING, comingIsMe = true)), monoNow = now))
         rule.onNodeWithText("You are coming", substring = true).assertIsDisplayed()

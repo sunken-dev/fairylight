@@ -51,6 +51,8 @@ import fairylight.sunken.dev.ui.team.TeamActions
 import fairylight.sunken.dev.ui.profile.ProfileDialog
 import fairylight.sunken.dev.ui.team.TeamViewModel
 import fairylight.sunken.dev.ui.team.AnchorScreen
+import fairylight.sunken.dev.ui.team.FindScreen
+import fairylight.sunken.dev.ui.team.FindViewModel
 import fairylight.sunken.dev.ui.team.ZonePicker
 import fairylight.sunken.dev.team.TeamPracticeSession
 import fairylight.sunken.dev.team.TeamTutorialStep
@@ -154,6 +156,12 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                     onKeepPractising = tutorial::keepPractising,
                     onClose = { leave() },
                 )
+            }
+            entry<Route.FindPerson> { key ->
+                val vm = viewModel { FindViewModel(container.radio.samples, container.radio::rssi, fairylight.core.PeerId(key.peer), container.clock) }
+                val trend by vm.trend.collectAsStateWithLifecycle()
+                val signal by vm.signal.collectAsStateWithLifecycle()
+                FindScreen(trend, signal, key.zone, onBack = { backStack.removeLastOrNull() })
             }
             entry<Route.TeamPractice> {
                 val holder = viewModel { TeamPracticeHolder(TeamPracticeSession(container.appScope, container.clock)) }
@@ -281,6 +289,9 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                                 reportMissing = teamVm::reportMissing,
                                 markFound = teamVm::markFound,
                                 sendPublicAlert = teamVm::sendPublicAlert,
+                                find = { alert ->
+                                    backStack.add(Route.FindPerson(alert.origin.value, alert.zone?.value?.let(currentMode.team.event.zones::getOrNull)))
+                                },
                             ),
                             notificationsAllowed = notificationsOn,
                             onOpenAppSettings = {

@@ -296,4 +296,9 @@
     <string name="settings_anchor">Use this phone as an anchor</string>
     <string name="settings_anchor_summary">For an old phone on power at a fixed spot. It tells guest phones the zone.</string>
     <string name="anchor_pick_zone">Where does this phone stay?</string>
+    <string name="alert_find">Find</string>
+    <string name="find_title">Find the person</string>
+    <string name="find_hint">Walk slowly and follow warmer. Hold the phone in front of you.</string>
+    <string name="find_lost">Not heard directly. Ask around and keep walking.</string>
+    <string name="find_lost_zone">Not heard directly. Go to %1$s.</string>
 </resources>
