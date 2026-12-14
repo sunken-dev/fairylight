@@ -148,6 +148,8 @@ class AppContainer(context: Context, storageAead: Aead?, onEventEnded: ((String)
                 if (id != null) settings.markUsed(System.currentTimeMillis())
             }
         }
+        // Event-scoped settings of an event that ended while the app was not running.
+        if (events.mode.value.event == null) appScope.launch { settings.clearTeamZone() }
         var previousEvent = events.mode.value.event?.eventId
         var currentTeam: TeamCode? = null
         appScope.launch(start = CoroutineStart.UNDISPATCHED) {

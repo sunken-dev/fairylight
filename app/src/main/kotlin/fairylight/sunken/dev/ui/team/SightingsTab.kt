@@ -6,6 +6,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -51,7 +54,7 @@ internal fun SightingsTab(team: TeamCode, ui: TeamUi, actions: TeamActions) {
                     modifier = Modifier.weight(1f),
                 )
                 val changeLabel = stringResource(R.string.my_zone_change_description)
-                TextButton(onClick = { changingZone = true }, modifier = Modifier.semantics { contentDescription = changeLabel }) {
+                TextButton(onClick = { changingZone = true }, modifier = Modifier.clearAndSetSemantics { contentDescription = changeLabel; role = androidx.compose.ui.semantics.Role.Button; onClick { changingZone = true; true } }) {
                     Text(stringResource(R.string.my_zone_change))
                 }
             }

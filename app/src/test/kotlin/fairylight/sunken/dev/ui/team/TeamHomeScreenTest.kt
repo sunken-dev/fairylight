@@ -198,7 +198,7 @@ class TeamHomeScreenTest {
         show(TeamUi.EMPTY.copy(myZone = null, monoNow = now), TeamActions(setMyZone = { changes += it }))
         rule.onNodeWithText("Sightings").performClick()
         rule.onNodeWithText("Your zone: not set", substring = true).assertExists()
-        rule.onNodeWithText("Change").performClick()
+        rule.onNode(hasContentDescription("Change your zone")).performClick()
         rule.onNodeWithText("Garden").performClick()
         assertEquals(listOf(ZoneId(1)), changes)
     }
