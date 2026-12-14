@@ -27,7 +27,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
-import fairylight.core.team.TeamAlertPhase
 import fairylight.sunken.dev.team.AlertRinger
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -90,13 +89,13 @@ class MeshService : Service() {
                     flowOf(null)
                 } else {
                     combine(session.inbox.ringing, session.inbox.alerts) { ring, alerts ->
-                        if (!ring) null else alerts.firstOrNull { it.hasEventCode && it.open && it.phase != TeamAlertPhase.COMING }
+                        if (!ring) null else alerts.firstOrNull { it.rings }
                     }
                 }
             }
             .collect { alert ->
                 val zones = container.events.mode.value.event?.zones.orEmpty()
-                ringer.update(alert?.id, place = alert?.zone?.value?.let(zones::getOrNull))
+                ringer.update(alert?.id, place = alert?.zone?.value?.let(zones::getOrNull), teammate = alert?.teammate)
             }
     }
 

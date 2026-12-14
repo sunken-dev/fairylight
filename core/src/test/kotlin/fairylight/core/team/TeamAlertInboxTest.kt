@@ -25,6 +25,52 @@ class TeamAlertInboxTest {
 
     private fun only() = inbox.alerts.value.single()
 
+    private fun call(id: Long, from: String = "Kim", zone: Int = 1, at: Long = 500) = TeamMessage.TeamCall(MessageId(id), at, from, ZoneId(zone))
+
+    @Test
+    fun a_teammate_call_rings_others_with_who_and_where() {
+        inbox.onTeamCall(call(5), origin = fairylight.core.PeerId(9), hops = 1, ageMillis = 10_000, mine = false)
+        assertEquals("Kim", only().teammate)
+        assertEquals(ZoneId(1), only().zone)
+        assertEquals(90_000, only().heardAtMillis)
+        assertEquals(fairylight.core.PeerId(9), only().origin)
+        assertTrue(only().heardDirectly)
+        assertTrue(inbox.ringing.value)
+        assertFalse(inbox.needsReceived(MessageId(5)), "team calls need no receipt")
+    }
+
+    @Test
+    fun my_own_call_is_listed_but_does_not_ring_me() {
+        inbox.onTeamCall(call(5), origin = fairylight.core.PeerId(0), hops = 0, ageMillis = 0, mine = true)
+        assertTrue(only().mine)
+        assertFalse(inbox.ringing.value)
+    }
+
+    @Test
+    fun a_teammate_coming_stops_the_ringing_and_names_who_comes() {
+        inbox.onTeamCall(call(5), origin = fairylight.core.PeerId(9), hops = 1, ageMillis = 0, mine = false)
+        inbox.onTeamMessage(TeamMessage.Coming(MessageId(5), 600, "Sam"))
+        assertEquals(TeamAlertPhase.COMING, only().phase)
+        assertEquals("Sam", only().comingBy)
+        assertFalse(inbox.ringing.value)
+    }
+
+    @Test
+    fun coming_before_the_call_is_kept_and_a_repeated_call_changes_nothing() {
+        inbox.onTeamMessage(TeamMessage.Coming(MessageId(5), 600, "Sam"))
+        inbox.onTeamCall(call(5), origin = fairylight.core.PeerId(9), hops = 1, ageMillis = 0, mine = false)
+        inbox.onTeamCall(call(5, from = "Other"), origin = fairylight.core.PeerId(9), hops = 1, ageMillis = 0, mine = false)
+        assertEquals(TeamAlertPhase.COMING, only().phase)
+        assertEquals("Kim", only().teammate)
+    }
+
+    @Test
+    fun coming_never_targets_a_guest_alert() {
+        inbox.onDelivered(guestAlert(1))
+        inbox.onTeamMessage(TeamMessage.Coming(MessageId(1), 600, "Sam"))
+        assertEquals(TeamAlertPhase.NEW, only().phase, "a guest alert only counts signed replies")
+    }
+
     @Test
     fun alert_of_this_event_is_new_and_rings() {
         inbox.onDelivered(guestAlert(1, age = 30_000))

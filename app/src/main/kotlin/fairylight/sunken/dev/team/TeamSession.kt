@@ -122,10 +122,20 @@ class TeamSession(
     }
 
     suspend fun imComing(alertId: MessageId) {
-        val phase = inbox.phaseOf(alertId) ?: return
-        if (phase == TeamAlertPhase.RESOLVED) return
+        val alert = inbox.alerts.value.firstOrNull { it.id == alertId } ?: return
+        if (alert.phase == TeamAlertPhase.RESOLVED || alert.mine) return
         inbox.markComing(alertId)
-        reply(alertId, ReplyKind.COMING)
+        // A guest only trusts replies signed with the event key; teammates read the team message.
+        if (alert.teammate != null) send(TeamMessage.Coming(alertId, wallClock(), myName())) else reply(alertId, ReplyKind.COMING)
+    }
+
+    /** Asks the other team members to come to [zone]; rings on their phones. */
+    suspend fun callTeam(zone: ZoneId): Boolean {
+        if (zone.value !in team.event.zones.indices) return false
+        val call = TeamMessage.TeamCall(MessageId(random.nextLong()), wallClock(), myName(), zone)
+        if (!send(call)) return false
+        inbox.onTeamCall(call, origin = node.self, hops = 0, ageMillis = 0, mine = true)
+        return true
     }
 
     suspend fun resolve(alertId: MessageId) {
@@ -209,12 +219,12 @@ class TeamSession(
                     ?.takeIf { it.isNotEmpty() }
                     ?.let { inbox.onGuestText(body.alertId, it) }
             }
-            is TeamPayload -> if (env.eventId == eventId) onTeamPayload(body)
+            is TeamPayload -> if (env.eventId == eventId) onTeamPayload(body, env)
             is PublicAlert, is PublicAlertWithdrawal -> Unit
         }
     }
 
-    private fun onTeamPayload(payload: TeamPayload) {
+    private fun onTeamPayload(payload: TeamPayload, env: Envelope) {
         val current = keys
         val mine = current.team.event.version
         if (payload.keyVersion < mine) {
@@ -227,12 +237,17 @@ class TeamSession(
         if (payload.keyVersion > mine) return
         val message = current.cipher.open(payload.ciphertext)?.let(TeamCodec::decode) ?: return
         if (!TeamTime.plausible(message.atWall, current.team.event, wallClock())) return
+        if (message is TeamMessage.TeamCall) {
+            if (message.zone.value in current.team.event.zones.indices) inbox.onTeamCall(message, env.origin, env.hops, env.ageMillis, mine = false)
+            return
+        }
         apply(message)
     }
 
     private fun apply(message: TeamMessage) {
         when (message) {
-            is TeamMessage.AlertResolved, is TeamMessage.AlertZone -> inbox.onTeamMessage(message)
+            is TeamMessage.AlertResolved, is TeamMessage.AlertZone, is TeamMessage.Coming -> inbox.onTeamMessage(message)
+            is TeamMessage.TeamCall -> Unit
             is TeamMessage.Sighting -> if (message.zone.value in team.event.zones.indices) {
                 val who = message.who?.let(team.event.identity::limit)?.takeIf { it.isNotEmpty() }
                 sightings.add(SightingEntry(message.id, who, message.zone, message.reporter, message.atWall))

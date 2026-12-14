@@ -20,6 +20,8 @@ object TeamCodec {
     private const val KIND_MISSING: Byte = 5
     private const val KIND_FOUND: Byte = 6
     private const val KIND_ALERT_ZONE: Byte = 7
+    private const val KIND_TEAM_CALL: Byte = 8
+    private const val KIND_COMING: Byte = 9
     private const val NO_WHO: Byte = 0
     private const val HAS_WHO: Byte = 1
 
@@ -46,6 +48,8 @@ object TeamCodec {
                 .putWho(message.who).putLongText(message.note, TeamMessage.MAX_NOTE_LENGTH).putName(message.by)
             is TeamMessage.Found -> buffer.put(KIND_FOUND).putLong(message.atWall).putLong(message.missingId.value).putName(message.by)
             is TeamMessage.AlertZone -> buffer.put(KIND_ALERT_ZONE).putLong(message.atWall).putLong(message.alertId.value).putZone(message.zone)
+            is TeamMessage.TeamCall -> buffer.put(KIND_TEAM_CALL).putLong(message.atWall).putLong(message.id.value).putZone(message.zone).putName(message.from)
+            is TeamMessage.Coming -> buffer.put(KIND_COMING).putLong(message.atWall).putLong(message.callId.value).putName(message.by)
         }
         require(buffer.position() <= MAX_PLAIN_BYTES) { "Message too large" }
         return buffer.array().copyOf(buffer.position())
@@ -93,6 +97,12 @@ object TeamCodec {
                 }
                 KIND_FOUND -> TeamMessage.Found(MessageId(buffer.getLong()), at, buffer.getName() ?: return null)
                 KIND_ALERT_ZONE -> TeamMessage.AlertZone(MessageId(buffer.getLong()), at, ZoneId(buffer.get().toInt() and 0xFF))
+                KIND_TEAM_CALL -> {
+                    val id = MessageId(buffer.getLong())
+                    val zone = ZoneId(buffer.get().toInt() and 0xFF)
+                    TeamMessage.TeamCall(id, at, buffer.getName() ?: return null, zone)
+                }
+                KIND_COMING -> TeamMessage.Coming(MessageId(buffer.getLong()), at, buffer.getName() ?: return null)
                 else -> return null
             }
             if (buffer.hasRemaining()) null else message

@@ -19,7 +19,7 @@ import fairylight.sunken.dev.MainActivity
 import fairylight.sunken.dev.R
 
 /**
- * Rings a team phone while a guest alert is open and nobody is coming: a high-importance
+ * Rings a team phone while a guest alert or a teammate's call is open and nobody is coming: a high-importance
  * notification with the alarm sound and vibration, repeated until it is cancelled
  * (FLAG_INSISTENT). Not a full-screen intent: Android 14+ keeps those for calling and alarm apps.
  */
@@ -28,9 +28,9 @@ class AlertRinger(private val context: Context) {
     private var showing: MessageId? = null
     private var stopped = false
 
-    /** Rings for [alertId] (null: stop). A new alert rings again even after the sound was silenced by opening the shade. */
+    /** Rings for [alertId] (null: stop); [teammate] names a team member's call. A new alert rings again even after the sound was silenced by opening the shade. */
     @Synchronized
-    fun update(alertId: MessageId?, place: String?) {
+    fun update(alertId: MessageId?, place: String?, teammate: String? = null) {
         if (alertId == null || stopped) {
             if (showing != null) NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID)
             showing = null
@@ -52,7 +52,7 @@ class AlertRinger(private val context: Context) {
         val text = if (place != null) context.getString(R.string.ringing_text, place) else context.getString(R.string.ringing_text_no_zone)
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_launcher_monochrome)
-            .setContentTitle(context.getString(R.string.ringing_title))
+            .setContentTitle(if (teammate != null) context.getString(R.string.ringing_title_team, teammate) else context.getString(R.string.ringing_title))
             .setContentText(text)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setPriority(NotificationCompat.PRIORITY_MAX)

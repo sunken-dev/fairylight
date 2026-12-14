@@ -233,6 +233,7 @@
     <string name="my_zone_change_description">Change your zone</string>
     <string name="ringing_channel">Alerts for the team</string>
     <string name="ringing_title">Someone needs help</string>
+    <string name="ringing_title_team">%1$s needs backup</string>
     <string name="ringing_text">Zone: %1$s. Tap to open.</string>
     <string name="ringing_text_no_zone">Tap to open.</string>
     <string name="team_notifications_off">Notifications are off. This phone cannot ring for alerts. Turn them on in the app settings.</string>

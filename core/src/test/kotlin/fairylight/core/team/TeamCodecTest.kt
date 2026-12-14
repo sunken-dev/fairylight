@@ -15,6 +15,8 @@ class TeamCodecTest {
         TeamMessage.Broadcast(MessageId(5), at, text = "Bar is closing in 10 min. Everyone to the meeting point after.", from = "Lee (they/them)"),
         TeamMessage.Status(member = 123_456_789L, atWall = at, name = "Kim", busy = true),
         TeamMessage.Status(member = 5L, atWall = at, name = "Robin", busy = false, pronouns = "they/them"),
+        TeamMessage.TeamCall(MessageId(77), at, "Kim (they/them)", ZoneId(3)),
+        TeamMessage.Coming(MessageId(77), at, "Sam"),
         TeamMessage.Missing(MessageId(9), at, who = "17", note = "Red jacket, last seen near the stairs", by = "Sam"),
         TeamMessage.Found(MessageId(9), at, by = "Kim"),
         TeamMessage.AlertZone(MessageId(3), at, ZoneId(2)),

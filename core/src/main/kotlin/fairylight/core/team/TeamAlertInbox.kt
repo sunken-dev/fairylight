@@ -32,8 +32,17 @@ data class TeamAlert(
     val heardDirectly: Boolean = false,
     /** Sender time of the team message that added [zone]; null when the alert carried its own zone. */
     val zoneAddedAt: Long? = null,
+    /** The team member who called for help; null for a guest alert. */
+    val teammate: String? = null,
+    /** This phone made the call. */
+    val mine: Boolean = false,
+    /** Who is on the way to a teammate's call. */
+    val comingBy: String? = null,
 ) {
     val open: Boolean get() = phase != TeamAlertPhase.RESOLVED
+
+    /** Open, nobody coming yet, trustworthy (event code or a teammate) and not this phone's own call. */
+    val rings: Boolean get() = hasEventCode && !mine && (phase == TeamAlertPhase.NEW || phase == TeamAlertPhase.RECEIVED)
 }
 
 /**
@@ -76,8 +85,32 @@ class TeamAlertInbox(
         when (message) {
             is TeamMessage.AlertResolved -> update(message.alertId, Pending(phase = TeamAlertPhase.RESOLVED, resolvedBy = message.by))
             is TeamMessage.AlertZone -> update(message.alertId, Pending(zone = message.zone, zoneAt = message.atWall))
+            is TeamMessage.Coming -> update(message.callId, Pending(teamComingBy = message.by))
             else -> Unit
         }
+    }
+
+    /** A teammate's call (or this phone's own, [mine]); [ageMillis] is how long it travelled. */
+    @Synchronized
+    fun onTeamCall(call: TeamMessage.TeamCall, origin: PeerId, hops: Int, ageMillis: Long, mine: Boolean) {
+        if (call.id in byId) return
+        var alert = TeamAlert(
+            id = call.id,
+            zone = call.zone,
+            heardAtMillis = clock.nowMillis() - ageMillis,
+            phase = TeamAlertPhase.NEW,
+            comingIsMe = false,
+            guest = null,
+            hasEventCode = true,
+            resolvedBy = null,
+            origin = origin,
+            heardDirectly = hops <= 1,
+            teammate = call.from,
+            mine = mine,
+        )
+        pending.remove(call.id)?.let { alert = it.applyTo(alert) }
+        byId[call.id] = alert
+        publish()
     }
 
     @Synchronized
@@ -97,7 +130,7 @@ class TeamAlertInbox(
 
     /** Whether this phone should confirm receipt: nobody has yet, and the alert belongs to this event. */
     @Synchronized
-    fun needsReceived(alertId: MessageId): Boolean = byId[alertId]?.let { it.hasEventCode && it.phase == TeamAlertPhase.NEW } == true
+    fun needsReceived(alertId: MessageId): Boolean = byId[alertId]?.let { it.teammate == null && it.hasEventCode && it.phase == TeamAlertPhase.NEW } == true
 
     private fun onAlert(env: Envelope, body: GuestAlert) {
         if (env.eventId != null && env.eventId != eventId) return
@@ -146,6 +179,8 @@ class TeamAlertInbox(
         val resolvedBy: String? = null,
         val zone: ZoneId? = null,
         val zoneAt: Long? = null,
+        /** "Coming" from a teammate; only counts for a teammate's call, never for a guest alert. */
+        val teamComingBy: String? = null,
     ) {
         fun merge(next: Pending): Pending {
             val (z, at) = earlierZone(zone, zoneAt, next.zone, next.zoneAt)
@@ -155,15 +190,18 @@ class TeamAlertInbox(
                 resolvedBy = resolvedBy ?: next.resolvedBy,
                 zone = z,
                 zoneAt = at,
+                teamComingBy = teamComingBy ?: next.teamComingBy,
             )
         }
 
         fun applyTo(alert: TeamAlert): TeamAlert {
-            val newPhase = listOfNotNull(alert.phase, phase).max()
+            val teamComing = teamComingBy?.takeIf { alert.teammate != null }
+            val newPhase = listOfNotNull(alert.phase, phase, teamComing?.let { TeamAlertPhase.COMING }).max()
             return alert.copy(
                 guest = alert.guest ?: guest,
                 phase = newPhase,
                 resolvedBy = alert.resolvedBy ?: resolvedBy,
+                comingBy = alert.comingBy ?: teamComing,
             ).let { updated ->
                 // The alert's own zone is never replaced; among added zones the earliest wins on every phone.
                 if (alert.zone != null && alert.zoneAddedAt == null) {
@@ -191,6 +229,6 @@ class TeamAlertInbox(
 
     private fun publish() {
         _alerts.value = byId.values.sortedWith(compareBy<TeamAlert> { !it.open }.thenByDescending { it.heardAtMillis })
-        _ringing.value = byId.values.any { it.hasEventCode && (it.phase == TeamAlertPhase.NEW || it.phase == TeamAlertPhase.RECEIVED) }
+        _ringing.value = byId.values.any { it.rings }
     }
 }

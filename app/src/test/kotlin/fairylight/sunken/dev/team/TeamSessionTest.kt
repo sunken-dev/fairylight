@@ -289,6 +289,40 @@ class TeamSessionTest {
     }
 
     @Test
+    fun a_teammate_call_rings_the_others_and_shows_who_is_coming() = runTest {
+        val world = World(this)
+        val a = world.node(2)
+        val b = world.node(3)
+        world.air.link(PeerId(2), PeerId(3))
+        val kim = session(world, a, "Kim", seed = 1)
+        val sam = session(world, b, "Sam", seed = 2)
+        runCurrent()
+        assertTrue(kim.callTeam(ZoneId(1)))
+        runCurrent()
+        val mine = kim.inbox.alerts.value.single()
+        assertTrue(mine.mine)
+        assertEquals(false, kim.inbox.ringing.value)
+        val heard = sam.inbox.alerts.value.single()
+        assertEquals("Kim", heard.teammate)
+        assertEquals(ZoneId(1), heard.zone)
+        assertEquals(PeerId(2), heard.origin)
+        assertTrue(sam.inbox.ringing.value)
+        sam.imComing(heard.id)
+        runCurrent()
+        assertEquals(false, sam.inbox.ringing.value)
+        assertTrue(sam.inbox.alerts.value.single().comingIsMe)
+        assertEquals("Sam", kim.inbox.alerts.value.single().comingBy)
+        assertEquals(TeamAlertPhase.COMING, kim.inbox.alerts.value.single().phase)
+    }
+
+    @Test
+    fun a_call_to_an_unknown_zone_is_refused() = runTest {
+        val world = World(this)
+        val kim = session(world, world.node(2), "Kim")
+        assertEquals(false, kim.callTeam(ZoneId(99)))
+    }
+
+    @Test
     fun status_carries_name_and_pronouns_and_follows_profile_changes() = runTest {
         val world = World(this)
         val a = world.node(2)
