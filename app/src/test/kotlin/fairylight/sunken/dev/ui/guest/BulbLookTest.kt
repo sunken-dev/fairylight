@@ -29,6 +29,12 @@ class BulbLookTest {
     }
 
     @Test
+    fun the_light_answers_quickly_and_the_wings_move_from_the_first_touch() {
+        assertTrue("well lit after a fifth of the hold", bulbLook(0.2f, pulse = 0f).rays >= 0.4f)
+        assertTrue(wingFlapDegrees(0.01f) >= 8f)
+    }
+
+    @Test
     fun pulse_only_matters_while_resting() {
         assertTrue(bulbLook(0f, pulse = 1f).glowAlpha > bulbLook(0f, pulse = 0f).glowAlpha)
         assertEquals(bulbLook(1f, pulse = 0f), bulbLook(1f, pulse = 1f))

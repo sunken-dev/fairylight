@@ -193,22 +193,28 @@ class BulbButtonTest {
     }
 
     @Test
-    fun pressing_the_glow_corner_does_nothing() {
+    fun holding_beside_the_firefly_still_counts() {
         show()
-        bulb().performTouchInput { down(Offset(2f, 2f)) }
+        bulb().performTouchInput { down(Offset(4f, 4f)) }
+        rule.mainClock.advanceTimeBy(2_500)
+        assertEquals(1, triggered)
+    }
+
+    @Test
+    fun sliding_out_of_the_touch_area_cancels() {
+        show()
+        bulb().performTouchInput { down(center) }
+        rule.mainClock.advanceTimeBy(500)
+        bulb().performTouchInput { moveTo(Offset(-40f, -40f)) }
         rule.mainClock.advanceTimeBy(3_000)
-        bulb().performTouchInput { up() }
-        rule.mainClock.advanceTimeBy(100)
         assertEquals(0, triggered)
     }
 
     @Test
-    fun sliding_into_the_glow_corner_cancels() {
+    fun the_touch_area_is_larger_than_the_firefly() {
         show()
-        bulb().performTouchInput { down(center) }
-        rule.mainClock.advanceTimeBy(500)
-        bulb().performTouchInput { moveTo(Offset(2f, 2f)) }
-        rule.mainClock.advanceTimeBy(3_000)
-        assertEquals(0, triggered)
+        val bounds = bulb().fetchSemanticsNode().boundsInRoot
+        val density = rule.density.density
+        assertEquals(true, bounds.height / density >= 330f)
     }
 }

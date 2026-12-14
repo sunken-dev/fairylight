@@ -15,7 +15,12 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.Alignment
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -132,8 +137,8 @@ fun BulbButton(
                 withFrameNanos { now ->
                     val seconds = (now - last) / 1_000_000_000f
                     last = now
-                    amplitude += (wingFlapDegrees(progress) - amplitude) * min(1f, seconds * 6f)
-                    phase = (phase + seconds * (2.5f + 4.5f * progress)) % 1f
+                    amplitude += (wingFlapDegrees(progress) - amplitude) * min(1f, seconds * 14f)
+                    phase = (phase + seconds * (3.5f + 4f * progress)) % 1f
                     flap = amplitude * wingStroke(phase)
                 }
             }
@@ -158,9 +163,12 @@ fun BulbButton(
     }
 
 
-    Canvas(
+    // The touch area is larger than the drawing: the whole band around the firefly counts.
+    Box(
         modifier
-            .size(280.dp)
+            .fillMaxWidth()
+            .widthIn(max = TOUCH_WIDTH)
+            .height(TOUCH_HEIGHT)
             .semantics {
                 contentDescription = label
                 role = Role.Button
@@ -190,8 +198,7 @@ fun BulbButton(
                 // gesture (e.g. the bulb becoming disabled) also stops the timer.
                 coroutineScope {
                     awaitEachGesture {
-                        val down = awaitFirstDown()
-                        if (!down.position.isOnBulb(size)) return@awaitEachGesture
+                        awaitFirstDown()
                         val holdJob = launch {
                             val start = withFrameMillis { it }
                             while (true) {
@@ -205,7 +212,7 @@ fun BulbButton(
                             while (true) {
                                 // Final pass: a scrolling parent has had its chance to consume the move.
                                 val change = awaitPointerEvent(PointerEventPass.Final).changes.first()
-                                val cancelled = !change.pressed || change.isConsumed || !change.position.isOnBulb(size)
+                                val cancelled = !change.pressed || change.isConsumed || !change.position.isInside(size)
                                 if (cancelled) break
                             }
                         } finally {
@@ -215,9 +222,12 @@ fun BulbButton(
                     }
                 }
             },
+        contentAlignment = Alignment.Center,
     ) {
-        val look = bulbLook(progress = maxOf(progress, flash.value), pulse = pulse)
-        drawBulb(layers, look, enabled = enabled, progress = progress, flap = flap, focused = focused)
+        Canvas(Modifier.size(280.dp)) {
+            val look = bulbLook(progress = maxOf(progress, flash.value), pulse = pulse)
+            drawBulb(layers, look, enabled = enabled, progress = progress, flap = flap, focused = focused)
+        }
     }
 
     if (confirming) {
@@ -248,7 +258,8 @@ val UnlitBody = Color(0xFF77738A)
 
 fun bulbLook(progress: Float, pulse: Float): BulbLook {
     val p = progress.coerceIn(0f, 1f)
-    val eased = p * p * (3 - 2 * p)
+    // Ease-out: most of the light comes in the first part of the hold, so it answers the touch at once.
+    val eased = 0.75f * (1 - (1 - p) * (1 - p) * (1 - p)) + 0.25f * p
     val resting = 0.08f + 0.14f * pulse.coerceIn(0f, 1f)
     return BulbLook(
         color = if (p == 0f) UnlitBody else lerp(UnlitBody, FireflyLight, eased),
@@ -274,13 +285,17 @@ fun wingStroke(phase: Float): Float {
 private const val DOWNSTROKE = 0.35f
 
 /** How far each wing swings up and down while held; still when resting. */
-fun wingFlapDegrees(progress: Float): Float = 14f * progress.coerceIn(0f, 1f)
-
-/** Only the round area counts, not the transparent corners of its square. */
-private fun Offset.isOnBulb(size: IntSize): Boolean {
-    val radius = min(size.width, size.height) / 2f
-    return (this - Offset(size.width / 2f, size.height / 2f)).getDistance() <= radius
+fun wingFlapDegrees(progress: Float): Float {
+    val p = progress.coerceIn(0f, 1f)
+    // The wings beat clearly from the first touch and widen from there.
+    return if (p == 0f) 0f else 8f + 8f * p
 }
+
+private val TOUCH_WIDTH = 420.dp
+private val TOUCH_HEIGHT = 340.dp
+
+/** Sliding a finger out of the touch area cancels the hold. */
+private fun Offset.isInside(size: IntSize): Boolean = x in 0f..size.width.toFloat() && y in 0f..size.height.toFloat()
 
 /** The user's logo cut into layers (branding/export-icons.sh); positions are in layer pixels. */
 class FireflyLayers(
