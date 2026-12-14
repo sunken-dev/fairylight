@@ -1,13 +1,17 @@
 package fairylight.sunken.dev.ui.codes
 
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import androidx.core.content.FileProvider
 import java.io.File
 
-/** Shares the entrance code as an image (for posters); never used for the team code. */
-fun shareEntranceQr(context: Context, text: String, title: String) {
+/**
+ * Shares the entrance code as a QR picture together with a message holding the link, so chat
+ * apps show both and a friend can join from either. Never used for the team code.
+ */
+fun shareEntranceQr(context: Context, text: String, title: String, message: String) {
     val dir = File(context.cacheDir, "codes").apply { mkdirs() }
     val file = File(dir, "entrance-code.png")
     file.outputStream().use { qrBitmap(text).compress(Bitmap.CompressFormat.PNG, 100, it) }
@@ -15,6 +19,8 @@ fun shareEntranceQr(context: Context, text: String, title: String) {
     val send = Intent(Intent.ACTION_SEND)
         .setType("image/png")
         .putExtra(Intent.EXTRA_STREAM, uri)
+        .putExtra(Intent.EXTRA_TEXT, message)
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    send.clipData = ClipData.newUri(context.contentResolver, title, uri)
     context.startActivity(Intent.createChooser(send, title))
 }

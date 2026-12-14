@@ -189,4 +189,10 @@
     <string name="name_label">Your name (optional)</string>
     <string name="name_send">Send name</string>
     <string name="name_sent">Name sent</string>
+    <string name="share_target_label">Join with Fairylight</string>
+    <string name="share_no_code">No Fairylight code found.</string>
+    <string name="import_reading">Reading the code…</string>
+    <string name="settings_share_code">Share the code</string>
+    <string name="settings_share_code_summary">Send it to friends, for example in a chat.</string>
+    <string name="share_code_message">Join %1$s with Fairylight:\n%2$s</string>
 </resources>

@@ -17,6 +17,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Create
 import androidx.compose.material.icons.filled.Face
@@ -69,6 +70,7 @@ fun SettingsScreen(
     onShowCodes: () -> Unit,
     onLeaveEvent: () -> Unit,
     onAboutTapped: () -> Unit = {},
+    onShareCode: () -> Unit = {},
 ) {
     val context = LocalContext.current
     var confirmLeave by rememberSaveable { mutableStateOf(false) }
@@ -95,8 +97,11 @@ fun SettingsScreen(
                 if (event == EventSettingsState.NONE) {
                     SettingsRow(Icons.Filled.Create, stringResource(R.string.settings_organize), stringResource(R.string.settings_organize_summary), onOrganize)
                 }
+                if (event != EventSettingsState.NONE) {
+                    SettingsRow(Icons.Filled.Share, stringResource(R.string.settings_share_code), stringResource(R.string.settings_share_code_summary), onShareCode)
+                }
                 if (event == EventSettingsState.TEAM) {
-                    SettingsRow(Icons.Filled.Share, stringResource(R.string.team_show_codes), stringResource(R.string.settings_codes_summary), onShowCodes)
+                    SettingsRow(Icons.AutoMirrored.Filled.List, stringResource(R.string.team_show_codes), stringResource(R.string.settings_codes_summary), onShowCodes)
                 }
                 if (event != EventSettingsState.NONE) {
                     SettingsRow(

@@ -39,6 +39,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import fairylight.core.event.CodeFormat
@@ -58,6 +59,7 @@ import java.time.format.FormatStyle
 @Composable
 fun CodesScreen(team: TeamCode, onNewVersion: () -> Unit, onBack: () -> Unit) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val shareTitle = stringResource(R.string.codes_entrance)
     KeepScreenBright()
     Scaffold(
@@ -76,7 +78,7 @@ fun CodesScreen(team: TeamCode, onNewVersion: () -> Unit, onBack: () -> Unit) {
     ) { padding ->
         CodesContent(
             team = team,
-            onShareEntrance = { shareEntranceQr(context, it, shareTitle) },
+            onShareEntrance = { shareEntranceQr(context, it, shareTitle, resources.getString(R.string.share_code_message, team.event.name, it)) },
             onNewVersion = onNewVersion,
             modifier = Modifier.padding(padding),
         )

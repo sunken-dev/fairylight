@@ -9,6 +9,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -25,6 +26,7 @@ import fairylight.sunken.dev.AppContainer
 import fairylight.sunken.dev.BuildConfig
 import fairylight.sunken.dev.R
 import fairylight.sunken.dev.ui.debug.DebugScreen
+import fairylight.sunken.dev.ui.codes.shareEntranceQr
 import fairylight.sunken.dev.ui.debug.DebugViewModel
 import fairylight.sunken.dev.ui.debug.TapCounter
 import fairylight.sunken.dev.haptics.NoReplyHaptics
@@ -59,9 +61,17 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 @Composable
-fun FairylightNavHost(start: Route, container: AppContainer) {
-    val appContext = LocalContext.current.applicationContext
+fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? = null, onIncomingHandled: () -> Unit = {}) {
+    val context = LocalContext.current
+    val resources = LocalResources.current
+    val appContext = context.applicationContext
     val backStack = rememberNavBackStack(start)
+    LaunchedEffect(incoming) {
+        if (incoming != null) {
+            backStack.add(Route.ImportCode(incoming))
+            onIncomingHandled()
+        }
+    }
     val reducedMotion = LocalReducedMotion.current
     // Every screen paints its own opaque backdrop, so sliding screens never show through each other.
     val backdrop = remember { NavEntryDecorator<NavKey>(decorate = { entry -> NightBackdrop { entry.Content() } }) }
@@ -194,6 +204,12 @@ fun FairylightNavHost(start: Route, container: AppContainer) {
                 val vm = viewModel { ScanViewModel(container.events, deviceSecure = { isDeviceSecure(appContext) }) }
                 ScanScreen(viewModel = vm, onDone = { backStack.removeLastOrNull() }, onBack = { backStack.removeLastOrNull() })
             }
+            entry<Route.ImportCode> { key ->
+                val vm = viewModel {
+                    ScanViewModel(container.events, deviceSecure = { isDeviceSecure(appContext) }).also { it.onScanned(key.text) }
+                }
+                ScanScreen(viewModel = vm, onDone = { backStack.removeLastOrNull() }, onBack = { backStack.removeLastOrNull() }, importing = true)
+            }
             entry<Route.NewEvent> {
                 val vm = viewModel { NewEventViewModel(container.events, wallClock = System::currentTimeMillis) }
                 NewEventScreen(
@@ -248,6 +264,22 @@ fun FairylightNavHost(start: Route, container: AppContainer) {
                     onOrganize = { backStack.add(Route.NewEvent) },
                     onShowCodes = { backStack.add(Route.Codes) },
                     onLeaveEvent = { container.events.leave() },
+                    onShareCode = {
+                        val entrance = when (val current = mode) {
+                            is EventMode.Guest -> current.entrance
+                            is EventMode.Team -> current.entrance
+                            EventMode.None -> null
+                        }
+                        if (entrance != null) {
+                            val link = fairylight.core.event.CodeFormat.encodeEntrance(entrance)
+                            shareEntranceQr(
+                                context,
+                                link,
+                                title = resources.getString(R.string.settings_share_code),
+                                message = resources.getString(R.string.share_code_message, entrance.event.name, link),
+                            )
+                        }
+                    },
                     onAboutTapped = {
                         // Hidden debug screen: only for team phones or development builds (spec: Debug screen).
                         if (taps.tap() && (mode is EventMode.Team || BuildConfig.DEBUG)) {

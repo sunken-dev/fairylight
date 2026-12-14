@@ -1,6 +1,9 @@
 package fairylight.sunken.dev
 
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.widget.Toast
+import fairylight.sunken.dev.incoming.SharedCode
 import android.os.Build
 import android.os.Bundle
 import androidx.core.content.ContextCompat
@@ -42,6 +45,26 @@ class MainActivity : ComponentActivity() {
     }
 
     private var start by mutableStateOf<Route?>(null)
+    private var incoming by mutableStateOf<String?>(null)
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        receive(intent)
+    }
+
+    /** A code shared to Fairylight or a link opened with it is joined like a camera scan. */
+    private fun receive(intent: Intent) {
+        if (!SharedCode.isIncoming(intent)) return
+        lifecycleScope.launch {
+            val code = SharedCode.read(this@MainActivity, intent)
+            if (code != null) {
+                incoming = code
+            } else {
+                Toast.makeText(this@MainActivity, R.string.share_no_code, Toast.LENGTH_LONG).show()
+            }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val splash = installSplashScreen()
@@ -53,10 +76,11 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             start = if (settings.setupDone.first()) Route.GuestHome else Route.Welcome
         }
+        if (savedInstanceState == null) receive(intent)
         setContent {
             FairylightTheme {
                 Surface(color = MaterialTheme.colorScheme.background) {
-                    start?.let { FairylightNavHost(it, container) }
+                    start?.let { FairylightNavHost(it, container, incoming = incoming, onIncomingHandled = { incoming = null }) }
                 }
             }
         }

@@ -70,7 +70,7 @@ import fairylight.sunken.dev.R
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ScanScreen(viewModel: ScanViewModel, onDone: () -> Unit, onBack: () -> Unit) {
+fun ScanScreen(viewModel: ScanViewModel, onDone: () -> Unit, onBack: () -> Unit, importing: Boolean = false) {
     val context = LocalContext.current
     val view = LocalView.current
     val outcome by viewModel.outcome.collectAsStateWithLifecycle()
@@ -106,6 +106,11 @@ fun ScanScreen(viewModel: ScanViewModel, onDone: () -> Unit, onBack: () -> Unit)
                 onOpenSecuritySettings = { context.startSafely(Intent(Settings.ACTION_SECURITY_SETTINGS)) },
                 modifier = Modifier.padding(padding),
             )
+        } else if (importing) {
+            fairylight.sunken.dev.ui.common.CenteredColumn(Modifier.padding(padding)) {
+                androidx.compose.material3.CircularProgressIndicator()
+                Text(stringResource(R.string.import_reading), style = MaterialTheme.typography.titleMedium)
+            }
         } else {
             CameraPermissionGate(Modifier.padding(padding), onBack = onBack) {
                 QrCamera(onCode = viewModel::onScanned, modifier = Modifier.fillMaxSize())

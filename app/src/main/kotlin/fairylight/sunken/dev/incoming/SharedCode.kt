@@ -1,0 +1,62 @@
+package fairylight.sunken.dev.incoming
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import androidx.core.content.IntentCompat
+import com.google.mlkit.vision.barcode.BarcodeScannerOptions
+import com.google.mlkit.vision.barcode.BarcodeScanning
+import com.google.mlkit.vision.barcode.common.Barcode
+import com.google.mlkit.vision.common.InputImage
+import fairylight.core.event.CodeFormat
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import java.io.IOException
+import kotlin.coroutines.resume
+
+/**
+ * Event codes reaching the app from outside: a link that is opened, or a chat message or
+ * picture shared to Fairylight (e.g. from WhatsApp). The result is joined like a camera scan.
+ */
+object SharedCode {
+    fun isIncoming(intent: Intent): Boolean = intent.action == Intent.ACTION_SEND || intent.action == Intent.ACTION_VIEW
+
+    /** A code in the opened link or the shared text, or null. */
+    fun fromText(intent: Intent): String? = when (intent.action) {
+        Intent.ACTION_VIEW -> intent.dataString?.let(CodeFormat::find)
+        Intent.ACTION_SEND -> intent.getStringExtra(Intent.EXTRA_TEXT)?.let(CodeFormat::find)
+        else -> null
+    }
+
+    fun imageUri(intent: Intent): Uri? =
+        if (intent.action == Intent.ACTION_SEND && intent.type?.startsWith("image/") == true) {
+            IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
+        } else {
+            null
+        }
+
+    /** Reads text first, then the QR code in a shared picture (offline, ML Kit's bundled model). */
+    suspend fun read(context: Context, intent: Intent): String? =
+        fromText(intent) ?: imageUri(intent)?.let { decodeQr(context, it) }
+
+    private suspend fun decodeQr(context: Context, uri: Uri): String? = withContext(Dispatchers.IO) {
+        val image = try {
+            InputImage.fromFilePath(context, uri)
+        } catch (_: IOException) {
+            return@withContext null
+        } catch (_: SecurityException) {
+            return@withContext null
+        }
+        val scanner = BarcodeScanning.getClient(BarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build())
+        try {
+            suspendCancellableCoroutine { result ->
+                scanner.process(image)
+                    .addOnSuccessListener { codes -> result.resume(codes.firstNotNullOfOrNull { it.rawValue?.let(CodeFormat::find) }) }
+                    .addOnFailureListener { result.resume(null) }
+            }
+        } finally {
+            scanner.close()
+        }
+    }
+}
