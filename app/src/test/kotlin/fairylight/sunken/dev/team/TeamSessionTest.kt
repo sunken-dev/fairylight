@@ -345,6 +345,46 @@ class TeamSessionTest {
     }
 
     @Test
+    fun heartbeats_map_who_hears_whom_without_naming_guests() = runTest {
+        val world = World(this)
+        val a = world.node(2)
+        val b = world.node(3)
+        world.air.link(PeerId(2), PeerId(3))
+        val kim = TeamSession(team, a, backgroundScope, world.clock, reporterName = { "Kim" }, random = Random(1), memberId = 1,
+            wallClock = { wallStart + testScheduler.currentTime }, neighbours = { mapOf(PeerId(3) to -60, PeerId(77) to -80) })
+        val anchor = TeamSession(team, b, backgroundScope, world.clock, reporterName = { "Anchor" }, random = Random(2), memberId = 2,
+            wallClock = { wallStart + testScheduler.currentTime }, zoneForAlerts = { ZoneId(1) }, anchor = { true },
+            neighbours = { mapOf(PeerId(2) to -58) })
+        advanceTimeBy(11 * 60_000)
+        runCurrent()
+        val kimSeen = anchor.network.devices.value.single { it.member == 1L }
+        assertEquals("Kim", kimSeen.name)
+        assertEquals(listOf(2L), kimSeen.heard.map { it.member })
+        assertEquals("the guest phone is only counted", 1, kimSeen.othersInRange)
+        val anchorSeen = kim.network.devices.value.single { it.member == 2L }
+        assertEquals(fairylight.core.team.TeamMessage.DeviceRole.ANCHOR, anchorSeen.role)
+        assertEquals(ZoneId(1), anchorSeen.zone)
+    }
+
+    @Test
+    fun a_team_member_assigns_a_zone_to_an_anchor_by_its_beacon_code() = runTest {
+        val world = World(this)
+        val a = world.node(2)
+        val b = world.node(3)
+        world.air.link(PeerId(2), PeerId(3))
+        val kim = session(world, a, "Kim", seed = 1)
+        val assigned = mutableListOf<ZoneId>()
+        val anchor = TeamSession(team, b, backgroundScope, world.clock, reporterName = { "Anchor" }, random = Random(2), memberId = 2,
+            wallClock = { wallStart + testScheduler.currentTime }, anchor = { true }, onBeaconZone = { assigned += it })
+        runCurrent()
+        assertTrue(kim.assignBeaconZone(anchor.beaconId, ZoneId(1)))
+        assertTrue(kim.assignBeaconZone(99L, ZoneId(0)))
+        assertEquals(false, kim.assignBeaconZone(anchor.beaconId, ZoneId(42)))
+        runCurrent()
+        assertEquals(listOf(ZoneId(1)), assigned)
+    }
+
+    @Test
     fun a_call_to_an_unknown_zone_is_refused() = runTest {
         val world = World(this)
         val kim = session(world, world.node(2), "Kim")

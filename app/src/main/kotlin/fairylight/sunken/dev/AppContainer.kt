@@ -198,6 +198,8 @@ class AppContainer(context: Context, storageAead: Aead?, onEventEnded: ((String)
                                 zoneForAlerts = { anchorZone.value ?: teamZone.value },
                                 anchor = { anchorSetting.value?.let { it.zone != null } },
                                 onOwnMessage = { env -> publicLog?.onDelivered(env) },
+                                neighbours = { radio.peers.value.associateWith { peer -> radio.rssi(peer) ?: NO_SIGNAL_DBM } },
+                                onBeaconZone = { zone -> appScope.launch { settings.setAnchorZone(it.event.eventId, zone) } },
                             )
                         }
                     }
@@ -297,6 +299,7 @@ internal fun advertisesOpenCall(state: fairylight.core.GuestAlertState, now: Lon
 }
 
 private const val FINDABLE_AFTER_COMING_MILLIS = 15 * 60_000L
+private const val NO_SIGNAL_DBM = -100
 
 /** One-way: member ids of two events cannot be linked to the same phone. */
 private fun memberIdFor(salt: Long, eventId: EventId): Long {

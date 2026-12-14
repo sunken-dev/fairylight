@@ -11,7 +11,9 @@ import fairylight.core.PublicAlertWithdrawal
 import fairylight.core.ReplyKind
 import fairylight.core.TeamPayload
 import fairylight.core.WristNumber
+import fairylight.core.PeerId
 import fairylight.core.ZoneId
+import fairylight.core.team.NetworkMap
 import fairylight.core.event.TeamCode
 import fairylight.core.randomMessageId
 import fairylight.core.team.SightingEntry
@@ -67,6 +69,10 @@ class TeamSession(
     private val anchor: () -> Boolean? = { false },
     /** Name and pronouns for the team list; without a profile the status carries [reporterName]. */
     private val profile: () -> UserProfile? = { null },
+    /** Phones this one hears right now, with signal strength, for the network heartbeat. */
+    private val neighbours: () -> Map<PeerId, Int> = { emptyMap() },
+    /** An anchor got a new zone from a team member (via its beacon code). */
+    private val onBeaconZone: (ZoneId) -> Unit = {},
     /** Public alerts and withdrawals this phone sent; the node never hands them back, but the team list shows them too. */
     private val onOwnMessage: (Envelope) -> Unit = {},
 ) : AutoCloseable {
@@ -91,6 +97,12 @@ class TeamSession(
     val inbox = TeamAlertInbox(eventId, TinkReplyVerifier(EventKeys.entranceFor(team)), clock)
     val sightings = SightingLog(team.event.identity)
     val board = TeamBoard()
+    val network = NetworkMap()
+
+    /** What this phone's beacon code carries; the same id as in its status and heartbeats. */
+    val beaconId: Long get() = memberId
+
+    @Volatile private var lastBeaconZoneAt = 0L
 
     private val _busy = MutableStateFlow(false)
     val busy: StateFlow<Boolean> = _busy.asStateFlow()
@@ -109,6 +121,14 @@ class TeamSession(
             while (isActive) {
                 announceStatus()
                 delay(STATUS_HEARTBEAT_MILLIS)
+            }
+        }
+        scope.launch {
+            while (anchor() == null) delay(SETTING_POLL_MILLIS)
+            delay(random.nextLong(0, FIRST_HEARTBEAT_JITTER_MILLIS + 1))
+            while (isActive) {
+                sendHeartbeat()
+                delay(NETWORK_HEARTBEAT_MILLIS + random.nextLong(0, HEARTBEAT_JITTER_MILLIS + 1))
             }
         }
     }
@@ -195,6 +215,36 @@ class TeamSession(
         sendAndApply(TeamMessage.AlertZone(alertId, wallClock(), zone))
     }
 
+    /** Gives the beacon with the permanent code [beaconId] a zone; an anchor phone takes it over at once. */
+    suspend fun assignBeaconZone(beaconId: Long, zone: ZoneId): Boolean {
+        if (zone.value !in team.event.zones.indices) return false
+        return sendAndApply(TeamMessage.BeaconZone(beaconId, wallClock(), zone, myName()))
+    }
+
+    /** Whom this device hears among team phones and anchors; guests only as a count. */
+    private suspend fun sendHeartbeat() {
+        val heardNow = neighbours()
+        val known = network.knownPeers()
+        val heard = heardNow.filterKeys { it.value in known && it != node.self }
+            .entries.sortedByDescending { it.value }.take(TeamMessage.MAX_HEARD)
+            .map { TeamMessage.Heard(it.key.value, it.value) }
+        val isAnchor = anchor() == true
+        val report = TeamMessage.Neighbors(
+            member = memberId,
+            atWall = wallClock(),
+            peer = node.self.value,
+            role = if (isAnchor) TeamMessage.DeviceRole.ANCHOR else TeamMessage.DeviceRole.TEAM,
+            zone = zoneForAlerts(),
+            name = if (isAnchor) null else myName(),
+            othersInRange = heardNow.keys.count { it.value !in known && it != node.self },
+            heard = heard,
+        )
+        val plain = TeamCodec.encodeOrNull(report) ?: return
+        val current = keys
+        node.send(fairylight.core.TeamHeartbeat(current.team.event.version, current.cipher.seal(plain)), eventId)
+        network.onReport(report)
+    }
+
     override fun close() = job.cancel()
 
     /** Own status is not put on this phone's board: the list shows the others. */
@@ -220,8 +270,18 @@ class TeamSession(
                     ?.let { inbox.onGuestText(body.alertId, it) }
             }
             is TeamPayload -> if (env.eventId == eventId) onTeamPayload(body, env)
-            is PublicAlert, is PublicAlertWithdrawal, is fairylight.core.TeamHeartbeat -> Unit
+            is fairylight.core.TeamHeartbeat -> if (env.eventId == eventId) onHeartbeat(body)
+            is PublicAlert, is PublicAlertWithdrawal -> Unit
         }
+    }
+
+    /** Heartbeats only ever carry network reports, and only of this team code version. */
+    private fun onHeartbeat(beat: fairylight.core.TeamHeartbeat) {
+        val current = keys
+        if (beat.keyVersion != current.team.event.version) return
+        val report = current.cipher.open(beat.ciphertext)?.let(TeamCodec::decode) as? TeamMessage.Neighbors ?: return
+        if (!TeamTime.plausible(report.atWall, current.team.event, wallClock())) return
+        network.onReport(report)
     }
 
     private fun onTeamPayload(payload: TeamPayload, env: Envelope) {
@@ -247,13 +307,23 @@ class TeamSession(
     private fun apply(message: TeamMessage) {
         when (message) {
             is TeamMessage.AlertResolved, is TeamMessage.AlertZone, is TeamMessage.Coming -> inbox.onTeamMessage(message)
-            is TeamMessage.TeamCall, is TeamMessage.Neighbors, is TeamMessage.BeaconZone -> Unit
+            is TeamMessage.BeaconZone -> onBeaconZoneMessage(message)
+            // Network reports only count as heartbeats (onHeartbeat); calls are handled with their envelope.
+            is TeamMessage.TeamCall, is TeamMessage.Neighbors -> Unit
             is TeamMessage.Sighting -> if (message.zone.value in team.event.zones.indices) {
                 val who = message.who?.let(team.event.identity::limit)?.takeIf { it.isNotEmpty() }
                 sightings.add(SightingEntry(message.id, who, message.zone, message.reporter, message.atWall))
             }
             is TeamMessage.Broadcast, is TeamMessage.Status, is TeamMessage.Missing, is TeamMessage.Found -> board.onMessage(message)
         }
+    }
+
+    /** Only for this phone's own beacon code, only while it is an anchor, and never an older assignment. */
+    private fun onBeaconZoneMessage(message: TeamMessage.BeaconZone) {
+        if (message.beaconId != memberId || anchor() != true) return
+        if (message.zone.value !in team.event.zones.indices || message.atWall <= lastBeaconZoneAt) return
+        lastBeaconZoneAt = message.atWall
+        onBeaconZone(message.zone)
     }
 
     /** Spec: the first team phone confirms. A random pause lets one phone go first; the others then see its reply. */
@@ -299,6 +369,9 @@ class TeamSession(
         const val ZONE_JITTER_MILLIS = 1_000L
         const val SETTING_POLL_MILLIS = 200L
         const val STATUS_HEARTBEAT_MILLIS = 15 * 60_000L
+        const val NETWORK_HEARTBEAT_MILLIS = 5 * 60_000L
+        const val HEARTBEAT_JITTER_MILLIS = 30_000L
+        const val FIRST_HEARTBEAT_JITTER_MILLIS = 10_000L
         const val FALLBACK_NAME = "Team"
     }
 }
