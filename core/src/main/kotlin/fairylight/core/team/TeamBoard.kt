@@ -5,7 +5,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-data class MemberStatus(val member: Long, val name: String, val busy: Boolean, val lastHeardWall: Long)
+data class MemberStatus(val member: Long, val name: String, val busy: Boolean, val lastHeardWall: Long, val pronouns: String? = null)
 
 data class MissingPerson(
     val id: MessageId,
@@ -49,7 +49,7 @@ class TeamBoard {
                 val known = statusByMember[message.member]
                 if (known == null || message.atWall >= known.lastHeardWall) {
                     if (known == null && statusByMember.size >= MAX_ENTRIES) return
-                    statusByMember[message.member] = MemberStatus(message.member, message.name, message.busy, message.atWall)
+                    statusByMember[message.member] = MemberStatus(message.member, message.name, message.busy, message.atWall, message.pronouns)
                     _statuses.value = statusByMember.values.sortedWith(compareBy<MemberStatus> { it.busy }.thenBy { it.name.lowercase() })
                 }
             }

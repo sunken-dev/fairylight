@@ -20,8 +20,8 @@ sealed interface TeamMessage {
     /** A short text to every team phone. */
     data class Broadcast(val id: MessageId, override val atWall: Long, val text: String, val from: String) : TeamMessage
 
-    /** Free or busy; [member] is a random id per phone and event, so equal names do not collide. */
-    data class Status(val member: Long, override val atWall: Long, val name: String, val busy: Boolean) : TeamMessage
+    /** Free or busy, with the member's name and optional pronouns; [member] is a random id per phone and event, so equal names do not collide. */
+    data class Status(val member: Long, override val atWall: Long, val name: String, val busy: Boolean, val pronouns: String? = null) : TeamMessage
 
     /** A missing person, open until someone marks them found. */
     data class Missing(val id: MessageId, override val atWall: Long, val who: String, val note: String, val by: String) : TeamMessage
@@ -38,5 +38,6 @@ sealed interface TeamMessage {
         const val MAX_NAME_LENGTH = 40
         const val MAX_BROADCAST_LENGTH = 200
         const val MAX_NOTE_LENGTH = 120
+        const val MAX_PRONOUNS_LENGTH = 16
     }
 }

@@ -9,6 +9,12 @@ class TeamBoardTest {
     private val board = TeamBoard()
 
     @Test
+    fun status_keeps_pronouns_apart_from_the_name() {
+        board.onMessage(TeamMessage.Status(member = 1, atWall = 20, name = "Kim", busy = false, pronouns = "she/her"))
+        assertEquals(MemberStatus(1, "Kim", busy = false, lastHeardWall = 20, pronouns = "she/her"), board.statuses.value.single())
+    }
+
+    @Test
     fun broadcasts_newest_first_and_once() {
         board.onMessage(TeamMessage.Broadcast(MessageId(1), 10, "one", "Kim"))
         board.onMessage(TeamMessage.Broadcast(MessageId(2), 20, "two", "Sam"))

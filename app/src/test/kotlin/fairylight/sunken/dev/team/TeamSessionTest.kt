@@ -289,6 +289,29 @@ class TeamSessionTest {
     }
 
     @Test
+    fun status_carries_name_and_pronouns_and_follows_profile_changes() = runTest {
+        val world = World(this)
+        val a = world.node(2)
+        val b = world.node(3)
+        world.air.link(PeerId(2), PeerId(3))
+        var profile = fairylight.sunken.dev.profile.UserProfile("Kim", "they/them")
+        val kim = TeamSession(team, a, backgroundScope, world.clock, reporterName = { profile.display }, random = Random(1), memberId = 1,
+            wallClock = { wallStart + testScheduler.currentTime }, profile = { profile })
+        val sam = session(world, b, "Sam", seed = 2)
+        runCurrent()
+        val first = sam.board.statuses.value.single()
+        assertEquals("Kim", first.name)
+        assertEquals("they/them", first.pronouns)
+        advanceTimeBy(1_000)
+        profile = fairylight.sunken.dev.profile.UserProfile("Kim R", null)
+        kim.refreshStatus()
+        runCurrent()
+        val updated = sam.board.statuses.value.single()
+        assertEquals("Kim R", updated.name)
+        assertEquals(null, updated.pronouns)
+    }
+
+    @Test
     fun status_is_sent_on_change_and_then_only_rarely() = runTest {
         val world = World(this)
         val a = world.node(2)

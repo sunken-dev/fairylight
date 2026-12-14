@@ -101,7 +101,8 @@ Needs two or three phones on the same build: one guest phone, one or two team ph
 
 ## Team tools (plan 4b)
 
-- [ ] **Team** tab: switch **I'm busy** – the other team phone shows "Busy" and "last heard just now"; status is re-sent every 15 minutes, so "last heard" stays under about 15 min.
+- [ ] **Team** tab: switch **I'm busy** – the other team phone lists you under **Teammates** with name, pronouns, "Busy" and "updated just now"; status is re-sent every 15 minutes, so "updated" stays under about 15 min.
+- [ ] Change your name or pronouns in Settings: the other team phone shows the new ones within a few seconds.
 - [ ] Broadcast "Meet at the bar" – appears on the other team phone with time and name; guests never see it.
 - [ ] Report a missing person – red card on all team phones until **Found** is tapped on one of them.
 - [ ] **More › Public alert to all guests**: write, **Next**, read the evacuation reminder, **Send to all guests** – guest phones of the event show the red card "From the awareness team".

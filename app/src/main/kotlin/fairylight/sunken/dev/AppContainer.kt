@@ -54,6 +54,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -192,6 +193,7 @@ class AppContainer(context: Context, storageAead: Aead?, onEventEnded: ((String)
                                 appScope,
                                 clock,
                                 reporterName = { (userProfileState.value as? ProfileState.Loaded)?.profile?.display },
+                                profile = { (userProfileState.value as? ProfileState.Loaded)?.profile },
                                 memberId = memberIdFor(memberSalt, it.event.eventId),
                                 zoneForAlerts = { anchorZone.value ?: teamZone.value },
                                 anchor = { anchorSetting.value?.let { it.zone != null } },
@@ -210,6 +212,12 @@ class AppContainer(context: Context, storageAead: Aead?, onEventEnded: ((String)
                     appScope.launch { settings.clearTeamZone() }
                 }
                 previousEvent = currentEvent
+            }
+        }
+        // Teammates see a new name or pronouns without waiting for the next status heartbeat.
+        appScope.launch {
+            userProfileState.filterIsInstance<ProfileState.Loaded>().map { it.profile }.distinctUntilChanged().collect {
+                _team.value?.refreshStatus()
             }
         }
         val notifier = ReplyNotifier(context.applicationContext)

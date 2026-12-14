@@ -216,6 +216,24 @@ class TeamHomeScreenTest {
 
     @Test
     @Config(qualifiers = "w411dp-h2400dp")
+    fun teammates_are_listed_with_pronouns_status_and_last_update() {
+        val ui = TeamUi.EMPTY.copy(
+            monoNow = now,
+            wallNow = now,
+            statuses = listOf(
+                fairylight.core.team.MemberStatus(1, "Kim", busy = false, lastHeardWall = now - 2 * minute, pronouns = "they/them"),
+                fairylight.core.team.MemberStatus(2, "Sam", busy = true, lastHeardWall = now),
+            ),
+        )
+        show(ui)
+        rule.onNode(hasText("Team") and SemanticsMatcher.expectValue(SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Tab)).performClick()
+        rule.onNodeWithText("Teammates").assertIsDisplayed()
+        rule.onNode(hasText("Kim") and hasText("they/them") and hasText("Free") and hasText("updated 2 min ago")).assertIsDisplayed()
+        rule.onNode(hasText("Sam") and hasText("Busy") and hasText("updated just now")).assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h2400dp")
     fun team_tab_shows_status_broadcasts_and_missing_persons() {
         val actions = mutableListOf<String>()
         val ui = TeamUi.EMPTY.copy(

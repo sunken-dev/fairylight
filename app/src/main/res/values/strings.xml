@@ -266,11 +266,11 @@
     <string name="team_broadcast_title">Broadcast</string>
     <string name="team_broadcast_label">Message to the team</string>
     <string name="team_broadcast_send">Send to the team</string>
-    <string name="team_status_title">Who is free</string>
+    <string name="team_status_title">Teammates</string>
     <string name="team_status_busy">Busy</string>
     <string name="team_status_free">Free</string>
     <string name="team_status_empty">No other team phone heard yet.</string>
-    <string name="team_last_heard">last heard %1$s</string>
+    <string name="team_last_heard">updated %1$s</string>
     <string name="missing_title">Missing persons</string>
     <string name="missing_report">Report a missing person</string>
     <string name="missing_note">Short note (optional)</string>

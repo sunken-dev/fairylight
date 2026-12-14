@@ -41,7 +41,7 @@ object TeamCodec {
             is TeamMessage.Broadcast -> buffer.put(KIND_BROADCAST).putLong(message.atWall).putLong(message.id.value)
                 .putLongText(message.text, TeamMessage.MAX_BROADCAST_LENGTH).putName(message.from)
             is TeamMessage.Status -> buffer.put(KIND_STATUS).putLong(message.atWall).putLong(message.member)
-                .put(if (message.busy) 1 else 0).putName(message.name)
+                .put(if (message.busy) 1 else 0).putName(message.name).putPronouns(message.pronouns)
             is TeamMessage.Missing -> buffer.put(KIND_MISSING).putLong(message.atWall).putLong(message.id.value)
                 .putWho(message.who).putLongText(message.note, TeamMessage.MAX_NOTE_LENGTH).putName(message.by)
             is TeamMessage.Found -> buffer.put(KIND_FOUND).putLong(message.atWall).putLong(message.missingId.value).putName(message.by)
@@ -80,7 +80,10 @@ object TeamCodec {
                         1.toByte() -> true
                         else -> return null
                     }
-                    TeamMessage.Status(member, at, buffer.getName() ?: return null, busy)
+                    val name = buffer.getName() ?: return null
+                    val pronouns = buffer.getText()
+                    if (pronouns.length > TeamMessage.MAX_PRONOUNS_LENGTH || (pronouns.isNotEmpty() && pronouns.isBlank())) return null
+                    TeamMessage.Status(member, at, name, busy, pronouns.ifEmpty { null })
                 }
                 KIND_MISSING -> {
                     val id = MessageId(buffer.getLong())
@@ -116,6 +119,12 @@ object TeamCodec {
     }
 
     private fun ByteBuffer.getName(): String? = getText().takeIf { it.isNotBlank() && it.length <= TeamMessage.MAX_NAME_LENGTH }
+
+    /** Empty means none. */
+    private fun ByteBuffer.putPronouns(pronouns: String?): ByteBuffer {
+        require(pronouns == null || (pronouns.isNotBlank() && pronouns.length <= TeamMessage.MAX_PRONOUNS_LENGTH)) { "Bad pronouns" }
+        return putText(pronouns.orEmpty())
+    }
 
     private fun ByteBuffer.putText(text: String): ByteBuffer {
         val bytes = text.encodeToByteArray()

@@ -265,11 +265,11 @@
     <string name="team_broadcast_title">Rundruf</string>
     <string name="team_broadcast_label">Nachricht ans Team</string>
     <string name="team_broadcast_send">Ans Team senden</string>
-    <string name="team_status_title">Wer ist frei</string>
+    <string name="team_status_title">Teammitglieder</string>
     <string name="team_status_busy">Beschäftigt</string>
     <string name="team_status_free">Frei</string>
     <string name="team_status_empty">Noch kein anderes Team-Handy gehört.</string>
-    <string name="team_last_heard">zuletzt gehört %1$s</string>
+    <string name="team_last_heard">aktualisiert %1$s</string>
     <string name="missing_title">Vermisste Personen</string>
     <string name="missing_report">Vermisste Person melden</string>
     <string name="missing_note">Kurze Notiz (freiwillig)</string>

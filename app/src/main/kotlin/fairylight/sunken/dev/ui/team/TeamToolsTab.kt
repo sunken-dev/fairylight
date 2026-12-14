@@ -1,6 +1,16 @@
 package fairylight.sunken.dev.ui.team
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Surface
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.style.TextOverflow
+import fairylight.core.team.MemberStatus
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -34,7 +44,7 @@ import fairylight.core.event.TeamCode
 import fairylight.core.team.TeamMessage
 import fairylight.sunken.dev.R
 
-/** Team tab: own status, broadcast, who is free or busy, and missing persons. */
+/** Team tab: own status, the teammates with their status, broadcast and missing persons. */
 @Composable
 internal fun TeamToolsTab(team: TeamCode, ui: TeamUi, actions: TeamActions) {
     var message by rememberSaveable { mutableStateOf("") }
@@ -51,6 +61,9 @@ internal fun TeamToolsTab(team: TeamCode, ui: TeamUi, actions: TeamActions) {
                 }
             }
         }
+        item { SectionTitle(stringResource(R.string.team_status_title)) }
+        if (ui.statuses.isEmpty()) item { Text(stringResource(R.string.team_status_empty), style = MaterialTheme.typography.bodyLarge) }
+        items(ui.statuses, key = { "s" + it.member }) { status -> TeammateRow(status, ui.wallNow) }
         item { SectionTitle(stringResource(R.string.team_broadcast_title)) }
         item {
             OutlinedTextField(
@@ -72,12 +85,6 @@ internal fun TeamToolsTab(team: TeamCode, ui: TeamUi, actions: TeamActions) {
         }
         items(ui.broadcasts, key = { "b" + it.id.value }) { broadcast ->
             InfoCard("${broadcast.text}\n${clockTime(broadcast.atWall)} · ${broadcast.from}")
-        }
-        item { SectionTitle(stringResource(R.string.team_status_title)) }
-        if (ui.statuses.isEmpty()) item { Text(stringResource(R.string.team_status_empty), style = MaterialTheme.typography.bodyLarge) }
-        items(ui.statuses, key = { "s" + it.member }) { status ->
-            val state = stringResource(if (status.busy) R.string.team_status_busy else R.string.team_status_free)
-            InfoCard("${status.name}: $state · ${stringResource(R.string.team_last_heard, ago(ui.wallNow, status.lastHeardWall))}")
         }
         item { SectionTitle(stringResource(R.string.missing_title)) }
         item { OutlinedButton(onClick = { reportingMissing = true }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.missing_report)) } }
@@ -104,6 +111,51 @@ internal fun TeamToolsTab(team: TeamCode, ui: TeamUi, actions: TeamActions) {
         }
     }
     if (reportingMissing) MissingDialog(team, onSend = { who, note -> reportingMissing = false; actions.reportMissing(who, note) }, onDismiss = { reportingMissing = false })
+}
+
+/** One teammate: initial, name with pronouns, free or busy, and when the status was last updated; read as one item. */
+@Composable
+private fun TeammateRow(status: MemberStatus, wallNow: Long) {
+    val state = stringResource(if (status.busy) R.string.team_status_busy else R.string.team_status_free)
+    val (pill, onPill) = if (status.busy) {
+        MaterialTheme.colorScheme.errorContainer to MaterialTheme.colorScheme.onErrorContainer
+    } else {
+        MaterialTheme.colorScheme.tertiaryContainer to MaterialTheme.colorScheme.onTertiaryContainer
+    }
+    Surface(
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
+    ) {
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier.size(40.dp).background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    status.name.take(1).uppercase(),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.clearAndSetSemantics {},
+                )
+            }
+            Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                Text(status.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                status.pronouns?.let {
+                    Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                }
+                Text(
+                    stringResource(R.string.team_last_heard, ago(wallNow, status.lastHeardWall)),
+                    style = MaterialTheme.typography.bodySmall.merge(TabularNumbers),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                )
+            }
+            Surface(shape = CircleShape, color = pill, contentColor = onPill) {
+                Text(state, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
+            }
+        }
+    }
 }
 
 @Composable

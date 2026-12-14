@@ -28,6 +28,7 @@ import fairylight.sunken.dev.crypto.TinkPublicAlertSigner
 import fairylight.sunken.dev.crypto.TinkReplySigner
 import fairylight.sunken.dev.crypto.TinkReplyVerifier
 import fairylight.sunken.dev.crypto.TinkTeamCipher
+import fairylight.sunken.dev.profile.UserProfile
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
@@ -64,6 +65,8 @@ class TeamSession(
     private val zoneForAlerts: () -> ZoneId? = { null },
     /** Anchors relay and add zones, but neither confirm receipt (spec) nor show up as team members; null while unknown. */
     private val anchor: () -> Boolean? = { false },
+    /** Name and pronouns for the team list; without a profile the status carries [reporterName]. */
+    private val profile: () -> UserProfile? = { null },
     /** Public alerts and withdrawals this phone sent; the node never hands them back, but the team list shows them too. */
     private val onOwnMessage: (Envelope) -> Unit = {},
 ) : AutoCloseable {
@@ -142,6 +145,11 @@ class TeamSession(
         return sendAndApply(TeamMessage.Broadcast(MessageId(random.nextLong()), wallClock(), trimmed, myName()))
     }
 
+    /** Sends the status again, e.g. after the name or pronouns changed. */
+    suspend fun refreshStatus() {
+        if (anchor() != null) announceStatus()
+    }
+
     suspend fun setBusy(busy: Boolean) {
         if (_busy.value == busy) return
         _busy.value = busy
@@ -182,7 +190,9 @@ class TeamSession(
     /** Own status is not put on this phone's board: the list shows the others. */
     private suspend fun announceStatus() {
         if (anchor() != false) return
-        send(TeamMessage.Status(memberId, wallClock(), myName(), _busy.value))
+        val me = profile()?.takeIf { UserProfile.validName(it.name) }
+        val pronouns = me?.pronouns?.trim()?.take(TeamMessage.MAX_PRONOUNS_LENGTH)?.takeIf { it.isNotEmpty() }
+        send(TeamMessage.Status(memberId, wallClock(), me?.name?.trim() ?: myName(), _busy.value, pronouns))
     }
 
     private fun onDelivered(env: Envelope) {
