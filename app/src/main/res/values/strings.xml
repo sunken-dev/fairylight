@@ -81,7 +81,7 @@
     <string name="scan_allow_camera">Allow camera</string>
     <string name="scan_camera_description">Camera view. Point it at the code on the poster or on a team phone.</string>
     <string name="scan_joined_guest">You\'re connected to %1$s</string>
-    <string name="scan_joined_guest_text">This phone can now show when the team has your call, and your wrist number reaches only the team.</string>
+    <string name="scan_joined_guest_text">This phone can now show when the team has your call, and anything you add after calling reaches only the team.</string>
     <string name="scan_joined_team">Team mode is on for %1$s</string>
     <string name="scan_joined_team_text">This phone now receives calls for the team. Keep it with you and charged.</string>
     <string name="scan_clock_warning">Your phone\'s clock looks wrong. Check the date and time in your phone\'s settings.</string>

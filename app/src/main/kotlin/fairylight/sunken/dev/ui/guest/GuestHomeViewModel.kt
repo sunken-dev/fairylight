@@ -89,7 +89,7 @@ class GuestHomeViewModel(
     fun onWristNumberSubmitted(number: String) {
         val alertId = tracker.state.value.alertId ?: return
         val sealer = sealer.value ?: return
-        val trimmed = number.trim().take(identity.value.maxLength)
+        val trimmed = identity.value.limit(number)
         if (trimmed.isEmpty()) return
         setWristSent(true)
         viewModelScope.launch { node.send(WristNumber(alertId, sealer.seal(alertId, trimmed)), eventId = eventId.value) }

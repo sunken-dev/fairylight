@@ -32,7 +32,10 @@ fun WristNumberField(onSubmit: (String) -> Unit, modifier: Modifier = Modifier, 
         OutlinedTextField(
             value = value,
             onValueChange = { input ->
-                value = (if (byName) input.filterNot { it == '\n' } else input.filter(Char::isDigit)).take(identity.maxLength)
+                val allowed = if (byName) input.filterNot(Char::isISOControl) else input.filter(Char::isDigit)
+                // Final cleaning happens on sending (GuestIdentity.limit); here only keep it short without halving a character.
+                val end = if (allowed.length > identity.maxLength && Character.isHighSurrogate(allowed[identity.maxLength - 1])) identity.maxLength - 1 else identity.maxLength
+                value = allowed.take(end)
             },
             label = { Text(stringResource(if (byName) R.string.name_label else R.string.wrist_label)) },
             supportingText = { Text(stringResource(R.string.wrist_hint)) },

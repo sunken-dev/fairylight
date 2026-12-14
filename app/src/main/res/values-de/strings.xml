@@ -80,7 +80,7 @@
     <string name="scan_allow_camera">Kamera erlauben</string>
     <string name="scan_camera_description">Kamerabild. Richte es auf den Code auf dem Plakat oder auf einem Team-Handy.</string>
     <string name="scan_joined_guest">Du bist mit %1$s verbunden</string>
-    <string name="scan_joined_guest_text">Dieses Handy kann jetzt anzeigen, wann das Team deinen Ruf hat, und deine Armbandnummer erreicht nur das Team.</string>
+    <string name="scan_joined_guest_text">Dieses Handy kann jetzt anzeigen, wann das Team deinen Ruf hat, und was du nach dem Rufen ergänzt, erreicht nur das Team.</string>
     <string name="scan_joined_team">Team-Modus ist an für %1$s</string>
     <string name="scan_joined_team_text">Dieses Handy empfängt jetzt Rufe für das Team. Trag es bei dir und halte es geladen.</string>
     <string name="scan_clock_warning">Die Uhr deines Handys scheint falsch zu gehen. Prüfe Datum und Uhrzeit in den Einstellungen.</string>
