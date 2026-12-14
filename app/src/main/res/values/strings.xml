@@ -181,4 +181,12 @@
     <string name="settings_group_help">Help</string>
     <string name="settings_group_app">App</string>
     <string name="scan_camera_title">Camera needed</string>
+    <string name="organizer_identity">What guests can tell the team</string>
+    <string name="organizer_identity_hint">After calling, guests can add this so the team knows who to look for. It is optional and only team phones can read it.</string>
+    <string name="identity_wrist_number">Wristband number</string>
+    <string name="identity_name">Name</string>
+    <string name="team_identity">Guests can add: %1$s</string>
+    <string name="name_label">Your name (optional)</string>
+    <string name="name_send">Send name</string>
+    <string name="name_sent">Name sent</string>
 </resources>

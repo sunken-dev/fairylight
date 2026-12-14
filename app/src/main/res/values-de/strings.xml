@@ -180,4 +180,12 @@
     <string name="settings_group_help">Hilfe</string>
     <string name="settings_group_app">App</string>
     <string name="scan_camera_title">Kamera benötigt</string>
+    <string name="organizer_identity">Was Gäste dem Team mitteilen können</string>
+    <string name="organizer_identity_hint">Nach dem Rufen können Gäste das ergänzen, damit das Team weiß, wen es sucht. Es ist freiwillig und nur Team-Handys können es lesen.</string>
+    <string name="identity_wrist_number">Armbandnummer</string>
+    <string name="identity_name">Name</string>
+    <string name="team_identity">Gäste können ergänzen: %1$s</string>
+    <string name="name_label">Dein Name (freiwillig)</string>
+    <string name="name_send">Namen senden</string>
+    <string name="name_sent">Name gesendet</string>
 </resources>

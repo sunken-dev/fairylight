@@ -16,30 +16,37 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import fairylight.core.event.GuestIdentity
 import fairylight.sunken.dev.R
 
-/** Optional wrist number after an alert; it never delays the alert itself. */
+/** Optional wrist number or name after an alert, as the event asks; it never delays the alert itself. */
 @Composable
-fun WristNumberField(onSubmit: (String) -> Unit, modifier: Modifier = Modifier) {
-    var number by rememberSaveable { mutableStateOf("") }
-    val submit = { if (number.isNotBlank()) onSubmit(number) }
+fun WristNumberField(onSubmit: (String) -> Unit, modifier: Modifier = Modifier, identity: GuestIdentity = GuestIdentity.WRIST_NUMBER) {
+    var value by rememberSaveable { mutableStateOf("") }
+    val submit = { if (value.isNotBlank()) onSubmit(value) }
+    val byName = identity == GuestIdentity.NAME
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(
-            value = number,
-            onValueChange = { value -> number = value.filter(Char::isDigit).take(MAX_DIGITS) },
-            label = { Text(stringResource(R.string.wrist_label)) },
+            value = value,
+            onValueChange = { input ->
+                value = (if (byName) input.filterNot { it == '\n' } else input.filter(Char::isDigit)).take(identity.maxLength)
+            },
+            label = { Text(stringResource(if (byName) R.string.name_label else R.string.wrist_label)) },
             supportingText = { Text(stringResource(R.string.wrist_hint)) },
             singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Send),
+            keyboardOptions = if (byName) {
+                KeyboardOptions(keyboardType = KeyboardType.Text, capitalization = KeyboardCapitalization.Words, autoCorrectEnabled = false, imeAction = ImeAction.Send)
+            } else {
+                KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Send)
+            },
             keyboardActions = KeyboardActions(onSend = { submit() }),
             modifier = Modifier.fillMaxWidth(),
         )
-        FilledTonalButton(onClick = submit, enabled = number.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.wrist_send))
+        FilledTonalButton(onClick = submit, enabled = value.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(if (byName) R.string.name_send else R.string.wrist_send))
         }
     }
 }
-
-private const val MAX_DIGITS = 6

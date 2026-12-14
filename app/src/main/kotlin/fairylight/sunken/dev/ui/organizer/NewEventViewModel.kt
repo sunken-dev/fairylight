@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import fairylight.core.EventId
 import fairylight.core.event.EventInfo
 import fairylight.core.event.EventRules
+import fairylight.core.event.GuestIdentity
 import fairylight.sunken.dev.event.EventRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -23,6 +24,7 @@ data class NewEventState(
     val endMillis: Long,
     val zones: List<String>,
     val errors: Set<NewEventError>,
+    val identity: GuestIdentity = GuestIdentity.WRIST_NUMBER,
 ) {
     val expiresAtMillis: Long get() = EventRules.defaultExpiry(endMillis)
 }
@@ -39,6 +41,8 @@ class NewEventViewModel(
     fun setName(name: String) = change { it.copy(name = name) }
 
     fun setEnd(endMillis: Long) = change { it.copy(endMillis = endMillis) }
+
+    fun setIdentity(identity: GuestIdentity) = change { it.copy(identity = identity) }
 
     fun addZone(zone: String): ZoneProblem? {
         val name = zone.trim()
@@ -75,6 +79,7 @@ class NewEventViewModel(
                 expiresAtMillis = current.expiresAtMillis,
                 version = 1,
                 zones = current.zones,
+                identity = current.identity,
             ),
         )
         if (created == null) _state.value = current.copy(errors = setOf(NewEventError.NOT_SAVED))

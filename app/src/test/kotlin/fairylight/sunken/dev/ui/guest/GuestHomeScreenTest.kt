@@ -10,6 +10,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import fairylight.core.event.GuestIdentity
 import org.junit.Assert.assertEquals
 import androidx.compose.ui.unit.Density
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -44,6 +46,14 @@ class GuestHomeScreenTest {
                 }
             }
         }
+    }
+
+    @Test
+    fun name_events_ask_for_a_name_instead_of_a_number() {
+        show(state(GuestPhase.SENT).copy(identity = GuestIdentity.NAME))
+        rule.onNodeWithText("Your name (optional)").performScrollTo().performTextInput("Alex B.")
+        rule.onNodeWithText("Alex B.").assertIsDisplayed()
+        rule.onNodeWithText("Send name").performScrollTo().assertIsEnabled()
     }
 
     private fun state(phase: GuestPhase, noPeers: Boolean = false, fallback: Boolean = false, canAddWrist: Boolean = true) = GuestUi(

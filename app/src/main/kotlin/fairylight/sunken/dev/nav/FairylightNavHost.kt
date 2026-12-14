@@ -142,6 +142,7 @@ fun FairylightNavHost(start: Route, container: AppContainer) {
                         sealer = container.wristSealer,
                         eventId = container.currentEventId,
                         saved = createSavedStateHandle(),
+                        identity = container.guestIdentity,
                         // Real replies are felt through the app-wide ReplyFeedback, also with the screen closed.
                         haptics = NoReplyHaptics,
                     )

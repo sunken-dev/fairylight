@@ -12,6 +12,7 @@ import fairylight.core.MeshNode
 import fairylight.core.MessageId
 import fairylight.core.WristNumber
 import fairylight.sunken.dev.crypto.WristNumberSealer
+import fairylight.core.event.GuestIdentity
 import fairylight.sunken.dev.haptics.ReplyHaptics
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -21,7 +22,12 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 /** [canAddWristNumber] is false without tonight's code: there is no team key to seal the number for. */
-data class GuestUi(val alert: GuestAlertState, val wristNumberSent: Boolean, val canAddWristNumber: Boolean)
+data class GuestUi(
+    val alert: GuestAlertState,
+    val wristNumberSent: Boolean,
+    val canAddWristNumber: Boolean,
+    val identity: GuestIdentity = GuestIdentity.WRIST_NUMBER,
+)
 
 /**
  * The guest's alert screen. The open alert itself is kept by AppContainer; [saved] only keeps
@@ -34,6 +40,8 @@ class GuestHomeViewModel(
     private val eventId: StateFlow<EventId?>,
     private val saved: SavedStateHandle?,
     private val haptics: ReplyHaptics,
+    /** Whether tonight's event asks for a wrist number or a name. */
+    private val identity: StateFlow<GuestIdentity> = MutableStateFlow(GuestIdentity.WRIST_NUMBER),
     closeables: List<AutoCloseable> = emptyList(),
 ) : ViewModel(*closeables.toTypedArray()) {
 
@@ -43,8 +51,8 @@ class GuestHomeViewModel(
     private val wristSent = MutableStateFlow(saved?.get<Boolean>(KEY_WRIST_SENT) ?: false)
 
     val ui: StateFlow<GuestUi> =
-        combine(tracker.state, wristSent, sealer) { alert, sent, sealer -> GuestUi(alert, sent, sealer != null) }
-            .stateIn(viewModelScope, SharingStarted.Eagerly, GuestUi(tracker.state.value, wristSent.value, sealer.value != null))
+        combine(tracker.state, wristSent, sealer, identity) { alert, sent, sealer, identity -> GuestUi(alert, sent, sealer != null, identity) }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, GuestUi(tracker.state.value, wristSent.value, sealer.value != null, identity.value))
 
     init {
         viewModelScope.launch {
@@ -81,7 +89,7 @@ class GuestHomeViewModel(
     fun onWristNumberSubmitted(number: String) {
         val alertId = tracker.state.value.alertId ?: return
         val sealer = sealer.value ?: return
-        val trimmed = number.trim()
+        val trimmed = number.trim().take(identity.value.maxLength)
         if (trimmed.isEmpty()) return
         setWristSent(true)
         viewModelScope.launch { node.send(WristNumber(alertId, sealer.seal(alertId, trimmed)), eventId = eventId.value) }

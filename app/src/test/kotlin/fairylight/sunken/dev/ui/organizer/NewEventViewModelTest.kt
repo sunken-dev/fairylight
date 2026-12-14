@@ -1,5 +1,6 @@
 package fairylight.sunken.dev.ui.organizer
 
+import fairylight.core.event.GuestIdentity
 import com.google.crypto.tink.Aead
 import com.google.crypto.tink.KeysetHandle
 import com.google.crypto.tink.aead.PredefinedAeadParameters
@@ -79,6 +80,15 @@ class NewEventViewModelTest {
         assertEquals("Kellerparty", mode.team.event.name)
         assertEquals(listOf("Meeting point", "Bar", "Main room", "Garden"), mode.team.event.zones)
         assertEquals(now, mode.team.event.createdAtMillis)
+    }
+
+    @Test
+    fun create_carries_how_guests_identify_themselves() {
+        vm.setName("Party")
+        assertEquals(GuestIdentity.WRIST_NUMBER, vm.state.value.identity)
+        vm.setIdentity(GuestIdentity.NAME)
+        assertEquals(true, vm.create(deviceSecure = true))
+        assertEquals(GuestIdentity.NAME, (repo.mode.value as EventMode.Team).team.event.identity)
     }
 
     @Test

@@ -42,6 +42,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import fairylight.core.GuestPhase
+import fairylight.core.event.GuestIdentity
 import fairylight.sunken.dev.R
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -118,11 +119,11 @@ fun GuestHomeScreen(
             if (alert.noPeersNearby) GuestStatusCard(stringResource(R.string.guest_no_peers), StatusTone.WARNING, announcementPrefix = prefix)
             if (alert.phase != GuestPhase.IDLE) {
                 if (ui.wristNumberSent) {
-                    GuestStatusCard(stringResource(R.string.wrist_sent), StatusTone.INFO)
+                    GuestStatusCard(stringResource(if (ui.identity == GuestIdentity.NAME) R.string.name_sent else R.string.wrist_sent), StatusTone.INFO)
                 } else if (!ui.canAddWristNumber) {
                     GuestStatusCard(stringResource(R.string.wrist_needs_code), StatusTone.INFO)
                 } else {
-                    WristNumberField(onSubmit = onWristNumberSubmitted, modifier = Modifier.fillMaxWidth())
+                    WristNumberField(onSubmit = onWristNumberSubmitted, modifier = Modifier.fillMaxWidth(), identity = ui.identity)
                 }
             }
             if (bottom != null) Spacer(Modifier.height(with(LocalDensity.current) { bottomReserve.toDp() }))

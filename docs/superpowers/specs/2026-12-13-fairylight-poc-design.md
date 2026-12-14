@@ -61,7 +61,7 @@ Anti-goals (failure even if it "works")
 - Accessible trigger: TalkBack users get a custom accessibility action "Call the awareness team" plus a confirm dialog; Switch Access / keyboard get the same action. Holding stays the primary gesture.
 - States (user decision): **Sent** (waiting for received) → **Received** (waiting for acknowledge) → **Someone is coming**. *Received* is sent automatically, signed, by the first team phone that gets the alert (it starts ringing at the same moment). *Someone is coming* needs a team member to tap "I'm coming". Both later states only after a verified signed reply naming this alert. Anchors do not count as "received"; they cannot sign. Plus *No app phone nearby* (immediately when no peer heard in the last N seconds) and the fallback hints at 2 min (no received) and +5 min (nobody coming): "Go to the bar or the meeting point".
 - Without tonight's entrance code: sending works, state stays at "sending" with an explanation; scan prompt shown.
-- After sending: optional wrist number field (never delays the alert); sent encrypted to the team public key over the reliable path.
+- After sending: optional wrist number **or name**, as the event asks (never delays the alert); sent encrypted to the team public key over the reliable path. Names are at most 40 characters, wrist numbers at most 6 digits.
 - Replies arrive as distinct vibration patterns, no sound, no screen wake.
 - Public alerts from the team are shown as a full-width card (verified signature only).
 - Warmer/colder meter visible to team on a selected alert, see below.
@@ -79,7 +79,7 @@ Anti-goals (failure even if it "works")
 - "Someone is still on the old code" banner after a team-code version bump.
 
 ### Organizer
-- New event: name, date, expiry (default end + a few hours, per plan), zone short names. Generates team key (AEAD), signing key pair, wrist-number encryption key pair, event ID, version.
+- New event: name, date, expiry (default end + a few hours, per plan), zone short names, and how guests identify: **wristband number or name** (user decision 2026-12-14; the same choice is meant for "who" in sightings and missing persons). Carried in the event codes (format version 2; version 1 codes mean wristband number). Generates team key (AEAD), signing key pair, wrist-number encryption key pair, event ID, version.
 - Shows team code (screen only, warning not to print) and entrance code (printable/shareable as image). Entrance code contains download link, event ID, expiry, public verify key, public encryption key.
 - New team code version: new AEAD key, same signing key.
 - Clock check on scan: warn when phone clock is outside the code's validity window.

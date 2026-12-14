@@ -81,6 +81,12 @@ fun TeamHomeScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
             )
+            Text(
+                stringResource(R.string.team_identity, stringResource(fairylight.sunken.dev.ui.organizer.identityLabel(event.identity))),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
             GuestStatusCard(stringResource(R.string.team_coming_soon), StatusTone.INFO)
             Text(stringResource(R.string.organizer_zones), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
             FlowRow(

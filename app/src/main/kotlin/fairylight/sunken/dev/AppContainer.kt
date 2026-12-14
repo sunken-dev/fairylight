@@ -7,6 +7,7 @@ import com.google.crypto.tink.Aead
 import androidx.datastore.preferences.preferencesDataStore
 import fairylight.core.Envelope
 import fairylight.core.EventId
+import fairylight.core.event.GuestIdentity
 import fairylight.core.GuestAlert
 import fairylight.core.GuestAlertTracker
 import fairylight.core.GuestPhase
@@ -90,6 +91,10 @@ class AppContainer(context: Context, storageAead: Aead?, onEventEnded: ((String)
 
     val currentEventId: StateFlow<EventId?> =
         events.mode.map { it.event?.eventId }.stateIn(appScope, SharingStarted.Eagerly, events.mode.value.event?.eventId)
+
+    val guestIdentity: StateFlow<GuestIdentity> =
+        events.mode.map { it.event?.identity ?: GuestIdentity.WRIST_NUMBER }
+            .stateIn(appScope, SharingStarted.Eagerly, events.mode.value.event?.identity ?: GuestIdentity.WRIST_NUMBER)
 
     val wristSealer: StateFlow<WristNumberSealer?> =
         events.mode.map(::sealerFor).stateIn(appScope, SharingStarted.Eagerly, sealerFor(events.mode.value))
