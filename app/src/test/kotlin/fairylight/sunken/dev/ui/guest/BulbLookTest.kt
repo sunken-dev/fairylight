@@ -35,6 +35,16 @@ class BulbLookTest {
     }
 
     @Test
+    fun wing_stroke_is_smooth_and_beats_down_faster_than_up() {
+        val samples = (0..1000).map { wingStroke(it / 1000f) }
+        assertTrue(samples.all { it in -1f..1f })
+        assertEquals(wingStroke(0f), wingStroke(1f), 0.001f)
+        samples.zipWithNext().forEach { (a, b) -> assertTrue("no jumps", kotlin.math.abs(b - a) < 0.05f) }
+        val lowest = samples.indexOf(samples.min())
+        assertTrue("downstroke takes less than half the beat", lowest < 500)
+    }
+
+    @Test
     fun wings_only_flap_while_held_and_harder_the_longer() {
         assertEquals(0f, wingFlapDegrees(progress = 0f), 0f)
         val steps = (1..10).map { wingFlapDegrees(it / 10f) }

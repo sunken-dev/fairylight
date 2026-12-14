@@ -32,6 +32,9 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.first
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -115,17 +118,27 @@ fun BulbButton(
         )
         value
     }
-    // Wing beat: the phase always runs, but the amplitude is zero unless the firefly is held.
-    val flapPhase = if (reducedMotion) {
-        0f
-    } else {
-        val phase by rememberInfiniteTransition(label = "flap").animateFloat(
-            initialValue = 0f,
-            targetValue = (2 * Math.PI).toFloat(),
-            animationSpec = infiniteRepeatable(tween(280, easing = LinearEasing)),
-            label = "flapPhase",
-        )
-        phase
+    // Wing beat: runs only while held (and while settling after release), so an idle screen costs no frames.
+    // The beat quickens and widens the longer the firefly is held; on release it settles smoothly.
+    var flap by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(reducedMotion) {
+        if (reducedMotion) return@LaunchedEffect
+        while (true) {
+            snapshotFlow { progress > 0f }.first { it }
+            var phase = 0f
+            var amplitude = 0f
+            var last = withFrameNanos { it }
+            while (progress > 0f || amplitude > 0.3f) {
+                withFrameNanos { now ->
+                    val seconds = (now - last) / 1_000_000_000f
+                    last = now
+                    amplitude += (wingFlapDegrees(progress) - amplitude) * min(1f, seconds * 6f)
+                    phase = (phase + seconds * (2.5f + 4.5f * progress)) % 1f
+                    flap = amplitude * wingStroke(phase)
+                }
+            }
+            flap = 0f
+        }
     }
     // After firing the light fades back from full brightness instead of dropping at once.
     val flash = remember { Animatable(0f) }
@@ -204,7 +217,6 @@ fun BulbButton(
             },
     ) {
         val look = bulbLook(progress = maxOf(progress, flash.value), pulse = pulse)
-        val flap = if (reducedMotion) 0f else wingFlapDegrees(progress) * kotlin.math.sin(flapPhase)
         drawBulb(layers, look, enabled = enabled, progress = progress, flap = flap, focused = focused)
     }
 
@@ -245,6 +257,21 @@ fun bulbLook(progress: Float, pulse: Float): BulbLook {
         rays = eased,
     )
 }
+
+/**
+ * One wing beat over [phase] 0..1 as a position from 1 (up) to -1 (down): a quick, eased
+ * downstroke in the first 35 % of the beat, then a slower recovery upstroke.
+ */
+fun wingStroke(phase: Float): Float {
+    val p = phase - kotlin.math.floor(phase)
+    return if (p < DOWNSTROKE) {
+        kotlin.math.cos(Math.PI * p / DOWNSTROKE).toFloat()
+    } else {
+        -kotlin.math.cos(Math.PI * (p - DOWNSTROKE) / (1 - DOWNSTROKE)).toFloat()
+    }
+}
+
+private const val DOWNSTROKE = 0.35f
 
 /** How far each wing swings up and down while held; still when resting. */
 fun wingFlapDegrees(progress: Float): Float = 14f * progress.coerceIn(0f, 1f)
