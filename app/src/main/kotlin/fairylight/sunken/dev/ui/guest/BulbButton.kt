@@ -40,13 +40,13 @@ import kotlin.math.min
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.withTransform
-import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.key.Key
@@ -103,6 +103,7 @@ fun BulbButton(
     }
 
     val reducedMotion = LocalReducedMotion.current
+    val layers = rememberFireflyLayers()
     val pulse = if (reducedMotion) {
         0.5f
     } else {
@@ -204,7 +205,7 @@ fun BulbButton(
     ) {
         val look = bulbLook(progress = maxOf(progress, flash.value), pulse = pulse)
         val flap = if (reducedMotion) 0f else wingFlapDegrees(progress) * kotlin.math.sin(flapPhase)
-        drawBulb(look, enabled = enabled, progress = progress, flap = flap, focused = focused)
+        drawBulb(layers, look, enabled = enabled, progress = progress, flap = flap, focused = focused)
     }
 
     if (confirming) {
@@ -246,7 +247,7 @@ fun bulbLook(progress: Float, pulse: Float): BulbLook {
 }
 
 /** How far each wing swings up and down while held; still when resting. */
-fun wingFlapDegrees(progress: Float): Float = 22f * progress.coerceIn(0f, 1f)
+fun wingFlapDegrees(progress: Float): Float = 14f * progress.coerceIn(0f, 1f)
 
 /** Only the round area counts, not the transparent corners of its square. */
 private fun Offset.isOnBulb(size: IntSize): Boolean {
@@ -254,57 +255,48 @@ private fun Offset.isOnBulb(size: IntSize): Boolean {
     return (this - Offset(size.width / 2f, size.height / 2f)).getDistance() <= radius
 }
 
-/** The logo's firefly in its own 1254-unit coordinate space (branding geometry). */
-private object FireflyArt {
-    const val CX = 627f
-    const val CY = 615f
-    const val WIDTH = 1_000f
-    const val STROKE = 28f
-    const val HALO = 7f
-    val Rainbow = listOf(0xFFEE7B76, 0xFFF5A86E, 0xFFF9D86B, 0xFF8CCB8F, 0xFF7FA9E0, 0xFFA98AD9).map { Color(it) }
-    val bodyCenter = Offset(CX, 672f)
-    val leftRoot = Offset(586f, 452f)
-    val rightRoot = Offset(2 * CX - 586f, 452f)
-
-    private const val LEFT_WING_OUTLINE = "M586,452 L206,420 C170,417 158,442 174,466 C250,576 440,636 604,532"
-    private const val LEFT_WING = "$LEFT_WING_OUTLINE C590,510 578,480 586,452 Z"
-    val leftWingOutline = path(LEFT_WING_OUTLINE)
-    val rightWingOutline = path(mirror(LEFT_WING_OUTLINE))
-    val leftWing = path(LEFT_WING)
-    val rightWing = path(mirror(LEFT_WING))
-    val antennae = listOf(path("M590,330 L540,272"), path(mirror("M590,330 L540,272")))
-    val head = path("M561,382 A66,66 0 1,0 693,382 A66,66 0 1,0 561,382 Z")
-    val thorax = path("M627,544 C566,508 552,470 584,452 C602,442 618,448 627,460 C636,448 652,442 670,452 C702,470 688,508 627,544 Z")
-    val body = path("M567,672 A60,124 0 1,0 687,672 A60,124 0 1,0 567,672 Z")
-    val rays: List<Pair<Offset, Offset>> = listOf(12, 26, 42, 59, 75, 90, 105, 121, 138, 154, 168).map { deg ->
-        val a = Math.toRadians(deg.toDouble())
-        fun at(r: Float) = Offset(CX + r * kotlin.math.cos(a).toFloat(), 650f + r * kotlin.math.sin(a).toFloat())
-        at(232f) to at(312f)
-    }
-
-    private fun path(d: String): Path = PathParser().parsePathString(d).toPath()
-
-    private fun mirror(d: String): String = Regex("""(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)""").replace(d) {
-        "${2 * CX - it.groupValues[1].toFloat()},${it.groupValues[2]}"
+/** The user's logo cut into layers (branding/export-icons.sh); positions are in layer pixels. */
+class FireflyLayers(
+    val base: ImageBitmap,
+    val leftWing: ImageBitmap,
+    val rightWing: ImageBitmap,
+    val body: ImageBitmap,
+    val rays: ImageBitmap,
+) {
+    companion object {
+        /** Where the wings meet the body, and the middle of the body, in the 705 x 585 layers. */
+        val leftRoot = Offset(302f, 180f)
+        val rightRoot = Offset(403f, 180f)
+        val bodyCenter = Offset(352.5f, 316.5f)
     }
 }
 
-private fun DrawScope.drawBulb(look: BulbLook, enabled: Boolean, progress: Float, flap: Float, focused: Boolean) {
+@Composable
+private fun rememberFireflyLayers(): FireflyLayers {
+    val base = ImageBitmap.imageResource(R.drawable.firefly_base)
+    val leftWing = ImageBitmap.imageResource(R.drawable.firefly_wl)
+    val rightWing = ImageBitmap.imageResource(R.drawable.firefly_wr)
+    val body = ImageBitmap.imageResource(R.drawable.firefly_body)
+    val rays = ImageBitmap.imageResource(R.drawable.firefly_rays)
+    return remember(base, leftWing, rightWing, body, rays) { FireflyLayers(base, leftWing, rightWing, body, rays) }
+}
+
+private fun DrawScope.drawBulb(layers: FireflyLayers, look: BulbLook, enabled: Boolean, progress: Float, flap: Float, focused: Boolean) {
     val c = center
     val r = size.minDimension / 2
-    val scale = size.minDimension / FireflyArt.WIDTH
-    val alpha = if (enabled) 1f else 0.4f
+    val art = layers.base
+    val scale = size.minDimension * 0.94f / art.width
     withTransform({
-        translate(c.x - FireflyArt.CX * scale, c.y - FireflyArt.CY * scale)
+        translate(c.x - art.width * scale / 2, c.y - art.height * scale / 2)
         scale(scale, scale, pivot = Offset.Zero)
     }) {
-        drawFirefly(look, flap, alpha)
+        drawFirefly(layers, look, flap, alpha = if (enabled) 1f else 0.4f)
     }
     if (focused) {
         drawCircle(Cream, radius = r * 0.97f, center = c, style = Stroke(width = r * 0.03f))
     }
     if (progress > 0f) {
-        val ring = r * 0.93f
+        val ring = r * 0.97f
         drawArc(
             color = look.color,
             startAngle = -90f,
@@ -312,51 +304,30 @@ private fun DrawScope.drawBulb(look: BulbLook, enabled: Boolean, progress: Float
             useCenter = false,
             topLeft = Offset(c.x - ring, c.y - ring),
             size = Size(ring * 2, ring * 2),
-            style = Stroke(width = r * 0.035f, cap = StrokeCap.Round),
+            style = Stroke(width = r * 0.03f, cap = StrokeCap.Round),
         )
     }
 }
 
-private fun DrawScope.drawFirefly(look: BulbLook, flap: Float, alpha: Float) {
-    val art = FireflyArt
+private fun DrawScope.drawFirefly(layers: FireflyLayers, look: BulbLook, flap: Float, alpha: Float) {
     // Glow behind the body; it may reach beyond the button's bounds while held (not clipped).
-    val glowRadius = 300f * look.glowRadius
+    val glowRadius = 230f * look.glowRadius
     drawCircle(
         brush = Brush.radialGradient(
             0f to look.color.copy(alpha = look.glowAlpha * alpha),
             0.4f to look.color.copy(alpha = look.glowAlpha * alpha * 0.4f),
             1f to look.color.copy(alpha = 0f),
-            center = art.bodyCenter,
+            center = FireflyLayers.bodyCenter,
             radius = glowRadius,
         ),
         radius = glowRadius,
-        center = art.bodyCenter,
+        center = FireflyLayers.bodyCenter,
     )
-    if (look.rays > 0f) {
-        art.rays.forEach { (from, to) ->
-            drawLine(look.color, from, to, strokeWidth = art.STROKE, cap = StrokeCap.Round, alpha = look.rays * alpha)
-        }
-    }
-    val halo = Stroke(width = art.STROKE + 2 * art.HALO, cap = StrokeCap.Round, join = StrokeJoin.Round)
-    val ink = Stroke(width = art.STROKE, cap = StrokeCap.Round, join = StrokeJoin.Round)
-    fun wing(outline: Path, shape: Path, root: Offset, degrees: Float) = rotate(degrees, root) {
-        clipPath(shape) {
-            val top = 428f
-            art.Rainbow.forEachIndexed { i, color ->
-                val bottom = top + (i + 1) * 25f + if (i == art.Rainbow.lastIndex) 80f else 0f
-                drawRect(color, Offset(150f, top + i * 25f), Size(954f, bottom - (top + i * 25f)), alpha = alpha)
-            }
-        }
-        drawPath(outline, Cream, style = halo, alpha = alpha)
-        drawPath(outline, Ink, style = ink, alpha = alpha)
-    }
     // Positive degrees turn clockwise: the left wing's tip goes up, the right one mirrors it.
-    wing(art.leftWingOutline, art.leftWing, art.leftRoot, flap)
-    wing(art.rightWingOutline, art.rightWing, art.rightRoot, -flap)
-    val parts = art.antennae + listOf(art.head, art.thorax)
-    parts.forEach { drawPath(it, Cream, style = halo, alpha = alpha) }
-    drawPath(art.body, Cream, style = halo, alpha = alpha)
-    drawPath(art.body, look.color, alpha = alpha)
-    parts.forEach { drawPath(it, Ink, style = ink, alpha = alpha) }
-    drawPath(art.body, Ink, style = ink, alpha = alpha)
+    rotate(flap, FireflyLayers.leftRoot) { drawImage(layers.leftWing, alpha = alpha) }
+    rotate(-flap, FireflyLayers.rightRoot) { drawImage(layers.rightWing, alpha = alpha) }
+    drawImage(layers.base, alpha = alpha)
+    drawImage(layers.rays, alpha = alpha * (0.35f + 0.65f * look.rays))
+    // The body layer is white; multiplying tints it from grey to the light's colour.
+    drawImage(layers.body, alpha = alpha, colorFilter = ColorFilter.tint(look.color, BlendMode.Modulate))
 }
