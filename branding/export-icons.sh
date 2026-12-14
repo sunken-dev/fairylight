@@ -41,8 +41,8 @@ done
 # wings move, the body is tinted from grey to white, the rays brighten (see BulbButton.kt).
 src="$root/logo.png"
 layer_mask() { magick -size 1254x1254 xc:black -fill white "$@"; }
-layer_mask -draw "polygon 150,360 522,360 538,430 572,512 556,548 450,640 150,650" "$tmp/wl.png"
-layer_mask -draw "polygon 1104,360 732,360 716,430 682,512 698,548 804,640 1104,650" "$tmp/wr.png"
+layer_mask -draw "polygon 150,360 522,360 538,430 572,505 592,522 578,550 525,612 470,655 150,660" "$tmp/wl.png"
+layer_mask -draw "polygon 1104,360 732,360 716,430 682,505 662,522 676,550 729,612 784,655 1104,660" "$tmp/wr.png"
 layer_mask -draw "rectangle 0,665 1254,1254" -fill black -draw "ellipse 627,680 100,160 0,360" "$tmp/rays.png"
 magick "$src" -alpha off -colorspace gray -threshold 80% "$tmp/light.png"
 layer_mask -draw "ellipse 627,662 66,132 0,360" "$tmp/bodyarea.png"
