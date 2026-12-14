@@ -51,9 +51,8 @@ import fairylight.sunken.dev.crypto.EventKeys
 import fairylight.sunken.dev.ui.codes.QrCodeImage
 import fairylight.sunken.dev.ui.codes.shareEntranceQr
 import fairylight.sunken.dev.ui.codes.shareTeamQr
+import fairylight.sunken.dev.ui.common.HoldToConfirmButton
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.Slider
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import fairylight.sunken.dev.ui.guest.GuestStatusCard
@@ -189,13 +188,10 @@ fun CodesContent(
 
 /**
  * The team code is the event's master key: sharing it needs reading what that means and then
- * sliding all the way to unlock, so it never happens by a stray tap.
+ * holding the share button, so it never happens by a stray tap.
  */
 @Composable
 private fun TeamShareDialog(onShare: () -> Unit, onDismiss: () -> Unit) {
-    var slide by rememberSaveable { mutableFloatStateOf(0f) }
-    val unlocked = slide >= UNLOCKED_AT
-    val slideLabel = stringResource(R.string.team_share_unlock)
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(Icons.Filled.Warning, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
@@ -203,24 +199,13 @@ private fun TeamShareDialog(onShare: () -> Unit, onDismiss: () -> Unit) {
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Text(stringResource(R.string.team_share_warning), style = MaterialTheme.typography.bodyLarge)
-                Text(stringResource(R.string.team_share_slide), style = MaterialTheme.typography.titleSmall)
-                Slider(
-                    value = slide,
-                    onValueChange = { slide = it },
-                    // Letting go before the end snaps back, like a lock screen.
-                    onValueChangeFinished = { if (slide < UNLOCKED_AT) slide = 0f },
-                    modifier = Modifier.fillMaxWidth().semantics { contentDescription = slideLabel },
-                )
+                HoldToConfirmButton(stringResource(R.string.team_share_hold), onConfirmed = onShare)
             }
         },
-        confirmButton = {
-            TextButton(enabled = unlocked, onClick = onShare) { Text(stringResource(R.string.team_share_send)) }
-        },
+        confirmButton = {},
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.bulb_confirm_cancel)) } },
     )
 }
-
-private const val UNLOCKED_AT = 0.98f
 
 /** The team code must never be captured: no screenshots, no recents preview while it is shown. */
 @Composable

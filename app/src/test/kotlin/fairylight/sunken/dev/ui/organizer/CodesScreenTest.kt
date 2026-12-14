@@ -1,10 +1,7 @@
 package fairylight.sunken.dev.ui.organizer
 
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.performSemanticsAction
-import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.performTouchInput
 import org.junit.Assert.assertTrue
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -47,16 +44,19 @@ class CodesScreenTest {
     }
 
     @Test
-    fun team_code_is_shared_only_after_reading_the_warning_and_sliding_to_unlock() {
+    fun team_code_is_shared_only_after_reading_the_warning_and_holding() {
         show()
         rule.onNodeWithText("Team code").performClick()
         rule.onNodeWithText("Share or print the team code").performScrollTo().performClick()
         rule.onNodeWithText("Anyone who gets this code can act as your awareness team", substring = true).assertIsDisplayed()
-        rule.onNodeWithText("Share team code").assertIsNotEnabled()
-        rule.onNodeWithContentDescription("Unlock sharing").performSemanticsAction(SemanticsActions.SetProgress) { it(0.5f) }
-        rule.onNodeWithText("Share team code").assertIsNotEnabled()
-        rule.onNodeWithContentDescription("Unlock sharing").performSemanticsAction(SemanticsActions.SetProgress) { it(1f) }
-        rule.onNodeWithText("Share team code").assertIsEnabled().performClick()
+        rule.mainClock.autoAdvance = false
+        rule.onNodeWithText("Hold to share the team code").performTouchInput { down(center) }
+        rule.mainClock.advanceTimeBy(500)
+        rule.onNodeWithText("Hold to share the team code").performTouchInput { up() }
+        rule.mainClock.advanceTimeBy(100)
+        assertTrue("a short press shares nothing", calls.isEmpty())
+        rule.onNodeWithText("Hold to share the team code").performTouchInput { down(center) }
+        rule.mainClock.advanceTimeBy(1_700)
         assertEquals(1, calls.size)
         assertTrue(calls.single().startsWith("team:"))
     }
