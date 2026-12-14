@@ -120,7 +120,9 @@ class MeshService : Service() {
                 lastBeat = now
             }
             // Leaving the event stops the mesh at once, not at the next check.
-            withTimeoutOrNull(CHECK_MILLIS) { container.events.mode.drop(1).first() }
+            val changed = withTimeoutOrNull(CHECK_MILLIS) { container.events.mode.drop(1).first() }
+            // A guest who joins the team loses the switch-off action (team phones stay on duty).
+            if (changed != null) getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification())
         }
     }
 
