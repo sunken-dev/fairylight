@@ -5,10 +5,17 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import fairylight.core.EventId
+import fairylight.core.MessageId
+import fairylight.core.ZoneId
 import fairylight.core.event.EventInfo
+import fairylight.core.team.SightingEntry
+import fairylight.core.team.TeamAlert
+import fairylight.core.team.TeamAlertPhase
 import fairylight.sunken.dev.crypto.EventKeys
+import fairylight.sunken.dev.team.TeamProfile
 import fairylight.sunken.dev.ui.theme.FairylightTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -20,13 +27,26 @@ class TeamHomeScreenTest {
     @get:Rule
     val rule = createComposeRule()
 
+    private val team = EventKeys.newEvent(EventInfo(EventId(1), "Kellerparty", 0, 3_600_000, 2, listOf("Bar", "Garden")))
+    private val minute = 60_000L
+    private val now = 100 * minute
+
+    private fun alert(phase: TeamAlertPhase = TeamAlertPhase.NEW, comingIsMe: Boolean = false, guest: String? = null) =
+        TeamAlert(MessageId(1), ZoneId(0), now - 5 * minute, phase, comingIsMe, guest, hasEventCode = true, resolvedBy = null)
+
+    private fun show(ui: TeamUi = TeamUi.EMPTY.copy(monoNow = now), actions: TeamActions = TeamActions(), deviceSecure: Boolean = true, onShowCodes: () -> Unit = {}, onSetScreenLock: () -> Unit = {}) {
+        rule.setContent {
+            FairylightTheme {
+                TeamHomeScreen(team = team, deviceSecure = deviceSecure, ui = ui, actions = actions, onShowCodes = onShowCodes, onOpenSettings = {}, onSetScreenLock = onSetScreenLock)
+            }
+        }
+    }
+
     @Test
     fun lists_event_and_zones_and_opens_codes() {
         var codes = 0
-        val team = EventKeys.newEvent(EventInfo(EventId(1), "Kellerparty", 0, 3_600_000, 2, listOf("Bar", "Garden")))
-        rule.setContent {
-            FairylightTheme { TeamHomeScreen(team = team, deviceSecure = true, onShowCodes = { codes++ }, onOpenSettings = {}, onSetScreenLock = {}) }
-        }
+        show(onShowCodes = { codes++ })
+        rule.onNodeWithText("More").performClick()
         rule.onNodeWithText("Kellerparty", substring = true).assertIsDisplayed()
         rule.onNodeWithText("Garden").performScrollTo().assertIsDisplayed()
         rule.onNodeWithText("Show codes").performScrollTo().performClick()
@@ -37,12 +57,66 @@ class TeamHomeScreenTest {
     @Test
     fun warns_when_screen_lock_was_removed() {
         var lock = 0
-        val team = EventKeys.newEvent(EventInfo(EventId(1), "Kellerparty", 0, 3_600_000, 2, listOf("Bar")))
-        rule.setContent {
-            FairylightTheme { TeamHomeScreen(team = team, deviceSecure = false, onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = { lock++ }) }
-        }
+        show(deviceSecure = false, onSetScreenLock = { lock++ })
         rule.onNodeWithText("This phone has no screen lock", substring = true).assertIsDisplayed()
-        rule.onNodeWithText("Set a screen lock").performScrollTo().performClick()
+        rule.onNodeWithText("Set a screen lock").performClick()
         assertEquals(1, lock)
+    }
+
+    @Test
+    fun no_alerts_explains_that_the_phone_rings() {
+        show()
+        rule.onNodeWithText("No alerts", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun alert_card_shows_zone_age_guest_and_actions() {
+        val coming = mutableListOf<MessageId>()
+        show(TeamUi.EMPTY.copy(alerts = listOf(alert(guest = "17")), monoNow = now), TeamActions(imComing = { coming += it }))
+        rule.onNodeWithText("Bar").assertIsDisplayed()
+        rule.onNodeWithText("5 min ago", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("Wrist number 17", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("I'm coming").performClick()
+        assertEquals(listOf(MessageId(1)), coming)
+    }
+
+    @Test
+    fun when_i_am_coming_the_button_is_gone() {
+        show(TeamUi.EMPTY.copy(alerts = listOf(alert(TeamAlertPhase.COMING, comingIsMe = true)), monoNow = now))
+        rule.onNodeWithText("You are coming").assertIsDisplayed()
+        rule.onNodeWithText("I'm coming").assertDoesNotExist()
+        rule.onNodeWithText("Resolved").assertIsDisplayed()
+    }
+
+    @Test
+    fun report_preselects_my_zone_and_sends_who_and_where() {
+        val reports = mutableListOf<Pair<String?, ZoneId>>()
+        show(TeamUi.EMPTY.copy(profile = TeamProfile("Kim", ZoneId(1)), monoNow = now), TeamActions(report = { who, zone -> reports += who to zone }))
+        rule.onNodeWithText("Sightings").performClick()
+        rule.onNodeWithText("Report someone").performClick()
+        rule.onNodeWithText("Wrist number").performTextInput("17")
+        rule.onNodeWithText("Send").performClick()
+        assertEquals(listOf<Pair<String?, ZoneId>>("17" to ZoneId(1)), reports)
+    }
+
+    @Test
+    fun unknown_person_is_sent_without_who() {
+        val reports = mutableListOf<Pair<String?, ZoneId>>()
+        show(TeamUi.EMPTY.copy(profile = TeamProfile("Kim", ZoneId(0)), monoNow = now), TeamActions(report = { who, zone -> reports += who to zone }))
+        rule.onNodeWithText("Sightings").performClick()
+        rule.onNodeWithText("Report someone").performClick()
+        rule.onNodeWithText("Unknown").performClick()
+        rule.onNodeWithText("Send").performClick()
+        assertEquals(listOf<Pair<String?, ZoneId>>(null to ZoneId(0)), reports)
+    }
+
+    @Test
+    fun repeated_person_shows_earlier_sightings() {
+        val earlier = SightingEntry(MessageId(1), "17", ZoneId(1), "Sam", now - 30 * minute)
+        val latest = SightingEntry(MessageId(2), "17", ZoneId(0), "Kim", now - minute)
+        show(TeamUi.EMPTY.copy(sightings = listOf(SightingRow(latest, listOf(earlier)), SightingRow(earlier, emptyList())), monoNow = now))
+        rule.onNodeWithText("Sightings").performClick()
+        rule.onNodeWithText("Seen 1 time before", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("Garden", substring = true).assertExists()
     }
 }

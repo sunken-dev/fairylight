@@ -134,7 +134,7 @@
     <string name="guest_scan_action">Code scannen</string>
     <string name="team_title">Team</string>
     <string name="team_event_info">Team-Code-Version %1$d · läuft ab %2$s</string>
-    <string name="team_coming_soon">Rufe und Sichtungen kommen in der nächsten Test-Version.</string>
+    <string name="team_coming_soon">Rundruf, Status und vermisste Personen kommen in der nächsten Test-Version.</string>
     <string name="team_show_codes">Codes zeigen</string>
     <string name="settings_scan">Code scannen</string>
     <string name="settings_scan_summary">Eingangscode oder Team-Code</string>
@@ -199,4 +199,39 @@
     <string name="team_profile_name">Dein Name fürs Team</string>
     <string name="team_profile_zone">Wo bist du meistens?</string>
     <string name="team_profile_save">Speichern</string>
+    <string name="team_tab_alerts">Rufe</string>
+    <string name="team_tab_sightings">Sichtungen</string>
+    <string name="team_tab_more">Mehr</string>
+    <string name="alerts_empty">Keine Rufe. Dein Handy klingelt, wenn jemand ruft.</string>
+    <string name="alert_zone_unknown">Zone unbekannt</string>
+    <string name="just_now">gerade eben</string>
+    <plurals name="minutes_ago">
+        <item quantity="one">vor %d Min.</item>
+        <item quantity="other">vor %d Min.</item>
+    </plurals>
+    <string name="alert_guest_number">Armbandnummer %1$s (nicht geprüft)</string>
+    <string name="alert_guest_name">Name: %1$s (nicht geprüft)</string>
+    <string name="alert_no_code">Kein Veranstaltungscode. Das ist vielleicht nicht von heute.</string>
+    <string name="alert_state_new">Noch niemand hat geantwortet.</string>
+    <string name="alert_state_received">Empfangen. Noch kommt niemand.</string>
+    <string name="alert_state_coming">Jemand kommt.</string>
+    <string name="alert_state_coming_me">Du kommst</string>
+    <string name="alert_state_resolved">Erledigt von %1$s</string>
+    <string name="alert_coming">Ich komme</string>
+    <string name="alert_resolve">Erledigt</string>
+    <string name="sighting_report">Jemanden melden</string>
+    <string name="sighting_who_number">Armbandnummer</string>
+    <string name="sighting_who_name">Name</string>
+    <string name="sighting_who_unknown">Unbekannt</string>
+    <string name="sighting_where">Wo?</string>
+    <string name="sighting_send">Senden</string>
+    <string name="sightings_empty">Noch keine Meldungen.</string>
+    <string name="sighting_unknown_person">Unbekannte Person</string>
+    <string name="sighting_number">Armbandnummer %1$s</string>
+    <string name="sighting_time_by">%1$s · %2$s · von %3$s</string>
+    <plurals name="sighting_seen_before">
+        <item quantity="one">%d Mal vorher gesehen</item>
+        <item quantity="other">%d Mal vorher gesehen</item>
+    </plurals>
+    <string name="team_edit_profile">Name oder Zone ändern</string>
 </resources>

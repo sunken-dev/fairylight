@@ -47,6 +47,10 @@ import fairylight.sunken.dev.ui.scan.ScanViewModel
 import fairylight.sunken.dev.ui.settings.EventSettingsState
 import fairylight.sunken.dev.ui.settings.SettingsScreen
 import fairylight.sunken.dev.ui.team.TeamHomeScreen
+import fairylight.sunken.dev.ui.team.TeamActions
+import fairylight.sunken.dev.ui.team.TeamProfileDialog
+import fairylight.sunken.dev.ui.team.TeamViewModel
+import androidx.compose.runtime.saveable.rememberSaveable
 import fairylight.sunken.dev.ui.setup.SetupBanner
 import fairylight.sunken.dev.ui.setup.SetupRoute
 import fairylight.sunken.dev.ui.setup.rememberSetupStatus
@@ -174,21 +178,51 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                         secure = isDeviceSecure(appContext)
                         onPauseOrDispose { }
                     }
-                    TeamHomeScreen(
-                        team = currentMode.team,
-                        deviceSecure = secure,
-                        onShowCodes = { backStack.add(Route.Codes) },
-                        onOpenSettings = { backStack.add(Route.Settings) },
-                        onSetScreenLock = {
-                            try {
-                                appContext.startActivity(
-                                    android.content.Intent(android.provider.Settings.ACTION_SECURITY_SETTINGS)
-                                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
-                                )
-                            } catch (_: android.content.ActivityNotFoundException) {
-                            }
-                        },
-                    )
+                    val session by container.team.collectAsStateWithLifecycle()
+                    val profile by container.teamProfile.collectAsStateWithLifecycle()
+                    var editingProfile by rememberSaveable { mutableStateOf(false) }
+                    val scope = rememberCoroutineScope()
+                    val current = session
+                    if (current != null) {
+                        val teamVm = viewModel(key = "team-${currentMode.team.event.eventId.value}") {
+                            TeamViewModel(current, container.teamProfile, container.clock, System::currentTimeMillis)
+                        }
+                        val ui by teamVm.ui.collectAsStateWithLifecycle()
+                        TeamHomeScreen(
+                            team = currentMode.team,
+                            deviceSecure = secure,
+                            ui = ui,
+                            actions = TeamActions(
+                                imComing = teamVm::imComing,
+                                resolve = teamVm::resolve,
+                                report = teamVm::report,
+                                shareCode = { shareTonightsCode(context, resources, currentMode) },
+                                editProfile = { editingProfile = true },
+                            ),
+                            onShowCodes = { backStack.add(Route.Codes) },
+                            onOpenSettings = { backStack.add(Route.Settings) },
+                            onSetScreenLock = {
+                                try {
+                                    appContext.startActivity(
+                                        android.content.Intent(android.provider.Settings.ACTION_SECURITY_SETTINGS)
+                                            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+                                    )
+                                } catch (_: android.content.ActivityNotFoundException) {
+                                }
+                            },
+                        )
+                    }
+                    if (profile == null || editingProfile) {
+                        TeamProfileDialog(
+                            zones = currentMode.team.event.zones,
+                            initial = profile,
+                            onSave = { chosen ->
+                                editingProfile = false
+                                scope.launch { container.settings.setTeamProfile(currentMode.team.event.eventId, chosen) }
+                            },
+                            onDismiss = if (profile == null) null else ({ editingProfile = false }),
+                        )
+                    }
                 } else {
                     GuestHomeScreen(
                         ui = ui,
@@ -264,22 +298,7 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                     onOrganize = { backStack.add(Route.NewEvent) },
                     onShowCodes = { backStack.add(Route.Codes) },
                     onLeaveEvent = { container.events.leave() },
-                    onShareCode = {
-                        val entrance = when (val current = mode) {
-                            is EventMode.Guest -> current.entrance
-                            is EventMode.Team -> current.entrance
-                            EventMode.None -> null
-                        }
-                        if (entrance != null) {
-                            val link = fairylight.core.event.CodeFormat.encodeEntrance(entrance)
-                            shareEntranceQr(
-                                context,
-                                link,
-                                title = resources.getString(R.string.settings_share_code),
-                                message = resources.getString(R.string.share_code_message, entrance.event.name, link),
-                            )
-                        }
-                    },
+                    onShareCode = { shareTonightsCode(context, resources, mode) },
                     onAboutTapped = {
                         // Hidden debug screen: only for team phones or development builds (spec: Debug screen).
                         if (taps.tap() && (mode is EventMode.Team || BuildConfig.DEBUG)) {
@@ -290,6 +309,22 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                 )
             }
         },
+    )
+}
+
+/** Shares tonight's entrance code (never the team code) as picture and link. */
+private fun shareTonightsCode(context: android.content.Context, resources: android.content.res.Resources, mode: EventMode) {
+    val entrance = when (mode) {
+        is EventMode.Guest -> mode.entrance
+        is EventMode.Team -> mode.entrance
+        EventMode.None -> return
+    }
+    val link = fairylight.core.event.CodeFormat.encodeEntrance(entrance)
+    shareEntranceQr(
+        context,
+        link,
+        title = resources.getString(R.string.settings_share_code),
+        message = resources.getString(R.string.share_code_message, entrance.event.name, link),
     )
 }
 
