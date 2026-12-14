@@ -78,3 +78,20 @@ Use the debug screen (Settings › tap "About" 7 times; team phones or developme
 - [ ] "Remove animations" on: the glow does not pulse; holding still takes 2 s.
 - [ ] Dark room: text is readable at lowest brightness; nothing flashes.
 - [ ] German system language (or per-app language on Android 13+): all text is German.
+
+## Team (plan 4a)
+
+Needs two or three phones on the same build: one guest phone, one or two team phones (scan the team code from **Show codes** on the organizer phone; a screen lock is required).
+
+- [ ] First time in team mode: the profile dialog asks for a name and zone and cannot be skipped. **More › Change name or zone** opens it again.
+- [ ] Guest holds the firefly. Within a few seconds each team phone shows the alert under **Alerts** (zone, "just now", "Nobody has answered yet") and **rings**: alarm sound and vibration, repeating.
+- [ ] Ringing with the screen off and the phone locked: the heads-up notification shows "Someone needs help · Zone"; tapping it opens the team home.
+- [ ] Ringing in **silent mode** (ringer off) – record whether the alarm sound plays (ASSUMPTION: alarm usage plays; Do Not Disturb is not bypassed).
+- [ ] Guest shows **Received** without any team action (only one team phone confirms).
+- [ ] Team taps **I'm coming**: all team phones stop ringing, the guest shows **Someone is coming**, the tapping phone shows "You are coming".
+- [ ] Guest adds a wrist number or name: the team card shows it marked "not checked".
+- [ ] **Resolved** closes the alert on every team phone with the name of who closed it.
+- [ ] **Sightings › Report someone**: own zone is preselected; send a wrist number (or name) and zone. The other team phone shows it with time and reporter. Report the same person again in another zone: the new card is highlighted with "Seen 1 time before" and the earlier time and zone.
+- [ ] Guests never see sightings or resolutions (check the guest's debug screen: messages arrive as TeamPayload but nothing is shown).
+- [ ] Organizer creates **New team code version**; team phones scan it: open alerts and sightings stay.
+- [ ] Leaving team mode (Settings › Leave event) stops ringing immediately.

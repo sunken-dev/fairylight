@@ -75,6 +75,7 @@ Anti-goals (failure even if it "works")
 - Broadcast: one-tap text to all team phones.
 - Status: free/busy, "last heard x min ago", newest wins by per-phone counter.
 - Missing person: wrist number + short note, open until marked found.
+- Team phones (plan 4a, decisions 2026-12-14): team messages are AEAD-encrypted with the team key, bound to event and team code version; a sighting carries its own random id inside the encryption so copies are recognised. The carried age is not authenticated, so a relaying phone could shift a sighting's shown time. The first team phone confirms "Received" after a random pause of up to 1.5 s. Ringing is an insistent high-importance notification with alarm sound; no full-screen intent (Android 14+ reserves it for calling and alarm apps) and no Do Not Disturb bypass. Because the signing key survives a new team code version (by design), a lost team phone could still sign "I'm coming" for alerts it hears. The team inbox is kept in memory only: after a restart resolved alerts may ring again until their resolution arrives.
 - Public alert: compose → confirm dialog → signed broadcast to all guest phones; footnote that it never replaces the evacuation procedure.
 - "Someone is still on the old code" banner after a team-code version bump.
 
