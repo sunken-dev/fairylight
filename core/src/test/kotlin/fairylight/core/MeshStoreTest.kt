@@ -23,6 +23,34 @@ class MeshStoreTest {
     }
 
     @Test
+    fun sync_offers_other_messages_before_heartbeats() {
+        val sighting = envelope(TeamPayload(1, byteArrayOf(9)), ageMillis = 60_000, id = MessageId(10))
+        store.offer(sighting)
+        store.offer(beat(1))
+        store.offer(beat(2))
+        assertEquals(sighting.id, store.missingFor(emptySet()).first().id)
+        assertEquals(listOf(sighting.id), store.recentIds(limit = 1))
+        assertEquals(sighting.id, store.missingAmongRecent(emptySet(), limit = 1).single().id)
+    }
+
+    @Test
+    fun expired_heartbeats_leave_ids_and_digest() {
+        val other = alert()
+        store.offer(other)
+        val before = store.digest()
+        store.offer(beat(1))
+        clock.advance(MeshStore.HEARTBEAT_LIFETIME_MILLIS)
+        assertEquals(setOf(other.id), store.ids())
+        assertEquals(before, store.digest())
+    }
+
+    @Test
+    fun many_heartbeats_from_a_neighbour_leave_room_for_other_team_messages() {
+        repeat(60) { store.offer(beat(100L + it), from = PeerId(5)) }
+        assertTrue(store.offer(envelope(TeamPayload(1, byteArrayOf(9)), id = MessageId(10)), from = PeerId(5)))
+    }
+
+    @Test
     fun heartbeats_are_evicted_before_other_messages() {
         val small = MeshStore(clock, capacity = 2)
         val sighting = envelope(TeamPayload(1, byteArrayOf(9)), id = MessageId(10))

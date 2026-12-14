@@ -18,12 +18,13 @@ class MeshStore(
     private val capacity: Int = 2_000,
     private val ownAlertsPerMinute: Int = 3,
 ) {
-    private enum class Budget { OWN_ALERT, RELAYED_ALERT, OTHER, SYNC_ALERT, SYNC_OTHER }
+    private enum class Budget { OWN_ALERT, RELAYED_ALERT, OTHER, HEARTBEAT, SYNC_ALERT, SYNC_OTHER }
 
     private fun Budget.perMinute(): Int = when (this) {
         Budget.OWN_ALERT -> ownAlertsPerMinute
         Budget.RELAYED_ALERT -> 30
         Budget.OTHER -> 60
+        Budget.HEARTBEAT -> 60
         Budget.SYNC_ALERT -> MeshTiming.SYNC_ALERTS_PER_MINUTE
         Budget.SYNC_OTHER -> MeshTiming.SYNC_OTHERS_PER_MINUTE
     }
@@ -70,15 +71,14 @@ class MeshStore(
 
     /** Ids of the newest messages first, for a sync request. */
     @Synchronized
-    fun recentIds(limit: Int): List<MessageId> =
-        entries.values.map(::aged).filterNot(::expired).sortedBy { it.ageMillis }.take(limit).map { it.id }
+    fun recentIds(limit: Int): List<MessageId> = syncWindow(limit).map { it.id }
 
     /** Of this phone's [limit] newest messages, those the other side lacks: urgent first, then newest. */
     @Synchronized
     fun missingAmongRecent(theirIds: Set<MessageId>, limit: Int): List<Envelope> =
-        entries.values.map(::aged).filterNot(::expired).sortedBy { it.ageMillis }.take(limit)
+        syncWindow(limit)
             .filter { it.id !in theirIds }
-            .sortedWith(compareByDescending<Envelope> { it.body.urgent }.thenBy { it.ageMillis })
+            .sortedWith(syncOrder)
 
     @Synchronized
     fun digest(): Int {
@@ -93,7 +93,7 @@ class MeshStore(
             .filter { it.envelope.id !in theirIds }
             .map(::aged)
             .filterNot(::expired)
-            .sortedWith(compareByDescending<Envelope> { it.body.urgent }.thenBy { it.ageMillis })
+            .sortedWith(syncOrder)
 
     fun forwardable(envelope: Envelope): Envelope? =
         if (envelope.hops + 1 > maxHops) null else envelope.copy(hops = envelope.hops + 1)
@@ -114,10 +114,22 @@ class MeshStore(
     private fun budgetFor(envelope: Envelope, from: PeerId, viaSync: Boolean): Budget = when {
         viaSync && envelope.body is GuestAlert -> Budget.SYNC_ALERT
         viaSync -> Budget.SYNC_OTHER
+        envelope.body is TeamHeartbeat -> Budget.HEARTBEAT
         envelope.body !is GuestAlert -> Budget.OTHER
         envelope.origin == from -> Budget.OWN_ALERT
         else -> Budget.RELAYED_ALERT
     }
+
+    /** The newest messages, heartbeats only after everything else, so network reports never take another message's place in a sync. */
+    private fun syncWindow(limit: Int): List<Envelope> =
+        entries.values.map(::aged).filterNot(::expired)
+            .sortedWith(compareBy<Envelope> { it.body is TeamHeartbeat }.thenBy { it.ageMillis })
+            .take(limit)
+
+    /** Urgent first, heartbeats last, newest first within each. */
+    private val syncOrder = compareByDescending<Envelope> { it.body.urgent }
+        .thenBy { it.body is TeamHeartbeat }
+        .thenBy { it.ageMillis }
 
     private fun expired(envelope: Envelope): Boolean = envelope.body is TeamHeartbeat && envelope.ageMillis >= HEARTBEAT_LIFETIME_MILLIS
 
