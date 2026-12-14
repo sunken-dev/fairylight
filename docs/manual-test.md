@@ -22,7 +22,7 @@ Record device model, Android version and app version for every run.
 ## Guest home
 
 - [ ] Holding the text under the firefly works like holding the firefly. In practice and for real, the firefly never moves when the status changes; status cards appear below it.
-- [ ] After calling, typing a number or name: the send arrow inside the field is visible above the keyboard.
+- [ ] After calling, the keyboard opens for the number or name: the screen does not move; only the field with its send arrow floats up just above the keyboard and drops back when it closes.
 - [ ] Holding the light for 2 s sends; releasing at about 1.5 s does not. Sliding off cancels. Scrolling the screen over the light does not send.
 - [ ] A confirm vibration is felt when sending; the screen stays dark and silent.
 - [ ] Without other phones: "No phone with the app nearby" is shown at once.

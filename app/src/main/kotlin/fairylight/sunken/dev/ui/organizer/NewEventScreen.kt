@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import fairylight.core.event.EventInfo
 import androidx.compose.foundation.rememberScrollState
@@ -102,7 +101,7 @@ fun NewEventScreen(viewModel: NewEventViewModel, deviceSecure: () -> Boolean, on
                     triedToCreate = true
                     if (viewModel.create(deviceSecure())) onCreated()
                 },
-                modifier = Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(horizontal = 16.dp, vertical = 8.dp).heightIn(min = 56.dp),
+                modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp).heightIn(min = 56.dp),
             ) { Text(stringResource(R.string.organizer_create), style = MaterialTheme.typography.titleMedium) }
         },
     ) { padding ->

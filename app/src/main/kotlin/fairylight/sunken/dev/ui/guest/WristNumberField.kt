@@ -10,13 +10,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.focus.onFocusEvent
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
+import androidx.compose.material3.MaterialTheme
+import fairylight.sunken.dev.ui.common.liftAboveKeyboard
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -50,7 +45,7 @@ fun WristNumberField(
         GuestIdentity.WRIST_NUMBER -> R.string.wrist_label to R.string.wrist_send
         GuestIdentity.NAME_OR_NUMBER -> R.string.name_or_number_label to R.string.name_or_number_send
     }
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(modifier.liftAboveKeyboard(MaterialTheme.colorScheme.surfaceContainerHigh), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(
             value = value,
             onValueChange = { input ->
@@ -74,27 +69,10 @@ fun WristNumberField(
                     Icon(Icons.AutoMirrored.Filled.Send, contentDescription = stringResource(sendText))
                 }
             },
-            modifier = Modifier.fillMaxWidth().bringIntoViewOnFocus().focusOnShow(),
+            modifier = Modifier.fillMaxWidth().focusOnShow(),
         )
         FilledTonalButton(onClick = submit, enabled = value.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(sendText))
         }
     }
 }
-
-/** When the field gets focus, scrolls it (and what follows it) above the keyboard once that has opened. */
-@Composable
-private fun Modifier.bringIntoViewOnFocus(): Modifier {
-    val requester = remember { BringIntoViewRequester() }
-    val scope = rememberCoroutineScope()
-    return this.bringIntoViewRequester(requester).onFocusEvent { state ->
-        if (state.isFocused) {
-            scope.launch {
-                delay(KEYBOARD_SETTLE_MILLIS)
-                requester.bringIntoView()
-            }
-        }
-    }
-}
-
-private const val KEYBOARD_SETTLE_MILLIS = 300L
