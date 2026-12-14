@@ -21,6 +21,8 @@ Record device model, Android version and app version for every run.
 
 ## Guest home
 
+- [ ] Holding the text under the firefly works like holding the firefly. In practice and for real, the firefly never moves when the status changes; status cards appear below it.
+- [ ] After calling, typing a number or name: the send arrow inside the field is visible above the keyboard.
 - [ ] Holding the light for 2 s sends; releasing at about 1.5 s does not. Sliding off cancels. Scrolling the screen over the light does not send.
 - [ ] A confirm vibration is felt when sending; the screen stays dark and silent.
 - [ ] Without other phones: "No phone with the app nearby" is shown at once.
@@ -40,6 +42,7 @@ Record device model, Android version and app version for every run.
 ## Event codes
 
 - [ ] Organizer: Settings › Organize an event › name, end time, zones › Create. A phone without screen lock is refused with a way to set one.
+- [ ] New event: **Name** is ticked and on the left; ticking **Wristband number** too gives guests one field for either. **Messages to all guests** is off by default. Leave the form and come back: everything entered is still there. Adding zones never moves the input; **Create** stays at the bottom; at 20 zones adding stops; zone names stop at 20 characters.
 - [ ] Codes screen keeps the screen on and at full brightness; it returns to normal brightness when leaving it.
 - [ ] Entrance code: Share as image works; a printed poster is read by the phone camera (opens the download link) and by the app scanner, also in a dark room.
 - [ ] Team code: shown on screen; another phone reads it off the screen; team mode needs a screen lock.
@@ -96,6 +99,8 @@ Needs two or three phones on the same build: one guest phone, one or two team ph
 - [ ] Guest adds a wrist number or name: the team card shows it marked "not checked".
 - [ ] **Resolved** closes the alert on every team phone with the name of who closed it.
 - [ ] **Report › Call teammates to me** on one team phone: the others ring with "<name> needs backup · <zone>"; **I'm coming** on one stops the ringing everywhere and the caller sees "<name> is coming."; **Find** leads to the caller's phone.
+- [ ] With 20 zones, **Report someone** and **Call teammates to me** show all zones in two columns on one screen; the large **Send**/**Call team** button stays visible, also with the keyboard open; a short note can be added to a sighting and shows on the other phone.
+- [ ] Event without public alerts: More shows no public alert option; guest phones ignore public alerts.
 - [ ] **Report › Report someone**: own zone is preselected; send a wrist number (or name) and zone. The other team phone shows it with time and reporter. Report the same person again in another zone: the new card is highlighted with "Seen 1 time before" and the earlier time and zone.
 - [ ] Guests never see sightings or resolutions (check the guest's debug screen: messages arrive as TeamPayload but nothing is shown).
 - [ ] Organizer creates **New team code version**; team phones scan it: open alerts and sightings stay.
