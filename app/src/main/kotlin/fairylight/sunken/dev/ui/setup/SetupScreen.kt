@@ -32,6 +32,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.text.style.TextAlign
 import fairylight.sunken.dev.ui.common.BigButton
 import fairylight.sunken.dev.ui.common.AppTopBar
+import fairylight.sunken.dev.ui.common.CenteredColumn
 import androidx.compose.material3.Scaffold
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -90,11 +91,8 @@ fun SetupStepContent(
             }
         },
     ) { padding ->
-        Column(
-            Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
+        // Centred both ways; scrolls when the text does not fit (long texts, large fonts).
+        CenteredColumn(Modifier.padding(padding), spacing = 16.dp) {
             IconBadge(
                 content.icon,
                 container = MaterialTheme.colorScheme.primaryContainer,
