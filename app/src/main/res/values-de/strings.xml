@@ -379,7 +379,7 @@
     <string name="ringing_channel_vibrate">Rufe für das Team (nur Vibration)</string>
     <string name="settings_group_alerts">Rufe</string>
     <string name="settings_ring_silent">Auch im Lautlos-Modus klingeln</string>
-    <string name="settings_ring_silent_summary">Aus: Im Lautlos- oder Vibrationsmodus vibrieren Rufe nur.</string>
+    <string name="settings_ring_silent_summary">Klingelt auch, wenn das Handy lautlos ist.</string>
     <string name="settings_alert_sound">Wie Rufe klingeln</string>
     <string name="alert_sound_alarm">Wecker-Lautstärke</string>
     <string name="alert_sound_full">Volle Lautstärke</string>

@@ -380,7 +380,7 @@
     <string name="ringing_channel_vibrate">Alerts for the team (vibrate only)</string>
     <string name="settings_group_alerts">Alerts</string>
     <string name="settings_ring_silent">Ring in silent mode</string>
-    <string name="settings_ring_silent_summary">Off: in silent or vibrate mode alerts only vibrate.</string>
+    <string name="settings_ring_silent_summary">Rings even when the phone is on silent.</string>
     <string name="settings_alert_sound">How alerts ring</string>
     <string name="alert_sound_alarm">Alarm volume</string>
     <string name="alert_sound_full">Full volume</string>
