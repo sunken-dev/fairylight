@@ -1,5 +1,9 @@
 package fairylight.sunken.dev.ui.team
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -78,6 +82,26 @@ fun TeamHomeScreen(
 ) {
     var tab by rememberSaveable { mutableIntStateOf(TeamTab.ALERTS.ordinal) }
     val openAlerts = ui.alerts.count { it.open && !it.mine }
+    // What was on each tab when it was last open; anything beyond that gets a dot.
+    val content = remember(ui.alerts, ui.sightings, ui.missing, ui.broadcasts, ui.statuses, ui.myMember) { TabContent.of(ui) }
+    var seenAlerts by rememberSaveable { mutableStateOf(content.alerts.toTypedArray()) }
+    var seenChat by rememberSaveable { mutableStateOf(content.chat.toTypedArray()) }
+    var seenTeam by rememberSaveable { mutableStateOf(content.team.toTypedArray()) }
+    val current = TeamTab.entries.getOrElse(tab) { TeamTab.ALERTS }
+    LaunchedEffect(current, content) {
+        when (current) {
+            TeamTab.ALERTS -> seenAlerts = content.alerts.toTypedArray()
+            TeamTab.CHAT -> seenChat = content.chat.toTypedArray()
+            TeamTab.TEAM -> seenTeam = content.team.toTypedArray()
+            TeamTab.MORE -> {}
+        }
+    }
+    val news = mapOf(
+        TeamTab.ALERTS to (current != TeamTab.ALERTS && hasNews(content.alerts, seenAlerts.toSet())),
+        TeamTab.CHAT to (current != TeamTab.CHAT && hasNews(content.chat, seenChat.toSet())),
+        TeamTab.TEAM to (current != TeamTab.TEAM && hasNews(content.team, seenTeam.toSet())),
+    )
+    val newLabel = stringResource(R.string.tab_new)
     Scaffold(
         containerColor = Color.Transparent,
         topBar = {
@@ -108,13 +132,15 @@ fun TeamHomeScreen(
             NavigationBar(containerColor = Color.Transparent) {
                 TeamTab.entries.forEach { entry ->
                     NavigationBarItem(
+                        // The dot is drawn in the icon; TalkBack hears it as the tab's state.
+                        modifier = if (news[entry] == true) Modifier.semantics { stateDescription = newLabel } else Modifier,
                         selected = tab == entry.ordinal,
                         onClick = { tab = entry.ordinal },
                         icon = {
-                            if (entry == TeamTab.ALERTS && openAlerts > 0) {
-                                BadgedBox(badge = { Badge { Text(openAlerts.toString()) } }) { TabIcon(entry) }
-                            } else {
-                                TabIcon(entry)
+                            when {
+                                entry == TeamTab.ALERTS && openAlerts > 0 -> BadgedBox(badge = { Badge { Text(openAlerts.toString()) } }) { TabIcon(entry) }
+                                news[entry] == true -> BadgedBox(badge = { Badge() }) { TabIcon(entry) }
+                                else -> TabIcon(entry)
                             }
                         },
                         label = { Text(stringResource(entry.label)) },

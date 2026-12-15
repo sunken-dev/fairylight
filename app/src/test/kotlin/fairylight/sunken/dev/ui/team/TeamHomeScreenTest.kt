@@ -35,6 +35,9 @@ import fairylight.sunken.dev.ui.theme.FairylightTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import org.robolectric.annotation.Config
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -460,6 +463,33 @@ class TeamHomeScreenTest {
         rule.onNodeWithText("Message to the team").performTextInput("All good")
         rule.onNodeWithContentDescription("Send to the team").performClick()
         assertEquals(listOf("All good"), sent)
+    }
+
+    @Test
+    fun tabs_show_a_dot_for_news_until_they_are_opened() {
+        val me = 7L
+        var ui by mutableStateOf(TeamUi.EMPTY.copy(monoNow = now, wallNow = now, myMember = me))
+        rule.setContent { FairylightTheme { TeamHomeScreen(team = team, deviceSecure = true, ui = ui, actions = TeamActions(), onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {}) } }
+        val isNew = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "New")
+        val tab = { label: String -> hasText(label) and SemanticsMatcher.expectValue(SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Tab) }
+        rule.onNode(tab("Chat") and isNew).assertDoesNotExist()
+        ui = ui.copy(
+            broadcasts = listOf(fairylight.core.team.TeamMessage.Broadcast(MessageId(1), now, "Meet at the bar", "Kim", member = 3)),
+            statuses = listOf(fairylight.core.team.MemberStatus(3, "Kim", busy = false, lastHeardWall = now)),
+            sightings = listOf(SightingRow(SightingEntry(MessageId(4), "17", ZoneId(0), "Kim", now), emptyList())),
+        )
+        rule.onNode(tab("Chat") and isNew).assertExists()
+        rule.onNode(tab("Team") and isNew).assertExists()
+        // The alerts tab is open, so its news is seen right away.
+        rule.onNode(tab("Alerts") and isNew).assertDoesNotExist()
+        rule.onNode(tab("Chat")).performClick()
+        rule.onNode(tab("Chat") and isNew).assertDoesNotExist()
+        // My own messages are no news.
+        ui = ui.copy(broadcasts = ui.broadcasts + fairylight.core.team.TeamMessage.Broadcast(MessageId(2), now, "On my way", "Sam", member = me))
+        rule.onNode(tab("Alerts")).performClick()
+        rule.onNode(tab("Chat") and isNew).assertDoesNotExist()
+        ui = ui.copy(statuses = listOf(fairylight.core.team.MemberStatus(3, "Kim", busy = true, lastHeardWall = now)))
+        rule.onNode(tab("Team") and isNew).assertExists()
     }
 
     @Test

@@ -403,4 +403,5 @@
     <string name="settings_tour_team">Team tour</string>
     <string name="settings_tour_team_summary">Alerts, reports and chat. Nothing is sent.</string>
     <string name="call_teammates_button">Call teammates</string>
+    <string name="tab_new">New</string>
 </resources>
