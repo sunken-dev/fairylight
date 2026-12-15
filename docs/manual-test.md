@@ -103,7 +103,7 @@ Needs two or three phones on the same build: one guest phone, one or two team ph
 - [ ] **Report › Call teammates to me** on one team phone: the others ring with "<name> needs backup · <zone>"; **I'm coming** on one stops the ringing everywhere and the caller sees "<name> is coming."; **Find** leads to the caller's phone.
 - [ ] With 20 zones, **Report someone** and **Call teammates to me** show all zones in two columns on one screen; the large **Send**/**Call team** button stays visible, also with the keyboard open; a short note can be added to a sighting and shows on the other phone.
 - [ ] Event without public alerts: More shows no public alert option; guest phones ignore public alerts.
-- [ ] **Report › Report someone**: own zone is preselected; send a wrist number (or name) and zone. The other team phone shows it with time and reporter. Report the same person again in another zone: the new card is highlighted with "Seen 1 time before" and the earlier time and zone.
+- [ ] **Report › Report someone**: own zone is preselected; send a wrist number (or name) and zone; **Send** stays off until someone is named (there is no "Unknown"). The other team phone shows it with time and reporter. Report the same person again in another zone: the new card is highlighted with "Seen 1 time before" and the earlier time and zone.
 - [ ] Guests never see sightings or resolutions (check the guest's debug screen: messages arrive as TeamPayload but nothing is shown).
 - [ ] Organizer creates **New team code version**; team phones scan it: open alerts and sightings stay.
 - [ ] Leaving team mode (Settings › Leave event) stops ringing immediately.

@@ -233,7 +233,6 @@
     <string name="sighting_report">Report someone</string>
     <string name="sighting_who_number">Wrist number</string>
     <string name="sighting_who_name">Name</string>
-    <string name="sighting_who_unknown">Unknown</string>
     <string name="sighting_where">Where?</string>
     <string name="sighting_send">Send</string>
     <string name="sighting_note">Anything else? (optional)</string>
@@ -306,7 +305,7 @@
     <string name="public_alert_remove_title">Remove from all guest phones?</string>
     <string name="team_tutorial_wait">An alert arrives in a moment. On duty, your phone would ring.</string>
     <string name="team_tutorial_coming">Tap “I\'m coming”. The guest sees someone is on the way.</string>
-    <string name="team_tutorial_sighting">Tap Report and report someone. “Unknown” is fine.</string>
+    <string name="team_tutorial_sighting">Tap Report and report someone with a number or name.</string>
     <string name="team_tutorial_done">That\'s the team side. Nothing was sent.</string>
     <string name="anchor_title">Anchor · %1$s</string>
     <string name="anchor_phones">Phones in range: %1$d</string>

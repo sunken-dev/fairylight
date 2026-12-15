@@ -1,6 +1,7 @@
 package fairylight.sunken.dev.ui.team
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.isFocused
@@ -195,13 +196,15 @@ class TeamHomeScreenTest {
     }
 
     @Test
-    fun unknown_person_is_sent_without_who() {
+    fun a_report_always_names_someone() {
         val reports = mutableListOf<Pair<String?, ZoneId>>()
         show(TeamUi.EMPTY.copy(myZone = ZoneId(0), monoNow = now), TeamActions(report = { who, zone, _ -> reports += who to zone }))
         rule.onNode(hasText("Report") and hasClickAction()).performClick()
-        rule.onNodeWithText("Unknown").performClick()
+        rule.onNodeWithText("Unknown").assertDoesNotExist()
+        rule.onNodeWithText("Send").assertIsNotEnabled()
+        rule.onNode(hasSetTextAction() and isFocused()).performTextInput("17")
         rule.onNodeWithText("Send").performClick()
-        assertEquals(listOf<Pair<String?, ZoneId>>(null to ZoneId(0)), reports)
+        assertEquals(listOf<Pair<String?, ZoneId>>("17" to ZoneId(0)), reports)
     }
 
     @Test
@@ -232,10 +235,10 @@ class TeamHomeScreenTest {
             }
         }
         rule.onNode(hasText("Report") and hasClickAction()).performClick()
-        rule.onNodeWithText("Unknown").performClick()
+        rule.onNode(hasSetTextAction() and isFocused()).performTextInput("17")
         rule.onNodeWithText("Zone 20").performScrollTo().performClick()
         rule.onNodeWithText("Send").assertIsDisplayed().performClick()
-        assertEquals(listOf<Pair<String?, ZoneId>>(null to ZoneId(19)), reports)
+        assertEquals(listOf<Pair<String?, ZoneId>>("17" to ZoneId(19)), reports)
     }
 
     @Test
@@ -250,9 +253,9 @@ class TeamHomeScreenTest {
         rule.onNode(hasText("Report") and hasClickAction()).performClick()
         rule.onNodeWithText("Bar").assertDoesNotExist()
         rule.onNodeWithText("your last zone", substring = true).assertExists()
-        rule.onNodeWithText("Unknown").performClick()
+        rule.onNode(hasSetTextAction() and isFocused()).performTextInput("17")
         rule.onNodeWithText("Send").performClick()
-        assertEquals(listOf<Pair<String?, ZoneId>>(null to ZoneId(1)), reports)
+        assertEquals(listOf<Pair<String?, ZoneId>>("17" to ZoneId(1)), reports)
     }
 
     @Test
@@ -265,10 +268,10 @@ class TeamHomeScreenTest {
             }
         }
         rule.onNode(hasText("Report") and hasClickAction()).performClick()
-        rule.onNodeWithText("Unknown").performClick()
+        rule.onNode(hasSetTextAction() and isFocused()).performTextInput("17")
         rule.onNodeWithText("Bar").performClick()
         rule.onNodeWithText("Send").performClick()
-        assertEquals(listOf<Pair<String?, ZoneId>>(null to ZoneId(0)), reports)
+        assertEquals(listOf<Pair<String?, ZoneId>>("17" to ZoneId(0)), reports)
     }
 
     @Test
@@ -521,13 +524,16 @@ class TeamHomeScreenTest {
 
     @Test
     @Config(qualifiers = "w411dp-h2400dp")
-    fun every_feed_card_has_the_time_in_the_same_place_and_three_lines() {
+    fun every_feed_card_has_the_time_in_the_same_place_and_at_most_three_lines() {
         val closed = alert(TeamAlertPhase.RESOLVED).copy(resolvedBy = "Kim")
         val sighting = SightingRow(SightingEntry(MessageId(3), "42", ZoneId(1), "Sam", now - 2 * minute, note = "a very long note ".repeat(10).trim()), emptyList())
         val found = fairylight.core.team.MissingPerson(MessageId(9), "Alex", "", "Sam", now - 10 * minute, foundBy = "Kim", foundAtWall = now - 5 * minute)
         show(TeamUi.EMPTY.copy(alerts = listOf(closed), missing = listOf(found), sightings = listOf(sighting), monoNow = now, wallNow = now))
-        val heights = listOf("Resolved by Kim", "Wrist number 42", "Missing: Alex").map { rule.onNode(hasText(it, substring = true) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).getBoundsInRoot().height }
-        assertTrue("all cards are equally tall: $heights", heights.distinct().size == 1)
+        val cards = listOf("Resolved by Kim", "Wrist number 42", "Missing: Alex").map { rule.onNode(hasText(it, substring = true) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)) }
+        cards.forEach { card ->
+            val texts = card.fetchSemanticsNode().config.getOrElse(SemanticsProperties.Text) { emptyList() }
+            assertTrue("at most three lines and none empty: $texts", texts.size in 2..4 && texts.none { it.isBlank() })
+        }
         val times = listOf(now - 5 * minute, now - 2 * minute, now - 10 * minute).map { rule.onNodeWithText(clockTime(it)).getBoundsInRoot().right }
         assertTrue("the time ends at the same edge: $times", times.distinct().size == 1)
     }

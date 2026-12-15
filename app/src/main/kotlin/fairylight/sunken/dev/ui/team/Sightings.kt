@@ -66,10 +66,9 @@ internal fun SightingCard(team: TeamCode, row: SightingRow) {
 }
 
 @Composable
-internal fun ReportDialog(team: TeamCode, lastZone: ZoneId?, onSend: (who: String?, zone: ZoneId, note: String?) -> Unit, onDismiss: () -> Unit) {
+internal fun ReportDialog(team: TeamCode, lastZone: ZoneId?, onSend: (who: String, zone: ZoneId, note: String?) -> Unit, onDismiss: () -> Unit) {
     val identity = team.event.identity
     var who by rememberSaveable { mutableStateOf("") }
-    var unknown by rememberSaveable { mutableStateOf(false) }
     var note by rememberSaveable { mutableStateOf("") }
     val known = lastZone?.value?.takeIf { it in team.event.zones.indices }
     var zone by rememberSaveable { mutableStateOf(known) }
@@ -77,21 +76,20 @@ internal fun ReportDialog(team: TeamCode, lastZone: ZoneId?, onSend: (who: Strin
     val canPick = team.event.reporterPicksZone || known == null
     val chosen = if (canPick) zone else known
     val cleaned = identity.limit(who)
-    val ready = chosen != null && (unknown || cleaned.isNotEmpty())
+    // A report is about someone: without a name or number there is nobody to look out for.
+    val ready = chosen != null && cleaned.isNotEmpty()
     ActionSheet(
         title = stringResource(R.string.sighting_report),
         actionLabel = stringResource(R.string.sighting_send),
         actionEnabled = ready,
-        onAction = { chosen?.let { onSend(if (unknown) null else cleaned, ZoneId(it), note.trim().ifEmpty { null }) } },
+        onAction = { chosen?.let { onSend(cleaned, ZoneId(it), note.trim().ifEmpty { null }) } },
         onDismiss = onDismiss,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(
             value = who,
             onValueChange = { input ->
                 who = (if (identity.allowsName) input.filterNot(Char::isISOControl) else input.filter(Char::isDigit))
                     .take(identity.maxLength)
-                if (who.isNotEmpty()) unknown = false
             },
             label = { Text(stringResource(whoLabel(identity))) },
             singleLine = true,
@@ -100,17 +98,8 @@ internal fun ReportDialog(team: TeamCode, lastZone: ZoneId?, onSend: (who: Strin
             } else {
                 KeyboardOptions(keyboardType = KeyboardType.Number)
             },
-            modifier = Modifier.weight(1f).focusOnShow(),
+            modifier = Modifier.fillMaxWidth().focusOnShow(),
         )
-        FilterChip(
-            selected = unknown,
-            onClick = {
-                unknown = !unknown
-                if (unknown) who = ""
-            },
-            label = { Text(stringResource(R.string.sighting_who_unknown)) },
-        )
-        }
         Text(stringResource(R.string.sighting_where), style = MaterialTheme.typography.titleSmall)
         if (canPick) {
             ZonePicker(team.event.zones, zone, onSelect = { zone = it })

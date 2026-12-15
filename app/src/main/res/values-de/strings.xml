@@ -232,7 +232,6 @@
     <string name="sighting_report">Jemanden melden</string>
     <string name="sighting_who_number">Armbandnummer</string>
     <string name="sighting_who_name">Name</string>
-    <string name="sighting_who_unknown">Unbekannt</string>
     <string name="sighting_where">Wo?</string>
     <string name="sighting_send">Senden</string>
     <string name="sighting_note">Sonst noch etwas? (freiwillig)</string>
@@ -305,7 +304,7 @@
     <string name="public_alert_remove_title">Von allen Gäste-Handys entfernen?</string>
     <string name="team_tutorial_wait">Gleich kommt ein Ruf. Im Dienst würde dein Handy klingeln.</string>
     <string name="team_tutorial_coming">Tippe auf „Ich komme“. Der Gast sieht, dass jemand unterwegs ist.</string>
-    <string name="team_tutorial_sighting">Tippe auf Melden und melde jemanden. „Unbekannt“ geht auch.</string>
+    <string name="team_tutorial_sighting">Tippe auf Melden und melde jemanden mit Nummer oder Name.</string>
     <string name="team_tutorial_done">Das ist die Team-Seite. Es wurde nichts gesendet.</string>
     <string name="anchor_title">Anker · %1$s</string>
     <string name="anchor_phones">Handys in Reichweite: %1$d</string>

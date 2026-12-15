@@ -50,8 +50,8 @@ internal fun urgentOutlinedBorder() = BorderStroke(1.dp, MaterialTheme.colorSche
 
 /**
  * Every item in the alert list has the same shape: the kind's icon, a title with the time at its
- * end, and exactly two more lines. Long texts are cut, so all cards take the same room and the
- * time is always in the same place. Open items add their buttons below in [actions].
+ * end, and at most two more lines (long texts are cut, empty ones left out), so the time is
+ * always in the same place. Open items add their buttons below in [actions].
  */
 @Composable
 internal fun FeedCardLayout(
@@ -92,11 +92,13 @@ internal fun FeedCardLayout(
                         Text(title, style = titleStyle, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                         Text(time, style = MaterialTheme.typography.labelMedium.merge(TabularNumbers), maxLines = 1, modifier = Modifier.padding(start = 8.dp))
                     }
+                    // At most two more lines, and no empty ones: the card ends where its text ends.
                     if (body != null) {
-                        Text(body, style = lineStyle, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.height(lineHeight * 2))
+                        Text(body, style = lineStyle, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     } else {
-                        Text(second.orEmpty(), style = lineStyle, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.height(lineHeight))
-                        Text(third.orEmpty(), style = lineStyle, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.height(lineHeight))
+                        listOfNotNull(second?.ifBlank { null }, third?.ifBlank { null }).forEach {
+                            Text(it, style = lineStyle, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.height(lineHeight))
+                        }
                     }
                 }
             }
