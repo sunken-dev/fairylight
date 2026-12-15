@@ -60,20 +60,25 @@ internal fun FeedCardLayout(
     time: String,
     second: String?,
     third: String?,
+    modifier: Modifier = Modifier,
     urgent: Boolean = false,
+    /** Instead of [second] and [third]: one text over the same two lines, cut after them. */
+    body: String? = null,
+    /** False when [modifier] already makes the whole card one item for screen readers. */
+    textsAsOneItem: Boolean = true,
     container: Color = if (urgent) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceContainer,
     content: Color = if (urgent) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSurface,
     actions: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.extraLarge,
         border = feedCardBorder(urgent),
         colors = CardDefaults.cardColors(containerColor = container, contentColor = content),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             // The texts are read as one item; the buttons stay separate actions.
-            Row(Modifier.semantics(mergeDescendants = true) { heading() }, verticalAlignment = Alignment.Top) {
+            Row(if (textsAsOneItem) Modifier.semantics(mergeDescendants = true) { heading() } else Modifier, verticalAlignment = Alignment.Top) {
                 KindBadge(icon, urgent)
                 Column(Modifier.weight(1f).padding(start = 12.dp)) {
                     val titleStyle = MaterialTheme.typography.titleMedium
@@ -87,8 +92,12 @@ internal fun FeedCardLayout(
                         Text(title, style = titleStyle, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                         Text(time, style = MaterialTheme.typography.labelMedium.merge(TabularNumbers), maxLines = 1, modifier = Modifier.padding(start = 8.dp))
                     }
-                    Text(second.orEmpty(), style = lineStyle, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.height(lineHeight))
-                    Text(third.orEmpty(), style = lineStyle, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.height(lineHeight))
+                    if (body != null) {
+                        Text(body, style = lineStyle, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.height(lineHeight * 2))
+                    } else {
+                        Text(second.orEmpty(), style = lineStyle, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.height(lineHeight))
+                        Text(third.orEmpty(), style = lineStyle, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.height(lineHeight))
+                    }
                 }
             }
             actions?.invoke(this)

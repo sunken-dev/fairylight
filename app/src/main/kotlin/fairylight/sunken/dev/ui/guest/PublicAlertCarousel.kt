@@ -16,8 +16,6 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -37,12 +35,13 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import fairylight.core.ShownPublicAlert
 import fairylight.sunken.dev.R
 import fairylight.sunken.dev.ui.team.clockTime
+import fairylight.sunken.dev.ui.team.FeedCardLayout
+import androidx.compose.ui.res.painterResource
 import fairylight.sunken.dev.ui.theme.LocalReducedMotion
 
 /**
@@ -94,19 +93,27 @@ fun PublicAlertCarousel(alerts: List<ShownPublicAlert>, modifier: Modifier = Mod
     }
 }
 
-private const val TEXT_LINES = 3
-
+/** The card's fixed height: a title line and two text lines, as every card in the team's alert list. */
 @Composable
 private fun cardHeight(): Dp {
     val type = MaterialTheme.typography
-    return with(LocalDensity.current) { type.labelLarge.lineHeight.toDp() + type.titleMedium.lineHeight.toDp() * TEXT_LINES } + 16.dp * 2 + 6.dp
+    return with(LocalDensity.current) { type.titleMedium.lineHeight.toDp() + type.bodyMedium.lineHeight.toDp() * 2 } + 16.dp * 2 + 2.dp
 }
 
 @Composable
 private fun PublicAlertCard(alert: ShownPublicAlert, index: Int, count: Int, onOpen: () -> Unit, live: Boolean) {
     val position = stringResource(R.string.public_alert_position, index + 1, count)
     val readAll = stringResource(R.string.public_alert_read_all)
-    Card(
+    // The same card as an alert in the team's list: icon, title with the time, two lines of text.
+    FeedCardLayout(
+        icon = painterResource(R.drawable.ic_kind_public),
+        title = stringResource(R.string.public_alert_from_team),
+        time = clockTime(alert.atWall),
+        second = null,
+        third = null,
+        body = alert.text,
+        urgent = true,
+        textsAsOneItem = false,
         modifier = Modifier
             .fillMaxSize()
             .clickable(onClickLabel = readAll, onClick = onOpen)
@@ -115,19 +122,7 @@ private fun PublicAlertCard(alert: ShownPublicAlert, index: Int, count: Int, onO
                 // The position is extra state: the text itself stays what TalkBack reads.
                 if (count > 1) stateDescription = position
             },
-        shape = MaterialTheme.shapes.extraLarge,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer, contentColor = MaterialTheme.colorScheme.onErrorContainer),
-    ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(
-                stringResource(R.string.public_alert_from_team) + " · " + clockTime(alert.atWall),
-                style = MaterialTheme.typography.labelLarge,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(alert.text, style = MaterialTheme.typography.titleMedium, maxLines = TEXT_LINES, overflow = TextOverflow.Ellipsis)
-        }
-    }
+    )
 }
 
 @Composable
