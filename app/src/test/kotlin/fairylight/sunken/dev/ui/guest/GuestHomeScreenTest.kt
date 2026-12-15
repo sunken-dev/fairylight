@@ -30,6 +30,7 @@ import fairylight.core.GuestPhase
 import fairylight.core.MessageId
 import fairylight.sunken.dev.ui.theme.FairylightTheme
 import org.junit.Rule
+import androidx.compose.ui.unit.height
 import org.robolectric.annotation.Config
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -102,12 +103,12 @@ class GuestHomeScreenTest {
             }
         }
         rule.onNodeWithText("Please leave by the main stairs", substring = true).assertIsDisplayed()
-        rule.onNodeWithText("From the awareness team", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("From the awareness team", substring = true).assertDoesNotExist()
         rule.onNodeWithText("evacuation", substring = true).assertDoesNotExist()
     }
 
     @Test
-    fun several_public_alerts_are_swiped_through_newest_first_and_open_in_full() {
+    fun several_public_alerts_are_swiped_through_newest_first_and_show_in_full() {
         val alerts = listOf(
             fairylight.core.ShownPublicAlert(MessageId(2), 20, "Newest message"),
             fairylight.core.ShownPublicAlert(MessageId(1), 10, "Older message"),
@@ -123,7 +124,27 @@ class GuestHomeScreenTest {
         rule.waitForIdle()
         rule.onNodeWithText("Older message", substring = true).assertIsDisplayed()
         rule.onNodeWithText("Older message", substring = true).performClick()
-        rule.onNodeWithText("Close").assertIsDisplayed()
+        rule.onNodeWithText("Close").assertDoesNotExist()
+    }
+
+    @Test
+    fun a_long_public_alert_is_shown_whole_and_short_ones_take_the_same_room() {
+        val long = "Please use the side exit next to the bar because the main stairs are being cleaned right now. ".repeat(2).trim()
+        val alerts = listOf(
+            fairylight.core.ShownPublicAlert(MessageId(2), 20, "Short"),
+            fairylight.core.ShownPublicAlert(MessageId(1), 10, long),
+        )
+        rule.setContent {
+            FairylightTheme {
+                GuestHomeScreen(ui = state(GuestPhase.IDLE), practiceBanner = false, onBulbTriggered = {}, onWristNumberSubmitted = {}, onOpenSettings = {}, publicAlerts = alerts)
+            }
+        }
+        val shortHeight = rule.onNode(hasText("Short") and SemanticsMatcher.keyIsDefined(SemanticsProperties.StateDescription)).getBoundsInRoot().height
+        rule.onNodeWithText("Short").performTouchInput { swipeLeft() }
+        rule.waitForIdle()
+        val longNode = rule.onNode(hasText(long) and SemanticsMatcher.keyIsDefined(SemanticsProperties.StateDescription))
+        longNode.assertIsDisplayed()
+        assertEquals("swiping never changes the height", shortHeight, longNode.getBoundsInRoot().height)
     }
 
     @Test

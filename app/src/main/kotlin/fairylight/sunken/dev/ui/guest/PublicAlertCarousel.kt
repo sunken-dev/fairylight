@@ -2,7 +2,6 @@ package fairylight.sunken.dev.ui.guest
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,19 +14,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -35,19 +28,22 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import fairylight.core.ShownPublicAlert
 import fairylight.sunken.dev.R
 import fairylight.sunken.dev.ui.team.clockTime
-import fairylight.sunken.dev.ui.team.FeedCardLayout
+import fairylight.sunken.dev.ui.team.KindBadge
+import fairylight.sunken.dev.ui.team.TabularNumbers
+import fairylight.sunken.dev.ui.team.feedCardBorder
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.res.painterResource
 import fairylight.sunken.dev.ui.theme.LocalReducedMotion
 
 /**
- * Messages from the team, newest first, as a swipeable row of cards. The row has one fixed
- * height (it follows the font size, not the text), so new or longer messages never move the
- * screen; long texts open in full on tap.
+ * Messages from the team, newest first, as a swipeable row of cards. Every card shows its whole
+ * message; the row is as tall as the longest card, so swiping never moves the screen.
  */
 @Composable
 fun PublicAlertCarousel(alerts: List<ShownPublicAlert>, modifier: Modifier = Modifier) {
@@ -55,18 +51,26 @@ fun PublicAlertCarousel(alerts: List<ShownPublicAlert>, modifier: Modifier = Mod
     val pager = rememberPagerState { alerts.size }
     val reducedMotion = LocalReducedMotion.current
     val newest = alerts.first().id
-    var reading by rememberSaveable { mutableStateOf<Long?>(null) }
     // A new message is shown at once, wherever the guest had swiped to.
     LaunchedEffect(newest) { if (reducedMotion) pager.scrollToPage(0) else pager.animateScrollToPage(0) }
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        HorizontalPager(
-            state = pager,
-            key = { alerts[it].id.value },
-            pageSpacing = 12.dp,
-            modifier = Modifier.fillMaxWidth().height(cardHeight()),
-        ) { page ->
-            val alert = alerts[page]
-            PublicAlertCard(alert, page, alerts.size, onOpen = { reading = alert.id.value }, live = page == 0)
+        SubcomposeLayout(Modifier.fillMaxWidth()) { constraints ->
+            val loose = constraints.copy(minHeight = 0)
+            // Every card measured once (never drawn or read out): the row takes the tallest.
+            val tallest = alerts.indices.maxOf { i ->
+                subcompose("measure-${alerts[i].id.value}") {
+                    Box(Modifier.clearAndSetSemantics {}) { PublicAlertCard(alerts[i], i, alerts.size, live = false) }
+                }.maxOf { it.measure(loose).height }
+            }
+            val row = subcompose("pager") {
+                HorizontalPager(
+                    state = pager,
+                    key = { alerts[it].id.value },
+                    pageSpacing = 12.dp,
+                    modifier = Modifier.fillMaxWidth().height(tallest.toDp()),
+                ) { page -> PublicAlertCard(alerts[page], page, alerts.size, live = page == 0, modifier = Modifier.fillMaxSize()) }
+            }.map { it.measure(loose) }
+            layout(constraints.maxWidth, row.maxOf { it.height }) { row.forEach { it.place(0, 0) } }
         }
         if (alerts.size > MAX_DOTS) {
             Text(
@@ -78,53 +82,29 @@ fun PublicAlertCarousel(alerts: List<ShownPublicAlert>, modifier: Modifier = Mod
             PageDots(alerts.size, pager.currentPage)
         }
     }
-    reading?.let { id ->
-        val alert = alerts.firstOrNull { it.id.value == id }
-        if (alert == null) {
-            reading = null
-        } else {
-            AlertDialog(
-                onDismissRequest = { reading = null },
-                title = { Text(stringResource(R.string.public_alert_from_team)) },
-                text = { Text(alert.text, style = MaterialTheme.typography.bodyLarge) },
-                confirmButton = { TextButton(onClick = { reading = null }) { Text(stringResource(R.string.action_close)) } },
-            )
+}
+
+/** Styled like an urgent card in the team's alert list: icon, the whole message with the time at its end. */
+@Composable
+private fun PublicAlertCard(alert: ShownPublicAlert, index: Int, count: Int, live: Boolean, modifier: Modifier = Modifier) {
+    val position = stringResource(R.string.public_alert_position, index + 1, count)
+    Card(
+        modifier = modifier.semantics(mergeDescendants = true) {
+            if (live) liveRegion = LiveRegionMode.Polite
+            // The position is extra state: the text itself stays what TalkBack reads.
+            if (count > 1) stateDescription = position
+        },
+        shape = MaterialTheme.shapes.extraLarge,
+        border = feedCardBorder(urgent = true),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer, contentColor = MaterialTheme.colorScheme.onErrorContainer),
+    ) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.Top) {
+            KindBadge(painterResource(R.drawable.ic_kind_public), urgent = true)
+            Text(alert.text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f).padding(start = 12.dp))
+            Text(clockTime(alert.atWall), style = MaterialTheme.typography.labelMedium.merge(TabularNumbers), modifier = Modifier.padding(start = 8.dp, top = 2.dp))
         }
     }
 }
-
-/** The card's fixed height: a title line and two text lines, as every card in the team's alert list. */
-@Composable
-private fun cardHeight(): Dp {
-    val type = MaterialTheme.typography
-    return with(LocalDensity.current) { type.titleMedium.lineHeight.toDp() + type.bodyMedium.lineHeight.toDp() * 2 } + 16.dp * 2 + 2.dp
-}
-
-@Composable
-private fun PublicAlertCard(alert: ShownPublicAlert, index: Int, count: Int, onOpen: () -> Unit, live: Boolean) {
-    val position = stringResource(R.string.public_alert_position, index + 1, count)
-    val readAll = stringResource(R.string.public_alert_read_all)
-    // The same card as an alert in the team's list: icon, title with the time, two lines of text.
-    FeedCardLayout(
-        icon = painterResource(R.drawable.ic_kind_public),
-        title = stringResource(R.string.public_alert_from_team),
-        time = clockTime(alert.atWall),
-        second = null,
-        third = null,
-        body = alert.text,
-        urgent = true,
-        textsAsOneItem = false,
-        modifier = Modifier
-            .fillMaxSize()
-            .clickable(onClickLabel = readAll, onClick = onOpen)
-            .semantics(mergeDescendants = true) {
-                if (live) liveRegion = LiveRegionMode.Polite
-                // The position is extra state: the text itself stays what TalkBack reads.
-                if (count > 1) stateDescription = position
-            },
-    )
-}
-
 @Composable
 private fun PageDots(count: Int, current: Int) {
     Row(

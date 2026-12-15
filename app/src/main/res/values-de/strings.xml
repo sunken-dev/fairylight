@@ -299,10 +299,7 @@
     <string name="public_alert_confirm_title">An alle Gäste-Handys senden?</string>
     <string name="public_alert_confirm_text">„%1$s“ Erreicht nur Handys mit Fairylight und Bluetooth. Ersetzt nie das Räumungskonzept.</string>
     <string name="public_alert_send">An alle Gäste senden</string>
-    <string name="public_alert_from_team">Vom Awareness-Team</string>
     <string name="public_alert_position">Nachricht %1$d von %2$d</string>
-    <string name="public_alert_read_all">ganz lesen</string>
-    <string name="action_close">Schließen</string>
     <string name="public_alert_showing">Aktive Hinweise auf Gäste-Handys</string>
     <string name="public_alert_none">Keine Nachricht auf Gäste-Handys.</string>
     <string name="public_alert_remove">Entfernen</string>

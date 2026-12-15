@@ -300,10 +300,7 @@
     <string name="public_alert_confirm_title">Send to all guest phones?</string>
     <string name="public_alert_confirm_text">"%1$s" Reaches only phones with Fairylight and Bluetooth on. Never replaces the evacuation procedure.</string>
     <string name="public_alert_send">Send to all guests</string>
-    <string name="public_alert_from_team">From the awareness team</string>
     <string name="public_alert_position">Message %1$d of %2$d</string>
-    <string name="public_alert_read_all">read in full</string>
-    <string name="action_close">Close</string>
     <string name="public_alert_showing">Active alerts on guest phones</string>
     <string name="public_alert_none">No message on guest phones.</string>
     <string name="public_alert_remove">Remove</string>
