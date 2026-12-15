@@ -68,6 +68,12 @@ class MeshNode(
     val storedCount: Int get() = store.ids().size
 
     /** Sync request listing what this phone holds. */
+    /** Forgets everything received and sent (see [MeshStore.clear]). */
+    fun forgetAll() {
+        store.clear()
+        refreshDigest()
+    }
+
     /** The messages this phone already holds, for a reader that starts later than they arrived (see [delivered]). */
     fun held(): List<Envelope> = store.held()
 

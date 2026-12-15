@@ -238,8 +238,11 @@ class AppContainer(context: Context, storageAead: Aead?, onEventEnded: ((String)
                 val currentEvent = mode.event?.eventId
                 if (previousEvent != null && currentEvent != previousEvent) {
                     realTracker.reset()
-                    // Event-scoped data is wiped with the event (spec: Data lifetime).
-                    appScope.launch { settings.clearTeamZone() }
+                    // Everything of the event just left is wiped (spec: Data lifetime): received
+                    // and relayed messages, stored settings of it and the technical log.
+                    realNode.forgetAll()
+                    techLog.clear()
+                    appScope.launch { settings.clearEventData() }
                 }
                 previousEvent = currentEvent
             }

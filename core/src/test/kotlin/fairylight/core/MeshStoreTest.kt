@@ -47,6 +47,16 @@ class MeshStoreTest {
     }
 
     @Test
+    fun clearing_forgets_every_message_and_id() {
+        val first = alert()
+        store.offer(first)
+        store.clear()
+        assertTrue(store.held().isEmpty())
+        assertTrue(store.ids().isEmpty())
+        assertTrue(store.offer(first), "a forgotten message is taken again")
+    }
+
+    @Test
     fun expired_heartbeats_leave_ids_and_digest() {
         val other = alert()
         store.offer(other)

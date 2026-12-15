@@ -54,7 +54,7 @@ Record device model, Android version and app version for every run.
 - [ ] A second entrance or team code for the same event with different keys is refused ("does not match tonight's event").
 - [ ] Wrong phone clock (set it a day early) shows the clock warning after scanning.
 - [ ] After the expiry time the event is gone (Settings shows no "Leave event"); with an alert open it stays at most a day longer.
-- [ ] Leave event asks for confirmation and removes the codes; the app restarts without the event and the Fairylight notification disappears at once.
+- [ ] Leave event asks for confirmation and removes the codes; the app restarts without the event and the Fairylight notification disappears at once. Settings › **Event history** is empty afterwards, the debug screen's log starts fresh, and the anchor zone and busy choice are gone; name and alert sound settings stay.
 - [ ] After the expiry time the notification disappears within a minute; joining a new event starts it again.
 - [ ] Scanner: first time asks for camera permission; after "Don't allow" it explains and offers app settings; TalkBack reads the result after scanning.
 - [ ] Phone without camera (or emulator without one): the scanner explains instead of showing a black screen.

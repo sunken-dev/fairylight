@@ -21,6 +21,13 @@ class TechLog(private val dir: File, private val maxBytes: Long = 256 * 1_024L, 
         }
     }
 
+    /** Deletes the log, e.g. when the phone leaves its event (it names messages and phones of it). */
+    @Synchronized
+    fun clear() {
+        current.delete()
+        previous.delete()
+    }
+
     /** Both files in order, as one text file in [outDir], for sharing. */
     @Synchronized
     fun export(outDir: File): File {

@@ -63,6 +63,14 @@ class MeshStore(
     @Synchronized
     fun current(id: MessageId): Envelope? = entries[id]?.let(::aged)?.takeUnless(::expired)
 
+    /** Forgets every message and id, e.g. when the phone leaves its event: nothing of it stays on the phone. */
+    @Synchronized
+    fun clear() {
+        entries.clear()
+        seen.clear()
+        recent.clear()
+    }
+
     /** Every message held now, aged to the present, oldest first; e.g. for a team session that starts after they arrived. */
     @Synchronized
     fun held(): List<Envelope> {

@@ -107,6 +107,15 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         }
     }
 
+    /** Everything stored for the event just left: zone, anchor, busy choice and switch-off. Name and alert settings stay. */
+    suspend fun clearEventData() = dataStore.edit {
+        listOf(TEAM_EVENT, TEAM_ZONE, ANCHOR_EVENT, ANCHOR_ZONE, TEAM_BUSY_EVENT).forEach(it::remove)
+        it.remove(ANCHOR_ZONE_AT)
+        it.remove(TEAM_BUSY)
+        it.remove(SWITCHED_OFF_UNTIL)
+        it.remove(LAST_USE)
+    }
+
     suspend fun clearTeamZone() {
         dataStore.edit {
             it.remove(TEAM_EVENT)

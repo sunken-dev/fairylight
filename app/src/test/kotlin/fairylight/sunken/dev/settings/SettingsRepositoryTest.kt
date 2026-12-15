@@ -131,6 +131,25 @@ class SettingsRepositoryTest {
     }
 
     @Test
+    fun leaving_wipes_event_data_but_keeps_the_person_and_their_settings() {
+        withRepository { repo ->
+            repo.setUserProfile(UserProfile("Kim", "they/them"))
+            repo.setAlertSound(fairylight.sunken.dev.team.AlertSound.FULL_VOLUME)
+            repo.setTeamZone(EventId(1), ZoneId(2))
+            repo.setAnchorZone(EventId(1), ZoneId(1))
+            repo.setTeamBusy(EventId(1), true)
+            repo.switchOffUntil(99)
+            repo.clearEventData()
+            assertEquals(null, repo.teamZone(EventId(1)).first())
+            assertEquals(null, repo.anchorZone(EventId(1)).first())
+            assertFalse(repo.teamBusy(EventId(1)).first())
+            assertEquals(null, repo.service.first().switchedOffUntil)
+            assertEquals(UserProfile("Kim", "they/them"), repo.userProfile.first())
+            assertEquals(fairylight.sunken.dev.team.AlertSound.FULL_VOLUME, repo.alertPrefs.first().sound)
+        }
+    }
+
+    @Test
     fun the_busy_choice_is_kept_per_event() {
         withRepository { repo ->
             assertFalse(repo.teamBusy(EventId(1)).first())
