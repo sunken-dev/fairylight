@@ -103,10 +103,8 @@ fun SettingsScreen(
             SettingsGroup(stringResource(R.string.settings_group_you)) {
                 SettingsRow(Icons.Filled.Person, stringResource(R.string.settings_profile), profile ?: stringResource(R.string.settings_profile_unset), onEditProfile)
             }
-            if (event == EventSettingsState.TEAM) {
-                SettingsGroup(stringResource(R.string.settings_group_alerts)) {
-                    SettingsRow(Icons.Filled.Notifications, stringResource(R.string.settings_alert_settings), stringResource(R.string.settings_alert_settings_summary), onAlertSettings)
-                }
+            SettingsGroup(stringResource(R.string.settings_group_alerts)) {
+                SettingsRow(Icons.Filled.Notifications, stringResource(R.string.settings_alert_settings), stringResource(R.string.settings_alert_settings_summary), onAlertSettings)
             }
             SettingsGroup(stringResource(R.string.settings_group_event)) {
                 SettingsRow(Icons.Filled.Search, stringResource(R.string.settings_scan), stringResource(R.string.settings_scan_summary), onScan)

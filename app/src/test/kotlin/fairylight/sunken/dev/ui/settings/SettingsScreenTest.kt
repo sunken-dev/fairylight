@@ -69,16 +69,16 @@ class SettingsScreenTest {
     }
 
     @Test
-    fun team_phones_open_the_alert_sound_page() {
-        show(EventSettingsState.TEAM)
+    fun the_alert_sound_page_is_always_offered() {
+        show(EventSettingsState.NONE)
         rule.onNodeWithText("Alert sound").performScrollTo().performClick()
         assertEquals(listOf("alert settings"), calls)
     }
 
     @Test
-    fun guests_have_no_alert_sound_and_no_team_tour() {
+    fun guests_have_no_team_tour() {
         show(EventSettingsState.GUEST)
-        rule.onNodeWithText("Alert sound").assertDoesNotExist()
+        rule.onNodeWithText("Alert sound").performScrollTo()
         rule.onNodeWithText("Team tour").assertDoesNotExist()
     }
 
