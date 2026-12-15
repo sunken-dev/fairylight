@@ -86,7 +86,7 @@ fun GuestHomeScreen(
             Column {
                 CenterAlignedTopAppBar(
                 colors = transparentBarColors(),
-                    title = { Text(stringResource(if (practiceBanner) R.string.settings_practice else R.string.app_name)) },
+                    title = { if (practiceBanner) PracticeTitle() else Text(stringResource(R.string.app_name)) },
                     navigationIcon = {
                         if (onClose != null) {
                             IconButton(onClick = onClose) {
@@ -105,7 +105,6 @@ fun GuestHomeScreen(
                 if (guide != null) Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { guide() }
             }
         },
-        bottomBar = { if (practiceBanner) PracticeBanner() },
     ) { padding ->
         var bannerHeight by remember { mutableIntStateOf(0) }
         var statusHeight by remember { mutableIntStateOf(0) }

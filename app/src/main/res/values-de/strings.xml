@@ -27,7 +27,7 @@
     <string name="wrist_hint">Nur das Team kann sie lesen.</string>
     <string name="wrist_send">Nummer senden</string>
     <string name="wrist_sent">Armbandnummer gesendet</string>
-    <string name="practice_banner">Übung – es wird nichts gesendet</string>
+    <string name="practice_banner">Es wird nichts gesendet</string>
     <string name="practice_close">Übung beenden</string>
     <string name="tutorial_hold">Halte das Glühwürmchen 2 Sekunden lang.</string>
     <string name="tutorial_watch">Schau auf den Status: Gesendet, Empfangen, Jemand kommt. Jeder Schritt vibriert.</string>
@@ -326,7 +326,7 @@
     <string name="anchor_plug_in">Schließ das Ladegerät an, damit der Bildschirm an bleibt.</string>
     <string name="anchor_stop">Kein Anker mehr sein</string>
     <string name="settings_anchor">Dieses Handy als Anker nutzen</string>
-    <string name="settings_anchor_summary">Ein altes Handy mit Strom an einem festen Ort sagt Gäste-Handys die Zone.</string>
+    <string name="settings_anchor_summary">Für ein altes Handy an einem festen Ort</string>
     <string name="anchor_pick_zone">Wo bleibt dieses Handy?</string>
     <string name="alert_find">Finden</string>
     <string name="find_title">Person finden</string>
@@ -385,4 +385,5 @@
     <string name="feed_reports">Meldungen</string>
     <string name="feed_filtered_empty">Hier ist noch nichts.</string>
     <string name="missing_card_title">Vermisst: %1$s</string>
+    <string name="anchor_explain">Schließ es an und lass es an einem festen Ort. Rufe, die es hört, bekommen seine Zone, damit das Team weiß, wohin. Es klingelt nie. Team-Mitglieder können die Zone später ändern, indem sie den Code auf seinem Bildschirm scannen.</string>
 </resources>

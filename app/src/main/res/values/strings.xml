@@ -28,7 +28,7 @@
     <string name="wrist_hint">Only the team can read it.</string>
     <string name="wrist_send">Send number</string>
     <string name="wrist_sent">Wrist number sent</string>
-    <string name="practice_banner">Practice – nothing is sent</string>
+    <string name="practice_banner">Nothing is sent</string>
     <string name="practice_close">Close practice</string>
     <string name="tutorial_hold">Hold the firefly for 2 seconds.</string>
     <string name="tutorial_watch">Watch the status: Sent, Received, Someone is coming. Each step vibrates.</string>
@@ -327,7 +327,7 @@
     <string name="anchor_plug_in">Plug in the charger to keep the screen on.</string>
     <string name="anchor_stop">Stop being an anchor</string>
     <string name="settings_anchor">Use this phone as an anchor</string>
-    <string name="settings_anchor_summary">An old phone on power at a fixed spot tells guest phones the zone.</string>
+    <string name="settings_anchor_summary">For an old phone at a fixed spot</string>
     <string name="anchor_pick_zone">Where does this phone stay?</string>
     <string name="alert_find">Find</string>
     <string name="find_title">Find the person</string>
@@ -386,4 +386,5 @@
     <string name="feed_reports">Reports</string>
     <string name="feed_filtered_empty">Nothing here yet.</string>
     <string name="missing_card_title">Missing: %1$s</string>
+    <string name="anchor_explain">Plug it in and leave it at a fixed spot. Calls it hears get its zone, so the team knows where to go. It never rings. Team members can change the zone later by scanning the code on its screen.</string>
 </resources>

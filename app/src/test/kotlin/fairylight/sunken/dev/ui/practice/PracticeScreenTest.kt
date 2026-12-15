@@ -77,7 +77,7 @@ class PracticeScreenTest {
     fun practice_banner_stays_visible_while_scrolling() {
         show(TutorialStep.SANDBOX, phase = GuestPhase.SENT, fontScale = 2f)
         rule.onNodeWithText("Wrist number (optional)").performScrollTo()
-        rule.onNodeWithText("Practice – nothing is sent").assertIsDisplayed()
+        rule.onNodeWithText("Nothing is sent", substring = true).assertIsDisplayed()
     }
 
     @Test

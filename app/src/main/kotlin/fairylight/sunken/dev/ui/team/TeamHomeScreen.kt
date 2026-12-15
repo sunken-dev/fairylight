@@ -15,7 +15,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.Alignment
 import androidx.compose.material.icons.filled.Close
-import fairylight.sunken.dev.ui.guest.PracticeBanner
+import fairylight.sunken.dev.ui.guest.PracticeTitle
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -31,6 +31,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -80,6 +81,7 @@ fun TeamHomeScreen(
             Column {
                 AppTopBar(
                     title = stringResource(if (practice) R.string.settings_practice else R.string.team_title),
+                    titleContent = { if (practice) PracticeTitle() else Text(stringResource(R.string.team_title), style = MaterialTheme.typography.titleLarge) },
                     navigationIcon = {
                         if (onClose != null) {
                             IconButton(onClick = onClose) {
@@ -100,7 +102,6 @@ fun TeamHomeScreen(
         },
         bottomBar = {
             Column {
-            if (practice) PracticeBanner()
             NavigationBar(containerColor = Color.Transparent) {
                 TeamTab.entries.forEach { entry ->
                     NavigationBarItem(

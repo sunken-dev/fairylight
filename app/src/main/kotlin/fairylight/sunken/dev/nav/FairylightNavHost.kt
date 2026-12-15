@@ -1,5 +1,6 @@
 package fairylight.sunken.dev.nav
 
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
@@ -490,13 +491,19 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                         onDismissRequest = { pickingAnchor = false },
                         title = { androidx.compose.material3.Text(stringResource(R.string.anchor_pick_zone)) },
                         text = {
-                            ZonePicker(teamMode.team.event.zones, null, onSelect = { index ->
-                                pickingAnchor = false
-                                settingsScope.launch {
-                                    container.settings.setAnchorZone(teamMode.team.event.eventId, fairylight.core.ZoneId(index))
-                                }
-                                backStack.removeLastOrNull()
-                            }, modifier = Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()))
+                            androidx.compose.foundation.layout.Column(
+                                Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()),
+                                verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(16.dp),
+                            ) {
+                                androidx.compose.material3.Text(stringResource(R.string.anchor_explain))
+                                ZonePicker(teamMode.team.event.zones, null, onSelect = { index ->
+                                    pickingAnchor = false
+                                    settingsScope.launch {
+                                        container.settings.setAnchorZone(teamMode.team.event.eventId, fairylight.core.ZoneId(index))
+                                    }
+                                    backStack.removeLastOrNull()
+                                })
+                            }
                         },
                         confirmButton = {},
                         dismissButton = {
