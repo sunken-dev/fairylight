@@ -37,8 +37,8 @@
     <string name="tutorial_skip">Skip</string>
     <string name="tutorial_keep">Keep trying</string>
     <string name="tutorial_finish">Finish</string>
-    <string name="welcome_title">Need help at the party?\nHold the firefly.</string>
-    <string name="welcome_text">Your call goes from phone to phone to the awareness team.</string>
+    <string name="welcome_title">Hold the firefly\nand get help.</string>
+    <string name="welcome_text">Feeling unsafe or need support? The awareness team comes to you, discreetly.</string>
     <string name="welcome_start">Start</string>
     <string name="setup_permissions_title">Nearby devices</string>
     <string name="setup_permissions_text">Fairylight passes your call through nearby phones to the team.</string>

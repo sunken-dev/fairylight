@@ -36,8 +36,8 @@
     <string name="tutorial_skip">Überspringen</string>
     <string name="tutorial_keep">Weiter ausprobieren</string>
     <string name="tutorial_finish">Fertig</string>
-    <string name="welcome_title">Brauchst du Hilfe auf der Party?\nHalte das Glühwürmchen.</string>
-    <string name="welcome_text">Dein Ruf geht von Handy zu Handy ans Awareness-Team.</string>
+    <string name="welcome_title">Halte das Glühwürmchen\nund hol dir Hilfe.</string>
+    <string name="welcome_text">Du fühlst dich unwohl oder brauchst Unterstützung? Das Awareness-Team kommt zu dir, unauffällig.</string>
     <string name="welcome_start">Los geht\'s</string>
     <string name="setup_permissions_title">Geräte in der Nähe</string>
     <string name="setup_permissions_text">Fairylight gibt deinen Ruf über Handys in der Nähe ans Team weiter.</string>
