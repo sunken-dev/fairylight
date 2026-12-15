@@ -16,6 +16,9 @@ val Ink = Color(0xFF131210)
 
 val PracticeBannerContainer = Color(0xFF3B2E5A)
 val PracticeBannerContent = Color(0xFFEDE3FF)
+/** "Colder" while finding someone: a cool blue on purpose, apart from the theme's accents. */
+val ColderBlue = Color(0xFF9FCDF2)
+
 val ReadyContainer = Color(0xFF1E4A2B)
 val ReadyContent = Color(0xFFD7F5DD)
 
@@ -25,7 +28,8 @@ val FairylightColorScheme: ColorScheme = darkColorScheme(
     onPrimary = Color(0xFF1C1535),
     primaryContainer = Color(0xFF392E66),
     onPrimaryContainer = Color(0xFFE9E1FF),
-    secondary = Color(0xFF9FCDF2),
+    // A soft orchid next to the lavender primary: selected tab labels and chips match the night palette.
+    secondary = Color(0xFFE2B8F2),
     onSecondary = Ink,
     secondaryContainer = PracticeBannerContainer,
     onSecondaryContainer = PracticeBannerContent,

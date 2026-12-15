@@ -115,7 +115,7 @@ private fun ProximityRing(trend: Trend, signal: Int?, modifier: Modifier) {
     val scheme = MaterialTheme.colorScheme
     val target = when (trend) {
         Trend.WARMER -> scheme.tertiary
-        Trend.COLDER -> scheme.secondary
+        Trend.COLDER -> fairylight.sunken.dev.ui.theme.ColderBlue
         Trend.STEADY -> scheme.primary
         Trend.LOST -> scheme.outline
     }
