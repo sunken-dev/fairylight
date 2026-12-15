@@ -35,8 +35,14 @@ import fairylight.sunken.dev.ui.common.AppTopBar
 import fairylight.sunken.dev.ui.guest.GuestStatusCard
 import fairylight.sunken.dev.ui.guest.StatusTone
 
-/** A device whose newest report is older than this is shown as silent. */
-internal const val SILENT_AFTER_MILLIS = 12 * 60_000L
+/** Team phones and beacons report every 5 minutes plus up to 30 s (TeamSession). */
+private const val HEARTBEAT_EVERY_MILLIS = 5 * 60_000L + 30_000L
+
+/** A device that missed three heartbeats is shown as silent, and its links as broken. */
+internal const val SILENT_AFTER_MILLIS = 3 * HEARTBEAT_EVERY_MILLIS
+
+internal fun silentMembers(devices: List<NetworkDevice>, wallNow: Long): Set<Long> =
+    devices.filter { wallNow - it.atWall > SILENT_AFTER_MILLIS }.map { it.member }.toSet()
 
 /**
  * The network as the team phones and anchors report it (spec: network view): for each device

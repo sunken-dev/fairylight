@@ -45,7 +45,7 @@ class NetworkScreenTest {
         rule.onNodeWithText("Kim · strong").assertIsDisplayed()
         rule.onNodeWithText("Bar · weak").assertIsDisplayed()
         rule.onNodeWithText("Also hears 12 other phones").assertIsDisplayed()
-        rule.onNode(hasText("Beacon · Garden") and hasText("Hears no other beacon or team phone.") and hasText("Silent for over 12 min", substring = true)).assertIsDisplayed()
+        rule.onNode(hasText("Beacon · Garden") and hasText("Hears no other beacon or team phone.") and hasText("No report for 3 heartbeats", substring = true)).assertIsDisplayed()
         rule.onNodeWithText("1 device hears no other").assertIsDisplayed()
         rule.onNodeWithText("1 device has gone silent").assertIsDisplayed()
         rule.onNodeWithContentDescription("Network graph: 3 devices, 1 link").assertExists()
@@ -58,5 +58,18 @@ class NetworkScreenTest {
             device(2, DeviceRole.TEAM, name = "Kim", heard = arrayOf(1L to -60)),
         )
         assertEquals(listOf(GraphEdge(1, 2, -60)), graphEdges(devices))
+    }
+
+    @Test
+    fun a_device_is_silent_after_three_missed_heartbeats_and_its_links_count_as_broken() {
+        val devices = listOf(
+            device(1, DeviceRole.ANCHOR, at = now - 16 * minute, heard = arrayOf(2L to -60)),
+            device(2, DeviceRole.TEAM, at = now - 17 * minute, heard = arrayOf(3L to -60)),
+            device(3, DeviceRole.TEAM),
+        )
+        assertEquals(setOf(2L), silentMembers(devices, now))
+        val edges = graphEdges(devices)
+        assertEquals(listOf(true, true), edges.map { it.brokenBy(setOf(2L)) })
+        assertEquals(listOf(false, false), edges.map { it.brokenBy(emptySet()) })
     }
 }

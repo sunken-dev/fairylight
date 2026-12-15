@@ -339,7 +339,7 @@
     <string name="network_role_beacon">Beacon</string>
     <string name="network_role_team">Team</string>
     <string name="network_reported">Gemeldet %1$s</string>
-    <string name="network_silent_one">Seit über 12 Min. still. Prüfe Akku und Bluetooth.</string>
+    <string name="network_silent_one">Seit 3 Heartbeats keine Meldung. Prüfe Akku und Bluetooth.</string>
     <string name="network_cut_off">Hört kein anderes Beacon und kein Team-Handy.</string>
     <string name="network_signal_strong">stark</string>
     <string name="network_signal_ok">okay</string>
@@ -409,4 +409,6 @@
     <string name="settings_alert_tone_default">Wecker-Ton des Handys</string>
     <string name="settings_silent_mode">Lautlos-Modus</string>
     <string name="team_status_left">Gegangen</string>
+    <string name="network_legend_silent">Still</string>
+    <string name="network_legend_broken">Verbindung unterbrochen</string>
 </resources>

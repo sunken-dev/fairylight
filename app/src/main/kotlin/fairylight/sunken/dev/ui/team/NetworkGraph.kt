@@ -45,7 +45,10 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /** A link between two devices as drawn: the stronger direction counts. */
-internal data class GraphEdge(val a: Long, val b: Long, val rssi: Int)
+internal data class GraphEdge(val a: Long, val b: Long, val rssi: Int) {
+    /** A link to a silent device is assumed broken: nothing confirms it still works. */
+    fun brokenBy(silent: Set<Long>): Boolean = a in silent || b in silent
+}
 
 /** Each pair of devices once, with the best signal either of them reported for the other. */
 internal fun graphEdges(devices: List<NetworkDevice>): List<GraphEdge> {
@@ -77,6 +80,7 @@ fun NetworkGraph(event: EventInfo, devices: List<NetworkDevice>, wallNow: Long, 
     val description = pluralStringResource(R.plurals.network_graph, edges.size, devices.size, edges.size)
     val ordered = remember(devices) { devices.sortedWith(compareBy<NetworkDevice> { it.role != TeamMessage.DeviceRole.ANCHOR }.thenBy { it.member }) }
     val labels = ordered.associate { it.member to label(event, it) }
+    val silent = silentMembers(devices, wallNow)
     Surface(shape = MaterialTheme.shapes.extraLarge, color = scheme.surfaceContainerLow, modifier = modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Canvas(Modifier.fillMaxWidth().height(320.dp).semantics { contentDescription = description }) {
@@ -95,11 +99,13 @@ fun NetworkGraph(event: EventInfo, devices: List<NetworkDevice>, wallNow: Long, 
                 edges.forEach { edge ->
                     val from = positions[edge.a] ?: return@forEach
                     val to = positions[edge.b] ?: return@forEach
+                    val broken = edge.brokenBy(silent)
                     val strength = signalOf(edge.rssi)
-                    val color = when (strength) {
-                        Signal.STRONG -> scheme.tertiary
-                        Signal.OKAY -> scheme.secondary
-                        Signal.WEAK -> scheme.error
+                    val color = when {
+                        broken -> scheme.outline
+                        strength == Signal.STRONG -> scheme.tertiary
+                        strength == Signal.OKAY -> scheme.secondary
+                        else -> scheme.error
                     }
                     // Bend each link a little towards the middle, so links between neighbours stay apart.
                     val mid = Offset((from.x + to.x) / 2, (from.y + to.y) / 2)
@@ -107,6 +113,17 @@ fun NetworkGraph(event: EventInfo, devices: List<NetworkDevice>, wallNow: Long, 
                     val path = Path().apply {
                         moveTo(from.x, from.y)
                         quadraticTo(control.x, control.y, to.x, to.y)
+                    }
+                    if (broken) {
+                        // Assumed broken: a faint, finely dotted line cut by a red cross in the middle.
+                        drawPath(path, color.copy(alpha = 0.5f), style = Stroke(1.5.dp.toPx(), cap = StrokeCap.Round, pathEffect = PathEffect.dashPathEffect(floatArrayOf(2.dp.toPx(), 4.dp.toPx()))))
+                        // The middle of the curve: halfway between the chord's midpoint and the control point.
+                        val cut = mid * 0.5f + control * 0.5f
+                        val arm = 5.dp.toPx()
+                        drawCircle(scheme.surfaceContainerLow, arm * 1.6f, cut)
+                        drawLine(scheme.error, cut + Offset(-arm, -arm), cut + Offset(arm, arm), strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round)
+                        drawLine(scheme.error, cut + Offset(-arm, arm), cut + Offset(arm, -arm), strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round)
+                        return@forEach
                     }
                     drawPath(
                         path,
@@ -118,18 +135,24 @@ fun NetworkGraph(event: EventInfo, devices: List<NetworkDevice>, wallNow: Long, 
                         ),
                     )
                 }
-                val connected = edges.flatMap { listOf(it.a, it.b) }.toSet()
+                val connected = edges.filterNot { it.brokenBy(silent) }.flatMap { listOf(it.a, it.b) }.toSet()
                 ordered.forEach { d ->
                     val at = positions.getValue(d.member)
                     val beacon = d.role == TeamMessage.DeviceRole.ANCHOR
-                    val fill = if (beacon) scheme.primary else scheme.secondary
-                    val alpha = if (d.member in connected || ordered.size == 1) 1f else 0.55f
-                    drawCircle(Brush.radialGradient(listOf(fill.copy(alpha = 0.35f * alpha), Color.Transparent), at, 22.dp.toPx()), 22.dp.toPx(), at)
+                    val gone = d.member in silent
+                    // A silent device is greyed out, without glow, ringed by a dashed outline.
+                    val fill = when {
+                        gone -> scheme.outline
+                        beacon -> scheme.primary
+                        else -> scheme.secondary
+                    }
+                    val alpha = if (gone) 0.5f else if (d.member in connected || ordered.size == 1) 1f else 0.55f
+                    if (!gone) drawCircle(Brush.radialGradient(listOf(fill.copy(alpha = 0.35f * alpha), Color.Transparent), at, 22.dp.toPx()), 22.dp.toPx(), at)
                     drawCircle(fill.copy(alpha = alpha), 11.dp.toPx(), at)
                     drawCircle(scheme.surface, 11.dp.toPx(), at, style = Stroke(2.dp.toPx()))
-                    if (beacon) drawCircle(scheme.onPrimary, 4.dp.toPx(), at)
-                    if (wallNow - d.atWall > SILENT_AFTER_MILLIS) {
-                        drawCircle(scheme.error, 17.dp.toPx(), at, style = Stroke(2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx()))))
+                    if (beacon) drawCircle((if (gone) scheme.surface else scheme.onPrimary), 4.dp.toPx(), at)
+                    if (gone) {
+                        drawCircle(scheme.outline, 17.dp.toPx(), at, style = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx()))))
                     }
                     val text = measurer.measure(
                         labels.getValue(d.member),
@@ -145,7 +168,7 @@ fun NetworkGraph(event: EventInfo, devices: List<NetworkDevice>, wallNow: Long, 
                     val left = (at.x - pillW / 2).coerceIn(0f, size.width - pillW)
                     val top = minOf(at.y + 20.dp.toPx(), size.height - pillH)
                     drawRoundRect(scheme.surfaceContainerHighest, Offset(left, top), Size(pillW, pillH), CornerRadius(pillH / 2))
-                    drawText(text, topLeft = Offset(left + padX, top + padY))
+                    drawText(text, topLeft = Offset(left + padX, top + padY), alpha = if (d.member in silent) 0.5f else 1f)
                 }
             }
             GraphLegend()
@@ -187,6 +210,16 @@ private fun GraphLegend() {
                     pathEffect = if (dashed) PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 2.dp.toPx())) else null,
                 )
             }
+        }
+        LegendItem(stringResource(R.string.network_legend_silent)) {
+            drawCircle(scheme.outline.copy(alpha = 0.5f), size.minDimension / 2)
+        }
+        LegendItem(stringResource(R.string.network_legend_broken)) {
+            val mid = Offset(size.width / 2, size.height / 2)
+            val arm = size.height / 3
+            drawLine(scheme.outline.copy(alpha = 0.5f), Offset(0f, mid.y), Offset(size.width, mid.y), strokeWidth = 1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(1.5.dp.toPx(), 2.dp.toPx())))
+            drawLine(scheme.error, mid + Offset(-arm, -arm), mid + Offset(arm, arm), strokeWidth = 1.5.dp.toPx())
+            drawLine(scheme.error, mid + Offset(-arm, arm), mid + Offset(arm, -arm), strokeWidth = 1.5.dp.toPx())
         }
     }
 }

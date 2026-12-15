@@ -340,7 +340,7 @@
     <string name="network_role_beacon">Beacon</string>
     <string name="network_role_team">Team</string>
     <string name="network_reported">Reported %1$s</string>
-    <string name="network_silent_one">Silent for over 12 min. Check battery and Bluetooth.</string>
+    <string name="network_silent_one">No report for 3 heartbeats. Check battery and Bluetooth.</string>
     <string name="network_cut_off">Hears no other beacon or team phone.</string>
     <string name="network_signal_strong">strong</string>
     <string name="network_signal_ok">okay</string>
@@ -410,4 +410,6 @@
     <string name="settings_alert_tone_default">Phone\'s alarm sound</string>
     <string name="settings_silent_mode">Silent mode</string>
     <string name="team_status_left">Left</string>
+    <string name="network_legend_silent">Silent</string>
+    <string name="network_legend_broken">Broken link</string>
 </resources>
