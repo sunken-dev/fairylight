@@ -139,7 +139,7 @@ fun TeamHomeScreen(
                         icon = {
                             when {
                                 entry == TeamTab.ALERTS && openAlerts > 0 -> BadgedBox(badge = { Badge { Text(openAlerts.toString()) } }) { TabIcon(entry) }
-                                news[entry] == true -> BadgedBox(badge = { Badge() }) { TabIcon(entry) }
+                                news[entry] == true -> BadgedBox(badge = { Badge(containerColor = MaterialTheme.colorScheme.primary) }) { TabIcon(entry) }
                                 else -> TabIcon(entry)
                             }
                         },
