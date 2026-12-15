@@ -121,7 +121,6 @@ fun NewEventScreen(viewModel: NewEventViewModel, deviceSecure: () -> Boolean, on
                 onValueChange = viewModel::setName,
                 label = { Text(stringResource(R.string.organizer_name)) },
                 isError = triedToCreate && state.errors.any { it == NewEventError.NAME_MISSING || it == NewEventError.NAME_TOO_LONG },
-                supportingText = { Text(stringResource(R.string.organizer_name_hint)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )

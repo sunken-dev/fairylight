@@ -96,7 +96,6 @@
     <string name="scan_expired">Dieser Code ist abgelaufen.</string>
     <string name="organizer_new_event">Neue Veranstaltung</string>
     <string name="organizer_name">Name der Veranstaltung</string>
-    <string name="organizer_name_hint">Steht auf den Codes und den Team-Handys.</string>
     <string name="organizer_end">Party endet</string>
     <string name="organizer_zones">Bereiche</string>
     <string name="organizer_remove_zone">Bereich %1$s entfernen</string>
@@ -410,9 +409,9 @@
         <item quantity="other">Der Code gilt noch %1$d Stunden nach dem Ende der Party.</item>
     </plurals>
     <string name="organizer_silent_alarms">Stumme Rufe</string>
-    <string name="organizer_silent_alarms_hint">Team-Handys vibrieren bei Rufen nur, egal wie jedes Handy eingestellt ist.</string>
-    <string name="organizer_default_alarm_sound">Immer der Ruf-Ton der App</string>
-    <string name="organizer_default_alarm_sound_hint">Team-Handys klingeln mit dem eigenen Ton von Fairylight, egal wie jedes Handy eingestellt ist.</string>
+    <string name="organizer_silent_alarms_hint">Handys vibrieren bei Rufen nur.</string>
+    <string name="organizer_default_alarm_sound">App-Alarmton verwenden</string>
+    <string name="organizer_default_alarm_sound_hint">Handys klingeln mit dem eigenen Ton von Fairylight.</string>
     <string name="alert_tone_app">Fairylight-Alarm (Standard)</string>
     <string name="alert_tone_app_play">Fairylight-Alarm abspielen</string>
     <string name="alert_tone_phone">Wecker-Ton des Handys</string>
