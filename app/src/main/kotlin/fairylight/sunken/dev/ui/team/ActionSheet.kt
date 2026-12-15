@@ -55,8 +55,8 @@ internal fun ActionSheet(
                 Button(
                     onClick = onAction,
                     enabled = actionEnabled,
-                    modifier = Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(16.dp).heightIn(min = 64.dp),
-                ) { Text(actionLabel, style = MaterialTheme.typography.titleLarge) }
+                    modifier = Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(16.dp),
+                ) { Text(actionLabel) }
             },
         ) { padding ->
             Column(

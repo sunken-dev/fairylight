@@ -87,8 +87,8 @@ fun CodesScreen(team: TeamCode, onNewVersion: () -> Unit, onBack: () -> Unit, on
             // The obvious way on to the event; the back gesture still works too.
             Button(
                 onClick = onGoToEvent,
-                modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp).heightIn(min = 56.dp),
-            ) { Text(stringResource(R.string.codes_go_to_event), style = MaterialTheme.typography.titleMedium) }
+                modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp),
+            ) { Text(stringResource(R.string.codes_go_to_event)) }
         },
     ) { padding ->
         CodesContent(

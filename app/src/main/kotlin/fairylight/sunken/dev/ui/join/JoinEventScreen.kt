@@ -75,7 +75,7 @@ fun JoinEventScreen(onScan: () -> Unit, onPractice: () -> Unit, onOrganize: () -
             )
             Spacer(Modifier.height(8.dp))
             BigButton(stringResource(R.string.join_scan), onScan)
-            OutlinedButton(onClick = onPractice, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+            OutlinedButton(onClick = onPractice, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.join_practice))
             }
             TextButton(onClick = onOrganize) { Text(stringResource(R.string.settings_organize)) }

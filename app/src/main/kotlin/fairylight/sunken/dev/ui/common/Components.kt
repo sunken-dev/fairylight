@@ -106,10 +106,8 @@ fun CenteredColumn(
     }
 }
 
-/** Full-width, tall primary action. */
+/** Full-width primary action; same size as every other button, set apart only by its colour. */
 @Composable
 fun BigButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Button(onClick = onClick, modifier = modifier.fillMaxWidth().heightIn(min = 56.dp)) {
-        Text(text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(vertical = 4.dp))
-    }
+    Button(onClick = onClick, modifier = modifier.fillMaxWidth()) { Text(text) }
 }

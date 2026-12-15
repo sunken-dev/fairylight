@@ -101,8 +101,8 @@ fun NewEventScreen(viewModel: NewEventViewModel, deviceSecure: () -> Boolean, on
                     triedToCreate = true
                     if (viewModel.create(deviceSecure())) onCreated()
                 },
-                modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp).heightIn(min = 56.dp),
-            ) { Text(stringResource(R.string.organizer_create), style = MaterialTheme.typography.titleMedium) }
+                modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp),
+            ) { Text(stringResource(R.string.organizer_create)) }
         },
     ) { padding ->
         Column(

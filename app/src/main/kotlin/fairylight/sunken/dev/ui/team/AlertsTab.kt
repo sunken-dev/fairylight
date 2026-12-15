@@ -159,8 +159,8 @@ internal fun AlertsTab(team: TeamCode, ui: TeamUi, actions: TeamActions) {
         }
         Button(
             onClick = { choosing = true },
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).heightIn(min = 56.dp),
-        ) { Text(stringResource(R.string.report_button), style = MaterialTheme.typography.titleMedium) }
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        ) { Text(stringResource(R.string.report_button)) }
     }
     if (choosing) {
         ReportChoiceDialog(
