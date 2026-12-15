@@ -533,8 +533,8 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                 val picker = rememberLauncherForActivityResult(PickAlertSound()) { picked ->
                     if (picked != null) scope.launch { container.settings.setAlertSoundUri(picked.value) }
                 }
-                val preview = remember { android.media.RingtoneManager.getRingtone(appContext, fairylight.sunken.dev.team.AlertRinger.appSound(appContext)) }
-                DisposableEffect(Unit) { onDispose { preview?.stop() } }
+                val preview = remember { fairylight.sunken.dev.team.AlarmPreview(appContext) }
+                DisposableEffect(Unit) { onDispose { preview.stop() } }
                 AlertSettingsScreen(
                     prefs = prefs,
                     customSoundName = customName,
@@ -543,7 +543,7 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                     onUseAppSound = { scope.launch { container.settings.setAlertSoundUri(null) } },
                     onUsePhoneSound = { scope.launch { container.settings.setAlertSoundUri(fairylight.sunken.dev.team.AlertPrefs.PHONE_ALARM) } },
                     onPickSound = { picker.launch(prefs.soundUri) },
-                    onPreviewAppSound = { preview?.run { stop(); play() } },
+                    onPreviewAppSound = { preview.play() },
                     onBack = { backStack.removeLastOrNull() },
                     ruleNote = ruleNote,
                 )
