@@ -73,14 +73,20 @@ class CodesScreenTest {
     }
 
     @Test
-    fun team_tab_warns_and_offers_a_new_version_after_confirming() {
+    fun a_new_version_needs_the_lock_out_warning_and_a_full_slide() {
         show()
         rule.onNodeWithText("Team code").performClick()
         rule.onNodeWithText("Only show it on screen", substring = true).performScrollTo().assertIsDisplayed()
         rule.onNodeWithText("Share").assertDoesNotExist()
         rule.onNodeWithText("Version 1", substring = true).performScrollTo().assertIsDisplayed()
         rule.onNodeWithText("New team code version").performScrollTo().performClick()
-        rule.onNodeWithText("Create new version").performClick()
+        rule.onNodeWithText("stops getting team messages", substring = true).assertIsDisplayed()
+        val slider = rule.onNodeWithContentDescription("Slide to create a new version")
+        slider.performTouchInput { swipe(centerLeft + Offset(40f, 0f), center, durationMillis = 400) }
+        rule.waitForIdle()
+        assertTrue("sliding halfway creates nothing", calls.isEmpty())
+        slider.performTouchInput { swipe(centerLeft + Offset(40f, 0f), centerRight + Offset(40f, 0f), durationMillis = 400) }
+        rule.waitForIdle()
         assertEquals(listOf("new"), calls)
     }
 }

@@ -171,17 +171,12 @@ fun CodesContent(
     }
 
     if (confirming) {
-        AlertDialog(
-            onDismissRequest = { confirming = false },
-            title = { Text(stringResource(R.string.codes_new_version_title)) },
-            text = { Text(stringResource(R.string.codes_new_version_text)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirming = false
-                    onNewVersion()
-                }) { Text(stringResource(R.string.codes_new_version_confirm)) }
+        NewVersionDialog(
+            onCreate = {
+                confirming = false
+                onNewVersion()
             },
-            dismissButton = { TextButton(onClick = { confirming = false }) { Text(stringResource(R.string.bulb_confirm_cancel)) } },
+            onDismiss = { confirming = false },
         )
     }
 }
@@ -200,6 +195,27 @@ private fun TeamShareDialog(onShare: () -> Unit, onDismiss: () -> Unit) {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Text(stringResource(R.string.team_share_warning), style = MaterialTheme.typography.bodyLarge)
                 SlideToConfirm(stringResource(R.string.team_share_slide), onConfirmed = onShare)
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.bulb_confirm_cancel)) } },
+    )
+}
+
+/**
+ * A new team code version cuts every team phone that does not scan it off the team's messages,
+ * and cannot be undone: reading what that means and sliding all the way comes first.
+ */
+@Composable
+private fun NewVersionDialog(onCreate: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { Icon(Icons.Filled.Warning, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
+        title = { Text(stringResource(R.string.codes_new_version_title)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Text(stringResource(R.string.codes_new_version_text), style = MaterialTheme.typography.bodyLarge)
+                SlideToConfirm(stringResource(R.string.codes_new_version_slide), onConfirmed = onCreate)
             }
         },
         confirmButton = {},

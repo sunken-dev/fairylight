@@ -133,8 +133,8 @@
     <string name="team_share_message">Fairylight team code for %1$s. Keep it private.</string>
     <string name="codes_new_version">New team code version</string>
     <string name="codes_new_version_title">Create a new team code version?</string>
-    <string name="codes_new_version_text">For a lost team phone. The team scans the new code; guests don\'t need to.</string>
-    <string name="codes_new_version_confirm">Create new version</string>
+    <string name="codes_new_version_text">Use this only if a team phone is lost or the team code got out.\n\nEvery team phone that does not scan the new code is cut off: it stops getting team messages (calls for backup, reports, missing persons, broadcasts and status), and its own team messages are ignored. It still sees guest calls.\n\nAll teammates have to scan the new code from this screen. Guests don\'t. This cannot be undone.</string>
+    <string name="codes_new_version_slide">Slide to create a new version</string>
     <string name="scan_camera_denied">The camera is off for Fairylight. Turn it on in the app settings.</string>
     <string name="scan_no_camera">This phone has no camera. Ask the team for help.</string>
     <string name="guest_scan_hint">Scan the entrance code to see when the team has your call.</string>
