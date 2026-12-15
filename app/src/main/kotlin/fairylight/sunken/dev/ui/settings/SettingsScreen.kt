@@ -75,7 +75,8 @@ enum class EventSettingsState { NONE, GUEST, TEAM }
 fun SettingsScreen(
     event: EventSettingsState,
     onBack: () -> Unit,
-    onPractice: () -> Unit,
+    onGuestTour: () -> Unit,
+    onTeamTour: () -> Unit,
     onSetupGuide: () -> Unit,
     onScan: () -> Unit,
     onOrganize: () -> Unit,
@@ -175,7 +176,8 @@ fun SettingsScreen(
                 }
             }
             SettingsGroup(stringResource(R.string.settings_group_help)) {
-                SettingsRow(Icons.Filled.PlayArrow, stringResource(R.string.settings_practice), stringResource(R.string.settings_practice_summary), onPractice)
+                SettingsRow(Icons.Filled.PlayArrow, stringResource(R.string.settings_tour_guest), stringResource(R.string.settings_tour_guest_summary), onGuestTour)
+                SettingsRow(Icons.Filled.PlayArrow, stringResource(R.string.settings_tour_team), stringResource(R.string.settings_tour_team_summary), onTeamTour)
                 SettingsRow(Icons.Filled.Build, stringResource(R.string.settings_setup), stringResource(R.string.settings_setup_summary), onSetupGuide)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     SettingsRow(

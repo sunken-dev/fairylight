@@ -1,26 +1,16 @@
 package fairylight.sunken.dev.ui.join
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
@@ -45,7 +35,7 @@ fun homeFor(mode: EventMode): Home = when (mode) {
 }
 
 @Composable
-fun JoinEventScreen(onScan: () -> Unit, onPractice: () -> Unit, onOrganize: () -> Unit, onOpenSettings: () -> Unit) {
+fun JoinEventScreen(onScan: () -> Unit, onOpenSettings: () -> Unit) {
     Scaffold(
         containerColor = Color.Transparent,
         topBar = {
@@ -75,10 +65,6 @@ fun JoinEventScreen(onScan: () -> Unit, onPractice: () -> Unit, onOrganize: () -
             )
             Spacer(Modifier.height(8.dp))
             BigButton(stringResource(R.string.join_scan), onScan)
-            OutlinedButton(onClick = onPractice, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.join_practice))
-            }
-            TextButton(onClick = onOrganize) { Text(stringResource(R.string.settings_organize)) }
         }
     }
 }

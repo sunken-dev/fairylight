@@ -4,8 +4,7 @@
     <string name="navigate_back">Back</string>
     <string name="action_next">Next</string>
     <string name="settings_title">Settings</string>
-    <string name="settings_practice">Practice</string>
-    <string name="settings_practice_summary">Try it out. Nothing is sent.</string>
+    <string name="settings_practice">Tour</string>
     <string name="settings_setup">Setup guide</string>
     <string name="settings_setup_summary">Bluetooth, permissions, battery</string>
     <string name="settings_language">Language</string>
@@ -29,14 +28,14 @@
     <string name="wrist_send">Send number</string>
     <string name="wrist_sent">Wrist number sent</string>
     <string name="practice_banner">Nothing is sent</string>
-    <string name="practice_close">Close practice</string>
+    <string name="practice_close">Close tour</string>
     <string name="tutorial_hold">Hold the firefly for 2 seconds.</string>
     <string name="tutorial_watch">Watch the status: Sent, Received, Someone is coming. Each step vibrates.</string>
     <string name="tutorial_wrist">Add your wrist number so the team finds you. Only the team can read it.</string>
     <string name="tutorial_done_title">You\'re ready</string>
     <string name="tutorial_done">Need help? Hold the firefly. No answer? Go to the bar or the meeting point.</string>
     <string name="tutorial_skip">Skip</string>
-    <string name="tutorial_keep">Keep practising</string>
+    <string name="tutorial_keep">Keep trying</string>
     <string name="tutorial_finish">Finish</string>
     <string name="welcome_title">Need help at the party?\nHold the firefly.</string>
     <string name="welcome_text">Your call goes from phone to phone to the awareness team.</string>
@@ -74,7 +73,7 @@
     <string name="banner_battery">Battery saving may stop Fairylight in your pocket.</string>
     <string name="banner_vendor">Check your phone\'s battery setting for Fairylight.</string>
     <string name="banner_fix">Fix</string>
-    <string name="practice_prefix">"Practice: "</string>
+    <string name="practice_prefix">"Tour: "</string>
     <string name="wrist_needs_code">Scan the entrance code to add your wrist number.</string>
     <string name="scan_title">Scan a code</string>
     <string name="scan_camera_reason">The camera only reads the code. Nothing is recorded.</string>
@@ -182,7 +181,6 @@
     <string name="join_title">Join tonight\'s event</string>
     <string name="join_text">Scan the code on the poster at the entrance.</string>
     <string name="join_scan">Scan the code</string>
-    <string name="join_practice">Practise first</string>
     <string name="settings_group_event">Event</string>
     <string name="settings_group_help">Help</string>
     <string name="settings_group_app">App</string>
@@ -399,4 +397,13 @@
     <string name="alert_sound_alarm">Alarm volume</string>
     <string name="alert_sound_full">Full volume</string>
     <string name="alert_sound_vibrate">Vibrate only</string>
+    <string name="tour_offer_title">Take a quick tour?</string>
+    <string name="tour_offer_guest">Try calling the team once, step by step. Nothing is sent.</string>
+    <string name="tour_offer_team">See how alerts, reports and the chat work, step by step. Nothing is sent.</string>
+    <string name="tour_start">Start tour</string>
+    <string name="tour_later">Not now</string>
+    <string name="settings_tour_guest">Guest tour</string>
+    <string name="settings_tour_guest_summary">How guests call the team. Nothing is sent.</string>
+    <string name="settings_tour_team">Team tour</string>
+    <string name="settings_tour_team_summary">Alerts, reports and chat. Nothing is sent.</string>
 </resources>

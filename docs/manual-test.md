@@ -17,7 +17,9 @@ Record device model, Android version and app version for every run.
 - [ ] Each step opens the right Android dialog or settings page and the guide moves on when you come back.
 - [ ] Deny the permission twice: the guide offers "Open app settings" and explains why.
 - [ ] Vendor step: the menu path shown matches the phone (paths are unverified assumptions; note corrections).
-- [ ] "You're ready" leads into practice; finishing practice leads to the guest home.
+- [ ] "You're ready" leads to the start screen, which asks once **Take a quick tour?**; **Start tour** opens the guest tour, **Not now** never asks again (until a tour version is raised). The start screen only offers **Scan the code**; organizing is in Settings.
+- [ ] Joining as a team member the first time (after setting the name) asks once for the **team tour**.
+- [ ] Settings › Help has **Guest tour** and **Team tour**, both always available.
 
 ## Guest home
 
@@ -32,7 +34,7 @@ Record device model, Android version and app version for every run.
 - [ ] Process death: with an alert open, turn on Developer options › "Don't keep activities" (or run `adb shell am kill fairylight.sunken.dev` with the app in the background), return to the app: it still shows "Sent", not the idle screen.
 - [ ] Once the bar/meeting-point hint shows, the light can be held again to send a new call.
 
-## Practice
+## Tour (guest)
 
 - [ ] The step guide is at the top, the "nothing is sent" note at the bottom; both stay visible while scrolling, at normal and at 200 % font size. Moving through the steps never moves the firefly or the buttons.
 - [ ] Sent → Received (about 1.5 s) → Someone is coming (about 6 s), each with a distinct vibration (two short / long-short-long).

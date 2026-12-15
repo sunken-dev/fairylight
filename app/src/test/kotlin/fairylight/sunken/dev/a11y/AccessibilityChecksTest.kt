@@ -88,7 +88,7 @@ class AccessibilityChecksTest {
 
     @Test
     fun settings() = check {
-        SettingsScreen(EventSettingsState.TEAM, onBack = {}, onPractice = {}, onSetupGuide = {}, onScan = {}, onOrganize = {}, onShowCodes = {}, onLeaveEvent = {})
+        SettingsScreen(EventSettingsState.TEAM, onBack = {}, onGuestTour = {}, onTeamTour = {}, onSetupGuide = {}, onScan = {}, onOrganize = {}, onShowCodes = {}, onLeaveEvent = {})
     }
 
     private val team = fairylight.sunken.dev.crypto.EventKeys.newEvent(

@@ -398,7 +398,7 @@ class TeamHomeScreenTest {
         }
         rule.onNodeWithText("Nothing is sent", substring = true).assertIsDisplayed()
         rule.onNodeWithText("Guide text").assertIsDisplayed()
-        rule.onNode(androidx.compose.ui.test.hasContentDescription("Close practice")).performClick()
+        rule.onNode(androidx.compose.ui.test.hasContentDescription("Close tour")).performClick()
         assertEquals(1, closed)
     }
 

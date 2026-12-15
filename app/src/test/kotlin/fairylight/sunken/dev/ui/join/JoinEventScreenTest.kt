@@ -21,22 +21,17 @@ class JoinEventScreenTest {
     private val calls = mutableListOf<String>()
 
     @Test
-    fun offers_scanning_practice_and_organizing() {
+    fun offers_only_scanning_the_code() {
         rule.setContent {
             FairylightTheme {
-                JoinEventScreen(
-                    onScan = { calls += "scan" },
-                    onPractice = { calls += "practice" },
-                    onOrganize = { calls += "organize" },
-                    onOpenSettings = {},
-                )
+                JoinEventScreen(onScan = { calls += "scan" }, onOpenSettings = {})
             }
         }
         rule.onNodeWithText("Join tonight's event").assertIsDisplayed()
         rule.onNodeWithText("Scan the code").performScrollTo().performClick()
-        rule.onNodeWithText("Practise first").performScrollTo().performClick()
-        rule.onNodeWithText("Organize an event").performScrollTo().performClick()
-        assertEquals(listOf("scan", "practice", "organize"), calls)
+        rule.onNodeWithText("Practise first").assertDoesNotExist()
+        rule.onNodeWithText("Organize an event").assertDoesNotExist()
+        assertEquals(listOf("scan"), calls)
     }
 
     @Test

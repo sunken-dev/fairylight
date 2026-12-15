@@ -1,5 +1,7 @@
 package fairylight.sunken.dev.nav
 
+import fairylight.sunken.dev.settings.Tours
+import fairylight.sunken.dev.ui.practice.TourOffer
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -118,8 +120,8 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                     scope.launch {
                         container.settings.setSetupDone(true)
                         if (backStack.firstOrNull() == Route.Welcome) {
-                            val tutorialDone = container.settings.tutorialDone.first()
-                            backStack.replaceAll(if (tutorialDone) Route.GuestHome else Route.Practice)
+                            // The guest tour is offered there, on the first start.
+                            backStack.replaceAll(Route.GuestHome)
                         } else {
                             backStack.removeLastOrNull()
                         }
@@ -143,15 +145,8 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                 val tutorial = viewModel { TutorialViewModel() }
                 val step by tutorial.step.collectAsStateWithLifecycle()
                 LaunchedEffect(ui) { tutorial.settle(ui) }
-                LaunchedEffect(step) {
-                    if (step == TutorialStep.DONE) container.appScope.launch { container.settings.setTutorialDone(true) }
-                }
                 fun leave() {
                     if (backStack.size > 1) backStack.removeLastOrNull() else backStack.replaceAll(Route.GuestHome)
-                }
-                fun finish() {
-                    container.appScope.launch { container.settings.setTutorialDone(true) }
-                    leave()
                 }
                 PracticeScreen(
                     ui = ui,
@@ -159,8 +154,8 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                     onBulbTriggered = vm::onBulbTriggered,
                     onWristNumberSubmitted = vm::onWristNumberSubmitted,
                     onNext = tutorial::next,
-                    onSkip = { finish() },
-                    onFinish = { finish() },
+                    onSkip = { leave() },
+                    onFinish = { leave() },
                     onKeepPractising = tutorial::keepPractising,
                     onClose = { leave() },
                 )
@@ -261,11 +256,16 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                 val setup = rememberSetupStatus(container.setupChecker, container.settings)
                 val mode by container.events.mode.collectAsStateWithLifecycle()
                 val currentMode = mode
+                val guestTourAsked by remember { container.settings.guestTourAsked }.collectAsStateWithLifecycle(initialValue = null)
+                val teamTourAsked by remember { container.settings.teamTourAsked }.collectAsStateWithLifecycle(initialValue = null)
+                val tourScope = rememberCoroutineScope()
+                // Each tour is offered once per tour version: on the first start (guest), on first
+                // joining as team (team), and again after an update that raised the version.
+                val offerTeamTour = currentMode is EventMode.Team && (teamTourAsked ?: Tours.TEAM) < Tours.TEAM
+                val offerGuestTour = currentMode !is EventMode.Team && (guestTourAsked ?: Tours.GUEST) < Tours.GUEST
                 if (homeFor(currentMode) == Home.JOIN) {
                     JoinEventScreen(
                         onScan = { backStack.add(Route.Scan) },
-                        onPractice = { backStack.add(Route.Practice) },
-                        onOrganize = { backStack.add(Route.NewEvent) },
                         onOpenSettings = { backStack.add(Route.Settings) },
                     )
                 } else if (currentMode is EventMode.Team) {
@@ -368,6 +368,25 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                         onWristNumberSubmitted = vm::onWristNumberSubmitted,
                         onOpenSettings = { backStack.add(Route.Settings) },
                         banner = { SetupBanner(setup.step, onFix = { backStack.add(Route.Setup) }) },
+                    )
+                }
+                if (offerGuestTour) {
+                    TourOffer(
+                        team = false,
+                        onStart = {
+                            tourScope.launch { container.settings.setGuestTourAsked(Tours.GUEST) }
+                            backStack.add(Route.Practice)
+                        },
+                        onLater = { tourScope.launch { container.settings.setGuestTourAsked(Tours.GUEST) } },
+                    )
+                } else if (offerTeamTour && (container.userProfileState.collectAsStateWithLifecycle().value as? ProfileState.Loaded)?.profile != null) {
+                    TourOffer(
+                        team = true,
+                        onStart = {
+                            tourScope.launch { container.settings.setTeamTourAsked(Tours.TEAM) }
+                            backStack.add(Route.TeamPractice)
+                        },
+                        onLater = { tourScope.launch { container.settings.setTeamTourAsked(Tours.TEAM) } },
                     )
                 }
             }
@@ -523,7 +542,8 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                         is EventMode.Team -> EventSettingsState.TEAM
                     },
                     onBack = { backStack.removeLastOrNull() },
-                    onPractice = { backStack.add(if (mode is EventMode.Team) Route.TeamPractice else Route.Practice) },
+                    onGuestTour = { backStack.add(Route.Practice) },
+                    onTeamTour = { backStack.add(Route.TeamPractice) },
                     onSetupGuide = { backStack.add(Route.Setup) },
                     onScan = { backStack.add(Route.Scan) },
                     onOrganize = { backStack.add(Route.NewEvent) },

@@ -102,7 +102,6 @@ class SettingsRepositoryTest {
     @Test
     fun flags_default_false() = withRepository { repo ->
         assertFalse(repo.setupDone.first())
-        assertFalse(repo.tutorialDone.first())
         assertFalse(repo.vendorStepConfirmed.first())
     }
 
@@ -110,12 +109,10 @@ class SettingsRepositoryTest {
     fun flags_persist_across_instances() {
         withRepository { repo ->
             repo.setSetupDone(true)
-            repo.setTutorialDone(true)
             repo.setVendorStepConfirmed(true)
         }
         withRepository { repo ->
             assertTrue(repo.setupDone.first())
-            assertTrue(repo.tutorialDone.first())
             assertTrue(repo.vendorStepConfirmed.first())
         }
     }
@@ -129,6 +126,34 @@ class SettingsRepositoryTest {
         }
         withRepository { repo ->
             assertEquals(fairylight.sunken.dev.team.AlertPrefs(ringWhenSilent = false, sound = fairylight.sunken.dev.team.AlertSound.VIBRATE_ONLY), repo.alertPrefs.first())
+        }
+    }
+
+    @Test
+    fun tours_are_offered_until_asked_for_the_current_version() {
+        withRepository { repo ->
+            assertEquals(0, repo.guestTourAsked.first())
+            assertEquals(0, repo.teamTourAsked.first())
+            repo.setGuestTourAsked(Tours.GUEST)
+            repo.setTeamTourAsked(Tours.TEAM)
+        }
+        withRepository { repo ->
+            assertEquals(Tours.GUEST, repo.guestTourAsked.first())
+            assertEquals(Tours.TEAM, repo.teamTourAsked.first())
+        }
+    }
+
+    @Test
+    fun phones_that_finished_the_old_practice_are_not_asked_again() {
+        val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+        val store = PreferenceDataStoreFactory.create(scope = scope) { tmp.root.resolve("old.preferences_pb") }
+        try {
+            runBlocking {
+                store.edit { it[androidx.datastore.preferences.core.booleanPreferencesKey("tutorial_done")] = true }
+                assertEquals(1, SettingsRepository(store).guestTourAsked.first())
+            }
+        } finally {
+            scope.cancel()
         }
     }
 }

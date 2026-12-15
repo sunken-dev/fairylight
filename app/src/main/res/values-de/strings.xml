@@ -3,8 +3,7 @@
     <string name="navigate_back">Zurück</string>
     <string name="action_next">Weiter</string>
     <string name="settings_title">Einstellungen</string>
-    <string name="settings_practice">Üben</string>
-    <string name="settings_practice_summary">Probier es aus. Es wird nichts gesendet.</string>
+    <string name="settings_practice">Tour</string>
     <string name="settings_setup">Einrichtung</string>
     <string name="settings_setup_summary">Bluetooth, Berechtigungen, Akku</string>
     <string name="settings_language">Sprache</string>
@@ -28,14 +27,14 @@
     <string name="wrist_send">Nummer senden</string>
     <string name="wrist_sent">Armbandnummer gesendet</string>
     <string name="practice_banner">Es wird nichts gesendet</string>
-    <string name="practice_close">Übung beenden</string>
+    <string name="practice_close">Tour schließen</string>
     <string name="tutorial_hold">Halte das Glühwürmchen 2 Sekunden lang.</string>
     <string name="tutorial_watch">Schau auf den Status: Gesendet, Empfangen, Jemand kommt. Jeder Schritt vibriert.</string>
     <string name="tutorial_wrist">Gib deine Armbandnummer an, damit dich das Team findet. Nur das Team kann sie lesen.</string>
     <string name="tutorial_done_title">Du bist bereit</string>
     <string name="tutorial_done">Brauchst du Hilfe? Halte das Glühwürmchen. Keine Antwort? Geh zur Bar oder zum Treffpunkt.</string>
     <string name="tutorial_skip">Überspringen</string>
-    <string name="tutorial_keep">Weiter üben</string>
+    <string name="tutorial_keep">Weiter ausprobieren</string>
     <string name="tutorial_finish">Fertig</string>
     <string name="welcome_title">Brauchst du Hilfe auf der Party?\nHalte das Glühwürmchen.</string>
     <string name="welcome_text">Dein Ruf geht von Handy zu Handy ans Awareness-Team.</string>
@@ -73,7 +72,7 @@
     <string name="banner_battery">Akkusparen kann Fairylight in der Tasche stoppen.</string>
     <string name="banner_vendor">Prüfe die Akku-Einstellung deines Handys für Fairylight.</string>
     <string name="banner_fix">Beheben</string>
-    <string name="practice_prefix">"Übung: "</string>
+    <string name="practice_prefix">"Tour: "</string>
     <string name="wrist_needs_code">Scanne den Eingangscode, um deine Armbandnummer anzugeben.</string>
     <string name="scan_title">Code scannen</string>
     <string name="scan_camera_reason">Die Kamera liest nur den Code. Es wird nichts aufgenommen.</string>
@@ -181,7 +180,6 @@
     <string name="join_title">Der heutigen Veranstaltung beitreten</string>
     <string name="join_text">Scanne den Code auf dem Plakat am Eingang.</string>
     <string name="join_scan">Code scannen</string>
-    <string name="join_practice">Zuerst üben</string>
     <string name="settings_group_event">Veranstaltung</string>
     <string name="settings_group_help">Hilfe</string>
     <string name="settings_group_app">App</string>
@@ -398,4 +396,13 @@
     <string name="alert_sound_alarm">Wecker-Lautstärke</string>
     <string name="alert_sound_full">Volle Lautstärke</string>
     <string name="alert_sound_vibrate">Nur vibrieren</string>
+    <string name="tour_offer_title">Kurze Tour machen?</string>
+    <string name="tour_offer_guest">Ruf das Team einmal zum Ausprobieren, Schritt für Schritt. Es wird nichts gesendet.</string>
+    <string name="tour_offer_team">Sieh dir an, wie Rufe, Meldungen und der Chat funktionieren, Schritt für Schritt. Es wird nichts gesendet.</string>
+    <string name="tour_start">Tour starten</string>
+    <string name="tour_later">Nicht jetzt</string>
+    <string name="settings_tour_guest">Gäste-Tour</string>
+    <string name="settings_tour_guest_summary">Wie Gäste das Team rufen. Es wird nichts gesendet.</string>
+    <string name="settings_tour_team">Team-Tour</string>
+    <string name="settings_tour_team_summary">Rufe, Meldungen und Chat. Es wird nichts gesendet.</string>
 </resources>

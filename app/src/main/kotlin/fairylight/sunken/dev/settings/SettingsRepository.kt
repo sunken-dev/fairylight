@@ -17,11 +17,9 @@ import kotlinx.coroutines.flow.map
 
 class SettingsRepository(private val dataStore: DataStore<Preferences>) {
     val setupDone: Flow<Boolean> = flag(SETUP_DONE)
-    val tutorialDone: Flow<Boolean> = flag(TUTORIAL_DONE)
     val vendorStepConfirmed: Flow<Boolean> = flag(VENDOR_STEP_CONFIRMED)
 
     suspend fun setSetupDone(value: Boolean) = set(SETUP_DONE, value)
-    suspend fun setTutorialDone(value: Boolean) = set(TUTORIAL_DONE, value)
     suspend fun setVendorStepConfirmed(value: Boolean) = set(VENDOR_STEP_CONFIRMED, value)
 
     /** Background service bookkeeping (lifetime and heartbeat gap detection). */
@@ -47,6 +45,16 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         it[LAST_HEARTBEAT_BOOT] = boot
         it[SERVICE_EXPECTED] = expected
     }
+
+    /** The guest tour version this phone was last offered (0: never); see [Tours]. Phones that finished the earlier practice count as asked for version 1. */
+    val guestTourAsked: Flow<Int> = dataStore.data.map { it[GUEST_TOUR_ASKED] ?: if (it[TUTORIAL_DONE] == true) 1 else 0 }
+
+    /** The team tour version this phone was last offered (0: never); see [Tours]. */
+    val teamTourAsked: Flow<Int> = dataStore.data.map { it[TEAM_TOUR_ASKED] ?: 0 }
+
+    suspend fun setGuestTourAsked(version: Int) = dataStore.edit { it[GUEST_TOUR_ASKED] = version }
+
+    suspend fun setTeamTourAsked(version: Int) = dataStore.edit { it[TEAM_TOUR_ASKED] = version }
 
     /** How alerts ring on this phone (Settings › Alerts). */
     val alertPrefs: Flow<AlertPrefs> = dataStore.data.map {
@@ -130,7 +138,10 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
 
     private companion object {
         val SETUP_DONE = booleanPreferencesKey("setup_done")
+        /** Set by earlier versions when the practice was finished; only read to skip the first tour offer. */
         val TUTORIAL_DONE = booleanPreferencesKey("tutorial_done")
+        val GUEST_TOUR_ASKED = intPreferencesKey("guest_tour_asked")
+        val TEAM_TOUR_ASKED = intPreferencesKey("team_tour_asked")
         val VENDOR_STEP_CONFIRMED = booleanPreferencesKey("vendor_step_confirmed")
         val LAST_USE = longPreferencesKey("last_use_wall")
         val SWITCHED_OFF_UNTIL = longPreferencesKey("switched_off_until")
@@ -149,6 +160,15 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         val ALERT_RING_WHEN_SILENT = booleanPreferencesKey("alert_ring_when_silent")
         val ALERT_SOUND = stringPreferencesKey("alert_sound")
     }
+}
+
+/**
+ * Tour versions. Raise one when an update changes that side of the app a lot: every phone is then
+ * offered that tour once more.
+ */
+object Tours {
+    const val GUEST = 1
+    const val TEAM = 1
 }
 
 data class ServicePrefs(

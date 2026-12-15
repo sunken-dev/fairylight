@@ -27,7 +27,8 @@ class SettingsScreenTest {
                     onRingWhenSilent = { calls += "silent:$it" },
                     onAlertSound = { calls += "sound:$it" },
                     onBack = {},
-                    onPractice = {},
+                    onGuestTour = { calls += "guest tour" },
+                    onTeamTour = { calls += "team tour" },
                     onSetupGuide = {},
                     onScan = { calls += "scan" },
                     onOrganize = { calls += "organize" },
@@ -81,5 +82,13 @@ class SettingsScreenTest {
     fun guests_have_no_alert_settings() {
         show(EventSettingsState.GUEST, fairylight.sunken.dev.team.AlertPrefs())
         rule.onNodeWithText("Ring in silent mode").assertDoesNotExist()
+    }
+
+    @Test
+    fun both_tours_can_be_started_from_help() {
+        show(EventSettingsState.GUEST)
+        rule.onNodeWithText("Guest tour").performScrollTo().performClick()
+        rule.onNodeWithText("Team tour").performScrollTo().performClick()
+        assertEquals(listOf("guest tour", "team tour"), calls)
     }
 }

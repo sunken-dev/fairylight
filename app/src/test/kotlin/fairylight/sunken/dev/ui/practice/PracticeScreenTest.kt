@@ -83,7 +83,7 @@ class PracticeScreenTest {
     @Test
     fun practice_status_is_announced_as_practice() {
         show(TutorialStep.SANDBOX, phase = GuestPhase.COMING)
-        rule.onNode(hasContentDescription("Practice: Someone is coming")).assertExists()
+        rule.onNode(hasContentDescription("Tour: Someone is coming")).assertExists()
     }
 
     @Test
@@ -105,7 +105,7 @@ class PracticeScreenTest {
     fun done_offers_finish_and_keep_practising() {
         show(TutorialStep.DONE)
         rule.onNodeWithText("You're ready").assertIsDisplayed()
-        rule.onNodeWithText("Keep practising").performClick()
+        rule.onNodeWithText("Keep trying").performClick()
         rule.onNodeWithText("Finish").performClick()
         assertEquals(listOf("keep", "finish"), calls)
     }
@@ -121,7 +121,7 @@ class PracticeScreenTest {
     @Test
     fun close_button_leaves_practice() {
         show(TutorialStep.SANDBOX)
-        rule.onNodeWithContentDescriptionText("Close practice").performClick()
+        rule.onNodeWithContentDescriptionText("Close tour").performClick()
         assertEquals(listOf("close"), calls)
     }
 }

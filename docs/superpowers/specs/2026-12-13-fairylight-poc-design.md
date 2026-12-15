@@ -52,7 +52,7 @@ Anti-goals (failure even if it "works")
 ## Product design
 
 ### Modes and navigation
-- First start: **Welcome → Setup guide → Practice (tutorial) → Guest home**. Tutorial can be skipped and replayed from Settings.
+- First start: **Welcome → Setup guide → start screen**, which offers the guest tour once ("Take a quick tour?"). Joining a team the first time offers the team tour once. Both are offered again when an update raises their tour version (`Tours`), and both can be started any time from Settings › Help (user decision 2026-12-15: call it "tour", not "practice"; the start screen only offers scanning, organizing lives in Settings).
 - **Guest** is the default. **Team** unlocks by scanning a team code (requires a screen lock, checked via `KeyguardManager.isDeviceSecure`). **Anchor** is a team-phone sub-mode for old phones on power at a fixed spot (zone chosen once, keeps only event + zone, screen-saver-like status screen).
 - **Beacons and network map (user decisions 2026-12-14):**
   - Every beacon shows a permanent code `FLB1:<16 hex>` holding only its beacon id (anchor phones: on the anchor screen, id = the phone's member id for the event; hardware beacons: a sticker). The code is not secret: it gives no control.
@@ -98,8 +98,8 @@ Exactly the plan's five screens, one sentence + one button each; Android-version
 
 ### Practice mode = tutorial
 - Runs entirely in-process: a `SimulatedTransport` with fake peers replaces the BLE transport. Nothing is transmitted; the BLE service keeps running for real traffic but practice messages never enter the real store (separate in-memory store).
-- Persistent banner "Practice – nothing is sent", distinct accent, announced to TalkBack.
-- Guided steps with coach marks: guest — hold the bulb, watch the three states arrive from a simulated team phone, add wrist number; team — receive a simulated alert, tap "I'm coming", log a sighting, see the meter move. Each step can be skipped; the whole tutorial is replayable from Settings ("Practice"). The step guide sits at the top under the title, always as tall as its longest step so nothing moves between steps; the note that nothing is sent sits at the bottom (user decision 2026-12-14).
+- The title reads "Tour" with "Nothing is sent" under it, always in view; TalkBack prefixes status changes with "Tour:".
+- Guided steps with coach marks: guest — hold the bulb, watch the three states arrive from a simulated team phone, add wrist number; team — receive a simulated alert, tap "I'm coming", log a sighting, see the meter move. Each step can be skipped; both tours can be started from Settings ("Guest tour", "Team tour"). The step guide sits at the top under the title, always as tall as its longest step so nothing moves between steps.
 - Doubles as the pitch fallback on a single phone.
 
 ### Debug screen
