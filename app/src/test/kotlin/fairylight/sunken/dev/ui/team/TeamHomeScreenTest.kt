@@ -355,6 +355,7 @@ class TeamHomeScreenTest {
     }
 
     @Test
+    @Config(qualifiers = "w411dp-h891dp")
     fun public_alerts_on_guest_phones_can_be_removed_after_confirming() {
         val removed = mutableListOf<MessageId>()
         val shown = fairylight.core.ShownPublicAlert(MessageId(5), now, "Bar closes at 2")
