@@ -146,8 +146,8 @@
     <string name="settings_leave">Leave event</string>
     <string name="settings_leave_summary">Stop taking part tonight</string>
     <string name="settings_leave_title">Leave the event?</string>
-    <string name="settings_leave_text_guest">You can no longer call the awareness team with this phone, and it stops helping other guests\' calls get through. To take part again, scan the guest code.</string>
-    <string name="settings_leave_text_team">This phone stops ringing for calls and no longer gets reports, missing persons or the team chat. Your teammates stop getting your status. To come back, scan the team code again.</string>
+    <string name="settings_leave_text_guest">This phone can no longer call the team and forgets this event. Scan the guest code to join again.</string>
+    <string name="settings_leave_text_team">This phone stops ringing, leaves the team chat and forgets this event. Scan the team code to join again.</string>
     <string name="settings_leave_confirm">Leave</string>
     <string name="scan_not_saved">The code could not be saved. Try again. If it still fails, restart the phone.</string>
     <string name="team_no_screen_lock">No screen lock: anyone with this phone could act as the team. Set one or leave the event.</string>
@@ -370,7 +370,7 @@
     <string name="feed_reports">Reports</string>
     <string name="feed_filtered_empty">Nothing here yet.</string>
     <string name="missing_card_title">Missing: %1$s</string>
-    <string name="anchor_explain">Plug it in and leave it at a fixed spot. Calls it hears get its zone, so the team knows where to go. It never rings. Team members can change the zone later by scanning the code on its screen.</string>
+    <string name="anchor_explain">Leave this phone plugged in at one spot. It tells the team where calls come from. It never rings.</string>
     <string name="team_tab_chat">Chat</string>
     <string name="chat_empty">No messages yet. What you write here goes to the whole team.</string>
     <string name="sighting_where_by">%1$s · by %2$s</string>
@@ -429,4 +429,19 @@
     <string name="note_status_busy">%1$s is busy</string>
     <string name="note_status_left">%1$s left</string>
     <string name="guest_welcome_to">Welcome to</string>
+    <string name="history_title">Event history</string>
+    <string name="history_summary">Everything this phone received tonight</string>
+    <string name="history_empty">Nothing received yet.</string>
+    <string name="history_encrypted">Encrypted · team only</string>
+    <string name="history_help_call">Call for help</string>
+    <string name="history_received">Received by the team</string>
+    <string name="history_coming">Someone is coming</string>
+    <string name="history_identity">Wrist number or name</string>
+    <string name="history_team">Team message</string>
+    <string name="history_network">Network report</string>
+    <string name="history_public">Message to all guests</string>
+    <string name="history_public_removed">Message to all guests removed</string>
+    <string name="history_team_report">Report: %1$s · %2$s · by %3$s</string>
+    <string name="history_team_chat">Chat · %1$s: %2$s</string>
+    <string name="history_team_beacon">Beacon moved to %1$s</string>
 </resources>

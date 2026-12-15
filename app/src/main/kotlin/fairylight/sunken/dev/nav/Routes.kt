@@ -27,6 +27,10 @@ sealed interface Route : NavKey {
     @Serializable
     data object Settings : Route
 
+    /** Everything this phone received for tonight's event. */
+    @Serializable
+    data object EventHistory : Route
+
     /** Team: how alerts ring (sound, volume, silent mode). */
     @Serializable
     data object AlertSettings : Route

@@ -375,6 +375,21 @@ class TeamSession(
         inbox.onDelivered(sent)
     }
 
+    /** For the event history: the team message in [body] (a team payload or heartbeat), if this phone's team code opens it. */
+    fun readTeam(body: fairylight.core.Body): TeamMessage? {
+        val current = keys
+        val (version, sealed) = when (body) {
+            is TeamPayload -> body.keyVersion to body.ciphertext
+            is fairylight.core.TeamHeartbeat -> body.keyVersion to body.ciphertext
+            else -> return null
+        }
+        val cipher = if (version == current.team.event.version) current.cipher else olderCiphers[version] ?: return null
+        return cipher.open(sealed)?.let(TeamCodec::decode)
+    }
+
+    /** For the event history: the wrist number or name a guest added, if this team phone can open it. */
+    fun readWrist(body: fairylight.core.WristNumber): String? = keys.opener.open(body.alertId, body.ciphertext)
+
     private val ownIds = java.util.Collections.synchronizedSet(HashSet<MessageId>())
 
     /** Whether this phone sent the report, missing person or chat message [id] (since this session started). */

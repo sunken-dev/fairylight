@@ -501,6 +501,21 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                 }
                 DebugScreen(viewModel = vm, techLog = container.techLog, onBack = { backStack.removeLastOrNull() })
             }
+            entry<Route.EventHistory> {
+                val mode by container.events.mode.collectAsStateWithLifecycle()
+                // Refreshed whenever a message arrives, so the list is live.
+                val items by produceState(emptyList<fairylight.sunken.dev.ui.history.HistoryItem>()) {
+                    fun read() = fairylight.sunken.dev.ui.history.historyOf(
+                        container.realNode.held(),
+                        nowWall = System.currentTimeMillis(),
+                        readTeam = { body -> container.team.value?.readTeam(body) },
+                        readWrist = { body -> container.team.value?.readWrist(body) },
+                    )
+                    value = read()
+                    container.realNode.delivered.collect { value = read() }
+                }
+                fairylight.sunken.dev.ui.history.EventHistoryScreen(items, zones = mode.event?.zones.orEmpty(), onBack = { backStack.removeLastOrNull() })
+            }
             entry<Route.AlertSettings> {
                 val prefs by container.alertPrefs.collectAsStateWithLifecycle()
                 val mode by container.events.mode.collectAsStateWithLifecycle()
@@ -581,6 +596,7 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                 }
                 SettingsScreen(
                     onAlertSettings = { backStack.add(Route.AlertSettings) },
+                    onEventHistory = { backStack.add(Route.EventHistory) },
                     onUseAsAnchor = if (teamMode != null) ({ pickingAnchor = true }) else null,
                     profile = (me as? ProfileState.Loaded)?.profile?.display,
                     onEditProfile = { editingMe = true },

@@ -53,7 +53,7 @@ class SettingsScreenTest {
         rule.onNodeWithText("Show codes").performScrollTo().performClick()
         rule.onNodeWithText("Leave event").performScrollTo().performClick()
         assertEquals(listOf("codes"), calls)
-        rule.onNodeWithText("stops ringing for calls", substring = true).assertExists()
+        rule.onNodeWithText("stops ringing", substring = true).assertExists()
         rule.onNodeWithText("Leave").performClick()
         assertEquals(listOf("codes", "leave"), calls)
     }
@@ -65,7 +65,7 @@ class SettingsScreenTest {
         rule.onNodeWithText("Show codes").assertDoesNotExist()
         assertEquals(listOf("scan"), calls)
         rule.onNodeWithText("Leave event").performScrollTo().performClick()
-        rule.onNodeWithText("can no longer call the awareness team", substring = true).assertExists()
+        rule.onNodeWithText("can no longer call the team", substring = true).assertExists()
     }
 
     @Test
@@ -88,5 +88,11 @@ class SettingsScreenTest {
         rule.onNodeWithText("Guest tour").performScrollTo().performClick()
         rule.onNodeWithText("Team tour").performScrollTo().performClick()
         assertEquals(listOf("guest tour", "team tour"), calls)
+    }
+
+    @Test
+    fun the_event_history_is_in_the_app_section() {
+        show(EventSettingsState.GUEST)
+        rule.onNodeWithText("Event history").performScrollTo().assertExists()
     }
 }

@@ -1,5 +1,6 @@
 package fairylight.sunken.dev.ui.settings
 
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Notifications
 import fairylight.sunken.dev.ui.common.transparentBarColors
 import androidx.compose.ui.graphics.Color
@@ -79,6 +80,7 @@ fun SettingsScreen(
     onEditProfile: () -> Unit = {},
     onUseAsAnchor: (() -> Unit)? = null,
     onAlertSettings: () -> Unit = {},
+    onEventHistory: () -> Unit = {},
 ) {
     val context = LocalContext.current
     var confirmLeave by rememberSaveable { mutableStateOf(false) }
@@ -149,6 +151,7 @@ fun SettingsScreen(
                 }
             }
             SettingsGroup(stringResource(R.string.settings_group_app)) {
+                SettingsRow(Icons.Filled.DateRange, stringResource(R.string.history_title), stringResource(R.string.history_summary), onEventHistory)
                 ListItem(
                     leadingContent = { IconBadge(Icons.Filled.Info, MaterialTheme.colorScheme.surfaceContainerHighest, MaterialTheme.colorScheme.onSurfaceVariant) },
                     supportingContent = { Text(stringResource(R.string.settings_version, BuildConfig.VERSION_NAME)) },

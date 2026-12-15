@@ -76,6 +76,10 @@ Use the debug screen (Settings › tap "About" 7 times; team phones or developme
 - [ ] Samsung and Xiaomi: after a night, the log shows no heartbeat gap; if it does, the setup guide shows the maker's battery step again.
 - [ ] Android 8–11 phone: works with location on; refuses to scan with location off.
 
+## Event history
+
+- [ ] Settings › App › **Event history** lists every message the phone received, newest first with the time: calls for help with their zone, replies, messages to all guests. On a guest phone team messages say "Encrypted · team only"; on a team phone they show what they say (report, chat, status, …). The list updates while open.
+
 ## Accessibility
 
 - [ ] TalkBack: walk welcome → setup → practice → guest home. Every control is announced with a name; the light is "Call the awareness team, button"; double tap opens the confirmation; status changes are announced, in practice prefixed with "Practice".

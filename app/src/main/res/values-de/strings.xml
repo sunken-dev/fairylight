@@ -145,8 +145,8 @@
     <string name="settings_leave">Veranstaltung verlassen</string>
     <string name="settings_leave_summary">Heute nicht mehr teilnehmen</string>
     <string name="settings_leave_title">Veranstaltung verlassen?</string>
-    <string name="settings_leave_text_guest">Du kannst mit diesem Handy das Awareness-Team nicht mehr rufen, und es hilft nicht mehr, Rufe anderer Gäste weiterzugeben. Um wieder mitzumachen, scanne den Gäste-Code.</string>
-    <string name="settings_leave_text_team">Dieses Handy klingelt nicht mehr bei Rufen und bekommt keine Meldungen, vermissten Personen und keinen Team-Chat mehr. Dein Team sieht deinen Status nicht mehr. Um zurückzukommen, scanne den Team-Code erneut.</string>
+    <string name="settings_leave_text_guest">Dieses Handy kann das Team nicht mehr rufen und vergisst diese Veranstaltung. Scanne den Gäste-Code, um wieder mitzumachen.</string>
+    <string name="settings_leave_text_team">Dieses Handy klingelt nicht mehr, verlässt den Team-Chat und vergisst diese Veranstaltung. Scanne den Team-Code, um wieder mitzumachen.</string>
     <string name="settings_leave_confirm">Verlassen</string>
     <string name="scan_not_saved">Der Code konnte nicht gespeichert werden. Versuch es noch einmal. Klappt es nicht, starte das Handy neu.</string>
     <string name="team_no_screen_lock">Keine Displaysperre: Jeder mit diesem Handy könnte sich als Team ausgeben. Richte eine ein oder verlasse die Veranstaltung.</string>
@@ -369,7 +369,7 @@
     <string name="feed_reports">Meldungen</string>
     <string name="feed_filtered_empty">Hier ist noch nichts.</string>
     <string name="missing_card_title">Vermisst: %1$s</string>
-    <string name="anchor_explain">Schließ es an und lass es an einem festen Ort. Rufe, die es hört, bekommen seine Zone, damit das Team weiß, wohin. Es klingelt nie. Team-Mitglieder können die Zone später ändern, indem sie den Code auf seinem Bildschirm scannen.</string>
+    <string name="anchor_explain">Lass dieses Handy an einem Ort am Strom. Es zeigt dem Team, von wo Rufe kommen. Es klingelt nie.</string>
     <string name="team_tab_chat">Chat</string>
     <string name="chat_empty">Noch keine Nachrichten. Was du hier schreibst, geht ans ganze Team.</string>
     <string name="sighting_where_by">%1$s · von %2$s</string>
@@ -428,4 +428,19 @@
     <string name="note_status_busy">%1$s ist beschäftigt</string>
     <string name="note_status_left">%1$s ist gegangen</string>
     <string name="guest_welcome_to">Willkommen bei</string>
+    <string name="history_title">Veranstaltungsverlauf</string>
+    <string name="history_summary">Alles, was dieses Handy heute empfangen hat</string>
+    <string name="history_empty">Noch nichts empfangen.</string>
+    <string name="history_encrypted">Verschlüsselt · nur fürs Team</string>
+    <string name="history_help_call">Ruf um Hilfe</string>
+    <string name="history_received">Vom Team empfangen</string>
+    <string name="history_coming">Jemand kommt</string>
+    <string name="history_identity">Armbandnummer oder Name</string>
+    <string name="history_team">Team-Nachricht</string>
+    <string name="history_network">Netzwerk-Meldung</string>
+    <string name="history_public">Nachricht an alle Gäste</string>
+    <string name="history_public_removed">Nachricht an alle Gäste entfernt</string>
+    <string name="history_team_report">Meldung: %1$s · %2$s · von %3$s</string>
+    <string name="history_team_chat">Chat · %1$s: %2$s</string>
+    <string name="history_team_beacon">Beacon verschoben nach %1$s</string>
 </resources>
