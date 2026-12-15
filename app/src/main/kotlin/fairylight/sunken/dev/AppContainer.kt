@@ -1,5 +1,7 @@
 package fairylight.sunken.dev
 
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.delay
 import fairylight.sunken.dev.team.AlertPrefs
 import android.content.Context
 import android.os.SystemClock
@@ -215,6 +217,8 @@ class AppContainer(context: Context, storageAead: Aead?, onEventEnded: ((String)
                                 neighbours = { radio.peers.value.associateWith { peer -> radio.rssi(peer) ?: NO_SIGNAL_DBM } },
                                 onBeaconZone = { zone, at -> appScope.launch { settings.setAnchorZone(it.event.eventId, zone, atWall = at) } },
                                 beaconZoneSince = { anchorZoneChangedAt.value },
+                                savedBusy = { settings.teamBusy(it.event.eventId).first() },
+                                onBusy = { busy -> settings.setTeamBusy(it.event.eventId, busy) },
                             )
                         }
                     }
@@ -239,6 +243,18 @@ class AppContainer(context: Context, storageAead: Aead?, onEventEnded: ((String)
         }
         val notifier = ReplyNotifier(context.applicationContext)
         ReplyFeedback(realTracker, VibratorReplyHaptics(context.applicationContext), notifier::show).start(appScope)
+    }
+
+    /**
+     * Leaves tonight's event on the user's request. A team phone first tells its teammates it left
+     * and keeps the radio on for [LEAVE_GRACE_MILLIS], so that last status gets out.
+     */
+    suspend fun leaveEvent() {
+        _team.value?.let { session ->
+            session.announceLeaving()
+            delay(LEAVE_GRACE_MILLIS)
+        }
+        events.leave()
     }
 
     /**
@@ -315,6 +331,9 @@ internal fun advertisesOpenCall(state: fairylight.core.GuestAlertState, now: Lon
 
 private const val FINDABLE_AFTER_COMING_MILLIS = 15 * 60_000L
 private const val NO_SIGNAL_DBM = -100
+
+/** How long a leaving team phone keeps its radio on, so its "left" status reaches the others. */
+private const val LEAVE_GRACE_MILLIS = 3_000L
 
 /** One-way: member ids of two events cannot be linked to the same phone. */
 private fun memberIdFor(salt: Long, eventId: EventId): Long {

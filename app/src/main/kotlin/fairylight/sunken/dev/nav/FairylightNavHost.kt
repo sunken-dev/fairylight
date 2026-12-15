@@ -570,7 +570,7 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                     onScan = { backStack.add(Route.Scan) },
                     onOrganize = { backStack.add(Route.NewEvent) },
                     onShowCodes = { backStack.add(Route.Codes) },
-                    onLeaveEvent = { container.events.leave() },
+                    onLeaveEvent = { container.appScope.launch { container.leaveEvent() } },
                     onShareCode = { shareTonightsCode(context, resources, mode) },
                     onAboutTapped = {
                         // Hidden debug screen: only for team phones or development builds (spec: Debug screen).

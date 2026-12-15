@@ -341,14 +341,14 @@ class TeamHomeScreenTest {
     }
 
     @Test
-    fun writing_a_public_alert_warns_not_to_scare_people_and_status_is_explained() {
+    fun writing_a_public_alert_warns_not_to_scare_people_and_status_needs_no_explanation() {
         show()
         rule.onNodeWithText("More").performClick()
         rule.onNodeWithText("Public alert to all guests").performScrollTo().performClick()
         rule.onNodeWithText("Nothing that could cause panic", substring = true).assertIsDisplayed()
         rule.onNodeWithText("Cancel").performClick()
         rule.onNode(hasText("Team") and SemanticsMatcher.expectValue(SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Tab)).performClick()
-        rule.onNodeWithText("Busy: with someone", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("Busy: with someone", substring = true).assertDoesNotExist()
     }
 
     @Test
@@ -463,6 +463,15 @@ class TeamHomeScreenTest {
         rule.onNodeWithText("Message to the team").performTextInput("All good")
         rule.onNodeWithContentDescription("Send to the team").performClick()
         assertEquals(listOf("All good"), sent)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h2400dp")
+    fun a_teammate_who_left_is_shown_as_left() {
+        show(TeamUi.EMPTY.copy(monoNow = now, wallNow = now, statuses = listOf(fairylight.core.team.MemberStatus(3, "Alex", busy = false, lastHeardWall = now, left = true))))
+        rule.onNode(hasText("Team") and SemanticsMatcher.expectValue(SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Tab)).performClick()
+        rule.onNode(hasText("Alex") and hasText("Left")).assertIsDisplayed()
+        rule.onNode(hasText("Alex") and hasText("Free")).assertDoesNotExist()
     }
 
     @Test

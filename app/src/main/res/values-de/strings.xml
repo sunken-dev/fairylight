@@ -278,7 +278,6 @@
     <string name="organizer_zone_count">Zonen: %1$d / %2$d · max. 20 Zeichen</string>
     <string name="team_tab_team">Team</string>
     <string name="team_my_status">Mein Status</string>
-    <string name="team_status_explained">Frei: kann einen Ruf übernehmen. Beschäftigt: bei jemandem.</string>
     <string name="team_free">Frei</string>
     <string name="team_busy">Ich bin beschäftigt</string>
     <string name="team_broadcast_label">Nachricht ans Team</string>
@@ -409,4 +408,5 @@
     <string name="settings_alert_tone_summary">Tippen zum Auswählen. Das Handy spielt jeden Ton beim Auswählen ab.</string>
     <string name="settings_alert_tone_default">Wecker-Ton des Handys</string>
     <string name="settings_silent_mode">Lautlos-Modus</string>
+    <string name="team_status_left">Gegangen</string>
 </resources>

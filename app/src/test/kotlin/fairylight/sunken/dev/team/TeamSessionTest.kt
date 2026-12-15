@@ -509,6 +509,44 @@ class TeamSessionTest {
     }
 
     @Test
+    fun the_chosen_status_is_kept_and_restored_before_it_is_announced() = runTest {
+        val world = World(this)
+        val a = world.node(2)
+        val b = world.node(3)
+        world.air.link(PeerId(2), PeerId(3))
+        var saved = false
+        val kim = TeamSession(team, a, backgroundScope, world.clock, reporterName = { "Kim" }, random = Random(1), memberId = 1,
+            wallClock = { wallStart + testScheduler.currentTime }, savedBusy = { saved }, onBusy = { saved = it })
+        val sam = session(world, b, "Sam", seed = 2)
+        runCurrent()
+        kim.setBusy(true)
+        runCurrent()
+        assertTrue("the choice is saved", saved)
+        kim.close()
+        advanceTimeBy(1_000)
+        // After a restart the phone starts from the saved choice and tells the others the same.
+        val again = TeamSession(team, a, backgroundScope, world.clock, reporterName = { "Kim" }, random = Random(3), memberId = 1,
+            wallClock = { wallStart + testScheduler.currentTime }, savedBusy = { saved }, onBusy = { saved = it })
+        runCurrent()
+        assertTrue(again.busy.value)
+        assertTrue(sam.board.statuses.value.single().busy)
+    }
+
+    @Test
+    fun leaving_tells_the_others() = runTest {
+        val world = World(this)
+        val a = world.node(2)
+        val b = world.node(3)
+        world.air.link(PeerId(2), PeerId(3))
+        val kim = session(world, a, "Kim")
+        val sam = session(world, b, "Sam", seed = 2)
+        runCurrent()
+        kim.announceLeaving()
+        runCurrent()
+        assertTrue(sam.board.statuses.value.single().left)
+    }
+
+    @Test
     fun pronouns_go_only_with_chat_and_backup_calls() = runTest {
         val world = World(this)
         val a = world.node(2)

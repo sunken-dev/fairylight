@@ -131,6 +131,18 @@ class SettingsRepositoryTest {
     }
 
     @Test
+    fun the_busy_choice_is_kept_per_event() {
+        withRepository { repo ->
+            assertFalse(repo.teamBusy(EventId(1)).first())
+            repo.setTeamBusy(EventId(1), true)
+        }
+        withRepository { repo ->
+            assertTrue(repo.teamBusy(EventId(1)).first())
+            assertFalse("another event starts free", repo.teamBusy(EventId(2)).first())
+        }
+    }
+
+    @Test
     fun tours_are_offered_until_asked_for_the_current_version() {
         withRepository { repo ->
             assertEquals(0, repo.guestTourAsked.first())

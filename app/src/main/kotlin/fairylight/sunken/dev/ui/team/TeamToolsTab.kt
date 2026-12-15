@@ -1,5 +1,11 @@
 package fairylight.sunken.dev.ui.team
 
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.shape.CircleShape
@@ -56,7 +62,6 @@ internal fun TeamToolsTab(team: TeamCode, ui: TeamUi, actions: TeamActions) {
                 StatusChoice(stringResource(R.string.team_busy), selected = ui.busy, onClick = { actions.setBusy(true) }, modifier = Modifier.weight(1f))
             }
         }
-        item { Text(stringResource(R.string.team_status_explained), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         item { SectionTitle(stringResource(R.string.team_status_title)) }
         if (ui.statuses.isEmpty()) item { Text(stringResource(R.string.team_status_empty), style = MaterialTheme.typography.bodyLarge) }
         items(ui.statuses, key = { "s" + it.member }) { status -> TeammateRow(status, ui.wallNow) }
@@ -72,7 +77,13 @@ internal fun TeamToolsTab(team: TeamCode, ui: TeamUi, actions: TeamActions) {
 /** One teammate: name with pronouns, free or busy, and when the status was last updated; read as one item. */
 @Composable
 private fun TeammateRow(status: MemberStatus, wallNow: Long) {
-    val state = stringResource(if (status.busy) R.string.team_status_busy else R.string.team_status_free)
+    val state = stringResource(
+        when {
+            status.left -> R.string.team_status_left
+            status.busy -> R.string.team_status_busy
+            else -> R.string.team_status_free
+        },
+    )
     val (pill, onPill) = if (status.busy) {
         MaterialTheme.colorScheme.errorContainer to MaterialTheme.colorScheme.onErrorContainer
     } else {
@@ -98,8 +109,30 @@ private fun TeammateRow(status: MemberStatus, wallNow: Long) {
                     maxLines = 1,
                 )
             }
-            Surface(shape = CircleShape, color = pill, contentColor = onPill) {
-                Text(state, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
+            if (status.left) {
+                // Left: an empty pill with a dotted red outline, so it reads as "no longer here".
+                val outline = MaterialTheme.colorScheme.error
+                Text(
+                    state,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = outline,
+                    modifier = Modifier
+                        .drawBehind {
+                            val stroke = 1.5.dp.toPx()
+                            drawRoundRect(
+                                outline,
+                                topLeft = Offset(stroke / 2, stroke / 2),
+                                size = Size(size.width - stroke, size.height - stroke),
+                                cornerRadius = CornerRadius(size.height / 2),
+                                style = Stroke(stroke, pathEffect = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 3.dp.toPx()))),
+                            )
+                        }
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                )
+            } else {
+                Surface(shape = CircleShape, color = pill, contentColor = onPill) {
+                    Text(state, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
+                }
             }
         }
     }

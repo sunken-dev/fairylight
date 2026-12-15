@@ -110,7 +110,7 @@ Needs two or three phones on the same build: one guest phone, one or two team ph
 
 ## Team tools (plan 4b)
 
-- [ ] **Team** tab: switch **I'm busy** – the other team phone lists you under **Teammates** with the pronouns next to the name, "Busy" and "updated just now"; status is re-sent every 15 minutes, so "updated" stays under about 15 min. Reports, "Resolved by" and "Found by" show the name without pronouns.
+- [ ] **Team** tab: switch **I'm busy** – the other team phone lists you under **Teammates** with the pronouns next to the name, "Busy" and "updated just now"; status is re-sent every 15 minutes, so "updated" stays under about 15 min. Reports, "Resolved by" and "Found by" show the name without pronouns. Restart the app while busy: it still shows **I'm busy** and the other phone keeps showing "Busy". Settings › **Leave event** on a team phone: within a few seconds the others show it as **Left** (empty pill, dotted red outline).
 - [ ] Change your name or pronouns in Settings: the other team phone shows the new ones within a few seconds.
 - [ ] **Chat**: send "Meet at the bar" – it shows on the right on this phone and on the left with name and pronouns on the other team phone, newest at the bottom, time small under the text; the input rises with the keyboard; guests never see it.
 - [ ] Report a missing person – red card on all team phones until **Found** is tapped on one of them.

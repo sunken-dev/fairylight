@@ -69,6 +69,10 @@ class TeamSession(
     private val anchor: () -> Boolean? = { false },
     /** Name and pronouns for the team list; without a profile the status carries [reporterName]. */
     private val profile: () -> UserProfile? = { null },
+    /** The busy choice saved for this event, read before the first status goes out. */
+    private val savedBusy: suspend () -> Boolean = { false },
+    /** Saves a new busy choice, so a restart keeps it. */
+    private val onBusy: suspend (Boolean) -> Unit = {},
     /** Phones this one hears right now, with signal strength, for the network heartbeat. */
     private val neighbours: () -> Map<PeerId, Int> = { emptyMap() },
     /** An anchor got a new zone from a team member (via its beacon code), assigned at the given sender time. */
@@ -123,6 +127,8 @@ class TeamSession(
             // Status goes out when it changes and otherwise only rarely: every status is a new
             // message that all phones store and sync, and they must not crowd out older reports.
             while (anchor() == null) delay(SETTING_POLL_MILLIS)
+            // Start from the saved choice, so this phone and its teammates never disagree after a restart.
+            _busy.value = savedBusy()
             while (isActive) {
                 announceStatus()
                 delay(STATUS_HEARTBEAT_MILLIS)
@@ -192,7 +198,14 @@ class TeamSession(
     suspend fun setBusy(busy: Boolean) {
         if (_busy.value == busy) return
         _busy.value = busy
+        onBusy(busy)
         announceStatus()
+    }
+
+    /** Tells the teammates this member left the event; sent once, just before leaving. */
+    suspend fun announceLeaving() {
+        if (anchor() != false) return
+        announceStatus(left = true)
     }
 
     suspend fun reportMissing(who: String, note: String): Boolean {
@@ -260,11 +273,11 @@ class TeamSession(
     override fun close() = job.cancel()
 
     /** Own status is not put on this phone's board: the list shows the others. */
-    private suspend fun announceStatus() {
+    private suspend fun announceStatus(left: Boolean = false) {
         if (anchor() != false) return
         val me = profile()?.takeIf { UserProfile.validName(it.name) }
         val pronouns = me?.pronouns?.trim()?.take(TeamMessage.MAX_PRONOUNS_LENGTH)?.takeIf { it.isNotEmpty() }
-        send(TeamMessage.Status(memberId, wallClock(), me?.name?.trim() ?: myName(), _busy.value, pronouns))
+        send(TeamMessage.Status(memberId, wallClock(), me?.name?.trim() ?: myName(), _busy.value, pronouns, left = left))
     }
 
     private fun onDelivered(env: Envelope) {

@@ -56,6 +56,14 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
 
     suspend fun setTeamTourAsked(version: Int) = dataStore.edit { it[TEAM_TOUR_ASKED] = version }
 
+    /** Whether this team member chose "busy" at [eventId]; another event starts free. */
+    fun teamBusy(eventId: EventId): Flow<Boolean> = dataStore.data.map { it[TEAM_BUSY_EVENT] == eventId.value && it[TEAM_BUSY] == true }
+
+    suspend fun setTeamBusy(eventId: EventId, busy: Boolean) = dataStore.edit {
+        it[TEAM_BUSY_EVENT] = eventId.value
+        it[TEAM_BUSY] = busy
+    }
+
     /** How alerts ring on this phone (Settings › Alerts). */
     val alertPrefs: Flow<AlertPrefs> = dataStore.data.map {
         AlertPrefs(
@@ -164,6 +172,8 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         val ALERT_RING_WHEN_SILENT = booleanPreferencesKey("alert_ring_when_silent")
         val ALERT_SOUND = stringPreferencesKey("alert_sound")
         val ALERT_SOUND_URI = stringPreferencesKey("alert_sound_uri")
+        val TEAM_BUSY_EVENT = intPreferencesKey("team_busy_event")
+        val TEAM_BUSY = booleanPreferencesKey("team_busy")
     }
 }
 

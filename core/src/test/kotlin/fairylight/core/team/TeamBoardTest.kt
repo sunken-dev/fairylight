@@ -4,6 +4,7 @@ import fairylight.core.MessageId
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class TeamBoardTest {
     private val board = TeamBoard()
@@ -56,5 +57,14 @@ class TeamBoardTest {
         assertEquals("Kim", byId.getValue(MessageId(9)).foundBy)
         assertNull(byId.getValue(MessageId(8)).foundBy)
         assertEquals(MessageId(8), board.missing.value.first().id)
+    }
+
+    @Test
+    fun a_member_who_left_is_listed_as_left_after_everyone_else() {
+        board.onMessage(TeamMessage.Status(1, 10, "Alex", busy = false))
+        board.onMessage(TeamMessage.Status(2, 10, "Kim", busy = true))
+        board.onMessage(TeamMessage.Status(1, 20, "Alex", busy = false, left = true))
+        assertEquals(listOf("Kim", "Alex"), board.statuses.value.map { it.name })
+        assertTrue(board.statuses.value.last().left)
     }
 }

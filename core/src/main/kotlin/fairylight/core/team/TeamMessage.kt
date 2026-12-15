@@ -22,7 +22,7 @@ sealed interface TeamMessage {
     data class Broadcast(val id: MessageId, override val atWall: Long, val text: String, val from: String, val member: Long = 0) : TeamMessage
 
     /** Free or busy, with the member's name and optional pronouns; [member] is a random id per phone and event, so equal names do not collide. */
-    data class Status(val member: Long, override val atWall: Long, val name: String, val busy: Boolean, val pronouns: String? = null) : TeamMessage
+    data class Status(val member: Long, override val atWall: Long, val name: String, val busy: Boolean, val pronouns: String? = null, val left: Boolean = false) : TeamMessage
 
     /** A missing person, open until someone marks them found. */
     data class Missing(val id: MessageId, override val atWall: Long, val who: String, val note: String, val by: String) : TeamMessage
