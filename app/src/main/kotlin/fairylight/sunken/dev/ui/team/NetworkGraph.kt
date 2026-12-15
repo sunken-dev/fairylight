@@ -1,5 +1,25 @@
 package fairylight.sunken.dev.ui.team
 
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.Alignment
+import androidx.compose.runtime.remember
+import androidx.compose.material3.Text
+import androidx.compose.material3.Surface
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -43,52 +63,139 @@ internal fun graphEdges(devices: List<NetworkDevice>): List<GraphEdge> {
 }
 
 /**
- * The network as a picture (spec: network view): devices on a circle, beacons and team phones
- * in different colours, links coloured by signal, silent devices ringed in red. The list above
- * holds the same facts in words for screen readers.
+ * The network as a picture (spec: network view): devices on a ring over a soft radar backdrop,
+ * beacons and team phones in different colours, links curved and coloured by signal (weak ones
+ * dashed), silent devices ringed with a dashed red line, names on small pills, and a legend
+ * below. The list above holds the same facts in words for screen readers.
  */
 @Composable
 fun NetworkGraph(event: EventInfo, devices: List<NetworkDevice>, wallNow: Long, modifier: Modifier = Modifier) {
     val measurer = rememberTextMeasurer()
     val scheme = MaterialTheme.colorScheme
-    val labelStyle = MaterialTheme.typography.labelMedium.copy(color = scheme.onSurface)
-    val edges = graphEdges(devices)
+    val labelStyle = MaterialTheme.typography.labelSmall.copy(color = scheme.onSurface)
+    val edges = remember(devices) { graphEdges(devices) }
     val description = pluralStringResource(R.plurals.network_graph, edges.size, devices.size, edges.size)
-    val ordered = devices.sortedWith(compareBy<NetworkDevice> { it.role != TeamMessage.DeviceRole.ANCHOR }.thenBy { it.member })
+    val ordered = remember(devices) { devices.sortedWith(compareBy<NetworkDevice> { it.role != TeamMessage.DeviceRole.ANCHOR }.thenBy { it.member }) }
     val labels = ordered.associate { it.member to label(event, it) }
-    Canvas(modifier.fillMaxWidth().height(320.dp).semantics { contentDescription = description }) {
-        if (ordered.isEmpty()) return@Canvas
-        val center = Offset(size.width / 2, size.height / 2)
-        val radius = minOf(size.width, size.height) / 2 - 48.dp.toPx()
-        val positions = ordered.mapIndexed { i, d ->
-            val angle = if (ordered.size == 1) 0.0 else 2 * PI * i / ordered.size - PI / 2
-            d.member to if (ordered.size == 1) center else Offset(center.x + radius * cos(angle).toFloat(), center.y + radius * sin(angle).toFloat())
-        }.toMap()
-        edges.forEach { edge ->
-            val from = positions[edge.a] ?: return@forEach
-            val to = positions[edge.b] ?: return@forEach
-            val color = when {
-                edge.rssi >= -65 -> scheme.tertiary
-                edge.rssi >= -80 -> scheme.secondary
-                else -> scheme.error
+    Surface(shape = MaterialTheme.shapes.extraLarge, color = scheme.surfaceContainerLow, modifier = modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Canvas(Modifier.fillMaxWidth().height(320.dp).semantics { contentDescription = description }) {
+                if (ordered.isEmpty()) return@Canvas
+                val center = Offset(size.width / 2, size.height / 2)
+                val radius = minOf(size.width, size.height) / 2 - 44.dp.toPx()
+                // Radar backdrop: a soft glow and faint rings, so the ring of devices reads as a map.
+                drawCircle(Brush.radialGradient(listOf(scheme.primary.copy(alpha = 0.10f), Color.Transparent), center, radius * 1.3f), radius * 1.3f, center)
+                listOf(0.35f, 0.7f, 1f).forEach { f ->
+                    drawCircle(scheme.outlineVariant.copy(alpha = 0.35f), radius * f, center, style = Stroke(1.dp.toPx()))
+                }
+                val positions = ordered.mapIndexed { i, d ->
+                    val angle = if (ordered.size == 1) 0.0 else 2 * PI * i / ordered.size - PI / 2
+                    d.member to if (ordered.size == 1) center else Offset(center.x + radius * cos(angle).toFloat(), center.y + radius * sin(angle).toFloat())
+                }.toMap()
+                edges.forEach { edge ->
+                    val from = positions[edge.a] ?: return@forEach
+                    val to = positions[edge.b] ?: return@forEach
+                    val strength = signalOf(edge.rssi)
+                    val color = when (strength) {
+                        Signal.STRONG -> scheme.tertiary
+                        Signal.OKAY -> scheme.secondary
+                        Signal.WEAK -> scheme.error
+                    }
+                    // Bend each link a little towards the middle, so links between neighbours stay apart.
+                    val mid = Offset((from.x + to.x) / 2, (from.y + to.y) / 2)
+                    val control = mid + (center - mid) * 0.25f
+                    val path = Path().apply {
+                        moveTo(from.x, from.y)
+                        quadraticTo(control.x, control.y, to.x, to.y)
+                    }
+                    drawPath(
+                        path,
+                        color.copy(alpha = 0.85f),
+                        style = Stroke(
+                            width = if (strength == Signal.STRONG) 3.dp.toPx() else 2.dp.toPx(),
+                            cap = StrokeCap.Round,
+                            pathEffect = if (strength == Signal.WEAK) PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 5.dp.toPx())) else null,
+                        ),
+                    )
+                }
+                val connected = edges.flatMap { listOf(it.a, it.b) }.toSet()
+                ordered.forEach { d ->
+                    val at = positions.getValue(d.member)
+                    val beacon = d.role == TeamMessage.DeviceRole.ANCHOR
+                    val fill = if (beacon) scheme.primary else scheme.secondary
+                    val alpha = if (d.member in connected || ordered.size == 1) 1f else 0.55f
+                    drawCircle(Brush.radialGradient(listOf(fill.copy(alpha = 0.35f * alpha), Color.Transparent), at, 22.dp.toPx()), 22.dp.toPx(), at)
+                    drawCircle(fill.copy(alpha = alpha), 11.dp.toPx(), at)
+                    drawCircle(scheme.surface, 11.dp.toPx(), at, style = Stroke(2.dp.toPx()))
+                    if (beacon) drawCircle(scheme.onPrimary, 4.dp.toPx(), at)
+                    if (wallNow - d.atWall > SILENT_AFTER_MILLIS) {
+                        drawCircle(scheme.error, 17.dp.toPx(), at, style = Stroke(2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx()))))
+                    }
+                    val text = measurer.measure(
+                        labels.getValue(d.member),
+                        style = labelStyle,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        constraints = Constraints(maxWidth = 96.dp.roundToPx()),
+                    )
+                    val padX = 6.dp.toPx()
+                    val padY = 2.dp.toPx()
+                    val pillW = text.size.width + 2 * padX
+                    val pillH = text.size.height + 2 * padY
+                    val left = (at.x - pillW / 2).coerceIn(0f, size.width - pillW)
+                    val top = minOf(at.y + 20.dp.toPx(), size.height - pillH)
+                    drawRoundRect(scheme.surfaceContainerHighest, Offset(left, top), Size(pillW, pillH), CornerRadius(pillH / 2))
+                    drawText(text, topLeft = Offset(left + padX, top + padY))
+                }
             }
-            drawLine(color, from, to, strokeWidth = if (edge.rssi >= -65) 4.dp.toPx() else 2.dp.toPx())
+            GraphLegend()
         }
-        ordered.forEach { d ->
-            val at = positions.getValue(d.member)
-            val fill = if (d.role == TeamMessage.DeviceRole.ANCHOR) scheme.primary else scheme.secondaryContainer
-            drawCircle(fill, radius = 12.dp.toPx(), center = at)
-            if (wallNow - d.atWall > SILENT_AFTER_MILLIS) drawCircle(scheme.error, radius = 16.dp.toPx(), center = at, style = Stroke(3.dp.toPx()))
-            val text = measurer.measure(
-                labels.getValue(d.member),
-                style = labelStyle,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                constraints = Constraints(maxWidth = 96.dp.roundToPx()),
-            )
-            val below = at.y + 18.dp.toPx()
-            drawText(text, topLeft = Offset((at.x - text.size.width / 2).coerceIn(0f, size.width - text.size.width), minOf(below, size.height - text.size.height)))
+    }
+}
+
+private enum class Signal { STRONG, OKAY, WEAK }
+
+private fun signalOf(rssi: Int) = when {
+    rssi >= -65 -> Signal.STRONG
+    rssi >= -80 -> Signal.OKAY
+    else -> Signal.WEAK
+}
+
+/** What the colours mean; decorative for screen readers, which get the list above. */
+@Composable
+private fun GraphLegend() {
+    val scheme = MaterialTheme.colorScheme
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        modifier = Modifier.fillMaxWidth().clearAndSetSemantics {},
+    ) {
+        LegendItem(stringResource(R.string.network_role_beacon)) { drawCircle(scheme.primary, size.minDimension / 2) }
+        LegendItem(stringResource(R.string.network_role_team)) { drawCircle(scheme.secondary, size.minDimension / 2) }
+        listOf(
+            Triple(R.string.network_signal_strong, scheme.tertiary, false),
+            Triple(R.string.network_signal_ok, scheme.secondary, false),
+            Triple(R.string.network_signal_weak, scheme.error, true),
+        ).forEach { (label, color, dashed) ->
+            LegendItem(stringResource(label)) {
+                drawLine(
+                    color,
+                    Offset(0f, size.height / 2),
+                    Offset(size.width, size.height / 2),
+                    strokeWidth = 2.dp.toPx(),
+                    cap = StrokeCap.Round,
+                    pathEffect = if (dashed) PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 2.dp.toPx())) else null,
+                )
+            }
         }
+    }
+}
+
+@Composable
+private fun LegendItem(text: String, mark: DrawScope.() -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Canvas(Modifier.size(width = 14.dp, height = 10.dp), onDraw = mark)
+        Text(text, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
