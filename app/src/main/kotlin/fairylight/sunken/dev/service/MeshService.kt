@@ -1,5 +1,6 @@
 package fairylight.sunken.dev.service
 
+import fairylight.sunken.dev.OpenTarget
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -16,7 +17,6 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import fairylight.core.GuestPhase
 import fairylight.sunken.dev.FairylightApp
-import fairylight.sunken.dev.MainActivity
 import fairylight.sunken.dev.R
 import fairylight.sunken.dev.event.EventMode
 import fairylight.sunken.dev.event.event
@@ -139,7 +139,7 @@ class MeshService : Service() {
                 setShowBadge(false)
             },
         )
-        val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+        val open = OpenTarget.HOME.pendingIntent(this)
         val switchOff = PendingIntent.getService(
             this, 1, Intent(this, MeshService::class.java).setAction(ACTION_SWITCH_OFF), PendingIntent.FLAG_IMMUTABLE,
         )

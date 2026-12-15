@@ -60,6 +60,9 @@ class MainActivity : ComponentActivity() {
     private var start by mutableStateOf<Route?>(null)
     private var incoming by mutableStateOf<String?>(null)
 
+    /** The screen a tapped notification asked for, with a counter so the same target twice is two requests. */
+    private var opening by mutableStateOf<OpenRequest?>(null)
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
@@ -68,6 +71,10 @@ class MainActivity : ComponentActivity() {
 
     /** A code shared to Fairylight or a link opened with it is joined like a camera scan. */
     private fun receive(intent: Intent) {
+        OpenTarget.from(intent)?.let { target ->
+            opening = OpenRequest(target, (opening?.sequence ?: 0) + 1)
+            return
+        }
         if (!SharedCode.isIncoming(intent)) return
         lifecycleScope.launch {
             val code = SharedCode.read(this@MainActivity, intent)
@@ -94,7 +101,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             FairylightTheme {
                 Surface(color = MaterialTheme.colorScheme.background) {
-                    start?.let { FairylightNavHost(it, container, incoming = incoming, onIncomingHandled = { incoming = null }) }
+                    start?.let { FairylightNavHost(it, container, incoming = incoming, onIncomingHandled = { incoming = null }, opening = opening) }
                 }
             }
         }

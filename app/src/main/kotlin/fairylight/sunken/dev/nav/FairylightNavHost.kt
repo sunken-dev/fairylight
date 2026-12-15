@@ -1,5 +1,7 @@
 package fairylight.sunken.dev.nav
 
+import fairylight.sunken.dev.OpenRequest
+import fairylight.sunken.dev.OpenTarget
 import androidx.compose.runtime.DisposableEffect
 import androidx.core.net.toUri
 import fairylight.sunken.dev.ui.settings.AlertSettingsScreen
@@ -89,11 +91,20 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 @Composable
-fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? = null, onIncomingHandled: () -> Unit = {}) {
+fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? = null, onIncomingHandled: () -> Unit = {}, opening: OpenRequest? = null) {
     val context = LocalContext.current
     val resources = LocalResources.current
     val appContext = context.applicationContext
     val backStack = rememberNavBackStack(start)
+    // A tapped notification leads to its screen: the home of the phone's mode, for a ringing
+    // alert the team's Alerts tab. During first setup the setup flow stays in front.
+    var teamAlertsRequest by rememberSaveable { mutableStateOf(0L) }
+    LaunchedEffect(opening) {
+        val request = opening ?: return@LaunchedEffect
+        if (backStack.firstOrNull() == Route.Welcome) return@LaunchedEffect
+        backStack.replaceAll(Route.GuestHome)
+        if (request.target == OpenTarget.TEAM_ALERTS) teamAlertsRequest = request.sequence
+    }
     LaunchedEffect(incoming) {
         if (incoming != null) {
             backStack.add(Route.ImportCode(incoming))
@@ -312,6 +323,7 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                         TeamHomeScreen(
                             team = currentMode.team,
                             deviceSecure = secure,
+                            showAlerts = teamAlertsRequest,
                             ui = ui,
                             actions = TeamActions(
                                 imComing = teamVm::imComing,

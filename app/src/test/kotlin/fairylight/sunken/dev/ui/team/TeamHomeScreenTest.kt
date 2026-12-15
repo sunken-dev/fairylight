@@ -469,6 +469,16 @@ class TeamHomeScreenTest {
     }
 
     @Test
+    fun a_request_to_show_the_alerts_switches_to_the_alerts_tab() {
+        var request by mutableStateOf(0L)
+        rule.setContent { FairylightTheme { TeamHomeScreen(team = team, deviceSecure = true, ui = TeamUi.EMPTY.copy(monoNow = now), actions = TeamActions(), onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {}, showAlerts = request) } }
+        val tab = { label: String -> hasText(label) and SemanticsMatcher.expectValue(SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Tab) }
+        rule.onNode(tab("More")).performClick()
+        request = 1
+        rule.onNode(tab("Alerts") and SemanticsMatcher.expectValue(SemanticsProperties.Selected, true)).assertExists()
+    }
+
+    @Test
     fun without_team_chat_there_is_no_chat_tab() {
         val noChat = EventKeys.newEvent(EventInfo(EventId(2), "Quiet", 0, 3_600_000, 1, listOf("Bar"), teamChat = false))
         rule.setContent { FairylightTheme { TeamHomeScreen(team = noChat, deviceSecure = true, ui = TeamUi.EMPTY.copy(monoNow = now), actions = TeamActions(), onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {}) } }

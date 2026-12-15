@@ -79,8 +79,11 @@ fun TeamHomeScreen(
     practice: Boolean = false,
     onClose: (() -> Unit)? = null,
     guide: (@Composable () -> Unit)? = null,
+    /** Changes (e.g. on tapping a ringing alert's notification) switch to the Alerts tab; 0: no request. */
+    showAlerts: Long = 0,
 ) {
     var tab by rememberSaveable { mutableIntStateOf(TeamTab.ALERTS.ordinal) }
+    LaunchedEffect(showAlerts) { if (showAlerts != 0L) tab = TeamTab.ALERTS.ordinal }
     val openAlerts = ui.alerts.count { it.open && !it.mine }
     // What was on each tab when it was last open; anything beyond that gets a dot.
     val content = remember(ui.alerts, ui.sightings, ui.missing, ui.broadcasts, ui.statuses, ui.myMember) { TabContent.of(ui) }
