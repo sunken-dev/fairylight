@@ -1,14 +1,10 @@
 package fairylight.sunken.dev.ui.team
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextOverflow
 import fairylight.core.team.MemberStatus
 import androidx.compose.foundation.layout.Column
@@ -47,10 +43,9 @@ import fairylight.core.team.TeamMessage
 import fairylight.sunken.dev.R
 import fairylight.sunken.dev.ui.common.focusOnShow
 
-/** Team tab: own status, the teammates with their status, broadcast and missing persons. */
+/** Team tab: own status, the teammates with their status, and missing persons. */
 @Composable
 internal fun TeamToolsTab(team: TeamCode, ui: TeamUi, actions: TeamActions) {
-    var message by rememberSaveable { mutableStateOf("") }
     var reportingMissing by rememberSaveable { mutableStateOf(false) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { SectionTitle(stringResource(R.string.team_my_status)) }
@@ -65,28 +60,6 @@ internal fun TeamToolsTab(team: TeamCode, ui: TeamUi, actions: TeamActions) {
         item { SectionTitle(stringResource(R.string.team_status_title)) }
         if (ui.statuses.isEmpty()) item { Text(stringResource(R.string.team_status_empty), style = MaterialTheme.typography.bodyLarge) }
         items(ui.statuses, key = { "s" + it.member }) { status -> TeammateRow(status, ui.wallNow) }
-        item { SectionTitle(stringResource(R.string.team_broadcast_title)) }
-        item {
-            OutlinedTextField(
-                value = message,
-                onValueChange = { message = it.take(TeamMessage.MAX_BROADCAST_LENGTH) },
-                label = { Text(stringResource(R.string.team_broadcast_label)) },
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-        item {
-            Button(
-                onClick = {
-                    actions.broadcast(message)
-                    message = ""
-                },
-                enabled = message.isNotBlank(),
-                modifier = Modifier.fillMaxWidth(),
-            ) { Text(stringResource(R.string.team_broadcast_send)) }
-        }
-        items(ui.broadcasts, key = { "b" + it.id.value }) { broadcast ->
-            InfoCard("${broadcast.text}\n${clockTime(broadcast.atWall)} · ${broadcast.from}")
-        }
         item { SectionTitle(stringResource(R.string.missing_title)) }
         item { OutlinedButton(onClick = { reportingMissing = true }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.missing_report)) } }
         items(ui.missing, key = { "m" + it.id.value }) { person ->
@@ -96,7 +69,7 @@ internal fun TeamToolsTab(team: TeamCode, ui: TeamUi, actions: TeamActions) {
     if (reportingMissing) MissingDialog(team, onSend = { who, note -> reportingMissing = false; actions.reportMissing(who, note) }, onDismiss = { reportingMissing = false })
 }
 
-/** One teammate: initial, name with pronouns, free or busy, and when the status was last updated; read as one item. */
+/** One teammate: name with pronouns, free or busy, and when the status was last updated; read as one item. */
 @Composable
 private fun TeammateRow(status: MemberStatus, wallNow: Long) {
     val state = stringResource(if (status.busy) R.string.team_status_busy else R.string.team_status_free)
@@ -111,21 +84,12 @@ private fun TeammateRow(status: MemberStatus, wallNow: Long) {
         modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
     ) {
         Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier.size(40.dp).background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    status.name.take(1).uppercase(),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.clearAndSetSemantics {},
-                )
-            }
-            Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                Text(status.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                status.pronouns?.let {
-                    Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(status.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    status.pronouns?.let {
+                        Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                    }
                 }
                 Text(
                     stringResource(R.string.team_last_heard, ago(wallNow, status.lastHeardWall)),
@@ -161,14 +125,6 @@ private fun SectionTitle(text: String) {
     Text(text, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 8.dp).semantics { heading() })
 }
 
-@Composable
-private fun InfoCard(text: String) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-    ) { Text(text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(16.dp)) }
-}
 
 @Composable
 private fun MissingDialog(team: TeamCode, onSend: (String, String) -> Unit, onDismiss: () -> Unit) {

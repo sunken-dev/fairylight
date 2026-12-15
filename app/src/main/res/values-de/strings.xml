@@ -285,10 +285,9 @@
     <string name="organizer_zone_count">Zonen: %1$d / %2$d · max. 20 Zeichen</string>
     <string name="team_tab_team">Team</string>
     <string name="team_my_status">Mein Status</string>
-    <string name="team_status_explained">Frei: Du kannst den nächsten Ruf übernehmen. Beschäftigt: Du bist bei jemandem. Dein Team sieht das.</string>
+    <string name="team_status_explained">Frei: kann einen Ruf übernehmen. Beschäftigt: bei jemandem.</string>
     <string name="team_free">Frei</string>
     <string name="team_busy">Ich bin beschäftigt</string>
-    <string name="team_broadcast_title">Rundruf</string>
     <string name="team_broadcast_label">Nachricht ans Team</string>
     <string name="team_broadcast_send">Ans Team senden</string>
     <string name="team_status_title">Teammitglieder</string>

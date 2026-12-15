@@ -351,7 +351,7 @@ class TeamHomeScreenTest {
         rule.onNodeWithText("Nothing that could cause panic", substring = true).assertIsDisplayed()
         rule.onNodeWithText("Cancel").performClick()
         rule.onNode(hasText("Team") and SemanticsMatcher.expectValue(SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Tab)).performClick()
-        rule.onNodeWithText("Busy: you are with someone", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("Busy: with someone", substring = true).assertIsDisplayed()
     }
 
     @Test

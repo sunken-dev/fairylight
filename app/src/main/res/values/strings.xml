@@ -286,10 +286,9 @@
     <string name="organizer_zone_count">Zones: %1$d / %2$d · max. 20 characters</string>
     <string name="team_tab_team">Team</string>
     <string name="team_my_status">My status</string>
-    <string name="team_status_explained">Free: you can take the next call. Busy: you are with someone. Your teammates see this.</string>
+    <string name="team_status_explained">Free: can take a call. Busy: with someone.</string>
     <string name="team_free">Free</string>
     <string name="team_busy">I\'m busy</string>
-    <string name="team_broadcast_title">Broadcast</string>
     <string name="team_broadcast_label">Message to the team</string>
     <string name="team_broadcast_send">Send to the team</string>
     <string name="team_status_title">Teammates</string>
