@@ -3,6 +3,8 @@ package fairylight.sunken.dev.ui.history
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasContentDescription
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import fairylight.core.AlertReply
 import fairylight.core.Envelope
@@ -41,7 +43,9 @@ class EventHistoryTest {
         val items = historyOf(held, nowWall = now, readTeam = { null }, readWrist = { null })
         assertEquals(listOf(4L, 3L, 2L, 1L), items.map { it.id })
         assertEquals(now - 60_000, items.last().atWall)
-        assertEquals(true, items.single { it.id == 3L }.encrypted)
+        val team = items.single { it.id == 3L }
+        assertEquals(true, team.encrypted)
+        assertEquals(false, team.readable)
     }
 
     @Test
@@ -49,8 +53,18 @@ class EventHistoryTest {
         val chat = TeamMessage.Broadcast(MessageId(9), now, "Meet at the bar", "Kim", member = 3)
         val items = historyOf(held, nowWall = now, readTeam = { chat }, readWrist = { null })
         val team = items.single { it.id == 3L }
-        assertEquals(false, team.encrypted)
+        assertEquals("it was sent encrypted", true, team.encrypted)
+        assertEquals(true, team.readable)
         assertEquals(chat, team.team)
+    }
+
+    @Test
+    fun a_team_phone_shows_what_an_encrypted_message_says_and_keeps_the_lock() {
+        val chat = TeamMessage.Broadcast(MessageId(9), now, "Meet at the bar", "Kim", member = 3)
+        val items = historyOf(held, nowWall = now, readTeam = { chat }, readWrist = { null })
+        rule.setContent { FairylightTheme { EventHistoryScreen(items, zones = listOf("Bar"), onBack = {}) } }
+        rule.onNode(hasText("Chat · Kim: Meet at the bar") and hasContentDescription("Encrypted")).assertIsDisplayed()
+        rule.onNodeWithText("Encrypted · team only").assertDoesNotExist()
     }
 
     @Test

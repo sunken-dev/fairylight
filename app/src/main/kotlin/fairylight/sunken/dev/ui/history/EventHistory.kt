@@ -47,12 +47,13 @@ import fairylight.sunken.dev.ui.team.clockTime
 
 enum class HistoryKind { HELP_CALL, RECEIVED, COMING, IDENTITY, TEAM, NETWORK, PUBLIC, PUBLIC_REMOVED }
 
-/** One message this phone holds, as the event history shows it; [encrypted]: this phone cannot read it. */
+/** One message this phone holds, as the event history shows it; [encrypted]: sent encrypted; [readable]: this phone could open it. */
 data class HistoryItem(
     val id: Long,
     val atWall: Long,
     val kind: HistoryKind,
     val encrypted: Boolean,
+    val readable: Boolean = true,
     val zone: ZoneId? = null,
     val text: String? = null,
     val team: TeamMessage? = null,
@@ -69,9 +70,9 @@ fun historyOf(held: List<Envelope>, nowWall: Long, readTeam: (Body) -> TeamMessa
         when (val body = env.body) {
             is GuestAlert -> HistoryItem(id, at, HistoryKind.HELP_CALL, encrypted = false, zone = body.zone)
             is AlertReply -> HistoryItem(id, at, if (body.kind == ReplyKind.COMING) HistoryKind.COMING else HistoryKind.RECEIVED, encrypted = false)
-            is WristNumber -> readWrist(body).let { HistoryItem(id, at, HistoryKind.IDENTITY, encrypted = it == null, text = it) }
-            is TeamPayload -> readTeam(body).let { HistoryItem(id, at, HistoryKind.TEAM, encrypted = it == null, team = it) }
-            is TeamHeartbeat -> readTeam(body).let { HistoryItem(id, at, HistoryKind.NETWORK, encrypted = it == null, team = it) }
+            is WristNumber -> readWrist(body).let { HistoryItem(id, at, HistoryKind.IDENTITY, encrypted = true, readable = it != null, text = it) }
+            is TeamPayload -> readTeam(body).let { HistoryItem(id, at, HistoryKind.TEAM, encrypted = true, readable = it != null, team = it) }
+            is TeamHeartbeat -> readTeam(body).let { HistoryItem(id, at, HistoryKind.NETWORK, encrypted = true, readable = it != null, team = it) }
             is PublicAlert -> HistoryItem(id, at, HistoryKind.PUBLIC, encrypted = false, text = body.text)
             is PublicAlertWithdrawal -> HistoryItem(id, at, HistoryKind.PUBLIC_REMOVED, encrypted = false)
         }
@@ -113,14 +114,15 @@ private fun HistoryRow(item: HistoryItem, zones: List<String>) {
         Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(stringResource(kindLabel(item.kind)), style = MaterialTheme.typography.titleSmall)
-                val detail = detail(item, zones)
-                if (item.encrypted) {
+                // Sent encrypted: the lock stays; a team phone that can open it shows what it says.
+                val shown = if (item.encrypted && !item.readable) stringResource(R.string.history_encrypted) else detail(item, zones)
+                if (item.encrypted || shown != null) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Icon(Icons.Filled.Lock, contentDescription = null, modifier = Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(stringResource(R.string.history_encrypted), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (item.encrypted) {
+                            Icon(Icons.Filled.Lock, contentDescription = stringResource(R.string.history_encrypted_lock), modifier = Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        if (shown != null) Text(shown, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                } else if (detail != null) {
-                    Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             Text(clockTime(item.atWall), style = MaterialTheme.typography.labelMedium.merge(TabularNumbers), modifier = Modifier.padding(start = 8.dp))
