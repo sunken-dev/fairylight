@@ -39,21 +39,21 @@ class SetupScreenTest {
     @Test
     fun permissions_step_asks_to_allow() {
         showStep(SetupStep.PERMISSIONS)
-        rule.onNodeWithText("Allow").performScrollTo().performClick()
+        rule.onNodeWithText("Allow").performClick()
         assertEquals(listOf("primary"), calls)
     }
 
     @Test
     fun permanently_denied_permissions_lead_to_app_settings() {
         showStep(SetupStep.PERMISSIONS, permanentlyDenied = true)
-        rule.onNodeWithText("Open app settings").performScrollTo().performClick()
+        rule.onNodeWithText("Open app settings").performClick()
         assertEquals(listOf("appSettings"), calls)
     }
 
     @Test
     fun bluetooth_step_has_one_action() {
         showStep(SetupStep.BLUETOOTH)
-        rule.onNodeWithText("Turn on Bluetooth").performScrollTo().performClick()
+        rule.onNodeWithText("Turn on Bluetooth").performClick()
         assertEquals(listOf("primary"), calls)
     }
 
@@ -61,7 +61,7 @@ class SetupScreenTest {
     fun vendor_step_names_the_maker_setting() {
         showStep(SetupStep.VENDOR)
         rule.onNodeWithText("Samsung", substring = true).performScrollTo().assertIsDisplayed()
-        rule.onNodeWithText("Done").performScrollTo().performClick()
+        rule.onNodeWithText("Done").performClick()
         assertEquals(listOf("primary"), calls)
     }
 
@@ -69,7 +69,7 @@ class SetupScreenTest {
     fun ready_step_continues() {
         showStep(SetupStep.READY)
         rule.onNodeWithText("You're ready").performScrollTo().assertIsDisplayed()
-        rule.onNodeWithText("Continue").performScrollTo().performClick()
+        rule.onNodeWithText("Continue").performClick()
         assertEquals(listOf("primary"), calls)
     }
 

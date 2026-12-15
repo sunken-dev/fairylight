@@ -14,7 +14,6 @@ import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.LinearProgressIndicator
@@ -31,7 +30,10 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.text.style.TextAlign
 import fairylight.sunken.dev.ui.common.BigButton
-import fairylight.sunken.dev.ui.common.CenteredColumn
+import fairylight.sunken.dev.ui.common.AppTopBar
+import androidx.compose.material3.Scaffold
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.layout.navigationBarsPadding
 import fairylight.sunken.dev.ui.common.IconBadge
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -51,43 +53,71 @@ fun SetupStepContent(
     modifier: Modifier = Modifier,
 ) {
     val content = stepContent(step, permissionsPermanentlyDenied)
-    CenteredColumn(modifier) {
-        LinearProgressIndicator(
-            progress = { (step.ordinal + 1f) / SetupStep.entries.size },
-            modifier = Modifier.fillMaxWidth().clearAndSetSemantics {},
-        )
-        val ready = step == SetupStep.READY
-        IconBadge(
-            content.icon,
-            container = if (ready) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.primaryContainer,
-            content = if (ready) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onPrimaryContainer,
-            size = 88.dp,
-        )
-        Text(
-            stringResource(content.title),
-            style = MaterialTheme.typography.headlineSmall,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.semantics { heading() },
-        )
-        Text(
-            stringResource(content.text),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
-        if (step == SetupStep.VENDOR) VendorInstructions(vendor)
-        if (step == SetupStep.PERMISSIONS && permissionsPermanentlyDenied) {
-            Button(onClick = onOpenAppSettings, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.setup_open_app_settings))
+    val ready = step == SetupStep.READY
+    val stepNumber = step.ordinal + 1
+    val steps = SetupStep.entries.size
+    // Same frame as the other screens: title bar with the progress right under it, the step in
+    // the middle, and its buttons at the bottom.
+    Scaffold(
+        modifier = modifier,
+        containerColor = Color.Transparent,
+        topBar = {
+            Column {
+                AppTopBar(title = stringResource(R.string.settings_setup))
+                Column(Modifier.padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    LinearProgressIndicator(progress = { stepNumber.toFloat() / steps }, modifier = Modifier.fillMaxWidth().clearAndSetSemantics {})
+                    Text(
+                        stringResource(R.string.setup_step_of, stepNumber, steps),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
-        } else {
-            BigButton(stringResource(content.action), onPrimary)
-        }
-        if (step == SetupStep.VENDOR) {
-            OutlinedButton(onClick = onOpenAppSettings, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.setup_open_app_settings))
+        },
+        bottomBar = {
+            Column(
+                Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                if (step == SetupStep.PERMISSIONS && permissionsPermanentlyDenied) {
+                    BigButton(stringResource(R.string.setup_open_app_settings), onOpenAppSettings)
+                } else {
+                    BigButton(stringResource(content.action), onPrimary)
+                }
+                if (step == SetupStep.VENDOR) {
+                    OutlinedButton(onClick = onOpenAppSettings, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.setup_open_app_settings))
+                    }
+                    TextButton(onClick = onOpenHelp) { Text(stringResource(R.string.setup_vendor_help)) }
+                }
             }
-            TextButton(onClick = onOpenHelp) { Text(stringResource(R.string.setup_vendor_help)) }
+        },
+    ) { padding ->
+        Column(
+            Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            IconBadge(
+                content.icon,
+                container = if (ready) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.primaryContainer,
+                content = if (ready) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onPrimaryContainer,
+                size = 72.dp,
+            )
+            Text(
+                stringResource(content.title),
+                style = MaterialTheme.typography.titleLarge,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.semantics { heading() },
+            )
+            Text(
+                stringResource(content.text),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+            if (step == SetupStep.VENDOR) VendorInstructions(vendor)
         }
     }
 }
