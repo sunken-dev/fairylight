@@ -272,7 +272,7 @@
     <string name="organizer_public_alerts">Nachrichten an alle Gäste</string>
     <string name="organizer_public_alerts_hint">Das Team kann auf allen Gäste-Handys eine Nachricht zeigen.</string>
     <string name="organizer_zone_count">Zonen: %1$d / %2$d · max. 20 Zeichen</string>
-    <string name="team_tab_team">Team</string>
+    <string name="team_tab_team">Personen</string>
     <string name="team_my_status">Mein Status</string>
     <string name="team_free">Frei</string>
     <string name="team_busy">Ich bin beschäftigt</string>

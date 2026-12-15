@@ -110,7 +110,7 @@ Needs two or three phones on the same build: one guest phone, one or two team ph
 
 ## Notifications
 
-- [ ] With the team app in the background on phone B: a new report, a chat message, a missing person, a teammate turning busy/free, joining or leaving each show a notification on B (not for B's own actions); tapping opens the right tab (Alerts, Chat, Team).
+- [ ] With the team app in the background on phone B: a new report, a chat message, a missing person, a teammate turning busy/free, joining or leaving each show a notification on B (not for B's own actions); tapping opens the right tab (Alerts, Chat, People).
 - [ ] A guest alert rings; once someone is coming the alarm stops and a quiet "Someone needs help · Zone – Kim is coming." stays until **Resolved**, then disappears by itself. The same for a teammate's backup call.
 - [ ] A missing person's notification disappears when someone taps **Found**; reports go when Alerts is opened, chat when Chat is opened.
 - [ ] Nothing pops up for the tab that is open on screen, and no burst of old news appears on joining or after a restart.
@@ -118,7 +118,7 @@ Needs two or three phones on the same build: one guest phone, one or two team ph
 
 ## Team tools (plan 4b)
 
-- [ ] **Team** tab: switch **I'm busy** – the other team phone lists you under **Teammates** with the pronouns next to the name, "Busy" and "updated just now"; status is re-sent every 15 minutes, so "updated" stays under about 15 min. Reports, "Resolved by" and "Found by" show the name without pronouns. Restart the app while busy: it still shows **I'm busy** and the other phone keeps showing "Busy". Settings › **Leave event** on a team phone: within a few seconds the others show it as **Left** (empty pill, dotted red outline).
+- [ ] **People** tab: switch **I'm busy** – the other team phone lists you under **Teammates** with the pronouns next to the name, "Busy" and "updated just now"; status is re-sent every 15 minutes, so "updated" stays under about 15 min. Reports, "Resolved by" and "Found by" show the name without pronouns. Restart the app while busy: it still shows **I'm busy** and the other phone keeps showing "Busy". Settings › **Leave event** on a team phone: within a few seconds the others show it as **Left** (empty pill, dotted red outline).
 - [ ] Change your name or pronouns in Settings: the other team phone shows the new ones within a few seconds.
 - [ ] **Chat**: send "Meet at the bar" – it shows on the right on this phone and on the left with name and pronouns on the other team phone, newest at the bottom, time small under the text; the input rises with the keyboard; guests never see it.
 - [ ] Report a missing person – red card on all team phones until **Found** is tapped on one of them.

@@ -302,7 +302,7 @@ class TeamHomeScreenTest {
             ),
         )
         show(ui)
-        rule.onNode(hasText("Team") and SemanticsMatcher.expectValue(SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Tab)).performClick()
+        rule.onNode(hasText("People") and SemanticsMatcher.expectValue(SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Tab)).performClick()
         rule.onNodeWithText("Teammates").assertIsDisplayed()
         rule.onNode(hasText("Kim") and hasText("they/them") and hasText("Free") and hasText("updated 2 min ago")).assertIsDisplayed()
         rule.onNode(hasText("Sam") and hasText("Busy") and hasText("updated just now")).assertIsDisplayed()
@@ -323,7 +323,7 @@ class TeamHomeScreenTest {
             markFound = { actions += "found:${it.value}" },
             reportMissing = { who, note -> actions += "missing:$who:$note" },
         ))
-        rule.onNode(hasText("Team") and SemanticsMatcher.expectValue(SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Tab)).performClick()
+        rule.onNode(hasText("People") and SemanticsMatcher.expectValue(SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Tab)).performClick()
         rule.onNode(hasText("Kim") and hasText("Busy")).assertExists()
         rule.onNodeWithText("3 min ago", substring = true).assertExists()
         rule.onNodeWithText("Red jacket", substring = true).performScrollTo().assertIsDisplayed()
@@ -350,7 +350,7 @@ class TeamHomeScreenTest {
         rule.onNodeWithText("Public alert to all guests").performScrollTo().performClick()
         rule.onNodeWithText("Nothing that could cause panic", substring = true).assertIsDisplayed()
         rule.onNodeWithText("Cancel").performClick()
-        rule.onNode(hasText("Team") and SemanticsMatcher.expectValue(SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Tab)).performClick()
+        rule.onNode(hasText("People") and SemanticsMatcher.expectValue(SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Tab)).performClick()
         rule.onNodeWithText("Busy: with someone", substring = true).assertDoesNotExist()
     }
 
@@ -485,14 +485,14 @@ class TeamHomeScreenTest {
         val noChat = EventKeys.newEvent(EventInfo(EventId(2), "Quiet", 0, 3_600_000, 1, listOf("Bar"), teamChat = false))
         rule.setContent { FairylightTheme { TeamHomeScreen(team = noChat, deviceSecure = true, ui = TeamUi.EMPTY.copy(monoNow = now), actions = TeamActions(), onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {}) } }
         rule.onNode(hasText("Chat") and SemanticsMatcher.expectValue(SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Tab)).assertDoesNotExist()
-        rule.onNode(hasText("Team") and SemanticsMatcher.expectValue(SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Tab)).assertExists()
+        rule.onNode(hasText("People") and SemanticsMatcher.expectValue(SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Tab)).assertExists()
     }
 
     @Test
     @Config(qualifiers = "w411dp-h2400dp")
     fun a_teammate_who_left_is_shown_as_left() {
         show(TeamUi.EMPTY.copy(monoNow = now, wallNow = now, statuses = listOf(fairylight.core.team.MemberStatus(3, "Alex", busy = false, lastHeardWall = now, left = true))))
-        rule.onNode(hasText("Team") and SemanticsMatcher.expectValue(SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Tab)).performClick()
+        rule.onNode(hasText("People") and SemanticsMatcher.expectValue(SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Tab)).performClick()
         rule.onNode(hasText("Alex") and hasText("Left")).assertIsDisplayed()
         rule.onNode(hasText("Alex") and hasText("Free")).assertDoesNotExist()
     }
@@ -511,7 +511,7 @@ class TeamHomeScreenTest {
             sightings = listOf(SightingRow(SightingEntry(MessageId(4), "17", ZoneId(0), "Kim", now), emptyList())),
         )
         rule.onNode(tab("Chat") and isNew).assertExists()
-        rule.onNode(tab("Team") and isNew).assertExists()
+        rule.onNode(tab("People") and isNew).assertExists()
         // The alerts tab is open, so its news is seen right away.
         rule.onNode(tab("Alerts") and isNew).assertDoesNotExist()
         rule.onNode(tab("Chat")).performClick()
@@ -521,7 +521,7 @@ class TeamHomeScreenTest {
         rule.onNode(tab("Alerts")).performClick()
         rule.onNode(tab("Chat") and isNew).assertDoesNotExist()
         ui = ui.copy(statuses = listOf(fairylight.core.team.MemberStatus(3, "Kim", busy = true, lastHeardWall = now)))
-        rule.onNode(tab("Team") and isNew).assertExists()
+        rule.onNode(tab("People") and isNew).assertExists()
     }
 
     @Test
