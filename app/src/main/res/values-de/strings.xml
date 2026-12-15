@@ -127,7 +127,7 @@
     <string name="codes_team_warning">Zeig diesen Code nur auf dem Bildschirm. Wer ein Foto davon hat, kann sich als Team ausgeben.</string>
     <string name="codes_team_share">Team-Code teilen oder drucken</string>
     <string name="team_share_title">Team-Code teilen?</string>
-    <string name="team_share_hold">Halten, um den Team-Code zu teilen</string>
+    <string name="team_share_slide">Schieben, um den Team-Code zu teilen</string>
     <string name="team_share_warning">Wer diesen Code bekommt, kann sich als euer Awareness-Team ausgeben. Diese Person kann alle Team-Nachrichten und Meldungen lesen, Gästen sagen, dass jemand kommt, Nachrichten auf allen Gäste-Handys senden und entfernen und Team-Handys klingeln lassen.\n\nIn einem Chat bleibt der Code in Backups und kann ohne dein Wissen weitergeleitet werden. Du kannst ihn nicht zurückholen: Eine neue Team-Code-Version sperrt nur Handys aus, die den neuen Code scannen, und frühere Team-Nachrichten bleiben lesbar.\n\nTeile ihn nur mit Menschen, denen du vertraust, in einem privaten Chat. Wenn du ihn druckst, behalte das Papier bei dir und vernichte es nach der Veranstaltung.</string>
     <string name="team_share_message">Fairylight-Team-Code für %1$s. Halte ihn privat.</string>
     <string name="codes_new_version">Neue Team-Code-Version</string>

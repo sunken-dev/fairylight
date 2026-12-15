@@ -1,6 +1,9 @@
 package fairylight.sunken.dev.ui.organizer
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.performTouchInput
 import org.junit.Assert.assertTrue
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -44,19 +47,18 @@ class CodesScreenTest {
     }
 
     @Test
-    fun team_code_is_shared_only_after_reading_the_warning_and_holding() {
+    fun team_code_is_shared_only_after_reading_the_warning_and_sliding_to_the_end() {
         show()
         rule.onNodeWithText("Team code").performClick()
         rule.onNodeWithText("Share or print the team code").performScrollTo().performClick()
         rule.onNodeWithText("Anyone who gets this code can act as your awareness team", substring = true).assertIsDisplayed()
-        rule.mainClock.autoAdvance = false
-        rule.onNodeWithText("Hold to share the team code").performTouchInput { down(center) }
-        rule.mainClock.advanceTimeBy(500)
-        rule.onNodeWithText("Hold to share the team code").performTouchInput { up() }
-        rule.mainClock.advanceTimeBy(100)
-        assertTrue("a short press shares nothing", calls.isEmpty())
-        rule.onNodeWithText("Hold to share the team code").performTouchInput { down(center) }
-        rule.mainClock.advanceTimeBy(1_700)
+        val slider = rule.onNodeWithContentDescription("Slide to share the team code")
+        slider.performTouchInput { click(centerLeft + Offset(80f, 0f)) }
+        slider.performTouchInput { swipe(centerLeft + Offset(40f, 0f), center, durationMillis = 400) }
+        rule.waitForIdle()
+        assertTrue("tapping or sliding halfway shares nothing", calls.isEmpty())
+        slider.performTouchInput { swipe(centerLeft + Offset(40f, 0f), centerRight + Offset(40f, 0f), durationMillis = 400) }
+        rule.waitForIdle()
         assertEquals(1, calls.size)
         assertTrue(calls.single().startsWith("team:"))
     }

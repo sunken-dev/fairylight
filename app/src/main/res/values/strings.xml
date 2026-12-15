@@ -128,7 +128,7 @@
     <string name="codes_team_warning">Only show this code on screen. Anyone with a photo of it can act as the team.</string>
     <string name="codes_team_share">Share or print the team code</string>
     <string name="team_share_title">Share the team code?</string>
-    <string name="team_share_hold">Hold to share the team code</string>
+    <string name="team_share_slide">Slide to share the team code</string>
     <string name="team_share_warning">Anyone who gets this code can act as your awareness team. They can read all team messages and reports, tell guests that someone is coming, send and remove messages on every guest phone, and make team phones ring.\n\nIn a chat the code stays in backups and can be forwarded without you knowing. You cannot take it back: a new team code version only locks out phones that scan the new one, and earlier team messages stay readable.\n\nOnly share it with people you trust, in a private chat. If you print it, keep the paper with you and destroy it after the event.</string>
     <string name="team_share_message">Fairylight team code for %1$s. Keep it private.</string>
     <string name="codes_new_version">New team code version</string>

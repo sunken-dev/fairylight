@@ -1,0 +1,142 @@
+package fairylight.sunken.dev.ui.common
+
+import android.view.HapticFeedbackConstants
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
+
+/**
+ * A pill with a round handle that must be dragged all the way to the end, like unlocking a
+ * phone: for actions that must never happen by a stray tap. Letting go earlier springs back.
+ * Screen readers and keyboards activate it directly, since dragging is not possible for
+ * everyone; the text around it says what it does.
+ */
+@Composable
+fun SlideToConfirm(text: String, onConfirmed: () -> Unit, modifier: Modifier = Modifier) {
+    val view = LocalView.current
+    val confirm by rememberUpdatedState(onConfirmed)
+    var offset by remember { mutableFloatStateOf(0f) }
+    BoxWithConstraints(
+        modifier
+            .fillMaxWidth()
+            .height(TRACK_HEIGHT)
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.errorContainer)
+            .semantics(mergeDescendants = true) {
+                role = Role.Button
+                contentDescription = text
+                onClick(label = text) {
+                    confirm()
+                    true
+                }
+            }
+            .onKeyEvent { event ->
+                val activates = event.key == Key.Enter || event.key == Key.Spacebar || event.key == Key.DirectionCenter || event.key == Key.NumPadEnter
+                if (activates && event.type == KeyEventType.KeyUp) {
+                    confirm()
+                    true
+                } else {
+                    false
+                }
+            }
+            .focusable(),
+    ) {
+        val travel = with(LocalDensity.current) { (maxWidth - HANDLE_SIZE - HANDLE_INSET * 2).toPx() }.coerceAtLeast(1f)
+        val progress = offset / travel
+        val draggableState = rememberDraggableState { delta -> offset = (offset + delta).coerceIn(0f, travel) }
+        Box(
+            Modifier
+                .align(Alignment.CenterStart)
+                .fillMaxHeight()
+                .width(HANDLE_SIZE + HANDLE_INSET * 2 + with(LocalDensity.current) { offset.toDp() })
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.error.copy(alpha = 0.3f)),
+        )
+        Text(
+            text,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onErrorContainer,
+            textAlign = TextAlign.Center,
+            modifier = Modifier
+                .align(Alignment.Center)
+                .padding(start = HANDLE_SIZE + HANDLE_INSET * 3, end = 16.dp)
+                .alpha(1f - progress),
+        )
+        Box(
+            Modifier
+                .align(Alignment.CenterStart)
+                .padding(HANDLE_INSET)
+                .offset { IntOffset(offset.roundToInt(), 0) }
+                .size(HANDLE_SIZE)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.error)
+                .draggable(
+                    state = draggableState,
+                    orientation = Orientation.Horizontal,
+                    reverseDirection = LocalLayoutDirection.current == LayoutDirection.Rtl,
+                    onDragStopped = {
+                        if (offset >= travel * CONFIRM_AT) {
+                            view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                            confirm()
+                        }
+                        animate(offset, 0f, animationSpec = spring()) { value, _ -> offset = value }
+                    },
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = MaterialTheme.colorScheme.onError)
+        }
+    }
+}
+
+private val TRACK_HEIGHT = 64.dp
+private val HANDLE_SIZE = 56.dp
+private val HANDLE_INSET = 4.dp
+private const val CONFIRM_AT = 0.95f

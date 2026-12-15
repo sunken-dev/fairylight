@@ -51,7 +51,7 @@ import fairylight.sunken.dev.crypto.EventKeys
 import fairylight.sunken.dev.ui.codes.QrCodeImage
 import fairylight.sunken.dev.ui.codes.shareEntranceQr
 import fairylight.sunken.dev.ui.codes.shareTeamQr
-import fairylight.sunken.dev.ui.common.HoldToConfirmButton
+import fairylight.sunken.dev.ui.common.SlideToConfirm
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -188,7 +188,7 @@ fun CodesContent(
 
 /**
  * The team code is the event's master key: sharing it needs reading what that means and then
- * holding the share button, so it never happens by a stray tap.
+ * sliding the handle all the way to the end, so it never happens by a stray tap.
  */
 @Composable
 private fun TeamShareDialog(onShare: () -> Unit, onDismiss: () -> Unit) {
@@ -199,7 +199,7 @@ private fun TeamShareDialog(onShare: () -> Unit, onDismiss: () -> Unit) {
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Text(stringResource(R.string.team_share_warning), style = MaterialTheme.typography.bodyLarge)
-                HoldToConfirmButton(stringResource(R.string.team_share_hold), onConfirmed = onShare)
+                SlideToConfirm(stringResource(R.string.team_share_slide), onConfirmed = onShare)
             }
         },
         confirmButton = {},
