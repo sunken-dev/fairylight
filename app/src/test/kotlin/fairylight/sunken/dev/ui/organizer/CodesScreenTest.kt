@@ -52,7 +52,7 @@ class CodesScreenTest {
         rule.onNodeWithText("Team code").performClick()
         rule.onNodeWithText("Share or print the team code").performScrollTo().performClick()
         rule.onNodeWithText("Anyone with this code acts as your awareness team", substring = true).assertIsDisplayed()
-        val slider = rule.onNodeWithContentDescription("Slide to share the team code")
+        val slider = rule.onNodeWithContentDescription("Slide to share")
         slider.performTouchInput { click(centerLeft + Offset(80f, 0f)) }
         slider.performTouchInput { swipe(centerLeft + Offset(40f, 0f), center, durationMillis = 400) }
         rule.waitForIdle()
@@ -81,7 +81,7 @@ class CodesScreenTest {
         rule.onNodeWithText("Version 1", substring = true).performScrollTo().assertIsDisplayed()
         rule.onNodeWithText("New team code version").performScrollTo().performClick()
         rule.onNodeWithText("lose all team messages", substring = true).assertIsDisplayed()
-        val slider = rule.onNodeWithContentDescription("Slide to create a new version")
+        val slider = rule.onNodeWithContentDescription("Slide to recreate")
         slider.performTouchInput { swipe(centerLeft + Offset(40f, 0f), center, durationMillis = 400) }
         rule.waitForIdle()
         assertTrue("sliding halfway creates nothing", calls.isEmpty())

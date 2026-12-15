@@ -124,13 +124,13 @@
     <string name="codes_team_warning">Anyone with the code acts as the team.</string>
     <string name="codes_team_share">Share or print the team code</string>
     <string name="team_share_title">Share the team code?</string>
-    <string name="team_share_slide">Slide to share the team code</string>
+    <string name="team_share_slide">Slide to share</string>
     <string name="team_share_warning">Anyone with this code acts as your awareness team: they read all team messages and can send messages to guests.\n\nYou can\'t take it back. Share it only with people you trust, in a private chat, and destroy printouts after the event.</string>
     <string name="team_share_message">Fairylight team code for %1$s. Keep it private.</string>
     <string name="codes_new_version">New team code version</string>
     <string name="codes_new_version_title">Create a new team code version?</string>
     <string name="codes_new_version_text">Only if a team phone is lost or the code got out.\n\nPhones that don\'t scan the new code lose all team messages. Every teammate has to scan it. This can\'t be undone.</string>
-    <string name="codes_new_version_slide">Slide to create a new version</string>
+    <string name="codes_new_version_slide">Slide to recreate</string>
     <string name="scan_camera_denied">The camera is off for Fairylight. Turn it on in the app settings.</string>
     <string name="scan_no_camera">This phone has no camera. Ask the team for help.</string>
     <string name="guest_scan_hint">Scan the guest code to see when the team has your call.</string>
