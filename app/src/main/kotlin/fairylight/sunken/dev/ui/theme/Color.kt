@@ -28,8 +28,8 @@ val FairylightColorScheme: ColorScheme = darkColorScheme(
     onPrimary = Color(0xFF1C1535),
     primaryContainer = Color(0xFF392E66),
     onPrimaryContainer = Color(0xFFE9E1FF),
-    // A soft orchid next to the lavender primary: selected tab labels and chips match the night palette.
-    secondary = Color(0xFFE2B8F2),
+    // A deeper lavender next to the primary: selected tab labels and chips stay in the purple palette.
+    secondary = Color(0xFFB4A0F5),
     onSecondary = Ink,
     secondaryContainer = PracticeBannerContainer,
     onSecondaryContainer = PracticeBannerContent,

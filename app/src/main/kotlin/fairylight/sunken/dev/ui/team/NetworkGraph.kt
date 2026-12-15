@@ -1,5 +1,6 @@
 package fairylight.sunken.dev.ui.team
 
+import fairylight.sunken.dev.ui.theme.FireflyLight
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -144,7 +145,7 @@ fun NetworkGraph(event: EventInfo, devices: List<NetworkDevice>, wallNow: Long, 
                     val fill = when {
                         gone -> scheme.outline
                         beacon -> scheme.primary
-                        else -> scheme.secondary
+                        else -> FireflyLight
                     }
                     val alpha = if (gone) 0.5f else if (d.member in connected || ordered.size == 1) 1f else 0.55f
                     if (!gone) drawCircle(Brush.radialGradient(listOf(fill.copy(alpha = 0.35f * alpha), Color.Transparent), at, 22.dp.toPx()), 22.dp.toPx(), at)
@@ -194,7 +195,7 @@ private fun GraphLegend() {
         modifier = Modifier.fillMaxWidth().clearAndSetSemantics {},
     ) {
         LegendItem(stringResource(R.string.network_role_beacon)) { drawCircle(scheme.primary, size.minDimension / 2) }
-        LegendItem(stringResource(R.string.network_role_team)) { drawCircle(scheme.secondary, size.minDimension / 2) }
+        LegendItem(stringResource(R.string.network_role_team)) { drawCircle(FireflyLight, size.minDimension / 2) }
         listOf(
             Triple(R.string.network_signal_strong, scheme.tertiary, false),
             Triple(R.string.network_signal_ok, scheme.secondary, false),
