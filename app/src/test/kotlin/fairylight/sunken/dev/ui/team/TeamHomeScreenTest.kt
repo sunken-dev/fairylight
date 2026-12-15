@@ -498,6 +498,24 @@ class TeamHomeScreenTest {
     }
 
     @Test
+    @Config(qualifiers = "w411dp-h2400dp")
+    fun tapping_a_report_folds_in_every_report_of_that_person() {
+        val first = SightingEntry(MessageId(1), "17", ZoneId(0), "Sam", now - 30 * minute)
+        val second = SightingEntry(MessageId(2), "Alex 17", ZoneId(1), "Kim", now - 10 * minute, note = "by the stairs")
+        val other = SightingEntry(MessageId(3), "Robin", ZoneId(0), "Sam", now - 20 * minute)
+        show(TeamUi.EMPTY.copy(sightings = listOf(SightingRow(second, emptyList()), SightingRow(other, emptyList()), SightingRow(first, emptyList())), monoNow = now, wallNow = now))
+        rule.onNode(hasText("Wrist number 17") and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).assertExists()
+        rule.onNodeWithText("Alex 17").performClick()
+        // One card for the person, listing both sightings; the other person stays.
+        rule.onNodeWithText("${clockTime(now - 30 * minute)} · Bar · by Sam", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("${clockTime(now - 10 * minute)} · Garden · by Kim", substring = true).assertIsDisplayed()
+        rule.onNode(hasText("Wrist number 17") and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).assertDoesNotExist()
+        rule.onNodeWithText("Robin").assertIsDisplayed()
+        rule.onNodeWithText("Alex 17").performClick()
+        rule.onNode(hasText("Wrist number 17") and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).assertExists()
+    }
+
+    @Test
     fun tabs_show_a_dot_for_news_until_they_are_opened() {
         val me = 7L
         var ui by mutableStateOf(TeamUi.EMPTY.copy(monoNow = now, wallNow = now, myMember = me))

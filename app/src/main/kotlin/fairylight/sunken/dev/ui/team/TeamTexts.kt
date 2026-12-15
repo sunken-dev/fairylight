@@ -29,6 +29,16 @@ internal val TabularNumbers = TextStyle(fontFeatureSettings = "tnum")
 internal fun clockTime(wallMillis: Long): String =
     Instant.ofEpochMilli(wallMillis).atZone(TimeZone.systemDefault()).format(CLOCK_24H)
 
+/**
+ * Who a report is about, for putting reports of one person together: a number in it decides
+ * (wristbands are unique), otherwise the name, ignoring case and extra spaces; null for nobody.
+ */
+internal fun personKey(who: String?): String? {
+    val text = who?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+    Regex("\\d+").find(text)?.let { return "#" + it.value }
+    return text.lowercase().split(Regex("\\s+")).joinToString(" ")
+}
+
 /** Times are always on the 24-hour clock, whatever the phone's locale (user decision 2026-12-15). */
 internal val CLOCK_24H: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
 

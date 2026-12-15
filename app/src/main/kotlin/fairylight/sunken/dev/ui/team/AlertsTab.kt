@@ -114,9 +114,30 @@ internal fun AlertsTab(team: TeamCode, ui: TeamUi, actions: TeamActions) {
             .sortedByDescending { it.first }
             .map { it.second }
     }
-    val earlier = remember(allEarlier, filter) { allEarlier.filter { it.shownFor(filter) } }
+    // Tapping a report folds every report of that person into its newest one.
+    var foldedPerson by rememberSaveable { mutableStateOf<String?>(null) }
+    val foldedReports = remember(ui.sightings, foldedPerson) {
+        foldedPerson?.let { key -> ui.sightings.map { it.entry }.filter { personKey(it.who) == key }.sortedByDescending { it.atWall } }.orEmpty()
+    }
+    val earlier = remember(allEarlier, filter, foldedReports) {
+        val shownFor = foldedReports.firstOrNull()?.id
+        allEarlier.filter { it.shownFor(filter) }.filterNot { item ->
+            item is FeedItem.Sighting && foldedReports.any { it.id == item.row.entry.id } && item.row.entry.id != shownFor
+        }
+    }
+    val toggleFold = { entry: fairylight.core.team.SightingEntry ->
+        val key = personKey(entry.who)
+        foldedPerson = if (key == null || key == foldedPerson) null else key
+    }
     val reducedMotion = LocalReducedMotion.current
-    val card: @Composable (FeedItem) -> Unit = { item -> FeedCard(team, wallOffset, item, actions) }
+    val card: @Composable (FeedItem) -> Unit = { item ->
+        if (item is FeedItem.Sighting) {
+            val folded = if (foldedReports.firstOrNull()?.id == item.row.entry.id) foldedReports else emptyList()
+            SightingCard(team, item.row, folded = folded, onToggle = { toggleFold(item.row.entry) })
+        } else {
+            FeedCard(team, wallOffset, item, actions)
+        }
+    }
     Column(Modifier.fillMaxSize()) {
         if (open.isEmpty() && allEarlier.isEmpty()) {
             Column(Modifier.weight(1f).fillMaxWidth().padding(16.dp)) {

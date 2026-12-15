@@ -444,4 +444,5 @@
     <string name="history_team_chat">Chat · %1$s: %2$s</string>
     <string name="history_team_beacon">Beacon verschoben nach %1$s</string>
     <string name="history_encrypted_lock">Verschlüsselt</string>
+    <string name="sighting_show_all">alle Meldungen zu dieser Person zeigen</string>
 </resources>

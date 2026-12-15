@@ -1,5 +1,7 @@
 package fairylight.sunken.dev.ui.team
 
+import fairylight.core.team.SightingEntry
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -47,7 +49,7 @@ import fairylight.core.team.TeamMessage
 import fairylight.sunken.dev.ui.common.BigButton
 
 @Composable
-internal fun SightingCard(team: TeamCode, row: SightingRow) {
+internal fun SightingCard(team: TeamCode, row: SightingRow, folded: List<SightingEntry> = emptyList(), onToggle: (() -> Unit)? = null) {
     val entry = row.entry
     val before = row.earlier.firstOrNull()?.let { last ->
         pluralStringResource(R.plurals.sighting_seen_before, row.earlier.size, row.earlier.size) +
@@ -62,6 +64,21 @@ internal fun SightingCard(team: TeamCode, row: SightingRow) {
         third = listOfNotNull(before, entry.note).joinToString(" · "),
         container = if (repeated) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
         content = if (repeated) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+        modifier = if (onToggle != null) Modifier.clickable(onClickLabel = stringResource(R.string.sighting_show_all), onClick = onToggle) else Modifier,
+        // Folded in: every report of this person, newest first.
+        actions = if (folded.isEmpty()) null else {
+            {
+                folded.forEach { report ->
+                    Column(Modifier.fillMaxWidth()) {
+                        Text(
+                            clockTime(report.atWall) + " · " + stringResource(R.string.sighting_where_by, zoneName(team.event, report.zone), report.reporter),
+                            style = MaterialTheme.typography.bodyMedium.merge(TabularNumbers),
+                        )
+                        report.note?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                    }
+                }
+            }
+        },
     )
 }
 
