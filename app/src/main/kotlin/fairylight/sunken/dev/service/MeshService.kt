@@ -120,15 +120,24 @@ class MeshService : Service() {
                 lastBeat = now
             }
             // Leaving the event stops the mesh at once, not at the next check.
-            val changed = withTimeoutOrNull(CHECK_MILLIS) { container.events.mode.drop(1).first() }
-            // A guest who joins the team loses the switch-off action (team phones stay on duty).
-            if (changed != null) getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification())
+            val changed = withTimeoutOrNull(CHECK_MILLIS) { container.events.mode.drop(1).first() } ?: continue
+            when (ServiceLifetime.afterModeChange(changed.event)) {
+                ModeChange.STOP -> {
+                    container.techLog.log("service", "event left")
+                    shutDown()
+                    return
+                }
+                // A guest who joins the team loses the switch-off action (team phones stay on duty).
+                ModeChange.REFRESH_NOTIFICATION -> getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification())
+            }
         }
     }
 
     private fun shutDown() {
         container.appScope.launch { container.settings.heartbeat(System.currentTimeMillis(), bootCount(this@MeshService), expected = false) }
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+        // Some phones keep a foreground notification that was re-posted; remove it for sure.
+        getSystemService(NotificationManager::class.java).cancel(NOTIFICATION_ID)
         stopSelf()
     }
 

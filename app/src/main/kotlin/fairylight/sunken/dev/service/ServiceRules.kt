@@ -16,6 +16,9 @@ object ServiceLifetime {
         else -> nowWall < event.expiresAtMillis || (alertOpen && nowWall - event.expiresAtMillis < OPEN_ALERT_GRACE_MILLIS)
     }
 
+    /** What the running service does when the phone's event changes: without an event it stops at once. */
+    fun afterModeChange(event: EventInfo?): ModeChange = if (event == null) ModeChange.STOP else ModeChange.REFRESH_NOTIFICATION
+
     /** "Switch off until the event ends". */
     fun switchOffUntil(event: EventInfo): Long = event.expiresAtMillis
 }
@@ -35,4 +38,12 @@ object HeartbeatGap {
 
     fun detected(lastHeartbeatWall: Long, lastBoot: Int, nowWall: Long, currentBoot: Int, serviceExpected: Boolean): Boolean =
         serviceExpected && lastBoot == currentBoot && nowWall - lastHeartbeatWall > MAX_GAP_MILLIS
+}
+
+enum class ModeChange {
+    /** The phone left the event (or it was wiped): stop and remove the notification. */
+    STOP,
+
+    /** Another event or mode: show the notification again, e.g. a team phone loses the switch-off action. */
+    REFRESH_NOTIFICATION,
 }

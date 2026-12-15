@@ -64,4 +64,11 @@ class ServiceRulesTest {
         assertTrue(export.readText().contains("message number 199"))
         assertFalse(export.readText().contains("message number 0 "))
     }
+
+    @Test
+    fun leaving_the_event_stops_the_service_instead_of_refreshing_its_notification() {
+        val event = fairylight.core.event.EventInfo(fairylight.core.EventId(1), "P", 0, 10 * hour, 1, listOf("Bar"))
+        assertEquals(ModeChange.STOP, ServiceLifetime.afterModeChange(null))
+        assertEquals(ModeChange.REFRESH_NOTIFICATION, ServiceLifetime.afterModeChange(event))
+    }
 }
