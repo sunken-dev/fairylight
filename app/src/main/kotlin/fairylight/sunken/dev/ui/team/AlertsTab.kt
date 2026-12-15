@@ -14,12 +14,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalButton
@@ -36,7 +35,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.res.painterResource
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import fairylight.core.team.MissingPerson
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -67,6 +71,19 @@ private sealed interface FeedItem {
     data class Sighting(val row: SightingRow) : FeedItem {
         override val key get() = "s" + row.entry.id.value
     }
+
+    data class Missing(val person: MissingPerson) : FeedItem {
+        override val key get() = "m" + person.id.value
+    }
+}
+
+/** Which earlier items to show: alerts are calls for help, backup and missing persons; reports are sightings. */
+internal enum class FeedFilter(val label: Int) { ALL(R.string.feed_all), ALERTS(R.string.feed_alerts), REPORTS(R.string.feed_reports) }
+
+private fun FeedItem.shownFor(filter: FeedFilter) = when (filter) {
+    FeedFilter.ALL -> true
+    FeedFilter.ALERTS -> this !is FeedItem.Sighting
+    FeedFilter.REPORTS -> this is FeedItem.Sighting
 }
 
 @Composable
@@ -75,11 +92,15 @@ internal fun AlertsTab(team: TeamCode, ui: TeamUi, actions: TeamActions) {
     var reporting by rememberSaveable { mutableStateOf(false) }
     var calling by rememberSaveable { mutableStateOf(false) }
     var changingZone by rememberSaveable { mutableStateOf(false) }
-    val open = ui.alerts.filter { it.open }
-    val earlier = (ui.alerts.filter { !it.open }.map { ui.wallTimeOf(it.heardAtMillis) to FeedItem.Alert(it) } +
+    var filter by rememberSaveable { mutableStateOf(FeedFilter.ALL) }
+    val open = ui.alerts.filter { it.open }.map { FeedItem.Alert(it) } +
+        ui.missing.filter { it.open }.sortedByDescending { it.atWall }.map { FeedItem.Missing(it) }
+    val allEarlier = (ui.alerts.filter { !it.open }.map { ui.wallTimeOf(it.heardAtMillis) to FeedItem.Alert(it) } +
+        ui.missing.filter { !it.open }.map { it.atWall to FeedItem.Missing(it) } +
         ui.sightings.map { it.entry.atWall to FeedItem.Sighting(it) })
         .sortedByDescending { it.first }
         .map { it.second }
+    val earlier = allEarlier.filter { it.shownFor(filter) }
     val reducedMotion = LocalReducedMotion.current
     Column(Modifier.fillMaxSize()) {
         LazyColumn(
@@ -88,7 +109,7 @@ internal fun AlertsTab(team: TeamCode, ui: TeamUi, actions: TeamActions) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item(key = "zone") { MyZoneRow(team, ui.myZone, onChange = { changingZone = true }) }
-            if (open.isEmpty() && earlier.isEmpty()) {
+            if (open.isEmpty() && allEarlier.isEmpty()) {
                 item(key = "empty") {
                     Column(
                         Modifier.fillParentMaxHeight(0.8f).fillMaxWidth(),
@@ -104,17 +125,20 @@ internal fun AlertsTab(team: TeamCode, ui: TeamUi, actions: TeamActions) {
                     }
                 }
             }
-            items(open, key = { "a" + it.id.value }) { alert ->
-                Box(Modifier.feedPlacement(this, reducedMotion)) { AlertCard(team, ui, alert, actions) }
+            items(open, key = { it.key }) { item ->
+                Box(Modifier.feedPlacement(this, reducedMotion)) { FeedCard(team, ui, item, actions) }
             }
-            if (earlier.isNotEmpty()) item(key = "earlier") { SectionHeading(stringResource(R.string.feed_earlier)) }
-            items(earlier, key = { it.key }) { item ->
-                Box(Modifier.feedPlacement(this, reducedMotion)) {
-                    when (item) {
-                        is FeedItem.Alert -> AlertCard(team, ui, item.alert, actions)
-                        is FeedItem.Sighting -> SightingCard(team, ui, item.row)
+            if (allEarlier.isNotEmpty()) {
+                item(key = "earlier") { SectionHeading(stringResource(R.string.feed_earlier)) }
+                item(key = "filter") { FeedFilterRow(filter, onChange = { filter = it }) }
+                if (earlier.isEmpty()) {
+                    item(key = "filtered-empty") {
+                        Text(stringResource(R.string.feed_filtered_empty), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
+            }
+            items(earlier, key = { it.key }) { item ->
+                Box(Modifier.feedPlacement(this, reducedMotion)) { FeedCard(team, ui, item, actions) }
             }
         }
         Button(
@@ -137,6 +161,27 @@ internal fun AlertsTab(team: TeamCode, ui: TeamUi, actions: TeamActions) {
     }
     if (changingZone) {
         MyZoneDialog(team, ui.myZone, onSelect = { changingZone = false; actions.setMyZone(it) }, onDismiss = { changingZone = false })
+    }
+}
+
+@Composable
+private fun FeedCard(team: TeamCode, ui: TeamUi, item: FeedItem, actions: TeamActions) = when (item) {
+    is FeedItem.Alert -> AlertCard(team, ui, item.alert, actions)
+    is FeedItem.Sighting -> SightingCard(team, ui, item.row)
+    is FeedItem.Missing -> MissingCard(item.person, onFound = { actions.markFound(item.person.id) })
+}
+
+@Composable
+private fun FeedFilterRow(filter: FeedFilter, onChange: (FeedFilter) -> Unit) {
+    val filters = FeedFilter.entries
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+        filters.forEachIndexed { index, option ->
+            SegmentedButton(
+                selected = filter == option,
+                onClick = { onChange(option) },
+                shape = SegmentedButtonDefaults.itemShape(index, filters.size),
+            ) { Text(stringResource(option.label), maxLines = 1) }
+        }
     }
 }
 
@@ -179,6 +224,7 @@ private fun AlertCard(team: TeamCode, ui: TeamUi, alert: TeamAlert, actions: Tea
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.extraLarge,
+        border = feedCardBorder(urgent),
         colors = CardDefaults.cardColors(
             containerColor = if (urgent) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceContainer,
             contentColor = if (urgent) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSurface,
@@ -187,7 +233,7 @@ private fun AlertCard(team: TeamCode, ui: TeamUi, alert: TeamAlert, actions: Tea
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             // The texts are read as one item; the buttons stay separate actions.
             Row(Modifier.semantics(mergeDescendants = true) { heading() }, verticalAlignment = Alignment.Top) {
-                KindBadge(if (alert.teammate != null) Icons.Filled.Person else Icons.Filled.Notifications, urgent)
+                KindBadge(painterResource(if (alert.teammate != null) R.drawable.ic_kind_backup else R.drawable.ic_kind_help), urgent)
                 Column(Modifier.weight(1f).padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(alertTitle(team, alert), style = if (open) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text(
@@ -206,15 +252,17 @@ private fun AlertCard(team: TeamCode, ui: TeamUi, alert: TeamAlert, actions: Tea
                 // Always two rows: the main action alone at full width, so its label fits on narrow
                 // phones, and the card keeps its size when someone answers.
                 if (urgent) {
-                    Button(onClick = { actions.imComing(alert.id) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.alert_coming)) }
+                    Button(onClick = { actions.imComing(alert.id) }, colors = urgentButtonColors(), modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.alert_coming)) }
                 } else {
                     FilledTonalButton(onClick = { actions.find(alert) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.alert_find)) }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    val outlinedColors = if (urgent) urgentOutlinedColors() else ButtonDefaults.outlinedButtonColors()
+                    val outlinedBorder = if (urgent) urgentOutlinedBorder() else ButtonDefaults.outlinedButtonBorder(enabled = true)
                     if (urgent) {
-                        OutlinedButton(onClick = { actions.find(alert) }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.alert_find)) }
+                        OutlinedButton(onClick = { actions.find(alert) }, colors = outlinedColors, border = outlinedBorder, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.alert_find)) }
                     }
-                    OutlinedButton(onClick = { actions.resolve(alert.id) }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.alert_resolve)) }
+                    OutlinedButton(onClick = { actions.resolve(alert.id) }, colors = outlinedColors, border = outlinedBorder, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.alert_resolve)) }
                 }
             } else if (open) {
                 OutlinedButton(onClick = { actions.resolve(alert.id) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.alert_resolve)) }
@@ -223,8 +271,9 @@ private fun AlertCard(team: TeamCode, ui: TeamUi, alert: TeamAlert, actions: Tea
     }
 }
 
+/** The kind of a feed item at a glance: help call, backup, missing person or reported person. */
 @Composable
-private fun KindBadge(icon: ImageVector, urgent: Boolean) {
+internal fun KindBadge(icon: Painter, urgent: Boolean) {
     Surface(
         shape = MaterialTheme.shapes.medium,
         color = if (urgent) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.secondaryContainer,
@@ -265,8 +314,8 @@ private fun ReportChoiceDialog(onCall: () -> Unit, onSighting: () -> Unit, onDis
         title = { Text(stringResource(R.string.report_choose_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                ChoiceCard(Icons.Filled.Person, stringResource(R.string.call_team), stringResource(R.string.call_team_hint), onCall)
-                ChoiceCard(Icons.Filled.Search, stringResource(R.string.sighting_report), stringResource(R.string.sighting_report_hint), onSighting)
+                ChoiceCard(painterResource(R.drawable.ic_kind_backup), stringResource(R.string.call_team), stringResource(R.string.call_team_hint), onCall)
+                ChoiceCard(painterResource(R.drawable.ic_kind_sighting), stringResource(R.string.sighting_report), stringResource(R.string.sighting_report_hint), onSighting)
             }
         },
         confirmButton = {},
@@ -275,7 +324,7 @@ private fun ReportChoiceDialog(onCall: () -> Unit, onSighting: () -> Unit, onDis
 }
 
 @Composable
-private fun ChoiceCard(icon: ImageVector, title: String, hint: String, onClick: () -> Unit) {
+private fun ChoiceCard(icon: Painter, title: String, hint: String, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
         shape = MaterialTheme.shapes.large,

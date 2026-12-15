@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -52,27 +53,31 @@ internal fun SightingCard(team: TeamCode, ui: TeamUi, row: SightingRow) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.extraLarge,
+        border = feedCardBorder(urgent = false),
         colors = CardDefaults.cardColors(
             containerColor = if (repeated) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
             contentColor = if (repeated) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
         ),
     ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(personText(team.event.identity, entry.who), style = MaterialTheme.typography.titleMedium)
-            Text(zoneName(team.event, entry.zone), style = MaterialTheme.typography.titleMedium)
-            entry.note?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
-            Text(
-                stringResource(R.string.sighting_time_by, clockTime(entry.atWall), ago(ui.wallNow, entry.atWall), entry.reporter),
-                style = MaterialTheme.typography.bodyMedium.merge(TabularNumbers),
-            )
-            if (repeated) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.Top) {
+            KindBadge(painterResource(R.drawable.ic_kind_sighting), urgent = false)
+            Column(Modifier.weight(1f).padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(personText(team.event.identity, entry.who), style = MaterialTheme.typography.titleMedium)
+                Text(zoneName(team.event, entry.zone), style = MaterialTheme.typography.titleMedium)
+                entry.note?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
                 Text(
-                    pluralStringResource(R.plurals.sighting_seen_before, row.earlier.size, row.earlier.size),
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.padding(top = 6.dp),
+                    stringResource(R.string.sighting_time_by, clockTime(entry.atWall), ago(ui.wallNow, entry.atWall), entry.reporter),
+                    style = MaterialTheme.typography.bodyMedium.merge(TabularNumbers),
                 )
-                row.earlier.forEach { before ->
-                    Text("${clockTime(before.atWall)} · ${zoneName(team.event, before.zone)}", style = MaterialTheme.typography.bodyMedium.merge(TabularNumbers))
+                if (repeated) {
+                    Text(
+                        pluralStringResource(R.plurals.sighting_seen_before, row.earlier.size, row.earlier.size),
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.padding(top = 6.dp),
+                    )
+                    row.earlier.forEach { before ->
+                        Text("${clockTime(before.atWall)} · ${zoneName(team.event, before.zone)}", style = MaterialTheme.typography.bodyMedium.merge(TabularNumbers))
+                    }
                 }
             }
         }

@@ -90,25 +90,7 @@ internal fun TeamToolsTab(team: TeamCode, ui: TeamUi, actions: TeamActions) {
         item { SectionTitle(stringResource(R.string.missing_title)) }
         item { OutlinedButton(onClick = { reportingMissing = true }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.missing_report)) } }
         items(ui.missing, key = { "m" + it.id.value }) { person ->
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.large,
-                colors = CardDefaults.cardColors(
-                    containerColor = if (person.open) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceContainer,
-                    contentColor = if (person.open) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSurface,
-                ),
-            ) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(person.who, style = MaterialTheme.typography.titleLarge)
-                    if (person.note.isNotBlank()) Text(person.note, style = MaterialTheme.typography.bodyLarge)
-                    Text("${clockTime(person.atWall)} · ${person.by}", style = MaterialTheme.typography.bodyMedium.merge(TabularNumbers))
-                    if (person.open) {
-                        Button(onClick = { actions.markFound(person.id) }) { Text(stringResource(R.string.missing_found)) }
-                    } else {
-                        Text(stringResource(R.string.missing_found_by, person.foundBy ?: ""), style = MaterialTheme.typography.titleMedium)
-                    }
-                }
-            }
+            MissingCard(person, onFound = { actions.markFound(person.id) })
         }
     }
     if (reportingMissing) MissingDialog(team, onSend = { who, note -> reportingMissing = false; actions.reportMissing(who, note) }, onDismiss = { reportingMissing = false })

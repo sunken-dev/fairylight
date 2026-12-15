@@ -7,6 +7,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.width
@@ -46,6 +47,8 @@ class TeamHomeScreenTest {
 
     private fun alert(phase: TeamAlertPhase = TeamAlertPhase.NEW, comingIsMe: Boolean = false, guest: String? = null) =
         TeamAlert(MessageId(1), ZoneId(0), now - 5 * minute, phase, comingIsMe, guest, hasEventCode = true, resolvedBy = null)
+
+    private val isFilterChoice = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton)
 
     private fun show(ui: TeamUi = TeamUi.EMPTY.copy(monoNow = now), actions: TeamActions = TeamActions(), deviceSecure: Boolean = true, onShowCodes: () -> Unit = {}, onSetScreenLock: () -> Unit = {}) {
         rule.setContent {
@@ -405,6 +408,40 @@ class TeamHomeScreenTest {
     fun old_team_code_banner_shows() {
         show(TeamUi.EMPTY.copy(monoNow = now, olderCodeSeen = true))
         rule.onNodeWithText("old team code", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h2400dp")
+    fun earlier_items_can_be_filtered_into_alerts_and_reports() {
+        val closed = alert(TeamAlertPhase.RESOLVED).copy(resolvedBy = "Kim")
+        val found = fairylight.core.team.MissingPerson(MessageId(9), "Alex", "", "Sam", now - 10 * minute, foundBy = "Kim", foundAtWall = now - 5 * minute)
+        val sighting = SightingRow(SightingEntry(MessageId(3), "42", ZoneId(1), "Sam", now - 2 * minute), emptyList())
+        show(TeamUi.EMPTY.copy(alerts = listOf(closed), missing = listOf(found), sightings = listOf(sighting), monoNow = now, wallNow = now))
+        rule.onNodeWithText("Resolved by Kim").assertIsDisplayed()
+        rule.onNodeWithText("Missing: Alex").assertIsDisplayed()
+        rule.onNodeWithText("Wrist number 42").assertIsDisplayed()
+
+        rule.onNode(hasText("Reports") and isFilterChoice).performClick()
+        rule.onNodeWithText("Wrist number 42").assertIsDisplayed()
+        rule.onNodeWithText("Resolved by Kim").assertDoesNotExist()
+        rule.onNodeWithText("Missing: Alex").assertDoesNotExist()
+
+        rule.onNode(hasText("Alerts") and isFilterChoice).performClick()
+        rule.onNodeWithText("Resolved by Kim").assertIsDisplayed()
+        rule.onNodeWithText("Missing: Alex").assertIsDisplayed()
+        rule.onNodeWithText("Wrist number 42").assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h2400dp")
+    fun an_open_missing_person_is_an_alert_until_found() {
+        val found = mutableListOf<MessageId>()
+        val person = fairylight.core.team.MissingPerson(MessageId(9), "Alex", "Red jacket", "Sam", now - 10 * minute)
+        show(TeamUi.EMPTY.copy(missing = listOf(person), monoNow = now, wallNow = now), TeamActions(markFound = { found += it }))
+        rule.onNodeWithText("Missing: Alex").assertIsDisplayed()
+        rule.onNodeWithText("Earlier").assertDoesNotExist()
+        rule.onNodeWithText("Found").performClick()
+        assertEquals(listOf(MessageId(9)), found)
     }
 
     @Test

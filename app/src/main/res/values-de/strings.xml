@@ -380,4 +380,9 @@
     <string name="beacon_assigned">Zone an das Beacon gesendet.</string>
     <string name="team_open_network">Netzwerk</string>
     <string name="anchor_code">Beacon-Code: Team-Mitglieder scannen ihn, um die Zone zuzuweisen.</string>
+    <string name="feed_all">Alle</string>
+    <string name="feed_alerts">Rufe</string>
+    <string name="feed_reports">Meldungen</string>
+    <string name="feed_filtered_empty">Hier ist noch nichts.</string>
+    <string name="missing_card_title">Vermisst: %1$s</string>
 </resources>
