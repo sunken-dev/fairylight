@@ -37,6 +37,7 @@ class AlertRingerTest {
         val channel = manager.getNotificationChannel(posted.channelId)
         assertEquals(NotificationManager.IMPORTANCE_HIGH, channel.importance)
         assertEquals(AudioAttributes.USAGE_ALARM, channel.audioAttributes.usage)
+        assertEquals("by default the app's own alarm sound", AlertRinger.appSound(app), channel.sound)
         assertTrue(channel.shouldVibrate())
         assertTrue(shadowOf(posted).contentText.toString().contains("Bar"))
     }
@@ -85,6 +86,13 @@ class AlertRingerTest {
         val secondChannel = shadowOf(manager).allNotifications.single().channelId
         assertEquals(second, manager.getNotificationChannel(secondChannel).sound)
         assertNull("the channel of the earlier sound is removed", manager.getNotificationChannel(firstChannel))
+    }
+
+    @Test
+    fun the_phones_alarm_sound_can_be_chosen_instead() {
+        AlertRinger(app, prefs = { AlertPrefs(soundUri = AlertPrefs.PHONE_ALARM) }).update(MessageId(1), place = null)
+        val channel = manager.getNotificationChannel(shadowOf(manager).allNotifications.single().channelId)
+        assertEquals(android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_ALARM), channel.sound)
     }
 
     @Test

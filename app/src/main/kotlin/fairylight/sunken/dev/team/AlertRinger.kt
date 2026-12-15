@@ -122,12 +122,20 @@ class AlertRinger(private val context: Context, private val prefs: () -> AlertPr
      * own; channels of earlier choices are removed. The default alarm sound keeps [CHANNEL_ID].
      */
     private fun ensureSoundChannel(soundUri: String?): String {
-        val id = if (soundUri == null) CHANNEL_ID else SOUND_CHANNEL_PREFIX + Integer.toHexString(soundUri.hashCode())
+        val id = when (soundUri) {
+            null -> APP_SOUND_CHANNEL_ID
+            AlertPrefs.PHONE_ALARM -> CHANNEL_ID
+            else -> SOUND_CHANNEL_PREFIX + Integer.toHexString(soundUri.hashCode())
+        }
         manager.notificationChannels
-            .filter { (it.id == CHANNEL_ID || it.id.startsWith(SOUND_CHANNEL_PREFIX)) && it.id != id }
+            .filter { (it.id == CHANNEL_ID || it.id == APP_SOUND_CHANNEL_ID || it.id.startsWith(SOUND_CHANNEL_PREFIX)) && it.id != id }
             .forEach { manager.deleteNotificationChannel(it.id) }
         if (manager.getNotificationChannel(id) != null) return id
-        val sound = soundUri?.toUri() ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+        val sound = when (soundUri) {
+            null -> appSound(context)
+            AlertPrefs.PHONE_ALARM -> RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+            else -> soundUri.toUri()
+        }
         val channel = NotificationChannel(id, context.getString(R.string.ringing_channel), NotificationManager.IMPORTANCE_HIGH).apply {
             setSound(sound, AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
             enableVibration(true)
@@ -138,11 +146,15 @@ class AlertRinger(private val context: Context, private val prefs: () -> AlertPr
         return id
     }
 
-    private companion object {
-        const val CHANNEL_ID = "alerts"
-        const val VIBRATE_CHANNEL_ID = "alerts_vibrate"
-        const val SOUND_CHANNEL_PREFIX = "alerts_sound_"
-        val VIBRATION = longArrayOf(0, 600, 300, 600, 300, 600)
-        const val NOTIFICATION_ID = 4
+    companion object {
+        /** The app's own alarm sound, the same on every phone. */
+        fun appSound(context: Context): Uri = "android.resource://${context.packageName}/${R.raw.fairylight_alarm}".toUri()
+
+        private const val CHANNEL_ID = "alerts"
+        private const val VIBRATE_CHANNEL_ID = "alerts_vibrate"
+        private const val SOUND_CHANNEL_PREFIX = "alerts_sound_"
+        private const val APP_SOUND_CHANNEL_ID = "alerts_app_sound"
+        private val VIBRATION = longArrayOf(0, 600, 300, 600, 300, 600)
+        private const val NOTIFICATION_ID = 4
     }
 }

@@ -402,8 +402,6 @@
     <string name="settings_alert_settings">Alert sound</string>
     <string name="settings_alert_settings_summary">Sound, volume and silent mode</string>
     <string name="settings_alert_tone">Sound</string>
-    <string name="settings_alert_tone_summary">Tap to choose. The phone plays each sound when you select it.</string>
-    <string name="settings_alert_tone_default">Phone\'s alarm sound</string>
     <string name="settings_silent_mode">Silent mode</string>
     <string name="team_status_left">Left</string>
     <string name="network_legend_silent">Silent</string>
@@ -418,4 +416,11 @@
     <string name="organizer_silent_alarms_hint">Team phones only vibrate for alerts, whatever each phone is set to.</string>
     <string name="organizer_default_alarm_sound">Always the app\'s alarm sound</string>
     <string name="organizer_default_alarm_sound_hint">Team phones ring with Fairylight\'s own sound, whatever each phone is set to.</string>
+    <string name="alert_tone_app">Fairylight alarm (default)</string>
+    <string name="alert_tone_app_play">Play the Fairylight alarm</string>
+    <string name="alert_tone_phone">Phone\'s alarm sound</string>
+    <string name="alert_tone_other">Other sound…</string>
+    <string name="alert_tone_other_named">Other: %1$s</string>
+    <string name="alert_rule_silent">For tonight\'s event the organizer set alerts to vibrate only.</string>
+    <string name="alert_rule_app_sound">For tonight\'s event the organizer set alerts to the Fairylight alarm.</string>
 </resources>

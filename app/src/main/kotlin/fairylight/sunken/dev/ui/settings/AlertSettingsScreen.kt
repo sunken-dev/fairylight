@@ -1,5 +1,8 @@
 package fairylight.sunken.dev.ui.settings
 
+import androidx.compose.ui.draw.alpha
+import androidx.compose.material3.Surface
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -12,7 +15,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Icon
@@ -42,11 +44,16 @@ import fairylight.sunken.dev.ui.common.AppTopBar
 @Composable
 fun AlertSettingsScreen(
     prefs: AlertPrefs,
-    soundName: String,
+    customSoundName: String?,
     onRingWhenSilent: (Boolean) -> Unit,
     onAlertSound: (AlertSound) -> Unit,
+    onUseAppSound: () -> Unit,
+    onUsePhoneSound: () -> Unit,
     onPickSound: () -> Unit,
+    onPreviewAppSound: () -> Unit,
     onBack: () -> Unit,
+    /** Set when tonight's organizer decided how alerts ring; says so above the options. */
+    ruleNote: String? = null,
 ) {
     Scaffold(
         containerColor = Color.Transparent,
@@ -65,6 +72,11 @@ fun AlertSettingsScreen(
             Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            if (ruleNote != null) {
+                Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.fillMaxWidth()) {
+                    Text(ruleNote, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(16.dp))
+                }
+            }
             SettingsGroup(stringResource(R.string.settings_alert_sound)) {
                 Column(Modifier.selectableGroup()) {
                     listOf(
@@ -86,14 +98,23 @@ fun AlertSettingsScreen(
                 }
             }
             SettingsGroup(stringResource(R.string.settings_alert_tone)) {
-                // The phone's own sound picker lists every alarm sound and plays it on selection.
                 val canPick = prefs.sound != AlertSound.VIBRATE_ONLY
-                ListItem(
-                    headlineContent = { Text(soundName) },
-                    supportingContent = { Text(stringResource(R.string.settings_alert_tone_summary)) },
-                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                    modifier = Modifier.clickable(enabled = canPick, role = Role.Button, onClick = onPickSound),
-                )
+                val custom = prefs.soundUri != null && prefs.soundUri != AlertPrefs.PHONE_ALARM
+                Column(Modifier.selectableGroup()) {
+                    SoundRow(stringResource(R.string.alert_tone_app), selected = prefs.soundUri == null, enabled = canPick, onClick = onUseAppSound) {
+                        IconButton(onClick = onPreviewAppSound, enabled = canPick) {
+                            Icon(Icons.Filled.PlayArrow, contentDescription = stringResource(R.string.alert_tone_app_play))
+                        }
+                    }
+                    SoundRow(stringResource(R.string.alert_tone_phone), selected = prefs.soundUri == AlertPrefs.PHONE_ALARM, enabled = canPick, onClick = onUsePhoneSound)
+                    // The phone's own picker lists every alarm sound and plays it on selection.
+                    SoundRow(
+                        if (custom && customSoundName != null) stringResource(R.string.alert_tone_other_named, customSoundName) else stringResource(R.string.alert_tone_other),
+                        selected = custom,
+                        enabled = canPick,
+                        onClick = onPickSound,
+                    )
+                }
             }
             SettingsGroup(stringResource(R.string.settings_silent_mode)) {
                 ListItem(
@@ -105,5 +126,21 @@ fun AlertSettingsScreen(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun SoundRow(label: String, selected: Boolean, enabled: Boolean, onClick: () -> Unit, trailing: @Composable () -> Unit = {}) {
+    Row(
+        Modifier.fillMaxWidth()
+            .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onClick)
+            .heightIn(min = 48.dp)
+            .padding(start = 16.dp, end = 4.dp)
+            .alpha(if (enabled) 1f else 0.38f),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(selected = selected, onClick = null, enabled = enabled)
+        Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f).padding(start = 12.dp))
+        trailing()
     }
 }

@@ -18,9 +18,14 @@ enum class AlertSound {
 data class AlertPrefs(
     val ringWhenSilent: Boolean = true,
     val sound: AlertSound = AlertSound.ALARM_VOLUME,
-    /** The chosen ringing sound (a content URI); null: the phone's default alarm sound. */
+    /** The ringing sound: null for the app's own alarm sound, [PHONE_ALARM] for the phone's, else a content URI. */
     val soundUri: String? = null,
 ) {
+    companion object {
+        /** [soundUri] value for the phone's own default alarm sound. */
+        const val PHONE_ALARM = "phone-alarm"
+    }
+
     /** This phone's choice under the organizer's rules for [event]: silent alarms only vibrate; the default-sound rule uses the app's sound. */
     fun within(event: EventInfo?): AlertPrefs = when {
         event == null -> this

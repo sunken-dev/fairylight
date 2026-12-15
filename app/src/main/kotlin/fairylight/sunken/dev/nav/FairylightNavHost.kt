@@ -1,5 +1,6 @@
 package fairylight.sunken.dev.nav
 
+import androidx.compose.runtime.DisposableEffect
 import androidx.core.net.toUri
 import fairylight.sunken.dev.ui.settings.AlertSettingsScreen
 import fairylight.sunken.dev.ui.settings.PickAlertSound
@@ -488,23 +489,34 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
             }
             entry<Route.AlertSettings> {
                 val prefs by container.alertPrefs.collectAsStateWithLifecycle()
+                val mode by container.events.mode.collectAsStateWithLifecycle()
                 val scope = rememberCoroutineScope()
-                val defaultName = stringResource(R.string.settings_alert_tone_default)
-                val soundName = remember(prefs.soundUri) {
-                    prefs.soundUri?.let { uri ->
-                        runCatching { android.media.RingtoneManager.getRingtone(appContext, uri.toUri())?.getTitle(appContext) }.getOrNull()
-                    } ?: defaultName
+                val custom = prefs.soundUri?.takeUnless { it == fairylight.sunken.dev.team.AlertPrefs.PHONE_ALARM }
+                val customName = remember(custom) {
+                    custom?.let { uri -> runCatching { android.media.RingtoneManager.getRingtone(appContext, uri.toUri())?.getTitle(appContext) }.getOrNull() }
+                }
+                val event = mode.event
+                val ruleNote = when {
+                    event?.silentAlarms == true -> stringResource(R.string.alert_rule_silent)
+                    event?.defaultAlarmSound == true -> stringResource(R.string.alert_rule_app_sound)
+                    else -> null
                 }
                 val picker = rememberLauncherForActivityResult(PickAlertSound()) { picked ->
                     if (picked != null) scope.launch { container.settings.setAlertSoundUri(picked.value) }
                 }
+                val preview = remember { android.media.RingtoneManager.getRingtone(appContext, fairylight.sunken.dev.team.AlertRinger.appSound(appContext)) }
+                DisposableEffect(Unit) { onDispose { preview?.stop() } }
                 AlertSettingsScreen(
                     prefs = prefs,
-                    soundName = soundName,
+                    customSoundName = customName,
                     onRingWhenSilent = { scope.launch { container.settings.setRingWhenSilent(it) } },
                     onAlertSound = { scope.launch { container.settings.setAlertSound(it) } },
+                    onUseAppSound = { scope.launch { container.settings.setAlertSoundUri(null) } },
+                    onUsePhoneSound = { scope.launch { container.settings.setAlertSoundUri(fairylight.sunken.dev.team.AlertPrefs.PHONE_ALARM) } },
                     onPickSound = { picker.launch(prefs.soundUri) },
+                    onPreviewAppSound = { preview?.run { stop(); play() } },
                     onBack = { backStack.removeLastOrNull() },
+                    ruleNote = ruleNote,
                 )
             }
             entry<Route.Settings> {
