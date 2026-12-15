@@ -43,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import fairylight.core.event.TeamCode
 import fairylight.sunken.dev.R
@@ -50,8 +51,9 @@ import fairylight.sunken.dev.ui.common.AppTopBar
 import fairylight.sunken.dev.ui.guest.GuestStatusCard
 import fairylight.sunken.dev.ui.guest.StatusTone
 
-private enum class TeamTab(val label: Int, val icon: ImageVector) {
+private enum class TeamTab(val label: Int, val vector: ImageVector? = null, val drawable: Int? = null) {
     ALERTS(R.string.team_tab_alerts, Icons.Filled.Notifications),
+    CHAT(R.string.team_tab_chat, drawable = R.drawable.ic_tab_chat),
     TEAM(R.string.team_tab_team, Icons.Filled.AccountCircle),
     MORE(R.string.team_tab_more, Icons.Filled.Menu),
 }
@@ -109,9 +111,9 @@ fun TeamHomeScreen(
                         onClick = { tab = entry.ordinal },
                         icon = {
                             if (entry == TeamTab.ALERTS && openAlerts > 0) {
-                                BadgedBox(badge = { Badge { Text(openAlerts.toString()) } }) { Icon(entry.icon, contentDescription = null) }
+                                BadgedBox(badge = { Badge { Text(openAlerts.toString()) } }) { TabIcon(entry) }
                             } else {
-                                Icon(entry.icon, contentDescription = null)
+                                TabIcon(entry)
                             }
                         },
                         label = { Text(stringResource(entry.label)) },
@@ -148,10 +150,16 @@ fun TeamHomeScreen(
             Box(Modifier.weight(1f)) {
                 when (TeamTab.entries.getOrElse(tab) { TeamTab.ALERTS }) {
                     TeamTab.ALERTS -> AlertsTab(team, ui, actions)
+                    TeamTab.CHAT -> ChatTab(ui, actions)
                     TeamTab.TEAM -> TeamToolsTab(team, ui, actions)
                     TeamTab.MORE -> MoreTab(team, ui, actions, onShowCodes)
                 }
             }
         }
     }
+}
+
+@Composable
+private fun TabIcon(tab: TeamTab) {
+    if (tab.vector != null) Icon(tab.vector, contentDescription = null) else Icon(painterResource(tab.drawable!!), contentDescription = null)
 }

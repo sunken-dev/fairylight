@@ -387,4 +387,6 @@
     <string name="feed_filtered_empty">Nothing here yet.</string>
     <string name="missing_card_title">Missing: %1$s</string>
     <string name="anchor_explain">Plug it in and leave it at a fixed spot. Calls it hears get its zone, so the team knows where to go. It never rings. Team members can change the zone later by scanning the code on its screen.</string>
+    <string name="team_tab_chat">Chat</string>
+    <string name="chat_empty">No messages yet. What you write here goes to the whole team.</string>
 </resources>

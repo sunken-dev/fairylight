@@ -55,6 +55,7 @@ class TeamViewModel(
             busy = part.busy,
             olderCodeSeen = part.olderAt != null && wallNow - part.olderAt < OLD_CODE_BANNER_MILLIS,
             publicAlerts = part.publicAlerts,
+            myMember = session.memberId,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TeamUi.EMPTY.copy(monoNow = clock.nowMillis(), wallNow = wallClock()))
 

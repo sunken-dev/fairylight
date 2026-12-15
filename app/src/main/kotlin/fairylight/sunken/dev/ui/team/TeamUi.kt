@@ -28,6 +28,8 @@ data class TeamUi(
     val olderCodeSeen: Boolean = false,
     /** Public alerts showing on guest phones, newest first. */
     val publicAlerts: List<ShownPublicAlert> = emptyList(),
+    /** This phone's member id, to tell its own chat messages from others'. */
+    val myMember: Long? = null,
 ) {
     fun wallTimeOf(monoMillis: Long): Long = wallNow - (monoNow - monoMillis)
 

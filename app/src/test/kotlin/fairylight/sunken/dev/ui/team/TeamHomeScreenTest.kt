@@ -16,6 +16,7 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
@@ -309,31 +310,26 @@ class TeamHomeScreenTest {
 
     @Test
     @Config(qualifiers = "w411dp-h2400dp")
-    fun team_tab_shows_status_broadcasts_and_missing_persons() {
+    fun team_tab_shows_status_and_missing_persons() {
         val actions = mutableListOf<String>()
         val ui = TeamUi.EMPTY.copy(
             monoNow = now,
             wallNow = now,
-            broadcasts = listOf(fairylight.core.team.TeamMessage.Broadcast(MessageId(1), now - minute, "Meet at the bar", "Kim")),
             statuses = listOf(fairylight.core.team.MemberStatus(1, "Kim", busy = true, lastHeardWall = now - 3 * minute)),
             missing = listOf(fairylight.core.team.MissingPerson(MessageId(9), "17", "Red jacket", "Sam", now - 10 * minute)),
         )
         show(ui, TeamActions(
-            broadcast = { actions += "broadcast:$it" },
             setBusy = { actions += "busy:$it" },
             markFound = { actions += "found:${it.value}" },
             reportMissing = { who, note -> actions += "missing:$who:$note" },
         ))
         rule.onNode(hasText("Team") and SemanticsMatcher.expectValue(SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Tab)).performClick()
-        rule.onNodeWithText("Meet at the bar", substring = true).performScrollTo().assertIsDisplayed()
         rule.onNode(hasText("Kim") and hasText("Busy")).assertExists()
         rule.onNodeWithText("3 min ago", substring = true).assertExists()
         rule.onNodeWithText("Red jacket", substring = true).performScrollTo().assertIsDisplayed()
         rule.onNodeWithText("Found").performScrollTo().performClick()
-        rule.onNodeWithText("Message to the team").performScrollTo().performTextInput("All good")
-        rule.onNodeWithText("Send to the team").performScrollTo().performClick()
         rule.onNodeWithText("I'm busy").performScrollTo().performClick()
-        assertTrue(actions.containsAll(listOf("found:9", "broadcast:All good", "busy:true")))
+        assertTrue(actions.containsAll(listOf("found:9", "busy:true")))
     }
 
     @Test
@@ -442,6 +438,33 @@ class TeamHomeScreenTest {
         rule.onNodeWithText("Earlier").assertDoesNotExist()
         rule.onNodeWithText("Found").performClick()
         assertEquals(listOf(MessageId(9)), found)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h2400dp")
+    fun chat_shows_own_messages_on_the_right_and_others_on_the_left_and_sends() {
+        val sent = mutableListOf<String>()
+        val me = 7L
+        val ui = TeamUi.EMPTY.copy(
+            monoNow = now,
+            wallNow = now,
+            myMember = me,
+            broadcasts = listOf(
+                fairylight.core.team.TeamMessage.Broadcast(MessageId(2), now - minute, "On my way", "Sam", member = me),
+                fairylight.core.team.TeamMessage.Broadcast(MessageId(1), now - 2 * minute, "Meet at the bar", "Kim", member = 3),
+            ),
+        )
+        show(ui, TeamActions(broadcast = { sent += it }))
+        rule.onNode(hasText("Chat") and SemanticsMatcher.expectValue(SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Tab)).performClick()
+        val mine = rule.onNodeWithText("On my way", substring = true).getBoundsInRoot()
+        val theirs = rule.onNodeWithText("Meet at the bar", substring = true).getBoundsInRoot()
+        assertTrue("own message on the right", mine.left > theirs.left)
+        assertTrue("newest at the bottom", mine.top > theirs.top)
+        rule.onNodeWithText("Kim").assertIsDisplayed()
+        rule.onNodeWithText("Sam").assertDoesNotExist()
+        rule.onNodeWithText("Message to the team").performTextInput("All good")
+        rule.onNodeWithContentDescription("Send to the team").performClick()
+        assertEquals(listOf("All good"), sent)
     }
 
     @Test
