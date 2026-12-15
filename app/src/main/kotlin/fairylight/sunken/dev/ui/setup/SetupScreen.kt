@@ -54,7 +54,6 @@ fun SetupStepContent(
     modifier: Modifier = Modifier,
 ) {
     val content = stepContent(step, permissionsPermanentlyDenied)
-    val ready = step == SetupStep.READY
     val stepNumber = step.ordinal + 1
     val steps = SetupStep.entries.size
     // Same frame as the other screens: title bar with the progress right under it, the step in
@@ -98,8 +97,8 @@ fun SetupStepContent(
         ) {
             IconBadge(
                 content.icon,
-                container = if (ready) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.primaryContainer,
-                content = if (ready) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onPrimaryContainer,
+                container = MaterialTheme.colorScheme.primaryContainer,
+                content = MaterialTheme.colorScheme.primary,
                 size = 72.dp,
             )
             Text(
