@@ -27,6 +27,10 @@ sealed interface Route : NavKey {
     @Serializable
     data object Settings : Route
 
+    /** Team: how alerts ring (sound, volume, silent mode). */
+    @Serializable
+    data object AlertSettings : Route
+
     @Serializable
     data object Scan : Route
 

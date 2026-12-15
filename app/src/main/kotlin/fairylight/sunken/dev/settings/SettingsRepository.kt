@@ -61,12 +61,16 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         AlertPrefs(
             ringWhenSilent = it[ALERT_RING_WHEN_SILENT] ?: true,
             sound = it[ALERT_SOUND]?.let { name -> AlertSound.entries.firstOrNull { sound -> sound.name == name } } ?: AlertSound.ALARM_VOLUME,
+            soundUri = it[ALERT_SOUND_URI],
         )
     }
 
     suspend fun setRingWhenSilent(value: Boolean) = set(ALERT_RING_WHEN_SILENT, value)
 
     suspend fun setAlertSound(sound: AlertSound) = dataStore.edit { it[ALERT_SOUND] = sound.name }
+
+    /** [uri] null: back to the phone's default alarm sound. */
+    suspend fun setAlertSoundUri(uri: String?) = dataStore.edit { if (uri != null) it[ALERT_SOUND_URI] = uri else it.remove(ALERT_SOUND_URI) }
 
     /** Name and pronouns from Settings; null until set. */
     val userProfile: Flow<UserProfile?> = dataStore.data.map { prefs ->
@@ -159,6 +163,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         val USER_PRONOUNS = stringPreferencesKey("user_pronouns")
         val ALERT_RING_WHEN_SILENT = booleanPreferencesKey("alert_ring_when_silent")
         val ALERT_SOUND = stringPreferencesKey("alert_sound")
+        val ALERT_SOUND_URI = stringPreferencesKey("alert_sound_uri")
     }
 }
 

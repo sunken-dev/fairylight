@@ -1,5 +1,9 @@
 package fairylight.sunken.dev.nav
 
+import androidx.core.net.toUri
+import fairylight.sunken.dev.ui.settings.AlertSettingsScreen
+import fairylight.sunken.dev.ui.settings.PickAlertSound
+import androidx.activity.compose.rememberLauncherForActivityResult
 import fairylight.sunken.dev.settings.Tours
 import fairylight.sunken.dev.ui.practice.TourOffer
 import androidx.compose.ui.unit.dp
@@ -482,6 +486,27 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                 }
                 DebugScreen(viewModel = vm, techLog = container.techLog, onBack = { backStack.removeLastOrNull() })
             }
+            entry<Route.AlertSettings> {
+                val prefs by container.alertPrefs.collectAsStateWithLifecycle()
+                val scope = rememberCoroutineScope()
+                val defaultName = stringResource(R.string.settings_alert_tone_default)
+                val soundName = remember(prefs.soundUri) {
+                    prefs.soundUri?.let { uri ->
+                        runCatching { android.media.RingtoneManager.getRingtone(appContext, uri.toUri())?.getTitle(appContext) }.getOrNull()
+                    } ?: defaultName
+                }
+                val picker = rememberLauncherForActivityResult(PickAlertSound()) { picked ->
+                    if (picked != null) scope.launch { container.settings.setAlertSoundUri(picked.value) }
+                }
+                AlertSettingsScreen(
+                    prefs = prefs,
+                    soundName = soundName,
+                    onRingWhenSilent = { scope.launch { container.settings.setRingWhenSilent(it) } },
+                    onAlertSound = { scope.launch { container.settings.setAlertSound(it) } },
+                    onPickSound = { picker.launch(prefs.soundUri) },
+                    onBack = { backStack.removeLastOrNull() },
+                )
+            }
             entry<Route.Settings> {
                 val mode by container.events.mode.collectAsStateWithLifecycle()
                 val taps = remember { TapCounter(now = container.clock::nowMillis) }
@@ -528,11 +553,8 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                         },
                     )
                 }
-                val alertPrefs by container.alertPrefs.collectAsStateWithLifecycle()
                 SettingsScreen(
-                    alertPrefs = alertPrefs,
-                    onRingWhenSilent = { settingsScope.launch { container.settings.setRingWhenSilent(it) } },
-                    onAlertSound = { settingsScope.launch { container.settings.setAlertSound(it) } },
+                    onAlertSettings = { backStack.add(Route.AlertSettings) },
                     onUseAsAnchor = if (teamMode != null) ({ pickingAnchor = true }) else null,
                     profile = (me as? ProfileState.Loaded)?.profile?.display,
                     onEditProfile = { editingMe = true },

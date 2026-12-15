@@ -19,7 +19,7 @@ Record device model, Android version and app version for every run.
 - [ ] Vendor step: the menu path shown matches the phone (paths are unverified assumptions; note corrections).
 - [ ] "You're ready" leads to the start screen, which asks once **Take a quick tour?**; **Start tour** opens the guest tour, **Not now** never asks again (until a tour version is raised). The start screen only offers **Scan the code**; organizing is in Settings.
 - [ ] Joining as a team member the first time (after setting the name) asks once for the **team tour**.
-- [ ] Settings › Help has **Guest tour** and **Team tour**, both always available.
+- [ ] Settings › Help has **Guest tour**; team phones also have **Team tour**.
 
 ## Guest home
 
@@ -95,7 +95,7 @@ Needs two or three phones on the same build: one guest phone, one or two team ph
 - [ ] Organizer turns **Reporters choose the zone** off: the report dialog shows the last zone fixed.
 - [ ] Guest holds the firefly. Within a few seconds each team phone shows the alert under **Alerts** (zone, "just now", "Nobody has answered yet") and **rings**: alarm sound and vibration, repeating.
 - [ ] Ringing with the screen off and the phone locked: the heads-up notification shows "Someone needs help · Zone"; tapping it opens the team home.
-- [ ] Ringing in **silent mode** (ringer off) – record whether the alarm sound plays (ASSUMPTION: alarm usage plays; Do Not Disturb is not bypassed). Settings › **Alerts**: with **Ring in silent mode** off, a silenced phone only vibrates; **Vibrate only** never plays a sound; **Full volume** rings at full alarm volume and the alarm volume is back to its old level after **I'm coming**.
+- [ ] Ringing in **silent mode** (ringer off) – record whether the alarm sound plays (ASSUMPTION: alarm usage plays; Do Not Disturb is not bypassed). Settings › **Alert sound** (team phones only): pick a **Sound** in the phone's picker and check the next alert plays it; with **Ring in silent mode** off, a silenced phone only vibrates; **Vibrate only** never plays a sound; **Full volume** rings at full alarm volume and the alarm volume is back to its old level after **I'm coming**.
 - [ ] Guest shows **Received** without any team action (only one team phone confirms).
 - [ ] Team taps **I'm coming**: all team phones stop ringing, the guest shows **Someone is coming**, the tapping phone shows "You are coming".
 - [ ] Guest adds a wrist number or name: the team card shows it marked "not checked".

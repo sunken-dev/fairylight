@@ -1,5 +1,6 @@
 package fairylight.sunken.dev.team
 
+import androidx.core.net.toUri
 import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
@@ -10,6 +11,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.AudioAttributes
 import android.media.AudioManager
+import android.net.Uri
 import android.media.RingtoneManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
@@ -50,8 +52,8 @@ class AlertRinger(private val context: Context, private val prefs: () -> AlertPr
         }
         val choice = prefs()
         val withSound = choice.withSound(phoneSilenced = audio.ringerMode != AudioManager.RINGER_MODE_NORMAL)
-        val channelId = if (withSound) CHANNEL_ID else VIBRATE_CHANNEL_ID
-        ensureChannels()
+        val channelId = if (withSound) ensureSoundChannel(choice.soundUri) else VIBRATE_CHANNEL_ID
+        ensureVibrateChannel()
         if (withSound && choice.sound == AlertSound.FULL_VOLUME) raiseVolume() else restoreVolume()
         val open = PendingIntent.getActivity(
             context,
@@ -102,7 +104,7 @@ class AlertRinger(private val context: Context, private val prefs: () -> AlertPr
         }
     }
 
-    private fun ensureChannels() {
+    private fun ensureVibrateChannel() {
         if (manager.getNotificationChannel(VIBRATE_CHANNEL_ID) == null) {
             manager.createNotificationChannel(
                 NotificationChannel(VIBRATE_CHANNEL_ID, context.getString(R.string.ringing_channel_vibrate), NotificationManager.IMPORTANCE_HIGH).apply {
@@ -113,22 +115,33 @@ class AlertRinger(private val context: Context, private val prefs: () -> AlertPr
                 },
             )
         }
-        if (manager.getNotificationChannel(CHANNEL_ID) != null) return
-        val channel = NotificationChannel(CHANNEL_ID, context.getString(R.string.ringing_channel), NotificationManager.IMPORTANCE_HIGH).apply {
-            setSound(
-                RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM),
-                AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build(),
-            )
+    }
+
+    /**
+     * The sound of a channel is fixed once it exists, so every chosen sound gets a channel of its
+     * own; channels of earlier choices are removed. The default alarm sound keeps [CHANNEL_ID].
+     */
+    private fun ensureSoundChannel(soundUri: String?): String {
+        val id = if (soundUri == null) CHANNEL_ID else SOUND_CHANNEL_PREFIX + Integer.toHexString(soundUri.hashCode())
+        manager.notificationChannels
+            .filter { (it.id == CHANNEL_ID || it.id.startsWith(SOUND_CHANNEL_PREFIX)) && it.id != id }
+            .forEach { manager.deleteNotificationChannel(it.id) }
+        if (manager.getNotificationChannel(id) != null) return id
+        val sound = soundUri?.toUri() ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+        val channel = NotificationChannel(id, context.getString(R.string.ringing_channel), NotificationManager.IMPORTANCE_HIGH).apply {
+            setSound(sound, AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
             enableVibration(true)
             vibrationPattern = VIBRATION
             lockscreenVisibility = Notification.VISIBILITY_PUBLIC
         }
         manager.createNotificationChannel(channel)
+        return id
     }
 
     private companion object {
         const val CHANNEL_ID = "alerts"
         const val VIBRATE_CHANNEL_ID = "alerts_vibrate"
+        const val SOUND_CHANNEL_PREFIX = "alerts_sound_"
         val VIBRATION = longArrayOf(0, 600, 300, 600, 300, 600)
         const val NOTIFICATION_ID = 4
     }

@@ -1,15 +1,6 @@
 package fairylight.sunken.dev.ui.settings
 
-import fairylight.sunken.dev.team.AlertSound
-import fairylight.sunken.dev.team.AlertPrefs
-import androidx.compose.ui.Alignment
-import androidx.compose.material3.Switch
-import androidx.compose.material3.RadioButton
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.selection.selectable
+import androidx.compose.material.icons.filled.Notifications
 import fairylight.sunken.dev.ui.common.transparentBarColors
 import androidx.compose.ui.graphics.Color
 import android.content.Intent
@@ -87,9 +78,7 @@ fun SettingsScreen(
     profile: String? = null,
     onEditProfile: () -> Unit = {},
     onUseAsAnchor: (() -> Unit)? = null,
-    alertPrefs: AlertPrefs? = null,
-    onRingWhenSilent: (Boolean) -> Unit = {},
-    onAlertSound: (AlertSound) -> Unit = {},
+    onAlertSettings: () -> Unit = {},
 ) {
     val context = LocalContext.current
     var confirmLeave by rememberSaveable { mutableStateOf(false) }
@@ -114,42 +103,9 @@ fun SettingsScreen(
             SettingsGroup(stringResource(R.string.settings_group_you)) {
                 SettingsRow(Icons.Filled.Person, stringResource(R.string.settings_profile), profile ?: stringResource(R.string.settings_profile_unset), onEditProfile)
             }
-            if (event == EventSettingsState.TEAM && alertPrefs != null) {
+            if (event == EventSettingsState.TEAM) {
                 SettingsGroup(stringResource(R.string.settings_group_alerts)) {
-                    ListItem(
-                        headlineContent = { Text(stringResource(R.string.settings_ring_silent)) },
-                        supportingContent = { Text(stringResource(R.string.settings_ring_silent_summary)) },
-                        trailingContent = { Switch(checked = alertPrefs.ringWhenSilent, onCheckedChange = null) },
-                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                        modifier = Modifier.toggleable(
-                            value = alertPrefs.ringWhenSilent,
-                            role = Role.Switch,
-                            onValueChange = onRingWhenSilent,
-                        ),
-                    )
-                    Text(
-                        stringResource(R.string.settings_alert_sound),
-                        style = MaterialTheme.typography.titleSmall,
-                        modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 4.dp),
-                    )
-                    Column(Modifier.selectableGroup()) {
-                        listOf(
-                            AlertSound.ALARM_VOLUME to R.string.alert_sound_alarm,
-                            AlertSound.FULL_VOLUME to R.string.alert_sound_full,
-                            AlertSound.VIBRATE_ONLY to R.string.alert_sound_vibrate,
-                        ).forEach { (sound, label) ->
-                            Row(
-                                Modifier.fillMaxWidth()
-                                    .selectable(selected = alertPrefs.sound == sound, role = Role.RadioButton, onClick = { onAlertSound(sound) })
-                                    .heightIn(min = 48.dp)
-                                    .padding(horizontal = 16.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                RadioButton(selected = alertPrefs.sound == sound, onClick = null)
-                                Text(stringResource(label), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = 12.dp))
-                            }
-                        }
-                    }
+                    SettingsRow(Icons.Filled.Notifications, stringResource(R.string.settings_alert_settings), stringResource(R.string.settings_alert_settings_summary), onAlertSettings)
                 }
             }
             SettingsGroup(stringResource(R.string.settings_group_event)) {
@@ -177,7 +133,9 @@ fun SettingsScreen(
             }
             SettingsGroup(stringResource(R.string.settings_group_help)) {
                 SettingsRow(Icons.Filled.PlayArrow, stringResource(R.string.settings_tour_guest), stringResource(R.string.settings_tour_guest_summary), onGuestTour)
-                SettingsRow(Icons.Filled.PlayArrow, stringResource(R.string.settings_tour_team), stringResource(R.string.settings_tour_team_summary), onTeamTour)
+                if (event == EventSettingsState.TEAM) {
+                    SettingsRow(Icons.Filled.PlayArrow, stringResource(R.string.settings_tour_team), stringResource(R.string.settings_tour_team_summary), onTeamTour)
+                }
                 SettingsRow(Icons.Filled.Build, stringResource(R.string.settings_setup), stringResource(R.string.settings_setup_summary), onSetupGuide)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     SettingsRow(
@@ -222,7 +180,7 @@ fun SettingsScreen(
 }
 
 @Composable
-private fun SettingsGroup(title: String, content: @Composable () -> Unit) {
+internal fun SettingsGroup(title: String, content: @Composable () -> Unit) {
     Text(
         title,
         style = MaterialTheme.typography.labelLarge,

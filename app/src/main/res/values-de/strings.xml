@@ -403,4 +403,10 @@
     <string name="settings_tour_team_summary">Rufe, Meldungen und Chat. Es wird nichts gesendet.</string>
     <string name="call_teammates_button">Team rufen</string>
     <string name="tab_new">Neu</string>
+    <string name="settings_alert_settings">Ruf-Ton</string>
+    <string name="settings_alert_settings_summary">Ton, Lautstärke und Lautlos-Modus</string>
+    <string name="settings_alert_tone">Ton</string>
+    <string name="settings_alert_tone_summary">Tippen zum Auswählen. Das Handy spielt jeden Ton beim Auswählen ab.</string>
+    <string name="settings_alert_tone_default">Wecker-Ton des Handys</string>
+    <string name="settings_silent_mode">Lautlos-Modus</string>
 </resources>

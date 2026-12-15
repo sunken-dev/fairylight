@@ -18,14 +18,12 @@ class SettingsScreenTest {
 
     private val calls = mutableListOf<String>()
 
-    private fun show(state: EventSettingsState, alerts: fairylight.sunken.dev.team.AlertPrefs? = null) {
+    private fun show(state: EventSettingsState) {
         rule.setContent {
             FairylightTheme {
                 SettingsScreen(
                     event = state,
-                    alertPrefs = alerts,
-                    onRingWhenSilent = { calls += "silent:$it" },
-                    onAlertSound = { calls += "sound:$it" },
+                    onAlertSettings = { calls += "alert settings" },
                     onBack = {},
                     onGuestTour = { calls += "guest tour" },
                     onTeamTour = { calls += "team tour" },
@@ -71,22 +69,22 @@ class SettingsScreenTest {
     }
 
     @Test
-    fun team_phones_choose_how_alerts_ring() {
-        show(EventSettingsState.TEAM, fairylight.sunken.dev.team.AlertPrefs())
-        rule.onNodeWithText("Ring in silent mode").performScrollTo().performClick()
-        rule.onNodeWithText("Vibrate only").performScrollTo().performClick()
-        assertEquals(listOf("silent:false", "sound:VIBRATE_ONLY"), calls)
+    fun team_phones_open_the_alert_sound_page() {
+        show(EventSettingsState.TEAM)
+        rule.onNodeWithText("Alert sound").performScrollTo().performClick()
+        assertEquals(listOf("alert settings"), calls)
     }
 
     @Test
-    fun guests_have_no_alert_settings() {
-        show(EventSettingsState.GUEST, fairylight.sunken.dev.team.AlertPrefs())
-        rule.onNodeWithText("Ring in silent mode").assertDoesNotExist()
-    }
-
-    @Test
-    fun both_tours_can_be_started_from_help() {
+    fun guests_have_no_alert_sound_and_no_team_tour() {
         show(EventSettingsState.GUEST)
+        rule.onNodeWithText("Alert sound").assertDoesNotExist()
+        rule.onNodeWithText("Team tour").assertDoesNotExist()
+    }
+
+    @Test
+    fun team_phones_can_start_both_tours_from_help() {
+        show(EventSettingsState.TEAM)
         rule.onNodeWithText("Guest tour").performScrollTo().performClick()
         rule.onNodeWithText("Team tour").performScrollTo().performClick()
         assertEquals(listOf("guest tour", "team tour"), calls)

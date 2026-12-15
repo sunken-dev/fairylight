@@ -71,6 +71,23 @@ class AlertRingerTest {
     }
 
     @Test
+    fun a_chosen_sound_rings_on_its_own_channel_and_the_old_one_goes() {
+        val first = android.net.Uri.parse("content://media/internal/audio/media/11")
+        val second = android.net.Uri.parse("content://media/internal/audio/media/12")
+        var uri = first.toString()
+        val ringer = AlertRinger(app, prefs = { AlertPrefs(soundUri = uri) })
+        ringer.update(MessageId(1), place = null)
+        val firstChannel = shadowOf(manager).allNotifications.single().channelId
+        assertEquals(first, manager.getNotificationChannel(firstChannel).sound)
+        ringer.update(null, place = null)
+        uri = second.toString()
+        ringer.update(MessageId(2), place = null)
+        val secondChannel = shadowOf(manager).allNotifications.single().channelId
+        assertEquals(second, manager.getNotificationChannel(secondChannel).sound)
+        assertNull("the channel of the earlier sound is removed", manager.getNotificationChannel(firstChannel))
+    }
+
+    @Test
     fun alerts_without_zone_ring_too() {
         ringer.update(MessageId(1), place = null)
         assertEquals(1, shadowOf(manager).allNotifications.size)

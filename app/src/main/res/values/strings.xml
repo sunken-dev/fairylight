@@ -404,4 +404,10 @@
     <string name="settings_tour_team_summary">Alerts, reports and chat. Nothing is sent.</string>
     <string name="call_teammates_button">Call teammates</string>
     <string name="tab_new">New</string>
+    <string name="settings_alert_settings">Alert sound</string>
+    <string name="settings_alert_settings_summary">Sound, volume and silent mode</string>
+    <string name="settings_alert_tone">Sound</string>
+    <string name="settings_alert_tone_summary">Tap to choose. The phone plays each sound when you select it.</string>
+    <string name="settings_alert_tone_default">Phone\'s alarm sound</string>
+    <string name="settings_silent_mode">Silent mode</string>
 </resources>
