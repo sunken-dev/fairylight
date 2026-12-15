@@ -1,6 +1,13 @@
 package fairylight.sunken.dev.ui.team
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.layout.SubcomposeLayout
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -93,53 +100,62 @@ internal fun AlertsTab(team: TeamCode, ui: TeamUi, actions: TeamActions) {
     var calling by rememberSaveable { mutableStateOf(false) }
     var changingZone by rememberSaveable { mutableStateOf(false) }
     var filter by rememberSaveable { mutableStateOf(FeedFilter.ALL) }
-    val open = ui.alerts.filter { it.open }.map { FeedItem.Alert(it) } +
-        ui.missing.filter { it.open }.sortedByDescending { it.atWall }.map { FeedItem.Missing(it) }
-    val allEarlier = (ui.alerts.filter { !it.open }.map { ui.wallTimeOf(it.heardAtMillis) to FeedItem.Alert(it) } +
-        ui.missing.filter { !it.open }.map { it.atWall to FeedItem.Missing(it) } +
-        ui.sightings.map { it.entry.atWall to FeedItem.Sighting(it) })
-        .sortedByDescending { it.first }
-        .map { it.second }
-    val earlier = allEarlier.filter { it.shownFor(filter) }
+    // Wall time = monotonic time + this offset; it only changes when the phone clock is set.
+    val wallOffset = ui.wallNow - ui.monoNow
+    // Sorting and filtering only when the content changes, not on every clock tick.
+    val open = remember(ui.alerts, ui.missing) {
+        ui.alerts.filter { it.open }.map { FeedItem.Alert(it) } +
+            ui.missing.filter { it.open }.sortedByDescending { it.atWall }.map { FeedItem.Missing(it) }
+    }
+    val allEarlier = remember(ui.alerts, ui.missing, ui.sightings, wallOffset) {
+        (ui.alerts.filter { !it.open }.map { it.heardAtMillis + wallOffset to FeedItem.Alert(it) } +
+            ui.missing.filter { !it.open }.map { it.atWall to FeedItem.Missing(it) } +
+            ui.sightings.map { it.entry.atWall to FeedItem.Sighting(it) })
+            .sortedByDescending { it.first }
+            .map { it.second }
+    }
+    val earlier = remember(allEarlier, filter) { allEarlier.filter { it.shownFor(filter) } }
     val reducedMotion = LocalReducedMotion.current
+    val card: @Composable (FeedItem) -> Unit = { item -> FeedCard(team, wallOffset, item, actions) }
     Column(Modifier.fillMaxSize()) {
-        LazyColumn(
-            Modifier.weight(1f).fillMaxWidth(),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            item(key = "zone") { MyZoneRow(team, ui.myZone, onChange = { changingZone = true }) }
-            if (open.isEmpty() && allEarlier.isEmpty()) {
-                item(key = "empty") {
-                    Column(
-                        Modifier.fillParentMaxHeight(0.8f).fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.size(88.dp)) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(Icons.Filled.Notifications, contentDescription = null, modifier = Modifier.size(40.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
-                            }
+        if (open.isEmpty() && allEarlier.isEmpty()) {
+            Column(Modifier.weight(1f).fillMaxWidth().padding(16.dp)) {
+                MyZoneRow(team, ui.myZone, onChange = { changingZone = true })
+                Column(
+                    Modifier.weight(1f).fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.size(88.dp)) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(Icons.Filled.Notifications, contentDescription = null, modifier = Modifier.size(40.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
                         }
-                        Text(stringResource(R.string.alerts_empty), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
                     }
+                    Text(stringResource(R.string.alerts_empty), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
                 }
             }
-            items(open, key = { it.key }) { item ->
-                Box(Modifier.feedPlacement(this, reducedMotion)) { FeedCard(team, ui, item, actions) }
-            }
-            if (allEarlier.isNotEmpty()) {
-                item(key = "earlier") { SectionHeading(stringResource(R.string.feed_earlier)) }
-                item(key = "filter") { FeedFilterRow(filter, onChange = { filter = it }) }
-                if (earlier.isEmpty()) {
-                    item(key = "filtered-empty") {
-                        Text(stringResource(R.string.feed_filtered_empty), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else {
+            PinnedHeaderList(
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                header = {
+                    MyZoneRow(team, ui.myZone, onChange = { changingZone = true })
+                    open.forEach { item -> key(item.key) { card(item) } }
+                    if (allEarlier.isNotEmpty()) {
+                        SectionHeading(stringResource(R.string.feed_earlier))
+                        FeedFilterRow(filter, onChange = { filter = it })
                     }
-                }
-            }
-            items(earlier, key = { it.key }) { item ->
-                Box(Modifier.feedPlacement(this, reducedMotion)) { FeedCard(team, ui, item, actions) }
-            }
+                },
+                items = {
+                    if (allEarlier.isNotEmpty() && earlier.isEmpty()) {
+                        item(key = "filtered-empty", contentType = "hint") {
+                            Text(stringResource(R.string.feed_filtered_empty), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                    items(earlier, key = { it.key }, contentType = { it::class }) { item ->
+                        Box(Modifier.feedPlacement(this, reducedMotion)) { card(item) }
+                    }
+                },
+            )
         }
         Button(
             onClick = { choosing = true },
@@ -165,10 +181,52 @@ internal fun AlertsTab(team: TeamCode, ui: TeamUi, actions: TeamActions) {
 }
 
 @Composable
-private fun FeedCard(team: TeamCode, ui: TeamUi, item: FeedItem, actions: TeamActions) = when (item) {
-    is FeedItem.Alert -> AlertCard(team, ui, item.alert, actions)
-    is FeedItem.Sighting -> SightingCard(team, ui, item.row)
+private fun FeedCard(team: TeamCode, wallOffset: Long, item: FeedItem, actions: TeamActions) = when (item) {
+    is FeedItem.Alert -> AlertCard(team, wallOffset, item.alert, actions)
+    is FeedItem.Sighting -> SightingCard(team, item.row)
     is FeedItem.Missing -> MissingCard(item.person, onFound = { actions.markFound(item.person.id) })
+}
+
+/**
+ * The header (zone, open alerts, filter) stays put and only [items] scroll below it. When the
+ * header leaves less than [minListHeight] for the list, everything scrolls together instead, so
+ * nothing is ever out of reach.
+ */
+@Composable
+private fun PinnedHeaderList(
+    modifier: Modifier,
+    header: @Composable ColumnScope.() -> Unit,
+    items: LazyListScope.() -> Unit,
+    minListHeight: Dp = 160.dp,
+) {
+    val headerColumn: @Composable () -> Unit = {
+        Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = header)
+    }
+    val listPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp)
+    SubcomposeLayout(modifier) { constraints ->
+        val loose = constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity)
+        // Measured only, never placed or announced: it decides whether the header can stay put.
+        val probe = subcompose("probe") { Box(Modifier.clearAndSetSemantics {}) { headerColumn() } }.single().measure(loose)
+        if (probe.height + minListHeight.roundToPx() <= constraints.maxHeight) {
+            val head = subcompose("header", headerColumn).single().measure(loose)
+            val listHeight = constraints.maxHeight - head.height
+            val list = subcompose("list") {
+                LazyColumn(contentPadding = listPadding, verticalArrangement = Arrangement.spacedBy(12.dp), content = items)
+            }.single().measure(constraints.copy(minHeight = listHeight, maxHeight = listHeight))
+            layout(constraints.maxWidth, constraints.maxHeight) {
+                head.place(0, 0)
+                list.place(0, head.height)
+            }
+        } else {
+            val all = subcompose("all") {
+                LazyColumn(contentPadding = listPadding, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    item(key = "header", contentType = "header") { headerColumn() }
+                    items()
+                }
+            }.single().measure(constraints)
+            layout(constraints.maxWidth, constraints.maxHeight) { all.place(0, 0) }
+        }
+    }
 }
 
 @Composable
@@ -180,6 +238,7 @@ private fun FeedFilterRow(filter: FeedFilter, onChange: (FeedFilter) -> Unit) {
                 selected = filter == option,
                 onClick = { onChange(option) },
                 shape = SegmentedButtonDefaults.itemShape(index, filters.size),
+                icon = {},
             ) { Text(stringResource(option.label), maxLines = 1) }
         }
     }
@@ -218,57 +277,46 @@ private fun MyZoneRow(team: TeamCode, zone: ZoneId?, onChange: () -> Unit) {
 }
 
 @Composable
-private fun AlertCard(team: TeamCode, ui: TeamUi, alert: TeamAlert, actions: TeamActions) {
+private fun AlertCard(team: TeamCode, wallOffset: Long, alert: TeamAlert, actions: TeamActions) {
     val open = alert.open
     val urgent = alert.rings
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.extraLarge,
-        border = feedCardBorder(urgent),
-        colors = CardDefaults.cardColors(
-            containerColor = if (urgent) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceContainer,
-            contentColor = if (urgent) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSurface,
-        ),
-    ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            // The texts are read as one item; the buttons stay separate actions.
-            Row(Modifier.semantics(mergeDescendants = true) { heading() }, verticalAlignment = Alignment.Top) {
-                KindBadge(painterResource(if (alert.teammate != null) R.drawable.ic_kind_backup else R.drawable.ic_kind_help), urgent)
-                Column(Modifier.weight(1f).padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(alertTitle(team, alert), style = if (open) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(
-                        "${ago(ui.monoNow, alert.heardAtMillis)} · ${clockTime(ui.wallTimeOf(alert.heardAtMillis))}",
-                        style = MaterialTheme.typography.bodyMedium.merge(TabularNumbers),
-                    )
-                    alert.guest?.let {
-                        val text = if (isWristNumber(team.event.identity, it)) R.string.alert_guest_number else R.string.alert_guest_name
-                        Text(stringResource(text, it), style = MaterialTheme.typography.bodyLarge)
-                    }
-                    if (!alert.hasEventCode) Text(stringResource(R.string.alert_no_code), style = MaterialTheme.typography.bodyMedium)
-                    Text(phaseText(alert), style = MaterialTheme.typography.titleSmall)
-                }
-            }
-            if (open && !alert.mine) {
-                // Always two rows: the main action alone at full width, so its label fits on narrow
-                // phones, and the card keeps its size when someone answers.
-                if (urgent) {
-                    Button(onClick = { actions.imComing(alert.id) }, colors = urgentButtonColors(), modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.alert_coming)) }
-                } else {
-                    FilledTonalButton(onClick = { actions.find(alert) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.alert_find)) }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    val outlinedColors = if (urgent) urgentOutlinedColors() else ButtonDefaults.outlinedButtonColors()
-                    val outlinedBorder = if (urgent) urgentOutlinedBorder() else ButtonDefaults.outlinedButtonBorder(enabled = true)
-                    if (urgent) {
-                        OutlinedButton(onClick = { actions.find(alert) }, colors = outlinedColors, border = outlinedBorder, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.alert_find)) }
-                    }
-                    OutlinedButton(onClick = { actions.resolve(alert.id) }, colors = outlinedColors, border = outlinedBorder, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.alert_resolve)) }
-                }
-            } else if (open) {
-                OutlinedButton(onClick = { actions.resolve(alert.id) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.alert_resolve)) }
-            }
-        }
+    val guest = alert.guest?.let {
+        stringResource(if (isWristNumber(team.event.identity, it)) R.string.alert_guest_number else R.string.alert_guest_name, it)
     }
+    val noCode = if (alert.hasEventCode) null else stringResource(R.string.alert_no_code)
+    FeedCardLayout(
+        icon = painterResource(if (alert.teammate != null) R.drawable.ic_kind_backup else R.drawable.ic_kind_help),
+        title = alertTitle(team, alert),
+        time = clockTime(alert.heardAtMillis + wallOffset),
+        second = phaseText(alert),
+        third = listOfNotNull(guest, noCode).joinToString(" · "),
+        urgent = urgent,
+        actions = when {
+            open && !alert.mine -> {
+                {
+                    // Always two rows: the main action alone at full width, so its label fits on narrow
+                    // phones, and the card keeps its size when someone answers.
+                    if (urgent) {
+                        Button(onClick = { actions.imComing(alert.id) }, colors = urgentButtonColors(), modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.alert_coming)) }
+                    } else {
+                        FilledTonalButton(onClick = { actions.find(alert) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.alert_find)) }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        val outlinedColors = if (urgent) urgentOutlinedColors() else ButtonDefaults.outlinedButtonColors()
+                        val outlinedBorder = if (urgent) urgentOutlinedBorder() else ButtonDefaults.outlinedButtonBorder(enabled = true)
+                        if (urgent) {
+                            OutlinedButton(onClick = { actions.find(alert) }, colors = outlinedColors, border = outlinedBorder, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.alert_find)) }
+                        }
+                        OutlinedButton(onClick = { actions.resolve(alert.id) }, colors = outlinedColors, border = outlinedBorder, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.alert_resolve)) }
+                    }
+                }
+            }
+            open -> {
+                { OutlinedButton(onClick = { actions.resolve(alert.id) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.alert_resolve)) } }
+            }
+            else -> null
+        },
+    )
 }
 
 /** The kind of a feed item at a glance: help call, backup, missing person or reported person. */

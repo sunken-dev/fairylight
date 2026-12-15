@@ -11,6 +11,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.width
+import androidx.compose.ui.unit.height
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -90,9 +91,9 @@ class TeamHomeScreenTest {
     @Config(qualifiers = "w411dp-h2400dp")
     fun alert_card_shows_zone_age_guest_and_actions() {
         val coming = mutableListOf<MessageId>()
-        show(TeamUi.EMPTY.copy(alerts = listOf(alert(guest = "17")), monoNow = now), TeamActions(imComing = { coming += it }))
+        show(TeamUi.EMPTY.copy(alerts = listOf(alert(guest = "17")), monoNow = now, wallNow = now), TeamActions(imComing = { coming += it }))
         rule.onNodeWithText("Bar").assertIsDisplayed()
-        rule.onNodeWithText("5 min ago", substring = true).assertIsDisplayed()
+        rule.onNodeWithText(clockTime(now - 5 * minute)).assertIsDisplayed()
         rule.onNodeWithText("Wrist number 17", substring = true).assertIsDisplayed()
         rule.onNodeWithText("I'm coming").performClick()
         assertEquals(listOf(MessageId(1)), coming)
@@ -475,6 +476,19 @@ class TeamHomeScreenTest {
         val latest = SightingEntry(MessageId(2), "17", ZoneId(0), "Kim", now - minute)
         show(TeamUi.EMPTY.copy(sightings = listOf(SightingRow(latest, listOf(earlier)), SightingRow(earlier, emptyList())), monoNow = now, wallNow = now))
         rule.onNodeWithText("Seen 1 time before", substring = true).assertIsDisplayed()
-        rule.onNodeWithText("· Garden", substring = true).assertExists()
+        rule.onNodeWithText("Seen 1 time before: ${clockTime(now - 30 * minute)} Garden", substring = true).assertExists()
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h2400dp")
+    fun every_feed_card_has_the_time_in_the_same_place_and_three_lines() {
+        val closed = alert(TeamAlertPhase.RESOLVED).copy(resolvedBy = "Kim")
+        val sighting = SightingRow(SightingEntry(MessageId(3), "42", ZoneId(1), "Sam", now - 2 * minute, note = "a very long note ".repeat(10).trim()), emptyList())
+        val found = fairylight.core.team.MissingPerson(MessageId(9), "Alex", "", "Sam", now - 10 * minute, foundBy = "Kim", foundAtWall = now - 5 * minute)
+        show(TeamUi.EMPTY.copy(alerts = listOf(closed), missing = listOf(found), sightings = listOf(sighting), monoNow = now, wallNow = now))
+        val heights = listOf("Resolved by Kim", "Wrist number 42", "Missing: Alex").map { rule.onNode(hasText(it, substring = true) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).getBoundsInRoot().height }
+        assertTrue("all cards are equally tall: $heights", heights.distinct().size == 1)
+        val times = listOf(now - 5 * minute, now - 2 * minute, now - 10 * minute).map { rule.onNodeWithText(clockTime(it)).getBoundsInRoot().right }
+        assertTrue("the time ends at the same edge: $times", times.distinct().size == 1)
     }
 }

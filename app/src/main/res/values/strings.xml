@@ -245,7 +245,6 @@
     <string name="sighting_note">Anything else? (optional)</string>
     <string name="sighting_unknown_person">Unknown person</string>
     <string name="sighting_number">Wrist number %1$s</string>
-    <string name="sighting_time_by">%1$s · %2$s · by %3$s</string>
     <plurals name="sighting_seen_before">
         <item quantity="one">Seen %d time before</item>
         <item quantity="other">Seen %d times before</item>
@@ -388,4 +387,6 @@
     <string name="anchor_explain">Plug it in and leave it at a fixed spot. Calls it hears get its zone, so the team knows where to go. It never rings. Team members can change the zone later by scanning the code on its screen.</string>
     <string name="team_tab_chat">Chat</string>
     <string name="chat_empty">No messages yet. What you write here goes to the whole team.</string>
+    <string name="sighting_where_by">%1$s · by %2$s</string>
+    <string name="missing_reported_by">Reported by %1$s</string>
 </resources>

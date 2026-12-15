@@ -244,7 +244,6 @@
     <string name="sighting_note">Sonst noch etwas? (freiwillig)</string>
     <string name="sighting_unknown_person">Unbekannte Person</string>
     <string name="sighting_number">Armbandnummer %1$s</string>
-    <string name="sighting_time_by">%1$s · %2$s · von %3$s</string>
     <plurals name="sighting_seen_before">
         <item quantity="one">%d Mal vorher gesehen</item>
         <item quantity="other">%d Mal vorher gesehen</item>
@@ -387,4 +386,6 @@
     <string name="anchor_explain">Schließ es an und lass es an einem festen Ort. Rufe, die es hört, bekommen seine Zone, damit das Team weiß, wohin. Es klingelt nie. Team-Mitglieder können die Zone später ändern, indem sie den Code auf seinem Bildschirm scannen.</string>
     <string name="team_tab_chat">Chat</string>
     <string name="chat_empty">Noch keine Nachrichten. Was du hier schreibst, geht ans ganze Team.</string>
+    <string name="sighting_where_by">%1$s · von %2$s</string>
+    <string name="missing_reported_by">Gemeldet von %1$s</string>
 </resources>

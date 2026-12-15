@@ -1,6 +1,24 @@
 package fairylight.sunken.dev.ui.team
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -29,3 +47,51 @@ internal fun urgentOutlinedColors(): ButtonColors = ButtonDefaults.outlinedButto
 
 @Composable
 internal fun urgentOutlinedBorder() = BorderStroke(1.dp, MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.6f))
+
+/**
+ * Every item in the alert list has the same shape: the kind's icon, a title with the time at its
+ * end, and exactly two more lines. Long texts are cut, so all cards take the same room and the
+ * time is always in the same place. Open items add their buttons below in [actions].
+ */
+@Composable
+internal fun FeedCardLayout(
+    icon: Painter,
+    title: String,
+    time: String,
+    second: String?,
+    third: String?,
+    urgent: Boolean = false,
+    container: Color = if (urgent) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceContainer,
+    content: Color = if (urgent) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSurface,
+    actions: (@Composable ColumnScope.() -> Unit)? = null,
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.extraLarge,
+        border = feedCardBorder(urgent),
+        colors = CardDefaults.cardColors(containerColor = container, contentColor = content),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            // The texts are read as one item; the buttons stay separate actions.
+            Row(Modifier.semantics(mergeDescendants = true) { heading() }, verticalAlignment = Alignment.Top) {
+                KindBadge(icon, urgent)
+                Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                    val titleStyle = MaterialTheme.typography.titleMedium
+                    val lineStyle = MaterialTheme.typography.bodyMedium
+                    // Each line has the height of its style's line, whatever it contains (empty, emoji, ...),
+                    // so every card is equally tall.
+                    val density = LocalDensity.current
+                    val titleHeight = with(density) { titleStyle.lineHeight.toDp() }
+                    val lineHeight = with(density) { lineStyle.lineHeight.toDp() }
+                    Row(Modifier.height(titleHeight), verticalAlignment = Alignment.CenterVertically) {
+                        Text(title, style = titleStyle, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        Text(time, style = MaterialTheme.typography.labelMedium.merge(TabularNumbers), maxLines = 1, modifier = Modifier.padding(start = 8.dp))
+                    }
+                    Text(second.orEmpty(), style = lineStyle, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.height(lineHeight))
+                    Text(third.orEmpty(), style = lineStyle, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.height(lineHeight))
+                }
+            }
+            actions?.invoke(this)
+        }
+    }
+}

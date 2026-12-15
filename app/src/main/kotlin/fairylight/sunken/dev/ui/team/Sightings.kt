@@ -47,41 +47,22 @@ import fairylight.core.team.TeamMessage
 import fairylight.sunken.dev.ui.common.BigButton
 
 @Composable
-internal fun SightingCard(team: TeamCode, ui: TeamUi, row: SightingRow) {
-    val repeated = row.earlier.isNotEmpty()
+internal fun SightingCard(team: TeamCode, row: SightingRow) {
     val entry = row.entry
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.extraLarge,
-        border = feedCardBorder(urgent = false),
-        colors = CardDefaults.cardColors(
-            containerColor = if (repeated) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
-            contentColor = if (repeated) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
-        ),
-    ) {
-        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.Top) {
-            KindBadge(painterResource(R.drawable.ic_kind_sighting), urgent = false)
-            Column(Modifier.weight(1f).padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(personText(team.event.identity, entry.who), style = MaterialTheme.typography.titleMedium)
-                Text(zoneName(team.event, entry.zone), style = MaterialTheme.typography.titleMedium)
-                entry.note?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
-                Text(
-                    stringResource(R.string.sighting_time_by, clockTime(entry.atWall), ago(ui.wallNow, entry.atWall), entry.reporter),
-                    style = MaterialTheme.typography.bodyMedium.merge(TabularNumbers),
-                )
-                if (repeated) {
-                    Text(
-                        pluralStringResource(R.plurals.sighting_seen_before, row.earlier.size, row.earlier.size),
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.padding(top = 6.dp),
-                    )
-                    row.earlier.forEach { before ->
-                        Text("${clockTime(before.atWall)} · ${zoneName(team.event, before.zone)}", style = MaterialTheme.typography.bodyMedium.merge(TabularNumbers))
-                    }
-                }
-            }
-        }
+    val before = row.earlier.firstOrNull()?.let { last ->
+        pluralStringResource(R.plurals.sighting_seen_before, row.earlier.size, row.earlier.size) +
+            ": ${clockTime(last.atWall)} ${zoneName(team.event, last.zone)}"
     }
+    val repeated = before != null
+    FeedCardLayout(
+        icon = painterResource(R.drawable.ic_kind_sighting),
+        title = personText(team.event.identity, entry.who),
+        time = clockTime(entry.atWall),
+        second = stringResource(R.string.sighting_where_by, zoneName(team.event, entry.zone), entry.reporter),
+        third = listOfNotNull(before, entry.note).joinToString(" · "),
+        container = if (repeated) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+        content = if (repeated) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+    )
 }
 
 @Composable
