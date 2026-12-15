@@ -375,7 +375,18 @@ class TeamSession(
         inbox.onDelivered(sent)
     }
 
+    private val ownIds = java.util.Collections.synchronizedSet(HashSet<MessageId>())
+
+    /** Whether this phone sent the report, missing person or chat message [id] (since this session started). */
+    fun isOwn(id: MessageId): Boolean = id in ownIds
+
     private suspend fun sendAndApply(message: TeamMessage): Boolean {
+        when (message) {
+            is TeamMessage.Sighting -> ownIds += message.id
+            is TeamMessage.Missing -> ownIds += message.id
+            is TeamMessage.Broadcast -> ownIds += message.id
+            else -> {}
+        }
         if (!send(message)) return false
         apply(message)
         return true

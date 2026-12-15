@@ -421,4 +421,12 @@
     <string name="alert_tone_other_named">Other: %1$s</string>
     <string name="alert_rule_silent">For tonight\'s event the organizer set alerts to vibrate only.</string>
     <string name="alert_rule_app_sound">For tonight\'s event the organizer set alerts to the Fairylight alarm.</string>
+    <string name="note_channel_team">Team news</string>
+    <string name="note_channel_guest">Messages from the awareness team</string>
+    <string name="note_report_title">Reported: %1$s</string>
+    <string name="note_chat_me">You</string>
+    <string name="note_status_joined">%1$s joined the team</string>
+    <string name="note_status_free">%1$s is free</string>
+    <string name="note_status_busy">%1$s is busy</string>
+    <string name="note_status_left">%1$s left</string>
 </resources>

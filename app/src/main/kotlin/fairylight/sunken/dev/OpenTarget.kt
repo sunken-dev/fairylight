@@ -10,7 +10,13 @@ enum class OpenTarget {
     HOME,
 
     /** The team home on its Alerts tab. */
-    TEAM_ALERTS;
+    TEAM_ALERTS,
+
+    /** The team home on its Chat tab. */
+    TEAM_CHAT,
+
+    /** The team home on its Team tab (teammates and their status). */
+    TEAM_STATUS;
 
     /**
      * The tap action of a notification: brings the running app forward (MainActivity is

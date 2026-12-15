@@ -98,12 +98,12 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
     val backStack = rememberNavBackStack(start)
     // A tapped notification leads to its screen: the home of the phone's mode, for a ringing
     // alert the team's Alerts tab. During first setup the setup flow stays in front.
-    var teamAlertsRequest by rememberSaveable { mutableStateOf(0L) }
+    var teamTabRequest by remember { mutableStateOf<OpenRequest?>(null) }
     LaunchedEffect(opening) {
         val request = opening ?: return@LaunchedEffect
         if (backStack.firstOrNull() == Route.Welcome) return@LaunchedEffect
         backStack.replaceAll(Route.GuestHome)
-        if (request.target == OpenTarget.TEAM_ALERTS) teamAlertsRequest = request.sequence
+        teamTabRequest = request
     }
     LaunchedEffect(incoming) {
         if (incoming != null) {
@@ -323,7 +323,8 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                         TeamHomeScreen(
                             team = currentMode.team,
                             deviceSecure = secure,
-                            showAlerts = teamAlertsRequest,
+                            open = teamTabRequest,
+                            onVisibleTab = { container.noteCenter.visibleTab = it },
                             ui = ui,
                             actions = TeamActions(
                                 imComing = teamVm::imComing,

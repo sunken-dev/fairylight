@@ -1,5 +1,9 @@
 package fairylight.sunken.dev.ui.team
 
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import fairylight.sunken.dev.team.NoteTab
+import fairylight.sunken.dev.OpenTarget
+import fairylight.sunken.dev.OpenRequest
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.runtime.mutableStateOf
@@ -79,11 +83,30 @@ fun TeamHomeScreen(
     practice: Boolean = false,
     onClose: (() -> Unit)? = null,
     guide: (@Composable () -> Unit)? = null,
-    /** Changes (e.g. on tapping a ringing alert's notification) switch to the Alerts tab; 0: no request. */
-    showAlerts: Long = 0,
+    /** A tapped notification asking for a tab (Alerts, Chat or Team); each new request switches to it. */
+    open: OpenRequest? = null,
+    /** The tab on screen while the app is in front, null otherwise; notifications skip and clear its news. */
+    onVisibleTab: (NoteTab?) -> Unit = {},
 ) {
     var tab by rememberSaveable { mutableIntStateOf(TeamTab.ALERTS.ordinal) }
-    LaunchedEffect(showAlerts) { if (showAlerts != 0L) tab = TeamTab.ALERTS.ordinal }
+    LaunchedEffect(open) {
+        when (open?.target) {
+            OpenTarget.TEAM_ALERTS -> tab = TeamTab.ALERTS.ordinal
+            OpenTarget.TEAM_CHAT -> tab = TeamTab.CHAT.ordinal
+            OpenTarget.TEAM_STATUS -> tab = TeamTab.TEAM.ordinal
+            else -> {}
+        }
+    }
+    val visible = when (TeamTab.entries.getOrElse(tab) { TeamTab.ALERTS }) {
+        TeamTab.ALERTS -> NoteTab.ALERTS
+        TeamTab.CHAT -> NoteTab.CHAT
+        TeamTab.TEAM -> NoteTab.TEAM
+        TeamTab.MORE -> null
+    }
+    LifecycleResumeEffect(visible) {
+        onVisibleTab(visible)
+        onPauseOrDispose { onVisibleTab(null) }
+    }
     val openAlerts = ui.alerts.count { it.open && !it.mine }
     // What was on each tab when it was last open; anything beyond that gets a dot.
     val content = remember(ui.alerts, ui.sightings, ui.missing, ui.broadcasts, ui.statuses, ui.myMember) { TabContent.of(ui) }

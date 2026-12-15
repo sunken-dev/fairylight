@@ -469,13 +469,15 @@ class TeamHomeScreenTest {
     }
 
     @Test
-    fun a_request_to_show_the_alerts_switches_to_the_alerts_tab() {
-        var request by mutableStateOf(0L)
-        rule.setContent { FairylightTheme { TeamHomeScreen(team = team, deviceSecure = true, ui = TeamUi.EMPTY.copy(monoNow = now), actions = TeamActions(), onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {}, showAlerts = request) } }
+    fun a_tapped_notification_switches_to_its_tab() {
+        var request by mutableStateOf<fairylight.sunken.dev.OpenRequest?>(null)
+        rule.setContent { FairylightTheme { TeamHomeScreen(team = team, deviceSecure = true, ui = TeamUi.EMPTY.copy(monoNow = now), actions = TeamActions(), onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {}, open = request) } }
         val tab = { label: String -> hasText(label) and SemanticsMatcher.expectValue(SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Tab) }
         rule.onNode(tab("More")).performClick()
-        request = 1
+        request = fairylight.sunken.dev.OpenRequest(fairylight.sunken.dev.OpenTarget.TEAM_ALERTS, 1)
         rule.onNode(tab("Alerts") and SemanticsMatcher.expectValue(SemanticsProperties.Selected, true)).assertExists()
+        request = fairylight.sunken.dev.OpenRequest(fairylight.sunken.dev.OpenTarget.TEAM_CHAT, 2)
+        rule.onNode(tab("Chat") and SemanticsMatcher.expectValue(SemanticsProperties.Selected, true)).assertExists()
     }
 
     @Test

@@ -1,5 +1,9 @@
 package fairylight.sunken.dev
 
+import kotlinx.coroutines.flow.combine
+import fairylight.sunken.dev.team.TeamState
+import fairylight.sunken.dev.team.NotePoster
+import fairylight.sunken.dev.team.NoteCenter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.delay
 import fairylight.sunken.dev.team.AlertPrefs
@@ -130,6 +134,11 @@ class AppContainer(context: Context, storageAead: Aead?, onEventEnded: ((String)
             .stateIn(appScope, SharingStarted.Eagerly, null)
     }
 
+    /** Shows and removes team and guest notifications; the team home tells it which tab is on screen. */
+    val noteCenter: NoteCenter by lazy {
+        NoteCenter(NotePoster(context.applicationContext) { events.mode.value.event }, now = { clock.nowMillis() })
+    }
+
     /** How alerts ring on this phone; read by the ringer each time it starts ringing. */
     val alertPrefs: StateFlow<AlertPrefs> by lazy {
         settings.alertPrefs.stateIn(appScope, SharingStarted.Eagerly, AlertPrefs())
@@ -234,6 +243,35 @@ class AppContainer(context: Context, storageAead: Aead?, onEventEnded: ((String)
                 }
                 previousEvent = currentEvent
             }
+        }
+        // Notifications for team news and for messages to all guests (anchors stay quiet).
+        appScope.launch {
+            combine(team, anchorZone) { session, anchored -> session.takeIf { anchored == null } }
+                .flatMapLatest { session ->
+                    if (session == null) {
+                        noteCenter.stopTeam()
+                        flowOf(null)
+                    } else {
+                        noteCenter.startTeam(session.memberId, session::isOwn)
+                        combine(session.inbox.alerts, session.sightings.entries, session.board.missing, session.board.broadcasts, session.board.statuses) { a, s, m, b, st ->
+                            TeamState(a, s, m, b, st)
+                        }
+                    }
+                }
+                .collect { state -> state?.let(noteCenter::onTeamState) }
+        }
+        appScope.launch {
+            events.mode.map { it is EventMode.Guest }.distinctUntilChanged()
+                .flatMapLatest { guest ->
+                    if (guest) {
+                        noteCenter.startGuest()
+                        publicAlerts
+                    } else {
+                        noteCenter.stopGuest()
+                        flowOf(null)
+                    }
+                }
+                .collect { alerts -> alerts?.let(noteCenter::onPublic) }
         }
         // Teammates see a new name or pronouns without waiting for the next status heartbeat.
         appScope.launch {

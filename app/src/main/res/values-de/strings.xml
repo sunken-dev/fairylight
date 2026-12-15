@@ -420,4 +420,12 @@
     <string name="alert_tone_other_named">Anderer: %1$s</string>
     <string name="alert_rule_silent">Für die heutige Veranstaltung vibrieren Rufe nur (Vorgabe der Organisation).</string>
     <string name="alert_rule_app_sound">Für die heutige Veranstaltung klingeln Rufe mit dem Fairylight-Alarm (Vorgabe der Organisation).</string>
+    <string name="note_channel_team">Team-Neuigkeiten</string>
+    <string name="note_channel_guest">Nachrichten vom Awareness-Team</string>
+    <string name="note_report_title">Gemeldet: %1$s</string>
+    <string name="note_chat_me">Du</string>
+    <string name="note_status_joined">%1$s ist im Team</string>
+    <string name="note_status_free">%1$s ist frei</string>
+    <string name="note_status_busy">%1$s ist beschäftigt</string>
+    <string name="note_status_left">%1$s ist gegangen</string>
 </resources>

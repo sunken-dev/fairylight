@@ -58,6 +58,24 @@ class NotificationTapTest {
     }
 
     @Test
+    fun team_news_is_shown_with_its_tap_and_removed_when_over() {
+        val event = fairylight.core.event.EventInfo(fairylight.core.EventId(1), "Party", 0, 3_600_000, 1, listOf("Bar"))
+        val poster = fairylight.sunken.dev.team.NotePoster(app) { event }
+        val person = fairylight.core.team.MissingPerson(MessageId(9), "Alex", "", "Sam", 10)
+        val chat = fairylight.core.team.TeamMessage.Broadcast(MessageId(3), 10, "Meet at the bar", "Kim", member = 3)
+        poster.apply(listOf(
+            fairylight.sunken.dev.team.NoteChange.Show(fairylight.sunken.dev.team.MissingNote(person)),
+            fairylight.sunken.dev.team.NoteChange.Show(fairylight.sunken.dev.team.ChatNote(listOf(chat))),
+        ))
+        val targets = shadowOf(manager).allNotifications.map { OpenTarget.from(tapIntent(it)) }.toSet()
+        assertEquals(setOf(OpenTarget.TEAM_ALERTS, OpenTarget.TEAM_CHAT), targets)
+        poster.apply(listOf(fairylight.sunken.dev.team.NoteChange.Cancel("missing:9")))
+        assertEquals(listOf(OpenTarget.TEAM_CHAT), shadowOf(manager).allNotifications.map { OpenTarget.from(tapIntent(it)) })
+        poster.clearAll()
+        assertTrue("leaving the event removes them all", shadowOf(manager).allNotifications.isEmpty())
+    }
+
+    @Test
     fun notifications_with_different_targets_keep_their_own_tap() {
         AlertRinger(app).update(MessageId(1), place = "Bar")
         ReplyNotifier(app).show(GuestPhase.RECEIVED)
