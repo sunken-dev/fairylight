@@ -98,7 +98,6 @@
     <string name="organizer_name">Name der Veranstaltung</string>
     <string name="organizer_name_hint">Steht auf den Codes und den Team-Handys.</string>
     <string name="organizer_end">Party endet</string>
-    <string name="organizer_expiry">Um %1$s enden die Codes und die Daten der Nacht werden gelöscht.</string>
     <string name="organizer_zones">Bereiche</string>
     <string name="organizer_remove_zone">Bereich %1$s entfernen</string>
     <string name="organizer_add_zone">Neuer Bereich</string>
@@ -410,4 +409,8 @@
     <string name="network_legend_broken">Verbindung unterbrochen</string>
     <string name="organizer_team_chat">Team-Chat</string>
     <string name="organizer_team_chat_hint">Team-Handys können sich gegenseitig schreiben.</string>
+    <plurals name="organizer_expiry">
+        <item quantity="one">Die Codes gelten noch %1$d Stunde nach dem Ende, für späte Rufe, bis %2$s. Dann werden die Daten der Nacht gelöscht.</item>
+        <item quantity="other">Die Codes gelten noch %1$d Stunden nach dem Ende, für späte Rufe, bis %2$s. Dann werden die Daten der Nacht gelöscht.</item>
+    </plurals>
 </resources>

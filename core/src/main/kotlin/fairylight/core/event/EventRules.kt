@@ -7,7 +7,8 @@ enum class TeamCodeDecision { ACCEPT_NEWER, SAME, REJECT_OLDER, CONFLICT_KEEP_CU
 /** Time and version rules from the plan's "Event setup and security" section. */
 object EventRules {
     private const val HOUR = 3_600_000L
-    private const val EXPIRY_AFTER_END = 4 * HOUR
+    /** Codes stay valid this long after the party ends, so late calls can still be answered. */
+    const val EXPIRY_AFTER_END = 4 * HOUR
     private const val CLOCK_TOLERANCE = HOUR
     private const val MAX_WIPE_DELAY = HOUR
 

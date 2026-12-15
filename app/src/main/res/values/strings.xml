@@ -99,7 +99,6 @@
     <string name="organizer_name">Event name</string>
     <string name="organizer_name_hint">Shown on the codes and team phones.</string>
     <string name="organizer_end">Party ends</string>
-    <string name="organizer_expiry">At %1$s the codes stop and tonight\'s data is deleted.</string>
     <string name="organizer_zones">Zones</string>
     <string name="organizer_remove_zone">Remove zone %1$s</string>
     <string name="organizer_add_zone">New zone</string>
@@ -411,4 +410,8 @@
     <string name="network_legend_broken">Broken link</string>
     <string name="organizer_team_chat">Team chat</string>
     <string name="organizer_team_chat_hint">Team phones can write to each other.</string>
+    <plurals name="organizer_expiry">
+        <item quantity="one">The codes keep working %1$d hour after the end, for late calls, until %2$s. Then tonight\'s data is deleted.</item>
+        <item quantity="other">The codes keep working %1$d hours after the end, for late calls, until %2$s. Then tonight\'s data is deleted.</item>
+    </plurals>
 </resources>

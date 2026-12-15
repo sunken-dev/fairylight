@@ -54,6 +54,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -128,8 +129,10 @@ fun NewEventScreen(viewModel: NewEventViewModel, deviceSecure: () -> Boolean, on
                 }
             }
             Text(
-                stringResource(
-                    R.string.organizer_expiry,
+                pluralStringResource(
+                    R.plurals.organizer_expiry,
+                    EXPIRY_HOURS,
+                    EXPIRY_HOURS,
                     Instant.ofEpochMilli(state.expiresAtMillis).atZone(zone).format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT)),
                 ),
                 style = MaterialTheme.typography.bodyMedium,
@@ -284,3 +287,5 @@ private fun zoneProblemText(problem: ZoneProblem): Int = when (problem) {
     ZoneProblem.TOO_LONG -> R.string.organizer_zone_long
     ZoneProblem.TOO_MANY -> R.string.organizer_zone_many
 }
+
+private val EXPIRY_HOURS = (fairylight.core.event.EventRules.EXPIRY_AFTER_END / 3_600_000L).toInt()
