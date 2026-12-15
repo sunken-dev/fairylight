@@ -138,10 +138,11 @@ class GuestHomeScreenTest {
     }
 
     @Test
-    fun after_calling_the_number_field_has_the_cursor() {
+    fun after_calling_the_number_field_waits_for_a_tap_instead_of_opening_the_keyboard() {
         show(state(GuestPhase.SENT))
         rule.waitForIdle()
-        rule.onNode(hasSetTextAction() and isFocused()).assertExists()
+        rule.onNode(hasSetTextAction()).assertExists()
+        rule.onNode(hasSetTextAction() and isFocused()).assertDoesNotExist()
     }
 
     @Test

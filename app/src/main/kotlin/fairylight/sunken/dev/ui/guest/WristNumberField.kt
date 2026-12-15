@@ -27,7 +27,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import fairylight.core.event.GuestIdentity
 import fairylight.sunken.dev.R
-import fairylight.sunken.dev.ui.common.focusOnShow
 
 /** Optional wrist number or name after an alert, as the event asks; it never delays the alert itself. */
 @Composable
@@ -69,7 +68,7 @@ fun WristNumberField(
                     Icon(Icons.AutoMirrored.Filled.Send, contentDescription = stringResource(sendText))
                 }
             },
-            modifier = Modifier.fillMaxWidth().focusOnShow(),
+            modifier = Modifier.fillMaxWidth(),
         )
         FilledTonalButton(onClick = submit, enabled = value.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(sendText))
