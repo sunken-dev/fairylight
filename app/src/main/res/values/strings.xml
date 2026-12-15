@@ -413,7 +413,7 @@
     <string name="organizer_silent_alarms_hint">Phones vibrate only on alerts.</string>
     <string name="organizer_default_alarm_sound">Use app alarm sound</string>
     <string name="organizer_default_alarm_sound_hint">Phones ring with Fairylight\'s own sound.</string>
-    <string name="alert_tone_app">Fairylight alarm (default)</string>
+    <string name="alert_tone_app">Fairylight alarm</string>
     <string name="alert_tone_app_play">Play the Fairylight alarm</string>
     <string name="alert_tone_phone">Phone\'s alarm sound</string>
     <string name="alert_tone_other">Other sound…</string>

@@ -4,11 +4,11 @@ import fairylight.core.event.EventInfo
 
 /** How loud a team phone rings for alerts. */
 enum class AlertSound {
+    /** The alarm sound at full alarm volume while ringing; the volume is restored afterwards. The default. */
+    FULL_VOLUME,
+
     /** The alarm sound at the phone's alarm volume. */
     ALARM_VOLUME,
-
-    /** The alarm sound at full alarm volume while ringing; the volume is restored afterwards. */
-    FULL_VOLUME,
 
     /** No sound, vibration only. */
     VIBRATE_ONLY,
@@ -17,7 +17,7 @@ enum class AlertSound {
 /** The team member's choice how alerts ring (Settings › Alerts). */
 data class AlertPrefs(
     val ringWhenSilent: Boolean = true,
-    val sound: AlertSound = AlertSound.ALARM_VOLUME,
+    val sound: AlertSound = AlertSound.FULL_VOLUME,
     /** The ringing sound: null for the app's own alarm sound, [PHONE_ALARM] for the phone's, else a content URI. */
     val soundUri: String? = null,
 ) {

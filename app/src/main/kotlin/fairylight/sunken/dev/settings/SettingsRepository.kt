@@ -68,7 +68,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
     val alertPrefs: Flow<AlertPrefs> = dataStore.data.map {
         AlertPrefs(
             ringWhenSilent = it[ALERT_RING_WHEN_SILENT] ?: true,
-            sound = it[ALERT_SOUND]?.let { name -> AlertSound.entries.firstOrNull { sound -> sound.name == name } } ?: AlertSound.ALARM_VOLUME,
+            sound = it[ALERT_SOUND]?.let { name -> AlertSound.entries.firstOrNull { sound -> sound.name == name } } ?: AlertSound.FULL_VOLUME,
             soundUri = it[ALERT_SOUND_URI],
         )
     }

@@ -14,6 +14,8 @@ import fairylight.sunken.dev.team.AlertSound
 import fairylight.sunken.dev.ui.theme.FairylightTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
+import org.junit.Assert.assertTrue
+import androidx.compose.ui.test.getBoundsInRoot
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -46,16 +48,26 @@ class AlertSettingsScreenTest {
     fun every_option_is_on_one_page() {
         show(AlertPrefs())
         rule.onNodeWithText("Ring in silent mode").performScrollTo().performClick()
-        rule.onNodeWithText("Full volume").performScrollTo().performClick()
+        rule.onNodeWithText("Alarm volume").performScrollTo().performClick()
         rule.onNodeWithText("Phone's alarm sound").performScrollTo().performClick()
         rule.onNodeWithText("Other sound", substring = true).performScrollTo().performClick()
-        assertEquals(listOf("silent:false", "sound:FULL_VOLUME", "phone sound", "pick"), calls)
+        assertEquals(listOf("silent:false", "sound:ALARM_VOLUME", "phone sound", "pick"), calls)
+    }
+
+    @Test
+    fun full_volume_is_the_default_and_listed_first() {
+        assertEquals(AlertSound.FULL_VOLUME, AlertPrefs().sound)
+        show(AlertPrefs())
+        val full = rule.onNodeWithText("Full volume").getBoundsInRoot()
+        val alarm = rule.onNodeWithText("Alarm volume").getBoundsInRoot()
+        assertTrue(full.top < alarm.top)
+        rule.onNode(hasText("Full volume") and isSelected()).assertExists()
     }
 
     @Test
     fun the_apps_own_sound_is_the_default_and_can_be_heard() {
         show(AlertPrefs())
-        rule.onNode(hasText("Fairylight alarm (default)") and isSelected()).assertExists()
+        rule.onNode(hasText("Fairylight alarm") and isSelected()).assertExists()
         rule.onNodeWithContentDescription("Play the Fairylight alarm").performScrollTo().performClick()
         assertEquals(listOf("preview"), calls)
     }

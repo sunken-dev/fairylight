@@ -80,8 +80,8 @@ fun AlertSettingsScreen(
             SettingsGroup(stringResource(R.string.settings_alert_sound)) {
                 Column(Modifier.selectableGroup()) {
                     listOf(
-                        AlertSound.ALARM_VOLUME to R.string.alert_sound_alarm,
                         AlertSound.FULL_VOLUME to R.string.alert_sound_full,
+                        AlertSound.ALARM_VOLUME to R.string.alert_sound_alarm,
                         AlertSound.VIBRATE_ONLY to R.string.alert_sound_vibrate,
                     ).forEach { (sound, label) ->
                         Row(
