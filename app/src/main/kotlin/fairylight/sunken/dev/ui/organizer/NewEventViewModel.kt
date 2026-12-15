@@ -28,6 +28,7 @@ data class NewEventState(
     val reporterPicksZone: Boolean = true,
     /** Off by default: a message to every guest phone can cause panic, so the organizer opts in. */
     val publicAlerts: Boolean = false,
+    val teamChat: Boolean = true,
 ) {
     val expiresAtMillis: Long get() = EventRules.defaultExpiry(endMillis)
 }
@@ -53,6 +54,8 @@ class NewEventViewModel(
     fun setReporterPicksZone(picks: Boolean) = change { it.copy(reporterPicksZone = picks) }
 
     fun setPublicAlerts(allowed: Boolean) = change { it.copy(publicAlerts = allowed) }
+
+    fun setTeamChat(on: Boolean) = change { it.copy(teamChat = on) }
 
     fun addZone(zone: String): ZoneProblem? {
         val name = zone.trim()
@@ -92,6 +95,7 @@ class NewEventViewModel(
                 identity = current.identity,
                 reporterPicksZone = current.reporterPicksZone,
                 publicAlerts = current.publicAlerts,
+                teamChat = current.teamChat,
             ),
         )
         if (created == null) _state.value = current.copy(errors = setOf(NewEventError.NOT_SAVED)) else draft.value = null

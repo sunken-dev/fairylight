@@ -15,6 +15,8 @@ data class EventInfo(
     val reporterPicksZone: Boolean = true,
     /** Whether the team may send messages to every guest phone; guests ignore them when off. */
     val publicAlerts: Boolean = true,
+    /** Whether team phones have the team chat. */
+    val teamChat: Boolean = true,
 ) {
     companion object {
         const val MAX_NAME_LENGTH = 60

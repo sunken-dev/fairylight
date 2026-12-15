@@ -19,7 +19,8 @@ enum class InvalidReason { NOT_FAIRYLIGHT, UNSUPPORTED_VERSION, MALFORMED }
  * Payload: format version, kind, event fields, then keys; all lengths are u16 prefixes.
  * Version 2 adds the guest identity byte after the zones (version 1 codes mean wrist numbers);
  * version 3 adds a flags byte after it (bit 0: reporters pick the zone; bit 1: the team may
- * send public alerts to guests; codes without the byte mean both).
+ * send public alerts to guests; bit 2: no team chat, set only when it is off, so codes with the
+ * chat stay readable by apps that do not know the bit; codes without the byte mean the first two).
  */
 object CodeFormat {
     const val ENTRANCE_HOST = "fairylight.sunken.dev"
@@ -33,7 +34,9 @@ object CodeFormat {
     private const val FORMAT_VERSION_WITHOUT_IDENTITY: Byte = 1
     private const val FLAG_REPORTER_PICKS_ZONE = 1
     private const val FLAG_PUBLIC_ALERTS = 2
-    private const val KNOWN_FLAGS = FLAG_REPORTER_PICKS_ZONE or FLAG_PUBLIC_ALERTS
+    private const val FLAG_NO_TEAM_CHAT = 4
+    private const val FLAGS_BEFORE_THE_BYTE = FLAG_REPORTER_PICKS_ZONE or FLAG_PUBLIC_ALERTS
+    private const val KNOWN_FLAGS = FLAG_REPORTER_PICKS_ZONE or FLAG_PUBLIC_ALERTS or FLAG_NO_TEAM_CHAT
     private const val KIND_ENTRANCE: Byte = 1
     private const val KIND_TEAM: Byte = 2
     private const val MAX_KEY_BYTES = 4_096
@@ -87,7 +90,11 @@ object CodeFormat {
         buffer.put(zones.size.toByte())
         zones.forEach { buffer.putBlob(it) }
         buffer.put(event.identity.wire)
-        buffer.put(((if (event.reporterPicksZone) FLAG_REPORTER_PICKS_ZONE else 0) or (if (event.publicAlerts) FLAG_PUBLIC_ALERTS else 0)).toByte())
+        buffer.put(
+            ((if (event.reporterPicksZone) FLAG_REPORTER_PICKS_ZONE else 0) or
+                (if (event.publicAlerts) FLAG_PUBLIC_ALERTS else 0) or
+                (if (event.teamChat) 0 else FLAG_NO_TEAM_CHAT)).toByte(),
+        )
         keys.forEach {
             require(it.size in 1..MAX_KEY_BYTES) { "Key size out of range" }
             buffer.putBlob(it)
@@ -113,12 +120,13 @@ object CodeFormat {
             requireNotNull(GuestIdentity.fromWire(buffer.get())) { "Unknown guest identity" }
         }
         // Codes from before the flags byte meant: reporters pick the zone, public alerts allowed.
-        val flags = if (format <= FORMAT_VERSION_WITHOUT_FLAGS) KNOWN_FLAGS else buffer.get().toInt() and 0xFF
+        val flags = if (format <= FORMAT_VERSION_WITHOUT_FLAGS) FLAGS_BEFORE_THE_BYTE else buffer.get().toInt() and 0xFF
         require(flags and KNOWN_FLAGS.inv() == 0) { "Unknown event flags" }
         val event = EventInfo(
             eventId, name, createdAt, expiresAt, version, zones, identity,
             reporterPicksZone = flags and FLAG_REPORTER_PICKS_ZONE != 0,
             publicAlerts = flags and FLAG_PUBLIC_ALERTS != 0,
+            teamChat = flags and FLAG_NO_TEAM_CHAT == 0,
         ).also(::validate)
         val decoded = if (expectedKind == KIND_ENTRANCE) {
             DecodedCode.Entrance(EntranceCode(event, buffer.getKey(), buffer.getKey()))

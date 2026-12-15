@@ -42,6 +42,15 @@ class CodeFormatTest {
     }
 
     @Test
+    fun team_chat_switch_round_trips_and_is_on_unless_switched_off() {
+        assertTrue(info.teamChat)
+        listOf(true, false).forEach { chat ->
+            val code = EntranceCode(info.copy(teamChat = chat), entrance.verifyKey, entrance.wristKey)
+            assertEquals(DecodedCode.Entrance(code), CodeFormat.decode(CodeFormat.encodeEntrance(code)))
+        }
+    }
+
+    @Test
     fun codes_of_earlier_events_with_more_and_longer_zones_still_read() {
         val earlier = EntranceCode(info.copy(zones = (1..32).map { "Zone number ".padEnd(24, 'x') + "" }.mapIndexed { i, z -> z.take(21) + i }), entrance.verifyKey, entrance.wristKey)
         assertEquals(DecodedCode.Entrance(earlier), CodeFormat.decode(CodeFormat.encodeEntrance(earlier)))

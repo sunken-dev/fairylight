@@ -130,7 +130,7 @@ fun TeamHomeScreen(
         bottomBar = {
             Column {
             NavigationBar(containerColor = Color.Transparent) {
-                TeamTab.entries.forEach { entry ->
+                TeamTab.entries.filter { it != TeamTab.CHAT || team.event.teamChat }.forEach { entry ->
                     NavigationBarItem(
                         // The dot is drawn in the icon; TalkBack hears it as the tab's state.
                         modifier = if (news[entry] == true) Modifier.semantics { stateDescription = newLabel } else Modifier,

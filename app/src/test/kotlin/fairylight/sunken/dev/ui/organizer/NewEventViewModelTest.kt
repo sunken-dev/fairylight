@@ -49,6 +49,15 @@ class NewEventViewModelTest {
     }
 
     @Test
+    fun team_chat_is_on_by_default_and_can_be_switched_off() {
+        vm.setName("Party")
+        assertEquals(true, vm.state.value.teamChat)
+        vm.setTeamChat(false)
+        vm.create(deviceSecure = true)
+        assertEquals(false, (repo.mode.value as EventMode.Team).team.event.teamChat)
+    }
+
+    @Test
     fun public_alerts_are_off_by_default() {
         vm.setName("Party")
         vm.create(deviceSecure = true)

@@ -173,6 +173,16 @@ fun NewEventScreen(viewModel: NewEventViewModel, deviceSecure: () -> Boolean, on
                 }
                 Switch(checked = state.publicAlerts, onCheckedChange = null)
             }
+            Row(
+                Modifier.fillMaxWidth().toggleable(value = state.teamChat, role = Role.Switch, onValueChange = viewModel::setTeamChat),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.organizer_team_chat), style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.organizer_team_chat_hint), style = MaterialTheme.typography.bodyMedium)
+                }
+                Switch(checked = state.teamChat, onCheckedChange = null)
+            }
             Text(stringResource(R.string.organizer_zones), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
             // The input sits above the list, so adding zones never moves it.
             Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -466,6 +466,14 @@ class TeamHomeScreenTest {
     }
 
     @Test
+    fun without_team_chat_there_is_no_chat_tab() {
+        val noChat = EventKeys.newEvent(EventInfo(EventId(2), "Quiet", 0, 3_600_000, 1, listOf("Bar"), teamChat = false))
+        rule.setContent { FairylightTheme { TeamHomeScreen(team = noChat, deviceSecure = true, ui = TeamUi.EMPTY.copy(monoNow = now), actions = TeamActions(), onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {}) } }
+        rule.onNode(hasText("Chat") and SemanticsMatcher.expectValue(SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Tab)).assertDoesNotExist()
+        rule.onNode(hasText("Team") and SemanticsMatcher.expectValue(SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Tab)).assertExists()
+    }
+
+    @Test
     @Config(qualifiers = "w411dp-h2400dp")
     fun a_teammate_who_left_is_shown_as_left() {
         show(TeamUi.EMPTY.copy(monoNow = now, wallNow = now, statuses = listOf(fairylight.core.team.MemberStatus(3, "Alex", busy = false, lastHeardWall = now, left = true))))

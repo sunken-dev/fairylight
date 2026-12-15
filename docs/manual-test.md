@@ -92,7 +92,7 @@ Needs two or three phones on the same build: one guest phone, one or two team ph
 
 - [ ] Settings › **Your name**: name (nickname hint visible) and pronouns are saved. In team mode without a name the dialog appears once; with a name nothing is asked. Changing it later is in Settings › **Your name**.
 - [ ] With 10+ zones the zone list scrolls and every row is easy to tap. **Your zone · Change** on Sightings sets the last known zone; reporting from a zone updates it.
-- [ ] Organizer turns **Reporters choose the zone** off: the report dialog shows the last zone fixed.
+- [ ] Organizer turns **Reporters can override the zone** off: the report dialog shows the last zone fixed. Organizer turns **Team chat** off: team phones of that event have no Chat tab.
 - [ ] Guest holds the firefly. Within a few seconds each team phone shows the alert under **Alerts** (zone, "just now", "Nobody has answered yet") and **rings**: alarm sound and vibration, repeating.
 - [ ] Ringing with the screen off and the phone locked: the heads-up notification shows "Someone needs help · Zone"; tapping it opens the team home.
 - [ ] Ringing in **silent mode** (ringer off) – record whether the alarm sound plays (ASSUMPTION: alarm usage plays; Do Not Disturb is not bypassed). Settings › **Alert sound** (team phones only): pick a **Sound** in the phone's picker and check the next alert plays it; with **Ring in silent mode** off, a silenced phone only vibrates; **Vibrate only** never plays a sound; **Full volume** rings at full alarm volume and the alarm volume is back to its old level after **I'm coming**.

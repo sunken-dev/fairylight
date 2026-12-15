@@ -271,10 +271,10 @@
     <string name="my_zone_change">Ändern</string>
     <string name="my_zone_title">Wo bist du gerade?</string>
     <string name="sighting_where_fixed">%1$s (deine letzte Zone)</string>
-    <string name="organizer_reporter_zone">Meldende wählen die Zone</string>
-    <string name="organizer_reporter_zone_hint">Aus: Eine Meldung nutzt die letzte Zone der meldenden Person.</string>
+    <string name="organizer_reporter_zone">Meldende können die Zone ändern</string>
+    <string name="organizer_reporter_zone_hint">Eine Meldung beginnt immer mit der zuletzt bekannten Zone der meldenden Person. An: Sie können eine andere wählen.</string>
     <string name="organizer_public_alerts">Nachrichten an alle Gäste</string>
-    <string name="organizer_public_alerts_hint">Das Team kann auf allen Gäste-Handys eine Nachricht zeigen, z. B. „Die Bar schließt um 2“.</string>
+    <string name="organizer_public_alerts_hint">Das Team kann auf allen Gäste-Handys eine Nachricht zeigen.</string>
     <string name="organizer_zone_count">Zonen: %1$d / %2$d · max. 20 Zeichen</string>
     <string name="team_tab_team">Team</string>
     <string name="team_my_status">Mein Status</string>
@@ -411,4 +411,6 @@
     <string name="team_status_left">Gegangen</string>
     <string name="network_legend_silent">Still</string>
     <string name="network_legend_broken">Verbindung unterbrochen</string>
+    <string name="organizer_team_chat">Team-Chat</string>
+    <string name="organizer_team_chat_hint">Team-Handys können sich gegenseitig schreiben.</string>
 </resources>
