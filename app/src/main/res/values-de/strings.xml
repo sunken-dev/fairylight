@@ -427,4 +427,5 @@
     <string name="note_status_free">%1$s ist frei</string>
     <string name="note_status_busy">%1$s ist beschäftigt</string>
     <string name="note_status_left">%1$s ist gegangen</string>
+    <string name="guest_welcome_to">Willkommen bei</string>
 </resources>

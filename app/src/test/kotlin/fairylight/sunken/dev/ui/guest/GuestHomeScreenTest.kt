@@ -108,6 +108,21 @@ class GuestHomeScreenTest {
     }
 
     @Test
+    fun a_guest_in_an_event_is_welcomed_with_its_name_above_the_firefly() {
+        rule.setContent {
+            FairylightTheme {
+                GuestHomeScreen(ui = state(GuestPhase.IDLE), practiceBanner = false, onBulbTriggered = {}, onWristNumberSubmitted = {}, onOpenSettings = {}, eventName = "Kellerparty")
+            }
+        }
+        // Read as one heading; measured as separate texts.
+        val welcome = rule.onNodeWithText("Welcome to", useUnmergedTree = true).assertIsDisplayed().getBoundsInRoot()
+        val name = rule.onNodeWithText("Kellerparty", useUnmergedTree = true).assertIsDisplayed().getBoundsInRoot()
+        val firefly = rule.onNodeWithContentDescription("Call the awareness team").getBoundsInRoot()
+        assertTrue("the name is on the line under the welcome", name.top >= welcome.bottom)
+        assertTrue("both are above the firefly", name.bottom <= firefly.top)
+    }
+
+    @Test
     fun several_public_alerts_are_swiped_through_newest_first_and_show_in_full() {
         val alerts = listOf(
             fairylight.core.ShownPublicAlert(MessageId(2), 20, "Newest message"),

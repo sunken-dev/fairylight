@@ -1,5 +1,6 @@
 package fairylight.sunken.dev.ui.guest
 
+import androidx.compose.ui.semantics.heading
 import fairylight.sunken.dev.ui.common.transparentBarColors
 import androidx.compose.ui.graphics.Color
 import androidx.compose.animation.core.Animatable
@@ -75,6 +76,8 @@ fun GuestHomeScreen(
     myName: String? = null,
     /** Verified public alerts from the team, newest first. */
     publicAlerts: List<ShownPublicAlert> = emptyList(),
+    /** Tonight's event, greeted above the firefly once the guest has scanned its code. */
+    eventName: String? = null,
 ) {
     val alert = ui.alert
     val open = alert.phase == GuestPhase.SENT || alert.phase == GuestPhase.RECEIVED
@@ -122,8 +125,14 @@ fun GuestHomeScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Box(Modifier.onSizeChanged { bannerHeight = it.height }) {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(Modifier.fillMaxWidth().onSizeChanged { bannerHeight = it.height }) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    if (eventName != null) {
+                        Column(Modifier.semantics(mergeDescendants = true) { heading() }, horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(stringResource(R.string.guest_welcome_to), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(eventName, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
+                        }
+                    }
                     banner()
                     PublicAlertCarousel(publicAlerts)
                 }

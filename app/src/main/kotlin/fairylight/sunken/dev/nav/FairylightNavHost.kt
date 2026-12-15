@@ -380,6 +380,7 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                     GuestHomeScreen(
                         ui = ui,
                         practiceBanner = false,
+                        eventName = currentMode.event?.name,
                         myName = (me as? ProfileState.Loaded)?.profile?.display,
                         publicAlerts = publicAlerts,
                         onBulbTriggered = vm::onBulbTriggered,
