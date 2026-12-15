@@ -490,6 +490,25 @@ class TeamSessionTest {
     }
 
     @Test
+    fun a_newly_joined_team_phone_reads_team_messages_it_already_held() = runTest {
+        val world = World(this)
+        val a = world.node(2)
+        val b = world.node(3)
+        world.air.link(PeerId(2), PeerId(3))
+        val kim = session(world, a, "Kim")
+        runCurrent()
+        kim.setBusy(true)
+        kim.broadcast("Meet at the bar")
+        runCurrent()
+        // Phone b already stored these (e.g. as a guest) before it scanned the team code.
+        val sam = session(world, b, "Sam", seed = 2)
+        runCurrent()
+        assertEquals(listOf("Kim"), sam.board.statuses.value.map { it.name })
+        assertTrue(sam.board.statuses.value.single().busy)
+        assertEquals("Meet at the bar", sam.board.broadcasts.value.single().text)
+    }
+
+    @Test
     fun pronouns_go_only_with_chat_and_backup_calls() = runTest {
         val world = World(this)
         val a = world.node(2)

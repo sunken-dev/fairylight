@@ -68,6 +68,9 @@ class MeshNode(
     val storedCount: Int get() = store.ids().size
 
     /** Sync request listing what this phone holds. */
+    /** The messages this phone already holds, for a reader that starts later than they arrived (see [delivered]). */
+    fun held(): List<Envelope> = store.held()
+
     fun syncRequest(): ByteArray = SyncProtocol.request(store.recentIds(MeshTiming.SYNC_MAX_IDS))
 
     /** Answer to a peer's sync request: what it lacks, urgent first, within [maxBytes]; each copy counts one hop. */

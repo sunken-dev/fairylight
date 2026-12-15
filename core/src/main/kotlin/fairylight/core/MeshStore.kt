@@ -63,6 +63,13 @@ class MeshStore(
     @Synchronized
     fun current(id: MessageId): Envelope? = entries[id]?.let(::aged)?.takeUnless(::expired)
 
+    /** Every message held now, aged to the present, oldest first; e.g. for a team session that starts after they arrived. */
+    @Synchronized
+    fun held(): List<Envelope> {
+        dropExpiredHeartbeats(clock.nowMillis())
+        return entries.values.map(::aged)
+    }
+
     @Synchronized
     fun ids(): Set<MessageId> {
         dropExpiredHeartbeats(clock.nowMillis())

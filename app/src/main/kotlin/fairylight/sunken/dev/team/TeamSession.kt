@@ -116,6 +116,9 @@ class TeamSession(
 
     init {
         scope.launch(start = CoroutineStart.UNDISPATCHED) { node.delivered.collect(::onDelivered) }
+        // Messages that arrived before this session existed (e.g. while the phone was a guest, or
+        // before a rejoin) are never delivered again: read them once. Readers ignore repeats by id.
+        scope.launch { node.held().forEach { onDelivered(it) } }
         scope.launch {
             // Status goes out when it changes and otherwise only rarely: every status is a new
             // message that all phones store and sync, and they must not crowd out older reports.

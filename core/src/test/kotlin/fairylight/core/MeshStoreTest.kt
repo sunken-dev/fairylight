@@ -34,6 +34,19 @@ class MeshStoreTest {
     }
 
     @Test
+    fun held_returns_what_is_stored_oldest_first_and_aged_without_expired_heartbeats() {
+        val first = envelope(TeamPayload(1, byteArrayOf(9)), id = MessageId(10))
+        val second = alert()
+        store.offer(first)
+        store.offer(beat(1))
+        store.offer(second)
+        clock.advance(MeshStore.HEARTBEAT_LIFETIME_MILLIS)
+        val held = store.held()
+        assertEquals(listOf(first.id, second.id), held.map { it.id })
+        assertEquals(MeshStore.HEARTBEAT_LIFETIME_MILLIS, held.first().ageMillis - first.ageMillis)
+    }
+
+    @Test
     fun expired_heartbeats_leave_ids_and_digest() {
         val other = alert()
         store.offer(other)
