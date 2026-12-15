@@ -156,7 +156,7 @@ fun SettingsScreen(
         AlertDialog(
             onDismissRequest = { confirmLeave = false },
             title = { Text(stringResource(R.string.settings_leave_title)) },
-            text = { Text(stringResource(R.string.settings_leave_text)) },
+            text = { Text(stringResource(if (event == EventSettingsState.TEAM) R.string.settings_leave_text_team else R.string.settings_leave_text_guest)) },
             confirmButton = {
                 TextButton(onClick = {
                     confirmLeave = false

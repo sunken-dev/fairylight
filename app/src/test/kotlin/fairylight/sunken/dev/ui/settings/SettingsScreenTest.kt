@@ -51,6 +51,7 @@ class SettingsScreenTest {
         rule.onNodeWithText("Show codes").performScrollTo().performClick()
         rule.onNodeWithText("Leave event").performScrollTo().performClick()
         assertEquals(listOf("codes"), calls)
+        rule.onNodeWithText("stops ringing for calls", substring = true).assertExists()
         rule.onNodeWithText("Leave").performClick()
         assertEquals(listOf("codes", "leave"), calls)
     }
@@ -61,5 +62,7 @@ class SettingsScreenTest {
         rule.onNodeWithText("Scan a code").performScrollTo().performClick()
         rule.onNodeWithText("Show codes").assertDoesNotExist()
         assertEquals(listOf("scan"), calls)
+        rule.onNodeWithText("Leave event").performScrollTo().performClick()
+        rule.onNodeWithText("can no longer call the awareness team", substring = true).assertExists()
     }
 }

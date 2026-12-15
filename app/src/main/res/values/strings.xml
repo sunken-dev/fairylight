@@ -148,9 +148,10 @@
     <string name="settings_organize_summary">Make codes for a new party</string>
     <string name="settings_codes_summary">Entrance and team code</string>
     <string name="settings_leave">Leave event</string>
-    <string name="settings_leave_summary">Remove tonight\'s codes</string>
+    <string name="settings_leave_summary">Stop taking part tonight</string>
     <string name="settings_leave_title">Leave the event?</string>
-    <string name="settings_leave_text">Tonight\'s codes are removed. You can scan them again later.</string>
+    <string name="settings_leave_text_guest">You can no longer call the awareness team with this phone, and it stops helping other guests\' calls get through. To take part again, scan the entrance code.</string>
+    <string name="settings_leave_text_team">This phone stops ringing for calls and no longer gets reports, missing persons or the team chat. Your teammates stop getting your status. To come back, scan the team code again.</string>
     <string name="settings_leave_confirm">Leave</string>
     <string name="scan_not_saved">The code could not be saved. Try again. If it still fails, restart the phone.</string>
     <string name="team_no_screen_lock">No screen lock: anyone with this phone could act as the team. Set one or leave the event.</string>
