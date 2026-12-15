@@ -38,7 +38,7 @@
     <string name="tutorial_keep">Keep trying</string>
     <string name="tutorial_finish">Finish</string>
     <string name="welcome_title">Hold the firefly\nand get help.</string>
-    <string name="welcome_text">Feeling unsafe or need support? The awareness team comes to you, discreetly.</string>
+    <string name="welcome_text">Feeling unsafe or need support? The awareness team comes to you.</string>
     <string name="welcome_start">Start</string>
     <string name="setup_permissions_title">Nearby devices</string>
     <string name="setup_permissions_text">Fairylight passes your call through nearby phones to the team.</string>
@@ -124,7 +124,7 @@
     <string name="codes_entrance_hint">Print it for the entrance. Guests scan it when they arrive.</string>
     <string name="codes_share">Share</string>
     <string name="codes_go_to_event">Go to event</string>
-    <string name="codes_team_warning">Only show it on screen. Anyone with a photo of it can act as the team.</string>
+    <string name="codes_team_warning">Anyone with a photo of it can act as the team.</string>
     <string name="codes_team_share">Share or print the team code</string>
     <string name="team_share_title">Share the team code?</string>
     <string name="team_share_slide">Slide to share the team code</string>

@@ -37,7 +37,7 @@
     <string name="tutorial_keep">Weiter ausprobieren</string>
     <string name="tutorial_finish">Fertig</string>
     <string name="welcome_title">Halte das Glühwürmchen\nund hol dir Hilfe.</string>
-    <string name="welcome_text">Du fühlst dich unwohl oder brauchst Unterstützung? Das Awareness-Team kommt zu dir, unauffällig.</string>
+    <string name="welcome_text">Du fühlst dich unwohl oder brauchst Unterstützung? Das Awareness-Team kommt zu dir.</string>
     <string name="welcome_start">Los geht\'s</string>
     <string name="setup_permissions_title">Geräte in der Nähe</string>
     <string name="setup_permissions_text">Fairylight gibt deinen Ruf über Handys in der Nähe ans Team weiter.</string>
@@ -123,7 +123,7 @@
     <string name="codes_entrance_hint">Druck ihn für den Eingang aus. Gäste scannen ihn beim Ankommen.</string>
     <string name="codes_share">Teilen</string>
     <string name="codes_go_to_event">Zur Veranstaltung</string>
-    <string name="codes_team_warning">Zeig ihn nur auf dem Bildschirm. Wer ein Foto davon hat, kann sich als Team ausgeben.</string>
+    <string name="codes_team_warning">Wer ein Foto davon hat, kann sich als Team ausgeben.</string>
     <string name="codes_team_share">Team-Code teilen oder drucken</string>
     <string name="team_share_title">Team-Code teilen?</string>
     <string name="team_share_slide">Schieben, um den Team-Code zu teilen</string>
