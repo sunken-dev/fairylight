@@ -155,7 +155,7 @@ class MeshService : Service() {
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_launcher_monochrome)
             .setContentTitle(getString(R.string.service_title))
-            .setContentText(getString(R.string.service_text))
+            .setContentText(container.events.mode.value.event?.name?.let { getString(R.string.service_text, it) })
             .setOngoing(true)
             .setSilent(true)
             .setContentIntent(open)

@@ -151,8 +151,8 @@
     <string name="scan_not_saved">Der Code konnte nicht gespeichert werden. Versuch es noch einmal. Klappt es nicht, starte das Handy neu.</string>
     <string name="team_no_screen_lock">Keine Displaysperre: Jeder mit diesem Handy könnte sich als Team ausgeben. Richte eine ein oder verlasse die Veranstaltung.</string>
     <string name="service_channel">Rufe weitergeben</string>
-    <string name="service_title">Fairylight ist an</string>
-    <string name="service_text">Gibt Rufe in der Nähe weiter, auch bei ausgeschaltetem Bildschirm.</string>
+    <string name="service_title">Veranstaltung läuft</string>
+    <string name="service_text">Willkommen bei %1$s</string>
     <string name="service_switch_off">Bis zum Ende der Veranstaltung ausschalten</string>
     <string name="reply_channel">Antworten vom Team</string>
     <string name="reply_received">Das Team hat deinen Ruf erhalten</string>

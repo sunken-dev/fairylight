@@ -152,8 +152,8 @@
     <string name="scan_not_saved">The code could not be saved. Try again. If it still fails, restart the phone.</string>
     <string name="team_no_screen_lock">No screen lock: anyone with this phone could act as the team. Set one or leave the event.</string>
     <string name="service_channel">Passing on calls</string>
-    <string name="service_title">Fairylight is on</string>
-    <string name="service_text">Passes on calls nearby, also with the screen off.</string>
+    <string name="service_title">Event is running</string>
+    <string name="service_text">Welcome to %1$s</string>
     <string name="service_switch_off">Switch off until the event ends</string>
     <string name="reply_channel">Replies from the team</string>
     <string name="reply_received">The team received your call</string>
