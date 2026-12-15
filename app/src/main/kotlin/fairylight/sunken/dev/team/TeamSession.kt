@@ -151,7 +151,7 @@ class TeamSession(
         if (alert.phase == TeamAlertPhase.RESOLVED || alert.mine) return
         inbox.markComing(alertId)
         // A guest only trusts replies signed with the event key; teammates read the team message.
-        if (alert.teammate != null) send(TeamMessage.Coming(alertId, wallClock(), myName())) else reply(alertId, ReplyKind.COMING)
+        if (alert.teammate != null) send(TeamMessage.Coming(alertId, wallClock(), plainName())) else reply(alertId, ReplyKind.COMING)
     }
 
     /** Asks the other team members to come to [zone]; rings on their phones. */
@@ -164,7 +164,7 @@ class TeamSession(
     }
 
     suspend fun resolve(alertId: MessageId) {
-        sendAndApply(TeamMessage.AlertResolved(alertId, wallClock(), myName()))
+        sendAndApply(TeamMessage.AlertResolved(alertId, wallClock(), plainName()))
     }
 
     /** [who] in the event's guest identity, or null when unknown; false when the report is not valid. */
@@ -172,7 +172,7 @@ class TeamSession(
         if (zone.value !in team.event.zones.indices) return false
         val cleaned = who?.let(team.event.identity::limit)?.takeIf { it.isNotEmpty() }
         val shortNote = note?.let { fairylight.core.event.cleanFreeText(it, TeamMessage.MAX_SIGHTING_NOTE_LENGTH) }?.takeIf { it.isNotEmpty() }
-        return sendAndApply(TeamMessage.Sighting(MessageId(random.nextLong()), wallClock(), cleaned, zone, myName(), shortNote))
+        return sendAndApply(TeamMessage.Sighting(MessageId(random.nextLong()), wallClock(), cleaned, zone, plainName(), shortNote))
     }
 
     suspend fun broadcast(text: String): Boolean {
@@ -196,10 +196,10 @@ class TeamSession(
         // Free text: a name, a number or what the person looks like, whatever the event asks guests for.
         val cleaned = fairylight.core.event.GuestIdentity.NAME.limit(who).take(TeamMessage.MAX_WHO_LENGTH)
         if (cleaned.isEmpty()) return false
-        return sendAndApply(TeamMessage.Missing(MessageId(random.nextLong()), wallClock(), cleaned, note.trim().take(TeamMessage.MAX_NOTE_LENGTH), myName()))
+        return sendAndApply(TeamMessage.Missing(MessageId(random.nextLong()), wallClock(), cleaned, note.trim().take(TeamMessage.MAX_NOTE_LENGTH), plainName()))
     }
 
-    suspend fun markFound(missingId: MessageId): Boolean = sendAndApply(TeamMessage.Found(missingId, wallClock(), myName()))
+    suspend fun markFound(missingId: MessageId): Boolean = sendAndApply(TeamMessage.Found(missingId, wallClock(), plainName()))
 
     /** Sends a signed message to every guest phone of this event. */
     suspend fun sendPublicAlert(text: String): Boolean {
@@ -226,7 +226,7 @@ class TeamSession(
     /** Gives the beacon with the permanent code [beaconId] a zone; an anchor phone takes it over at once. */
     suspend fun assignBeaconZone(beaconId: Long, zone: ZoneId): Boolean {
         if (zone.value !in team.event.zones.indices) return false
-        return sendAndApply(TeamMessage.BeaconZone(beaconId, wallClock(), zone, myName()))
+        return sendAndApply(TeamMessage.BeaconZone(beaconId, wallClock(), zone, plainName()))
     }
 
     /** Whom this device hears among team phones and anchors; guests only as a count. */
@@ -244,7 +244,7 @@ class TeamSession(
             role = if (isAnchor) TeamMessage.DeviceRole.ANCHOR else TeamMessage.DeviceRole.TEAM,
             // Team members' whereabouts are not part of the network map; only anchors report a zone.
             zone = if (isAnchor) zoneForAlerts() else null,
-            name = if (isAnchor) null else myName(),
+            name = if (isAnchor) null else plainName(),
             othersInRange = heardNow.keys.count { it.value !in known && it != node.self },
             heard = heard,
         )
@@ -372,6 +372,10 @@ class TeamSession(
         return true
     }
 
+    /** Name without pronouns, for everything but the chat and backup calls (user decision 2026-12-15). */
+    private fun plainName(): String = profile()?.takeIf { UserProfile.validName(it.name) }?.name?.trim() ?: myName()
+
+    /** Name with pronouns, as shown in the chat and when calling teammates for backup. */
     private fun myName(): String = reporterName()?.trim()?.takeIf { it.length in 1..TeamMessage.MAX_NAME_LENGTH } ?: FALLBACK_NAME
 
     private companion object {

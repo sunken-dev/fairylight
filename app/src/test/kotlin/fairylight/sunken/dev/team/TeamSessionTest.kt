@@ -490,6 +490,26 @@ class TeamSessionTest {
     }
 
     @Test
+    fun pronouns_go_only_with_chat_and_backup_calls() = runTest {
+        val world = World(this)
+        val a = world.node(2)
+        val b = world.node(3)
+        world.air.link(PeerId(2), PeerId(3))
+        val profile = fairylight.sunken.dev.profile.UserProfile("Kim", "they/them")
+        val kim = TeamSession(team, a, backgroundScope, world.clock, reporterName = { profile.display }, random = Random(1), memberId = 1,
+            wallClock = { wallStart + testScheduler.currentTime }, profile = { profile })
+        val sam = session(world, b, "Sam", seed = 2)
+        runCurrent()
+        kim.broadcast("On my way")
+        kim.reportSighting("17", ZoneId(0), null)
+        kim.reportMissing("Alex", "")
+        runCurrent()
+        assertEquals("Kim (they/them)", sam.board.broadcasts.value.single().from)
+        assertEquals("Kim", sam.sightings.entries.value.single().reporter)
+        assertEquals("Kim", sam.board.missing.value.single().by)
+    }
+
+    @Test
     fun status_is_sent_on_change_and_then_only_rarely() = runTest {
         val world = World(this)
         val a = world.node(2)
