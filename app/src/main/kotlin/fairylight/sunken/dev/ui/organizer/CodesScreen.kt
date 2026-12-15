@@ -130,6 +130,7 @@ fun CodesContent(
                     selected = tab == index,
                     onClick = { tab = index },
                     shape = SegmentedButtonDefaults.itemShape(index, labels.size),
+                    icon = {},
                 ) { Text(label) }
             }
         }
