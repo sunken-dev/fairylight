@@ -1,5 +1,6 @@
 package fairylight.sunken.dev.ui.team
 
+import fairylight.sunken.dev.ui.common.StickyBar
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -52,11 +53,9 @@ internal fun ActionSheet(
                 )
             },
             bottomBar = {
-                Button(
-                    onClick = onAction,
-                    enabled = actionEnabled,
-                    modifier = Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(16.dp),
-                ) { Text(actionLabel) }
+                StickyBar(aboveKeyboard = true, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                    Button(onClick = onAction, enabled = actionEnabled, modifier = Modifier.fillMaxWidth()) { Text(actionLabel) }
+                }
             },
         ) { padding ->
             Column(

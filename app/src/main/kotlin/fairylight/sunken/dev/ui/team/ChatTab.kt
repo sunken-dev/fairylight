@@ -1,5 +1,6 @@
 package fairylight.sunken.dev.ui.team
 
+import fairylight.sunken.dev.ui.common.StickyBar
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -76,8 +77,9 @@ internal fun ChatTab(ui: TeamUi, actions: TeamActions) {
                 }
             }
         }
+        StickyBar(atScreenBottom = false) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+            Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -92,6 +94,7 @@ internal fun ChatTab(ui: TeamUi, actions: TeamActions) {
             FilledIconButton(onClick = send, enabled = message.isNotBlank()) {
                 Icon(Icons.AutoMirrored.Filled.Send, contentDescription = stringResource(R.string.team_broadcast_send))
             }
+        }
         }
     }
 }

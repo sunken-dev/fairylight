@@ -1,5 +1,6 @@
 package fairylight.sunken.dev.ui.organizer
 
+import fairylight.sunken.dev.ui.common.StickyBar
 import fairylight.sunken.dev.ui.common.transparentBarColors
 import androidx.compose.ui.graphics.Color
 import android.view.WindowManager
@@ -85,10 +86,9 @@ fun CodesScreen(team: TeamCode, onNewVersion: () -> Unit, onBack: () -> Unit, on
         },
         bottomBar = {
             // The obvious way on to the event; the back gesture still works too.
-            Button(
-                onClick = onGoToEvent,
-                modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp),
-            ) { Text(stringResource(R.string.codes_go_to_event)) }
+            StickyBar {
+                Button(onClick = onGoToEvent, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.codes_go_to_event)) }
+            }
         },
     ) { padding ->
         CodesContent(

@@ -1,5 +1,7 @@
 package fairylight.sunken.dev.ui.common
 
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -103,6 +105,35 @@ fun CenteredColumn(
             horizontalAlignment = Alignment.CenterHorizontally,
             content = content,
         )
+    }
+}
+
+/**
+ * A bar pinned under scrolling content (e.g. the main button of a screen): its own surface with a
+ * hairline on top, so content visibly scrolls under it (Material 3 bottom-bar style).
+ * [atScreenBottom]: keep clear of the system navigation bar (and of the keyboard, with [aboveKeyboard]).
+ */
+@Composable
+fun StickyBar(
+    modifier: Modifier = Modifier,
+    atScreenBottom: Boolean = true,
+    aboveKeyboard: Boolean = false,
+    color: Color = MaterialTheme.colorScheme.surfaceContainer,
+    content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
+) {
+    androidx.compose.material3.Surface(color = color, modifier = modifier.fillMaxWidth()) {
+        androidx.compose.foundation.layout.Column {
+            androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            androidx.compose.foundation.layout.Column(
+                Modifier
+                    .then(if (atScreenBottom) Modifier.navigationBarsPadding() else Modifier)
+                    .then(if (aboveKeyboard) Modifier.imePadding() else Modifier)
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                content = content,
+            )
+        }
     }
 }
 

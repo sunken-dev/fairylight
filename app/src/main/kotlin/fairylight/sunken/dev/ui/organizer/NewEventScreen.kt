@@ -1,5 +1,6 @@
 package fairylight.sunken.dev.ui.organizer
 
+import fairylight.sunken.dev.ui.common.StickyBar
 import androidx.compose.ui.draw.alpha
 import androidx.compose.runtime.remember
 import androidx.compose.material3.SelectableDates
@@ -100,13 +101,15 @@ fun NewEventScreen(viewModel: NewEventViewModel, deviceSecure: () -> Boolean, on
         },
         // Always in reach, however many zones the list holds.
         bottomBar = {
-            Button(
-                onClick = {
-                    triedToCreate = true
-                    if (viewModel.create(deviceSecure())) onCreated()
-                },
-                modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp),
-            ) { Text(stringResource(R.string.organizer_create)) }
+            StickyBar {
+                Button(
+                    onClick = {
+                        triedToCreate = true
+                        if (viewModel.create(deviceSecure())) onCreated()
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text(stringResource(R.string.organizer_create)) }
+            }
         },
     ) { padding ->
         Column(

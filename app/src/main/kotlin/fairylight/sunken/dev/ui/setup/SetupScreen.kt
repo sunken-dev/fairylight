@@ -1,5 +1,6 @@
 package fairylight.sunken.dev.ui.setup
 
+import fairylight.sunken.dev.ui.common.StickyBar
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -75,11 +76,7 @@ fun SetupStepContent(
             }
         },
         bottomBar = {
-            Column(
-                Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
+            StickyBar {
                 if (step == SetupStep.PERMISSIONS && permissionsPermanentlyDenied) {
                     BigButton(stringResource(R.string.setup_open_app_settings), onOpenAppSettings)
                 } else {

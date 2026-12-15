@@ -1,5 +1,6 @@
 package fairylight.sunken.dev.ui.team
 
+import fairylight.sunken.dev.ui.common.StickyBar
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
@@ -157,9 +158,11 @@ internal fun AlertsTab(team: TeamCode, ui: TeamUi, actions: TeamActions) {
             )
         }
         // Both actions one tap away; calling for backup is the urgent one and gets the main colour.
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilledTonalButton(onClick = { reporting = true }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.report_button), maxLines = 1) }
-            Button(onClick = { calling = true }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.call_teammates_button), maxLines = 1) }
+        StickyBar(atScreenBottom = false) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilledTonalButton(onClick = { reporting = true }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.report_button), maxLines = 1) }
+                Button(onClick = { calling = true }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.call_teammates_button), maxLines = 1) }
+            }
         }
     }
     if (calling) {
