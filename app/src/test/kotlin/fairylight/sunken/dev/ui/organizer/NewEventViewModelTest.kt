@@ -58,6 +58,30 @@ class NewEventViewModelTest {
     }
 
     @Test
+    fun alarm_rules_are_off_by_default_and_silent_overrides_the_sound_rule() {
+        vm.setName("Party")
+        assertEquals(false, vm.state.value.silentAlarms)
+        assertEquals(false, vm.state.value.defaultAlarmSound)
+        vm.setDefaultAlarmSound(true)
+        vm.setSilentAlarms(true)
+        vm.create(deviceSecure = true)
+        val event = (repo.mode.value as EventMode.Team).team.event
+        assertEquals(true, event.silentAlarms)
+        assertEquals("the sound rule means nothing when alarms are silent", false, event.defaultAlarmSound)
+    }
+
+    @Test
+    fun the_end_can_be_picked_up_to_a_month_ahead() {
+        val zone = java.time.ZoneId.of("Europe/Vienna")
+        val today = java.time.Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+        assertEquals(today, NewEventViewModel.firstEndDate(now, zone))
+        assertEquals(today.plusMonths(1), NewEventViewModel.lastEndDate(now, zone))
+        vm.setName("Party")
+        vm.setEnd(today.plusMonths(1).atTime(23, 59).atZone(zone).toInstant().toEpochMilli())
+        assertTrue(NewEventError.TOO_LONG !in vm.state.value.errors)
+    }
+
+    @Test
     fun public_alerts_are_off_by_default() {
         vm.setName("Party")
         vm.create(deviceSecure = true)
@@ -72,11 +96,11 @@ class NewEventViewModelTest {
     }
 
     @Test
-    fun event_longer_than_a_week_is_an_error() {
+    fun event_longer_than_32_days_is_still_an_error() {
         vm.setName("P")
-        vm.setEnd(now + 7 * 24 * hour - 4 * hour)
+        vm.setEnd(now + 32 * 24 * hour - 4 * hour)
         assertEquals(emptySet<NewEventError>(), errors())
-        vm.setEnd(now + 7 * 24 * hour - 4 * hour + 1)
+        vm.setEnd(now + 32 * 24 * hour - 4 * hour + 1)
         assertTrue(NewEventError.TOO_LONG in errors())
     }
 

@@ -108,7 +108,7 @@
     <string name="organizer_error_name">Give the event a name.</string>
     <string name="organizer_error_name_long">The name can have at most 60 characters.</string>
     <string name="organizer_error_past">The end must be in the future.</string>
-    <string name="organizer_error_too_long">Codes work for one week at most. Create the event closer to the party.</string>
+    <string name="organizer_error_too_long">The party can end at most a month from today.</string>
     <string name="organizer_error_zones">Add at least one zone.</string>
     <string name="organizer_zone_blank">Type a zone name.</string>
     <string name="organizer_zone_duplicate">This zone already exists.</string>
@@ -272,7 +272,7 @@
     <string name="my_zone_title">Where are you now?</string>
     <string name="sighting_where_fixed">%1$s (your last zone)</string>
     <string name="organizer_reporter_zone">Reporters can override the zone</string>
-    <string name="organizer_reporter_zone_hint">A report always starts with the reporter\'s last known zone. On: they can pick another.</string>
+    <string name="organizer_reporter_zone_hint">The fallback is the last known zone.</string>
     <string name="organizer_public_alerts">Messages to all guests</string>
     <string name="organizer_public_alerts_hint">The team can show a message on every guest phone.</string>
     <string name="organizer_zone_count">Zones: %1$d / %2$d · max. 20 characters</string>
@@ -411,7 +411,11 @@
     <string name="organizer_team_chat">Team chat</string>
     <string name="organizer_team_chat_hint">Team phones can write to each other.</string>
     <plurals name="organizer_expiry">
-        <item quantity="one">The codes keep working %1$d hour after the end, for late calls, until %2$s. Then tonight\'s data is deleted.</item>
-        <item quantity="other">The codes keep working %1$d hours after the end, for late calls, until %2$s. Then tonight\'s data is deleted.</item>
+        <item quantity="one">The code keeps working %1$d hour after the party ends.</item>
+        <item quantity="other">The code keeps working %1$d hours after the party ends.</item>
     </plurals>
+    <string name="organizer_silent_alarms">Silent alarms</string>
+    <string name="organizer_silent_alarms_hint">Team phones only vibrate for alerts, whatever each phone is set to.</string>
+    <string name="organizer_default_alarm_sound">Always the app\'s alarm sound</string>
+    <string name="organizer_default_alarm_sound_hint">Team phones ring with Fairylight\'s own sound, whatever each phone is set to.</string>
 </resources>

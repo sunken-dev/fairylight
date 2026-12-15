@@ -20,7 +20,8 @@ enum class InvalidReason { NOT_FAIRYLIGHT, UNSUPPORTED_VERSION, MALFORMED }
  * Version 2 adds the guest identity byte after the zones (version 1 codes mean wrist numbers);
  * version 3 adds a flags byte after it (bit 0: reporters pick the zone; bit 1: the team may
  * send public alerts to guests; bit 2: no team chat, set only when it is off, so codes with the
- * chat stay readable by apps that do not know the bit; codes without the byte mean the first two).
+ * chat stay readable by apps that do not know the bit; bit 3: alarms only vibrate; bit 4: alarms
+ * use the app's sound; codes without the byte mean the first two).
  */
 object CodeFormat {
     const val ENTRANCE_HOST = "fairylight.sunken.dev"
@@ -35,8 +36,10 @@ object CodeFormat {
     private const val FLAG_REPORTER_PICKS_ZONE = 1
     private const val FLAG_PUBLIC_ALERTS = 2
     private const val FLAG_NO_TEAM_CHAT = 4
+    private const val FLAG_SILENT_ALARMS = 8
+    private const val FLAG_DEFAULT_ALARM_SOUND = 16
     private const val FLAGS_BEFORE_THE_BYTE = FLAG_REPORTER_PICKS_ZONE or FLAG_PUBLIC_ALERTS
-    private const val KNOWN_FLAGS = FLAG_REPORTER_PICKS_ZONE or FLAG_PUBLIC_ALERTS or FLAG_NO_TEAM_CHAT
+    private const val KNOWN_FLAGS = FLAG_REPORTER_PICKS_ZONE or FLAG_PUBLIC_ALERTS or FLAG_NO_TEAM_CHAT or FLAG_SILENT_ALARMS or FLAG_DEFAULT_ALARM_SOUND
     private const val KIND_ENTRANCE: Byte = 1
     private const val KIND_TEAM: Byte = 2
     private const val MAX_KEY_BYTES = 4_096
@@ -93,7 +96,9 @@ object CodeFormat {
         buffer.put(
             ((if (event.reporterPicksZone) FLAG_REPORTER_PICKS_ZONE else 0) or
                 (if (event.publicAlerts) FLAG_PUBLIC_ALERTS else 0) or
-                (if (event.teamChat) 0 else FLAG_NO_TEAM_CHAT)).toByte(),
+                (if (event.teamChat) 0 else FLAG_NO_TEAM_CHAT) or
+                (if (event.silentAlarms) FLAG_SILENT_ALARMS else 0) or
+                (if (event.defaultAlarmSound) FLAG_DEFAULT_ALARM_SOUND else 0)).toByte(),
         )
         keys.forEach {
             require(it.size in 1..MAX_KEY_BYTES) { "Key size out of range" }
@@ -127,6 +132,8 @@ object CodeFormat {
             reporterPicksZone = flags and FLAG_REPORTER_PICKS_ZONE != 0,
             publicAlerts = flags and FLAG_PUBLIC_ALERTS != 0,
             teamChat = flags and FLAG_NO_TEAM_CHAT == 0,
+            silentAlarms = flags and FLAG_SILENT_ALARMS != 0,
+            defaultAlarmSound = flags and FLAG_DEFAULT_ALARM_SOUND != 0,
         ).also(::validate)
         val decoded = if (expectedKind == KIND_ENTRANCE) {
             DecodedCode.Entrance(EntranceCode(event, buffer.getKey(), buffer.getKey()))

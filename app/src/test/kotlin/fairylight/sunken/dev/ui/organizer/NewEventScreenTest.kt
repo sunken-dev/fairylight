@@ -25,6 +25,6 @@ class NewEventScreenTest {
         val aead = KeysetHandle.generateNew(PredefinedAeadParameters.AES256_GCM, EventKeys.config).getPrimitive(EventKeys.config, Aead::class.java)
         val vm = NewEventViewModel(EventRepository(EventStore(null, aead)) { 0L }, wallClock = { 0L }, defaultEnd = 3_600_000L)
         rule.setContent { FairylightTheme { NewEventScreen(vm, deviceSecure = { true }, onCreated = {}, onBack = {}) } }
-        rule.onNodeWithText("keep working 4 hours after the end, for late calls", substring = true).performScrollTo()
+        rule.onNodeWithText("keeps working 4 hours after the party ends", substring = true).performScrollTo()
     }
 }

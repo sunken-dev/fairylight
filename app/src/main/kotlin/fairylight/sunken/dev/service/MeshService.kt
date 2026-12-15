@@ -40,7 +40,7 @@ class MeshService : Service() {
     private val container get() = (application as FairylightApp).container
     private var loop: Job? = null
     private var ringing: Job? = null
-    private val ringer by lazy { AlertRinger(applicationContext, prefs = { container.alertPrefs.value }) }
+    private val ringer by lazy { AlertRinger(applicationContext, prefs = { container.alertPrefs.value.within(container.events.mode.value.event) }) }
 
     override fun onBind(intent: Intent?): IBinder? = null
 

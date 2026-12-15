@@ -29,6 +29,8 @@ data class NewEventState(
     /** Off by default: a message to every guest phone can cause panic, so the organizer opts in. */
     val publicAlerts: Boolean = false,
     val teamChat: Boolean = true,
+    val silentAlarms: Boolean = false,
+    val defaultAlarmSound: Boolean = false,
 ) {
     val expiresAtMillis: Long get() = EventRules.defaultExpiry(endMillis)
 }
@@ -56,6 +58,10 @@ class NewEventViewModel(
     fun setPublicAlerts(allowed: Boolean) = change { it.copy(publicAlerts = allowed) }
 
     fun setTeamChat(on: Boolean) = change { it.copy(teamChat = on) }
+
+    fun setSilentAlarms(on: Boolean) = change { it.copy(silentAlarms = on) }
+
+    fun setDefaultAlarmSound(on: Boolean) = change { it.copy(defaultAlarmSound = on) }
 
     fun addZone(zone: String): ZoneProblem? {
         val name = zone.trim()
@@ -96,6 +102,9 @@ class NewEventViewModel(
                 reporterPicksZone = current.reporterPicksZone,
                 publicAlerts = current.publicAlerts,
                 teamChat = current.teamChat,
+                silentAlarms = current.silentAlarms,
+                // With silent alarms there is no sound to fix.
+                defaultAlarmSound = current.defaultAlarmSound && !current.silentAlarms,
             ),
         )
         if (created == null) _state.value = current.copy(errors = setOf(NewEventError.NOT_SAVED)) else draft.value = null
@@ -120,17 +129,26 @@ class NewEventViewModel(
         return state.copy(errors = errors)
     }
 
-    private companion object {
-        val DEFAULT_ZONES = listOf("Meeting point", "Bar", "Main room")
-        val random = SecureRandom()
+    /** The end dates the picker offers: today up to a month ahead. */
+    fun endDates(zone: ZoneId): ClosedRange<java.time.LocalDate> = firstEndDate(wallClock(), zone)..lastEndDate(wallClock(), zone)
+
+    companion object {
+        private val DEFAULT_ZONES = listOf("Meeting point", "Bar", "Main room")
+        private val random = SecureRandom()
+
+        /** The earliest end date the picker offers: today. */
+        fun firstEndDate(now: Long, zone: ZoneId): java.time.LocalDate = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+
+        /** The latest end date the picker offers: a month from today (codes then last at most 32 days). */
+        fun lastEndDate(now: Long, zone: ZoneId): java.time.LocalDate = firstEndDate(now, zone).plusMonths(1)
 
         /** Tonight's date as the default event name, e.g. "Monday, 14 December 2026". */
-        fun today(now: Long): String = Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault())
+        private fun today(now: Long): String = Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault())
             .format(java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.FULL))
             .take(EventInfo.MAX_NAME_LENGTH)
 
         /** Parties end in the early morning: default to the next 04:00 local time. */
-        fun nextFourAm(now: Long): Long {
+        private fun nextFourAm(now: Long): Long {
             val zone = ZoneId.systemDefault()
             val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
             val candidate = today.atTime(LocalTime.of(4, 0)).atZone(zone).toInstant().toEpochMilli()

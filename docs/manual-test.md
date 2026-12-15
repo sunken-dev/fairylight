@@ -43,7 +43,7 @@ Record device model, Android version and app version for every run.
 
 ## Event codes
 
-- [ ] Organizer: Settings › Organize an event › name, end time, zones › Create. A phone without screen lock is refused with a way to set one.
+- [ ] Organizer: Settings › Organize an event › name, end time (dates from today up to a month ahead can be picked), zones › Create. **Silent alarms** on: team phones only vibrate; **Always the app's alarm sound** (greyed out while silent) on: team phones ring with Fairylight's sound whatever they chose. A phone without screen lock is refused with a way to set one.
 - [ ] New event: **Name** is ticked and on the left; ticking **Wristband number** too gives guests one field for either. **Messages to all guests** is off by default. Leave the form and come back: everything entered is still there. Adding zones never moves the input; **Create** stays at the bottom; at 20 zones adding stops; zone names stop at 20 characters.
 - [ ] Codes screen keeps the screen on and at full brightness; it returns to normal brightness when leaving it.
 - [ ] Guest code: Share as image works; a printed poster is read by the phone camera (opens the download link) and by the app scanner, also in a dark room.

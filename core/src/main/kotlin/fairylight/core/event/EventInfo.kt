@@ -17,6 +17,10 @@ data class EventInfo(
     val publicAlerts: Boolean = true,
     /** Whether team phones have the team chat. */
     val teamChat: Boolean = true,
+    /** The organizer's rule: every team phone only vibrates for alerts. */
+    val silentAlarms: Boolean = false,
+    /** The organizer's rule: every team phone rings with the app's own alarm sound. */
+    val defaultAlarmSound: Boolean = false,
 ) {
     companion object {
         const val MAX_NAME_LENGTH = 60
@@ -28,7 +32,7 @@ data class EventInfo(
         const val MAX_NEW_ZONES = 20
         const val MAX_NEW_ZONE_LENGTH = 20
 
-        /** A code is valid for at most a week; also keeps time arithmetic far from overflow. */
-        const val MAX_SPAN_MILLIS = 7L * 24 * 3_600_000
+        /** A code is valid for at most 32 days (an end up to a month ahead plus the grace after it); also keeps time arithmetic far from overflow. */
+        const val MAX_SPAN_MILLIS = 32L * 24 * 3_600_000
     }
 }

@@ -1,5 +1,8 @@
 package fairylight.sunken.dev.ui.organizer
 
+import androidx.compose.ui.draw.alpha
+import androidx.compose.runtime.remember
+import androidx.compose.material3.SelectableDates
 import fairylight.sunken.dev.ui.common.transparentBarColors
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Arrangement
@@ -129,12 +132,7 @@ fun NewEventScreen(viewModel: NewEventViewModel, deviceSecure: () -> Boolean, on
                 }
             }
             Text(
-                pluralStringResource(
-                    R.plurals.organizer_expiry,
-                    EXPIRY_HOURS,
-                    EXPIRY_HOURS,
-                    Instant.ofEpochMilli(state.expiresAtMillis).atZone(zone).format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT)),
-                ),
+                pluralStringResource(R.plurals.organizer_expiry, EXPIRY_HOURS, EXPIRY_HOURS),
                 style = MaterialTheme.typography.bodyMedium,
             )
             Text(stringResource(R.string.organizer_identity), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
@@ -186,6 +184,33 @@ fun NewEventScreen(viewModel: NewEventViewModel, deviceSecure: () -> Boolean, on
                 }
                 Switch(checked = state.teamChat, onCheckedChange = null)
             }
+            Row(
+                Modifier.fillMaxWidth().toggleable(value = state.silentAlarms, role = Role.Switch, onValueChange = viewModel::setSilentAlarms),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.organizer_silent_alarms), style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.organizer_silent_alarms_hint), style = MaterialTheme.typography.bodyMedium)
+                }
+                Switch(checked = state.silentAlarms, onCheckedChange = null)
+            }
+            // Greyed out while alarms are silent: there is no sound to choose then.
+            Row(
+                Modifier.fillMaxWidth().toggleable(
+                    value = state.defaultAlarmSound && !state.silentAlarms,
+                    enabled = !state.silentAlarms,
+                    role = Role.Switch,
+                    onValueChange = viewModel::setDefaultAlarmSound,
+                ),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val dim = if (state.silentAlarms) 0.38f else 1f
+                Column(Modifier.weight(1f).alpha(dim)) {
+                    Text(stringResource(R.string.organizer_default_alarm_sound), style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.organizer_default_alarm_sound_hint), style = MaterialTheme.typography.bodyMedium)
+                }
+                Switch(checked = state.defaultAlarmSound && !state.silentAlarms, enabled = !state.silentAlarms, onCheckedChange = null)
+            }
             Text(stringResource(R.string.organizer_zones), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
             // The input sits above the list, so adding zones never moves it.
             Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -230,8 +255,17 @@ fun NewEventScreen(viewModel: NewEventViewModel, deviceSecure: () -> Boolean, on
     }
 
     if (pickDate) {
+        val range = remember { viewModel.endDates(zone) }
         val dateState = rememberDatePickerState(
             initialSelectedDateMillis = end.toLocalDate().atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
+            yearRange = range.start.year..range.endInclusive.year,
+            // Only today up to a month ahead can be picked, so there is nothing to refuse later.
+            selectableDates = object : SelectableDates {
+                override fun isSelectableDate(utcTimeMillis: Long): Boolean =
+                    Instant.ofEpochMilli(utcTimeMillis).atZone(ZoneOffset.UTC).toLocalDate() in range
+
+                override fun isSelectableYear(year: Int): Boolean = year in range.start.year..range.endInclusive.year
+            },
         )
         DatePickerDialog(
             onDismissRequest = { pickDate = false },

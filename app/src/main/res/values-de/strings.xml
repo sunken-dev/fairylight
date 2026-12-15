@@ -107,7 +107,7 @@
     <string name="organizer_error_name">Gib der Veranstaltung einen Namen.</string>
     <string name="organizer_error_name_long">Der Name darf höchstens 60 Zeichen haben.</string>
     <string name="organizer_error_past">Das Ende muss in der Zukunft liegen.</string>
-    <string name="organizer_error_too_long">Codes gelten höchstens eine Woche. Erstelle die Veranstaltung näher an der Party.</string>
+    <string name="organizer_error_too_long">Die Party kann höchstens einen Monat ab heute enden.</string>
     <string name="organizer_error_zones">Füge mindestens einen Bereich hinzu.</string>
     <string name="organizer_zone_blank">Gib einen Bereichsnamen ein.</string>
     <string name="organizer_zone_duplicate">Diesen Bereich gibt es schon.</string>
@@ -271,7 +271,7 @@
     <string name="my_zone_title">Wo bist du gerade?</string>
     <string name="sighting_where_fixed">%1$s (deine letzte Zone)</string>
     <string name="organizer_reporter_zone">Meldende können die Zone ändern</string>
-    <string name="organizer_reporter_zone_hint">Eine Meldung beginnt immer mit der zuletzt bekannten Zone der meldenden Person. An: Sie können eine andere wählen.</string>
+    <string name="organizer_reporter_zone_hint">Ohne Auswahl gilt die zuletzt bekannte Zone.</string>
     <string name="organizer_public_alerts">Nachrichten an alle Gäste</string>
     <string name="organizer_public_alerts_hint">Das Team kann auf allen Gäste-Handys eine Nachricht zeigen.</string>
     <string name="organizer_zone_count">Zonen: %1$d / %2$d · max. 20 Zeichen</string>
@@ -410,7 +410,11 @@
     <string name="organizer_team_chat">Team-Chat</string>
     <string name="organizer_team_chat_hint">Team-Handys können sich gegenseitig schreiben.</string>
     <plurals name="organizer_expiry">
-        <item quantity="one">Die Codes gelten noch %1$d Stunde nach dem Ende, für späte Rufe, bis %2$s. Dann werden die Daten der Nacht gelöscht.</item>
-        <item quantity="other">Die Codes gelten noch %1$d Stunden nach dem Ende, für späte Rufe, bis %2$s. Dann werden die Daten der Nacht gelöscht.</item>
+        <item quantity="one">Der Code gilt noch %1$d Stunde nach dem Ende der Party.</item>
+        <item quantity="other">Der Code gilt noch %1$d Stunden nach dem Ende der Party.</item>
     </plurals>
+    <string name="organizer_silent_alarms">Stumme Rufe</string>
+    <string name="organizer_silent_alarms_hint">Team-Handys vibrieren bei Rufen nur, egal wie jedes Handy eingestellt ist.</string>
+    <string name="organizer_default_alarm_sound">Immer der Ruf-Ton der App</string>
+    <string name="organizer_default_alarm_sound_hint">Team-Handys klingeln mit dem eigenen Ton von Fairylight, egal wie jedes Handy eingestellt ist.</string>
 </resources>

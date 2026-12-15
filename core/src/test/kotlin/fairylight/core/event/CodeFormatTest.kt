@@ -51,6 +51,23 @@ class CodeFormatTest {
     }
 
     @Test
+    fun alarm_rules_round_trip_and_are_off_unless_set() {
+        assertEquals(false, info.silentAlarms)
+        assertEquals(false, info.defaultAlarmSound)
+        listOf(info.copy(silentAlarms = true), info.copy(defaultAlarmSound = true)).forEach { event ->
+            val code = EntranceCode(event, entrance.verifyKey, entrance.wristKey)
+            assertEquals(DecodedCode.Entrance(code), CodeFormat.decode(CodeFormat.encodeEntrance(code)))
+        }
+    }
+
+    @Test
+    fun an_event_may_last_a_month() {
+        val month = info.copy(expiresAtMillis = info.createdAtMillis + 31L * 24 * 3_600_000 + 4 * 3_600_000)
+        val code = EntranceCode(month, entrance.verifyKey, entrance.wristKey)
+        assertEquals(DecodedCode.Entrance(code), CodeFormat.decode(CodeFormat.encodeEntrance(code)))
+    }
+
+    @Test
     fun codes_of_earlier_events_with_more_and_longer_zones_still_read() {
         val earlier = EntranceCode(info.copy(zones = (1..32).map { "Zone number ".padEnd(24, 'x') + "" }.mapIndexed { i, z -> z.take(21) + i }), entrance.verifyKey, entrance.wristKey)
         assertEquals(DecodedCode.Entrance(earlier), CodeFormat.decode(CodeFormat.encodeEntrance(earlier)))
@@ -208,8 +225,8 @@ class CodeFormatTest {
         val malformed = DecodedCode.Invalid(InvalidReason.MALFORMED)
         assertEquals(malformed, withTimes(info.createdAtMillis, Long.MAX_VALUE))
         assertEquals(malformed, withTimes(-1, 1_000))
-        assertEquals(malformed, withTimes(0, 8L * 24 * 3_600_000))
-        assertIs<DecodedCode.Team>(withTimes(0, 7L * 24 * 3_600_000))
+        assertEquals(malformed, withTimes(0, 33L * 24 * 3_600_000))
+        assertIs<DecodedCode.Team>(withTimes(0, 32L * 24 * 3_600_000))
     }
 
     @Test
