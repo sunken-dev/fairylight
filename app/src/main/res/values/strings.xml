@@ -250,7 +250,6 @@
         <item quantity="one">Seen %d time before</item>
         <item quantity="other">Seen %d times before</item>
     </plurals>
-    <string name="team_edit_profile">Change your name</string>
     <string name="my_zone_change_description">Change your zone</string>
     <string name="ringing_channel">Alerts for the team</string>
     <string name="ringing_title">Someone needs help</string>
@@ -312,7 +311,7 @@
     <string name="public_alert_position">Message %1$d of %2$d</string>
     <string name="public_alert_read_all">read in full</string>
     <string name="action_close">Close</string>
-    <string name="public_alert_showing">On guest phones</string>
+    <string name="public_alert_showing">Active alerts on guest phones</string>
     <string name="public_alert_none">No message on guest phones.</string>
     <string name="public_alert_remove">Remove</string>
     <string name="public_alert_remove_title">Remove from all guest phones?</string>
@@ -391,4 +390,5 @@
     <string name="sighting_where_by">%1$s · by %2$s</string>
     <string name="missing_reported_by">Reported by %1$s</string>
     <string name="setup_step_of">Step %1$d of %2$d</string>
+    <string name="public_alert_showing_hint">Shown right now on every guest phone of this event. Remove one to take it off all of them.</string>
 </resources>

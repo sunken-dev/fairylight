@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.runtime.key
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -85,7 +86,6 @@ internal fun MoreTab(team: TeamCode, ui: TeamUi, actions: TeamActions, onShowCod
         BigButton(stringResource(R.string.team_show_codes), onShowCodes)
         // The secondary tools form one tight group under the main button.
         Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
-            OutlinedButton(onClick = actions.editProfile, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.team_edit_profile)) }
             OutlinedButton(onClick = actions.assignBeacon, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.beacon_assign_title)) }
             OutlinedButton(onClick = actions.openNetwork, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.team_open_network)) }
             if (event.publicAlerts) {
@@ -93,10 +93,18 @@ internal fun MoreTab(team: TeamCode, ui: TeamUi, actions: TeamActions, onShowCod
             }
         }
         if (event.publicAlerts) {
+            HorizontalDivider(Modifier.padding(top = 12.dp), color = MaterialTheme.colorScheme.outlineVariant)
             Text(
                 stringResource(R.string.public_alert_showing),
                 style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp).semantics { heading() },
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.fillMaxWidth().semantics { heading() },
+            )
+            Text(
+                stringResource(R.string.public_alert_showing_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.fillMaxWidth(),
             )
             if (ui.publicAlerts.isEmpty()) {
                 Text(

@@ -88,7 +88,7 @@ Use the debug screen (Settings › tap "About" 7 times; team phones or developme
 
 Needs two or three phones on the same build: one guest phone, one or two team phones (scan the team code from **Show codes** on the organizer phone; a screen lock is required).
 
-- [ ] Settings › **Your name**: name (nickname hint visible) and pronouns are saved. In team mode without a name the dialog appears once; with a name nothing is asked. **More › Change your name** opens it again.
+- [ ] Settings › **Your name**: name (nickname hint visible) and pronouns are saved. In team mode without a name the dialog appears once; with a name nothing is asked. Changing it later is in Settings › **Your name**.
 - [ ] With 10+ zones the zone list scrolls and every row is easy to tap. **Your zone · Change** on Sightings sets the last known zone; reporting from a zone updates it.
 - [ ] Organizer turns **Reporters choose the zone** off: the report dialog shows the last zone fixed.
 - [ ] Guest holds the firefly. Within a few seconds each team phone shows the alert under **Alerts** (zone, "just now", "Nobody has answered yet") and **rings**: alarm sound and vibration, repeating.
@@ -114,7 +114,7 @@ Needs two or three phones on the same build: one guest phone, one or two team ph
 - [ ] Report a missing person – red card on all team phones until **Found** is tapped on one of them.
 - [ ] **More › Public alert to all guests**: write, **Next**, read the evacuation reminder, **Send to all guests** – guest phones of the event show the red card "From the awareness team".
 - [ ] Send three public alerts: the guest shows one card at a time, newest first, with page dots; swiping shows the older ones; a new one jumps back to the first card; nothing below the cards moves while swiping. Tapping a card shows the full text.
-- [ ] The alert is listed under **On guest phones** on every team phone; **Remove** › confirm on one of them takes it off all guest phones and all team lists.
+- [ ] The alert is listed under **Active alerts on guest phones** on every team phone; **Remove** › confirm on one of them takes it off all guest phones and all team lists.
 - [ ] Organizer makes a **New team code version**; one team phone that had the old code scans it, the other doesn't: the updated phone shows "Someone still uses an old team code" while the old one keeps sending.
 - [ ] Change the phone clock by +1 hour on one team phone and report a sighting: the other team phones do not show it (times outside the event or far ahead are refused). Reset the clock afterwards.
 - [ ] Settings › **Practice** on a team phone: the simulated alert arrives after a few seconds; I'm coming → report a sighting → "You're ready". Nothing appears on the other phones.

@@ -281,7 +281,6 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                     val anchorPeers by container.radio.peers.collectAsStateWithLifecycle()
                     val profileState by container.userProfileState.collectAsStateWithLifecycle()
                     val profile = (profileState as? ProfileState.Loaded)?.profile
-                    var editingProfile by rememberSaveable { mutableStateOf(false) }
                     val scope = rememberCoroutineScope()
                     val current = session
                     val anchoredAt = anchorZone
@@ -313,7 +312,6 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                                 imComing = teamVm::imComing,
                                 resolve = teamVm::resolve,
                                 report = teamVm::report,
-                                editProfile = { editingProfile = true },
                                 setMyZone = { zone -> scope.launch { container.settings.setTeamZone(currentMode.team.event.eventId, zone) } },
                                 broadcast = teamVm::broadcast,
                                 setBusy = teamVm::setBusy,
@@ -350,14 +348,12 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                             },
                         )
                     }
-                    if ((profileState is ProfileState.Loaded && profile == null) || editingProfile) {
+                    // A team member without a name is asked once; changing it later is in Settings.
+                    if (profileState is ProfileState.Loaded && profile == null) {
                         ProfileDialog(
-                            initial = profile,
-                            onSave = { chosen ->
-                                editingProfile = false
-                                scope.launch { container.settings.setUserProfile(chosen) }
-                            },
-                            onDismiss = if (profile == null) null else ({ editingProfile = false }),
+                            initial = null,
+                            onSave = { chosen -> scope.launch { container.settings.setUserProfile(chosen) } },
+                            onDismiss = null,
                         )
                     }
                 } else {
