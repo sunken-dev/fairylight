@@ -89,7 +89,7 @@ class PracticeScreenTest {
     @Test
     fun first_step_explains_holding() {
         show(TutorialStep.HOLD_BULB)
-        rule.onNodeWithText("Hold the firefly for 2 seconds. Nothing is sent in practice.").assertIsDisplayed()
+        rule.onNodeWithText("Hold the firefly for 2 seconds.").assertIsDisplayed()
         rule.onNodeWithText("Next").performClick()
         assertEquals(listOf("next"), calls)
     }

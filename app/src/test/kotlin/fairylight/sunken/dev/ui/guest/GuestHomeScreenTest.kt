@@ -147,7 +147,7 @@ class GuestHomeScreenTest {
     @Test
     fun name_events_ask_for_a_name_instead_of_a_number() {
         show(state(GuestPhase.SENT).copy(identity = GuestIdentity.NAME))
-        rule.onNodeWithText("Your name (optional)").performScrollTo().performTextInput("Alex B.")
+        rule.onNodeWithText("Name (optional)").performScrollTo().performTextInput("Alex B.")
         rule.onNodeWithText("Alex B.").assertIsDisplayed()
         rule.onNodeWithText("Send name").performScrollTo().assertIsEnabled()
     }
@@ -173,7 +173,7 @@ class GuestHomeScreenTest {
     @Test
     fun shows_received_state_text() {
         show(state(GuestPhase.RECEIVED))
-        rule.onNodeWithText("The team got your call. Waiting for an answer.").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("The team got your call.").performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -185,7 +185,7 @@ class GuestHomeScreenTest {
     @Test
     fun no_peers_card_visible_when_alone() {
         show(state(GuestPhase.IDLE, noPeers = true))
-        rule.onNodeWithText("No phone with Fairylight nearby. Go to the bar or the meeting point.").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("No Fairylight phone nearby. Go to the bar or the meeting point.").performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -216,7 +216,7 @@ class GuestHomeScreenTest {
     fun without_code_wrist_number_shows_hint() {
         show(state(GuestPhase.SENT, canAddWrist = false))
         rule.onNodeWithText("Wrist number (optional)").assertDoesNotExist()
-        rule.onNodeWithText("Scan the code at the entrance to add your wrist number.").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Scan the entrance code to add your wrist number.").performScrollTo().assertIsDisplayed()
     }
 
     @Test

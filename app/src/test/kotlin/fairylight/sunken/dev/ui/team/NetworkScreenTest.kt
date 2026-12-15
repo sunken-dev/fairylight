@@ -45,7 +45,7 @@ class NetworkScreenTest {
         rule.onNodeWithText("Kim · strong").assertIsDisplayed()
         rule.onNodeWithText("Bar · weak").assertIsDisplayed()
         rule.onNodeWithText("Also hears 12 other phones").assertIsDisplayed()
-        rule.onNode(hasText("Beacon · Garden") and hasText("Hears no other beacon or team phone.") and hasText("No report for over 12 minutes", substring = true)).assertIsDisplayed()
+        rule.onNode(hasText("Beacon · Garden") and hasText("Hears no other beacon or team phone.") and hasText("Silent for over 12 min", substring = true)).assertIsDisplayed()
         rule.onNodeWithText("1 device hears no other").assertIsDisplayed()
         rule.onNodeWithText("1 device has gone silent").assertIsDisplayed()
         rule.onNodeWithContentDescription("Network graph: 3 devices, 1 link").assertExists()

@@ -64,14 +64,14 @@ class TeamHomeScreenTest {
         rule.onNodeWithText("Garden").performScrollTo().assertIsDisplayed()
         rule.onNodeWithText("Show codes").performScrollTo().performClick()
         assertEquals(1, codes)
-        rule.onNodeWithText("This phone has no screen lock", substring = true).assertDoesNotExist()
+        rule.onNodeWithText("No screen lock", substring = true).assertDoesNotExist()
     }
 
     @Test
     fun warns_when_screen_lock_was_removed() {
         var lock = 0
         show(deviceSecure = false, onSetScreenLock = { lock++ })
-        rule.onNodeWithText("This phone has no screen lock", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("No screen lock", substring = true).assertIsDisplayed()
         rule.onNodeWithText("Set a screen lock").performClick()
         assertEquals(1, lock)
     }
@@ -148,7 +148,7 @@ class TeamHomeScreenTest {
     @Test
     fun alert_card_is_read_as_one_item_with_its_state() {
         show(TeamUi.EMPTY.copy(alerts = listOf(alert()), monoNow = now))
-        rule.onNode(hasText("Bar", substring = true) and hasText("Nobody has answered yet.", substring = true)).assertExists()
+        rule.onNode(hasText("Bar", substring = true) and hasText("Nobody answered yet.", substring = true)).assertExists()
     }
 
     @Test
@@ -158,7 +158,7 @@ class TeamHomeScreenTest {
                 TeamHomeScreen(team = team, deviceSecure = true, notificationsAllowed = false, onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {})
             }
         }
-        rule.onNodeWithText("cannot ring", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("can't ring", substring = true).assertIsDisplayed()
     }
 
     @Test
@@ -349,7 +349,7 @@ class TeamHomeScreenTest {
         show()
         rule.onNodeWithText("More").performClick()
         rule.onNodeWithText("Public alert to all guests").performScrollTo().performClick()
-        rule.onNodeWithText("Nothing that could scare people", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("Nothing that could cause panic", substring = true).assertIsDisplayed()
         rule.onNodeWithText("Cancel").performClick()
         rule.onNode(hasText("Team") and SemanticsMatcher.expectValue(SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Tab)).performClick()
         rule.onNodeWithText("Busy: you are with someone", substring = true).assertIsDisplayed()
@@ -378,7 +378,7 @@ class TeamHomeScreenTest {
         rule.onNodeWithText("Message to all guests").performTextInput("Please leave by the main stairs")
         rule.onNodeWithText("Next").performClick()
         assertTrue(sent.isEmpty())
-        rule.onNodeWithText("never replaces the evacuation procedure", substring = true).assertExists()
+        rule.onNodeWithText("Never replaces the evacuation procedure", substring = true).assertExists()
         rule.onNodeWithText("Send to all guests").performClick()
         assertEquals(listOf("Please leave by the main stairs"), sent)
     }

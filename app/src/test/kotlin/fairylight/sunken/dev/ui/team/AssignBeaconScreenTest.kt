@@ -30,7 +30,7 @@ class AssignBeaconScreenTest {
     fun a_scanned_beacon_gets_the_picked_zone() {
         val assigned = mutableListOf<Pair<Long, ZoneId>>()
         rule.setContent { FairylightTheme { AssignBeaconScreen(event, known, onAssign = { id, z -> assigned += id to z }, onBack = {}, scanned = 7L) } }
-        rule.onNodeWithText("It is in Bar now", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("This beacon is in Bar", substring = true).assertIsDisplayed()
         rule.onNodeWithText("Stage").performClick()
         rule.onNodeWithText("Assign zone").performClick()
         assertEquals(listOf(7L to ZoneId(2)), assigned)
@@ -39,7 +39,7 @@ class AssignBeaconScreenTest {
     @Test
     fun nothing_is_sent_before_a_zone_is_picked_and_a_new_beacon_can_be_scanned() {
         rule.setContent { FairylightTheme { AssignBeaconScreen(event, emptyList(), onAssign = { _, _ -> }, onBack = {}, scanned = 9L) } }
-        rule.onNodeWithText("It has not reported yet", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("No report yet", substring = true).assertIsDisplayed()
         rule.onNodeWithText("Assign zone").assertIsNotEnabled()
         rule.onNodeWithText("Scan another beacon").performScrollTo().assertIsDisplayed()
     }

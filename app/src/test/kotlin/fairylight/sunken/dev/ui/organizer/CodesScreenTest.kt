@@ -42,7 +42,7 @@ class CodesScreenTest {
         show()
         rule.onNodeWithContentDescription("Entrance code for Kellerparty").assertIsDisplayed()
         rule.onNodeWithText("Share").performScrollTo().performClick()
-        rule.onNodeWithText("Only show this code on screen", substring = true).assertDoesNotExist()
+        rule.onNodeWithText("Only show it on screen", substring = true).assertDoesNotExist()
         assertEquals(listOf("share"), calls)
     }
 
@@ -76,7 +76,7 @@ class CodesScreenTest {
     fun team_tab_warns_and_offers_a_new_version_after_confirming() {
         show()
         rule.onNodeWithText("Team code").performClick()
-        rule.onNodeWithText("Only show this code on screen", substring = true).performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Only show it on screen", substring = true).performScrollTo().assertIsDisplayed()
         rule.onNodeWithText("Share").assertDoesNotExist()
         rule.onNodeWithText("Version 1", substring = true).performScrollTo().assertIsDisplayed()
         rule.onNodeWithText("New team code version").performScrollTo().performClick()
