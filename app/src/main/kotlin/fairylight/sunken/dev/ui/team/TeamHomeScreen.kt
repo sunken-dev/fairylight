@@ -18,6 +18,7 @@ import androidx.compose.material.icons.filled.Close
 import fairylight.sunken.dev.ui.guest.PracticeTitle
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.AccountCircle
@@ -123,7 +124,7 @@ fun TeamHomeScreen(
             }
         },
     ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
+        Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
             // Slides in and out instead of pushing the list down at once.
             val reducedMotion = LocalReducedMotion.current
             AnimatedVisibility(

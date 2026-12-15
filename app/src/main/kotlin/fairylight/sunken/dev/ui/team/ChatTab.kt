@@ -5,10 +5,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -24,24 +23,17 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.boundsInWindow
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import fairylight.core.team.TeamMessage
 import fairylight.sunken.dev.R
-import fairylight.sunken.dev.ui.common.keyboardLift
 
 /**
  * The team chat, laid out like a messenger: newest at the bottom, own messages on the right,
@@ -51,18 +43,14 @@ import fairylight.sunken.dev.ui.common.keyboardLift
 @Composable
 internal fun ChatTab(ui: TeamUi, actions: TeamActions) {
     var message by rememberSaveable { mutableStateOf("") }
-    val density = LocalDensity.current
-    val imeHeight = WindowInsets.ime.getBottom(density).toFloat()
-    val windowHeight = LocalView.current.rootView.height.toFloat()
-    var bottom by remember { mutableFloatStateOf(0f) }
-    val lift = with(density) { keyboardLift(bottom, windowHeight, imeHeight, gap = 0f).toDp() }
     val send = {
         if (message.isNotBlank()) {
             actions.broadcast(message)
             message = ""
         }
     }
-    Column(Modifier.fillMaxSize().onGloballyPositioned { bottom = it.boundsInWindow().bottom }.padding(bottom = lift)) {
+    // The keyboard inset is applied during layout, frame by frame with the keyboard animation, without recomposing the chat.
+    Column(Modifier.fillMaxSize().imePadding()) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
             if (ui.broadcasts.isEmpty()) {
                 Text(
