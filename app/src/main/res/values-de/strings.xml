@@ -178,7 +178,7 @@
     <string name="event_ended_title">Die Veranstaltung ist vorbei</string>
     <string name="event_ended_text">%1$s ist vorbei. Fairylight hat die Veranstaltung verlassen und ihre Daten gelöscht.</string>
     <string name="join_title">Der heutigen Veranstaltung beitreten</string>
-    <string name="join_text">Scanne den Code auf dem Plakat am Eingang.</string>
+    <string name="join_text">Scanne den Code am Eingang.</string>
     <string name="join_scan">Code scannen</string>
     <string name="settings_group_event">Veranstaltung</string>
     <string name="settings_group_help">Hilfe</string>

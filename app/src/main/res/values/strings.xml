@@ -179,7 +179,7 @@
     <string name="event_ended_title">The event has ended</string>
     <string name="event_ended_text">%1$s has ended. Fairylight left the event and deleted its data.</string>
     <string name="join_title">Join tonight\'s event</string>
-    <string name="join_text">Scan the code on the poster at the entrance.</string>
+    <string name="join_text">Scan the code at the entrance.</string>
     <string name="join_scan">Scan the code</string>
     <string name="settings_group_event">Event</string>
     <string name="settings_group_help">Help</string>
