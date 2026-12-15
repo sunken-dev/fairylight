@@ -58,7 +58,7 @@ internal fun SightingCard(team: TeamCode, ui: TeamUi, row: SightingRow) {
         ),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(personText(team.event.identity, entry.who), style = MaterialTheme.typography.titleLarge)
+            Text(personText(team.event.identity, entry.who), style = MaterialTheme.typography.titleMedium)
             Text(zoneName(team.event, entry.zone), style = MaterialTheme.typography.titleMedium)
             entry.note?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
             Text(

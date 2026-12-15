@@ -47,7 +47,7 @@ internal fun MoreTab(team: TeamCode, ui: TeamUi, actions: TeamActions, onShowCod
     val expiry = Instant.ofEpochMilli(event.expiresAtMillis).atZone(ZoneId.systemDefault())
         .format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT))
     CenteredColumn(spacing = 16.dp) {
-        Text(event.name, style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
+        Text(event.name, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
         Text(
             stringResource(R.string.team_event_info, event.version, expiry),
             style = MaterialTheme.typography.bodyLarge,

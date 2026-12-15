@@ -7,6 +7,9 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.width
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -92,6 +95,17 @@ class TeamHomeScreenTest {
     }
 
     @Test
+    @Config(qualifiers = "w360dp-h780dp")
+    fun alert_buttons_show_their_whole_label_on_a_narrow_phone() {
+        show(TeamUi.EMPTY.copy(alerts = listOf(alert()), monoNow = now))
+        val coming = rule.onNodeWithText("I'm coming").getBoundsInRoot()
+        val find = rule.onNodeWithText("Find").getBoundsInRoot()
+        val resolved = rule.onNodeWithText("Resolved").getBoundsInRoot()
+        assertTrue("the main action has a row of its own", coming.bottom <= find.top && coming.bottom <= resolved.top)
+        assertTrue("the main action spans the card", coming.width >= (resolved.right - find.left) - 1.dp)
+    }
+
+    @Test
     @Config(qualifiers = "w411dp-h2400dp")
     fun a_teammate_call_names_the_caller_and_can_be_answered() {
         val coming = mutableListOf<MessageId>()
@@ -151,7 +165,7 @@ class TeamHomeScreenTest {
     fun open_alerts_can_be_found_with_the_meter() {
         val found = mutableListOf<MessageId>()
         show(TeamUi.EMPTY.copy(alerts = listOf(alert()), monoNow = now), TeamActions(find = { found += it.id }))
-        rule.onNodeWithText("Find").performClick()
+        rule.onNodeWithText("Find").performScrollTo().performClick()
         assertEquals(listOf(MessageId(1)), found)
     }
 
@@ -160,7 +174,7 @@ class TeamHomeScreenTest {
         show(TeamUi.EMPTY.copy(alerts = listOf(alert(TeamAlertPhase.COMING, comingIsMe = true)), monoNow = now))
         rule.onNodeWithText("You are coming", substring = true).assertIsDisplayed()
         rule.onNodeWithText("I'm coming").assertDoesNotExist()
-        rule.onNodeWithText("Resolved").assertIsDisplayed()
+        rule.onNodeWithText("Resolved").performScrollTo().assertIsDisplayed()
     }
 
     @Test

@@ -189,7 +189,7 @@ private fun AlertCard(team: TeamCode, ui: TeamUi, alert: TeamAlert, actions: Tea
             Row(Modifier.semantics(mergeDescendants = true) { heading() }, verticalAlignment = Alignment.Top) {
                 KindBadge(if (alert.teammate != null) Icons.Filled.Person else Icons.Filled.Notifications, urgent)
                 Column(Modifier.weight(1f).padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(alertTitle(team, alert), style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(alertTitle(team, alert), style = if (open) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text(
                         "${ago(ui.monoNow, alert.heardAtMillis)} · ${clockTime(ui.wallTimeOf(alert.heardAtMillis))}",
                         style = MaterialTheme.typography.bodyMedium.merge(TabularNumbers),
@@ -203,17 +203,18 @@ private fun AlertCard(team: TeamCode, ui: TeamUi, alert: TeamAlert, actions: Tea
                 }
             }
             if (open && !alert.mine) {
-                // Always the same three slots, so the card keeps its size when someone answers.
+                // Always two rows: the main action alone at full width, so its label fits on narrow
+                // phones, and the card keeps its size when someone answers.
+                if (urgent) {
+                    Button(onClick = { actions.imComing(alert.id) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.alert_coming)) }
+                } else {
+                    FilledTonalButton(onClick = { actions.find(alert) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.alert_find)) }
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     if (urgent) {
-                        Button(onClick = { actions.imComing(alert.id) }, modifier = Modifier.weight(1.3f)) { Text(stringResource(R.string.alert_coming), maxLines = 1) }
-                    } else {
-                        FilledTonalButton(onClick = { actions.find(alert) }, modifier = Modifier.weight(1.3f)) { Text(stringResource(R.string.alert_find), maxLines = 1) }
+                        OutlinedButton(onClick = { actions.find(alert) }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.alert_find)) }
                     }
-                    if (urgent) {
-                        OutlinedButton(onClick = { actions.find(alert) }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.alert_find), maxLines = 1) }
-                    }
-                    OutlinedButton(onClick = { actions.resolve(alert.id) }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.alert_resolve), maxLines = 1) }
+                    OutlinedButton(onClick = { actions.resolve(alert.id) }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.alert_resolve)) }
                 }
             } else if (open) {
                 OutlinedButton(onClick = { actions.resolve(alert.id) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.alert_resolve)) }
