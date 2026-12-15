@@ -259,7 +259,7 @@
     <string name="team_notifications_off">Benachrichtigungen sind aus, das Handy kann nicht klingeln. Schalte sie in den App-Einstellungen ein.</string>
     <string name="profile_title">Dein Name</string>
     <string name="profile_name">Name oder Spitzname</string>
-    <string name="profile_name_hint">Muss nicht dein echter Name sein. Das Team sieht ihn bei deinen Meldungen.</string>
+    <string name="profile_name_hint">Muss nicht dein echter Name sein. Nur das Team sieht ihn.</string>
     <string name="profile_pronouns">Pronomen (freiwillig)</string>
     <string name="profile_pronouns_none">Keine Pronomen</string>
     <string name="profile_pronouns_other">Andere</string>
