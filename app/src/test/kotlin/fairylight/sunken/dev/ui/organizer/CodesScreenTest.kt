@@ -42,7 +42,7 @@ class CodesScreenTest {
         show()
         rule.onNodeWithContentDescription("Guest code for Kellerparty").assertIsDisplayed()
         rule.onNodeWithText("Share").performScrollTo().performClick()
-        rule.onNodeWithText("Anyone with a photo of it", substring = true).assertDoesNotExist()
+        rule.onNodeWithText("Anyone with the code acts as the team", substring = true).assertDoesNotExist()
         assertEquals(listOf("share"), calls)
     }
 
@@ -51,7 +51,7 @@ class CodesScreenTest {
         show()
         rule.onNodeWithText("Team code").performClick()
         rule.onNodeWithText("Share or print the team code").performScrollTo().performClick()
-        rule.onNodeWithText("Anyone who gets this code can act as your awareness team", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("Anyone with this code acts as your awareness team", substring = true).assertIsDisplayed()
         val slider = rule.onNodeWithContentDescription("Slide to share the team code")
         slider.performTouchInput { click(centerLeft + Offset(80f, 0f)) }
         slider.performTouchInput { swipe(centerLeft + Offset(40f, 0f), center, durationMillis = 400) }
@@ -76,11 +76,11 @@ class CodesScreenTest {
     fun a_new_version_needs_the_lock_out_warning_and_a_full_slide() {
         show()
         rule.onNodeWithText("Team code").performClick()
-        rule.onNodeWithText("Anyone with a photo of it", substring = true).performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Anyone with the code acts as the team", substring = true).performScrollTo().assertIsDisplayed()
         rule.onNodeWithText("Share").assertDoesNotExist()
         rule.onNodeWithText("Version 1", substring = true).performScrollTo().assertIsDisplayed()
         rule.onNodeWithText("New team code version").performScrollTo().performClick()
-        rule.onNodeWithText("stops getting team messages", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("lose all team messages", substring = true).assertIsDisplayed()
         val slider = rule.onNodeWithContentDescription("Slide to create a new version")
         slider.performTouchInput { swipe(centerLeft + Offset(40f, 0f), center, durationMillis = 400) }
         rule.waitForIdle()

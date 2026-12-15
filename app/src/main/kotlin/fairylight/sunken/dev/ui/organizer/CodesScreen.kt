@@ -141,19 +141,22 @@ fun CodesContent(
             modifier = Modifier.fillMaxWidth().widthIn(max = 480.dp),
         )
         Text(
-            stringResource(R.string.codes_info, team.event.name, team.event.version, expiry),
-            style = MaterialTheme.typography.bodyLarge,
+            stringResource(R.string.codes_info, team.event.version, expiry),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         if (isTeam) {
             GuestStatusCard(stringResource(R.string.codes_team_warning), StatusTone.WARNING)
-            OutlinedButton(onClick = { sharingTeam = true }, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.codes_team_share))
-            }
-            OutlinedButton(onClick = { confirming = true }, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.codes_new_version))
+            // One tight group, like the tools on the More tab.
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
+                OutlinedButton(onClick = { sharingTeam = true }, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.codes_team_share))
+                }
+                OutlinedButton(onClick = { confirming = true }, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.codes_new_version))
+                }
             }
         } else {
-            Text(stringResource(R.string.codes_entrance_hint), style = MaterialTheme.typography.bodyMedium)
             Button(onClick = { onShareEntrance(entranceText) }, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.codes_share))
             }
