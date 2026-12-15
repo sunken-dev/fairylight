@@ -93,7 +93,7 @@ Needs two or three phones on the same build: one guest phone, one or two team ph
 - [ ] Organizer turns **Reporters choose the zone** off: the report dialog shows the last zone fixed.
 - [ ] Guest holds the firefly. Within a few seconds each team phone shows the alert under **Alerts** (zone, "just now", "Nobody has answered yet") and **rings**: alarm sound and vibration, repeating.
 - [ ] Ringing with the screen off and the phone locked: the heads-up notification shows "Someone needs help · Zone"; tapping it opens the team home.
-- [ ] Ringing in **silent mode** (ringer off) – record whether the alarm sound plays (ASSUMPTION: alarm usage plays; Do Not Disturb is not bypassed).
+- [ ] Ringing in **silent mode** (ringer off) – record whether the alarm sound plays (ASSUMPTION: alarm usage plays; Do Not Disturb is not bypassed). Settings › **Alerts**: with **Ring in silent mode** off, a silenced phone only vibrates; **Vibrate only** never plays a sound; **Full volume** rings at full alarm volume and the alarm volume is back to its old level after **I'm coming**.
 - [ ] Guest shows **Received** without any team action (only one team phone confirms).
 - [ ] Team taps **I'm coming**: all team phones stop ringing, the guest shows **Someone is coming**, the tapping phone shows "You are coming".
 - [ ] Guest adds a wrist number or name: the team card shows it marked "not checked".

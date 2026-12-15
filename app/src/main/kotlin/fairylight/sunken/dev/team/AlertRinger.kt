@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.AudioAttributes
+import android.media.AudioManager
 import android.media.RingtoneManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
@@ -21,12 +22,16 @@ import fairylight.sunken.dev.R
 /**
  * Rings a team phone while a guest alert or a teammate's call is open and nobody is coming: a high-importance
  * notification with the alarm sound and vibration, repeated until it is cancelled
- * (FLAG_INSISTENT). Not a full-screen intent: Android 14+ keeps those for calling and alarm apps.
+ * (FLAG_INSISTENT). [prefs] decide between sound and vibration only, and whether the alarm volume
+ * is raised to full while ringing. Not a full-screen intent: Android 14+ keeps those for calling and alarm apps.
  */
-class AlertRinger(private val context: Context) {
+class AlertRinger(private val context: Context, private val prefs: () -> AlertPrefs = { AlertPrefs() }) {
     private val manager = context.getSystemService(NotificationManager::class.java)
+    private val audio = context.getSystemService(AudioManager::class.java)
     private var showing: MessageId? = null
     private var stopped = false
+    /** The alarm volume before ringing at full volume; restored when ringing stops. */
+    private var volumeBefore: Int? = null
 
     /** Rings for [alertId] (null: stop); [teammate] names a team member's call. A new alert rings again even after the sound was silenced by opening the shade. */
     @Synchronized
@@ -34,6 +39,7 @@ class AlertRinger(private val context: Context) {
         if (alertId == null || stopped) {
             if (showing != null) NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID)
             showing = null
+            restoreVolume()
             return
         }
         if (showing == alertId) return
@@ -42,7 +48,11 @@ class AlertRinger(private val context: Context) {
         ) {
             return
         }
-        ensureChannel()
+        val choice = prefs()
+        val withSound = choice.withSound(phoneSilenced = audio.ringerMode != AudioManager.RINGER_MODE_NORMAL)
+        val channelId = if (withSound) CHANNEL_ID else VIBRATE_CHANNEL_ID
+        ensureChannels()
+        if (withSound && choice.sound == AlertSound.FULL_VOLUME) raiseVolume() else restoreVolume()
         val open = PendingIntent.getActivity(
             context,
             0,
@@ -50,7 +60,7 @@ class AlertRinger(private val context: Context) {
             PendingIntent.FLAG_IMMUTABLE,
         )
         val text = if (place != null) context.getString(R.string.ringing_text, place) else context.getString(R.string.ringing_text_no_zone)
-        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+        val notification = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(R.drawable.ic_launcher_monochrome)
             .setContentTitle(if (teammate != null) context.getString(R.string.ringing_title_team, teammate) else context.getString(R.string.ringing_title))
             .setContentText(text)
@@ -74,7 +84,35 @@ class AlertRinger(private val context: Context) {
         update(null, null)
     }
 
-    private fun ensureChannel() {
+    private fun raiseVolume() {
+        if (volumeBefore == null) volumeBefore = audio.getStreamVolume(AudioManager.STREAM_ALARM)
+        setAlarmVolume(audio.getStreamMaxVolume(AudioManager.STREAM_ALARM))
+    }
+
+    private fun restoreVolume() {
+        volumeBefore?.let(::setAlarmVolume)
+        volumeBefore = null
+    }
+
+    private fun setAlarmVolume(volume: Int) {
+        try {
+            audio.setStreamVolume(AudioManager.STREAM_ALARM, volume, 0)
+        } catch (_: SecurityException) {
+            // Some phones refuse volume changes in Do Not Disturb; the alert still rings at the set volume.
+        }
+    }
+
+    private fun ensureChannels() {
+        if (manager.getNotificationChannel(VIBRATE_CHANNEL_ID) == null) {
+            manager.createNotificationChannel(
+                NotificationChannel(VIBRATE_CHANNEL_ID, context.getString(R.string.ringing_channel_vibrate), NotificationManager.IMPORTANCE_HIGH).apply {
+                    setSound(null, null)
+                    enableVibration(true)
+                    vibrationPattern = VIBRATION
+                    lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+                },
+            )
+        }
         if (manager.getNotificationChannel(CHANNEL_ID) != null) return
         val channel = NotificationChannel(CHANNEL_ID, context.getString(R.string.ringing_channel), NotificationManager.IMPORTANCE_HIGH).apply {
             setSound(
@@ -82,7 +120,7 @@ class AlertRinger(private val context: Context) {
                 AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build(),
             )
             enableVibration(true)
-            vibrationPattern = longArrayOf(0, 600, 300, 600, 300, 600)
+            vibrationPattern = VIBRATION
             lockscreenVisibility = Notification.VISIBILITY_PUBLIC
         }
         manager.createNotificationChannel(channel)
@@ -90,6 +128,8 @@ class AlertRinger(private val context: Context) {
 
     private companion object {
         const val CHANNEL_ID = "alerts"
+        const val VIBRATE_CHANNEL_ID = "alerts_vibrate"
+        val VIBRATION = longArrayOf(0, 600, 300, 600, 300, 600)
         const val NOTIFICATION_ID = 4
     }
 }

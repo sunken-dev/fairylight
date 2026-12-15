@@ -1,5 +1,6 @@
 package fairylight.sunken.dev
 
+import fairylight.sunken.dev.team.AlertPrefs
 import android.content.Context
 import android.os.SystemClock
 import android.util.Log
@@ -125,6 +126,11 @@ class AppContainer(context: Context, storageAead: Aead?, onEventEnded: ((String)
                 if (mode is EventMode.Team) settings.anchorZone(mode.team.event.eventId).map { AnchorSetting(it) } else flowOf(AnchorSetting(null))
             }
             .stateIn(appScope, SharingStarted.Eagerly, null)
+    }
+
+    /** How alerts ring on this phone; read by the ringer each time it starts ringing. */
+    val alertPrefs: StateFlow<AlertPrefs> by lazy {
+        settings.alertPrefs.stateIn(appScope, SharingStarted.Eagerly, AlertPrefs())
     }
 
     /** The zone this phone serves as an anchor tonight; null when it is no anchor (or not known yet). */

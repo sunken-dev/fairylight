@@ -390,4 +390,12 @@
     <string name="missing_reported_by">Gemeldet von %1$s</string>
     <string name="setup_step_of">Schritt %1$d von %2$d</string>
     <string name="public_alert_showing_hint">Wird gerade auf allen Gäste-Handys dieser Veranstaltung gezeigt. Entferne einen, um ihn überall zu entfernen.</string>
+    <string name="ringing_channel_vibrate">Rufe für das Team (nur Vibration)</string>
+    <string name="settings_group_alerts">Rufe</string>
+    <string name="settings_ring_silent">Auch im Lautlos-Modus klingeln</string>
+    <string name="settings_ring_silent_summary">Aus: Im Lautlos- oder Vibrationsmodus vibrieren Rufe nur.</string>
+    <string name="settings_alert_sound">Wie Rufe klingeln</string>
+    <string name="alert_sound_alarm">Wecker-Lautstärke</string>
+    <string name="alert_sound_full">Volle Lautstärke</string>
+    <string name="alert_sound_vibrate">Nur vibrieren</string>
 </resources>

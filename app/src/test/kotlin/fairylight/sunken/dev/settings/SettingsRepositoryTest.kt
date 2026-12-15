@@ -119,4 +119,16 @@ class SettingsRepositoryTest {
             assertTrue(repo.vendorStepConfirmed.first())
         }
     }
+
+    @Test
+    fun alert_settings_default_to_ringing_at_alarm_volume_and_persist() {
+        withRepository { repo ->
+            assertEquals(fairylight.sunken.dev.team.AlertPrefs(), repo.alertPrefs.first())
+            repo.setRingWhenSilent(false)
+            repo.setAlertSound(fairylight.sunken.dev.team.AlertSound.VIBRATE_ONLY)
+        }
+        withRepository { repo ->
+            assertEquals(fairylight.sunken.dev.team.AlertPrefs(ringWhenSilent = false, sound = fairylight.sunken.dev.team.AlertSound.VIBRATE_ONLY), repo.alertPrefs.first())
+        }
+    }
 }

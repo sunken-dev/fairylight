@@ -18,11 +18,14 @@ class SettingsScreenTest {
 
     private val calls = mutableListOf<String>()
 
-    private fun show(state: EventSettingsState) {
+    private fun show(state: EventSettingsState, alerts: fairylight.sunken.dev.team.AlertPrefs? = null) {
         rule.setContent {
             FairylightTheme {
                 SettingsScreen(
                     event = state,
+                    alertPrefs = alerts,
+                    onRingWhenSilent = { calls += "silent:$it" },
+                    onAlertSound = { calls += "sound:$it" },
                     onBack = {},
                     onPractice = {},
                     onSetupGuide = {},
@@ -64,5 +67,19 @@ class SettingsScreenTest {
         assertEquals(listOf("scan"), calls)
         rule.onNodeWithText("Leave event").performScrollTo().performClick()
         rule.onNodeWithText("can no longer call the awareness team", substring = true).assertExists()
+    }
+
+    @Test
+    fun team_phones_choose_how_alerts_ring() {
+        show(EventSettingsState.TEAM, fairylight.sunken.dev.team.AlertPrefs())
+        rule.onNodeWithText("Ring in silent mode").performScrollTo().performClick()
+        rule.onNodeWithText("Vibrate only").performScrollTo().performClick()
+        assertEquals(listOf("silent:false", "sound:VIBRATE_ONLY"), calls)
+    }
+
+    @Test
+    fun guests_have_no_alert_settings() {
+        show(EventSettingsState.GUEST, fairylight.sunken.dev.team.AlertPrefs())
+        rule.onNodeWithText("Ring in silent mode").assertDoesNotExist()
     }
 }

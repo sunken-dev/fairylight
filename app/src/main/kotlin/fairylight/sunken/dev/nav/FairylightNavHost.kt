@@ -509,7 +509,11 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                         },
                     )
                 }
+                val alertPrefs by container.alertPrefs.collectAsStateWithLifecycle()
                 SettingsScreen(
+                    alertPrefs = alertPrefs,
+                    onRingWhenSilent = { settingsScope.launch { container.settings.setRingWhenSilent(it) } },
+                    onAlertSound = { settingsScope.launch { container.settings.setAlertSound(it) } },
                     onUseAsAnchor = if (teamMode != null) ({ pickingAnchor = true }) else null,
                     profile = (me as? ProfileState.Loaded)?.profile?.display,
                     onEditProfile = { editingMe = true },

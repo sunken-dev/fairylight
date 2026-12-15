@@ -10,6 +10,8 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import fairylight.core.EventId
 import fairylight.core.ZoneId
 import fairylight.sunken.dev.profile.UserProfile
+import fairylight.sunken.dev.team.AlertPrefs
+import fairylight.sunken.dev.team.AlertSound
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -45,6 +47,18 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         it[LAST_HEARTBEAT_BOOT] = boot
         it[SERVICE_EXPECTED] = expected
     }
+
+    /** How alerts ring on this phone (Settings › Alerts). */
+    val alertPrefs: Flow<AlertPrefs> = dataStore.data.map {
+        AlertPrefs(
+            ringWhenSilent = it[ALERT_RING_WHEN_SILENT] ?: true,
+            sound = it[ALERT_SOUND]?.let { name -> AlertSound.entries.firstOrNull { sound -> sound.name == name } } ?: AlertSound.ALARM_VOLUME,
+        )
+    }
+
+    suspend fun setRingWhenSilent(value: Boolean) = set(ALERT_RING_WHEN_SILENT, value)
+
+    suspend fun setAlertSound(sound: AlertSound) = dataStore.edit { it[ALERT_SOUND] = sound.name }
 
     /** Name and pronouns from Settings; null until set. */
     val userProfile: Flow<UserProfile?> = dataStore.data.map { prefs ->
@@ -132,6 +146,8 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         val ANCHOR_ZONE_AT = longPreferencesKey("anchor_zone_at")
         val USER_NAME = stringPreferencesKey("user_name")
         val USER_PRONOUNS = stringPreferencesKey("user_pronouns")
+        val ALERT_RING_WHEN_SILENT = booleanPreferencesKey("alert_ring_when_silent")
+        val ALERT_SOUND = stringPreferencesKey("alert_sound")
     }
 }
 

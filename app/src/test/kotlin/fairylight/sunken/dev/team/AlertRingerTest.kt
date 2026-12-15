@@ -4,6 +4,9 @@ import android.Manifest
 import android.app.Notification
 import android.app.NotificationManager
 import android.media.AudioAttributes
+import android.media.AudioManager
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import fairylight.core.MessageId
@@ -36,6 +39,35 @@ class AlertRingerTest {
         assertEquals(AudioAttributes.USAGE_ALARM, channel.audioAttributes.usage)
         assertTrue(channel.shouldVibrate())
         assertTrue(shadowOf(posted).contentText.toString().contains("Bar"))
+    }
+
+    @Test
+    fun vibrate_only_rings_on_a_channel_without_sound() {
+        AlertRinger(app, prefs = { AlertPrefs(sound = AlertSound.VIBRATE_ONLY) }).update(MessageId(1), place = "Bar")
+        val channel = manager.getNotificationChannel(shadowOf(manager).allNotifications.single().channelId)
+        assertNull(channel.sound)
+        assertTrue(channel.shouldVibrate())
+    }
+
+    @Test
+    fun a_silenced_phone_only_vibrates_unless_alerts_may_ring_in_silent_mode() {
+        app.getSystemService(AudioManager::class.java).ringerMode = AudioManager.RINGER_MODE_SILENT
+        AlertRinger(app, prefs = { AlertPrefs(ringWhenSilent = false) }).update(MessageId(1), place = null)
+        assertNull(manager.getNotificationChannel(shadowOf(manager).allNotifications.single().channelId).sound)
+        manager.cancelAll()
+        AlertRinger(app, prefs = { AlertPrefs(ringWhenSilent = true) }).update(MessageId(2), place = null)
+        assertNotNull(manager.getNotificationChannel(shadowOf(manager).allNotifications.single().channelId).sound)
+    }
+
+    @Test
+    fun full_volume_raises_the_alarm_volume_while_ringing_and_restores_it() {
+        val audio = app.getSystemService(AudioManager::class.java)
+        audio.setStreamVolume(AudioManager.STREAM_ALARM, 2, 0)
+        val loud = AlertRinger(app, prefs = { AlertPrefs(sound = AlertSound.FULL_VOLUME) })
+        loud.update(MessageId(1), place = null)
+        assertEquals(audio.getStreamMaxVolume(AudioManager.STREAM_ALARM), audio.getStreamVolume(AudioManager.STREAM_ALARM))
+        loud.update(null, place = null)
+        assertEquals(2, audio.getStreamVolume(AudioManager.STREAM_ALARM))
     }
 
     @Test
