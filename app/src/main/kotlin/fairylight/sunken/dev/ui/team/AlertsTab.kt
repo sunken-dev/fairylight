@@ -95,7 +95,6 @@ private fun FeedItem.shownFor(filter: FeedFilter) = when (filter) {
 
 @Composable
 internal fun AlertsTab(team: TeamCode, ui: TeamUi, actions: TeamActions) {
-    var choosing by rememberSaveable { mutableStateOf(false) }
     var reporting by rememberSaveable { mutableStateOf(false) }
     var calling by rememberSaveable { mutableStateOf(false) }
     var changingZone by rememberSaveable { mutableStateOf(false) }
@@ -157,17 +156,11 @@ internal fun AlertsTab(team: TeamCode, ui: TeamUi, actions: TeamActions) {
                 },
             )
         }
-        Button(
-            onClick = { choosing = true },
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-        ) { Text(stringResource(R.string.report_button)) }
-    }
-    if (choosing) {
-        ReportChoiceDialog(
-            onCall = { choosing = false; calling = true },
-            onSighting = { choosing = false; reporting = true },
-            onDismiss = { choosing = false },
-        )
+        // Both actions one tap away; calling for backup is the urgent one and gets the main colour.
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilledTonalButton(onClick = { reporting = true }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.report_button), maxLines = 1) }
+            Button(onClick = { calling = true }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.call_teammates_button), maxLines = 1) }
+        }
     }
     if (calling) {
         CallTeamDialog(team, ui.myZone, onCall = { zone -> calling = false; actions.callTeam(zone) }, onDismiss = { calling = false })
@@ -354,37 +347,3 @@ private fun phaseText(alert: TeamAlert): String = when {
     else -> stringResource(R.string.alert_state_coming)
 }
 
-/** Two big choices, so the right report is one tap away. */
-@Composable
-private fun ReportChoiceDialog(onCall: () -> Unit, onSighting: () -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.report_choose_title)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                ChoiceCard(painterResource(R.drawable.ic_kind_backup), stringResource(R.string.call_team), stringResource(R.string.call_team_hint), onCall)
-                ChoiceCard(painterResource(R.drawable.ic_kind_sighting), stringResource(R.string.sighting_report), stringResource(R.string.sighting_report_hint), onSighting)
-            }
-        },
-        confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.bulb_confirm_cancel)) } },
-    )
-}
-
-@Composable
-private fun ChoiceCard(icon: Painter, title: String, hint: String, onClick: () -> Unit) {
-    Surface(
-        onClick = onClick,
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surfaceContainerHighest,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Row(Modifier.padding(16.dp).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-            Column(Modifier.padding(start = 16.dp)) {
-                Text(title, style = MaterialTheme.typography.titleMedium)
-                Text(hint, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-    }
-}

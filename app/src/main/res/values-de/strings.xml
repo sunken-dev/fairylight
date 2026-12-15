@@ -209,10 +209,6 @@
     <string name="alerts_empty">Noch nichts. Dein Handy klingelt, wenn jemand ruft.</string>
     <string name="feed_earlier">Früher</string>
     <string name="report_button">Melden</string>
-    <string name="report_choose_title">Was brauchst du?</string>
-    <string name="call_team">Team zu mir rufen</string>
-    <string name="call_team_hint">Lässt alle Team-Handys klingeln.</string>
-    <string name="sighting_report_hint">Wer und wo.</string>
     <string name="call_team_title">Team rufen</string>
     <string name="call_team_send">Team rufen</string>
     <string name="team_call_mine">Du hast das Team gerufen</string>
@@ -314,7 +310,7 @@
     <string name="public_alert_remove_title">Von allen Gäste-Handys entfernen?</string>
     <string name="team_tutorial_wait">Gleich kommt ein Ruf. Im Dienst würde dein Handy klingeln.</string>
     <string name="team_tutorial_coming">Tippe auf „Ich komme“. Der Gast sieht, dass jemand unterwegs ist.</string>
-    <string name="team_tutorial_sighting">Tippe auf Melden › Jemanden melden. „Unbekannt“ geht auch.</string>
+    <string name="team_tutorial_sighting">Tippe auf Melden und melde jemanden. „Unbekannt“ geht auch.</string>
     <string name="team_tutorial_done">Das ist die Team-Seite. Es wurde nichts gesendet.</string>
     <string name="anchor_title">Anker · %1$s</string>
     <string name="anchor_phones">Handys in Reichweite: %1$d</string>
@@ -405,4 +401,5 @@
     <string name="settings_tour_guest_summary">Wie Gäste das Team rufen. Es wird nichts gesendet.</string>
     <string name="settings_tour_team">Team-Tour</string>
     <string name="settings_tour_team_summary">Rufe, Meldungen und Chat. Es wird nichts gesendet.</string>
+    <string name="call_teammates_button">Team rufen</string>
 </resources>

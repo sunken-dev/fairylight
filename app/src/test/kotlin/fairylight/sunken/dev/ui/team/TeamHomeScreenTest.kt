@@ -2,6 +2,7 @@ package fairylight.sunken.dev.ui.team
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasContentDescription
@@ -134,8 +135,7 @@ class TeamHomeScreenTest {
     @Test
     fun reporting_someone_starts_in_the_who_field() {
         show(TeamUi.EMPTY.copy(monoNow = now, myZone = ZoneId(1)))
-        rule.onNodeWithText("Report").performClick()
-        rule.onNodeWithText("Report someone").performClick()
+        rule.onNode(hasText("Report") and hasClickAction()).performClick()
         rule.waitForIdle()
         rule.onNode(hasSetTextAction() and isFocused()).assertExists()
     }
@@ -144,8 +144,7 @@ class TeamHomeScreenTest {
     fun report_button_calls_the_team_to_my_zone() {
         val called = mutableListOf<ZoneId>()
         show(TeamUi.EMPTY.copy(monoNow = now, myZone = ZoneId(1)), TeamActions(callTeam = { called += it }))
-        rule.onNodeWithText("Report").performClick()
-        rule.onNodeWithText("Call teammates to me").performClick()
+        rule.onNodeWithText("Call teammates").performClick()
         rule.onNodeWithText("Call team").performClick()
         assertEquals(listOf(ZoneId(1)), called)
     }
@@ -186,8 +185,7 @@ class TeamHomeScreenTest {
     fun report_preselects_my_last_zone_and_sends_who_and_where() {
         val reports = mutableListOf<Pair<String?, ZoneId>>()
         show(TeamUi.EMPTY.copy(myZone = ZoneId(1), monoNow = now), TeamActions(report = { who, zone, _ -> reports += who to zone }))
-        rule.onNodeWithText("Report").performClick()
-        rule.onNodeWithText("Report someone").performClick()
+        rule.onNode(hasText("Report") and hasClickAction()).performClick()
         rule.onNodeWithText("Wrist number").performTextInput("17")
         rule.onNodeWithText("Send").performClick()
         assertEquals(listOf<Pair<String?, ZoneId>>("17" to ZoneId(1)), reports)
@@ -197,8 +195,7 @@ class TeamHomeScreenTest {
     fun unknown_person_is_sent_without_who() {
         val reports = mutableListOf<Pair<String?, ZoneId>>()
         show(TeamUi.EMPTY.copy(myZone = ZoneId(0), monoNow = now), TeamActions(report = { who, zone, _ -> reports += who to zone }))
-        rule.onNodeWithText("Report").performClick()
-        rule.onNodeWithText("Report someone").performClick()
+        rule.onNode(hasText("Report") and hasClickAction()).performClick()
         rule.onNodeWithText("Unknown").performClick()
         rule.onNodeWithText("Send").performClick()
         assertEquals(listOf<Pair<String?, ZoneId>>(null to ZoneId(0)), reports)
@@ -214,8 +211,7 @@ class TeamHomeScreenTest {
                 TeamHomeScreen(team = big, deviceSecure = true, ui = TeamUi.EMPTY.copy(monoNow = now), actions = TeamActions(callTeam = { called += it }), onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {})
             }
         }
-        rule.onNodeWithText("Report").performClick()
-        rule.onNodeWithText("Call teammates to me").performClick()
+        rule.onNodeWithText("Call teammates").performClick()
         rule.onNodeWithText("Zone 1").assertIsDisplayed()
         rule.onNodeWithText("Zone 20").assertIsDisplayed().performClick()
         rule.onNodeWithText("Call team").assertIsDisplayed().performClick()
@@ -232,8 +228,7 @@ class TeamHomeScreenTest {
                 TeamHomeScreen(team = big, deviceSecure = true, ui = TeamUi.EMPTY.copy(monoNow = now), actions = TeamActions(report = { w, z, _ -> reports += w to z }), onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {})
             }
         }
-        rule.onNodeWithText("Report").performClick()
-        rule.onNodeWithText("Report someone").performClick()
+        rule.onNode(hasText("Report") and hasClickAction()).performClick()
         rule.onNodeWithText("Unknown").performClick()
         rule.onNodeWithText("Zone 20").performScrollTo().performClick()
         rule.onNodeWithText("Send").assertIsDisplayed().performClick()
@@ -249,8 +244,7 @@ class TeamHomeScreenTest {
                 TeamHomeScreen(team = fixedTeam, deviceSecure = true, ui = TeamUi.EMPTY.copy(myZone = ZoneId(1), monoNow = now), actions = TeamActions(report = { w, z, _ -> reports += w to z }), onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {})
             }
         }
-        rule.onNodeWithText("Report").performClick()
-        rule.onNodeWithText("Report someone").performClick()
+        rule.onNode(hasText("Report") and hasClickAction()).performClick()
         rule.onNodeWithText("Bar").assertDoesNotExist()
         rule.onNodeWithText("your last zone", substring = true).assertExists()
         rule.onNodeWithText("Unknown").performClick()
@@ -267,8 +261,7 @@ class TeamHomeScreenTest {
                 TeamHomeScreen(team = fixedTeam, deviceSecure = true, ui = TeamUi.EMPTY.copy(myZone = null, monoNow = now), actions = TeamActions(report = { w, z, _ -> reports += w to z }), onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {})
             }
         }
-        rule.onNodeWithText("Report").performClick()
-        rule.onNodeWithText("Report someone").performClick()
+        rule.onNode(hasText("Report") and hasClickAction()).performClick()
         rule.onNodeWithText("Unknown").performClick()
         rule.onNodeWithText("Bar").performClick()
         rule.onNodeWithText("Send").performClick()
