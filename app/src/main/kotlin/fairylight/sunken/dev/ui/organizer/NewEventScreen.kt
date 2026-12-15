@@ -128,7 +128,7 @@ fun NewEventScreen(viewModel: NewEventViewModel, deviceSecure: () -> Boolean, on
                     Text(end.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)))
                 }
                 OutlinedButton(onClick = { pickTime = true }) {
-                    Text(end.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)))
+                    Text(end.format(fairylight.sunken.dev.ui.team.CLOCK_24H))
                 }
             }
             Text(
@@ -283,7 +283,7 @@ fun NewEventScreen(viewModel: NewEventViewModel, deviceSecure: () -> Boolean, on
     }
 
     if (pickTime) {
-        val timeState = rememberTimePickerState(initialHour = end.hour, initialMinute = end.minute)
+        val timeState = rememberTimePickerState(initialHour = end.hour, initialMinute = end.minute, is24Hour = true)
         AlertDialog(
             onDismissRequest = { pickTime = false },
             confirmButton = {

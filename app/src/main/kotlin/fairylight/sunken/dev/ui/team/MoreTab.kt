@@ -50,8 +50,7 @@ internal fun MoreTab(team: TeamCode, ui: TeamUi, actions: TeamActions, onShowCod
     val event = team.event
     var composing by rememberSaveable { mutableStateOf(false) }
     var removing by rememberSaveable { mutableStateOf<Long?>(null) }
-    val expiry = Instant.ofEpochMilli(event.expiresAtMillis).atZone(ZoneId.systemDefault())
-        .format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT))
+    val expiry = dateAndTime(Instant.ofEpochMilli(event.expiresAtMillis).atZone(ZoneId.systemDefault()))
     val zonesLabel = stringResource(R.string.organizer_zones) + ": " + event.zones.joinToString()
     // Top-aligned: the event and tools stay put, and the messages on guest phones scroll in the room below.
     Column(

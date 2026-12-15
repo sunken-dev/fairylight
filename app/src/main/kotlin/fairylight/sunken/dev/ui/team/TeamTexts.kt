@@ -27,7 +27,14 @@ internal fun ago(now: Long, at: Long): String {
 internal val TabularNumbers = TextStyle(fontFeatureSettings = "tnum")
 
 internal fun clockTime(wallMillis: Long): String =
-    Instant.ofEpochMilli(wallMillis).atZone(TimeZone.systemDefault()).format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))
+    Instant.ofEpochMilli(wallMillis).atZone(TimeZone.systemDefault()).format(CLOCK_24H)
+
+/** Times are always on the 24-hour clock, whatever the phone's locale (user decision 2026-12-15). */
+internal val CLOCK_24H: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
+
+/** The phone's short date with a 24-hour time, e.g. "16/12/2026 08:00". */
+internal fun dateAndTime(at: java.time.ZonedDateTime): String =
+    at.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT)) + " " + at.format(CLOCK_24H)
 
 @Composable
 internal fun personText(identity: GuestIdentity, who: String?): String = when {
