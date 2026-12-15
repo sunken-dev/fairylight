@@ -238,7 +238,7 @@ class GuestHomeScreenTest {
     fun without_code_wrist_number_shows_hint() {
         show(state(GuestPhase.SENT, canAddWrist = false))
         rule.onNodeWithText("Wrist number (optional)").assertDoesNotExist()
-        rule.onNodeWithText("Scan the entrance code to add your wrist number.").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Scan the guest code to add your wrist number.").performScrollTo().assertIsDisplayed()
     }
 
     @Test

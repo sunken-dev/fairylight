@@ -40,7 +40,7 @@ class CodesScreenTest {
     @Test
     fun entrance_tab_shows_code_and_share_without_warning() {
         show()
-        rule.onNodeWithContentDescription("Entrance code for Kellerparty").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Guest code for Kellerparty").assertIsDisplayed()
         rule.onNodeWithText("Share").performScrollTo().performClick()
         rule.onNodeWithText("Anyone with a photo of it", substring = true).assertDoesNotExist()
         assertEquals(listOf("share"), calls)

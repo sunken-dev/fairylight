@@ -46,10 +46,10 @@ Record device model, Android version and app version for every run.
 - [ ] Organizer: Settings › Organize an event › name, end time, zones › Create. A phone without screen lock is refused with a way to set one.
 - [ ] New event: **Name** is ticked and on the left; ticking **Wristband number** too gives guests one field for either. **Messages to all guests** is off by default. Leave the form and come back: everything entered is still there. Adding zones never moves the input; **Create** stays at the bottom; at 20 zones adding stops; zone names stop at 20 characters.
 - [ ] Codes screen keeps the screen on and at full brightness; it returns to normal brightness when leaving it.
-- [ ] Entrance code: Share as image works; a printed poster is read by the phone camera (opens the download link) and by the app scanner, also in a dark room.
+- [ ] Guest code: Share as image works; a printed poster is read by the phone camera (opens the download link) and by the app scanner, also in a dark room.
 - [ ] Team code: shown on screen; another phone reads it off the screen; team mode needs a screen lock.
 - [ ] **Share or print the team code**: the warning is shown; **Slide to share the team code**: dragging the handle all the way to the end shares; letting go earlier springs it back and a tap does nothing (TalkBack double-tap shares); the share sheet offers print/chat with the QR image only; a second phone imports the shared image as the team code.
-- [ ] A guest who scans the entrance code then sees replies advance (once Bluetooth arrives) and can add a wrist number; without the code the wrist field is replaced by a hint.
+- [ ] A guest who scans the guest code then sees replies advance (once Bluetooth arrives) and can add a wrist number; without the code the wrist field is replaced by a hint.
 - [ ] New team code version: the warning says old team phones are cut off from team messages and that it cannot be undone; only sliding **Slide to create a new version** to the end creates it. Other team phones accept it; scanning the old version afterwards is refused as older.
 - [ ] A second entrance or team code for the same event with different keys is refused ("does not match tonight's event").
 - [ ] Wrong phone clock (set it a day early) shows the clock warning after scanning.

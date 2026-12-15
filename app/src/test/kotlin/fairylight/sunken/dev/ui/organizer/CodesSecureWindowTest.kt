@@ -30,7 +30,7 @@ class CodesSecureWindowTest {
         rule.onNodeWithText("Team code").performClick()
         rule.waitForIdle()
         assertEquals(WindowManager.LayoutParams.FLAG_SECURE, secure())
-        rule.onNodeWithText("Entrance code").performClick()
+        rule.onNodeWithText("Guest code").performClick()
         rule.waitForIdle()
         assertEquals(0, secure())
     }
