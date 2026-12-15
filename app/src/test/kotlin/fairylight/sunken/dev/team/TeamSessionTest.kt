@@ -250,6 +250,7 @@ class TeamSessionTest {
         kim.reportMissing("17", "Red jacket")
         runCurrent()
         assertEquals("Meet at the bar", sam.board.broadcasts.value.single().text)
+        assertEquals("the sender is recognisable as kim's phone", kim.memberId, sam.board.broadcasts.value.single().member)
         assertEquals(true, sam.board.statuses.value.single { it.name == "Kim" }.busy)
         val missing = sam.board.missing.value.single()
         assertEquals("17", missing.who)

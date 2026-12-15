@@ -46,7 +46,7 @@ object TeamCodec {
             }
             is TeamMessage.AlertResolved -> buffer.put(KIND_RESOLVED).putLong(message.atWall).putLong(message.alertId.value).putName(message.by)
             is TeamMessage.Broadcast -> buffer.put(KIND_BROADCAST).putLong(message.atWall).putLong(message.id.value)
-                .putLongText(message.text, TeamMessage.MAX_BROADCAST_LENGTH).putName(message.from)
+                .putLongText(message.text, TeamMessage.MAX_BROADCAST_LENGTH).putName(message.from).putLong(message.member)
             is TeamMessage.Status -> buffer.put(KIND_STATUS).putLong(message.atWall).putLong(message.member)
                 .put(if (message.busy) 1 else 0).putName(message.name).putPronouns(message.pronouns)
             is TeamMessage.Missing -> buffer.put(KIND_MISSING).putLong(message.atWall).putLong(message.id.value)
@@ -93,7 +93,8 @@ object TeamCodec {
                 KIND_BROADCAST -> {
                     val id = MessageId(buffer.getLong())
                     val text = buffer.getLongText(TeamMessage.MAX_BROADCAST_LENGTH) ?: return null
-                    TeamMessage.Broadcast(id, at, text, buffer.getName() ?: return null)
+                    val from = buffer.getName() ?: return null
+                    TeamMessage.Broadcast(id, at, text, from, member = buffer.getLong())
                 }
                 KIND_STATUS -> {
                     val member = buffer.getLong()

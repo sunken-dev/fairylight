@@ -61,7 +61,7 @@ class TeamSession(
     private val reporterName: () -> String?,
     private val random: Random = SecureRandom().asKotlinRandom(),
     /** Random per phone and event, so status from two members with the same name stays apart. */
-    private val memberId: Long = random.nextLong(),
+    val memberId: Long = random.nextLong(),
     private val wallClock: () -> Long = System::currentTimeMillis,
     /** The zone this phone adds to alerts heard without one: its anchor zone or the member's last zone. */
     private val zoneForAlerts: () -> ZoneId? = { null },
@@ -178,7 +178,7 @@ class TeamSession(
     suspend fun broadcast(text: String): Boolean {
         val trimmed = text.trim().take(TeamMessage.MAX_BROADCAST_LENGTH)
         if (trimmed.isEmpty()) return false
-        return sendAndApply(TeamMessage.Broadcast(MessageId(random.nextLong()), wallClock(), trimmed, myName()))
+        return sendAndApply(TeamMessage.Broadcast(MessageId(random.nextLong()), wallClock(), trimmed, myName(), memberId))
     }
 
     /** Sends the status again, e.g. after the name or pronouns changed. */

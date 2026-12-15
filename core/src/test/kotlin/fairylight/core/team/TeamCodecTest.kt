@@ -12,7 +12,7 @@ class TeamCodecTest {
         TeamMessage.Sighting(MessageId(77), at, who = "Alex B. ✨", zone = ZoneId(3), reporter = "Sam"),
         TeamMessage.Sighting(MessageId(78), at, who = null, zone = ZoneId(0), reporter = "Sam"),
         TeamMessage.AlertResolved(MessageId(-42), at, by = "Kim"),
-        TeamMessage.Broadcast(MessageId(5), at, text = "Bar is closing in 10 min. Everyone to the meeting point after.", from = "Lee (they/them)"),
+        TeamMessage.Broadcast(MessageId(5), at, text = "Bar is closing in 10 min. Everyone to the meeting point after.", from = "Lee (they/them)", member = -31L),
         TeamMessage.Status(member = 123_456_789L, atWall = at, name = "Kim", busy = true),
         TeamMessage.Status(member = 5L, atWall = at, name = "Robin", busy = false, pronouns = "they/them"),
         TeamMessage.TeamCall(MessageId(77), at, "Kim (they/them)", ZoneId(3), member = -5L),
