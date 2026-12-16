@@ -71,7 +71,7 @@
     <string name="vendor_vivo">vivo: Settings › Battery › Background power consumption › Fairylight › Allow.</string>
     <string name="vendor_other">Open the app settings. Make sure nothing stops Fairylight in the background.</string>
     <string name="setup_ready_title">You\'re ready</string>
-    <string name="setup_ready_text">Keep Bluetooth on during the party.</string>
+    <string name="setup_ready_text">Keep Bluetooth on during the party. Turn on NFC too to hand over event codes phone to phone.</string>
     <string name="setup_ready_action">Continue</string>
     <string name="banner_permissions">A permission is missing. Calls cannot be passed on.</string>
     <string name="banner_location">Location is off. Fairylight cannot find phones nearby.</string>
@@ -126,6 +126,8 @@
     <string name="codes_entrance_description">Guest code for %1$s</string>
     <string name="codes_team_description">Team code for %1$s</string>
     <string name="codes_info">Version %1$d · expires %2$s</string>
+    <string name="codes_nfc_hint">Or hold both phones back to back (NFC).</string>
+    <string name="nfc_invite_service">Fairylight event codes</string>
     <string name="codes_share">Share</string>
     <string name="codes_go_to_event">Go to event</string>
     <string name="codes_team_warning">Anyone with the code acts as the team.</string>

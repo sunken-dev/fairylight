@@ -3,6 +3,8 @@ package fairylight.sunken.dev.incoming
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.nfc.NdefMessage
+import android.nfc.NfcAdapter
 import androidx.core.content.IntentCompat
 import com.google.mlkit.vision.barcode.BarcodeScannerOptions
 import com.google.mlkit.vision.barcode.BarcodeScanning
@@ -20,14 +22,23 @@ import kotlin.coroutines.resume
  * picture shared to Fairylight (e.g. from WhatsApp). The result is joined like a camera scan.
  */
 object SharedCode {
-    fun isIncoming(intent: Intent): Boolean = intent.action == Intent.ACTION_SEND || intent.action == Intent.ACTION_VIEW
+    fun isIncoming(intent: Intent): Boolean =
+        intent.action == Intent.ACTION_SEND || intent.action == Intent.ACTION_VIEW || intent.action == NfcAdapter.ACTION_NDEF_DISCOVERED
 
     /** A code in the opened link or the shared text, or null. */
     fun fromText(intent: Intent): String? = when (intent.action) {
         Intent.ACTION_VIEW -> intent.dataString?.let(CodeFormat::find)
         Intent.ACTION_SEND -> intent.getStringExtra(Intent.EXTRA_TEXT)?.let(CodeFormat::find)
+        // Held against a phone showing its codes (Event codes screen): a link, or a team code record.
+        NfcAdapter.ACTION_NDEF_DISCOVERED -> intent.dataString?.let(CodeFormat::find) ?: ndefTexts(intent).firstNotNullOfOrNull(CodeFormat::find)
         else -> null
     }
+
+    private fun ndefTexts(intent: Intent): List<String> =
+        IntentCompat.getParcelableArrayExtra(intent, NfcAdapter.EXTRA_NDEF_MESSAGES, NdefMessage::class.java).orEmpty()
+            .filterIsInstance<NdefMessage>()
+            .flatMap { it.records.toList() }
+            .map { it.payload.decodeToString() }
 
     fun imageUri(intent: Intent): Uri? =
         if (intent.action == Intent.ACTION_SEND && intent.type?.startsWith("image/") == true) {
