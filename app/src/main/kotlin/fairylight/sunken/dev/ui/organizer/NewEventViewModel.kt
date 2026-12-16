@@ -24,7 +24,7 @@ data class NewEventState(
     val endMillis: Long,
     val zones: List<String>,
     val errors: Set<NewEventError>,
-    val identity: GuestIdentity = GuestIdentity.NAME,
+    val identity: GuestIdentity = GuestIdentity.WRIST_NUMBER,
     val reporterPicksZone: Boolean = true,
     /** Off by default: a message to every guest phone can cause panic, so the organizer opts in. */
     val publicAlerts: Boolean = false,

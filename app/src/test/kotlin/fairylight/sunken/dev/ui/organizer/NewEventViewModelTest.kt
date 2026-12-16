@@ -156,7 +156,7 @@ class NewEventViewModelTest {
     @Test
     fun create_carries_how_guests_identify_themselves() {
         vm.setName("Party")
-        assertEquals("names are the default", GuestIdentity.NAME, vm.state.value.identity)
+        assertEquals("wristband numbers are the default", GuestIdentity.WRIST_NUMBER, vm.state.value.identity)
         vm.setIdentity(GuestIdentity.NAME_OR_NUMBER)
         assertEquals(true, vm.create(deviceSecure = true))
         assertEquals(GuestIdentity.NAME_OR_NUMBER, (repo.mode.value as EventMode.Team).team.event.identity)
