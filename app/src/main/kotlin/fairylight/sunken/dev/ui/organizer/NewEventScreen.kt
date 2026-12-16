@@ -1,5 +1,7 @@
 package fairylight.sunken.dev.ui.organizer
 
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.material3.Slider
 import kotlin.math.roundToInt
 import fairylight.sunken.dev.ui.common.StickyBar
@@ -222,7 +224,13 @@ fun NewEventScreen(viewModel: NewEventViewModel, deviceSecure: () -> Boolean, on
                 )
                 Text(stringResource(R.string.organizer_heartbeat_hint), style = MaterialTheme.typography.bodyMedium)
                 val range = EventInfo.HEARTBEAT_MINUTES
+                val name = stringResource(R.string.history_network)
+                val value = pluralStringResource(R.plurals.organizer_heartbeat_value, state.heartbeatMinutes, state.heartbeatMinutes)
                 Slider(
+                    modifier = Modifier.semantics {
+                        contentDescription = name
+                        stateDescription = value
+                    },
                     value = state.heartbeatMinutes.toFloat(),
                     onValueChange = { viewModel.setHeartbeatMinutes(it.roundToInt()) },
                     valueRange = range.first.toFloat()..range.last.toFloat(),

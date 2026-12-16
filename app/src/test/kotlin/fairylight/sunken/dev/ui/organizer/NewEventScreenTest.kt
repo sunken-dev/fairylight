@@ -33,9 +33,12 @@ class NewEventScreenTest {
         val aead = KeysetHandle.generateNew(PredefinedAeadParameters.AES256_GCM, EventKeys.config).getPrimitive(EventKeys.config, Aead::class.java)
         val vm = NewEventViewModel(EventRepository(EventStore(null, aead)) { 0L }, wallClock = { 0L }, defaultEnd = 3_600_000L)
         rule.setContent { FairylightTheme { NewEventScreen(vm, deviceSecure = { true }, onCreated = {}, onBack = {}) } }
-        rule.onNodeWithText("Network check: every 5 min").performScrollTo()
-        rule.onNodeWithText("Shorter shows problems sooner but uses more battery. 5 min suits most events.").performScrollTo()
+        rule.onNodeWithText("Network report every 5 min").performScrollTo()
+        rule.onNodeWithText("Shorter uses more battery. 5 min fits most.").performScrollTo()
         vm.setHeartbeatMinutes(2)
-        rule.onNodeWithText("Network check: every 2 min").performScrollTo()
+        rule.onNodeWithText("Network report every 2 min").performScrollTo()
+        rule.onNode(androidx.compose.ui.test.hasContentDescription("Network report") and androidx.compose.ui.test.SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.StateDescription, "every 2 min")).assertExists()
+        vm.setHeartbeatMinutes(1)
+        rule.onNodeWithText("Network report every minute").performScrollTo()
     }
 }

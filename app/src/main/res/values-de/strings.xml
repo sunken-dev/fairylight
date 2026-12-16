@@ -480,8 +480,12 @@
     <string name="battery_description_charging">Akku %1$d %%, lädt</string>
     <string name="battery_description_low">Akku schwach, %1$d %%</string>
     <plurals name="organizer_heartbeat">
-        <item quantity="one">Netzwerk-Check: alle %d Min.</item>
-        <item quantity="other">Netzwerk-Check: alle %d Min.</item>
+        <item quantity="one">Netzwerk-Meldung jede Minute</item>
+        <item quantity="other">Netzwerk-Meldung alle %1$d Min.</item>
     </plurals>
-    <string name="organizer_heartbeat_hint">Kürzer zeigt Probleme früher, braucht aber mehr Akku. 5 Min. passen für die meisten Events.</string>
+    <plurals name="organizer_heartbeat_value">
+        <item quantity="one">jede Minute</item>
+        <item quantity="other">alle %1$d Min.</item>
+    </plurals>
+    <string name="organizer_heartbeat_hint">Kürzer braucht mehr Akku. 5 Min. passen meist.</string>
 </resources>
