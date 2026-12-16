@@ -1,21 +1,26 @@
 # Fairylight
 
-Android app that passes a call for the awareness team from phone to phone over
-Bluetooth, even where there is no reception. Design:
-`docs/superpowers/specs/2026-12-13-fairylight-poc-design.md`.
+Fairylight helps guests at parties and events reach the awareness team quietly – even where there is no mobile reception.
 
-## Build
+Guests scan the event's code once. If they need help, they hold the firefly on their screen: the call travels from phone to phone over Bluetooth until it reaches a team member, who sees where help is needed and can reply "Someone is coming". Nobody nearby notices.
 
-Requirements: `curl`, `unzip`, and any JDK 17+ on the `PATH` to start Gradle.
-Gradle downloads JDK 21 for the build itself.
+## What it offers
+
+- **For guests:** a discreet call for help and a reply when someone is on the way.
+- **For the awareness team:** alerts that ring until someone answers, reports, a team chat, and a view of who is reachable.
+- **For organizers:** an event set up in a minute, with codes for guests and for the team.
+
+Everything stays on the phones of the event and is deleted when it ends. No account, no server.
+
+## Install
+
+Download the APK from [Releases](../../releases) and open it on an Android phone (Android 8 or newer). Android asks once to allow installing apps from that source.
+
+## For developers
 
 ```sh
 ./scripts/bootstrap-android-sdk.sh   # once: Android SDK into .android-sdk/
-./gradlew check                       # unit tests + lint
-./gradlew :app:assembleDebug          # app/build/outputs/apk/debug/app-debug.apk
+./gradlew check                      # tests and lint
 ```
 
-## Modules
-
-- `core` – pure Kotlin: mesh store, messages, alert state machines. No Android code.
-- `app` – the Android app (Jetpack Compose, Material 3).
+Releases are built by the *Release* workflow from the version in `app/build.gradle.kts`. The design lives in `docs/superpowers/specs/`.
