@@ -89,6 +89,7 @@ class NotePoster(private val context: Context, private val event: () -> EventInf
                     StatusChange.FREE -> context.getString(R.string.note_status_free, name)
                     StatusChange.BUSY -> context.getString(R.string.note_status_busy, name)
                     StatusChange.LEFT -> context.getString(R.string.note_status_left, name)
+                    StatusChange.GUEST_MODE -> context.getString(R.string.note_status_guest_mode, name)
                 }
                 builder.setContentTitle(text).setSilent(true).setAutoCancel(true)
                     .setContentIntent(OpenTarget.TEAM_STATUS.pendingIntent(context))

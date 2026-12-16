@@ -4,7 +4,6 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import fairylight.core.EventId
-import fairylight.core.GuestAlert
 import fairylight.core.GuestAlertState
 import fairylight.core.GuestAlertTracker
 import fairylight.core.GuestPhase
@@ -13,6 +12,7 @@ import fairylight.core.MessageId
 import fairylight.core.WristNumber
 import fairylight.sunken.dev.crypto.WristNumberSealer
 import fairylight.core.event.GuestIdentity
+import fairylight.sunken.dev.guest.GuestCaller
 import fairylight.sunken.dev.haptics.ReplyHaptics
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -44,17 +44,17 @@ class GuestHomeViewModel(
     private val identity: StateFlow<GuestIdentity> = MutableStateFlow(GuestIdentity.WRIST_NUMBER),
     closeables: List<AutoCloseable> = emptyList(),
     /** Zone of the strongest anchor heard, added to the alert when known. */
-    private val zoneHint: () -> fairylight.core.ZoneId? = { null },
+    zoneHint: () -> fairylight.core.ZoneId? = { null },
+    /** Sends the call; shared with the lock-screen tile for the real mesh. */
+    private val caller: GuestCaller = GuestCaller(node, tracker, { eventId.value }, zoneHint),
 ) : ViewModel(*closeables.toTypedArray()) {
 
-    /** True from the moment a call is triggered until the tracker knows about it. */
-    private var sending = false
-
-    private val wristSent = MutableStateFlow(saved?.get<Boolean>(KEY_WRIST_SENT) ?: false)
+    /** The call the wrist number was sent with; a later call (also one from the tile) asks again. */
+    private val wristSentFor = MutableStateFlow(saved?.get<Long>(KEY_WRIST_SENT_FOR))
 
     val ui: StateFlow<GuestUi> =
-        combine(tracker.state, wristSent, sealer, identity) { alert, sent, sealer, identity -> GuestUi(alert, sent, sealer != null, identity) }
-            .stateIn(viewModelScope, SharingStarted.Eagerly, GuestUi(tracker.state.value, wristSent.value, sealer.value != null, identity.value))
+        combine(tracker.state, wristSentFor, sealer, identity) { alert, sentFor, sealer, identity -> GuestUi(alert, sentFor.matches(alert), sealer != null, identity) }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, GuestUi(tracker.state.value, wristSentFor.value.matches(tracker.state.value), sealer.value != null, identity.value))
 
     init {
         viewModelScope.launch {
@@ -74,18 +74,17 @@ class GuestHomeViewModel(
 
     /** A new call is possible when nothing is open, someone is coming, or the wait is overdue. */
     fun onBulbTriggered() {
-        val state = tracker.state.value
-        val waiting = state.phase == GuestPhase.SENT || state.phase == GuestPhase.RECEIVED
-        if (sending || (waiting && !state.showFallback)) return
-        sending = true
+        if (!caller.canCall()) return
         setWristSent(false)
-        viewModelScope.launch {
-            try {
-                tracker.onSent(node.send(GuestAlert(zone = zoneHint()), eventId = eventId.value))
-            } finally {
-                sending = false
-            }
-        }
+        viewModelScope.launch { caller.call() }
+    }
+
+    /** "I'm okay now": takes back the open call, so the team stops looking. */
+    fun onImOkay() {
+        val cancels = tracker.cancel()
+        if (cancels.isEmpty()) return
+        setWristSent(false)
+        viewModelScope.launch { cancels.forEach { node.send(it, eventId = eventId.value) } }
     }
 
     fun onWristNumberSubmitted(number: String) {
@@ -98,11 +97,14 @@ class GuestHomeViewModel(
     }
 
     private fun setWristSent(value: Boolean) {
-        wristSent.value = value
-        saved?.set(KEY_WRIST_SENT, value)
+        val sentFor = if (value) tracker.state.value.alertId?.value else null
+        wristSentFor.value = sentFor
+        saved?.set(KEY_WRIST_SENT_FOR, sentFor)
     }
 
+    private fun Long?.matches(alert: GuestAlertState): Boolean = this != null && alert.alertId?.value == this
+
     private companion object {
-        const val KEY_WRIST_SENT = "wristSent"
+        const val KEY_WRIST_SENT_FOR = "wristSentFor"
     }
 }

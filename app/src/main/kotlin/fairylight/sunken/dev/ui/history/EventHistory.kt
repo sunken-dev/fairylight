@@ -32,6 +32,7 @@ import fairylight.core.AlertReply
 import fairylight.core.Body
 import fairylight.core.Envelope
 import fairylight.core.GuestAlert
+import fairylight.core.GuestCancel
 import fairylight.core.PublicAlert
 import fairylight.core.PublicAlertWithdrawal
 import fairylight.core.ReplyKind
@@ -45,7 +46,7 @@ import fairylight.sunken.dev.ui.common.AppTopBar
 import fairylight.sunken.dev.ui.team.TabularNumbers
 import fairylight.sunken.dev.ui.team.clockTime
 
-enum class HistoryKind { HELP_CALL, RECEIVED, COMING, IDENTITY, TEAM, NETWORK, PUBLIC, PUBLIC_REMOVED }
+enum class HistoryKind { HELP_CALL, RECEIVED, COMING, CANCELLED, IDENTITY, TEAM, NETWORK, PUBLIC, PUBLIC_REMOVED }
 
 /** One message this phone holds, as the event history shows it; [encrypted]: sent encrypted; [readable]: this phone could open it. */
 data class HistoryItem(
@@ -75,6 +76,7 @@ fun historyOf(held: List<Envelope>, nowWall: Long, readTeam: (Body) -> TeamMessa
             is TeamHeartbeat -> readTeam(body).let { HistoryItem(id, at, HistoryKind.NETWORK, encrypted = true, readable = it != null, team = it) }
             is PublicAlert -> HistoryItem(id, at, HistoryKind.PUBLIC, encrypted = false, text = body.text)
             is PublicAlertWithdrawal -> HistoryItem(id, at, HistoryKind.PUBLIC_REMOVED, encrypted = false)
+            is GuestCancel -> HistoryItem(id, at, HistoryKind.CANCELLED, encrypted = false)
         }
     }.sortedByDescending { it.atWall }
 
@@ -139,6 +141,7 @@ private fun kindLabel(kind: HistoryKind): Int = when (kind) {
     HistoryKind.NETWORK -> R.string.history_network
     HistoryKind.PUBLIC -> R.string.history_public
     HistoryKind.PUBLIC_REMOVED -> R.string.history_public_removed
+    HistoryKind.CANCELLED -> R.string.history_cancelled
 }
 
 @Composable

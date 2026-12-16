@@ -18,6 +18,9 @@ data class NetworkDevice(
     val othersInRange: Int,
     val atWall: Long,
     val heard: List<HeardLink>,
+    /** Battery in percent from the newest report; null when unknown or not shared. */
+    val battery: Int? = null,
+    val charging: Boolean = false,
 )
 
 /**
@@ -56,6 +59,8 @@ class NetworkMap {
                 othersInRange = r.othersInRange,
                 atWall = r.atWall,
                 heard = r.heard.map { HeardLink(it.peer, it.rssi, memberByPeer[it.peer]) },
+                battery = r.battery,
+                charging = r.charging,
             )
         }
     }

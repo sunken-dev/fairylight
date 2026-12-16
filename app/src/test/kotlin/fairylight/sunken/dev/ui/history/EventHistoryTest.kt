@@ -81,4 +81,11 @@ class EventHistoryTest {
         rule.setContent { FairylightTheme { EventHistoryScreen(emptyList(), zones = emptyList(), onBack = {}) } }
         rule.onNodeWithText("Nothing received yet.").assertIsDisplayed()
     }
+
+    @Test
+    fun a_guests_cancel_is_listed_without_its_secret() {
+        val items = historyOf(listOf(env(5, 10_000, fairylight.core.GuestCancel(MessageId(1), ByteArray(16)))), nowWall = now, readTeam = { null }, readWrist = { null })
+        assertEquals(HistoryKind.CANCELLED, items.single().kind)
+        assertEquals(null, items.single().text)
+    }
 }

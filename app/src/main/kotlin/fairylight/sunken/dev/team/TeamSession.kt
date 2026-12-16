@@ -3,6 +3,7 @@ package fairylight.sunken.dev.team
 import fairylight.core.AlertReply
 import fairylight.core.Envelope
 import fairylight.core.GuestAlert
+import fairylight.core.GuestCancel
 import fairylight.core.MeshNode
 import fairylight.core.MessageId
 import fairylight.core.MonotonicClock
@@ -73,6 +74,8 @@ class TeamSession(
     private val savedBusy: suspend () -> Boolean = { false },
     /** Saves a new busy choice, so a restart keeps it. */
     private val onBusy: suspend (Boolean) -> Unit = {},
+    /** This phone's battery for its heartbeat; null when unknown or not shared (Settings). */
+    private val battery: suspend () -> BatteryLevel? = { null },
     /** Phones this one hears right now, with signal strength, for the network heartbeat. */
     private val neighbours: () -> Map<PeerId, Int> = { emptyMap() },
     /** An anchor got a new zone from a team member (via its beacon code), assigned at the given sender time. */
@@ -142,7 +145,7 @@ class TeamSession(
             delay(SECOND_HEARTBEAT_MILLIS)
             while (isActive) {
                 sendHeartbeat()
-                delay(NETWORK_HEARTBEAT_MILLIS + random.nextLong(0, HEARTBEAT_JITTER_MILLIS + 1))
+                delay(keys.team.event.heartbeatMinutes * 60_000L + random.nextLong(0, HEARTBEAT_JITTER_MILLIS + 1))
             }
         }
     }
@@ -157,7 +160,7 @@ class TeamSession(
 
     suspend fun imComing(alertId: MessageId) {
         val alert = inbox.alerts.value.firstOrNull { it.id == alertId } ?: return
-        if (alert.phase == TeamAlertPhase.RESOLVED || alert.mine) return
+        if (!alert.open || alert.mine) return
         inbox.markComing(alertId)
         // A guest only trusts replies signed with the event key; teammates read the team message.
         if (alert.teammate != null) send(TeamMessage.Coming(alertId, wallClock(), plainName())) else reply(alertId, ReplyKind.COMING)
@@ -207,6 +210,9 @@ class TeamSession(
         if (anchor() != false) return
         announceStatus(left = true)
     }
+
+    /** Tells the teammates this member switched to guest mode, so they stop listing them. */
+    suspend fun announceGuestMode() = announceStatus(offDuty = true)
 
     suspend fun reportMissing(who: String, note: String): Boolean {
         // Free text: a name, a number or what the person looks like, whatever the event asks guests for.
@@ -263,7 +269,7 @@ class TeamSession(
             name = if (isAnchor) null else plainName(),
             othersInRange = heardNow.keys.count { it.value !in known && it != node.self },
             heard = heard,
-        )
+        ).let { report -> battery()?.let { report.copy(battery = it.percent, charging = it.charging) } ?: report }
         val plain = TeamCodec.encodeOrNull(report) ?: return
         val current = keys
         node.send(fairylight.core.TeamHeartbeat(current.team.event.version, current.cipher.seal(plain)), eventId)
@@ -273,11 +279,11 @@ class TeamSession(
     override fun close() = job.cancel()
 
     /** Own status is not put on this phone's board: the list shows the others. */
-    private suspend fun announceStatus(left: Boolean = false) {
+    private suspend fun announceStatus(left: Boolean = false, offDuty: Boolean = false) {
         if (anchor() != false) return
         val me = profile()?.takeIf { UserProfile.validName(it.name) }
         val pronouns = me?.pronouns?.trim()?.take(TeamMessage.MAX_PRONOUNS_LENGTH)?.takeIf { it.isNotEmpty() }
-        send(TeamMessage.Status(memberId, wallClock(), me?.name?.trim() ?: myName(), _busy.value, pronouns, left = left))
+        send(TeamMessage.Status(memberId, wallClock(), me?.name?.trim() ?: myName(), _busy.value, pronouns, left = left, offDuty = offDuty))
     }
 
     private fun onDelivered(env: Envelope) {
@@ -287,7 +293,7 @@ class TeamSession(
                 if (inbox.needsReceived(env.id)) confirmLater(env.id)
                 if (body.zone == null && env.eventId == eventId && env.hops <= 1) addZoneLater(env.id)
             }
-            is AlertReply -> inbox.onDelivered(env)
+            is AlertReply, is GuestCancel -> inbox.onDelivered(env)
             is WristNumber -> if (env.eventId == eventId) {
                 keys.opener.open(body.alertId, body.ciphertext)
                     ?.let(team.event.identity::limit)
@@ -425,7 +431,6 @@ class TeamSession(
         const val ZONE_JITTER_MILLIS = 1_000L
         const val SETTING_POLL_MILLIS = 200L
         const val STATUS_HEARTBEAT_MILLIS = 15 * 60_000L
-        const val NETWORK_HEARTBEAT_MILLIS = 5 * 60_000L
         const val HEARTBEAT_JITTER_MILLIS = 30_000L
         const val FIRST_HEARTBEAT_JITTER_MILLIS = 10_000L
         const val SECOND_HEARTBEAT_MILLIS = 90_000L

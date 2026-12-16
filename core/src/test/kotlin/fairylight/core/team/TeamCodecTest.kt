@@ -16,6 +16,7 @@ class TeamCodecTest {
         TeamMessage.Status(member = 123_456_789L, atWall = at, name = "Kim", busy = true),
         TeamMessage.Status(member = 5L, atWall = at, name = "Robin", busy = false, pronouns = "they/them"),
         TeamMessage.Status(member = 6L, atWall = at, name = "Alex", busy = false, left = true),
+        TeamMessage.Status(member = 7L, atWall = at, name = "Sam", busy = false, offDuty = true),
         TeamMessage.TeamCall(MessageId(77), at, "Kim (they/them)", ZoneId(3), member = -5L),
         TeamMessage.Coming(MessageId(77), at, "Sam"),
         TeamMessage.Missing(MessageId(78), at, "Tall, red jacket", note = "", by = "Sam"),
@@ -23,6 +24,12 @@ class TeamCodecTest {
         TeamMessage.Neighbors(
             member = 42L, atWall = at, peer = -7, role = TeamMessage.DeviceRole.ANCHOR, zone = ZoneId(2), name = null, othersInRange = 12,
             heard = listOf(TeamMessage.Heard(peer = 5, rssi = -61), TeamMessage.Heard(peer = -9, rssi = -90)),
+        ),
+        TeamMessage.Neighbors(
+            member = 44L, atWall = at, peer = -8, role = TeamMessage.DeviceRole.ANCHOR, zone = ZoneId(2), name = null, othersInRange = 12,
+            heard = listOf(TeamMessage.Heard(peer = 5, rssi = -61)),
+            battery = 34,
+            charging = true,
         ),
         TeamMessage.Neighbors(member = 43L, atWall = at, peer = 3, role = TeamMessage.DeviceRole.TEAM, zone = null, name = "Kim (they/them)", othersInRange = 0, heard = emptyList()),
         TeamMessage.BeaconZone(beaconId = 42L, atWall = at, zone = ZoneId(1), by = "Kim"),
@@ -36,11 +43,39 @@ class TeamCodecTest {
         all.forEach { assertEquals(it, TeamCodec.decode(TeamCodec.encode(it))) }
     }
 
+    private val withBattery = all.filterIsInstance<TeamMessage.Neighbors>().single { it.battery != null }
+
+    @Test
+    fun a_heartbeat_from_an_older_build_has_no_battery() {
+        val bytes = TeamCodec.encode(withBattery)
+        assertEquals(withBattery.copy(battery = null, charging = false), TeamCodec.decode(bytes.copyOf(bytes.size - 2)))
+    }
+
+    @Test
+    fun a_battery_level_out_of_range_is_rejected() {
+        kotlin.test.assertFailsWith<IllegalArgumentException> { TeamCodec.encode(withBattery.copy(battery = 101)) }
+        val bytes = TeamCodec.encode(withBattery)
+        assertNull(TeamCodec.decode(bytes.copyOf().also { it[it.size - 2] = 101 }))
+        assertNull(TeamCodec.decode(bytes.copyOf().also { it[it.size - 1] = 2 }))
+    }
+
+    @Test
+    fun an_unknown_status_state_is_rejected() {
+        val free = TeamCodec.encode(TeamMessage.Status(5L, at, "Kim", busy = false))
+        val busy = TeamCodec.encode(TeamMessage.Status(5L, at, "Kim", busy = true))
+        val stateAt = free.indices.single { free[it] != busy[it] }
+        assertNull(TeamCodec.decode(free.copyOf().also { it[stateAt] = 4 }))
+    }
+
     @Test
     fun malformed_input_is_null_and_never_throws() {
         all.forEach { message ->
             val bytes = TeamCodec.encode(message)
-            for (len in 0 until bytes.size) assertNull(TeamCodec.decode(bytes.copyOf(len)), "$message length $len")
+            for (len in 0 until bytes.size) {
+                // A heartbeat without its last two bytes is one from an older build: no battery.
+                if (message is TeamMessage.Neighbors && len == bytes.size - 2) continue
+                assertNull(TeamCodec.decode(bytes.copyOf(len)), "$message length $len")
+            }
             assertNull(TeamCodec.decode(bytes + byteArrayOf(0)))
         }
         assertNull(TeamCodec.decode(byteArrayOf(99)))

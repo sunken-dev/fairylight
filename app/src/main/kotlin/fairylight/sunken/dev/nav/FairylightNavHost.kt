@@ -169,6 +169,7 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                     step = step,
                     onBulbTriggered = vm::onBulbTriggered,
                     onWristNumberSubmitted = vm::onWristNumberSubmitted,
+                    onImOkay = vm::onImOkay,
                     onNext = tutorial::next,
                     onSkip = { leave() },
                     onFinish = { leave() },
@@ -264,6 +265,7 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                         saved = createSavedStateHandle(),
                         identity = container.guestIdentity,
                         zoneHint = container.radio::strongestAnchorZone,
+                        caller = container.guestCaller,
                         // Real replies are felt through the app-wide ReplyFeedback, also with the screen closed.
                         haptics = NoReplyHaptics,
                     )
@@ -278,7 +280,8 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                 // Each tour is offered once per tour version: on the first start (guest), on first
                 // joining as team (team), and again after an update that raised the version.
                 val offerTeamTour = currentMode is EventMode.Team && (teamTourAsked ?: Tours.TEAM) < Tours.TEAM
-                val offerGuestTour = currentMode !is EventMode.Team && (guestTourAsked ?: Tours.GUEST) < Tours.GUEST
+                val inGuestMode = (currentMode as? EventMode.Guest)?.keptTeam != null
+                val offerGuestTour = currentMode !is EventMode.Team && !inGuestMode && (guestTourAsked ?: Tours.GUEST) < Tours.GUEST
                 if (homeFor(currentMode) == Home.JOIN) {
                     JoinEventScreen(
                         onScan = { backStack.add(Route.Scan) },
@@ -385,6 +388,7 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                         publicAlerts = publicAlerts,
                         onBulbTriggered = vm::onBulbTriggered,
                         onWristNumberSubmitted = vm::onWristNumberSubmitted,
+                        onImOkay = vm::onImOkay,
                         onOpenSettings = { backStack.add(Route.Settings) },
                         banner = { SetupBanner(setup.step, onFix = { backStack.add(Route.Setup) }) },
                     )
@@ -555,6 +559,7 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                 val me by container.userProfileState.collectAsStateWithLifecycle()
                 var editingMe by rememberSaveable { mutableStateOf(false) }
                 val settingsScope = rememberCoroutineScope()
+                val shareBattery by container.shareBattery.collectAsStateWithLifecycle()
                 if (editingMe) {
                     ProfileDialog(
                         initial = (me as? ProfileState.Loaded)?.profile,
@@ -604,6 +609,22 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                         }
                     },
                     onUseAsAnchor = if (teamMode != null) ({ pickingAnchor = true }) else null,
+                    shareBattery = if (mode is EventMode.Team) shareBattery else null,
+                    onShareBattery = { share -> settingsScope.launch { container.settings.setShareBattery(share) } },
+                    onSwitchToGuest = if (mode is EventMode.Team) {
+                        {
+                            settingsScope.launch {
+                                if (!container.switchToGuest()) android.widget.Toast.makeText(appContext, R.string.settings_switch_failed, android.widget.Toast.LENGTH_LONG).show()
+                            }
+                        }
+                    } else {
+                        null
+                    },
+                    onSwitchToTeam = if ((mode as? EventMode.Guest)?.keptTeam != null) {
+                        { if (!container.events.switchToTeam()) android.widget.Toast.makeText(appContext, R.string.settings_switch_failed, android.widget.Toast.LENGTH_LONG).show() }
+                    } else {
+                        null
+                    },
                     profile = (me as? ProfileState.Loaded)?.profile?.display,
                     onEditProfile = { editingMe = true },
                     event = when (mode) {

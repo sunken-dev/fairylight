@@ -93,6 +93,55 @@ class GuestHomeViewModelTest {
     }
 
     @Test
+    fun im_okay_sends_a_cancel_only_this_phone_can_prove() = runTest(dispatcher) {
+        val f = Fixture(this)
+        runCurrent()
+        f.vm.onBulbTriggered()
+        runCurrent()
+        val call = f.atTeam.single { it.body is GuestAlert }
+        f.vm.onImOkay()
+        runCurrent()
+        val cancel = f.atTeam.single { it.body is fairylight.core.GuestCancel }.body as fairylight.core.GuestCancel
+        assertEquals(call.id, cancel.alertId)
+        assertTrue(fairylight.core.CancelProof.proves(call.id, cancel.secret))
+        assertEquals(GuestPhase.IDLE, f.vm.ui.value.alert.phase)
+    }
+
+    @Test
+    fun im_okay_takes_back_every_call_since_the_last_one() = runTest(dispatcher) {
+        val f = Fixture(this)
+        runCurrent()
+        f.vm.onBulbTriggered()
+        runCurrent()
+        now += fairylight.core.GuestAlertTracker.RECEIVE_TIMEOUT_MILLIS
+        f.tracker.tick()
+        f.vm.onBulbTriggered()
+        runCurrent()
+        val calls = f.atTeam.filter { it.body is GuestAlert }.map { it.id }.toSet()
+        assertEquals(2, calls.size)
+        f.vm.onImOkay()
+        runCurrent()
+        assertEquals(calls, f.atTeam.mapNotNull { it.body as? fairylight.core.GuestCancel }.map { it.alertId }.toSet())
+    }
+
+    @Test
+    fun a_wrist_number_counts_only_for_the_call_it_was_sent_with() = runTest(dispatcher) {
+        val f = Fixture(this)
+        runCurrent()
+        f.vm.onBulbTriggered()
+        runCurrent()
+        f.vm.onWristNumberSubmitted("42")
+        runCurrent()
+        assertTrue(f.vm.ui.value.wristNumberSent)
+        now += fairylight.core.GuestAlertTracker.RECEIVE_TIMEOUT_MILLIS
+        f.tracker.tick()
+        // Another call, e.g. from the lock-screen tile, which does not go through this screen.
+        assertTrue(fairylight.sunken.dev.guest.GuestCaller(f.guest, f.tracker, { null }, { null }).call())
+        runCurrent()
+        assertFalse(f.vm.ui.value.wristNumberSent)
+    }
+
+    @Test
     fun trigger_sends_one_alert_and_enters_sent() = runTest(dispatcher) {
         val f = Fixture(this)
         runCurrent()
@@ -180,7 +229,10 @@ class GuestHomeViewModelTest {
         val tracker = GuestAlertTracker(clock) { _, _ -> true }
         val second = GuestHomeViewModel(first.guest, tracker, MutableStateFlow(PracticeWristSealer), MutableStateFlow(null), saved, CountingHaptics())
         runCurrent()
-        assertEquals(GuestPhase.IDLE, second.ui.value.alert.phase)
+        assertEquals("the screen does not bring the call back", GuestPhase.IDLE, second.ui.value.alert.phase)
+        // The app restores the open call (AppContainer); the number sent with it still counts.
+        tracker.restore(first.tracker.state.value.alertId!!, GuestPhase.SENT, sentAtMillis = 0, receivedAtMillis = null)
+        runCurrent()
         assertTrue(second.ui.value.wristNumberSent)
     }
 

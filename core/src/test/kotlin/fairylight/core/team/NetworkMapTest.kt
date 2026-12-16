@@ -42,4 +42,12 @@ class NetworkMapTest {
         assertEquals(NetworkMap.MAX_DEVICES, map.devices.value.size)
         assertTrue(map.devices.value.none { it.member < 10 }, "the oldest reports go first")
     }
+
+    @Test
+    fun the_newest_report_carries_the_battery() {
+        map.onReport(report(1, peer = 10, at = 100).copy(battery = 80))
+        map.onReport(report(1, peer = 10, at = 200).copy(battery = 15, charging = true))
+        assertEquals(15, map.devices.value.single().battery)
+        assertTrue(map.devices.value.single().charging)
+    }
 }

@@ -34,6 +34,9 @@ data class AlertPrefs(
         else -> this
     }
 
+    /** How an escalated call rings: at full volume, even in silent mode, unless the organizer chose silent alarms. */
+    fun escalatedWithin(event: EventInfo?): AlertPrefs = copy(ringWhenSilent = true, sound = AlertSound.FULL_VOLUME).within(event)
+
     /** Whether to play a sound now; a phone switched to silent or vibrate only vibrates unless [ringWhenSilent]. */
     fun withSound(phoneSilenced: Boolean): Boolean = sound != AlertSound.VIBRATE_ONLY && (ringWhenSilent || !phoneSilenced)
 }

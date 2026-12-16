@@ -60,6 +60,46 @@ class CodeFormatTest {
         }
     }
 
+    private fun teamWith(minutes: Int) = TeamCode(info.copy(heartbeatMinutes = minutes), team.teamKey, team.signingKey, team.wristPrivateKey)
+
+    @Test
+    fun the_heartbeat_interval_round_trips_in_team_codes_from_one_to_ten_minutes() {
+        assertEquals(5, info.heartbeatMinutes)
+        (1..10).forEach { minutes ->
+            val code = teamWith(minutes)
+            assertEquals(DecodedCode.Team(code), CodeFormat.decode(CodeFormat.encodeTeam(code)))
+        }
+    }
+
+    @Test
+    fun the_default_interval_keeps_the_format_older_builds_read() {
+        val usual = payload(CodeFormat.encodeTeam(team))
+        val other = payload(CodeFormat.encodeTeam(teamWith(6)))
+        assertEquals(3, usual[0].toInt())
+        assertEquals(4, other[0].toInt())
+        assertEquals(usual.size + 1, other.size)
+    }
+
+    @Test
+    fun guest_codes_never_carry_the_interval_so_older_guest_phones_read_them() {
+        val guest = EntranceCode(info.copy(heartbeatMinutes = 2), entrance.verifyKey, entrance.wristKey)
+        val text = CodeFormat.encodeEntrance(guest)
+        assertEquals(3, payload(text)[0].toInt())
+        assertEquals(5, (CodeFormat.decode(text) as DecodedCode.Entrance).code.event.heartbeatMinutes)
+    }
+
+    @Test
+    fun an_interval_outside_one_to_ten_minutes_is_malformed() {
+        kotlin.test.assertFailsWith<IllegalArgumentException> { CodeFormat.encodeTeam(teamWith(0)) }
+        val usual = payload(CodeFormat.encodeTeam(team))
+        val other = payload(CodeFormat.encodeTeam(teamWith(6)))
+        val at = (1 until usual.size).first { usual[it] != other[it] }
+        listOf(0, 11).forEach { bad ->
+            val broken = other.copyOf().also { it[at] = bad.toByte() }
+            assertEquals(DecodedCode.Invalid(InvalidReason.MALFORMED), CodeFormat.decode("FLT1:" + b64(broken)))
+        }
+    }
+
     @Test
     fun an_event_may_last_a_month() {
         val month = info.copy(expiresAtMillis = info.createdAtMillis + 31L * 24 * 3_600_000 + 4 * 3_600_000)

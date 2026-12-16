@@ -1,5 +1,7 @@
 package fairylight.sunken.dev.ui.team
 
+import androidx.compose.foundation.layout.FlowRow
+import fairylight.sunken.dev.team.BatteryLevel
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.geometry.CornerRadius
@@ -64,7 +66,7 @@ internal fun TeamToolsTab(team: TeamCode, ui: TeamUi, actions: TeamActions) {
         }
         item { SectionTitle(stringResource(R.string.team_status_title)) }
         if (ui.statuses.isEmpty()) item { Text(stringResource(R.string.team_status_empty), style = MaterialTheme.typography.bodyLarge) }
-        items(ui.statuses, key = { "s" + it.member }) { status -> TeammateRow(status, ui.wallNow) }
+        items(ui.statuses, key = { "s" + it.member }) { status -> TeammateRow(status, ui.wallNow, ui.batteries[status.member]) }
         item { SectionTitle(stringResource(R.string.missing_title)) }
         item { OutlinedButton(onClick = { reportingMissing = true }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.missing_report)) } }
         items(ui.missing, key = { "m" + it.id.value }) { person ->
@@ -74,9 +76,9 @@ internal fun TeamToolsTab(team: TeamCode, ui: TeamUi, actions: TeamActions) {
     if (reportingMissing) MissingDialog(team, onSend = { who, note -> reportingMissing = false; actions.reportMissing(who, note) }, onDismiss = { reportingMissing = false })
 }
 
-/** One teammate: name with pronouns, free or busy, and when the status was last updated; read as one item. */
+/** One teammate: name with pronouns, free or busy, when the status was last updated and the phone's battery. */
 @Composable
-private fun TeammateRow(status: MemberStatus, wallNow: Long) {
+private fun TeammateRow(status: MemberStatus, wallNow: Long, battery: BatteryLevel?) {
     val state = stringResource(
         when {
             status.left -> R.string.team_status_left
@@ -102,12 +104,15 @@ private fun TeammateRow(status: MemberStatus, wallNow: Long) {
                         Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                     }
                 }
-                Text(
-                    stringResource(R.string.team_last_heard, ago(wallNow, status.lastHeardWall)),
-                    style = MaterialTheme.typography.bodySmall.merge(TabularNumbers),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                )
+                // The battery moves to a line of its own when both do not fit (narrow phones, large text).
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        stringResource(R.string.team_last_heard, ago(wallNow, status.lastHeardWall)),
+                        style = MaterialTheme.typography.bodySmall.merge(TabularNumbers),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    if (battery != null && !status.left) BatteryBadge(battery)
+                }
             }
             if (status.left) {
                 // Left: an empty pill with a dotted red outline, so it reads as "no longer here".

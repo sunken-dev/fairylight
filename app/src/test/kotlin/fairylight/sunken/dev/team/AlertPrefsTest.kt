@@ -26,4 +26,11 @@ class AlertPrefsTest {
         assertEquals(null, ruled.soundUri)
         assertEquals(AlertSound.FULL_VOLUME, ruled.sound)
     }
+
+    @Test
+    fun an_escalation_rings_loud_even_in_silent_mode_unless_the_organizer_chose_silent_alarms() {
+        val quiet = AlertPrefs(ringWhenSilent = false, sound = AlertSound.VIBRATE_ONLY)
+        assertEquals(AlertPrefs(ringWhenSilent = true, sound = AlertSound.FULL_VOLUME), quiet.escalatedWithin(event))
+        assertEquals(AlertSound.VIBRATE_ONLY, quiet.escalatedWithin(event.copy(silentAlarms = true)).sound)
+    }
 }

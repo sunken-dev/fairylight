@@ -83,6 +83,27 @@ class TeamNotesTest {
     }
 
     @Test
+    fun switching_to_guest_mode_is_announced_like_leaving_and_back_like_joining() {
+        notes.update(TeamState(statuses = listOf(MemberStatus(3, "Kim", false, 10))))
+        assertEquals(StatusChange.GUEST_MODE, (shown(notes.update(TeamState(statuses = emptyList()))).single() as StatusNote).change)
+        assertEquals(StatusChange.JOINED, (shown(notes.update(TeamState(statuses = listOf(MemberStatus(3, "Kim", false, 30))))).single() as StatusNote).change)
+    }
+
+    @Test
+    fun looking_at_people_clears_the_guest_mode_note_too() {
+        notes.update(TeamState(statuses = listOf(MemberStatus(3, "Kim", false, 10))))
+        notes.update(TeamState(statuses = emptyList()))
+        assertEquals(listOf("status:3"), notes.seen(NoteTab.TEAM).filterIsInstance<NoteChange.Cancel>().map { it.tag })
+    }
+
+    @Test
+    fun a_cancelled_alert_note_goes() {
+        notes.update(empty)
+        assertEquals(listOf("alert:1"), shown(notes.update(TeamState(alerts = listOf(alert(1, TeamAlertPhase.COMING, comingBy = "Kim"))))).map { it.tag })
+        assertEquals(listOf("alert:1"), cancelled(notes.update(TeamState(alerts = listOf(alert(1, TeamAlertPhase.CANCELLED))))))
+    }
+
+    @Test
     fun a_missing_person_stays_until_found() {
         notes.update(empty)
         val person = MissingPerson(MessageId(9), "Alex", "", "Sam", 10)

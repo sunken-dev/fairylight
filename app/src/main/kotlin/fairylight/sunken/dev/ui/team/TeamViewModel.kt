@@ -23,7 +23,7 @@ class TeamViewModel(
     private val onZoneUsed: (ZoneId) -> Unit,
     clock: MonotonicClock,
     wallClock: () -> Long,
-    tickMillis: Long = 30_000,
+    tickMillis: Long = 10_000,
     /** Public alerts showing on guest phones tonight. */
     publicAlerts: StateFlow<List<ShownPublicAlert>> = MutableStateFlow(emptyList()),
 ) : ViewModel() {
@@ -39,7 +39,8 @@ class TeamViewModel(
             BoardPart(b, s, m, busy, older)
         },
         publicAlerts,
-    ) { part, public -> part.copy(publicAlerts = public) }
+        session.network.devices,
+    ) { part, public, devices -> part.copy(publicAlerts = public, batteries = batteriesOf(devices)) }
 
     val ui: StateFlow<TeamUi> = combine(session.inbox.alerts, session.sightings.entries, myZone, board, ticks) { alerts, entries, zone, part, _ ->
         val wallNow = wallClock()
@@ -55,6 +56,7 @@ class TeamViewModel(
             busy = part.busy,
             olderCodeSeen = part.olderAt != null && wallNow - part.olderAt < OLD_CODE_BANNER_MILLIS,
             publicAlerts = part.publicAlerts,
+            batteries = part.batteries,
             myMember = session.memberId,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TeamUi.EMPTY.copy(monoNow = clock.nowMillis(), wallNow = wallClock()))
@@ -90,6 +92,7 @@ class TeamViewModel(
         val busy: Boolean,
         val olderAt: Long?,
         val publicAlerts: List<ShownPublicAlert> = emptyList(),
+        val batteries: Map<Long, fairylight.sunken.dev.team.BatteryLevel> = emptyMap(),
     )
 
     private companion object {

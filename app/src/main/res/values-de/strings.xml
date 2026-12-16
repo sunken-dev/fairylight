@@ -328,7 +328,10 @@
         <item quantity="one">Netzwerkgrafik: %1$d Geräte, %2$d Verbindung</item>
         <item quantity="other">Netzwerkgrafik: %1$d Geräte, %2$d Verbindungen</item>
     </plurals>
-    <string name="network_hint">Beacons und Team-Handys melden alle 5 Min., wen sie hören. Gäste werden nur gezählt.</string>
+    <plurals name="network_hint">
+        <item quantity="one">Beacons und Team-Handys melden jede Minute, wen sie hören. Gäste werden nur gezählt.</item>
+        <item quantity="other">Beacons und Team-Handys melden alle %1$d Min., wen sie hören. Gäste werden nur gezählt.</item>
+    </plurals>
     <string name="network_role_beacon">Beacon</string>
     <string name="network_role_team">Team</string>
     <string name="network_reported">Gemeldet %1$s</string>
@@ -448,4 +451,51 @@
     <string name="settings_share_app">App teilen</string>
     <string name="settings_share_app_summary">Fairylight als APK an ein anderes Handy schicken</string>
     <string name="settings_share_app_split">Diese Fairylight-Installation kam in Teilen aus einem Store und lässt sich nicht als eine Datei teilen.</string>
+    <string name="settings_guest_mode">Zum Gäste-Modus wechseln</string>
+    <string name="settings_guest_mode_summary">Pause vom Team</string>
+    <string name="settings_guest_mode_title">Zum Gäste-Modus wechseln?</string>
+    <string name="settings_guest_mode_text">Dieses Handy klingelt nicht mehr und verschwindet aus der Personen-Liste. Der Team-Code bleibt, du kannst zurückwechseln.</string>
+    <string name="settings_guest_mode_confirm">Wechseln</string>
+    <string name="settings_team_mode">Zurück zum Team-Modus</string>
+    <string name="settings_team_mode_summary">Wieder bei Rufen klingeln</string>
+    <string name="note_status_guest_mode">%1$s ist im Gäste-Modus</string>
+    <string name="history_cancelled">Vom Gast abgesagt</string>
+    <string name="guest_im_okay">Mir geht\'s wieder gut</string>
+    <string name="guest_okay_title">Dem Team sagen, dass alles okay ist?</string>
+    <string name="guest_okay_text">Dein Ruf endet und niemand sucht mehr nach dir.</string>
+    <string name="guest_okay_confirm">Alles okay</string>
+    <string name="guest_okay_sent">Ruf zurückgenommen.</string>
+    <string name="guest_okay_keep">Ruf behalten</string>
+    <string name="alert_state_cancelled">Vom Gast abgesagt</string>
+    <string name="settings_switch_failed">Wechseln hat nicht geklappt. Versuch es noch einmal.</string>
+    <plurals name="alert_state_unanswered">
+        <item quantity="one">Seit %d Min. kommt niemand.</item>
+        <item quantity="other">Seit %d Min. kommt niemand.</item>
+    </plurals>
+    <string name="settings_share_battery">Akkustand teilen</string>
+    <string name="settings_share_battery_summary">Das Team sieht den Akku dieses Handys</string>
+    <string name="battery_percent">%1$d %%</string>
+    <string name="battery_percent_charging">%1$d %% · lädt</string>
+    <string name="battery_description">Akku %1$d %%</string>
+    <string name="battery_description_charging">Akku %1$d %%, lädt</string>
+    <string name="battery_description_low">Akku schwach, %1$d %%</string>
+    <plurals name="organizer_heartbeat">
+        <item quantity="one">Netzwerk-Meldung jede Minute</item>
+        <item quantity="other">Netzwerk-Meldung alle %1$d Min.</item>
+    </plurals>
+    <plurals name="organizer_heartbeat_value">
+        <item quantity="one">jede Minute</item>
+        <item quantity="other">alle %1$d Min.</item>
+    </plurals>
+    <string name="organizer_heartbeat_hint">Kürzer braucht mehr Akku. 5 Min. passen meist.</string>
+    <string name="tile_label">Team rufen</string>
+    <string name="tile_ready">Zweimal tippen zum Rufen</string>
+    <string name="tile_armed">Noch einmal tippen zum Rufen</string>
+    <string name="tile_no_code">Erst den Gäste-Code scannen</string>
+    <string name="tile_team">Nur auf Gäste-Handys</string>
+    <string name="tile_sent">Gesendet</string>
+    <string name="tile_received">Team hat deinen Ruf</string>
+    <string name="tile_no_answer">Noch keine Antwort</string>
+    <string name="tile_no_phone">Kein Handy in der Nähe</string>
+    <string name="tile_open_app">Fairylight öffnen zum Senden</string>
 </resources>

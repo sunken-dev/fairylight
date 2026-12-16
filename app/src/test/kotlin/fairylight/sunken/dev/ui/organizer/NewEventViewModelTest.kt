@@ -49,6 +49,19 @@ class NewEventViewModelTest {
     }
 
     @Test
+    fun the_network_check_is_every_5_minutes_unless_chosen_between_1_and_10() {
+        vm.setName("Party")
+        assertEquals(5, vm.state.value.heartbeatMinutes)
+        vm.setHeartbeatMinutes(0)
+        assertEquals(1, vm.state.value.heartbeatMinutes)
+        vm.setHeartbeatMinutes(11)
+        assertEquals(10, vm.state.value.heartbeatMinutes)
+        vm.setHeartbeatMinutes(2)
+        vm.create(deviceSecure = true)
+        assertEquals(2, (repo.mode.value as EventMode.Team).team.event.heartbeatMinutes)
+    }
+
+    @Test
     fun team_chat_is_on_by_default_and_can_be_switched_off() {
         vm.setName("Party")
         assertEquals(true, vm.state.value.teamChat)

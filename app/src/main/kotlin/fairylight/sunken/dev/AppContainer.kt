@@ -108,6 +108,9 @@ class AppContainer(context: Context, storageAead: Aead?, onEventEnded: ((String)
     /** Without an event code replies cannot be verified and alerts stay "Sent". */
     val realTracker = GuestAlertTracker(clock, verifier = null).also { appScope.followNode(it, realNode) }
 
+    /** The guest's call, shared by the firefly and the lock-screen tile so only one goes out at a time. */
+    val guestCaller by lazy { fairylight.sunken.dev.guest.GuestCaller(realNode, realTracker, { currentEventId.value }, radio::strongestAnchorZone) }
+
     val currentEventId: StateFlow<EventId?> =
         events.mode.map { it.event?.eventId }.stateIn(appScope, SharingStarted.Eagerly, events.mode.value.event?.eventId)
 
@@ -119,6 +122,7 @@ class AppContainer(context: Context, storageAead: Aead?, onEventEnded: ((String)
         events.mode.map(::sealerFor).stateIn(appScope, SharingStarted.Eagerly, sealerFor(events.mode.value))
 
     private val openAlerts = OpenAlertStore(File(context.filesDir, "open-alert"))
+    private val sentCancels = fairylight.sunken.dev.guest.SentCancelStore(File(context.filesDir, "sent-cancels"))
 
     /** Name and pronouns from Settings; Loading until storage has been read. */
     val userProfileState: StateFlow<ProfileState> = settings.userProfile
@@ -142,6 +146,11 @@ class AppContainer(context: Context, storageAead: Aead?, onEventEnded: ((String)
     /** How alerts ring on this phone; read by the ringer each time it starts ringing. */
     val alertPrefs: StateFlow<AlertPrefs> by lazy {
         settings.alertPrefs.stateIn(appScope, SharingStarted.Eagerly, AlertPrefs())
+    }
+
+    /** Whether heartbeats carry this phone's battery level (Settings). */
+    val shareBattery: StateFlow<Boolean> by lazy {
+        settings.shareBattery.stateIn(appScope, SharingStarted.Eagerly, true)
     }
 
     /** The zone this phone serves as an anchor tonight; null when it is no anchor (or not known yet). */
@@ -191,6 +200,22 @@ class AppContainer(context: Context, storageAead: Aead?, onEventEnded: ((String)
                 openAlerts.clear()
             }
         }
+        // Taken-back calls of tonight's event are offered again, like the open alert above.
+        val currentEvent = events.mode.value.event?.eventId
+        val cancels = currentEvent?.let(sentCancels::load).orEmpty()
+        if (cancels.isNotEmpty()) {
+            realTracker.restoreSentCancels(cancels)
+            appScope.launch { cancels.forEach { realNode.send(it, eventId = currentEvent) } }
+        }
+        appScope.launch {
+            realTracker.state
+                .map { it.sentCancels }
+                .distinctUntilChanged()
+                .collect { sent ->
+                    val event = events.mode.value.event?.eventId
+                    if (sent.isEmpty() || event == null) sentCancels.clear() else sentCancels.save(event, sent)
+                }
+        }
         appScope.launch {
             realTracker.state
                 .map { openAlertOf(it, boot, events.mode.value.event?.eventId) }
@@ -228,6 +253,8 @@ class AppContainer(context: Context, storageAead: Aead?, onEventEnded: ((String)
                                 beaconZoneSince = { anchorZoneChangedAt.value },
                                 savedBusy = { settings.teamBusy(it.event.eventId).first() },
                                 onBusy = { busy -> settings.setTeamBusy(it.event.eventId, busy) },
+                                // Read from storage each time: the stored choice must count even for the first heartbeat after a start.
+                                battery = { if (settings.shareBattery.first()) fairylight.sunken.dev.team.readBattery(context) else null },
                             )
                         }
                     }
@@ -299,6 +326,19 @@ class AppContainer(context: Context, storageAead: Aead?, onEventEnded: ((String)
     }
 
     /**
+     * Switches a team phone to guest mode: it stops ringing at once and keeps the team code. The
+     * event stays, so the radio keeps relaying the status that tells the teammates. False when this
+     * is no team phone or the choice could not be saved; the teammates then get the usual status again.
+     */
+    suspend fun switchToGuest(): Boolean {
+        val session = _team.value
+        session?.announceGuestMode()
+        if (events.switchToGuest()) return true
+        session?.refreshStatus()
+        return false
+    }
+
+    /**
      * Leaves tonight's event once it has expired (an open alert delays this by at most an hour),
      * and tells the user; without an event the background mesh stops (ServiceLifetime).
      */
@@ -346,7 +386,9 @@ class AppContainer(context: Context, storageAead: Aead?, onEventEnded: ((String)
                 val log = fairylight.core.PublicAlertLog(entrance.event.eventId, verifier::verify, verifier::verifyWithdrawal, allowed = entrance.event.publicAlerts)
                 publicLog = log
                 launch { log.alerts.collect { _publicAlerts.value = it } }
-                realNode.delivered.collect(log::onDelivered)
+                launch(start = CoroutineStart.UNDISPATCHED) { realNode.delivered.collect(log::onDelivered) }
+                // What this phone already holds (e.g. after switching between team and guest mode).
+                realNode.held().forEach(log::onDelivered)
             }
         }
     }

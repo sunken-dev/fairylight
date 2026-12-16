@@ -16,7 +16,8 @@ import kotlinx.coroutines.flow.asStateFlow
 sealed interface EventMode {
     data object None : EventMode
 
-    data class Guest(val entrance: EntranceCode) : EventMode
+    /** [keptTeam]: a team phone in guest mode keeps its team code to switch back without a scan. */
+    data class Guest(val entrance: EntranceCode, val keptTeam: TeamCode? = null) : EventMode
 
     data class Team(val team: TeamCode) : EventMode {
         val entrance: EntranceCode by lazy { EventKeys.entranceFor(team) }
@@ -64,6 +65,20 @@ class EventRepository(private val store: EventStore, private val wallClock: () -
         return EventKeys.nextTeamVersion(current.team).takeIf { set(EventMode.Team(it)) }
     }
 
+    /** A team phone acts as a guest phone for a while; false when this is no team phone or saving failed. */
+    @Synchronized
+    fun switchToGuest(): Boolean {
+        val current = _mode.value as? EventMode.Team ?: return false
+        return set(EventMode.Guest(current.entrance, keptTeam = current.team))
+    }
+
+    /** Back to team mode with the kept team code; false when no team code is kept or saving failed. */
+    @Synchronized
+    fun switchToTeam(): Boolean {
+        val kept = (_mode.value as? EventMode.Guest)?.keptTeam ?: return false
+        return set(EventMode.Team(kept))
+    }
+
     @Synchronized
     fun leave() {
         store.clear()
@@ -91,14 +106,16 @@ class EventRepository(private val store: EventStore, private val wallClock: () -
             EventMode.None -> null
         }
         if (known != null && !known.hasSameKeys(code)) return ScanOutcome.Refused(RefusalReason.KEYS_CHANGED)
-        if (current !is EventMode.Team && !set(EventMode.Guest(code))) return ScanOutcome.Refused(RefusalReason.NOT_SAVED)
+        val keepsMode = current is EventMode.Team || (current is EventMode.Guest && current.keptTeam != null)
+        if (!keepsMode && !set(EventMode.Guest(code))) return ScanOutcome.Refused(RefusalReason.NOT_SAVED)
         return joined(code.event)
     }
 
     private fun applyTeam(code: TeamCode, deviceSecure: Boolean): ScanOutcome {
         if (expired(code.event)) return ScanOutcome.Refused(RefusalReason.EXPIRED)
         if (!deviceSecure) return ScanOutcome.Refused(RefusalReason.NO_SCREEN_LOCK)
-        val current = _mode.value
+        // Scanning the team code in guest mode switches back, judged against the kept team code.
+        val current = (_mode.value as? EventMode.Guest)?.keptTeam?.let { EventMode.Team(it) } ?: _mode.value
         val currentEvent = current.event
         if (currentEvent != null && currentEvent.eventId != code.event.eventId) {
             return ScanOutcome.Refused(RefusalReason.OTHER_EVENT_ACTIVE)
@@ -112,9 +129,10 @@ class EventRepository(private val store: EventStore, private val wallClock: () -
         return when (EventRules.compareTeamCodes(current.team, code)) {
             TeamCodeDecision.ACCEPT_NEWER ->
                 if (set(EventMode.Team(code))) joined(code.event) else ScanOutcome.Refused(RefusalReason.NOT_SAVED)
-            TeamCodeDecision.SAME -> joined(code.event)
+            TeamCodeDecision.SAME -> if (_mode.value == current || set(current)) joined(code.event) else ScanOutcome.Refused(RefusalReason.NOT_SAVED)
             TeamCodeDecision.REJECT_OLDER -> ScanOutcome.Refused(RefusalReason.OLDER_TEAM_CODE)
-            TeamCodeDecision.CONFLICT_KEEP_CURRENT -> joined(current.team.event, conflict = true)
+            TeamCodeDecision.CONFLICT_KEEP_CURRENT ->
+                if (_mode.value == current || set(current)) joined(current.team.event, conflict = true) else ScanOutcome.Refused(RefusalReason.NOT_SAVED)
             TeamCodeDecision.CONFLICT_TAKE_SCANNED ->
                 if (set(EventMode.Team(code))) joined(code.event, conflict = true) else ScanOutcome.Refused(RefusalReason.NOT_SAVED)
             TeamCodeDecision.OTHER_EVENT -> ScanOutcome.Refused(RefusalReason.OTHER_EVENT_ACTIVE)
@@ -131,18 +149,31 @@ class EventRepository(private val store: EventStore, private val wallClock: () -
     private fun set(mode: EventMode): Boolean {
         val stored = when (mode) {
             EventMode.None -> true.also { store.clear() }
-            is EventMode.Guest -> store.write(CodeFormat.encodeEntrance(mode.entrance))
+            is EventMode.Guest -> store.write(mode.keptTeam?.let { GUEST_MODE_MARK + CodeFormat.encodeTeam(it) } ?: CodeFormat.encodeEntrance(mode.entrance))
             is EventMode.Team -> store.write(CodeFormat.encodeTeam(mode.team))
         }
         if (stored) _mode.value = mode
         return stored
     }
 
-    private fun load(): EventMode = when (val decoded = store.read()?.let(CodeFormat::decode)) {
-        is DecodedCode.Entrance -> if (EventKeys.isUsable(decoded.code)) EventMode.Guest(decoded.code) else EventMode.None.also { store.clear() }
-        is DecodedCode.Team -> if (EventKeys.isUsable(decoded.code)) EventMode.Team(decoded.code) else EventMode.None.also { store.clear() }
-        is DecodedCode.Invalid -> EventMode.None.also { store.clear() }
-        null -> EventMode.None
+    private fun load(): EventMode {
+        val text = store.read()
+        val guestMode = text?.startsWith(GUEST_MODE_MARK) == true
+        return when (val decoded = text?.removePrefix(GUEST_MODE_MARK)?.let(CodeFormat::decode)) {
+            is DecodedCode.Entrance -> if (EventKeys.isUsable(decoded.code)) EventMode.Guest(decoded.code) else EventMode.None.also { store.clear() }
+            is DecodedCode.Team -> when {
+                !EventKeys.isUsable(decoded.code) -> EventMode.None.also { store.clear() }
+                guestMode -> EventMode.Guest(EventKeys.entranceFor(decoded.code), keptTeam = decoded.code)
+                else -> EventMode.Team(decoded.code)
+            }
+            is DecodedCode.Invalid -> EventMode.None.also { store.clear() }
+            null -> EventMode.None
+        }
+    }
+
+    private companion object {
+        /** Stored before the team code while a team phone is in guest mode. */
+        const val GUEST_MODE_MARK = "guest-mode:"
     }
 }
 

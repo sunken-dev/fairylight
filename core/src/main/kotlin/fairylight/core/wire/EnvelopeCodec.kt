@@ -2,9 +2,11 @@ package fairylight.core.wire
 
 import fairylight.core.AlertReply
 import fairylight.core.Body
+import fairylight.core.CancelProof
 import fairylight.core.Envelope
 import fairylight.core.EventId
 import fairylight.core.GuestAlert
+import fairylight.core.GuestCancel
 import fairylight.core.MessageId
 import fairylight.core.PeerId
 import fairylight.core.ReplyKind
@@ -33,6 +35,7 @@ object EnvelopeCodec {
     private const val TYPE_PUBLIC: Byte = 5
     private const val TYPE_WITHDRAWAL: Byte = 6
     private const val TYPE_HEARTBEAT: Byte = 7
+    private const val TYPE_CANCEL: Byte = 8
     private const val NO_ZONE = 0xFF
     private const val MAX_AGE_SECONDS = 0xFFFF_FFFFL
     private const val HEADER_MAX = 1 + 8 + 1 + 4 + 4 + 1 + 4
@@ -53,6 +56,7 @@ object EnvelopeCodec {
             is TeamHeartbeat -> 4 + body.ciphertext.size
             is PublicAlert -> 8 + 2 + body.text.encodeToByteArray().size + 1 + body.signature.size
             is PublicAlertWithdrawal -> 8 + 1 + body.signature.size
+            is GuestCancel -> 8 + CancelProof.SECRET_BYTES
         }
         require(HEADER_MAX + 1 + bodySize <= MAX_BYTES) { "Envelope too large" }
         val buffer = ByteBuffer.allocate(MAX_BYTES)
@@ -89,6 +93,10 @@ object EnvelopeCodec {
                 buffer.put(TYPE_PUBLIC).putLong(body.atWall).putShort(text.size.toShort()).put(text)
                 buffer.put(body.signature.size.toByte()).put(body.signature)
             }
+            is GuestCancel -> {
+                require(body.secret.size == CancelProof.SECRET_BYTES) { "Bad cancel secret" }
+                buffer.put(TYPE_CANCEL).putLong(body.alertId.value).put(body.secret)
+            }
             is PublicAlertWithdrawal -> {
                 require(body.signature.size <= 255) { "Signature too long" }
                 buffer.put(TYPE_WITHDRAWAL).putLong(body.alertId.value).put(body.signature.size.toByte()).put(body.signature)
@@ -118,6 +126,7 @@ object EnvelopeCodec {
     }
 
     private fun readBody(buffer: ByteBuffer): Body? = when (buffer.get()) {
+        TYPE_CANCEL -> GuestCancel(MessageId(buffer.getLong()), ByteArray(CancelProof.SECRET_BYTES).also { buffer.get(it) })
         TYPE_ALERT -> {
             val zone = buffer.get().toInt() and 0xFF
             GuestAlert(if (zone == NO_ZONE) null else ZoneId(zone))

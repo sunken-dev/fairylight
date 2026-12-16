@@ -222,6 +222,26 @@ class TeamSessionTest {
     }
 
     @Test
+    fun im_coming_never_answers_a_call_the_guest_took_back() = runTest {
+        val world = World(this)
+        val guestNode = world.node(1)
+        val teamNode = world.node(2)
+        world.air.link(PeerId(1), PeerId(2))
+        val atGuest = mutableListOf<fairylight.core.Envelope>()
+        backgroundScope.launch { guestNode.delivered.collect { atGuest += it } }
+        val kim = session(world, teamNode, "Kim")
+        runCurrent()
+        val secret = fairylight.core.CancelProof.newSecret(kotlin.random.Random(4))
+        val alert = guestNode.send(GuestAlert(null), eventId, id = fairylight.core.CancelProof.alertIdFor(secret))
+        runCurrent()
+        guestNode.send(fairylight.core.GuestCancel(alert.id, secret), eventId)
+        runCurrent()
+        kim.imComing(alert.id)
+        runCurrent()
+        assertTrue(atGuest.none { (it.body as? fairylight.core.AlertReply)?.kind == fairylight.core.ReplyKind.COMING })
+    }
+
+    @Test
     fun team_messages_with_implausible_times_are_ignored() = runTest {
         val world = World(this)
         val a = world.node(2)
@@ -367,6 +387,56 @@ class TeamSessionTest {
         val anchorSeen = kim.network.devices.value.single { it.member == 2L }
         assertEquals(fairylight.core.team.TeamMessage.DeviceRole.ANCHOR, anchorSeen.role)
         assertEquals(ZoneId(1), anchorSeen.zone)
+    }
+
+    private fun TestScope.batteryOfKim(level: BatteryLevel?): fairylight.core.team.NetworkDevice {
+        val world = World(this)
+        val a = world.node(2)
+        val b = world.node(3)
+        world.air.link(PeerId(2), PeerId(3))
+        TeamSession(team, a, backgroundScope, world.clock, reporterName = { "Kim" }, random = Random(1), memberId = 1,
+            wallClock = { wallStart + testScheduler.currentTime }, battery = { level })
+        val anchor = TeamSession(team, b, backgroundScope, world.clock, reporterName = { "Anchor" }, random = Random(2), memberId = 2,
+            wallClock = { wallStart + testScheduler.currentTime }, zoneForAlerts = { ZoneId(1) }, anchor = { true })
+        advanceTimeBy(2 * 60_000)
+        runCurrent()
+        return anchor.network.devices.value.single { it.member == 1L }
+    }
+
+    private fun TestScope.heartbeatsIn10Minutes(minutes: Int): Int {
+        val world = World(this)
+        val a = world.node(2)
+        val b = world.node(3)
+        world.air.link(PeerId(2), PeerId(3))
+        var count = 0
+        backgroundScope.launch { b.delivered.collect { if (it.body is fairylight.core.TeamHeartbeat) count++ } }
+        TeamSession(fairylight.core.event.TeamCode(team.event.copy(heartbeatMinutes = minutes), team.teamKey, team.signingKey, team.wristPrivateKey), a, backgroundScope, world.clock, reporterName = { "Kim" }, random = Random(1), memberId = 1,
+            wallClock = { wallStart + testScheduler.currentTime })
+        advanceTimeBy(10 * 60_000)
+        runCurrent()
+        return count
+    }
+
+    @Test
+    fun heartbeats_follow_the_events_interval() = runTest {
+        assertTrue(heartbeatsIn10Minutes(1) >= 8)
+    }
+
+    @Test
+    fun the_usual_interval_sends_few_heartbeats() = runTest {
+        assertTrue(heartbeatsIn10Minutes(5) <= 3)
+    }
+
+    @Test
+    fun heartbeats_carry_the_battery() = runTest {
+        val kim = batteryOfKim(BatteryLevel(34, charging = true))
+        assertEquals(34, kim.battery)
+        assertTrue(kim.charging)
+    }
+
+    @Test
+    fun with_battery_sharing_off_heartbeats_say_unknown() = runTest {
+        assertEquals(null, batteryOfKim(null).battery)
     }
 
     @Test

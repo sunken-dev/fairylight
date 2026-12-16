@@ -48,7 +48,7 @@ object TeamCodec {
             is TeamMessage.Broadcast -> buffer.put(KIND_BROADCAST).putLong(message.atWall).putLong(message.id.value)
                 .putLongText(message.text, TeamMessage.MAX_BROADCAST_LENGTH).putName(message.from).putLong(message.member)
             is TeamMessage.Status -> buffer.put(KIND_STATUS).putLong(message.atWall).putLong(message.member)
-                .put(STATUS_LEFT.takeIf { message.left } ?: if (message.busy) STATUS_BUSY else STATUS_FREE).putName(message.name).putPronouns(message.pronouns)
+                .put(statusByte(message)).putName(message.name).putPronouns(message.pronouns)
             is TeamMessage.Missing -> buffer.put(KIND_MISSING).putLong(message.atWall).putLong(message.id.value)
                 .putWho(message.who).putLongText(message.note, TeamMessage.MAX_NOTE_LENGTH, allowEmpty = true).putName(message.by)
             is TeamMessage.Found -> buffer.put(KIND_FOUND).putLong(message.atWall).putLong(message.missingId.value).putName(message.by)
@@ -63,6 +63,8 @@ object TeamCodec {
                 if (message.name == null) buffer.put(NO_WHO) else buffer.put(HAS_WHO).putName(message.name)
                 buffer.putShort(message.othersInRange.coerceIn(0, 0xFFFF).toShort()).put(message.heard.size.toByte())
                 message.heard.forEach { buffer.putInt(it.peer).put(it.rssi.coerceIn(-128, 127).toByte()) }
+                require(message.battery == null || message.battery in 0..100) { "Battery out of range" }
+                buffer.put((message.battery ?: UNKNOWN_BATTERY).toByte()).put(if (message.charging) 1 else 0)
             }
             is TeamMessage.BeaconZone -> buffer.put(KIND_BEACON_ZONE).putLong(message.atWall).putLong(message.beaconId).putZone(message.zone).putName(message.by)
         }
@@ -99,12 +101,12 @@ object TeamCodec {
                 KIND_STATUS -> {
                     val member = buffer.getLong()
                     val state = buffer.get()
-                    if (state != STATUS_FREE && state != STATUS_BUSY && state != STATUS_LEFT) return null
+                    if (state !in STATUS_FREE..STATUS_OFF_DUTY) return null
                     val busy = state == STATUS_BUSY
                     val name = buffer.getName() ?: return null
                     val pronouns = buffer.getText()
                     if (pronouns.length > TeamMessage.MAX_PRONOUNS_LENGTH || (pronouns.isNotEmpty() && pronouns.isBlank())) return null
-                    TeamMessage.Status(member, at, name, busy, pronouns.ifEmpty { null }, left = state == STATUS_LEFT)
+                    TeamMessage.Status(member, at, name, busy, pronouns.ifEmpty { null }, left = state == STATUS_LEFT, offDuty = state == STATUS_OFF_DUTY)
                 }
                 KIND_MISSING -> {
                     val id = MessageId(buffer.getLong())
@@ -136,7 +138,17 @@ object TeamCodec {
                     val count = buffer.get().toInt() and 0xFF
                     if (count > TeamMessage.MAX_HEARD) return null
                     val heard = List(count) { TeamMessage.Heard(buffer.getInt(), buffer.get().toInt()) }
-                    TeamMessage.Neighbors(member, at, peer, role, zone, name, others, heard)
+                    // Older builds end here; newer ones add the battery and whether it charges.
+                    var battery: Int? = null
+                    var charging = false
+                    if (buffer.hasRemaining()) {
+                        val level = buffer.get().toInt() and 0xFF
+                        val charge = buffer.get().toInt()
+                        if ((level > 100 && level != UNKNOWN_BATTERY) || charge !in 0..1) return null
+                        battery = level.takeIf { it != UNKNOWN_BATTERY }
+                        charging = charge == 1
+                    }
+                    TeamMessage.Neighbors(member, at, peer, role, zone, name, others, heard, battery, charging)
                 }
                 KIND_BEACON_ZONE -> {
                     val beacon = buffer.getLong()
@@ -202,8 +214,20 @@ object TeamCodec {
     }
 }
 
+private const val UNKNOWN_BATTERY = 0xFF
+
 private const val STATUS_FREE: Byte = 0
 private const val STATUS_BUSY: Byte = 1
 
 /** The member left the event; sent once on leaving. */
 private const val STATUS_LEFT: Byte = 2
+
+/** The member switched to guest mode; older builds drop this status. */
+private const val STATUS_OFF_DUTY: Byte = 3
+
+private fun statusByte(status: TeamMessage.Status): Byte = when {
+    status.left -> STATUS_LEFT
+    status.offDuty -> STATUS_OFF_DUTY
+    status.busy -> STATUS_BUSY
+    else -> STATUS_FREE
+}

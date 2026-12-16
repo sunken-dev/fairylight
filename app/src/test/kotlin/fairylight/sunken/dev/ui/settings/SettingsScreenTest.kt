@@ -19,11 +19,15 @@ class SettingsScreenTest {
 
     private val calls = mutableListOf<String>()
 
-    private fun show(state: EventSettingsState) {
+    private fun show(state: EventSettingsState, switchToGuest: Boolean = false, switchToTeam: Boolean = false, shareBattery: Boolean? = null) {
         rule.setContent {
             FairylightTheme {
                 SettingsScreen(
                     event = state,
+                    onSwitchToGuest = if (switchToGuest) ({ calls += "guest mode" }) else null,
+                    onSwitchToTeam = if (switchToTeam) ({ calls += "team mode" }) else null,
+                    shareBattery = shareBattery,
+                    onShareBattery = { calls += "battery $it" },
                     onAlertSettings = { calls += "alert settings" },
                     onShareApp = { calls += "share app" },
                     onBack = {},
@@ -107,5 +111,38 @@ class SettingsScreenTest {
         org.junit.Assert.assertTrue(share.top < about.top)
         rule.onNodeWithText("Share the app").performClick()
         assertEquals(listOf("share app"), calls)
+    }
+
+    @Test
+    fun team_phones_can_switch_to_guest_mode_after_confirming() {
+        show(EventSettingsState.TEAM, switchToGuest = true)
+        rule.onNodeWithText("Switch to guest mode").performScrollTo().performClick()
+        assertEquals(emptyList<String>(), calls)
+        rule.onNodeWithText("The team code stays", substring = true).assertExists()
+        rule.onNodeWithText("Switch").performClick()
+        assertEquals(listOf("guest mode"), calls)
+    }
+
+    @Test
+    fun a_phone_in_guest_mode_can_switch_back_and_is_warned_that_leaving_forgets_the_team_code() {
+        show(EventSettingsState.GUEST, switchToTeam = true)
+        rule.onNodeWithText("Back to team mode").performScrollTo().performClick()
+        assertEquals(listOf("team mode"), calls)
+        rule.onNodeWithText("Leave event").performScrollTo().performClick()
+        rule.onNodeWithText("Scan the team code to join again", substring = true).assertExists()
+    }
+
+    @Test
+    fun team_phones_can_stop_sharing_their_battery() {
+        show(EventSettingsState.TEAM, shareBattery = true)
+        rule.onNodeWithText("Share battery level").performScrollTo().performClick()
+        assertEquals(listOf("battery false"), calls)
+    }
+
+    @Test
+    fun guests_are_not_asked_about_their_battery() {
+        show(EventSettingsState.GUEST)
+        rule.onNodeWithText("Alert sound").performScrollTo()
+        rule.onNodeWithText("Share battery level").assertDoesNotExist()
     }
 }

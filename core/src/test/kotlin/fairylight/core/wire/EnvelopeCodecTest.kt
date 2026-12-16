@@ -30,7 +30,16 @@ class EnvelopeCodecTest {
         env(PublicAlert(atWall = 1_765_000_000_000, text = "Please leave by the main stairs ✨", signature = ByteArray(64) { 7 })),
         env(PublicAlertWithdrawal(MessageId(31), signature = ByteArray(64) { 5 })),
         env(fairylight.core.TeamHeartbeat(keyVersion = 2, ciphertext = ByteArray(70) { (it * 5).toByte() })),
+        env(fairylight.core.GuestCancel(MessageId(9), ByteArray(16) { (it * 11).toByte() })),
     )
+
+    @Test
+    fun a_cancel_secret_must_have_its_exact_length() {
+        kotlin.test.assertFailsWith<IllegalArgumentException> { EnvelopeCodec.encode(env(fairylight.core.GuestCancel(MessageId(9), ByteArray(15)))) }
+        val good = EnvelopeCodec.encode(env(fairylight.core.GuestCancel(MessageId(9), ByteArray(16))))
+        assertNull(EnvelopeCodec.decode(good + 0), "a longer secret")
+        assertNull(EnvelopeCodec.decode(good.copyOf(good.size - 1)), "a shorter secret")
+    }
 
     @Test
     fun team_payload_that_does_not_fit_is_refused() {

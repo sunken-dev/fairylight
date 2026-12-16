@@ -23,32 +23,48 @@ import fairylight.sunken.dev.R
  * Rings a team phone while a guest alert or a teammate's call is open and nobody is coming: a high-importance
  * notification with the alarm sound and vibration, repeated until it is cancelled
  * (FLAG_INSISTENT). [prefs] decide between sound and vibration only, and whether the alarm volume
- * is raised to full while ringing. Not a full-screen intent: Android 14+ keeps those for calling and alarm apps.
+ * is raised to full while ringing; [escalatedPrefs] apply once nobody has come for a while. Not a full-screen
+ * intent: Android 14+ keeps those for calling and alarm apps.
  */
-class AlertRinger(private val context: Context, private val prefs: () -> AlertPrefs = { AlertPrefs() }) {
+class AlertRinger(
+    private val context: Context,
+    private val prefs: () -> AlertPrefs = { AlertPrefs() },
+    private val escalatedPrefs: () -> AlertPrefs = prefs,
+) {
     private val manager = context.getSystemService(NotificationManager::class.java)
     private val audio = context.getSystemService(AudioManager::class.java)
     private var showing: MessageId? = null
+    private var showingLoud = false
+
+    /** Calls rung so far (with whether for their escalation), so each rings once; a call shown again is updated quietly. */
+    private val rung = HashSet<Pair<MessageId, Boolean>>()
     private var stopped = false
     /** The alarm volume before ringing at full volume; restored when ringing stops. */
     private var volumeBefore: Int? = null
 
-    /** Rings for [alertId] (null: stop); [teammate] names a team member's call. A new alert rings again even after the sound was silenced by opening the shade. */
+    /**
+     * Rings for [alertId] (null: stop); [teammate] names a team member's call. A new alert rings
+     * again even after the sound was silenced by opening the shade, and so does a call once it is
+     * [escalated]. [loud]: rings with [escalatedPrefs] (some call has escalated).
+     */
     @Synchronized
-    fun update(alertId: MessageId?, place: String?, teammate: String? = null) {
+    fun update(alertId: MessageId?, place: String?, teammate: String? = null, escalated: Boolean = false, loud: Boolean = escalated) {
         if (alertId == null || stopped) {
             if (showing != null) NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID)
             showing = null
+            rung.clear()
             restoreVolume()
             return
         }
-        if (showing == alertId) return
+        val key = alertId to escalated
+        val alreadyRung = key in rung
+        if (alreadyRung && showing == alertId && showingLoud == loud) return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {
             return
         }
-        val choice = prefs()
+        val choice = if (loud) escalatedPrefs() else prefs()
         val withSound = choice.withSound(phoneSilenced = audio.ringerMode != AudioManager.RINGER_MODE_NORMAL)
         val channelId = if (withSound) ensureSoundChannel(choice.soundUri) else VIBRATE_CHANNEL_ID
         ensureVibrateChannel()
@@ -63,11 +79,14 @@ class AlertRinger(private val context: Context, private val prefs: () -> AlertPr
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setContentIntent(open)
             .setOngoing(true)
+            .setOnlyAlertOnce(alreadyRung)
             .build()
             .apply { flags = flags or Notification.FLAG_INSISTENT }
         try {
             NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification)
             showing = alertId
+            showingLoud = loud
+            rung += key
         } catch (_: SecurityException) {
         }
     }

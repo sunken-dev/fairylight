@@ -41,6 +41,15 @@ class SettingsRepositoryTest {
         withRepository { repo -> assertEquals(UserProfile("Kim", "she/her"), repo.userProfile.first()) }
     }
 
+    @Test
+    fun battery_sharing_is_on_by_default_and_can_be_switched_off() {
+        withRepository { repo ->
+            assertEquals(true, repo.shareBattery.first())
+            repo.setShareBattery(false)
+        }
+        withRepository { repo -> assertEquals(false, repo.shareBattery.first()) }
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun empty_names_are_refused() {
         withRepository { repo -> repo.setUserProfile(UserProfile(" ", null)) }

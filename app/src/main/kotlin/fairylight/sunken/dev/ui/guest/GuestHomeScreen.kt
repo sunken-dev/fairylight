@@ -10,6 +10,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.ui.unit.Dp
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.mutableStateOf
 import fairylight.sunken.dev.ui.theme.LocalReducedMotion
 import androidx.compose.foundation.layout.Arrangement
@@ -78,7 +81,10 @@ fun GuestHomeScreen(
     publicAlerts: List<ShownPublicAlert> = emptyList(),
     /** Tonight's event, greeted above the firefly once the guest has scanned its code. */
     eventName: String? = null,
+    /** "I'm okay now": takes back an open call; offered inside the call's status card, never required. */
+    onImOkay: (() -> Unit)? = null,
 ) {
+    var confirmOkay by rememberSaveable { mutableStateOf(false) }
     val alert = ui.alert
     val open = alert.phase == GuestPhase.SENT || alert.phase == GuestPhase.RECEIVED
     val canCall = !open || alert.showFallback
@@ -158,7 +164,11 @@ fun GuestHomeScreen(
                         tone = tone,
                         liveRegion = if (alert.phase == GuestPhase.COMING) LiveRegionMode.Assertive else LiveRegionMode.Polite,
                         announcementPrefix = prefix,
+                        action = onImOkay?.takeIf { alert.canCancel }?.let { { TextButton(onClick = { confirmOkay = true }) { Text(stringResource(R.string.guest_im_okay)) } } },
                     )
+                }
+                if (alert.phase == GuestPhase.IDLE && alert.cancelledAtMillis != null) {
+                    GuestStatusCard(stringResource(R.string.guest_okay_sent), StatusTone.GOOD, announcementPrefix = prefix)
                 }
                 if (open && !alert.hasEventCode) GuestStatusCard(stringResource(R.string.guest_no_code), StatusTone.INFO, announcementPrefix = prefix)
                 if (alert.showFallback) GuestStatusCard(stringResource(R.string.guest_fallback), StatusTone.WARNING, announcementPrefix = prefix)
@@ -175,6 +185,20 @@ fun GuestHomeScreen(
             }
         }
         }
+    }
+    if (confirmOkay && onImOkay != null) {
+        AlertDialog(
+            onDismissRequest = { confirmOkay = false },
+            title = { Text(stringResource(R.string.guest_okay_title)) },
+            text = { Text(stringResource(R.string.guest_okay_text)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmOkay = false
+                    onImOkay()
+                }) { Text(stringResource(R.string.guest_okay_confirm)) }
+            },
+            dismissButton = { TextButton(onClick = { confirmOkay = false }) { Text(stringResource(R.string.guest_okay_keep)) } },
+        )
     }
 }
 

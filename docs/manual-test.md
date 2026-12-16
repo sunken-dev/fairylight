@@ -80,6 +80,15 @@ Use the debug screen (Settings › tap "About" 7 times; team phones or developme
 
 - [ ] Settings › App › **Event history** lists every message the phone received, newest first with the time: calls for help with their zone, replies, messages to all guests. On a guest phone team messages say "Encrypted · team only"; on a team phone they show what they say (report, chat, status, …). The list updates while open.
 
+## Guest mode, "I'm okay now", escalation, battery, interval, tile (plan 12)
+
+- [ ] Team phone: Settings › Switch to guest mode → confirm; it stops ringing at once, the other phones drop it from People and show "… is in guest mode"; the guest home appears without a scan. Back to team mode restores it; leaving the event afterwards wipes everything.
+- [ ] Guest: call, then "I'm okay now" › "I'm okay": the team sees "Cancelled by the guest", ringing stops. Call twice (after the 2 min hint), then "I'm okay now": both calls close. Kill the app right after it: the cancel still arrives after restart.
+- [ ] Nobody answers for 2 min: every team phone rings again at full volume, also busy members and phones on silent; with "Silent alarms" only vibration. A new call during an escalation still rings. Check with the screen off and the phone in a pocket.
+- [ ] Battery: People and the network screen show "34% · charging"; under 20 % red. Settings › Share battery level off: after the next report (also right after a restart) the battery disappears on the other phones.
+- [ ] New event with "Network report every 1 min": phones report about every minute; a phone switched off shows as silent after about 4.5 min. An older build refuses this team code with "Update the app" but reads the guest code.
+- [ ] Tile: add "Call the team" in Quick Settings. Lock the phone, open Quick Settings: first tap shows "Tap again to call", a second tap within 4 s calls; a single tap never calls. Note per phone whether Android asks to unlock first.
+
 ## Sharing the app
 
 - [ ] Settings › App › **Share the app** (above About) opens the share sheet with "Fairylight-<version>.apk"; sent to another phone (e.g. Nearby Share or a chat), it installs there after allowing installs from that app.

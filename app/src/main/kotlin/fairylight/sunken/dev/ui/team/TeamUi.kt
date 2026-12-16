@@ -1,5 +1,7 @@
 package fairylight.sunken.dev.ui.team
 
+import fairylight.core.team.NetworkDevice
+import fairylight.sunken.dev.team.BatteryLevel
 import fairylight.core.MessageId
 import fairylight.core.ShownPublicAlert
 import fairylight.core.ZoneId
@@ -30,6 +32,8 @@ data class TeamUi(
     val publicAlerts: List<ShownPublicAlert> = emptyList(),
     /** This phone's member id, to tell its own chat messages from others'. */
     val myMember: Long? = null,
+    /** Battery of teammates and beacons by member id, from their newest heartbeat. */
+    val batteries: Map<Long, BatteryLevel> = emptyMap(),
 ) {
     fun wallTimeOf(monoMillis: Long): Long = wallNow - (monoNow - monoMillis)
 
@@ -54,3 +58,7 @@ data class TeamActions(
     val find: (TeamAlert) -> Unit = {},
     val callTeam: (ZoneId) -> Unit = {},
 )
+
+/** The batteries the newest heartbeats report, by member id; devices without one are left out. */
+fun batteriesOf(devices: List<NetworkDevice>): Map<Long, BatteryLevel> =
+    devices.mapNotNull { device -> device.battery?.let { device.member to BatteryLevel(it, device.charging) } }.toMap()

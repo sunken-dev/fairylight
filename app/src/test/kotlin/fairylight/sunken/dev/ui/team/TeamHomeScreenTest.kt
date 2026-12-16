@@ -119,7 +119,7 @@ class TeamHomeScreenTest {
     @Config(qualifiers = "w411dp-h2400dp")
     fun a_teammate_call_names_the_caller_and_can_be_answered() {
         val coming = mutableListOf<MessageId>()
-        val call = alert().copy(teammate = "Kim")
+        val call = alert().copy(teammate = "Kim", heardAtMillis = now - minute)
         show(TeamUi.EMPTY.copy(alerts = listOf(call), monoNow = now), TeamActions(imComing = { coming += it }))
         rule.onNodeWithText("Kim needs backup · Bar").assertIsDisplayed()
         rule.onNodeWithText("Nobody is coming yet.").assertIsDisplayed()
@@ -155,7 +155,7 @@ class TeamHomeScreenTest {
 
     @Test
     fun alert_card_is_read_as_one_item_with_its_state() {
-        show(TeamUi.EMPTY.copy(alerts = listOf(alert()), monoNow = now))
+        show(TeamUi.EMPTY.copy(alerts = listOf(alert().copy(heardAtMillis = now - minute)), monoNow = now))
         rule.onNode(hasText("Bar", substring = true) and hasText("Nobody answered yet.", substring = true)).assertExists()
     }
 
@@ -405,6 +405,60 @@ class TeamHomeScreenTest {
     fun old_team_code_banner_shows() {
         show(TeamUi.EMPTY.copy(monoNow = now, olderCodeSeen = true))
         rule.onNodeWithText("old team code", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun teammates_show_their_battery_and_a_low_one_stands_out() {
+        show(
+            TeamUi.EMPTY.copy(
+                monoNow = now,
+                wallNow = now,
+                statuses = listOf(fairylight.core.team.MemberStatus(3, "Kim", busy = false, lastHeardWall = now), fairylight.core.team.MemberStatus(4, "Sam", busy = false, lastHeardWall = now)),
+                batteries = mapOf(3L to fairylight.sunken.dev.team.BatteryLevel(34, charging = true), 4L to fairylight.sunken.dev.team.BatteryLevel(15, charging = false)),
+            ),
+        )
+        rule.onNode(hasText("People") and SemanticsMatcher.expectValue(SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Tab)).performClick()
+        rule.onNodeWithText("34% · charging", useUnmergedTree = true).assertIsDisplayed()
+        rule.onNodeWithContentDescription("Battery 34%, charging", useUnmergedTree = true).assertExists()
+        rule.onNodeWithContentDescription("Battery low, 15%", useUnmergedTree = true).assertExists()
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h740dp")
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun a_low_battery_stays_visible_on_a_narrow_phone_with_large_text() {
+        val ui = TeamUi.EMPTY.copy(
+            monoNow = now,
+            wallNow = now,
+            statuses = listOf(fairylight.core.team.MemberStatus(4, "Alexandra", busy = true, lastHeardWall = now - 3 * minute, pronouns = "they/them")),
+            batteries = mapOf(4L to fairylight.sunken.dev.team.BatteryLevel(15, charging = false)),
+        )
+        rule.setContent {
+            val density = androidx.compose.ui.platform.LocalDensity.current
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(density.density, 2f)) {
+                FairylightTheme { TeamHomeScreen(team = team, deviceSecure = true, ui = ui, actions = TeamActions(), onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {}) }
+            }
+        }
+        rule.onNode(hasText("People") and SemanticsMatcher.expectValue(SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Tab)).performClick()
+        val badge = rule.onNodeWithContentDescription("Battery low, 15%", useUnmergedTree = true)
+        badge.assertIsDisplayed()
+        val bounds = badge.getBoundsInRoot()
+        assertTrue("the battery keeps its width: $bounds", bounds.right - bounds.left > 40.dp)
+    }
+
+    @Test
+    fun an_unanswered_call_says_for_how_long() {
+        show(TeamUi.EMPTY.copy(alerts = listOf(alert()), monoNow = now))
+        rule.onNode(hasText("Nobody coming for 5 min.", substring = true)).assertExists()
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h2400dp")
+    fun a_cancelled_call_says_so_and_has_no_buttons() {
+        show(TeamUi.EMPTY.copy(alerts = listOf(alert(TeamAlertPhase.CANCELLED)), monoNow = now, wallNow = now))
+        rule.onNodeWithText("Cancelled by the guest").assertIsDisplayed()
+        rule.onNodeWithText("I'm coming").assertDoesNotExist()
+        rule.onNodeWithText("Resolved").assertDoesNotExist()
     }
 
     @Test

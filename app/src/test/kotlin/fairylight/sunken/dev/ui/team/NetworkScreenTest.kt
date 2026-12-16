@@ -67,9 +67,49 @@ class NetworkScreenTest {
             device(2, DeviceRole.TEAM, at = now - 17 * minute, heard = arrayOf(3L to -60)),
             device(3, DeviceRole.TEAM),
         )
-        assertEquals(setOf(2L), silentMembers(devices, now))
+        assertEquals(setOf(2L), silentMembers(devices, now, event))
         val edges = graphEdges(devices)
         assertEquals(listOf(true, true), edges.map { it.brokenBy(setOf(2L)) })
         assertEquals(listOf(false, false), edges.map { it.brokenBy(emptySet()) })
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h2400dp")
+    fun beacons_and_team_phones_show_their_battery() {
+        val devices = listOf(
+            device(1, DeviceRole.ANCHOR, zone = 0).copy(battery = 15),
+            device(2, DeviceRole.TEAM, name = "Kim").copy(battery = 80, charging = true),
+        )
+        rule.setContent { FairylightTheme { NetworkScreen(event, devices, now, onBack = {}) } }
+        rule.onNodeWithContentDescription("Battery low, 15%", useUnmergedTree = true).assertExists()
+        rule.onNodeWithText("80% · charging", useUnmergedTree = true).assertExists()
+        assertEquals("Bar · 15%", graphLabel(event, devices[0]) { "$it%" })
+        assertEquals("Kim", graphLabel(event, device(3, DeviceRole.TEAM, name = "Kim")) { "$it%" })
+    }
+
+    @Test
+    fun the_hint_names_the_events_interval() {
+        rule.setContent { FairylightTheme { NetworkScreen(event.copy(heartbeatMinutes = 2), emptyList(), now, onBack = {}) } }
+        rule.onNodeWithText("report every 2 min", substring = true).assertExists()
+    }
+
+    @Test
+    fun with_ten_minutes_a_device_is_silent_only_after_three_missed_reports() {
+        val ten = event.copy(heartbeatMinutes = 10)
+        assertEquals(emptySet<Long>(), silentMembers(listOf(device(1, DeviceRole.ANCHOR, zone = 0, at = now - 31 * minute)), now, ten))
+        assertEquals(setOf(1L), silentMembers(listOf(device(1, DeviceRole.ANCHOR, zone = 0, at = now - 32 * minute)), now, ten))
+    }
+
+    @Test
+    fun a_device_is_silent_after_three_missed_intervals_of_the_event() {
+        val quiet = listOf(device(1, DeviceRole.ANCHOR, zone = 0, at = now - 5 * 60_000))
+        assertEquals(setOf(1L), silentMembers(quiet, now, event.copy(heartbeatMinutes = 1)))
+        assertEquals(emptySet<Long>(), silentMembers(quiet, now, event))
+    }
+
+    @Test
+    fun the_newest_reports_give_each_members_battery() {
+        val devices = listOf(device(1, DeviceRole.ANCHOR, zone = 0).copy(battery = 15), device(2, DeviceRole.TEAM, name = "Kim"))
+        assertEquals(mapOf(1L to fairylight.sunken.dev.team.BatteryLevel(15, charging = false)), batteriesOf(devices))
     }
 }

@@ -329,7 +329,10 @@
         <item quantity="one">Network graph: %1$d devices, %2$d link</item>
         <item quantity="other">Network graph: %1$d devices, %2$d links</item>
     </plurals>
-    <string name="network_hint">Beacons and team phones report every 5 min whom they hear. Guests are only counted.</string>
+    <plurals name="network_hint">
+        <item quantity="one">Beacons and team phones report every minute whom they hear. Guests are only counted.</item>
+        <item quantity="other">Beacons and team phones report every %1$d min whom they hear. Guests are only counted.</item>
+    </plurals>
     <string name="network_role_beacon">Beacon</string>
     <string name="network_role_team">Team</string>
     <string name="network_reported">Reported %1$s</string>
@@ -449,4 +452,51 @@
     <string name="settings_share_app">Share the app</string>
     <string name="settings_share_app_summary">Send Fairylight to another phone as an APK</string>
     <string name="settings_share_app_split">This copy of Fairylight came from a store in parts and cannot be shared as one file.</string>
+    <string name="settings_guest_mode">Switch to guest mode</string>
+    <string name="settings_guest_mode_summary">Take a break from the team</string>
+    <string name="settings_guest_mode_title">Switch to guest mode?</string>
+    <string name="settings_guest_mode_text">This phone stops ringing and leaves the People list. The team code stays, so you can switch back.</string>
+    <string name="settings_guest_mode_confirm">Switch</string>
+    <string name="settings_team_mode">Back to team mode</string>
+    <string name="settings_team_mode_summary">Ring for calls again</string>
+    <string name="note_status_guest_mode">%1$s is in guest mode</string>
+    <string name="history_cancelled">Cancelled by the guest</string>
+    <string name="guest_im_okay">I\'m okay now</string>
+    <string name="guest_okay_title">Tell the team you\'re okay?</string>
+    <string name="guest_okay_text">Your call ends and nobody comes looking for you.</string>
+    <string name="guest_okay_confirm">I\'m okay</string>
+    <string name="guest_okay_sent">Call taken back.</string>
+    <string name="guest_okay_keep">Keep call</string>
+    <string name="alert_state_cancelled">Cancelled by the guest</string>
+    <string name="settings_switch_failed">Could not switch. Try again.</string>
+    <plurals name="alert_state_unanswered">
+        <item quantity="one">Nobody coming for %d min.</item>
+        <item quantity="other">Nobody coming for %d min.</item>
+    </plurals>
+    <string name="settings_share_battery">Share battery level</string>
+    <string name="settings_share_battery_summary">Teammates see this phone\'s battery</string>
+    <string name="battery_percent">%1$d%%</string>
+    <string name="battery_percent_charging">%1$d%% · charging</string>
+    <string name="battery_description">Battery %1$d%%</string>
+    <string name="battery_description_charging">Battery %1$d%%, charging</string>
+    <string name="battery_description_low">Battery low, %1$d%%</string>
+    <plurals name="organizer_heartbeat">
+        <item quantity="one">Network report every minute</item>
+        <item quantity="other">Network report every %1$d min</item>
+    </plurals>
+    <plurals name="organizer_heartbeat_value">
+        <item quantity="one">every minute</item>
+        <item quantity="other">every %1$d min</item>
+    </plurals>
+    <string name="organizer_heartbeat_hint">Shorter uses more battery. 5 min fits most.</string>
+    <string name="tile_label">Call the team</string>
+    <string name="tile_ready">Tap twice to call</string>
+    <string name="tile_armed">Tap again to call</string>
+    <string name="tile_no_code">Scan the guest code first</string>
+    <string name="tile_team">Only on guest phones</string>
+    <string name="tile_sent">Sent</string>
+    <string name="tile_received">The team got your call</string>
+    <string name="tile_no_answer">No answer yet</string>
+    <string name="tile_no_phone">No phone nearby</string>
+    <string name="tile_open_app">Open Fairylight to send</string>
 </resources>
