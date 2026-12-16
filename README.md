@@ -18,7 +18,7 @@ Everything stays on the phones of the event and is deleted when it ends. No acco
 
 ## Install
 
-Download the APK from [Releases](../../releases) and open it on an Android phone (Android 8 or newer). Android asks once to allow installing apps from that source.
+Download the app from [fairylight.sunken.dev](https://fairylight.sunken.dev) and open it on an Android phone (Android 8 or newer). Android asks once to allow installing apps from that source.
 
 ## For developers
 
@@ -27,4 +27,4 @@ Download the APK from [Releases](../../releases) and open it on an Android phone
 ./gradlew check                      # tests and lint
 ```
 
-Releases are built by the *Release* workflow from the version in `app/build.gradle.kts`. The design lives in `docs/superpowers/specs/`.
+Releases are built by the *Release* workflow from the version in `app/build.gradle.kts`; the website in `site/` is deployed by the *Website* workflow. The design lives in `docs/superpowers/specs/`.
