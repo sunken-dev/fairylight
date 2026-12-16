@@ -88,6 +88,19 @@ class NetworkScreenTest {
     }
 
     @Test
+    fun the_hint_names_the_events_interval() {
+        rule.setContent { FairylightTheme { NetworkScreen(event.copy(heartbeatMinutes = 2), emptyList(), now, onBack = {}) } }
+        rule.onNodeWithText("report every 2 min", substring = true).assertExists()
+    }
+
+    @Test
+    fun with_ten_minutes_a_device_is_silent_only_after_three_missed_reports() {
+        val ten = event.copy(heartbeatMinutes = 10)
+        assertEquals(emptySet<Long>(), silentMembers(listOf(device(1, DeviceRole.ANCHOR, zone = 0, at = now - 31 * minute)), now, ten))
+        assertEquals(setOf(1L), silentMembers(listOf(device(1, DeviceRole.ANCHOR, zone = 0, at = now - 32 * minute)), now, ten))
+    }
+
+    @Test
     fun a_device_is_silent_after_three_missed_intervals_of_the_event() {
         val quiet = listOf(device(1, DeviceRole.ANCHOR, zone = 0, at = now - 5 * 60_000))
         assertEquals(setOf(1L), silentMembers(quiet, now, event.copy(heartbeatMinutes = 1)))

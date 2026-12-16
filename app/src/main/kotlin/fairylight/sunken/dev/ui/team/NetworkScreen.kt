@@ -73,7 +73,7 @@ fun NetworkScreen(event: EventInfo, devices: List<NetworkDevice>, wallNow: Long,
             item(key = "summary") {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(pluralStringResource(R.plurals.network_devices, devices.size, devices.size), style = MaterialTheme.typography.titleMedium)
-                    Text(stringResource(R.string.network_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(pluralStringResource(R.plurals.network_hint, event.heartbeatMinutes, event.heartbeatMinutes), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (isolated > 0) GuestStatusCard(pluralStringResource(R.plurals.network_isolated, isolated, isolated), StatusTone.WARNING)
                     if (silent > 0) GuestStatusCard(pluralStringResource(R.plurals.network_silent, silent, silent), StatusTone.WARNING)
                 }

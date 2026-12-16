@@ -329,7 +329,10 @@
         <item quantity="one">Network graph: %1$d devices, %2$d link</item>
         <item quantity="other">Network graph: %1$d devices, %2$d links</item>
     </plurals>
-    <string name="network_hint">Beacons and team phones report every 5 min whom they hear. Guests are only counted.</string>
+    <plurals name="network_hint">
+        <item quantity="one">Beacons and team phones report every minute whom they hear. Guests are only counted.</item>
+        <item quantity="other">Beacons and team phones report every %1$d min whom they hear. Guests are only counted.</item>
+    </plurals>
     <string name="network_role_beacon">Beacon</string>
     <string name="network_role_team">Team</string>
     <string name="network_reported">Reported %1$s</string>

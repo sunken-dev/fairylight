@@ -328,7 +328,10 @@
         <item quantity="one">Netzwerkgrafik: %1$d Geräte, %2$d Verbindung</item>
         <item quantity="other">Netzwerkgrafik: %1$d Geräte, %2$d Verbindungen</item>
     </plurals>
-    <string name="network_hint">Beacons und Team-Handys melden alle 5 Min., wen sie hören. Gäste werden nur gezählt.</string>
+    <plurals name="network_hint">
+        <item quantity="one">Beacons und Team-Handys melden jede Minute, wen sie hören. Gäste werden nur gezählt.</item>
+        <item quantity="other">Beacons und Team-Handys melden alle %1$d Min., wen sie hören. Gäste werden nur gezählt.</item>
+    </plurals>
     <string name="network_role_beacon">Beacon</string>
     <string name="network_role_team">Team</string>
     <string name="network_reported">Gemeldet %1$s</string>
