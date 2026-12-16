@@ -164,7 +164,7 @@ fun GuestHomeScreen(
                         tone = tone,
                         liveRegion = if (alert.phase == GuestPhase.COMING) LiveRegionMode.Assertive else LiveRegionMode.Polite,
                         announcementPrefix = prefix,
-                        action = onImOkay?.let { { TextButton(onClick = { confirmOkay = true }) { Text(stringResource(R.string.guest_im_okay)) } } },
+                        action = onImOkay?.takeIf { alert.canCancel }?.let { { TextButton(onClick = { confirmOkay = true }) { Text(stringResource(R.string.guest_im_okay)) } } },
                     )
                 }
                 if (alert.phase == GuestPhase.IDLE && alert.cancelledAtMillis != null) {
@@ -197,7 +197,7 @@ fun GuestHomeScreen(
                     onImOkay()
                 }) { Text(stringResource(R.string.guest_okay_confirm)) }
             },
-            dismissButton = { TextButton(onClick = { confirmOkay = false }) { Text(stringResource(R.string.bulb_confirm_cancel)) } },
+            dismissButton = { TextButton(onClick = { confirmOkay = false }) { Text(stringResource(R.string.guest_okay_keep)) } },
         )
     }
 }

@@ -192,10 +192,13 @@ class GuestHomeScreenTest {
         rule.onNodeWithText("Send name").performScrollTo().assertIsEnabled()
     }
 
+    private val ownCall = fairylight.core.CancelProof.newSecret(kotlin.random.Random(1)).let { fairylight.core.OwnCall(fairylight.core.CancelProof.alertIdFor(it), it) }
+
     private fun state(phase: GuestPhase, noPeers: Boolean = false, fallback: Boolean = false, canAddWrist: Boolean = true) = GuestUi(
         alert = GuestAlertState(
             phase = phase,
-            alertId = if (phase == GuestPhase.IDLE) null else MessageId(1),
+            alertId = if (phase == GuestPhase.IDLE) null else ownCall.id,
+            calls = if (phase == GuestPhase.IDLE) emptyList() else listOf(ownCall),
             noPeersNearby = noPeers,
             showFallback = fallback,
             hasEventCode = true,
@@ -288,6 +291,20 @@ class GuestHomeScreenTest {
         rule.onNodeWithText("Tell the team you're okay?").assertIsDisplayed()
         rule.onNodeWithText("I'm okay").performClick()
         assertEquals(1, okay)
+    }
+
+    @Test
+    fun im_okay_is_not_offered_when_the_call_cannot_be_taken_back() {
+        show(state(GuestPhase.SENT).let { it.copy(alert = it.alert.copy(calls = emptyList())) }, onImOkay = { okay++ })
+        rule.onNodeWithText("I'm okay now").assertDoesNotExist()
+    }
+
+    @Test
+    fun the_dialog_keeps_the_call_when_dismissed() {
+        show(state(GuestPhase.SENT), onImOkay = { okay++ })
+        rule.onNodeWithText("I'm okay now").performScrollTo().performClick()
+        rule.onNodeWithText("Keep call").performClick()
+        assertEquals(0, okay)
     }
 
     @Test

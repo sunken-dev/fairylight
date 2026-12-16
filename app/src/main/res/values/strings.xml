@@ -463,6 +463,7 @@
     <string name="guest_okay_text">Your call ends and nobody comes looking for you.</string>
     <string name="guest_okay_confirm">I\'m okay</string>
     <string name="guest_okay_sent">Call taken back.</string>
+    <string name="guest_okay_keep">Keep call</string>
     <string name="alert_state_cancelled">Cancelled by the guest</string>
     <string name="settings_switch_failed">Could not switch. Try again.</string>
 </resources>
