@@ -607,8 +607,20 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                         }
                     },
                     onUseAsAnchor = if (teamMode != null) ({ pickingAnchor = true }) else null,
-                    onSwitchToGuest = if (mode is EventMode.Team) ({ container.appScope.launch { container.switchToGuest() } }) else null,
-                    onSwitchToTeam = if ((mode as? EventMode.Guest)?.keptTeam != null) ({ container.events.switchToTeam() }) else null,
+                    onSwitchToGuest = if (mode is EventMode.Team) {
+                        {
+                            container.appScope.launch {
+                                if (!container.switchToGuest()) android.widget.Toast.makeText(appContext, R.string.settings_switch_failed, android.widget.Toast.LENGTH_LONG).show()
+                            }
+                        }
+                    } else {
+                        null
+                    },
+                    onSwitchToTeam = if ((mode as? EventMode.Guest)?.keptTeam != null) {
+                        { if (!container.events.switchToTeam()) android.widget.Toast.makeText(appContext, R.string.settings_switch_failed, android.widget.Toast.LENGTH_LONG).show() }
+                    } else {
+                        null
+                    },
                     profile = (me as? ProfileState.Loaded)?.profile?.display,
                     onEditProfile = { editingMe = true },
                     event = when (mode) {

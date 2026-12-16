@@ -299,15 +299,16 @@ class AppContainer(context: Context, storageAead: Aead?, onEventEnded: ((String)
     }
 
     /**
-     * Switches a team phone to guest mode: it stops ringing and keeps the team code. Like leaving,
-     * the teammates are told first and the radio stays on for [LEAVE_GRACE_MILLIS].
+     * Switches a team phone to guest mode: it stops ringing at once and keeps the team code. The
+     * event stays, so the radio keeps relaying the status that tells the teammates. False when this
+     * is no team phone or the choice could not be saved; the teammates then get the usual status again.
      */
-    suspend fun switchToGuest() {
-        _team.value?.let { session ->
-            session.announceGuestMode()
-            delay(LEAVE_GRACE_MILLIS)
-        }
-        events.switchToGuest()
+    suspend fun switchToGuest(): Boolean {
+        val session = _team.value
+        session?.announceGuestMode()
+        if (events.switchToGuest()) return true
+        session?.refreshStatus()
+        return false
     }
 
     /**
