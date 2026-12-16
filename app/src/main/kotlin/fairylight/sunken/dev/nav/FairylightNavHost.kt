@@ -609,7 +609,7 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                     onUseAsAnchor = if (teamMode != null) ({ pickingAnchor = true }) else null,
                     onSwitchToGuest = if (mode is EventMode.Team) {
                         {
-                            container.appScope.launch {
+                            settingsScope.launch {
                                 if (!container.switchToGuest()) android.widget.Toast.makeText(appContext, R.string.settings_switch_failed, android.widget.Toast.LENGTH_LONG).show()
                             }
                         }

@@ -121,6 +121,29 @@ class AppContainerTest {
     }
 
     @Test
+    fun a_switch_that_cannot_be_saved_keeps_the_team_phone() {
+        val context = ApplicationProvider.getApplicationContext<FairylightApp>()
+        val aead = com.google.crypto.tink.KeysetHandle.generateNew(
+            com.google.crypto.tink.aead.PredefinedAeadParameters.AES256_GCM, EventKeys.config,
+        ).getPrimitive(EventKeys.config, com.google.crypto.tink.Aead::class.java)
+        val fresh = AppContainer(context, aead, onEventEnded = {})
+        val now = System.currentTimeMillis()
+        fresh.events.createEvent(EventInfo(EventId(14), "Party", now, now + 3_600_000L, 1, listOf("Bar")))
+        val stored = java.io.File(context.filesDir, "event.bin")
+        // A directory where the event file belongs: saving the guest-mode choice fails.
+        stored.delete()
+        java.io.File(stored, "blocker").apply { parentFile!!.mkdirs(); writeText("x") }
+        runBlocking {
+            withTimeout(5_000) { while (fresh.team.value == null) kotlinx.coroutines.delay(10) }
+            assertEquals(false, fresh.switchToGuest())
+            assertTrue(fresh.events.mode.value is fairylight.sunken.dev.event.EventMode.Team)
+            assertTrue(fresh.team.value != null)
+        }
+        stored.deleteRecursively()
+        fresh.events.leave()
+    }
+
+    @Test
     fun ended_event_is_left_automatically_and_announced() {
         val context = ApplicationProvider.getApplicationContext<FairylightApp>()
         val aead = com.google.crypto.tink.KeysetHandle.generateNew(
