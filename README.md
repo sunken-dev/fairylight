@@ -1,4 +1,8 @@
-# Fairylight
+<p align="center">
+  <img src="logo.svg" alt="Fairylight logo: a firefly with rainbow wings" width="180">
+</p>
+
+<h1 align="center">Fairylight</h1>
 
 Fairylight helps guests at parties and events reach the awareness team quietly – even where there is no mobile reception.
 
