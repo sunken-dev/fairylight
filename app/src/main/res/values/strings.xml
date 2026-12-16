@@ -97,6 +97,7 @@
     <string name="scan_expired">This code has expired.</string>
     <string name="organizer_new_event">New event</string>
     <string name="organizer_name">Event name</string>
+    <string name="organizer_default_name">Party on %1$s</string>
     <string name="organizer_end">Party ends</string>
     <string name="organizer_zones">Zones</string>
     <string name="organizer_remove_zone">Remove zone %1$s</string>

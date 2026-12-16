@@ -424,7 +424,17 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                 ScanScreen(viewModel = vm, onDone = { backStack.removeLastOrNull() }, onBack = { backStack.removeLastOrNull() }, importing = true)
             }
             entry<Route.NewEvent> {
-                val vm = viewModel { NewEventViewModel(container.events, wallClock = System::currentTimeMillis, draft = container.newEventDraft) }
+                val nameTemplate = stringResource(R.string.organizer_default_name)
+                val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+                val vm = viewModel {
+                    val now = System.currentTimeMillis()
+                    NewEventViewModel(
+                        container.events,
+                        wallClock = System::currentTimeMillis,
+                        defaultName = NewEventViewModel.partyName(nameTemplate, now, java.time.ZoneId.systemDefault(), locale),
+                        draft = container.newEventDraft,
+                    )
+                }
                 NewEventScreen(
                     viewModel = vm,
                     deviceSecure = { isDeviceSecure(appContext) },

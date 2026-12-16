@@ -173,6 +173,15 @@ class NewEventViewModelTest {
     }
 
     @Test
+    fun default_name_is_the_party_of_the_weekday_in_the_phones_language() {
+        // 2026-12-16 is a Wednesday.
+        val wednesday = java.time.LocalDate.of(2026, 12, 16).atTime(20, 0).atZone(java.time.ZoneId.of("Europe/Vienna")).toInstant().toEpochMilli()
+        val zone = java.time.ZoneId.of("Europe/Vienna")
+        assertEquals("Party on Wednesday", NewEventViewModel.partyName("Party on %1\$s", wednesday, zone, java.util.Locale.ENGLISH))
+        assertEquals("Party am Mittwoch", NewEventViewModel.partyName("Party am %1\$s", wednesday, zone, java.util.Locale.GERMAN))
+    }
+
+    @Test
     fun create_needs_a_screen_lock() {
         vm.setName("Kellerparty")
         assertEquals(false, vm.create(deviceSecure = false))
