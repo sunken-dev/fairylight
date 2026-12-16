@@ -46,7 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
-import fairylight.sunken.dev.team.ESCALATE_AFTER_MILLIS
+import fairylight.sunken.dev.team.escalatesAtMillis
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -365,7 +365,7 @@ private fun alertTitle(team: TeamCode, alert: TeamAlert): String {
 private fun phaseText(alert: TeamAlert, monoNow: Long): String = when {
     alert.phase == TeamAlertPhase.RESOLVED -> stringResource(R.string.alert_state_resolved, alert.resolvedBy ?: "")
     alert.phase == TeamAlertPhase.CANCELLED -> stringResource(R.string.alert_state_cancelled)
-    alert.rings && monoNow - alert.heardAtMillis >= ESCALATE_AFTER_MILLIS -> {
+    alert.rings && monoNow >= alert.escalatesAtMillis() -> {
         val minutes = ((monoNow - alert.heardAtMillis) / 60_000).toInt()
         pluralStringResource(R.plurals.alert_state_unanswered, minutes, minutes)
     }

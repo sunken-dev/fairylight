@@ -123,6 +123,38 @@ class AlertRingerTest {
     }
 
     @Test
+    fun a_call_shown_again_after_another_one_is_updated_without_ringing_twice() {
+        ringer.update(MessageId(1), place = "Bar")
+        ringer.update(MessageId(2), place = "Garden")
+        manager.cancelAll()
+        ringer.update(MessageId(1), place = "Bar")
+        val posted = shadowOf(manager).allNotifications.single()
+        assertTrue(posted.flags and Notification.FLAG_ONLY_ALERT_ONCE != 0)
+        assertTrue(shadowOf(posted).contentText.toString().contains("Bar"))
+    }
+
+    @Test
+    fun an_escalation_rings_with_sound_even_on_a_silenced_phone_set_to_vibrate() {
+        val audio = app.getSystemService(AudioManager::class.java)
+        audio.ringerMode = AudioManager.RINGER_MODE_SILENT
+        audio.setStreamVolume(AudioManager.STREAM_ALARM, 2, 0)
+        val quiet = AlertPrefs(ringWhenSilent = false, sound = AlertSound.VIBRATE_ONLY)
+        AlertRinger(app, prefs = { quiet }, escalatedPrefs = { quiet.escalatedWithin(null) }).update(MessageId(1), place = null, escalated = true)
+        assertNotNull(manager.getNotificationChannel(shadowOf(manager).allNotifications.single().channelId).sound)
+        assertEquals(audio.getStreamMaxVolume(AudioManager.STREAM_ALARM), audio.getStreamVolume(AudioManager.STREAM_ALARM))
+    }
+
+    @Test
+    fun an_escalation_under_silent_alarms_only_vibrates() {
+        val audio = app.getSystemService(AudioManager::class.java)
+        audio.setStreamVolume(AudioManager.STREAM_ALARM, 2, 0)
+        val event = fairylight.core.event.EventInfo(fairylight.core.EventId(1), "Party", 0, 3_600_000, 1, listOf("Bar"), silentAlarms = true)
+        AlertRinger(app, prefs = { AlertPrefs().within(event) }, escalatedPrefs = { AlertPrefs().escalatedWithin(event) }).update(MessageId(1), place = null, escalated = true)
+        assertNull(manager.getNotificationChannel(shadowOf(manager).allNotifications.single().channelId).sound)
+        assertEquals(2, audio.getStreamVolume(AudioManager.STREAM_ALARM))
+    }
+
+    @Test
     fun a_second_alert_rings_again() {
         ringer.update(MessageId(1), place = null)
         manager.cancelAll()

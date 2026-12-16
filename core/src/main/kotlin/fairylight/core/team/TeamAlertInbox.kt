@@ -41,6 +41,8 @@ data class TeamAlert(
     val mine: Boolean = false,
     /** Who is on the way to a teammate's call. */
     val comingBy: String? = null,
+    /** When this phone first heard of the call (monotonic clock); the carried age is not signed, so escalation also waits on this. */
+    val arrivedAtMillis: Long = heardAtMillis,
 ) {
     val open: Boolean get() = phase != TeamAlertPhase.RESOLVED && phase != TeamAlertPhase.CANCELLED
 
@@ -105,6 +107,7 @@ class TeamAlertInbox(
             id = call.id,
             zone = call.zone,
             heardAtMillis = clock.nowMillis() - ageMillis,
+            arrivedAtMillis = clock.nowMillis(),
             phase = TeamAlertPhase.NEW,
             comingIsMe = false,
             guest = null,
@@ -146,6 +149,7 @@ class TeamAlertInbox(
             id = env.id,
             zone = body.zone,
             heardAtMillis = clock.nowMillis() - env.ageMillis,
+            arrivedAtMillis = clock.nowMillis(),
             phase = TeamAlertPhase.NEW,
             comingIsMe = false,
             guest = null,

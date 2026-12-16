@@ -28,10 +28,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import fairylight.sunken.dev.team.AlertRinger
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.distinctUntilChanged
-import fairylight.sunken.dev.team.ringPlan
+import fairylight.sunken.dev.team.ringPlans
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
@@ -101,20 +98,13 @@ class MeshService : Service() {
                 if (session == null) {
                     flowOf(null)
                 } else {
-                    val now = flow {
-                        while (true) {
-                            emit(container.clock.nowMillis())
-                            delay(ESCALATION_CHECK_MILLIS)
-                        }
-                    }
-                    combine(session.inbox.alerts, session.busy, now) { alerts, busy, monoNow -> ringPlan(alerts, monoNow, busy) }
+                    ringPlans(session.inbox.alerts, session.busy, now = container.clock::nowMillis)
                 }
             }
-            .distinctUntilChanged()
             .collect { plan ->
                 val alert = plan?.alert
                 val zones = container.events.mode.value.event?.zones.orEmpty()
-                ringer.update(alert?.id, place = alert?.zone?.value?.let(zones::getOrNull), teammate = alert?.teammate, escalated = plan?.escalated == true)
+                ringer.update(alert?.id, place = alert?.zone?.value?.let(zones::getOrNull), teammate = alert?.teammate, escalated = plan?.escalated == true, loud = plan?.loud == true)
             }
     }
 
@@ -189,9 +179,6 @@ class MeshService : Service() {
         private const val CHANNEL_ID = "mesh"
         private const val ACTION_SWITCH_OFF = "fairylight.sunken.dev.SWITCH_OFF"
         private const val CHECK_MILLIS = 60_000L
-
-        /** How often a ringing phone checks whether a call has gone unanswered long enough to escalate. */
-        private const val ESCALATION_CHECK_MILLIS = 10_000L
 
         fun start(context: Context) {
             ContextCompat.startForegroundService(context, Intent(context, MeshService::class.java))
