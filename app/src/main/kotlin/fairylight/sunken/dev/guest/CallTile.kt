@@ -31,7 +31,7 @@ object CallTile {
         mode == TileMode.TEAM -> R.string.tile_team
         armed -> R.string.tile_armed
         call.phase == GuestPhase.IDLE -> R.string.tile_ready
-        !radioRunning -> R.string.tile_open_app
+        !radioRunning && call.phase == GuestPhase.SENT -> R.string.tile_open_app
         call.noPeersNearby -> R.string.tile_no_phone
         call.showFallback -> R.string.tile_no_answer
         call.phase == GuestPhase.SENT -> R.string.tile_sent

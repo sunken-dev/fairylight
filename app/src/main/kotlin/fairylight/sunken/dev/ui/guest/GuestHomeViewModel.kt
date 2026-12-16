@@ -49,7 +49,6 @@ class GuestHomeViewModel(
     private val caller: GuestCaller = GuestCaller(node, tracker, { eventId.value }, zoneHint),
 ) : ViewModel(*closeables.toTypedArray()) {
 
-
     /** The call the wrist number was sent with; a later call (also one from the tile) asks again. */
     private val wristSentFor = MutableStateFlow(saved?.get<Long>(KEY_WRIST_SENT_FOR))
 

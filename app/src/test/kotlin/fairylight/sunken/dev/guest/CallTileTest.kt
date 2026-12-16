@@ -56,6 +56,8 @@ class CallTileTest {
     fun a_call_without_a_running_radio_says_to_open_the_app() {
         assertEquals(R.string.tile_open_app, says(phase = GuestPhase.SENT, radio = false))
         assertEquals("before a call the radio does not matter", R.string.tile_ready, says(radio = false))
+        assertEquals("once the team has the call nothing needs sending", R.string.tile_received, says(phase = GuestPhase.RECEIVED, radio = false))
+        assertEquals(R.string.guest_state_coming, says(phase = GuestPhase.COMING, radio = false))
     }
 
     @Test
