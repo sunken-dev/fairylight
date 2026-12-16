@@ -119,6 +119,7 @@ class AppContainer(context: Context, storageAead: Aead?, onEventEnded: ((String)
         events.mode.map(::sealerFor).stateIn(appScope, SharingStarted.Eagerly, sealerFor(events.mode.value))
 
     private val openAlerts = OpenAlertStore(File(context.filesDir, "open-alert"))
+    private val sentCancels = fairylight.sunken.dev.guest.SentCancelStore(File(context.filesDir, "sent-cancels"))
 
     /** Name and pronouns from Settings; Loading until storage has been read. */
     val userProfileState: StateFlow<ProfileState> = settings.userProfile
@@ -190,6 +191,22 @@ class AppContainer(context: Context, storageAead: Aead?, onEventEnded: ((String)
             } else {
                 openAlerts.clear()
             }
+        }
+        // Taken-back calls of tonight's event are offered again, like the open alert above.
+        val currentEvent = events.mode.value.event?.eventId
+        val cancels = currentEvent?.let(sentCancels::load).orEmpty()
+        if (cancels.isNotEmpty()) {
+            realTracker.restoreSentCancels(cancels)
+            appScope.launch { cancels.forEach { realNode.send(it, eventId = currentEvent) } }
+        }
+        appScope.launch {
+            realTracker.state
+                .map { it.sentCancels }
+                .distinctUntilChanged()
+                .collect { sent ->
+                    val event = events.mode.value.event?.eventId
+                    if (sent.isEmpty() || event == null) sentCancels.clear() else sentCancels.save(event, sent)
+                }
         }
         appScope.launch {
             realTracker.state

@@ -67,6 +67,25 @@ class AppContainerTest {
     }
 
     @Test
+    fun a_taken_back_call_is_offered_to_the_mesh_again_after_a_restart() {
+        val context = ApplicationProvider.getApplicationContext<FairylightApp>()
+        val aead = com.google.crypto.tink.KeysetHandle.generateNew(
+            com.google.crypto.tink.aead.PredefinedAeadParameters.AES256_GCM, EventKeys.config,
+        ).getPrimitive(EventKeys.config, com.google.crypto.tink.Aead::class.java)
+        val now = System.currentTimeMillis()
+        val event = EventKeys.newEvent(EventInfo(EventId(15), "Party", now - 1_000, now + 3_600_000L, 1, listOf("Bar")))
+        fairylight.sunken.dev.event.EventStore(java.io.File(context.filesDir, "event.bin"), aead)
+            .write(CodeFormat.encodeEntrance(EventKeys.entranceFor(event)))
+        val cancel = fairylight.core.GuestCancel(fairylight.core.MessageId(77), ByteArray(16) { 3 })
+        fairylight.sunken.dev.guest.SentCancelStore(java.io.File(context.filesDir, "sent-cancels")).save(EventId(15), listOf(cancel))
+
+        val fresh = AppContainer(context, aead)
+
+        runBlocking { withTimeout(5_000) { while (fresh.realNode.held().none { it.body == cancel }) kotlinx.coroutines.delay(10) } }
+        fresh.events.leave()
+    }
+
+    @Test
     fun the_call_stays_findable_for_a_while_after_someone_is_coming() {
         val minute = 60_000L
         fun state(phase: fairylight.core.GuestPhase, comingAt: Long? = null) = fairylight.core.GuestAlertState(phase = phase, comingAtMillis = comingAt)

@@ -23,6 +23,8 @@ data class GuestAlertState(
     val calls: List<OwnCall> = emptyList(),
     /** When the guest last said "I'm okay now", on the monotonic clock; cleared after a short while or by the next call. */
     val cancelledAtMillis: Long? = null,
+    /** Cancels sent tonight, kept so they can be offered again after a restart. */
+    val sentCancels: List<GuestCancel> = emptyList(),
 ) {
     /** An open call that this phone can take back. */
     val canCancel: Boolean get() = phase != GuestPhase.IDLE && calls.any { it.provable }
@@ -88,9 +90,16 @@ class GuestAlertTracker(
                 noPeersNearby = it.noPeersNearby,
                 hasEventCode = it.hasEventCode,
                 cancelledAtMillis = clock.nowMillis(),
+                sentCancels = (it.sentCancels + cancels).takeLast(MAX_SENT_CANCELS),
             )
         }
         return cancels
+    }
+
+    /** Cancels sent before a restart, to keep offering them. */
+    @Synchronized
+    fun restoreSentCancels(cancels: List<GuestCancel>) {
+        _state.update { it.copy(sentCancels = cancels.takeLast(MAX_SENT_CANCELS)) }
     }
 
     /** Back to no alert, e.g. when tonight's event is wiped or left. */
@@ -155,5 +164,6 @@ class GuestAlertTracker(
 
         /** A guest can only call a few times a minute, so a handful covers every open call. */
         const val MAX_OWN_CALLS = 5
+        const val MAX_SENT_CANCELS = 10
     }
 }

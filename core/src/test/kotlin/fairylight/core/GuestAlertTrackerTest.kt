@@ -260,6 +260,7 @@ class GuestAlertTrackerTest {
         tracker.onSent(second, s2)
         assertTrue(tracker.state.value.canCancel)
         assertEquals(setOf(first.id, second.id), tracker.cancel().map { it.alertId }.toSet())
+        assertEquals(setOf(first.id, second.id), tracker.state.value.sentCancels.map { it.alertId }.toSet())
     }
 
     @Test
