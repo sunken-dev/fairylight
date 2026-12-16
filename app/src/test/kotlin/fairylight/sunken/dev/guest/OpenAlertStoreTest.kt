@@ -100,13 +100,16 @@ class OpenAlertStoreTest {
     }
 
     @Test
-    fun the_secret_survives_a_restart_so_the_call_can_still_be_cancelled() {
-        val secret = ByteArray(16) { (it * 3).toByte() }
-        store().save(saved.copy(alertId = fairylight.core.CancelProof.alertIdFor(secret), secret = secret))
+    fun every_own_call_survives_a_restart_so_they_can_still_be_taken_back() {
+        val calls = listOf(-1, 7).map { seed ->
+            val secret = ByteArray(16) { (it * 37 + seed).toByte() }.also { it[0] = -128 }
+            fairylight.core.OwnCall(fairylight.core.CancelProof.alertIdFor(secret), secret)
+        }
+        store().save(saved.copy(alertId = calls.last().id, calls = calls))
         val loaded = store().load()!!
-        assertTrue(secret.contentEquals(loaded.secret))
+        assertEquals(calls, loaded.calls)
         val tracker = GuestAlertTracker(MonotonicClock { 5_000 }) { _, _ -> true }
         assertTrue(restoreOpenAlert(tracker, loaded, currentBoot = 3, currentEvent = EventId(5)))
-        assertTrue(secret.contentEquals(tracker.cancel()?.secret))
+        assertEquals(calls.map { it.id }.toSet(), tracker.cancel().map { it.alertId }.toSet())
     }
 }

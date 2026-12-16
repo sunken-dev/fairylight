@@ -108,6 +108,23 @@ class GuestHomeViewModelTest {
     }
 
     @Test
+    fun im_okay_takes_back_every_call_since_the_last_one() = runTest(dispatcher) {
+        val f = Fixture(this)
+        runCurrent()
+        f.vm.onBulbTriggered()
+        runCurrent()
+        now += fairylight.core.GuestAlertTracker.RECEIVE_TIMEOUT_MILLIS
+        f.tracker.tick()
+        f.vm.onBulbTriggered()
+        runCurrent()
+        val calls = f.atTeam.filter { it.body is GuestAlert }.map { it.id }.toSet()
+        assertEquals(2, calls.size)
+        f.vm.onImOkay()
+        runCurrent()
+        assertEquals(calls, f.atTeam.mapNotNull { it.body as? fairylight.core.GuestCancel }.map { it.alertId }.toSet())
+    }
+
+    @Test
     fun trigger_sends_one_alert_and_enters_sent() = runTest(dispatcher) {
         val f = Fixture(this)
         runCurrent()

@@ -19,3 +19,14 @@ object CancelProof {
 
     fun proves(alertId: MessageId, secret: ByteArray): Boolean = secret.size == SECRET_BYTES && alertIdFor(secret) == alertId
 }
+
+/** A call this phone sent, with the secret that lets it take the call back. */
+class OwnCall(val id: MessageId, val secret: ByteArray) {
+    val provable: Boolean get() = CancelProof.proves(id, secret)
+
+    override fun equals(other: Any?): Boolean = other is OwnCall && id == other.id && secret.contentEquals(other.secret)
+
+    override fun hashCode(): Int = id.hashCode() * 31 + secret.contentHashCode()
+
+    override fun toString(): String = "OwnCall($id)"
+}

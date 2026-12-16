@@ -5,6 +5,7 @@ import fairylight.core.GuestAlertState
 import fairylight.core.GuestAlertTracker
 import fairylight.core.GuestPhase
 import fairylight.core.MessageId
+import fairylight.core.OwnCall
 import fairylight.core.ZoneId
 import java.io.File
 import java.io.IOException
@@ -18,8 +19,8 @@ data class OpenAlert(
     val boot: Int,
     val eventId: EventId?,
     val zone: ZoneId? = null,
-    /** Lets the guest still cancel the call after a restart (see CancelProof). */
-    val secret: ByteArray? = null,
+    /** Every call sent since the last "I'm okay now", so the guest can still take them back after a restart. */
+    val calls: List<OwnCall> = emptyList(),
 )
 
 /**
@@ -31,7 +32,7 @@ class OpenAlertStore(private val file: File) {
         val tmp = File(file.parentFile, file.name + ".tmp")
         try {
             tmp.writeText(
-                listOf(alert.alertId.value, alert.phase.name, alert.sentAt, alert.receivedAt ?: "", alert.boot, alert.eventId?.value ?: "", alert.zone?.value ?: "", alert.secret?.toHex() ?: "")
+                listOf(alert.alertId.value, alert.phase.name, alert.sentAt, alert.receivedAt ?: "", alert.boot, alert.eventId?.value ?: "", alert.zone?.value ?: "", alert.calls.joinToString(",") { it.id.value.toString() + ":" + it.secret.toHex() })
                     .joinToString(";"),
             )
             if (!tmp.renameTo(file)) {
@@ -56,7 +57,10 @@ class OpenAlertStore(private val file: File) {
                 boot = parts[4].toInt(),
                 eventId = parts[5].takeIf { it.isNotEmpty() }?.let { EventId(it.toInt()) },
                 zone = parts.getOrNull(6)?.takeIf { it.isNotEmpty() }?.let { ZoneId(it.toInt()) },
-                secret = parts.getOrNull(7)?.takeIf { it.isNotEmpty() }?.hexToBytes(),
+                calls = parts.getOrNull(7)?.takeIf { it.isNotEmpty() }?.split(",")?.map { call ->
+                    val (id, secret) = call.split(":").also { require(it.size == 2) { "Bad call" } }
+                    OwnCall(MessageId(id.toLong()), secret.hexToBytes())
+                }.orEmpty(),
             )
         }
     } catch (_: IOException) {
@@ -80,7 +84,7 @@ fun openAlertOf(state: GuestAlertState, boot: Int, eventId: EventId?): OpenAlert
     val id = state.alertId ?: return null
     val sentAt = state.sentAtMillis ?: return null
     if (state.phase == GuestPhase.IDLE) return null
-    return OpenAlert(id, state.phase, sentAt, state.receivedAtMillis, boot, eventId, state.zone, state.cancelSecret)
+    return OpenAlert(id, state.phase, sentAt, state.receivedAtMillis, boot, eventId, state.zone, state.calls)
 }
 
 /**
@@ -94,14 +98,14 @@ fun restoreOpenAlert(tracker: GuestAlertTracker, alert: OpenAlert, currentBoot: 
     val sameBoot = currentBoot != 0 && alert.boot == currentBoot
     val sentAt = if (sameBoot) alert.sentAt else Long.MAX_VALUE
     val receivedAt = if (sameBoot) alert.receivedAt else alert.receivedAt?.let { Long.MAX_VALUE }
-    tracker.restore(alert.alertId, alert.phase, sentAt, receivedAt, alert.zone, alert.secret)
+    tracker.restore(alert.alertId, alert.phase, sentAt, receivedAt, alert.zone, alert.calls)
     return true
 }
 
-private fun ByteArray.toHex(): String = joinToString("") { "%02x".format(it) }
+internal fun ByteArray.toHex(): String = joinToString("") { "%02x".format(it.toInt() and 0xFF) }
 
 /** Throws IllegalArgumentException (a corrupted file) on anything but pairs of hex digits. */
-private fun String.hexToBytes(): ByteArray {
+internal fun String.hexToBytes(): ByteArray {
     require(length % 2 == 0) { "Odd hex length" }
     return ByteArray(length / 2) { substring(2 * it, 2 * it + 2).toInt(16).toByte() }
 }

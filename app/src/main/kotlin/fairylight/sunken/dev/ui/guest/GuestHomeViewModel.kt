@@ -93,9 +93,10 @@ class GuestHomeViewModel(
 
     /** "I'm okay now": takes back the open call, so the team stops looking. */
     fun onImOkay() {
-        val cancel = tracker.cancel() ?: return
+        val cancels = tracker.cancel()
+        if (cancels.isEmpty()) return
         setWristSent(false)
-        viewModelScope.launch { node.send(cancel, eventId = eventId.value) }
+        viewModelScope.launch { cancels.forEach { node.send(it, eventId = eventId.value) } }
     }
 
     fun onWristNumberSubmitted(number: String) {

@@ -226,9 +226,9 @@ class GuestAlertTrackerTest {
         val sent = envelope(GuestAlert(zone = null), id = CancelProof.alertIdFor(secret))
         tracker.onSent(sent, secret)
         clock.advance(30)
-        val cancel = tracker.cancel()
-        assertEquals(sent.id, cancel?.alertId)
-        assertTrue(CancelProof.proves(cancel!!.alertId, cancel.secret))
+        val cancel = tracker.cancel().single()
+        assertEquals(sent.id, cancel.alertId)
+        assertTrue(CancelProof.proves(cancel.alertId, cancel.secret))
         assertEquals(GuestPhase.IDLE, phase())
         assertEquals(clock.nowMillis(), tracker.state.value.cancelledAtMillis)
         tracker.onReceived(reply(sent.id, ReplyKind.COMING, validSignature))
@@ -239,9 +239,27 @@ class GuestAlertTrackerTest {
 
     @Test
     fun nothing_to_cancel_without_an_open_call_or_its_secret() {
-        assertNull(tracker.cancel())
+        assertTrue(tracker.cancel().isEmpty())
         sentAlert()
-        assertNull(tracker.cancel())
+        assertFalse(tracker.state.value.canCancel)
+        assertTrue(tracker.cancel().isEmpty())
         assertEquals(GuestPhase.SENT, phase())
     }
+
+    private fun provenCall(seed: Int): Pair<Envelope, ByteArray> {
+        val secret = CancelProof.newSecret(kotlin.random.Random(seed))
+        return envelope(GuestAlert(zone = null), id = CancelProof.alertIdFor(secret)) to secret
+    }
+
+    @Test
+    fun calling_again_and_then_cancelling_takes_back_every_call() {
+        val (first, s1) = provenCall(1)
+        val (second, s2) = provenCall(2)
+        tracker.onSent(first, s1)
+        clock.advance(GuestAlertTracker.RECEIVE_TIMEOUT_MILLIS)
+        tracker.onSent(second, s2)
+        assertTrue(tracker.state.value.canCancel)
+        assertEquals(setOf(first.id, second.id), tracker.cancel().map { it.alertId }.toSet())
+    }
+
 }

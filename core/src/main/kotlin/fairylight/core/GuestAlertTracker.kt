@@ -19,11 +19,14 @@ data class GuestAlertState(
     val comingAtMillis: Long? = null,
     /** The zone the alert was sent with, so it can be sent again unchanged. */
     val zone: ZoneId? = null,
-    /** Proves the open call is this phone's own, to cancel it (see CancelProof); null for calls without one. */
-    val cancelSecret: ByteArray? = null,
+    /** Every call sent since the last "I'm okay now" (calling again keeps the earlier ones open on team phones). */
+    val calls: List<OwnCall> = emptyList(),
     /** When the guest last said "I'm okay now", on the monotonic clock; cleared by the next call. */
     val cancelledAtMillis: Long? = null,
-)
+) {
+    /** An open call that this phone can take back. */
+    val canCancel: Boolean get() = phase != GuestPhase.IDLE && calls.any { it.provable }
+}
 
 /**
  * The guest's view of their own alert. RECEIVED and COMING are only entered on a reply
@@ -40,8 +43,9 @@ class GuestAlertTracker(
     @Synchronized
     fun onSent(alert: Envelope, cancelSecret: ByteArray? = null) {
         _state.update {
+            val earlier = if (it.phase == GuestPhase.IDLE) emptyList() else it.calls
             it.copy(
-                cancelSecret = cancelSecret,
+                calls = (earlier + listOfNotNull(cancelSecret?.let { secret -> OwnCall(alert.id, secret) })).takeLast(MAX_OWN_CALLS),
                 cancelledAtMillis = null,
                 phase = GuestPhase.SENT,
                 alertId = alert.id,
@@ -73,15 +77,20 @@ class GuestAlertTracker(
         }
     }
 
-    /** Ends the open call on the guest's word; null when nothing is open or the call has no proof. */
+    /** Takes back every open call on the guest's word; empty when nothing open can be taken back. */
     @Synchronized
-    fun cancel(): GuestCancel? {
+    fun cancel(): List<GuestCancel> {
         val s = _state.value
-        if (s.phase == GuestPhase.IDLE) return null
-        val id = s.alertId ?: return null
-        val secret = s.cancelSecret?.takeIf { CancelProof.proves(id, it) } ?: return null
-        _state.update { GuestAlertState(noPeersNearby = it.noPeersNearby, hasEventCode = it.hasEventCode, cancelledAtMillis = clock.nowMillis()) }
-        return GuestCancel(id, secret)
+        if (!s.canCancel) return emptyList()
+        val cancels = s.calls.filter { it.provable }.map { GuestCancel(it.id, it.secret) }
+        _state.update {
+            GuestAlertState(
+                noPeersNearby = it.noPeersNearby,
+                hasEventCode = it.hasEventCode,
+                cancelledAtMillis = clock.nowMillis(),
+            )
+        }
+        return cancels
     }
 
     /** Back to no alert, e.g. when tonight's event is wiped or left. */
@@ -115,10 +124,10 @@ class GuestAlertTracker(
     }
 
     @Synchronized
-    fun restore(alertId: MessageId, phase: GuestPhase, sentAtMillis: Long, receivedAtMillis: Long?, zone: ZoneId? = null, cancelSecret: ByteArray? = null) {
+    fun restore(alertId: MessageId, phase: GuestPhase, sentAtMillis: Long, receivedAtMillis: Long?, zone: ZoneId? = null, calls: List<OwnCall> = emptyList()) {
         _state.update {
             it.copy(
-                cancelSecret = cancelSecret,
+                calls = calls.takeLast(MAX_OWN_CALLS),
                 phase = phase,
                 alertId = alertId,
                 sentAtMillis = sentAtMillis,
@@ -138,5 +147,8 @@ class GuestAlertTracker(
     companion object {
         const val RECEIVE_TIMEOUT_MILLIS = 2 * 60_000L
         const val COMING_TIMEOUT_MILLIS = 5 * 60_000L
+
+        /** A guest can only call a few times a minute, so a handful covers every open call. */
+        const val MAX_OWN_CALLS = 5
     }
 }
