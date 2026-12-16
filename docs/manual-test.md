@@ -61,7 +61,7 @@ Record device model, Android version and app version for every run.
 
 ## Radio (two or more phones)
 
-Use the debug screen (Settings › tap "About" 7 times; team phones or development builds) and export the technical log after each run.
+Use the debug screen (Settings › tap "About" 7 times, on any phone) and export the technical log after each run.
 
 - [ ] Fast path: phone A sends an alert with both screens off; phone B's debug screen lists it within a few seconds. Note the time.
 - [ ] Sync path: phone A holds a message while B is out of range; bring B into range; B receives it through a sync (debug: "sync … s ago"). Note the time.

@@ -33,7 +33,6 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import androidx.compose.ui.res.stringResource
 import fairylight.sunken.dev.AppContainer
-import fairylight.sunken.dev.BuildConfig
 import fairylight.sunken.dev.R
 import fairylight.sunken.dev.ui.debug.DebugScreen
 import fairylight.sunken.dev.ui.codes.shareEntranceQr
@@ -652,8 +651,8 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                     onLeaveEvent = { container.appScope.launch { container.leaveEvent() } },
                     onShareCode = { shareTonightsCode(context, resources, mode) },
                     onAboutTapped = {
-                        // Hidden debug screen: only for team phones or development builds (spec: Debug screen).
-                        if (taps.tap() && (mode is EventMode.Team || BuildConfig.DEBUG)) {
+                        // Hidden debug screen: seven taps on About, on every phone (plan-13 design, item 7).
+                        if (taps.tap()) {
                             android.widget.Toast.makeText(appContext, debugOpened, android.widget.Toast.LENGTH_SHORT).show()
                             backStack.add(Route.Debug)
                         }
