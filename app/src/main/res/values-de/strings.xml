@@ -493,4 +493,9 @@
     <string name="tile_armed">Noch einmal tippen zum Rufen</string>
     <string name="tile_no_code">Erst den Gäste-Code scannen</string>
     <string name="tile_team">Nur auf Gäste-Handys</string>
+    <string name="tile_sent">Gesendet</string>
+    <string name="tile_received">Das Team hat ihn</string>
+    <string name="tile_no_answer">Noch keine Antwort</string>
+    <string name="tile_no_phone">Kein Handy in der Nähe</string>
+    <string name="tile_open_app">Fairylight öffnen zum Senden</string>
 </resources>

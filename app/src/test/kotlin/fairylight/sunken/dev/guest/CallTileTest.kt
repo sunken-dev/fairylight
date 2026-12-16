@@ -1,5 +1,6 @@
 package fairylight.sunken.dev.guest
 
+import fairylight.core.GuestAlertState
 import fairylight.core.GuestPhase
 import fairylight.sunken.dev.R
 import org.junit.Assert.assertEquals
@@ -31,13 +32,35 @@ class CallTileTest {
         assertEquals(TapResult.NOTHING, tap(callOpen = true, armedUntil = 20_000))
     }
 
+    private fun says(mode: TileMode = TileMode.READY, phase: GuestPhase = GuestPhase.IDLE, armed: Boolean = false, fallback: Boolean = false, noPeers: Boolean = false, radio: Boolean = true) =
+        CallTile.subtitle(mode, GuestAlertState(phase = phase, showFallback = fallback, noPeersNearby = noPeers), armed, radioRunning = radio)
+
     @Test
     fun the_tile_says_what_a_tap_does_or_how_the_call_is_going() {
-        assertEquals(R.string.tile_no_code, CallTile.subtitle(TileMode.NO_CODE, GuestPhase.IDLE, armed = false))
-        assertEquals(R.string.tile_team, CallTile.subtitle(TileMode.TEAM, GuestPhase.IDLE, armed = false))
-        assertEquals(R.string.tile_ready, CallTile.subtitle(TileMode.READY, GuestPhase.IDLE, armed = false))
-        assertEquals(R.string.tile_armed, CallTile.subtitle(TileMode.READY, GuestPhase.IDLE, armed = true))
-        assertEquals(R.string.guest_state_received, CallTile.subtitle(TileMode.READY, GuestPhase.RECEIVED, armed = false))
-        assertEquals(R.string.guest_state_coming, CallTile.subtitle(TileMode.READY, GuestPhase.COMING, armed = false))
+        assertEquals(R.string.tile_no_code, says(mode = TileMode.NO_CODE))
+        assertEquals(R.string.tile_team, says(mode = TileMode.TEAM))
+        assertEquals(R.string.tile_ready, says())
+        assertEquals(R.string.tile_armed, says(armed = true))
+        assertEquals(R.string.tile_sent, says(phase = GuestPhase.SENT))
+        assertEquals(R.string.tile_received, says(phase = GuestPhase.RECEIVED))
+        assertEquals(R.string.guest_state_coming, says(phase = GuestPhase.COMING))
+    }
+
+    @Test
+    fun the_tile_passes_on_the_warnings_of_the_guest_home() {
+        assertEquals(R.string.tile_no_answer, says(phase = GuestPhase.SENT, fallback = true))
+        assertEquals(R.string.tile_no_phone, says(phase = GuestPhase.SENT, noPeers = true))
+    }
+
+    @Test
+    fun a_call_without_a_running_radio_says_to_open_the_app() {
+        assertEquals(R.string.tile_open_app, says(phase = GuestPhase.SENT, radio = false))
+        assertEquals("before a call the radio does not matter", R.string.tile_ready, says(radio = false))
+    }
+
+    @Test
+    fun the_sent_vibration_differs_from_the_replies() {
+        val replies = listOf(fairylight.sunken.dev.haptics.VibratorReplyHaptics.RECEIVED, fairylight.sunken.dev.haptics.VibratorReplyHaptics.COMING)
+        replies.forEach { org.junit.Assert.assertFalse(it.contentEquals(fairylight.sunken.dev.haptics.TileHaptics.SENT)) }
     }
 }

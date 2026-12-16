@@ -19,19 +19,40 @@ object NoReplyHaptics : ReplyHaptics {
 }
 
 class VibratorReplyHaptics(context: Context) : ReplyHaptics {
-    private val vibrator: Vibrator =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            context.getSystemService(VibratorManager::class.java).defaultVibrator
-        } else {
-            @Suppress("DEPRECATION")
-            context.getSystemService(Vibrator::class.java)
-        }
+    private val vibrator = systemVibrator(context)
 
-    override fun received() = vibrate(longArrayOf(0, 80, 120, 80))
+    override fun received() = vibrator.play(RECEIVED)
 
-    override fun coming() = vibrate(longArrayOf(0, 300, 100, 300))
+    override fun coming() = vibrator.play(COMING)
 
-    private fun vibrate(pattern: LongArray) {
-        if (vibrator.hasVibrator()) vibrator.vibrate(VibrationEffect.createWaveform(pattern, -1))
+    companion object {
+        val RECEIVED = longArrayOf(0, 80, 120, 80)
+        val COMING = longArrayOf(0, 300, 100, 300)
     }
+}
+
+/** The lock-screen tile's feedback: armed by a first tap, and the call sent; each unlike the replies. */
+class TileHaptics(context: Context) {
+    private val vibrator = systemVibrator(context)
+
+    fun armed() = vibrator.play(ARMED)
+
+    fun sent() = vibrator.play(SENT)
+
+    companion object {
+        val ARMED = longArrayOf(0, 40)
+        val SENT = longArrayOf(0, 500)
+    }
+}
+
+private fun systemVibrator(context: Context): Vibrator =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        context.getSystemService(VibratorManager::class.java).defaultVibrator
+    } else {
+        @Suppress("DEPRECATION")
+        context.getSystemService(Vibrator::class.java)
+    }
+
+private fun Vibrator.play(pattern: LongArray) {
+    if (hasVibrator()) vibrate(VibrationEffect.createWaveform(pattern, -1))
 }
