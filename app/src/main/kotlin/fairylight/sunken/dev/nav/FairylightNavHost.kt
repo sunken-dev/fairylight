@@ -540,6 +540,7 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                 val event = mode.event
                 val ruleNote = when {
                     event?.silentAlarms == true -> stringResource(R.string.alert_rule_silent)
+                    event?.loudAlarms == true -> stringResource(R.string.alert_rule_loud)
                     event?.defaultAlarmSound == true -> stringResource(R.string.alert_rule_app_sound)
                     else -> null
                 }

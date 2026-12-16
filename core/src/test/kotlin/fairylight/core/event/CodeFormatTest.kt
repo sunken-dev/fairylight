@@ -60,6 +60,16 @@ class CodeFormatTest {
         }
     }
 
+    @Test
+    fun loud_alarms_round_trip_in_team_codes_and_stay_out_of_entrance_codes_older_builds_read() {
+        assertEquals(false, info.loudAlarms)
+        val loud = TeamCode(info.copy(loudAlarms = true), team.teamKey, team.signingKey, team.wristPrivateKey)
+        assertEquals(DecodedCode.Team(loud), CodeFormat.decode(CodeFormat.encodeTeam(loud)))
+        // Guests do not ring; v0.1.0 refuses codes with flags it does not know.
+        val guest = EntranceCode(info.copy(loudAlarms = true), entrance.verifyKey, entrance.wristKey)
+        assertEquals(DecodedCode.Entrance(EntranceCode(info, entrance.verifyKey, entrance.wristKey)), CodeFormat.decode(CodeFormat.encodeEntrance(guest)))
+    }
+
     private fun teamWith(minutes: Int) = TeamCode(info.copy(heartbeatMinutes = minutes), team.teamKey, team.signingKey, team.wristPrivateKey)
 
     @Test

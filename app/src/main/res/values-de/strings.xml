@@ -414,6 +414,8 @@
     </plurals>
     <string name="organizer_silent_alarms">Stumme Rufe</string>
     <string name="organizer_silent_alarms_hint">Handys vibrieren bei Rufen nur.</string>
+    <string name="organizer_loud_alarms">Laute Rufe</string>
+    <string name="organizer_loud_alarms_hint">Handys klingeln mit voller Lautstärke, auch im Lautlos-Modus.</string>
     <string name="organizer_default_alarm_sound">App-Alarmton verwenden</string>
     <string name="organizer_default_alarm_sound_hint">Handys klingeln mit dem eigenen Ton von Fairylight.</string>
     <string name="alert_tone_app">Fairylight-Alarm</string>
@@ -422,6 +424,7 @@
     <string name="alert_tone_other">Anderer Ton …</string>
     <string name="alert_tone_other_named">Anderer: %1$s</string>
     <string name="alert_rule_silent">Für die heutige Veranstaltung vibrieren Rufe nur (Vorgabe der Organisation).</string>
+    <string name="alert_rule_loud">Für die heutige Veranstaltung klingeln Rufe mit voller Lautstärke, auch im Lautlos-Modus (Vorgabe der Organisation).</string>
     <string name="alert_rule_app_sound">Für die heutige Veranstaltung klingeln Rufe mit dem Fairylight-Alarm (Vorgabe der Organisation).</string>
     <string name="note_channel_team">Team-Neuigkeiten</string>
     <string name="note_channel_guest">Nachrichten vom Awareness-Team</string>

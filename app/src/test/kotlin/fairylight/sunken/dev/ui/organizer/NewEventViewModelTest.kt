@@ -84,6 +84,21 @@ class NewEventViewModelTest {
     }
 
     @Test
+    fun loud_and_silent_alarms_exclude_each_other() {
+        vm.setName("Party")
+        assertEquals(false, vm.state.value.loudAlarms)
+        vm.setLoudAlarms(true)
+        vm.setSilentAlarms(true)
+        assertEquals(false, vm.state.value.loudAlarms)
+        vm.setLoudAlarms(true)
+        assertEquals(false, vm.state.value.silentAlarms)
+        vm.create(deviceSecure = true)
+        val event = (repo.mode.value as EventMode.Team).team.event
+        assertEquals(true, event.loudAlarms)
+        assertEquals(false, event.silentAlarms)
+    }
+
+    @Test
     fun the_end_can_be_picked_up_to_a_month_ahead() {
         val zone = java.time.ZoneId.of("Europe/Vienna")
         val today = java.time.Instant.ofEpochMilli(now).atZone(zone).toLocalDate()

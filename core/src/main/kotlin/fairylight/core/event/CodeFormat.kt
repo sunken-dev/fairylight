@@ -41,8 +41,10 @@ object CodeFormat {
     private const val FLAG_NO_TEAM_CHAT = 4
     private const val FLAG_SILENT_ALARMS = 8
     private const val FLAG_DEFAULT_ALARM_SOUND = 16
+    /** Team codes only: guests do not ring, and v0.1.0 refuses codes with flags it does not know. */
+    private const val FLAG_LOUD_ALARMS = 32
     private const val FLAGS_BEFORE_THE_BYTE = FLAG_REPORTER_PICKS_ZONE or FLAG_PUBLIC_ALERTS
-    private const val KNOWN_FLAGS = FLAG_REPORTER_PICKS_ZONE or FLAG_PUBLIC_ALERTS or FLAG_NO_TEAM_CHAT or FLAG_SILENT_ALARMS or FLAG_DEFAULT_ALARM_SOUND
+    private const val KNOWN_FLAGS = FLAG_REPORTER_PICKS_ZONE or FLAG_PUBLIC_ALERTS or FLAG_NO_TEAM_CHAT or FLAG_SILENT_ALARMS or FLAG_DEFAULT_ALARM_SOUND or FLAG_LOUD_ALARMS
     private const val KIND_ENTRANCE: Byte = 1
     private const val KIND_TEAM: Byte = 2
     private const val MAX_KEY_BYTES = 4_096
@@ -102,7 +104,8 @@ object CodeFormat {
                 (if (event.publicAlerts) FLAG_PUBLIC_ALERTS else 0) or
                 (if (event.teamChat) 0 else FLAG_NO_TEAM_CHAT) or
                 (if (event.silentAlarms) FLAG_SILENT_ALARMS else 0) or
-                (if (event.defaultAlarmSound) FLAG_DEFAULT_ALARM_SOUND else 0)).toByte(),
+                (if (event.defaultAlarmSound) FLAG_DEFAULT_ALARM_SOUND else 0) or
+                (if (event.loudAlarms && kind == KIND_TEAM) FLAG_LOUD_ALARMS else 0)).toByte(),
         )
         if (withHeartbeat) buffer.put(event.heartbeatMinutes.toByte())
         keys.forEach {
@@ -140,6 +143,7 @@ object CodeFormat {
             teamChat = flags and FLAG_NO_TEAM_CHAT == 0,
             silentAlarms = flags and FLAG_SILENT_ALARMS != 0,
             defaultAlarmSound = flags and FLAG_DEFAULT_ALARM_SOUND != 0,
+            loudAlarms = flags and FLAG_LOUD_ALARMS != 0,
             heartbeatMinutes = heartbeat,
         ).also(::validate)
         val decoded = if (expectedKind == KIND_ENTRANCE) {

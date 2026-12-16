@@ -200,6 +200,17 @@ fun NewEventScreen(viewModel: NewEventViewModel, deviceSecure: () -> Boolean, on
                 }
                 Switch(checked = state.silentAlarms, onCheckedChange = null)
             }
+            // The opposite of silent alarms; the view model keeps only one of the two on.
+            Row(
+                Modifier.fillMaxWidth().toggleable(value = state.loudAlarms, role = Role.Switch, onValueChange = viewModel::setLoudAlarms),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.organizer_loud_alarms), style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.organizer_loud_alarms_hint), style = MaterialTheme.typography.bodyMedium)
+                }
+                Switch(checked = state.loudAlarms, onCheckedChange = null)
+            }
             // Greyed out while alarms are silent: there is no sound to choose then.
             Row(
                 Modifier.fillMaxWidth().toggleable(

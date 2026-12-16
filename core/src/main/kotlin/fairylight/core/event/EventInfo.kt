@@ -19,6 +19,8 @@ data class EventInfo(
     val teamChat: Boolean = true,
     /** The organizer's rule: every team phone only vibrates for alerts. */
     val silentAlarms: Boolean = false,
+    /** The organizer's rule: every team phone rings at full volume, even in silent mode. Only team codes carry it. */
+    val loudAlarms: Boolean = false,
     /** The organizer's rule: every team phone rings with the app's own alarm sound. */
     val defaultAlarmSound: Boolean = false,
     /** How often team phones and beacons report to the network view; shorter shows problems sooner but costs battery. */

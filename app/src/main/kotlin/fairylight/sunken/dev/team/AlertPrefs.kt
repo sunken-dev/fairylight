@@ -26,12 +26,15 @@ data class AlertPrefs(
         const val PHONE_ALARM = "phone-alarm"
     }
 
-    /** This phone's choice under the organizer's rules for [event]: silent alarms only vibrate; the default-sound rule uses the app's sound. */
-    fun within(event: EventInfo?): AlertPrefs = when {
-        event == null -> this
-        event.silentAlarms -> copy(sound = AlertSound.VIBRATE_ONLY)
-        event.defaultAlarmSound -> copy(soundUri = null)
-        else -> this
+    /**
+     * This phone's choice under the organizer's rules for [event]: silent alarms only vibrate (and win over loud ones);
+     * loud alarms ring at full volume even in silent mode; the default-sound rule uses the app's sound.
+     */
+    fun within(event: EventInfo?): AlertPrefs {
+        if (event == null) return this
+        if (event.silentAlarms) return copy(sound = AlertSound.VIBRATE_ONLY)
+        val loud = if (event.loudAlarms) copy(ringWhenSilent = true, sound = AlertSound.FULL_VOLUME) else this
+        return if (event.defaultAlarmSound) loud.copy(soundUri = null) else loud
     }
 
     /** How an escalated call rings: at full volume, even in silent mode, unless the organizer chose silent alarms. */
