@@ -472,4 +472,9 @@
     </plurals>
     <string name="settings_share_battery">Share battery level</string>
     <string name="settings_share_battery_summary">Teammates see this phone\'s battery</string>
+    <string name="battery_percent">%1$d %%</string>
+    <string name="battery_percent_charging">%1$d %% · charging</string>
+    <string name="battery_description">Battery %1$d %%</string>
+    <string name="battery_description_charging">Battery %1$d %%, charging</string>
+    <string name="battery_description_low">Battery low, %1$d %%</string>
 </resources>

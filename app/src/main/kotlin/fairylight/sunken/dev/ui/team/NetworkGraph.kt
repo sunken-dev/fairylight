@@ -80,7 +80,7 @@ fun NetworkGraph(event: EventInfo, devices: List<NetworkDevice>, wallNow: Long, 
     val edges = remember(devices) { graphEdges(devices) }
     val description = pluralStringResource(R.plurals.network_graph, edges.size, devices.size, edges.size)
     val ordered = remember(devices) { devices.sortedWith(compareBy<NetworkDevice> { it.role != TeamMessage.DeviceRole.ANCHOR }.thenBy { it.member }) }
-    val labels = ordered.associate { it.member to label(event, it) }
+    val labels = ordered.associate { it.member to graphLabel(event, it) }
     val silent = silentMembers(devices, wallNow)
     Surface(shape = MaterialTheme.shapes.extraLarge, color = scheme.surfaceContainerLow, modifier = modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -72,4 +72,24 @@ class NetworkScreenTest {
         assertEquals(listOf(true, true), edges.map { it.brokenBy(setOf(2L)) })
         assertEquals(listOf(false, false), edges.map { it.brokenBy(emptySet()) })
     }
+
+    @Test
+    @Config(qualifiers = "w411dp-h2400dp")
+    fun beacons_and_team_phones_show_their_battery() {
+        val devices = listOf(
+            device(1, DeviceRole.ANCHOR, zone = 0).copy(battery = 15),
+            device(2, DeviceRole.TEAM, name = "Kim").copy(battery = 80, charging = true),
+        )
+        rule.setContent { FairylightTheme { NetworkScreen(event, devices, now, onBack = {}) } }
+        rule.onNodeWithContentDescription("Battery low, 15 %", useUnmergedTree = true).assertExists()
+        rule.onNodeWithText("80 % · charging", useUnmergedTree = true).assertExists()
+        assertEquals("Bar · 15 %", graphLabel(event, devices[0]))
+        assertEquals("Kim", graphLabel(event, device(3, DeviceRole.TEAM, name = "Kim")))
+    }
+
+    @Test
+    fun the_newest_reports_give_each_members_battery() {
+        val devices = listOf(device(1, DeviceRole.ANCHOR, zone = 0).copy(battery = 15), device(2, DeviceRole.TEAM, name = "Kim"))
+        assertEquals(mapOf(1L to fairylight.sunken.dev.team.BatteryLevel(15, charging = false)), batteriesOf(devices))
+    }
 }

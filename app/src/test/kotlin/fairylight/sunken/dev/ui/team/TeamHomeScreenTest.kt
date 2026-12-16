@@ -408,6 +408,22 @@ class TeamHomeScreenTest {
     }
 
     @Test
+    fun teammates_show_their_battery_and_a_low_one_stands_out() {
+        show(
+            TeamUi.EMPTY.copy(
+                monoNow = now,
+                wallNow = now,
+                statuses = listOf(fairylight.core.team.MemberStatus(3, "Kim", busy = false, lastHeardWall = now), fairylight.core.team.MemberStatus(4, "Sam", busy = false, lastHeardWall = now)),
+                batteries = mapOf(3L to fairylight.sunken.dev.team.BatteryLevel(34, charging = true), 4L to fairylight.sunken.dev.team.BatteryLevel(15, charging = false)),
+            ),
+        )
+        rule.onNode(hasText("People") and SemanticsMatcher.expectValue(SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Tab)).performClick()
+        rule.onNodeWithText("34 % · charging", useUnmergedTree = true).assertIsDisplayed()
+        rule.onNodeWithContentDescription("Battery 34 %, charging", useUnmergedTree = true).assertExists()
+        rule.onNodeWithContentDescription("Battery low, 15 %", useUnmergedTree = true).assertExists()
+    }
+
+    @Test
     fun an_unanswered_call_says_for_how_long() {
         show(TeamUi.EMPTY.copy(alerts = listOf(alert()), monoNow = now))
         rule.onNode(hasText("Nobody coming for 5 min.", substring = true)).assertExists()

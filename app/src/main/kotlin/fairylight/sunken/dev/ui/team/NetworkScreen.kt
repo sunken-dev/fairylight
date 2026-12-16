@@ -84,6 +84,10 @@ fun NetworkScreen(event: EventInfo, devices: List<NetworkDevice>, wallNow: Long,
     }
 }
 
+/** The graph's label: the device's name, and its battery when known ("Bar · 15 %"). */
+internal fun graphLabel(event: EventInfo, device: NetworkDevice): String =
+    label(event, device) + (device.battery?.let { " · $it %" } ?: "")
+
 internal fun label(event: EventInfo, device: NetworkDevice): String = when (device.role) {
     TeamMessage.DeviceRole.ANCHOR -> device.zone?.value?.let(event.zones::getOrNull) ?: "?"
     TeamMessage.DeviceRole.TEAM -> device.name ?: "?"
@@ -111,6 +115,7 @@ private fun DeviceCard(event: EventInfo, device: NetworkDevice, all: List<Networ
                     stringResource(R.string.network_reported, ago(wallNow, device.atWall)),
                     style = MaterialTheme.typography.bodyMedium.merge(TabularNumbers),
                 )
+                device.battery?.let { BatteryBadge(fairylight.sunken.dev.team.BatteryLevel(it, device.charging)) }
                 if (silent) Text(stringResource(R.string.network_silent_one), style = MaterialTheme.typography.bodyMedium)
                 if (cutOff) Text(stringResource(R.string.network_cut_off), style = MaterialTheme.typography.bodyMedium)
             }

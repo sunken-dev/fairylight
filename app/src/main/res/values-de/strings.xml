@@ -471,4 +471,9 @@
     </plurals>
     <string name="settings_share_battery">Akkustand teilen</string>
     <string name="settings_share_battery_summary">Das Team sieht den Akku dieses Handys</string>
+    <string name="battery_percent">%1$d %%</string>
+    <string name="battery_percent_charging">%1$d %% · lädt</string>
+    <string name="battery_description">Akku %1$d %%</string>
+    <string name="battery_description_charging">Akku %1$d %%, lädt</string>
+    <string name="battery_description_low">Akku schwach, %1$d %%</string>
 </resources>
