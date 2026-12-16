@@ -118,7 +118,10 @@ class MeshService : Service() {
             val phase = container.realTracker.state.value.phase
             val alertOpen = phase == GuestPhase.SENT || phase == GuestPhase.RECEIVED
             if (!ServiceLifetime.shouldRun(now, event, prefs.switchedOffUntil, alertOpen)) {
-                if (event == null && !afterFarewell()) continue
+                if (event == null && !afterFarewell()) {
+                    refreshNotification()
+                    continue
+                }
                 container.techLog.log("service", "lifetime over")
                 container.settings.heartbeat(now, bootCount(this), expected = false)
                 shutDown()
@@ -134,8 +137,7 @@ class MeshService : Service() {
             when (ServiceLifetime.afterModeChange(changed.event)) {
                 ModeChange.STOP -> {
                     if (!afterFarewell()) {
-                        // Another event was joined during the goodbye: show it in the notification.
-                        getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification())
+                        refreshNotification()
                         continue
                     }
                     container.techLog.log("service", "event left")
@@ -147,6 +149,9 @@ class MeshService : Service() {
             }
         }
     }
+
+    /** Shows the current event in the ongoing notification, e.g. one joined during a goodbye. */
+    private fun refreshNotification() = getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification())
 
     /** Waits for a leaving team phone's goodbye to go out; false when an event was joined meanwhile. */
     private suspend fun afterFarewell(): Boolean {
