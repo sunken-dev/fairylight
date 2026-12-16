@@ -45,6 +45,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
+import fairylight.sunken.dev.team.ESCALATE_AFTER_MILLIS
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -135,7 +137,7 @@ internal fun AlertsTab(team: TeamCode, ui: TeamUi, actions: TeamActions) {
             val folded = if (foldedReports.firstOrNull()?.id == item.row.entry.id) foldedReports else emptyList()
             SightingCard(team, item.row, folded = folded, onToggle = { toggleFold(item.row.entry) })
         } else {
-            FeedCard(team, wallOffset, item, actions)
+            FeedCard(team, wallOffset, ui.monoNow, item, actions)
         }
     }
     Column(Modifier.fillMaxSize()) {
@@ -198,8 +200,8 @@ internal fun AlertsTab(team: TeamCode, ui: TeamUi, actions: TeamActions) {
 }
 
 @Composable
-private fun FeedCard(team: TeamCode, wallOffset: Long, item: FeedItem, actions: TeamActions) = when (item) {
-    is FeedItem.Alert -> AlertCard(team, wallOffset, item.alert, actions)
+private fun FeedCard(team: TeamCode, wallOffset: Long, monoNow: Long, item: FeedItem, actions: TeamActions) = when (item) {
+    is FeedItem.Alert -> AlertCard(team, wallOffset, monoNow, item.alert, actions)
     is FeedItem.Sighting -> SightingCard(team, item.row)
     is FeedItem.Missing -> MissingCard(item.person, onFound = { actions.markFound(item.person.id) })
 }
@@ -294,7 +296,7 @@ private fun MyZoneRow(team: TeamCode, zone: ZoneId?, onChange: () -> Unit) {
 }
 
 @Composable
-private fun AlertCard(team: TeamCode, wallOffset: Long, alert: TeamAlert, actions: TeamActions) {
+private fun AlertCard(team: TeamCode, wallOffset: Long, monoNow: Long, alert: TeamAlert, actions: TeamActions) {
     val open = alert.open
     val urgent = alert.rings
     val guest = alert.guest?.let {
@@ -305,7 +307,7 @@ private fun AlertCard(team: TeamCode, wallOffset: Long, alert: TeamAlert, action
         icon = painterResource(if (alert.teammate != null) R.drawable.ic_kind_backup else R.drawable.ic_kind_help),
         title = alertTitle(team, alert),
         time = clockTime(alert.heardAtMillis + wallOffset),
-        second = phaseText(alert),
+        second = phaseText(alert, monoNow),
         third = listOfNotNull(guest, noCode).joinToString(" · "),
         urgent = urgent,
         actions = when {
@@ -360,9 +362,13 @@ private fun alertTitle(team: TeamCode, alert: TeamAlert): String {
 }
 
 @Composable
-private fun phaseText(alert: TeamAlert): String = when {
+private fun phaseText(alert: TeamAlert, monoNow: Long): String = when {
     alert.phase == TeamAlertPhase.RESOLVED -> stringResource(R.string.alert_state_resolved, alert.resolvedBy ?: "")
     alert.phase == TeamAlertPhase.CANCELLED -> stringResource(R.string.alert_state_cancelled)
+    alert.rings && monoNow - alert.heardAtMillis >= ESCALATE_AFTER_MILLIS -> {
+        val minutes = ((monoNow - alert.heardAtMillis) / 60_000).toInt()
+        pluralStringResource(R.plurals.alert_state_unanswered, minutes, minutes)
+    }
     alert.comingIsMe -> stringResource(R.string.alert_state_coming_me)
     alert.teammate != null && alert.phase == TeamAlertPhase.COMING ->
         alert.comingBy?.let { stringResource(R.string.team_call_coming_by, it) } ?: stringResource(R.string.alert_state_coming)

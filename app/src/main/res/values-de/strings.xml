@@ -465,4 +465,8 @@
     <string name="guest_okay_keep">Ruf behalten</string>
     <string name="alert_state_cancelled">Vom Gast abgesagt</string>
     <string name="settings_switch_failed">Wechseln hat nicht geklappt. Versuch es noch einmal.</string>
+    <plurals name="alert_state_unanswered">
+        <item quantity="one">Seit %d Min. kommt niemand.</item>
+        <item quantity="other">Seit %d Min. kommt niemand.</item>
+    </plurals>
 </resources>

@@ -119,7 +119,7 @@ class TeamHomeScreenTest {
     @Config(qualifiers = "w411dp-h2400dp")
     fun a_teammate_call_names_the_caller_and_can_be_answered() {
         val coming = mutableListOf<MessageId>()
-        val call = alert().copy(teammate = "Kim")
+        val call = alert().copy(teammate = "Kim", heardAtMillis = now - minute)
         show(TeamUi.EMPTY.copy(alerts = listOf(call), monoNow = now), TeamActions(imComing = { coming += it }))
         rule.onNodeWithText("Kim needs backup · Bar").assertIsDisplayed()
         rule.onNodeWithText("Nobody is coming yet.").assertIsDisplayed()
@@ -155,7 +155,7 @@ class TeamHomeScreenTest {
 
     @Test
     fun alert_card_is_read_as_one_item_with_its_state() {
-        show(TeamUi.EMPTY.copy(alerts = listOf(alert()), monoNow = now))
+        show(TeamUi.EMPTY.copy(alerts = listOf(alert().copy(heardAtMillis = now - minute)), monoNow = now))
         rule.onNode(hasText("Bar", substring = true) and hasText("Nobody answered yet.", substring = true)).assertExists()
     }
 
@@ -405,6 +405,12 @@ class TeamHomeScreenTest {
     fun old_team_code_banner_shows() {
         show(TeamUi.EMPTY.copy(monoNow = now, olderCodeSeen = true))
         rule.onNodeWithText("old team code", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun an_unanswered_call_says_for_how_long() {
+        show(TeamUi.EMPTY.copy(alerts = listOf(alert()), monoNow = now))
+        rule.onNode(hasText("Nobody coming for 5 min.", substring = true)).assertExists()
     }
 
     @Test

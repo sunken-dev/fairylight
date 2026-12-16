@@ -28,6 +28,10 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import fairylight.sunken.dev.team.AlertRinger
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import fairylight.sunken.dev.team.ringPlan
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
@@ -40,7 +44,13 @@ class MeshService : Service() {
     private val container get() = (application as FairylightApp).container
     private var loop: Job? = null
     private var ringing: Job? = null
-    private val ringer by lazy { AlertRinger(applicationContext, prefs = { container.alertPrefs.value.within(container.events.mode.value.event) }) }
+    private val ringer by lazy {
+        AlertRinger(
+            applicationContext,
+            prefs = { container.alertPrefs.value.within(container.events.mode.value.event) },
+            escalatedPrefs = { container.alertPrefs.value.escalatedWithin(container.events.mode.value.event) },
+        )
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -80,7 +90,10 @@ class MeshService : Service() {
         super.onDestroy()
     }
 
-    /** Rings while tonight's team session has an alert nobody is coming to; stops when the phone leaves team mode. */
+    /**
+     * Rings while tonight's team session has an alert nobody is coming to (a busy member only once a
+     * call escalates, see ringPlan); stops when the phone leaves team mode.
+     */
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     private suspend fun ringWhileNeeded() {
         combine(container.team, container.anchorZone) { session, anchorZone -> session.takeIf { anchorZone == null } }
@@ -88,14 +101,20 @@ class MeshService : Service() {
                 if (session == null) {
                     flowOf(null)
                 } else {
-                    combine(session.inbox.ringing, session.inbox.alerts) { ring, alerts ->
-                        if (!ring) null else alerts.firstOrNull { it.rings }
+                    val now = flow {
+                        while (true) {
+                            emit(container.clock.nowMillis())
+                            delay(ESCALATION_CHECK_MILLIS)
+                        }
                     }
+                    combine(session.inbox.alerts, session.busy, now) { alerts, busy, monoNow -> ringPlan(alerts, monoNow, busy) }
                 }
             }
-            .collect { alert ->
+            .distinctUntilChanged()
+            .collect { plan ->
+                val alert = plan?.alert
                 val zones = container.events.mode.value.event?.zones.orEmpty()
-                ringer.update(alert?.id, place = alert?.zone?.value?.let(zones::getOrNull), teammate = alert?.teammate)
+                ringer.update(alert?.id, place = alert?.zone?.value?.let(zones::getOrNull), teammate = alert?.teammate, escalated = plan?.escalated == true)
             }
     }
 
@@ -170,6 +189,9 @@ class MeshService : Service() {
         private const val CHANNEL_ID = "mesh"
         private const val ACTION_SWITCH_OFF = "fairylight.sunken.dev.SWITCH_OFF"
         private const val CHECK_MILLIS = 60_000L
+
+        /** How often a ringing phone checks whether a call has gone unanswered long enough to escalate. */
+        private const val ESCALATION_CHECK_MILLIS = 10_000L
 
         fun start(context: Context) {
             ContextCompat.startForegroundService(context, Intent(context, MeshService::class.java))

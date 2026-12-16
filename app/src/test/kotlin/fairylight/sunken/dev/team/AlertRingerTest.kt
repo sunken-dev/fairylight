@@ -102,6 +102,27 @@ class AlertRingerTest {
     }
 
     @Test
+    fun an_escalation_rings_the_same_call_again_once_at_full_volume() {
+        val audio = app.getSystemService(AudioManager::class.java)
+        audio.setStreamVolume(AudioManager.STREAM_ALARM, 2, 0)
+        val prefs = AlertPrefs(sound = AlertSound.ALARM_VOLUME)
+        val ringer = AlertRinger(app, prefs = { prefs }, escalatedPrefs = { prefs.escalatedWithin(null) })
+        ringer.update(MessageId(1), place = null)
+        assertEquals(2, audio.getStreamVolume(AudioManager.STREAM_ALARM))
+        manager.cancelAll()
+        ringer.update(MessageId(1), place = null)
+        assertTrue("the same call is not posted twice", shadowOf(manager).allNotifications.isEmpty())
+        ringer.update(MessageId(1), place = null, escalated = true)
+        assertEquals(1, shadowOf(manager).allNotifications.size)
+        assertEquals(audio.getStreamMaxVolume(AudioManager.STREAM_ALARM), audio.getStreamVolume(AudioManager.STREAM_ALARM))
+        manager.cancelAll()
+        ringer.update(MessageId(1), place = null, escalated = true)
+        assertTrue("an escalation rings once", shadowOf(manager).allNotifications.isEmpty())
+        ringer.update(null, place = null)
+        assertEquals(2, audio.getStreamVolume(AudioManager.STREAM_ALARM))
+    }
+
+    @Test
     fun a_second_alert_rings_again() {
         ringer.update(MessageId(1), place = null)
         manager.cancelAll()
