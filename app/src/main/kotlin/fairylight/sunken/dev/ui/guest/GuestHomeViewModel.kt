@@ -3,9 +3,7 @@ package fairylight.sunken.dev.ui.guest
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import fairylight.core.CancelProof
 import fairylight.core.EventId
-import fairylight.core.GuestAlert
 import fairylight.core.GuestAlertState
 import fairylight.core.GuestAlertTracker
 import fairylight.core.GuestPhase
@@ -14,6 +12,7 @@ import fairylight.core.MessageId
 import fairylight.core.WristNumber
 import fairylight.sunken.dev.crypto.WristNumberSealer
 import fairylight.core.event.GuestIdentity
+import fairylight.sunken.dev.guest.GuestCaller
 import fairylight.sunken.dev.haptics.ReplyHaptics
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -21,7 +20,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlin.random.asKotlinRandom
 
 /** [canAddWristNumber] is false without tonight's code: there is no team key to seal the number for. */
 data class GuestUi(
@@ -49,8 +47,7 @@ class GuestHomeViewModel(
     private val zoneHint: () -> fairylight.core.ZoneId? = { null },
 ) : ViewModel(*closeables.toTypedArray()) {
 
-    /** True from the moment a call is triggered until the tracker knows about it. */
-    private var sending = false
+    private val caller = GuestCaller(node, tracker, { eventId.value }, zoneHint)
 
     private val wristSent = MutableStateFlow(saved?.get<Boolean>(KEY_WRIST_SENT) ?: false)
 
@@ -76,19 +73,9 @@ class GuestHomeViewModel(
 
     /** A new call is possible when nothing is open, someone is coming, or the wait is overdue. */
     fun onBulbTriggered() {
-        val state = tracker.state.value
-        val waiting = state.phase == GuestPhase.SENT || state.phase == GuestPhase.RECEIVED
-        if (sending || (waiting && !state.showFallback)) return
-        sending = true
+        if (!caller.canCall()) return
         setWristSent(false)
-        viewModelScope.launch {
-            try {
-                val secret = CancelProof.newSecret(secureRandom)
-                tracker.onSent(node.send(GuestAlert(zone = zoneHint()), eventId = eventId.value, id = CancelProof.alertIdFor(secret)), secret)
-            } finally {
-                sending = false
-            }
-        }
+        viewModelScope.launch { caller.call() }
     }
 
     /** "I'm okay now": takes back the open call, so the team stops looking. */
@@ -114,9 +101,5 @@ class GuestHomeViewModel(
     }
 
     private companion object {
-        const val KEY_WRIST_SENT = "wristSent"
-
-        /** The cancel secret must not be guessable. */
-        val secureRandom = java.security.SecureRandom().asKotlinRandom()
-    }
+        const val KEY_WRIST_SENT = "wristSent"    }
 }
