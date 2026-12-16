@@ -6,7 +6,6 @@ on:
     branches: [main]
     paths:
       - 'site/**'
-      - 'logo.svg'
       - '.github/workflows/pages.yml'
   # Also started by the release workflow, so the download is always the newest version.
   workflow_dispatch:
@@ -32,7 +31,6 @@ jobs:
         run: |
           mkdir _site
           cp -R site/. _site/
-          cp logo.svg _site/logo.svg
           tag=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
           version="${tag#v}"
           mkdir _site/download
@@ -41,8 +39,8 @@ jobs:
           (cd _site/download && sha256sum Fairylight.apk > Fairylight.apk.sha256)
           size="$(stat -c %s _site/download/Fairylight.apk | awk '{ printf "%.1f MB", $1 / 1000000 }')"
           find _site -name '*.html' -exec sed -i "s/{{VERSION}}/$version/g; s/{{SIZE}}/$size/g" {} +
-          # Cloudflare in front of Pages caches styles and images for hours: new URLs per deploy.
-          find _site -name '*.html' -exec sed -i "s#/style.css\"#/style.css?v=${GITHUB_SHA::7}\"#g; s#/logo.svg\"#/logo.svg?v=${GITHUB_SHA::7}\"#g" {} +
+          # New URLs for the stylesheet and script on every deploy, so no cache keeps an old one.
+          find _site -name '*.html' -exec sed -i "s#/style.css\"#/style.css?v=${GITHUB_SHA::7}\"#g; s#/main.js\"#/main.js?v=${GITHUB_SHA::7}\"#g; s#/icons.svg\##/icons.svg?v=${GITHUB_SHA::7}\##g" {} +
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
 

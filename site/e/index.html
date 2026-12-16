@@ -1,26 +1,52 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-auto-lang>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Fairylight – event code</title>
-  <meta name="description" content="Discreet calls for help at parties: guests reach the awareness team phone to phone over Bluetooth, no reception needed.">
-  <link rel="icon" href="/logo.svg" type="image/svg+xml">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self'; style-src 'self'; script-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <title>Fairylight&nbsp;– event code</title>
+  <script src="/lang.js"></script>
+  <meta name="robots" content="noindex">
+  <meta name="description" content="Guests call the awareness team quietly by holding a firefly on their phone. The call travels from phone to phone over Bluetooth, even without reception.">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0e1020">
+  <link rel="canonical" href="https://fairylight.sunken.dev/e/">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:locale:alternate" content="de_DE">
+  <meta property="og:title" content="Fairylight&nbsp;– event code">
+  <meta property="og:description" content="Guests call the awareness team quietly by holding a firefly on their phone. The call travels from phone to phone over Bluetooth, even without reception.">
+  <meta property="og:url" content="https://fairylight.sunken.dev/e/">
+  <meta property="og:image" content="https://fairylight.sunken.dev/img/social.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Fairylight: a firefly with rainbow wings">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="/favicon.png" sizes="48x48" type="image/png">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="preload" href="/fonts/roboto-latin-wght.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/style.css">
+  <script src="/main.js" type="module"></script>
 </head>
 <body>
-  <main>
-    <img src="/logo.svg" alt="" class="logo" width="160" height="160">
-    <h1 lang="en">You scanned an event code</h1>
-    <h1 lang="de">Du hast einen Veranstaltungs-Code gescannt</h1>
-    <p lang="en">Install Fairylight, open it and scan the code again. If the app is installed already, open this link with Fairylight.</p>
-    <p lang="de">Installiere Fairylight, öffne die App und scanne den Code noch einmal. Ist die App schon installiert, öffne diesen Link mit Fairylight.</p>
-    <a class="button" href="/download/Fairylight.apk"><span lang="en">Download for Android</span><span lang="de">Für Android laden</span></a>
-    <p class="small">Version {{VERSION}} · Android 8 or newer</p>
+  <main id="main" class="code-page">
+    <div class="wrap code-page__inner">
+      <img src="/img/logo-280.webp" alt="" width="140" height="114">
+      <div lang="en">
+        <h1>You scanned an event code</h1>
+        <p class="lead">Install Fairylight, then open it and scan the code again.</p>
+        <a class="button" href="/download/Fairylight.apk?v={{VERSION}}" download><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#download"></use></svg><span>Download for Android</span></a>
+        <p class="meta">Version {{VERSION}} · {{SIZE}} · Android 8 or newer</p>
+        <p><a href="/">What is Fairylight?</a></p>
+      </div>
+      <div lang="de">
+        <h1>Du hast einen Veranstaltungscode gescannt</h1>
+        <p class="lead">Installiere Fairylight, öffne dann die App und scanne den Code noch einmal.</p>
+        <a class="button" href="/download/Fairylight.apk?v={{VERSION}}" download><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#download"></use></svg><span>Für Android herunterladen</span></a>
+        <p class="meta">Version {{VERSION}} · {{SIZE}} · ab Android 8</p>
+        <p><a href="/de/">Was ist Fairylight?</a></p>
+      </div>
+    </div>
   </main>
-  <script>
-    // German for German phones, English otherwise.
-    if ((navigator.language || "").toLowerCase().startsWith("de")) document.documentElement.lang = "de";
-  </script>
 </body>
 </html>
