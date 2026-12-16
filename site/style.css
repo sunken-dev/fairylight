@@ -1,8 +1,8 @@
 :root {
-  color-scheme: dark;
-  --bg: #121212;
-  --text: #f7f1dc;
-  --muted: #b9b3a0;
+  color-scheme: light;
+  --bg: #fbf8ee;
+  --text: #1d1b16;
+  --muted: #5f5a4d;
   --accent: #b4a0f5;
 }
 * { box-sizing: border-box; }
@@ -15,7 +15,7 @@ body {
   color: var(--text);
   font: 1.05rem/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
-main { max-width: 34rem; padding: 2.5rem 1.5rem; text-align: center; }
+main { width: 100%; max-width: 34rem; padding: 2.5rem 1.5rem; text-align: center; }
 .logo { width: 160px; height: auto; }
 h1 { font-size: 1.9rem; margin: 0.5rem 0 1rem; }
 ol { text-align: left; color: var(--muted); padding-left: 1.4rem; }
