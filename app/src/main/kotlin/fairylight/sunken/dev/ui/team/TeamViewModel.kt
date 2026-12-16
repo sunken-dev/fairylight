@@ -23,7 +23,7 @@ class TeamViewModel(
     private val onZoneUsed: (ZoneId) -> Unit,
     clock: MonotonicClock,
     wallClock: () -> Long,
-    tickMillis: Long = 30_000,
+    tickMillis: Long = 10_000,
     /** Public alerts showing on guest phones tonight. */
     publicAlerts: StateFlow<List<ShownPublicAlert>> = MutableStateFlow(emptyList()),
 ) : ViewModel() {
