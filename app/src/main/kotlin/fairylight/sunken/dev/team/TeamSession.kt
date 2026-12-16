@@ -158,7 +158,7 @@ class TeamSession(
 
     suspend fun imComing(alertId: MessageId) {
         val alert = inbox.alerts.value.firstOrNull { it.id == alertId } ?: return
-        if (alert.phase == TeamAlertPhase.RESOLVED || alert.mine) return
+        if (!alert.open || alert.mine) return
         inbox.markComing(alertId)
         // A guest only trusts replies signed with the event key; teammates read the team message.
         if (alert.teammate != null) send(TeamMessage.Coming(alertId, wallClock(), plainName())) else reply(alertId, ReplyKind.COMING)

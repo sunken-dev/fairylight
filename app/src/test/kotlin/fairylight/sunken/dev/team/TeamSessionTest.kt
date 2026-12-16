@@ -222,6 +222,26 @@ class TeamSessionTest {
     }
 
     @Test
+    fun im_coming_never_answers_a_call_the_guest_took_back() = runTest {
+        val world = World(this)
+        val guestNode = world.node(1)
+        val teamNode = world.node(2)
+        world.air.link(PeerId(1), PeerId(2))
+        val atGuest = mutableListOf<fairylight.core.Envelope>()
+        backgroundScope.launch { guestNode.delivered.collect { atGuest += it } }
+        val kim = session(world, teamNode, "Kim")
+        runCurrent()
+        val secret = fairylight.core.CancelProof.newSecret(kotlin.random.Random(4))
+        val alert = guestNode.send(GuestAlert(null), eventId, id = fairylight.core.CancelProof.alertIdFor(secret))
+        runCurrent()
+        guestNode.send(fairylight.core.GuestCancel(alert.id, secret), eventId)
+        runCurrent()
+        kim.imComing(alert.id)
+        runCurrent()
+        assertTrue(atGuest.none { (it.body as? fairylight.core.AlertReply)?.kind == fairylight.core.ReplyKind.COMING })
+    }
+
+    @Test
     fun team_messages_with_implausible_times_are_ignored() = runTest {
         val world = World(this)
         val a = world.node(2)
