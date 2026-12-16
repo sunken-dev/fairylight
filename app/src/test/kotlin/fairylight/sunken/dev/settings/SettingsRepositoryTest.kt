@@ -5,6 +5,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.job
 import kotlinx.coroutines.flow.first
 import androidx.datastore.preferences.core.edit
 import kotlinx.coroutines.runBlocking
@@ -28,7 +30,8 @@ class SettingsRepositoryTest {
         return try {
             runBlocking { block(SettingsRepository(store)) }
         } finally {
-            scope.cancel()
+            // DataStore releases the file only once its scope has completed; the next test step opens it again.
+            runBlocking { scope.coroutineContext.job.cancelAndJoin() }
         }
     }
 
