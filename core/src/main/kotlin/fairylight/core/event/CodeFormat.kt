@@ -22,8 +22,8 @@ enum class InvalidReason { NOT_FAIRYLIGHT, UNSUPPORTED_VERSION, MALFORMED }
  * send public alerts to guests; bit 2: no team chat, set only when it is off, so codes with the
  * chat stay readable by apps that do not know the bit; bit 3: alarms only vibrate; bit 4: alarms
  * use the app's sound; codes without the byte mean the first two); version 4 adds the heartbeat
- * interval in minutes after the flags. It is only written for an interval other than the default,
- * so default codes stay version 3 and older apps keep reading them.
+ * interval in minutes after the flags. Only team codes with an interval other than the default
+ * carry it (guests send no heartbeats), so every other code stays version 3 for older apps.
  */
 object CodeFormat {
     const val ENTRANCE_HOST = "fairylight.sunken.dev"
@@ -87,7 +87,7 @@ object CodeFormat {
         validate(event)
         val name = event.name.encodeToByteArray()
         val zones = event.zones.map { it.encodeToByteArray() }
-        val withHeartbeat = event.heartbeatMinutes != EventInfo.DEFAULT_HEARTBEAT_MINUTES
+        val withHeartbeat = kind == KIND_TEAM && event.heartbeatMinutes != EventInfo.DEFAULT_HEARTBEAT_MINUTES
         val size = 2 + 4 + 2 + name.size + 8 + 8 + 4 + 1 + zones.sumOf { 2 + it.size } + 2 + (if (withHeartbeat) 1 else 0) + keys.sumOf { 2 + it.size }
         val buffer = ByteBuffer.allocate(size)
             .put(if (withHeartbeat) FORMAT_VERSION_WITH_HEARTBEAT else FORMAT_VERSION).put(kind)
