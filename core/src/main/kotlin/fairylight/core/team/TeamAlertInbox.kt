@@ -76,7 +76,8 @@ class TeamAlertInbox(
             is GuestAlert -> onAlert(env, body)
             is AlertReply -> if (env.eventId == eventId && verifier.verify(body, env.eventId)) onReply(body)
             is GuestCancel -> if ((env.eventId == null || env.eventId == eventId) && CancelProof.proves(body.alertId, body.secret)) {
-                update(body.alertId, Pending(phase = TeamAlertPhase.CANCELLED))
+                // Anyone can make a valid cancel for a made-up call, so early ones get a small list of their own.
+                if (body.alertId in byId) update(body.alertId, Pending(phase = TeamAlertPhase.CANCELLED)) else earlyCancels += body.alertId
             }
             else -> Unit
         }
@@ -154,6 +155,7 @@ class TeamAlertInbox(
             heardDirectly = env.hops <= 1,
         )
         pending.remove(env.id)?.let { alert = it.applyTo(alert) }
+        if (earlyCancels.remove(env.id)) alert = Pending(phase = TeamAlertPhase.CANCELLED).applyTo(alert)
         byId[env.id] = alert
         if (!alert.hasEventCode) dropOldestWithoutCode()
         publish()
@@ -222,8 +224,13 @@ class TeamAlertInbox(
         }
     }
 
+    private val earlyCancels = object : LinkedHashSet<MessageId>() {
+        override fun add(element: MessageId): Boolean = super.add(element).also { if (size > MAX_EARLY_CANCELS) remove(first()) }
+    }
+
     companion object {
         const val MAX_PENDING = 256
+        const val MAX_EARLY_CANCELS = 32
 
         /** Deterministic choice between two added zones: earlier time, then lower zone number. */
         private fun earlierZone(a: ZoneId?, aAt: Long?, b: ZoneId?, bAt: Long?): Pair<ZoneId?, Long?> = when {

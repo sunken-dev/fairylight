@@ -292,4 +292,16 @@ class TeamAlertInboxTest {
         inbox.onDelivered(cancel())
         assertEquals(TeamAlertPhase.NEW, only().phase)
     }
+
+    @Test
+    fun made_up_cancels_do_not_push_out_updates_kept_for_calls_not_heard_yet() {
+        inbox.onTeamMessage(TeamMessage.AlertResolved(proven, 600, "Kim"))
+        val random = kotlin.random.Random(9)
+        repeat(TeamAlertInbox.MAX_PENDING + 50) {
+            val bogus = fairylight.core.CancelProof.newSecret(random)
+            inbox.onDelivered(cancel(fairylight.core.CancelProof.alertIdFor(bogus), bogus))
+        }
+        inbox.onDelivered(guestAlert(proven.value))
+        assertEquals(TeamAlertPhase.RESOLVED, only().phase)
+    }
 }
