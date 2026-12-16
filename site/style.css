@@ -192,6 +192,9 @@ html { scroll-padding-top: 6rem; }
 .code-page .meta { margin-top: 1rem; }
 .code-page .lead { margin-inline: auto; }
 .code-page h1 { hyphens: auto; overflow-wrap: break-word; }
+/* 404 page: the app's firefly, switched off. */
+.lost { position: relative; width: min(60vw, 16rem); aspect-ratio: 705 / 585; }
+.lost .firefly__art { inset: 0; }
 html:not([lang="de"]) .code-page [lang="de"], html[lang="de"] .code-page [lang="en"] { display: none; }
 
 section[id] { scroll-margin-top: 5rem; }
