@@ -64,7 +64,9 @@ internal fun SightingCard(team: TeamCode, row: SightingRow, folded: List<Sightin
         third = listOfNotNull(before, entry.note).joinToString(" · "),
         container = if (repeated) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
         content = if (repeated) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
-        modifier = if (onToggle != null) Modifier.clickable(onClickLabel = stringResource(R.string.sighting_show_all), onClick = onToggle) else Modifier,
+        onClick = onToggle,
+        onClickLabel = stringResource(if (folded.isEmpty()) R.string.sighting_show_all else R.string.sighting_show_less),
+        expanded = if (onToggle != null && repeated) folded.isNotEmpty() else null,
         // Folded in: every report of this person, newest first.
         actions = if (folded.isEmpty()) null else {
             {

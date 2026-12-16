@@ -1,6 +1,16 @@
 package fairylight.sunken.dev.ui.team
 
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import fairylight.sunken.dev.ui.theme.LocalReducedMotion
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -69,14 +79,26 @@ internal fun FeedCardLayout(
     container: Color = if (urgent) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceContainer,
     content: Color = if (urgent) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSurface,
     actions: (@Composable ColumnScope.() -> Unit)? = null,
+    /** Makes the whole card one tap target; its tap effect follows the card's rounded shape. */
+    onClick: (() -> Unit)? = null,
+    onClickLabel: String? = null,
+    /** Non-null shows an arrow that points down when closed and up when [expanded]. */
+    expanded: Boolean? = null,
 ) {
+    val shape = MaterialTheme.shapes.extraLarge
+    val reducedMotion = LocalReducedMotion.current
     Card(
-        modifier = modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.extraLarge,
+        modifier = modifier.fillMaxWidth().clip(shape).then(
+            if (onClick != null) Modifier.clickable(onClickLabel = onClickLabel, onClick = onClick) else Modifier,
+        ),
+        shape = shape,
         border = feedCardBorder(urgent),
         colors = CardDefaults.cardColors(containerColor = container, contentColor = content),
     ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(
+            (if (reducedMotion) Modifier else Modifier.animateContentSize()).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
             // The texts are read as one item; the buttons stay separate actions.
             Row(if (textsAsOneItem) Modifier.semantics(mergeDescendants = true) { heading() } else Modifier, verticalAlignment = Alignment.Top) {
                 KindBadge(icon, urgent)
@@ -91,6 +113,14 @@ internal fun FeedCardLayout(
                     Row(Modifier.height(titleHeight), verticalAlignment = Alignment.CenterVertically) {
                         Text(title, style = titleStyle, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                         Text(time, style = MaterialTheme.typography.labelMedium.merge(TabularNumbers), maxLines = 1, modifier = Modifier.padding(start = 8.dp))
+                        if (expanded != null) {
+                            val turn by animateFloatAsState(if (expanded) 180f else 0f, label = "arrow")
+                            Icon(
+                                Icons.Filled.KeyboardArrowDown,
+                                contentDescription = null,
+                                modifier = Modifier.padding(start = 4.dp).rotate(if (reducedMotion) (if (expanded) 180f else 0f) else turn),
+                            )
+                        }
                     }
                     // At most two more lines, and no empty ones: the card ends where its text ends.
                     if (body != null) {

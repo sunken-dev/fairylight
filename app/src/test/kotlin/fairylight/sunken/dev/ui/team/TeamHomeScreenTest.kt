@@ -1,5 +1,6 @@
 package fairylight.sunken.dev.ui.team
 
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasText
@@ -559,7 +560,10 @@ class TeamHomeScreenTest {
         val other = SightingEntry(MessageId(3), "Robin", ZoneId(0), "Sam", now - 20 * minute)
         show(TeamUi.EMPTY.copy(sightings = listOf(SightingRow(second, emptyList()), SightingRow(other, emptyList()), SightingRow(first, emptyList())), monoNow = now, wallNow = now))
         rule.onNode(hasText("Wrist number 17") and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).assertExists()
+        val clickLabel = { label: String -> SemanticsMatcher("tap says \"$label\"") { it.config.getOrElseNullable(androidx.compose.ui.semantics.SemanticsActions.OnClick) { null }?.label == label } }
+        rule.onAllNodes(clickLabel("show all reports of this person")).assertCountEquals(3)
         rule.onNodeWithText("Alex 17").performClick()
+        rule.onAllNodes(clickLabel("show only the latest report")).assertCountEquals(1)
         // One card for the person, listing both sightings; the other person stays.
         rule.onNodeWithText("${clockTime(now - 30 * minute)} · Bar · by Sam", substring = true).assertIsDisplayed()
         rule.onNodeWithText("${clockTime(now - 10 * minute)} · Garden · by Kim", substring = true).assertIsDisplayed()
