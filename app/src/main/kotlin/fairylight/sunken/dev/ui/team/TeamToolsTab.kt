@@ -1,5 +1,6 @@
 package fairylight.sunken.dev.ui.team
 
+import androidx.compose.foundation.layout.FlowRow
 import fairylight.sunken.dev.team.BatteryLevel
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -103,12 +104,12 @@ private fun TeammateRow(status: MemberStatus, wallNow: Long, battery: BatteryLev
                         Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                     }
                 }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                // The battery moves to a line of its own when both do not fit (narrow phones, large text).
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                     Text(
                         stringResource(R.string.team_last_heard, ago(wallNow, status.lastHeardWall)),
                         style = MaterialTheme.typography.bodySmall.merge(TabularNumbers),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
                     )
                     if (battery != null && !status.left) BatteryBadge(battery)
                 }

@@ -424,6 +424,29 @@ class TeamHomeScreenTest {
     }
 
     @Test
+    @Config(qualifiers = "w360dp-h740dp")
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun a_low_battery_stays_visible_on_a_narrow_phone_with_large_text() {
+        val ui = TeamUi.EMPTY.copy(
+            monoNow = now,
+            wallNow = now,
+            statuses = listOf(fairylight.core.team.MemberStatus(4, "Alexandra", busy = true, lastHeardWall = now - 3 * minute, pronouns = "they/them")),
+            batteries = mapOf(4L to fairylight.sunken.dev.team.BatteryLevel(15, charging = false)),
+        )
+        rule.setContent {
+            val density = androidx.compose.ui.platform.LocalDensity.current
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(density.density, 2f)) {
+                FairylightTheme { TeamHomeScreen(team = team, deviceSecure = true, ui = ui, actions = TeamActions(), onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {}) }
+            }
+        }
+        rule.onNode(hasText("People") and SemanticsMatcher.expectValue(SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Tab)).performClick()
+        val badge = rule.onNodeWithContentDescription("Battery low, 15%", useUnmergedTree = true)
+        badge.assertIsDisplayed()
+        val bounds = badge.getBoundsInRoot()
+        assertTrue("the battery keeps its width: $bounds", bounds.right - bounds.left > 40.dp)
+    }
+
+    @Test
     fun an_unanswered_call_says_for_how_long() {
         show(TeamUi.EMPTY.copy(alerts = listOf(alert()), monoNow = now))
         rule.onNode(hasText("Nobody coming for 5 min.", substring = true)).assertExists()
