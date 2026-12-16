@@ -87,7 +87,7 @@ Use the debug screen (Settings › tap "About" 7 times; team phones or developme
 - [ ] Nobody answers for 2 min: every team phone rings again at full volume, also busy members and phones on silent; with "Silent alarms" only vibration. A new call during an escalation still rings. Check with the screen off and the phone in a pocket.
 - [ ] Battery: People and the network screen show "34% · charging"; under 20 % red. Settings › Share battery level off: after the next report (also right after a restart) the battery disappears on the other phones.
 - [ ] New event with "Network report every 1 min": phones report about every minute; a phone switched off shows as silent after about 4.5 min. An older build refuses this team code with "Update the app" but reads the guest code.
-- [ ] Tile: add "Call the team" in Quick Settings. Lock the phone, open Quick Settings: first tap shows "Tap again to call", a second tap within 4 s calls; a single tap never calls. Note per phone whether Android asks to unlock first.
+- [ ] Tile: add "Call the team" in Quick Settings. Lock the phone, open Quick Settings, tap the tile: the call screen opens over the lock screen. Without a hold it closes after 3 s; a hold started in time calls after 2 s. Note per phone whether Android asks to unlock first, and whether the screen shows over the lock screen.
 
 ## Sharing the app
 

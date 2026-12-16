@@ -21,7 +21,7 @@
 
 ## Review Focus
 
-1. A stray touch must never send a call from the lock screen: the tile needs a second tap within 4 s; test both taps and the timeout.
+1. A stray touch must never send a call from the lock screen: a tile tap only opens the call screen, where a 2 s hold has to start within 3 s (user decision 2026-12-16, replacing the earlier two taps within 4 s); test the window and the hold.
 2. Only the guest who sent a call can cancel it: a cancel with a wrong secret, for another alert, or for an alert with an older id scheme is ignored; test each.
 3. Escalation must not ring a phone whose member already tapped "I'm coming" or that is in guest mode; it must still ring busy members after 2 minutes; test with a fake clock.
 4. Switching to guest mode must stop ringing and team notifications at once, keep the team code, and wipe nothing; switching back must restore team mode without a scan; test both directions and that leaving the event still wipes everything.
