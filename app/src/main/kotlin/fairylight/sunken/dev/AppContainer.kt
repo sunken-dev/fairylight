@@ -250,7 +250,8 @@ class AppContainer(context: Context, storageAead: Aead?, onEventEnded: ((String)
                                 beaconZoneSince = { anchorZoneChangedAt.value },
                                 savedBusy = { settings.teamBusy(it.event.eventId).first() },
                                 onBusy = { busy -> settings.setTeamBusy(it.event.eventId, busy) },
-                                battery = { if (shareBattery.value) fairylight.sunken.dev.team.readBattery(context) else null },
+                                // Read from storage each time: the stored choice must count even for the first heartbeat after a start.
+                                battery = { if (settings.shareBattery.first()) fairylight.sunken.dev.team.readBattery(context) else null },
                             )
                         }
                     }

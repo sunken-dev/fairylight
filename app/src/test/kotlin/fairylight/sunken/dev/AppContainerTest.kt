@@ -176,6 +176,34 @@ class AppContainerTest {
     }
 
     @Test
+    fun with_battery_sharing_off_even_the_first_heartbeat_after_start_has_no_battery() {
+        val context = ApplicationProvider.getApplicationContext<FairylightApp>()
+        @Suppress("DEPRECATION")
+        context.sendStickyBroadcast(
+            android.content.Intent(android.content.Intent.ACTION_BATTERY_CHANGED)
+                .putExtra(android.os.BatteryManager.EXTRA_LEVEL, 50)
+                .putExtra(android.os.BatteryManager.EXTRA_SCALE, 100),
+        )
+        runBlocking { container.settings.setShareBattery(false) }
+        val now = System.currentTimeMillis()
+        container.events.createEvent(EventInfo(EventId(16), "Party", now, now + 3_600_000L, 1, listOf("Bar")))
+        runBlocking {
+            val heartbeat = withTimeout(20_000) {
+                var found: Envelope? = null
+                while (found == null) {
+                    found = container.realNode.held().firstOrNull { it.body is fairylight.core.TeamHeartbeat }
+                    kotlinx.coroutines.delay(50)
+                }
+                found
+            }
+            val report = container.team.value!!.readTeam(heartbeat.body) as fairylight.core.team.TeamMessage.Neighbors
+            assertEquals(null, report.battery)
+            container.settings.setShareBattery(true)
+        }
+        container.events.leave()
+    }
+
+    @Test
     fun ended_event_is_left_automatically_and_announced() {
         val context = ApplicationProvider.getApplicationContext<FairylightApp>()
         val aead = com.google.crypto.tink.KeysetHandle.generateNew(

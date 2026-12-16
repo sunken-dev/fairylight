@@ -75,7 +75,7 @@ class TeamSession(
     /** Saves a new busy choice, so a restart keeps it. */
     private val onBusy: suspend (Boolean) -> Unit = {},
     /** This phone's battery for its heartbeat; null when unknown or not shared (Settings). */
-    private val battery: () -> BatteryLevel? = { null },
+    private val battery: suspend () -> BatteryLevel? = { null },
     /** Phones this one hears right now, with signal strength, for the network heartbeat. */
     private val neighbours: () -> Map<PeerId, Int> = { emptyMap() },
     /** An anchor got a new zone from a team member (via its beacon code), assigned at the given sender time. */

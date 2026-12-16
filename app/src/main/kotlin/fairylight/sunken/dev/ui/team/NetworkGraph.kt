@@ -232,4 +232,3 @@ private fun LegendItem(text: String, mark: DrawScope.() -> Unit) {
         Text(text, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
-
