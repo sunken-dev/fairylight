@@ -456,4 +456,5 @@
     <string name="settings_team_mode">Zurück zum Teammodus</string>
     <string name="settings_team_mode_summary">Wieder bei Rufen klingeln</string>
     <string name="note_status_guest_mode">%1$s ist im Gastmodus</string>
+    <string name="history_cancelled">Vom Gast abgesagt</string>
 </resources>

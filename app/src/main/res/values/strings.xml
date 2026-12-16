@@ -457,4 +457,5 @@
     <string name="settings_team_mode">Back to team mode</string>
     <string name="settings_team_mode_summary">Ring for calls again</string>
     <string name="note_status_guest_mode">%1$s is in guest mode</string>
+    <string name="history_cancelled">Cancelled by the guest</string>
 </resources>

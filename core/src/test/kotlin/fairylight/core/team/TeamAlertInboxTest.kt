@@ -237,4 +237,59 @@ class TeamAlertInboxTest {
         inbox.onDelivered(guestAlert(3))
         assertEquals(listOf(3L, 1L, 2L), inbox.alerts.value.map { it.id.value })
     }
+
+    private val secret = fairylight.core.CancelProof.newSecret(kotlin.random.Random(3))
+    private val proven = fairylight.core.CancelProof.alertIdFor(secret)
+
+    private fun cancel(alertId: MessageId = proven, with: ByteArray = secret, eventId: EventId? = EventId(42)) =
+        envelope(fairylight.core.GuestCancel(alertId, with), eventId = eventId)
+
+    @Test
+    fun a_proven_cancel_closes_the_alert_and_stops_ringing() {
+        inbox.onDelivered(guestAlert(proven.value))
+        assertTrue(inbox.ringing.value)
+        inbox.onDelivered(cancel())
+        assertEquals(TeamAlertPhase.CANCELLED, only().phase)
+        assertFalse(only().open)
+        assertFalse(inbox.ringing.value)
+    }
+
+    @Test
+    fun a_cancel_with_a_wrong_secret_or_for_another_event_is_ignored() {
+        inbox.onDelivered(guestAlert(proven.value))
+        inbox.onDelivered(cancel(with = fairylight.core.CancelProof.newSecret(kotlin.random.Random(4))))
+        inbox.onDelivered(cancel(eventId = EventId(43)))
+        assertEquals(TeamAlertPhase.NEW, only().phase)
+        assertTrue(inbox.ringing.value)
+    }
+
+    @Test
+    fun a_cancel_arriving_before_its_alert_is_applied_when_the_alert_comes() {
+        inbox.onDelivered(cancel())
+        inbox.onDelivered(guestAlert(proven.value))
+        assertEquals(TeamAlertPhase.CANCELLED, only().phase)
+        assertFalse(inbox.ringing.value)
+    }
+
+    @Test
+    fun a_resolved_alert_stays_resolved_and_a_cancelled_one_cannot_be_taken_on() {
+        inbox.onDelivered(guestAlert(proven.value))
+        inbox.onTeamMessage(TeamMessage.AlertResolved(proven, 600, "Kim"))
+        inbox.onDelivered(cancel())
+        assertEquals(TeamAlertPhase.RESOLVED, only().phase)
+
+        val other = fairylight.core.CancelProof.newSecret(kotlin.random.Random(5))
+        val otherId = fairylight.core.CancelProof.alertIdFor(other)
+        inbox.onDelivered(guestAlert(otherId.value))
+        inbox.onDelivered(cancel(otherId, other))
+        inbox.markComing(otherId)
+        assertEquals(TeamAlertPhase.CANCELLED, inbox.phaseOf(otherId))
+    }
+
+    @Test
+    fun a_cancel_never_closes_a_teammates_call() {
+        inbox.onTeamCall(call(proven.value), origin = fairylight.core.PeerId(9), hops = 1, ageMillis = 0, mine = false)
+        inbox.onDelivered(cancel())
+        assertEquals(TeamAlertPhase.NEW, only().phase)
+    }
 }

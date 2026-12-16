@@ -3,6 +3,7 @@ package fairylight.sunken.dev.team
 import fairylight.core.AlertReply
 import fairylight.core.Envelope
 import fairylight.core.GuestAlert
+import fairylight.core.GuestCancel
 import fairylight.core.MeshNode
 import fairylight.core.MessageId
 import fairylight.core.MonotonicClock
@@ -290,7 +291,7 @@ class TeamSession(
                 if (inbox.needsReceived(env.id)) confirmLater(env.id)
                 if (body.zone == null && env.eventId == eventId && env.hops <= 1) addZoneLater(env.id)
             }
-            is AlertReply -> inbox.onDelivered(env)
+            is AlertReply, is GuestCancel -> inbox.onDelivered(env)
             is WristNumber -> if (env.eventId == eventId) {
                 keys.opener.open(body.alertId, body.ciphertext)
                     ?.let(team.event.identity::limit)

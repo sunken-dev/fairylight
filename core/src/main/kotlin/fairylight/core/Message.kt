@@ -22,6 +22,17 @@ data class GuestAlert(val zone: ZoneId?) : Body {
     override val urgent: Boolean get() = true
 }
 
+/** A guest takes back their call ("I'm okay now"); [secret] proves it is their call (see CancelProof). */
+class GuestCancel(val alertId: MessageId, val secret: ByteArray) : Body {
+    override val urgent: Boolean get() = true
+
+    override fun equals(other: Any?): Boolean = other is GuestCancel && alertId == other.alertId && secret.contentEquals(other.secret)
+
+    override fun hashCode(): Int = alertId.hashCode() * 31 + secret.contentHashCode()
+
+    override fun toString(): String = "GuestCancel(alertId=$alertId)"
+}
+
 /** [wire] is part of signed bytes and must never change for an existing kind. */
 enum class ReplyKind(val wire: Byte) { RECEIVED(1), COMING(2) }
 

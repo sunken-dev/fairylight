@@ -1,9 +1,11 @@
 package fairylight.core.team
 
 import fairylight.core.AlertReply
+import fairylight.core.CancelProof
 import fairylight.core.Envelope
 import fairylight.core.EventId
 import fairylight.core.GuestAlert
+import fairylight.core.GuestCancel
 import fairylight.core.MessageId
 import fairylight.core.MonotonicClock
 import fairylight.core.PeerId
@@ -14,7 +16,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-enum class TeamAlertPhase { NEW, RECEIVED, COMING, RESOLVED }
+/** Ordered: a later phase wins over an earlier one; a guest's cancel never undoes a resolved alert. */
+enum class TeamAlertPhase { NEW, RECEIVED, COMING, CANCELLED, RESOLVED }
 
 /** A guest alert as a team phone sees it; [heardAtMillis] is on the monotonic clock, corrected by the carried age. */
 data class TeamAlert(
@@ -39,7 +42,7 @@ data class TeamAlert(
     /** Who is on the way to a teammate's call. */
     val comingBy: String? = null,
 ) {
-    val open: Boolean get() = phase != TeamAlertPhase.RESOLVED
+    val open: Boolean get() = phase != TeamAlertPhase.RESOLVED && phase != TeamAlertPhase.CANCELLED
 
     /** Open, nobody coming yet, trustworthy (event code or a teammate) and not this phone's own call. */
     val rings: Boolean get() = hasEventCode && !mine && (phase == TeamAlertPhase.NEW || phase == TeamAlertPhase.RECEIVED)
@@ -72,6 +75,9 @@ class TeamAlertInbox(
         when (val body = env.body) {
             is GuestAlert -> onAlert(env, body)
             is AlertReply -> if (env.eventId == eventId && verifier.verify(body, env.eventId)) onReply(body)
+            is GuestCancel -> if ((env.eventId == null || env.eventId == eventId) && CancelProof.proves(body.alertId, body.secret)) {
+                update(body.alertId, Pending(phase = TeamAlertPhase.CANCELLED))
+            }
             else -> Unit
         }
     }
@@ -116,7 +122,7 @@ class TeamAlertInbox(
     @Synchronized
     fun markComing(alertId: MessageId) {
         val current = byId[alertId] ?: return
-        if (current.phase == TeamAlertPhase.RESOLVED) return
+        if (!current.open) return
         byId[alertId] = current.copy(phase = TeamAlertPhase.COMING, comingIsMe = true)
         publish()
     }
@@ -196,7 +202,9 @@ class TeamAlertInbox(
 
         fun applyTo(alert: TeamAlert): TeamAlert {
             val teamComing = teamComingBy?.takeIf { alert.teammate != null }
-            val newPhase = listOfNotNull(alert.phase, phase, teamComing?.let { TeamAlertPhase.COMING }).max()
+            // Only a guest can cancel, so a cancel never closes a teammate's call.
+            val change = phase?.takeUnless { it == TeamAlertPhase.CANCELLED && alert.teammate != null }
+            val newPhase = listOfNotNull(alert.phase, change, teamComing?.let { TeamAlertPhase.COMING }).max()
             return alert.copy(
                 guest = alert.guest ?: guest,
                 phase = newPhase,
