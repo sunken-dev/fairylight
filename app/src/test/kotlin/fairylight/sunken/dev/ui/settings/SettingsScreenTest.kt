@@ -44,6 +44,13 @@ class SettingsScreenTest {
     }
 
     @Test
+    fun about_shows_version_build_and_commit() {
+        show(EventSettingsState.NONE)
+        val info = "Version ${fairylight.sunken.dev.BuildConfig.VERSION_NAME} · Build ${fairylight.sunken.dev.BuildConfig.VERSION_CODE} · ${fairylight.sunken.dev.BuildConfig.GIT_SHA}"
+        rule.onNodeWithText(info).performScrollTo()
+    }
+
+    @Test
     fun without_event_offers_scan_and_organize() {
         show(EventSettingsState.NONE)
         rule.onNodeWithText("Organize an event").performScrollTo().performClick()

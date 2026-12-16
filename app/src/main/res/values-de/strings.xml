@@ -9,7 +9,7 @@
     <string name="settings_language">Sprache</string>
     <string name="settings_language_summary">App-Sprache wählen</string>
     <string name="settings_about">Über die App</string>
-    <string name="settings_version">Version %1$s</string>
+    <string name="settings_version">Version %1$s · Build %2$d · %3$s</string>
     <string name="bulb_label">2 Sekunden halten,\num das Awareness-Team zu rufen</string>
     <string name="bulb_action">Awareness-Team rufen</string>
     <string name="bulb_confirm_title">Awareness-Team rufen?</string>

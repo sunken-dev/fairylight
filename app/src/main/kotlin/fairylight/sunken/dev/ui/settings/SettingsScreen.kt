@@ -180,7 +180,7 @@ fun SettingsScreen(
                 SettingsRow(Icons.Filled.Share, stringResource(R.string.settings_share_app), stringResource(R.string.settings_share_app_summary), onShareApp)
                 ListItem(
                     leadingContent = { IconBadge(Icons.Filled.Info, MaterialTheme.colorScheme.surfaceContainerHighest, MaterialTheme.colorScheme.onSurfaceVariant) },
-                    supportingContent = { Text(stringResource(R.string.settings_version, BuildConfig.VERSION_NAME)) },
+                    supportingContent = { Text(stringResource(R.string.settings_version, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE, BuildConfig.GIT_SHA)) },
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                     modifier = Modifier.clickable(onClick = onAboutTapped),
                 ) {

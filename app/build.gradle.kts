@@ -18,6 +18,12 @@ android {
         targetSdk = 37
         versionCode = 1
         versionName = "0.1.0"
+        // The commit tells test builds apart in About, as the version code rarely changes.
+        val gitSha = providers.exec {
+            commandLine("git", "rev-parse", "--short=7", "HEAD")
+            isIgnoreExitValue = true
+        }.standardOutput.asText.map { it.trim().ifEmpty { "dev" } }.orElse("dev")
+        buildConfigField("String", "GIT_SHA", "\"${gitSha.get()}\"")
     }
 
     // Release signing comes from the environment (the release workflow decodes the key from
