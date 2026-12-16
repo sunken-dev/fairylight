@@ -267,7 +267,6 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                         caller = container.guestCaller,
                         // Real replies are felt through the app-wide ReplyFeedback, also with the screen closed.
                         haptics = NoReplyHaptics,
-                        savedWristNumber = container.savedWristNumber,
                     )
                 }
                 val ui by vm.ui.collectAsStateWithLifecycle()
