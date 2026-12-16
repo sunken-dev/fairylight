@@ -284,6 +284,27 @@ class EventRepositoryTest {
     }
 
     @Test
+    fun a_newer_team_code_in_guest_mode_switches_back_to_it_and_an_older_one_is_refused() {
+        val events = repo()
+        val newer = EventKeys.nextTeamVersion(team)
+        events.applyScanned(teamText, deviceSecure = true)
+        events.switchToGuest()
+        assertTrue(events.applyScanned(CodeFormat.encodeTeam(newer), deviceSecure = true) is ScanOutcome.Joined)
+        assertEquals(EventMode.Team(newer), events.mode.value)
+
+        events.switchToGuest()
+        assertEquals(ScanOutcome.Refused(RefusalReason.OLDER_TEAM_CODE), events.applyScanned(teamText, deviceSecure = true))
+        assertEquals("still in guest mode with the newer code", newer, (events.mode.value as EventMode.Guest).keptTeam)
+    }
+
+    @Test
+    fun a_damaged_guest_mode_record_starts_without_event() {
+        EventStore(file(), aead).write("guest-mode:not a code")
+        assertEquals(EventMode.None, repo().mode.value)
+        assertFalse(file().exists())
+    }
+
+    @Test
     fun leaving_in_guest_mode_removes_the_kept_team_code() {
         val events = repo()
         events.applyScanned(teamText, deviceSecure = true)

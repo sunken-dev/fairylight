@@ -38,6 +38,14 @@ class TeamCodecTest {
     }
 
     @Test
+    fun an_unknown_status_state_is_rejected() {
+        val free = TeamCodec.encode(TeamMessage.Status(5L, at, "Kim", busy = false))
+        val busy = TeamCodec.encode(TeamMessage.Status(5L, at, "Kim", busy = true))
+        val stateAt = free.indices.single { free[it] != busy[it] }
+        assertNull(TeamCodec.decode(free.copyOf().also { it[stateAt] = 4 }))
+    }
+
+    @Test
     fun malformed_input_is_null_and_never_throws() {
         all.forEach { message ->
             val bytes = TeamCodec.encode(message)
