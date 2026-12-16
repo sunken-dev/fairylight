@@ -35,14 +35,14 @@ import fairylight.sunken.dev.ui.common.AppTopBar
 import fairylight.sunken.dev.ui.guest.GuestStatusCard
 import fairylight.sunken.dev.ui.guest.StatusTone
 
-/** Team phones and beacons report every 5 minutes plus up to 30 s (TeamSession). */
-private const val HEARTBEAT_EVERY_MILLIS = 5 * 60_000L + 30_000L
+/**
+ * A device that missed three heartbeats is shown as silent, and its links as broken. Team phones
+ * and beacons report at the event's interval plus up to 30 s (TeamSession).
+ */
+internal fun silentAfterMillis(event: EventInfo): Long = 3 * (event.heartbeatMinutes * 60_000L + 30_000L)
 
-/** A device that missed three heartbeats is shown as silent, and its links as broken. */
-internal const val SILENT_AFTER_MILLIS = 3 * HEARTBEAT_EVERY_MILLIS
-
-internal fun silentMembers(devices: List<NetworkDevice>, wallNow: Long): Set<Long> =
-    devices.filter { wallNow - it.atWall > SILENT_AFTER_MILLIS }.map { it.member }.toSet()
+internal fun silentMembers(devices: List<NetworkDevice>, wallNow: Long, event: EventInfo): Set<Long> =
+    devices.filter { wallNow - it.atWall > silentAfterMillis(event) }.map { it.member }.toSet()
 
 /**
  * The network as the team phones and anchors report it (spec: network view): for each device
@@ -52,7 +52,7 @@ internal fun silentMembers(devices: List<NetworkDevice>, wallNow: Long): Set<Lon
 @Composable
 fun NetworkScreen(event: EventInfo, devices: List<NetworkDevice>, wallNow: Long, onBack: () -> Unit) {
     val sorted = devices.sortedWith(compareBy<NetworkDevice> { it.role != TeamMessage.DeviceRole.ANCHOR }.thenBy { label(event, it) })
-    val silent = devices.count { wallNow - it.atWall > SILENT_AFTER_MILLIS }
+    val silent = devices.count { wallNow - it.atWall > silentAfterMillis(event) }
     val isolated = devices.count { it.heard.none { link -> link.member != null } && devices.size > 1 }
     Scaffold(
         containerColor = Color.Transparent,
@@ -95,7 +95,7 @@ internal fun label(event: EventInfo, device: NetworkDevice): String = when (devi
 
 @Composable
 private fun DeviceCard(event: EventInfo, device: NetworkDevice, all: List<NetworkDevice>, wallNow: Long) {
-    val silent = wallNow - device.atWall > SILENT_AFTER_MILLIS
+    val silent = wallNow - device.atWall > silentAfterMillis(event)
     val linked = device.heard.mapNotNull { link -> all.firstOrNull { it.member == link.member }?.let { it to link.rssi } }
     val cutOff = linked.isEmpty() && all.size > 1
     val warn = silent || cutOff

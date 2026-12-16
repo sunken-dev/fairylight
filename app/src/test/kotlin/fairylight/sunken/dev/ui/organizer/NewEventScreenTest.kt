@@ -27,4 +27,15 @@ class NewEventScreenTest {
         rule.setContent { FairylightTheme { NewEventScreen(vm, deviceSecure = { true }, onCreated = {}, onBack = {}) } }
         rule.onNodeWithText("keeps working 4 hours after the party ends", substring = true).performScrollTo()
     }
+
+    @Test
+    fun the_network_check_says_what_a_shorter_one_costs() {
+        val aead = KeysetHandle.generateNew(PredefinedAeadParameters.AES256_GCM, EventKeys.config).getPrimitive(EventKeys.config, Aead::class.java)
+        val vm = NewEventViewModel(EventRepository(EventStore(null, aead)) { 0L }, wallClock = { 0L }, defaultEnd = 3_600_000L)
+        rule.setContent { FairylightTheme { NewEventScreen(vm, deviceSecure = { true }, onCreated = {}, onBack = {}) } }
+        rule.onNodeWithText("Network check: every 5 min").performScrollTo()
+        rule.onNodeWithText("Shorter shows problems sooner but uses more battery. 5 min suits most events.").performScrollTo()
+        vm.setHeartbeatMinutes(2)
+        rule.onNodeWithText("Network check: every 2 min").performScrollTo()
+    }
 }

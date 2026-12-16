@@ -31,6 +31,7 @@ data class NewEventState(
     val teamChat: Boolean = true,
     val silentAlarms: Boolean = false,
     val defaultAlarmSound: Boolean = false,
+    val heartbeatMinutes: Int = EventInfo.DEFAULT_HEARTBEAT_MINUTES,
 ) {
     val expiresAtMillis: Long get() = EventRules.defaultExpiry(endMillis)
 }
@@ -62,6 +63,10 @@ class NewEventViewModel(
     fun setSilentAlarms(on: Boolean) = change { it.copy(silentAlarms = on) }
 
     fun setDefaultAlarmSound(on: Boolean) = change { it.copy(defaultAlarmSound = on) }
+
+    fun setHeartbeatMinutes(minutes: Int) = change {
+        it.copy(heartbeatMinutes = minutes.coerceIn(EventInfo.HEARTBEAT_MINUTES.first, EventInfo.HEARTBEAT_MINUTES.last))
+    }
 
     fun addZone(zone: String): ZoneProblem? {
         val name = zone.trim()
@@ -105,6 +110,7 @@ class NewEventViewModel(
                 silentAlarms = current.silentAlarms,
                 // With silent alarms there is no sound to fix.
                 defaultAlarmSound = current.defaultAlarmSound && !current.silentAlarms,
+                heartbeatMinutes = current.heartbeatMinutes,
             ),
         )
         if (created == null) _state.value = current.copy(errors = setOf(NewEventError.NOT_SAVED)) else draft.value = null

@@ -1,5 +1,7 @@
 package fairylight.sunken.dev.ui.organizer
 
+import androidx.compose.material3.Slider
+import kotlin.math.roundToInt
 import fairylight.sunken.dev.ui.common.StickyBar
 import androidx.compose.ui.draw.alpha
 import androidx.compose.runtime.remember
@@ -212,6 +214,20 @@ fun NewEventScreen(viewModel: NewEventViewModel, deviceSecure: () -> Boolean, on
                     Text(stringResource(R.string.organizer_default_alarm_sound_hint), style = MaterialTheme.typography.bodyMedium)
                 }
                 Switch(checked = state.defaultAlarmSound && !state.silentAlarms, enabled = !state.silentAlarms, onCheckedChange = null)
+            }
+            Column {
+                Text(
+                    pluralStringResource(R.plurals.organizer_heartbeat, state.heartbeatMinutes, state.heartbeatMinutes),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                Text(stringResource(R.string.organizer_heartbeat_hint), style = MaterialTheme.typography.bodyMedium)
+                val range = EventInfo.HEARTBEAT_MINUTES
+                Slider(
+                    value = state.heartbeatMinutes.toFloat(),
+                    onValueChange = { viewModel.setHeartbeatMinutes(it.roundToInt()) },
+                    valueRange = range.first.toFloat()..range.last.toFloat(),
+                    steps = range.last - range.first - 1,
+                )
             }
             Text(stringResource(R.string.organizer_zones), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
             // The input sits above the list, so adding zones never moves it.

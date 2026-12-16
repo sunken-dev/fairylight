@@ -477,4 +477,9 @@
     <string name="battery_description">Battery %1$d %%</string>
     <string name="battery_description_charging">Battery %1$d %%, charging</string>
     <string name="battery_description_low">Battery low, %1$d %%</string>
+    <plurals name="organizer_heartbeat">
+        <item quantity="one">Network check: every %d min</item>
+        <item quantity="other">Network check: every %d min</item>
+    </plurals>
+    <string name="organizer_heartbeat_hint">Shorter shows problems sooner but uses more battery. 5 min suits most events.</string>
 </resources>

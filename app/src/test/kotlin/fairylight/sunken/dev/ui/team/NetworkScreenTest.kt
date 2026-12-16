@@ -67,7 +67,7 @@ class NetworkScreenTest {
             device(2, DeviceRole.TEAM, at = now - 17 * minute, heard = arrayOf(3L to -60)),
             device(3, DeviceRole.TEAM),
         )
-        assertEquals(setOf(2L), silentMembers(devices, now))
+        assertEquals(setOf(2L), silentMembers(devices, now, event))
         val edges = graphEdges(devices)
         assertEquals(listOf(true, true), edges.map { it.brokenBy(setOf(2L)) })
         assertEquals(listOf(false, false), edges.map { it.brokenBy(emptySet()) })
@@ -85,6 +85,13 @@ class NetworkScreenTest {
         rule.onNodeWithText("80 % · charging", useUnmergedTree = true).assertExists()
         assertEquals("Bar · 15 %", graphLabel(event, devices[0]))
         assertEquals("Kim", graphLabel(event, device(3, DeviceRole.TEAM, name = "Kim")))
+    }
+
+    @Test
+    fun a_device_is_silent_after_three_missed_intervals_of_the_event() {
+        val quiet = listOf(device(1, DeviceRole.ANCHOR, zone = 0, at = now - 5 * 60_000))
+        assertEquals(setOf(1L), silentMembers(quiet, now, event.copy(heartbeatMinutes = 1)))
+        assertEquals(emptySet<Long>(), silentMembers(quiet, now, event))
     }
 
     @Test

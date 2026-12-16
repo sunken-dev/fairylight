@@ -61,6 +61,38 @@ class CodeFormatTest {
     }
 
     @Test
+    fun the_heartbeat_interval_round_trips_from_one_to_ten_minutes() {
+        assertEquals(5, info.heartbeatMinutes)
+        (1..10).forEach { minutes ->
+            val code = EntranceCode(info.copy(heartbeatMinutes = minutes), entrance.verifyKey, entrance.wristKey)
+            assertEquals(DecodedCode.Entrance(code), CodeFormat.decode(CodeFormat.encodeEntrance(code)))
+        }
+    }
+
+    @Test
+    fun the_default_interval_keeps_the_format_older_builds_read() {
+        val usual = payload(CodeFormat.encodeEntrance(entrance))
+        val other = payload(CodeFormat.encodeEntrance(EntranceCode(info.copy(heartbeatMinutes = 6), entrance.verifyKey, entrance.wristKey)))
+        assertEquals(3, usual[0].toInt())
+        assertEquals(4, other[0].toInt())
+        assertEquals(usual.size + 1, other.size)
+    }
+
+    @Test
+    fun an_interval_outside_one_to_ten_minutes_is_malformed() {
+        kotlin.test.assertFailsWith<IllegalArgumentException> {
+            CodeFormat.encodeEntrance(EntranceCode(info.copy(heartbeatMinutes = 0), entrance.verifyKey, entrance.wristKey))
+        }
+        val usual = payload(CodeFormat.encodeEntrance(entrance))
+        val other = payload(CodeFormat.encodeEntrance(EntranceCode(info.copy(heartbeatMinutes = 6), entrance.verifyKey, entrance.wristKey)))
+        val at = (1 until usual.size).first { usual[it] != other[it] }
+        listOf(0, 11).forEach { bad ->
+            val broken = other.copyOf().also { it[at] = bad.toByte() }
+            assertEquals(DecodedCode.Invalid(InvalidReason.MALFORMED), CodeFormat.decode(entranceText(broken)))
+        }
+    }
+
+    @Test
     fun an_event_may_last_a_month() {
         val month = info.copy(expiresAtMillis = info.createdAtMillis + 31L * 24 * 3_600_000 + 4 * 3_600_000)
         val code = EntranceCode(month, entrance.verifyKey, entrance.wristKey)

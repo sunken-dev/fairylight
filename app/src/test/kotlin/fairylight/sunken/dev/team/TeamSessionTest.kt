@@ -403,6 +403,30 @@ class TeamSessionTest {
         return anchor.network.devices.value.single { it.member == 1L }
     }
 
+    private fun TestScope.heartbeatsIn10Minutes(minutes: Int): Int {
+        val world = World(this)
+        val a = world.node(2)
+        val b = world.node(3)
+        world.air.link(PeerId(2), PeerId(3))
+        var count = 0
+        backgroundScope.launch { b.delivered.collect { if (it.body is fairylight.core.TeamHeartbeat) count++ } }
+        TeamSession(fairylight.core.event.TeamCode(team.event.copy(heartbeatMinutes = minutes), team.teamKey, team.signingKey, team.wristPrivateKey), a, backgroundScope, world.clock, reporterName = { "Kim" }, random = Random(1), memberId = 1,
+            wallClock = { wallStart + testScheduler.currentTime })
+        advanceTimeBy(10 * 60_000)
+        runCurrent()
+        return count
+    }
+
+    @Test
+    fun heartbeats_follow_the_events_interval() = runTest {
+        assertTrue(heartbeatsIn10Minutes(1) >= 8)
+    }
+
+    @Test
+    fun the_usual_interval_sends_few_heartbeats() = runTest {
+        assertTrue(heartbeatsIn10Minutes(5) <= 3)
+    }
+
     @Test
     fun heartbeats_carry_the_battery() = runTest {
         val kim = batteryOfKim(BatteryLevel(34, charging = true))

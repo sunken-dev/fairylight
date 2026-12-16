@@ -21,7 +21,9 @@ enum class InvalidReason { NOT_FAIRYLIGHT, UNSUPPORTED_VERSION, MALFORMED }
  * version 3 adds a flags byte after it (bit 0: reporters pick the zone; bit 1: the team may
  * send public alerts to guests; bit 2: no team chat, set only when it is off, so codes with the
  * chat stay readable by apps that do not know the bit; bit 3: alarms only vibrate; bit 4: alarms
- * use the app's sound; codes without the byte mean the first two).
+ * use the app's sound; codes without the byte mean the first two); version 4 adds the heartbeat
+ * interval in minutes after the flags. It is only written for an interval other than the default,
+ * so default codes stay version 3 and older apps keep reading them.
  */
 object CodeFormat {
     const val ENTRANCE_HOST = "fairylight.sunken.dev"
@@ -30,6 +32,7 @@ object CodeFormat {
     /** Placeholder host of codes made before the app had its own domain; still accepted. */
     private const val LEGACY_ENTRANCE_PREFIX = "https://fairylight.example/e#"
     private const val TEAM_PREFIX = "FLT1:"
+    private const val FORMAT_VERSION_WITH_HEARTBEAT: Byte = 4
     private const val FORMAT_VERSION: Byte = 3
     private const val FORMAT_VERSION_WITHOUT_FLAGS: Byte = 2
     private const val FORMAT_VERSION_WITHOUT_IDENTITY: Byte = 1
@@ -84,9 +87,10 @@ object CodeFormat {
         validate(event)
         val name = event.name.encodeToByteArray()
         val zones = event.zones.map { it.encodeToByteArray() }
-        val size = 2 + 4 + 2 + name.size + 8 + 8 + 4 + 1 + zones.sumOf { 2 + it.size } + 2 + keys.sumOf { 2 + it.size }
+        val withHeartbeat = event.heartbeatMinutes != EventInfo.DEFAULT_HEARTBEAT_MINUTES
+        val size = 2 + 4 + 2 + name.size + 8 + 8 + 4 + 1 + zones.sumOf { 2 + it.size } + 2 + (if (withHeartbeat) 1 else 0) + keys.sumOf { 2 + it.size }
         val buffer = ByteBuffer.allocate(size)
-            .put(FORMAT_VERSION).put(kind)
+            .put(if (withHeartbeat) FORMAT_VERSION_WITH_HEARTBEAT else FORMAT_VERSION).put(kind)
             .putInt(event.eventId.value)
         buffer.putBlob(name)
         buffer.putLong(event.createdAtMillis).putLong(event.expiresAtMillis).putInt(event.version)
@@ -100,6 +104,7 @@ object CodeFormat {
                 (if (event.silentAlarms) FLAG_SILENT_ALARMS else 0) or
                 (if (event.defaultAlarmSound) FLAG_DEFAULT_ALARM_SOUND else 0)).toByte(),
         )
+        if (withHeartbeat) buffer.put(event.heartbeatMinutes.toByte())
         keys.forEach {
             require(it.size in 1..MAX_KEY_BYTES) { "Key size out of range" }
             buffer.putBlob(it)
@@ -109,7 +114,7 @@ object CodeFormat {
 
     private fun read(buffer: ByteBuffer, expectedKind: Byte): DecodedCode {
         val format = buffer.get()
-        if (format !in FORMAT_VERSION_WITHOUT_IDENTITY..FORMAT_VERSION) return DecodedCode.Invalid(InvalidReason.UNSUPPORTED_VERSION)
+        if (format !in FORMAT_VERSION_WITHOUT_IDENTITY..FORMAT_VERSION_WITH_HEARTBEAT) return DecodedCode.Invalid(InvalidReason.UNSUPPORTED_VERSION)
         require(buffer.get() == expectedKind) { "Kind does not match prefix" }
         val eventId = EventId(buffer.getInt())
         val name = buffer.getBlob().decodeToString()
@@ -127,6 +132,7 @@ object CodeFormat {
         // Codes from before the flags byte meant: reporters pick the zone, public alerts allowed.
         val flags = if (format <= FORMAT_VERSION_WITHOUT_FLAGS) FLAGS_BEFORE_THE_BYTE else buffer.get().toInt() and 0xFF
         require(flags and KNOWN_FLAGS.inv() == 0) { "Unknown event flags" }
+        val heartbeat = if (format >= FORMAT_VERSION_WITH_HEARTBEAT) buffer.get().toInt() and 0xFF else EventInfo.DEFAULT_HEARTBEAT_MINUTES
         val event = EventInfo(
             eventId, name, createdAt, expiresAt, version, zones, identity,
             reporterPicksZone = flags and FLAG_REPORTER_PICKS_ZONE != 0,
@@ -134,6 +140,7 @@ object CodeFormat {
             teamChat = flags and FLAG_NO_TEAM_CHAT == 0,
             silentAlarms = flags and FLAG_SILENT_ALARMS != 0,
             defaultAlarmSound = flags and FLAG_DEFAULT_ALARM_SOUND != 0,
+            heartbeatMinutes = heartbeat,
         ).also(::validate)
         val decoded = if (expectedKind == KIND_ENTRANCE) {
             DecodedCode.Entrance(EntranceCode(event, buffer.getKey(), buffer.getKey()))
@@ -152,6 +159,7 @@ object CodeFormat {
         require(event.expiresAtMillis > event.createdAtMillis) { "Expiry before creation" }
         require(event.expiresAtMillis - event.createdAtMillis <= EventInfo.MAX_SPAN_MILLIS) { "Event too long" }
         require(event.version >= 1) { "Bad version" }
+        require(event.heartbeatMinutes in EventInfo.HEARTBEAT_MINUTES) { "Heartbeat interval out of range" }
     }
 
     private fun ByteBuffer.putBlob(bytes: ByteArray) {

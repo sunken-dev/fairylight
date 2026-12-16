@@ -145,7 +145,7 @@ class TeamSession(
             delay(SECOND_HEARTBEAT_MILLIS)
             while (isActive) {
                 sendHeartbeat()
-                delay(NETWORK_HEARTBEAT_MILLIS + random.nextLong(0, HEARTBEAT_JITTER_MILLIS + 1))
+                delay(keys.team.event.heartbeatMinutes * 60_000L + random.nextLong(0, HEARTBEAT_JITTER_MILLIS + 1))
             }
         }
     }
@@ -431,7 +431,6 @@ class TeamSession(
         const val ZONE_JITTER_MILLIS = 1_000L
         const val SETTING_POLL_MILLIS = 200L
         const val STATUS_HEARTBEAT_MILLIS = 15 * 60_000L
-        const val NETWORK_HEARTBEAT_MILLIS = 5 * 60_000L
         const val HEARTBEAT_JITTER_MILLIS = 30_000L
         const val FIRST_HEARTBEAT_JITTER_MILLIS = 10_000L
         const val SECOND_HEARTBEAT_MILLIS = 90_000L

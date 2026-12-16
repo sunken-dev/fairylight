@@ -476,4 +476,9 @@
     <string name="battery_description">Akku %1$d %%</string>
     <string name="battery_description_charging">Akku %1$d %%, lädt</string>
     <string name="battery_description_low">Akku schwach, %1$d %%</string>
+    <plurals name="organizer_heartbeat">
+        <item quantity="one">Netzwerk-Check: alle %d Min.</item>
+        <item quantity="other">Netzwerk-Check: alle %d Min.</item>
+    </plurals>
+    <string name="organizer_heartbeat_hint">Kürzer zeigt Probleme früher, braucht aber mehr Akku. 5 Min. passen für die meisten Events.</string>
 </resources>

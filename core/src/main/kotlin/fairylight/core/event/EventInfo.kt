@@ -21,8 +21,12 @@ data class EventInfo(
     val silentAlarms: Boolean = false,
     /** The organizer's rule: every team phone rings with the app's own alarm sound. */
     val defaultAlarmSound: Boolean = false,
+    /** How often team phones and beacons report to the network view; shorter shows problems sooner but costs battery. */
+    val heartbeatMinutes: Int = DEFAULT_HEARTBEAT_MINUTES,
 ) {
     companion object {
+        const val DEFAULT_HEARTBEAT_MINUTES = 5
+        val HEARTBEAT_MINUTES = 1..10
         const val MAX_NAME_LENGTH = 60
         /** What a code may carry (also events made with earlier versions). */
         const val MAX_ZONES = 32
