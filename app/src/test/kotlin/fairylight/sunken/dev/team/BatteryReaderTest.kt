@@ -36,5 +36,14 @@ class BatteryReaderTest {
     fun an_unknown_level_is_not_reported() {
         battery(-1, 100, BatteryManager.BATTERY_STATUS_UNKNOWN)
         assertEquals(null, readBattery(app))
+        battery(50, 0, BatteryManager.BATTERY_STATUS_CHARGING)
+        assertEquals(null, readBattery(app))
+    }
+
+    @Test
+    fun without_a_status_the_phone_counts_as_not_charging() {
+        @Suppress("DEPRECATION")
+        app.sendStickyBroadcast(Intent(Intent.ACTION_BATTERY_CHANGED).putExtra(BatteryManager.EXTRA_LEVEL, 40).putExtra(BatteryManager.EXTRA_SCALE, 100))
+        assertEquals(BatteryLevel(40, charging = false), readBattery(app))
     }
 }
