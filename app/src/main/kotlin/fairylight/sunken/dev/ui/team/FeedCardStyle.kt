@@ -11,6 +11,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import fairylight.sunken.dev.ui.theme.LocalReducedMotion
+import fairylight.sunken.dev.R
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -90,6 +93,13 @@ internal fun FeedCardLayout(
     Card(
         modifier = modifier.fillMaxWidth().clip(shape).then(
             if (onClick != null) Modifier.clickable(onClickLabel = onClickLabel, onClick = onClick) else Modifier,
+        ).then(
+            if (expanded != null) {
+                val state = stringResource(if (expanded) R.string.state_expanded else R.string.state_collapsed)
+                Modifier.semantics { stateDescription = state }
+            } else {
+                Modifier
+            },
         ),
         shape = shape,
         border = feedCardBorder(urgent),

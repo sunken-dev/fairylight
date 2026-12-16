@@ -564,6 +564,7 @@ class TeamHomeScreenTest {
         rule.onAllNodes(clickLabel("show all reports of this person")).assertCountEquals(3)
         rule.onNodeWithText("Alex 17").performClick()
         rule.onAllNodes(clickLabel("show only the latest report")).assertCountEquals(1)
+        rule.onNode(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Expanded")).assertExists()
         // One card for the person, listing both sightings; the other person stays.
         rule.onNodeWithText("${clockTime(now - 30 * minute)} · Bar · by Sam", substring = true).assertIsDisplayed()
         rule.onNodeWithText("${clockTime(now - 10 * minute)} · Garden · by Kim", substring = true).assertIsDisplayed()

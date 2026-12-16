@@ -461,6 +461,8 @@
     <string name="history_encrypted_lock">Verschlüsselt</string>
     <string name="sighting_show_all">alle Meldungen zu dieser Person zeigen</string>
     <string name="sighting_show_less">nur die neueste Meldung zeigen</string>
+    <string name="state_expanded">Ausgeklappt</string>
+    <string name="state_collapsed">Eingeklappt</string>
     <string name="settings_share_app">App teilen</string>
     <string name="settings_share_app_summary">Fairylight als APK an ein anderes Handy schicken</string>
     <string name="settings_share_app_split">Diese Fairylight-Installation kam in Teilen aus einem Store und lässt sich nicht als eine Datei teilen.</string>
