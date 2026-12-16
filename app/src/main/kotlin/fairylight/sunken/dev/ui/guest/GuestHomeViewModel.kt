@@ -50,11 +50,12 @@ class GuestHomeViewModel(
 ) : ViewModel(*closeables.toTypedArray()) {
 
 
-    private val wristSent = MutableStateFlow(saved?.get<Boolean>(KEY_WRIST_SENT) ?: false)
+    /** The call the wrist number was sent with; a later call (also one from the tile) asks again. */
+    private val wristSentFor = MutableStateFlow(saved?.get<Long>(KEY_WRIST_SENT_FOR))
 
     val ui: StateFlow<GuestUi> =
-        combine(tracker.state, wristSent, sealer, identity) { alert, sent, sealer, identity -> GuestUi(alert, sent, sealer != null, identity) }
-            .stateIn(viewModelScope, SharingStarted.Eagerly, GuestUi(tracker.state.value, wristSent.value, sealer.value != null, identity.value))
+        combine(tracker.state, wristSentFor, sealer, identity) { alert, sentFor, sealer, identity -> GuestUi(alert, sentFor.matches(alert), sealer != null, identity) }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, GuestUi(tracker.state.value, wristSentFor.value.matches(tracker.state.value), sealer.value != null, identity.value))
 
     init {
         viewModelScope.launch {
@@ -97,11 +98,14 @@ class GuestHomeViewModel(
     }
 
     private fun setWristSent(value: Boolean) {
-        wristSent.value = value
-        saved?.set(KEY_WRIST_SENT, value)
+        val sentFor = if (value) tracker.state.value.alertId?.value else null
+        wristSentFor.value = sentFor
+        saved?.set(KEY_WRIST_SENT_FOR, sentFor)
     }
 
+    private fun Long?.matches(alert: GuestAlertState): Boolean = this != null && alert.alertId?.value == this
+
     private companion object {
-        const val KEY_WRIST_SENT = "wristSent"
+        const val KEY_WRIST_SENT_FOR = "wristSentFor"
     }
 }
