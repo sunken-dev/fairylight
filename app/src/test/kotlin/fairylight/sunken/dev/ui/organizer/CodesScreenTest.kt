@@ -42,13 +42,22 @@ class CodesScreenTest {
     @Test
     fun the_code_on_screen_is_offered_by_nfc_only_while_shown() {
         var shown by androidx.compose.runtime.mutableStateOf(true)
+        val owner = TestOwner()
         rule.setContent {
-            FairylightTheme {
-                if (shown) CodesContent(team = team, onShareEntrance = {}, onNewVersion = {}, offerByNfc = true)
+            androidx.compose.runtime.CompositionLocalProvider(androidx.lifecycle.compose.LocalLifecycleOwner provides owner) {
+                FairylightTheme {
+                    if (shown) CodesContent(team = team, onShareEntrance = {}, onNewVersion = {}, offerByNfc = true)
+                }
             }
         }
         rule.onNodeWithText("Or hold both phones back to back (NFC).").performScrollTo()
         assertTrue(fairylight.sunken.dev.nfc.NfcInvite.offered!!.startsWith("https://fairylight.sunken.dev/e#"))
+        // In the background (Home pressed, another app in front) nothing is offered.
+        rule.runOnIdle { owner.registry.currentState = androidx.lifecycle.Lifecycle.State.STARTED }
+        rule.waitForIdle()
+        assertEquals(null, fairylight.sunken.dev.nfc.NfcInvite.offered)
+        rule.runOnIdle { owner.registry.currentState = androidx.lifecycle.Lifecycle.State.RESUMED }
+        rule.waitForIdle()
         rule.onNodeWithText("Team code").performClick()
         rule.waitForIdle()
         assertTrue(fairylight.sunken.dev.nfc.NfcInvite.offered!!.startsWith("FLT1:"))
@@ -108,5 +117,10 @@ class CodesScreenTest {
         slider.performTouchInput { swipe(centerLeft + Offset(40f, 0f), centerRight + Offset(40f, 0f), durationMillis = 400) }
         rule.waitForIdle()
         assertEquals(listOf("new"), calls)
+    }
+
+    private class TestOwner : androidx.lifecycle.LifecycleOwner {
+        val registry = androidx.lifecycle.LifecycleRegistry.createUnsafe(this).apply { currentState = androidx.lifecycle.Lifecycle.State.RESUMED }
+        override val lifecycle: androidx.lifecycle.Lifecycle get() = registry
     }
 }

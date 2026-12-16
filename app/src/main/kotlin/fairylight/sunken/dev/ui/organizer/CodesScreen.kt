@@ -6,6 +6,7 @@ import androidx.compose.ui.graphics.Color
 import android.content.pm.PackageManager
 import android.view.WindowManager
 import fairylight.sunken.dev.nfc.NfcInvite
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -142,9 +143,10 @@ fun CodesContent(
         if (isTeam) BlockScreenshots()
         if (offerByNfc) {
             val shown = if (isTeam) teamText else entranceText
-            DisposableEffect(shown) {
+            // Only while the screen is in front: in the background the phone must not hand out codes.
+            LifecycleResumeEffect(shown) {
                 NfcInvite.offered = shown
-                onDispose { NfcInvite.offered = null }
+                onPauseOrDispose { NfcInvite.offered = null }
             }
         }
         QrCodeImage(
