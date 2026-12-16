@@ -90,6 +90,13 @@ class TeamNotesTest {
     }
 
     @Test
+    fun looking_at_people_clears_the_guest_mode_note_too() {
+        notes.update(TeamState(statuses = listOf(MemberStatus(3, "Kim", false, 10))))
+        notes.update(TeamState(statuses = emptyList()))
+        assertEquals(listOf("status:3"), notes.seen(NoteTab.TEAM).filterIsInstance<NoteChange.Cancel>().map { it.tag })
+    }
+
+    @Test
     fun a_cancelled_alert_note_goes() {
         notes.update(empty)
         assertEquals(listOf("alert:1"), shown(notes.update(TeamState(alerts = listOf(alert(1, TeamAlertPhase.COMING, comingBy = "Kim"))))).map { it.tag })

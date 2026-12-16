@@ -79,6 +79,9 @@ class TeamNotes(private val myMember: Long?, private val isOwn: (MessageId) -> B
     private var previous: TeamState? = null
     private val alertShown = HashMap<MessageId, TeamAlert>()
     private val reportsShown = LinkedHashSet<String>()
+
+    /** Members announced as in guest mode: no longer listed, but their note still goes when People is looked at. */
+    private val guestModeShown = LinkedHashSet<Long>()
     private val unseenChat = ArrayList<TeamMessage.Broadcast>()
 
     @Synchronized
@@ -126,6 +129,7 @@ class TeamNotes(private val myMember: Long?, private val isOwn: (MessageId) -> B
             // The board stops listing a member who switched to guest mode.
             val listed = state.statuses.map { it.member }.toSet()
             statusBefore.values.filter { it.member !in listed && !it.left }.forEach {
+                guestModeShown += it.member
                 changes += NoteChange.Show(StatusNote(it, StatusChange.GUEST_MODE))
             }
         }
@@ -157,6 +161,7 @@ class TeamNotes(private val myMember: Long?, private val isOwn: (MessageId) -> B
         previous = state
         unseenChat.clear()
         reportsShown.clear()
+        guestModeShown.clear()
         alertShown.clear()
         state.alerts.filter { it.open && !it.rings && !it.mine }.forEach { alertShown[it.id] = it }
     }
@@ -169,7 +174,10 @@ class TeamNotes(private val myMember: Long?, private val isOwn: (MessageId) -> B
             listOf(NoteChange.Cancel(CHAT_TAG))
         }
         NoteTab.ALERTS -> reportsShown.map { NoteChange.Cancel(it) }.also { reportsShown.clear() }
-        NoteTab.TEAM -> (previous?.statuses ?: emptyList()).map { NoteChange.Cancel("status:" + it.member) }
+        NoteTab.TEAM -> ((previous?.statuses ?: emptyList()).map { it.member } + guestModeShown)
+            .distinct()
+            .map { NoteChange.Cancel("status:$it") }
+            .also { guestModeShown.clear() }
     }
 }
 
