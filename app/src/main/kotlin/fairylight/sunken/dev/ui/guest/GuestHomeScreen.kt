@@ -13,7 +13,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.saveable.rememberSaveable
-import kotlinx.coroutines.delay
 import androidx.compose.runtime.mutableStateOf
 import fairylight.sunken.dev.ui.theme.LocalReducedMotion
 import androidx.compose.foundation.layout.Arrangement
@@ -169,12 +168,7 @@ fun GuestHomeScreen(
                     )
                 }
                 if (alert.phase == GuestPhase.IDLE && alert.cancelledAtMillis != null) {
-                    var showOkay by remember(alert.cancelledAtMillis) { mutableStateOf(true) }
-                    LaunchedEffect(alert.cancelledAtMillis) {
-                        delay(OKAY_SHOWN_MILLIS)
-                        showOkay = false
-                    }
-                    if (showOkay) GuestStatusCard(stringResource(R.string.guest_okay_sent), StatusTone.GOOD, announcementPrefix = prefix)
+                    GuestStatusCard(stringResource(R.string.guest_okay_sent), StatusTone.GOOD, announcementPrefix = prefix)
                 }
                 if (open && !alert.hasEventCode) GuestStatusCard(stringResource(R.string.guest_no_code), StatusTone.INFO, announcementPrefix = prefix)
                 if (alert.showFallback) GuestStatusCard(stringResource(R.string.guest_fallback), StatusTone.WARNING, announcementPrefix = prefix)
@@ -207,9 +201,6 @@ fun GuestHomeScreen(
         )
     }
 }
-
-/** How long "The team knows you're okay." stays after taking back a call. */
-private const val OKAY_SHOWN_MILLIS = 10_000L
 
 /** Room for the status cards below the firefly, reserved even while nothing is open. */
 private val STATUS_SPACE = 200.dp

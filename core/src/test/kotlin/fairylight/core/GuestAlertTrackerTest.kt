@@ -262,4 +262,16 @@ class GuestAlertTrackerTest {
         assertEquals(setOf(first.id, second.id), tracker.cancel().map { it.alertId }.toSet())
     }
 
+    @Test
+    fun the_taken_back_note_goes_after_ten_seconds() {
+        val (call, secret) = provenCall(3)
+        tracker.onSent(call, secret)
+        tracker.cancel()
+        clock.advance(GuestAlertTracker.TAKEN_BACK_NOTE_MILLIS - 1)
+        tracker.tick()
+        assertTrue(tracker.state.value.cancelledAtMillis != null)
+        clock.advance(1)
+        tracker.tick()
+        assertNull(tracker.state.value.cancelledAtMillis)
+    }
 }

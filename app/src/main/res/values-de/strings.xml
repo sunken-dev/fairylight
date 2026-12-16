@@ -461,7 +461,7 @@
     <string name="guest_okay_title">Dem Team sagen, dass alles okay ist?</string>
     <string name="guest_okay_text">Dein Ruf endet und niemand sucht mehr nach dir.</string>
     <string name="guest_okay_confirm">Alles okay</string>
-    <string name="guest_okay_sent">Das Team weiß, dass alles okay ist.</string>
+    <string name="guest_okay_sent">Ruf zurückgenommen.</string>
     <string name="alert_state_cancelled">Vom Gast abgesagt</string>
     <string name="settings_switch_failed">Wechseln hat nicht geklappt. Versuch es noch einmal.</string>
 </resources>

@@ -21,7 +21,7 @@ data class GuestAlertState(
     val zone: ZoneId? = null,
     /** Every call sent since the last "I'm okay now" (calling again keeps the earlier ones open on team phones). */
     val calls: List<OwnCall> = emptyList(),
-    /** When the guest last said "I'm okay now", on the monotonic clock; cleared by the next call. */
+    /** When the guest last said "I'm okay now", on the monotonic clock; cleared after a short while or by the next call. */
     val cancelledAtMillis: Long? = null,
 ) {
     /** An open call that this phone can take back. */
@@ -121,6 +121,8 @@ class GuestAlertTracker(
             else -> false
         }
         if (overdue != s.showFallback) _state.update { it.copy(showFallback = overdue) }
+        val noteSince = s.cancelledAtMillis
+        if (noteSince != null && overdue(now, noteSince, TAKEN_BACK_NOTE_MILLIS)) _state.update { it.copy(cancelledAtMillis = null) }
     }
 
     @Synchronized
@@ -147,6 +149,9 @@ class GuestAlertTracker(
     companion object {
         const val RECEIVE_TIMEOUT_MILLIS = 2 * 60_000L
         const val COMING_TIMEOUT_MILLIS = 5 * 60_000L
+
+        /** How long "Call taken back." stays. */
+        const val TAKEN_BACK_NOTE_MILLIS = 10_000L
 
         /** A guest can only call a few times a minute, so a handful covers every open call. */
         const val MAX_OWN_CALLS = 5

@@ -299,7 +299,7 @@ class GuestHomeScreenTest {
     @Test
     fun after_cancelling_the_guest_sees_the_team_knows() {
         show(state(GuestPhase.IDLE).let { it.copy(alert = it.alert.copy(cancelledAtMillis = 5)) }, onImOkay = { okay++ })
-        rule.onNodeWithText("The team knows you're okay.").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Call taken back.").performScrollTo().assertIsDisplayed()
     }
 
     private fun fireflyTop(fontScale: Float, withOkay: Boolean): Float {
