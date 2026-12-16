@@ -81,4 +81,18 @@ class EscalationTest {
         testScheduler.runCurrent()
         assertNull(plans.last())
     }
+
+    @Test
+    fun deep_sleep_delays_an_escalation_by_at_most_ten_seconds() = runTest {
+        // The monotonic clock keeps counting while the phone sleeps; coroutine delays do not.
+        var slept = 0L
+        val alerts = MutableStateFlow(listOf(alert(1, heardAt = 0)))
+        val plans = mutableListOf<RingPlan?>()
+        backgroundScope.launch { ringPlans(alerts, MutableStateFlow(true), now = { testScheduler.currentTime + slept }).collect { plans += it } }
+        testScheduler.runCurrent()
+        slept = ESCALATE_AFTER_MILLIS
+        testScheduler.advanceTimeBy(ESCALATION_RECHECK_MILLIS)
+        testScheduler.runCurrent()
+        assertEquals(true, plans.last()?.escalated)
+    }
 }

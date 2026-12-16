@@ -43,7 +43,13 @@ fun ringPlan(alerts: List<TeamAlert>, monoNow: Long, busy: Boolean): RingPlan? {
     }
 }
 
-/** [ringPlan] for the calls as they change, re-checked exactly when the next call escalates; nothing runs while no call rings. */
+/**
+ * The longest a ringing phone waits before checking for an escalation again. Coroutine delays stop
+ * while the phone is in deep sleep, but the monotonic clock goes on, so long waits could end late.
+ */
+const val ESCALATION_RECHECK_MILLIS = 10_000L
+
+/** [ringPlan] for the calls as they change, re-checked by the next escalation at the latest every [ESCALATION_RECHECK_MILLIS]; nothing runs while no call rings. */
 fun ringPlans(alerts: Flow<List<TeamAlert>>, busy: Flow<Boolean>, now: () -> Long): Flow<RingPlan?> =
     combine(alerts, busy) { list, isBusy -> list to isBusy }
         .flatMapLatest { (list, isBusy) ->
@@ -55,7 +61,7 @@ fun ringPlans(alerts: Flow<List<TeamAlert>>, busy: Flow<Boolean>, now: () -> Lon
                         val monoNow = now()
                         emit(ringPlan(list, monoNow, isBusy))
                         val next = list.filter { it.rings }.map { it.escalatesAtMillis() }.filter { it > monoNow }.minOrNull() ?: awaitCancellation()
-                        delay(next - monoNow)
+                        delay(minOf(next - monoNow, ESCALATION_RECHECK_MILLIS))
                     }
                 }
             }
