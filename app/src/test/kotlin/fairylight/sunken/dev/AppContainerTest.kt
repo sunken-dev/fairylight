@@ -106,16 +106,29 @@ class AppContainerTest {
             assertTrue(fresh.team.value!!.sendPublicAlert("Exit B is closed"))
             withTimeout(5_000) { fresh.publicAlerts.first { it.isNotEmpty() } }
             val held = fresh.realNode.storedCount
+            // Every value the list takes: a mode change empties it, the replay fills it again.
+            val sizes = java.util.Collections.synchronizedList(mutableListOf<Int>())
+            val watcher = fresh.appScope.launch(kotlinx.coroutines.Dispatchers.Unconfined) { fresh.publicAlerts.collect { sizes += it.size } }
+            suspend fun refilledAfterMarker(marker: Int) = withTimeout(5_000) {
+                while (true) {
+                    val after = synchronized(sizes) { sizes.drop(marker) }
+                    if (after.contains(0) && after.last() > 0) break
+                    kotlinx.coroutines.delay(10)
+                }
+            }
 
+            var marker = sizes.size
             assertTrue(fresh.switchToGuest())
             withTimeout(1_000) { while (fresh.team.value != null) kotlinx.coroutines.delay(10) }
             assertTrue((fresh.events.mode.value as fairylight.sunken.dev.event.EventMode.Guest).keptTeam != null)
             assertTrue("nothing of the event is wiped", fresh.realNode.storedCount >= held)
-            withTimeout(5_000) { fresh.publicAlerts.first { it.isNotEmpty() } }
+            refilledAfterMarker(marker)
 
+            marker = sizes.size
             assertTrue(fresh.events.switchToTeam())
             withTimeout(5_000) { while (fresh.team.value == null) kotlinx.coroutines.delay(10) }
-            withTimeout(5_000) { fresh.publicAlerts.first { it.isNotEmpty() } }
+            refilledAfterMarker(marker)
+            watcher.cancel()
             fresh.events.leave()
         }
     }
