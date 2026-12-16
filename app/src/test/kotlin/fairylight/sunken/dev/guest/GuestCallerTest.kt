@@ -50,4 +50,21 @@ class GuestCallerTest {
         tracker.tick()
         assertTrue("no answer: the guest may call again", caller.canCall())
     }
+
+    @Test
+    fun a_second_call_while_the_first_is_on_its_way_is_refused() = runTest {
+        val air = InMemoryAir()
+        val guest = MeshNode(PeerId(1), air.radioFor(PeerId(1)), MeshStore(clock), backgroundScope)
+        val tracker = GuestAlertTracker(clock) { _, _ -> true }
+        var second: Boolean? = null
+        lateinit var caller: GuestCaller
+        caller = GuestCaller(guest, tracker, eventId = { EventId(7) }, zoneHint = {
+            // Asked while the first call is being built: a call from the other entry point arrives now.
+            if (second == null) second = kotlinx.coroutines.runBlocking { caller.call() }
+            null
+        })
+        assertTrue(caller.call())
+        assertEquals(false, second)
+        assertEquals(1, guest.held().count { it.body is GuestAlert })
+    }
 }

@@ -265,6 +265,7 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                         saved = createSavedStateHandle(),
                         identity = container.guestIdentity,
                         zoneHint = container.radio::strongestAnchorZone,
+                        caller = container.guestCaller,
                         // Real replies are felt through the app-wide ReplyFeedback, also with the screen closed.
                         haptics = NoReplyHaptics,
                     )

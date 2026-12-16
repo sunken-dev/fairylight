@@ -44,10 +44,11 @@ class GuestHomeViewModel(
     private val identity: StateFlow<GuestIdentity> = MutableStateFlow(GuestIdentity.WRIST_NUMBER),
     closeables: List<AutoCloseable> = emptyList(),
     /** Zone of the strongest anchor heard, added to the alert when known. */
-    private val zoneHint: () -> fairylight.core.ZoneId? = { null },
+    zoneHint: () -> fairylight.core.ZoneId? = { null },
+    /** Sends the call; shared with the lock-screen tile for the real mesh. */
+    private val caller: GuestCaller = GuestCaller(node, tracker, { eventId.value }, zoneHint),
 ) : ViewModel(*closeables.toTypedArray()) {
 
-    private val caller = GuestCaller(node, tracker, { eventId.value }, zoneHint)
 
     private val wristSent = MutableStateFlow(saved?.get<Boolean>(KEY_WRIST_SENT) ?: false)
 
@@ -101,5 +102,6 @@ class GuestHomeViewModel(
     }
 
     private companion object {
-        const val KEY_WRIST_SENT = "wristSent"    }
+        const val KEY_WRIST_SENT = "wristSent"
+    }
 }

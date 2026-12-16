@@ -108,6 +108,9 @@ class AppContainer(context: Context, storageAead: Aead?, onEventEnded: ((String)
     /** Without an event code replies cannot be verified and alerts stay "Sent". */
     val realTracker = GuestAlertTracker(clock, verifier = null).also { appScope.followNode(it, realNode) }
 
+    /** The guest's call, shared by the firefly and the lock-screen tile so only one goes out at a time. */
+    val guestCaller by lazy { fairylight.sunken.dev.guest.GuestCaller(realNode, realTracker, { currentEventId.value }, radio::strongestAnchorZone) }
+
     val currentEventId: StateFlow<EventId?> =
         events.mode.map { it.event?.eventId }.stateIn(appScope, SharingStarted.Eagerly, events.mode.value.event?.eventId)
 
