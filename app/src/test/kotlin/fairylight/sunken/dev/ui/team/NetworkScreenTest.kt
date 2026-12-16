@@ -81,10 +81,10 @@ class NetworkScreenTest {
             device(2, DeviceRole.TEAM, name = "Kim").copy(battery = 80, charging = true),
         )
         rule.setContent { FairylightTheme { NetworkScreen(event, devices, now, onBack = {}) } }
-        rule.onNodeWithContentDescription("Battery low, 15 %", useUnmergedTree = true).assertExists()
-        rule.onNodeWithText("80 % · charging", useUnmergedTree = true).assertExists()
-        assertEquals("Bar · 15 %", graphLabel(event, devices[0]))
-        assertEquals("Kim", graphLabel(event, device(3, DeviceRole.TEAM, name = "Kim")))
+        rule.onNodeWithContentDescription("Battery low, 15%", useUnmergedTree = true).assertExists()
+        rule.onNodeWithText("80% · charging", useUnmergedTree = true).assertExists()
+        assertEquals("Bar · 15%", graphLabel(event, devices[0]) { "$it%" })
+        assertEquals("Kim", graphLabel(event, device(3, DeviceRole.TEAM, name = "Kim")) { "$it%" })
     }
 
     @Test

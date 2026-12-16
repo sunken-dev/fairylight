@@ -418,9 +418,9 @@ class TeamHomeScreenTest {
             ),
         )
         rule.onNode(hasText("People") and SemanticsMatcher.expectValue(SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Tab)).performClick()
-        rule.onNodeWithText("34 % · charging", useUnmergedTree = true).assertIsDisplayed()
-        rule.onNodeWithContentDescription("Battery 34 %, charging", useUnmergedTree = true).assertExists()
-        rule.onNodeWithContentDescription("Battery low, 15 %", useUnmergedTree = true).assertExists()
+        rule.onNodeWithText("34% · charging", useUnmergedTree = true).assertIsDisplayed()
+        rule.onNodeWithContentDescription("Battery 34%, charging", useUnmergedTree = true).assertExists()
+        rule.onNodeWithContentDescription("Battery low, 15%", useUnmergedTree = true).assertExists()
     }
 
     @Test

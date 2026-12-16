@@ -84,9 +84,9 @@ fun NetworkScreen(event: EventInfo, devices: List<NetworkDevice>, wallNow: Long,
     }
 }
 
-/** The graph's label: the device's name, and its battery when known ("Bar · 15 %"). */
-internal fun graphLabel(event: EventInfo, device: NetworkDevice): String =
-    label(event, device) + (device.battery?.let { " · $it %" } ?: "")
+/** The graph's label: the device's name, and its battery when known ("Bar · 15%"); [percent] formats the level. */
+internal fun graphLabel(event: EventInfo, device: NetworkDevice, percent: (Int) -> String): String =
+    label(event, device) + (device.battery?.let { " · " + percent(it) } ?: "")
 
 internal fun label(event: EventInfo, device: NetworkDevice): String = when (device.role) {
     TeamMessage.DeviceRole.ANCHOR -> device.zone?.value?.let(event.zones::getOrNull) ?: "?"
