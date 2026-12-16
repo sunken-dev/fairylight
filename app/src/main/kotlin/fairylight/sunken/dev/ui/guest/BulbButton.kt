@@ -96,6 +96,8 @@ fun BulbButton(
     holdMillis: Long = 2_000,
     /** Shown under the firefly and part of the touch area, so holding the text works too. */
     caption: (@Composable () -> Unit)? = null,
+    /** Told when the firefly comes into use (true: touched, or its confirmation is open) and when that ends (false). */
+    onHoldingChange: (Boolean) -> Unit = {},
 ) {
     val view = LocalView.current
     val currentOnTriggered by rememberUpdatedState(onTriggered)
@@ -105,6 +107,21 @@ fun BulbButton(
     val focused by interactionSource.collectIsFocusedAsState()
 
     val label = stringResource(R.string.bulb_action)
+
+    // Pressed from the first touch, not only once the hold timer has ticked, so a hold that starts
+    // at the last moment of a time window still counts.
+    var pressed by remember { mutableStateOf(false) }
+    val currentOnHoldingChange by rememberUpdatedState(onHoldingChange)
+    val reported = remember { BooleanArray(1) }
+    // Synchronous on touch, so a listener's time window sees the touch at once.
+    fun reportInUse() {
+        val inUse = pressed || confirming
+        if (inUse != reported[0]) {
+            reported[0] = inUse
+            currentOnHoldingChange(inUse)
+        }
+    }
+    LaunchedEffect(confirming) { reportInUse() }
 
     LaunchedEffect(enabled) {
         if (!enabled) {
@@ -202,6 +219,8 @@ fun BulbButton(
                 coroutineScope {
                     awaitEachGesture {
                         awaitFirstDown()
+                        pressed = true
+                        reportInUse()
                         val holdJob = launch {
                             val start = withFrameMillis { it }
                             while (true) {
@@ -221,6 +240,8 @@ fun BulbButton(
                         } finally {
                             holdJob.cancel()
                             progress = 0f
+                            pressed = false
+                            reportInUse()
                         }
                     }
                 }

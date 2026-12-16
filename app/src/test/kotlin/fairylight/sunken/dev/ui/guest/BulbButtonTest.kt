@@ -50,11 +50,37 @@ class BulbButtonTest {
     private fun show(enabled: Boolean = true) {
         rule.mainClock.autoAdvance = false
         rule.setContent {
-            FairylightTheme { BulbButton(onTriggered = { triggered++ }, enabled = enabled) }
+            FairylightTheme { BulbButton(onTriggered = { triggered++ }, enabled = enabled, onHoldingChange = { holding += it }) }
         }
     }
 
+    private val holding = mutableListOf<Boolean>()
+
     private fun bulb() = rule.onNodeWithContentDescription(label)
+
+    @Test
+    fun it_tells_when_a_hold_starts_and_ends() {
+        show()
+        rule.mainClock.advanceTimeBy(100)
+        bulb().performTouchInput { down(center) }
+        rule.mainClock.advanceTimeBy(500)
+        assertEquals(listOf(true), holding)
+        bulb().performTouchInput { up() }
+        rule.mainClock.advanceTimeBy(100)
+        assertEquals(listOf(true, false), holding)
+    }
+
+    @Test
+    fun it_counts_as_in_use_while_the_call_is_being_confirmed() {
+        show()
+        rule.mainClock.advanceTimeBy(100)
+        bulb().performSemanticsAction(SemanticsActions.OnClick)
+        rule.mainClock.advanceTimeBy(100)
+        assertEquals(listOf(true), holding)
+        rule.onNodeWithText("Cancel").performClick()
+        rule.mainClock.advanceTimeBy(100)
+        assertEquals(listOf(true, false), holding)
+    }
 
     @Test
     fun hold_two_seconds_triggers_once() {
