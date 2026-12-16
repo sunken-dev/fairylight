@@ -23,7 +23,8 @@ android {
             commandLine("git", "rev-parse", "--short=7", "HEAD")
             isIgnoreExitValue = true
         }.standardOutput.asText.map { it.trim().ifEmpty { "dev" } }.orElse("dev")
-        buildConfigField("String", "GIT_SHA", "\"${gitSha.get()}\"")
+        // Also builds without git installed (exec then fails instead of exiting non-zero).
+        buildConfigField("String", "GIT_SHA", "\"${runCatching { gitSha.get() }.getOrDefault("dev")}\"")
     }
 
     // Release signing comes from the environment (the release workflow decodes the key from
