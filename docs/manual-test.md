@@ -155,3 +155,14 @@ Needs two or three phones on the same build: one guest phone, one or two team ph
 - [ ] The anchor screen shows its beacon code permanently. On a team phone: More › **Assign beacon zone** › scan the anchor's code: it says where the beacon is now; pick another zone › **Assign zone**: within seconds the anchor shows the new zone. Scanning any other QR code says it is no beacon code.
 - [ ] More › **Network** after 10 minutes with two team phones and one anchor: every device is listed with whom it hears (strong/okay/weak) and how many other phones; switch one phone's Bluetooth off: after three missed heartbeats (about 17 minutes) it is flagged as silent, greyed out in the graph, and its links are drawn as broken (dotted grey with a red cross); carry an anchor out of range: it is flagged as hearing no other device.
 - [ ] **Find** on an open alert: walk towards the guest phone – "Warmer", away – "Colder", with a tick; out of range – "Not heard directly. Go to <zone>." Leaving the screen stops it.
+
+## Plan 13: quicker leaving, loud alarms, NFC, wristband number up front
+
+- [ ] Settings › About shows "Version … · Build … · <commit>"; seven taps on it open the debug screen with no event, as guest and as team.
+- [ ] New event: the name is "Party on <weekday>" ("Party am <Wochentag>" in German); "Wristband number" is selected under "What guests can tell the team".
+- [ ] New event: switching on "Loud alarms" switches "Silent alarms" off and the other way round. With loud alarms, a team phone on silent rings at full volume; Settings › Alerts names the organizer's rule.
+- [ ] A guest on v0.1.0 can still join with the guest code of a loud-alarms event.
+- [ ] Team: tap a person's report with earlier reports: the card opens smoothly with an arrow pointing up; the tap effect stays inside the rounded card. Tap again: it closes.
+- [ ] Leave event on a team phone: the app is back without the event at once; a teammate sees the member leave within seconds.
+- [ ] Join as guest an event that asks for wristband numbers: the result screen asks for it; enter 17 › Done. Settings › Tonight's event shows "17 · sent with every call". Hold the firefly: the team sees wrist number 17 without typing; the call screen says the number was sent. Leave the event: the number is gone.
+- [ ] Event codes open on phone A, NFC on: hold phone B back to back: B opens Fairylight and joins (guest tab) or becomes a team phone (team tab). Without Fairylight on B, the guest code opens the /e page. With the codes screen closed, holding the phones together does nothing.
