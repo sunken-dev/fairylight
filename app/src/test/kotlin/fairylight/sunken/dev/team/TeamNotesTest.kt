@@ -83,6 +83,13 @@ class TeamNotesTest {
     }
 
     @Test
+    fun switching_to_guest_mode_is_announced_like_leaving_and_back_like_joining() {
+        notes.update(TeamState(statuses = listOf(MemberStatus(3, "Kim", false, 10))))
+        assertEquals(StatusChange.GUEST_MODE, (shown(notes.update(TeamState(statuses = emptyList()))).single() as StatusNote).change)
+        assertEquals(StatusChange.JOINED, (shown(notes.update(TeamState(statuses = listOf(MemberStatus(3, "Kim", false, 30))))).single() as StatusNote).change)
+    }
+
+    @Test
     fun a_missing_person_stays_until_found() {
         notes.update(empty)
         val person = MissingPerson(MessageId(9), "Alex", "", "Sam", 10)

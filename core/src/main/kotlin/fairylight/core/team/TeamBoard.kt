@@ -5,8 +5,16 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/** [left]: the member left the event (their last status says so). */
-data class MemberStatus(val member: Long, val name: String, val busy: Boolean, val lastHeardWall: Long, val pronouns: String? = null, val left: Boolean = false)
+/** [left]: the member left the event (their last status says so). [offDuty]: the member switched to guest mode. */
+data class MemberStatus(
+    val member: Long,
+    val name: String,
+    val busy: Boolean,
+    val lastHeardWall: Long,
+    val pronouns: String? = null,
+    val left: Boolean = false,
+    val offDuty: Boolean = false,
+)
 
 data class MissingPerson(
     val id: MessageId,
@@ -32,6 +40,8 @@ class TeamBoard {
     private val _broadcasts = MutableStateFlow<List<TeamMessage.Broadcast>>(emptyList())
     val broadcasts: StateFlow<List<TeamMessage.Broadcast>> = _broadcasts.asStateFlow()
     private val _statuses = MutableStateFlow<List<MemberStatus>>(emptyList())
+
+    /** Members in guest mode are not listed until they switch back. */
     val statuses: StateFlow<List<MemberStatus>> = _statuses.asStateFlow()
     private val _missing = MutableStateFlow<List<MissingPerson>>(emptyList())
 
@@ -50,8 +60,8 @@ class TeamBoard {
                 val known = statusByMember[message.member]
                 if (known == null || message.atWall >= known.lastHeardWall) {
                     if (known == null && statusByMember.size >= MAX_ENTRIES) return
-                    statusByMember[message.member] = MemberStatus(message.member, message.name, message.busy, message.atWall, message.pronouns, message.left)
-                    _statuses.value = statusByMember.values.sortedWith(compareBy<MemberStatus> { it.left }.thenBy { it.busy }.thenBy { it.name.lowercase() })
+                    statusByMember[message.member] = MemberStatus(message.member, message.name, message.busy, message.atWall, message.pronouns, message.left, message.offDuty)
+                    _statuses.value = statusByMember.values.filterNot { it.offDuty }.sortedWith(compareBy<MemberStatus> { it.left }.thenBy { it.busy }.thenBy { it.name.lowercase() })
                 }
             }
             is TeamMessage.Missing -> if (message.id !in missingById) {

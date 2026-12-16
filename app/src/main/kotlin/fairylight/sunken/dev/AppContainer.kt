@@ -299,6 +299,18 @@ class AppContainer(context: Context, storageAead: Aead?, onEventEnded: ((String)
     }
 
     /**
+     * Switches a team phone to guest mode: it stops ringing and keeps the team code. Like leaving,
+     * the teammates are told first and the radio stays on for [LEAVE_GRACE_MILLIS].
+     */
+    suspend fun switchToGuest() {
+        _team.value?.let { session ->
+            session.announceGuestMode()
+            delay(LEAVE_GRACE_MILLIS)
+        }
+        events.switchToGuest()
+    }
+
+    /**
      * Leaves tonight's event once it has expired (an open alert delays this by at most an hour),
      * and tells the user; without an event the background mesh stops (ServiceLifetime).
      */

@@ -41,7 +41,7 @@ data class ChatNote(val messages: List<TeamMessage.Broadcast>) : Note {
     override val tag get() = CHAT_TAG
 }
 
-enum class StatusChange { JOINED, FREE, BUSY, LEFT }
+enum class StatusChange { JOINED, FREE, BUSY, LEFT, GUEST_MODE }
 
 data class StatusNote(val status: MemberStatus, val change: StatusChange) : Note {
     override val tag get() = "status:" + status.member
@@ -122,6 +122,11 @@ class TeamNotes(private val myMember: Long?, private val isOwn: (MessageId) -> B
                     else -> null
                 }
                 if (change != null) changes += NoteChange.Show(StatusNote(status, change))
+            }
+            // The board stops listing a member who switched to guest mode.
+            val listed = state.statuses.map { it.member }.toSet()
+            statusBefore.values.filter { it.member !in listed && !it.left }.forEach {
+                changes += NoteChange.Show(StatusNote(it, StatusChange.GUEST_MODE))
             }
         }
         return changes

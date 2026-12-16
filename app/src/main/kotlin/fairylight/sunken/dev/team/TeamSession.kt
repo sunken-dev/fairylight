@@ -208,6 +208,9 @@ class TeamSession(
         announceStatus(left = true)
     }
 
+    /** Tells the teammates this member switched to guest mode, so they stop listing them. */
+    suspend fun announceGuestMode() = announceStatus(offDuty = true)
+
     suspend fun reportMissing(who: String, note: String): Boolean {
         // Free text: a name, a number or what the person looks like, whatever the event asks guests for.
         val cleaned = fairylight.core.event.GuestIdentity.NAME.limit(who).take(TeamMessage.MAX_WHO_LENGTH)
@@ -273,11 +276,11 @@ class TeamSession(
     override fun close() = job.cancel()
 
     /** Own status is not put on this phone's board: the list shows the others. */
-    private suspend fun announceStatus(left: Boolean = false) {
+    private suspend fun announceStatus(left: Boolean = false, offDuty: Boolean = false) {
         if (anchor() != false) return
         val me = profile()?.takeIf { UserProfile.validName(it.name) }
         val pronouns = me?.pronouns?.trim()?.take(TeamMessage.MAX_PRONOUNS_LENGTH)?.takeIf { it.isNotEmpty() }
-        send(TeamMessage.Status(memberId, wallClock(), me?.name?.trim() ?: myName(), _busy.value, pronouns, left = left))
+        send(TeamMessage.Status(memberId, wallClock(), me?.name?.trim() ?: myName(), _busy.value, pronouns, left = left, offDuty = offDuty))
     }
 
     private fun onDelivered(env: Envelope) {

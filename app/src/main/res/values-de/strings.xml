@@ -448,4 +448,12 @@
     <string name="settings_share_app">App teilen</string>
     <string name="settings_share_app_summary">Fairylight als APK an ein anderes Handy schicken</string>
     <string name="settings_share_app_split">Diese Fairylight-Installation kam in Teilen aus einem Store und lässt sich nicht als eine Datei teilen.</string>
+    <string name="settings_guest_mode">Zum Gastmodus wechseln</string>
+    <string name="settings_guest_mode_summary">Pause vom Team</string>
+    <string name="settings_guest_mode_title">Zum Gastmodus wechseln?</string>
+    <string name="settings_guest_mode_text">Dieses Handy klingelt nicht mehr und verschwindet aus der Teamliste. Der Teamcode bleibt, du kannst zurückwechseln.</string>
+    <string name="settings_guest_mode_confirm">Wechseln</string>
+    <string name="settings_team_mode">Zurück zum Teammodus</string>
+    <string name="settings_team_mode_summary">Wieder bei Rufen klingeln</string>
+    <string name="note_status_guest_mode">%1$s ist im Gastmodus</string>
 </resources>

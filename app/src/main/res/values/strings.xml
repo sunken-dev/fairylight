@@ -449,4 +449,12 @@
     <string name="settings_share_app">Share the app</string>
     <string name="settings_share_app_summary">Send Fairylight to another phone as an APK</string>
     <string name="settings_share_app_split">This copy of Fairylight came from a store in parts and cannot be shared as one file.</string>
+    <string name="settings_guest_mode">Switch to guest mode</string>
+    <string name="settings_guest_mode_summary">Take a break from the team</string>
+    <string name="settings_guest_mode_title">Switch to guest mode?</string>
+    <string name="settings_guest_mode_text">This phone stops ringing and leaves the team list. The team code stays, so you can switch back.</string>
+    <string name="settings_guest_mode_confirm">Switch</string>
+    <string name="settings_team_mode">Back to team mode</string>
+    <string name="settings_team_mode_summary">Ring for calls again</string>
+    <string name="note_status_guest_mode">%1$s is in guest mode</string>
 </resources>

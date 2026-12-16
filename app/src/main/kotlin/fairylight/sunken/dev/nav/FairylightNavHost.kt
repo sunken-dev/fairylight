@@ -278,7 +278,8 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                 // Each tour is offered once per tour version: on the first start (guest), on first
                 // joining as team (team), and again after an update that raised the version.
                 val offerTeamTour = currentMode is EventMode.Team && (teamTourAsked ?: Tours.TEAM) < Tours.TEAM
-                val offerGuestTour = currentMode !is EventMode.Team && (guestTourAsked ?: Tours.GUEST) < Tours.GUEST
+                val inGuestMode = (currentMode as? EventMode.Guest)?.keptTeam != null
+                val offerGuestTour = currentMode !is EventMode.Team && !inGuestMode && (guestTourAsked ?: Tours.GUEST) < Tours.GUEST
                 if (homeFor(currentMode) == Home.JOIN) {
                     JoinEventScreen(
                         onScan = { backStack.add(Route.Scan) },
@@ -604,6 +605,8 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                         }
                     },
                     onUseAsAnchor = if (teamMode != null) ({ pickingAnchor = true }) else null,
+                    onSwitchToGuest = if (mode is EventMode.Team) ({ container.appScope.launch { container.switchToGuest() } }) else null,
+                    onSwitchToTeam = if ((mode as? EventMode.Guest)?.keptTeam != null) ({ container.events.switchToTeam() }) else null,
                     profile = (me as? ProfileState.Loaded)?.profile?.display,
                     onEditProfile = { editingMe = true },
                     event = when (mode) {

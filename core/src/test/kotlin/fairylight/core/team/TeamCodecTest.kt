@@ -16,6 +16,7 @@ class TeamCodecTest {
         TeamMessage.Status(member = 123_456_789L, atWall = at, name = "Kim", busy = true),
         TeamMessage.Status(member = 5L, atWall = at, name = "Robin", busy = false, pronouns = "they/them"),
         TeamMessage.Status(member = 6L, atWall = at, name = "Alex", busy = false, left = true),
+        TeamMessage.Status(member = 7L, atWall = at, name = "Sam", busy = false, offDuty = true),
         TeamMessage.TeamCall(MessageId(77), at, "Kim (they/them)", ZoneId(3), member = -5L),
         TeamMessage.Coming(MessageId(77), at, "Sam"),
         TeamMessage.Missing(MessageId(78), at, "Tall, red jacket", note = "", by = "Sam"),

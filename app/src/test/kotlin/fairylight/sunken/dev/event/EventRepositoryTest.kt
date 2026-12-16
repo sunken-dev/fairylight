@@ -240,6 +240,59 @@ class EventRepositoryTest {
         assertEquals(2, r.newTeamVersion()!!.event.version)
         assertEquals(2, (repo().mode.value as EventMode.Team).team.event.version)
     }
+
+
+
+    @Test
+    fun switching_to_guest_keeps_the_team_code_and_back_needs_no_scan() {
+        val events = repo()
+        events.applyScanned(teamText, deviceSecure = true)
+        assertTrue(events.switchToGuest())
+        val guest = events.mode.value
+        assertTrue(guest is EventMode.Guest && guest.keptTeam == team && guest.entrance.event == team.event)
+        assertEquals("the choice survives a restart", guest, repo().mode.value)
+        assertTrue(events.switchToTeam())
+        assertEquals(EventMode.Team(team), events.mode.value)
+        assertEquals(EventMode.Team(team), repo().mode.value)
+    }
+
+    @Test
+    fun only_a_team_phone_can_switch_to_guest_and_only_a_kept_team_code_switches_back() {
+        val events = repo()
+        assertFalse(events.switchToGuest())
+        events.applyScanned(entranceText, deviceSecure = false)
+        assertFalse(events.switchToGuest())
+        assertFalse(events.switchToTeam())
+    }
+
+    @Test
+    fun scanning_the_guest_code_in_guest_mode_keeps_the_team_code() {
+        val events = repo()
+        events.applyScanned(teamText, deviceSecure = true)
+        events.switchToGuest()
+        assertTrue(events.applyScanned(entranceText, deviceSecure = false) is ScanOutcome.Joined)
+        assertEquals(team, (events.mode.value as EventMode.Guest).keptTeam)
+    }
+
+    @Test
+    fun scanning_the_team_code_in_guest_mode_switches_back() {
+        val events = repo()
+        events.applyScanned(teamText, deviceSecure = true)
+        events.switchToGuest()
+        assertTrue(events.applyScanned(teamText, deviceSecure = true) is ScanOutcome.Joined)
+        assertEquals(EventMode.Team(team), events.mode.value)
+    }
+
+    @Test
+    fun leaving_in_guest_mode_removes_the_kept_team_code() {
+        val events = repo()
+        events.applyScanned(teamText, deviceSecure = true)
+        events.switchToGuest()
+        events.leave()
+        assertEquals(EventMode.None, events.mode.value)
+        assertEquals(EventMode.None, repo().mode.value)
+        assertFalse(file().exists())
+    }
 }
 
 private fun fairylight.core.event.TeamCode.copyForTest(version: Int) =
