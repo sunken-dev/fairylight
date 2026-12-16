@@ -1,0 +1,57 @@
+name: Website
+
+# fairylight.sunken.dev: the files in site/, the logo, and the newest release APK under /download.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'site/**'
+      - 'logo.svg'
+      - '.github/workflows/pages.yml'
+  # Also started by the release workflow, so the download is always the newest version.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Assemble the site
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir _site
+          cp -R site/. _site/
+          cp logo.svg _site/logo.svg
+          tag=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
+          version="${tag#v}"
+          mkdir _site/download
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern '*.apk' --pattern '*.apk.sha256' --dir _site/download
+          cp "_site/download/Fairylight-$version.apk" _site/download/Fairylight.apk
+          find _site -name '*.html' -exec sed -i "s/{{VERSION}}/$version/g" {} +
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

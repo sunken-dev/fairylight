@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fairylight – event code</title>
+  <meta name="description" content="Discreet calls for help at parties: guests reach the awareness team phone to phone over Bluetooth, no reception needed.">
+  <link rel="icon" href="/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <main>
+    <img src="/logo.svg" alt="" class="logo" width="160" height="160">
+    <h1 lang="en">You scanned an event code</h1>
+    <h1 lang="de">Du hast einen Veranstaltungs-Code gescannt</h1>
+    <p lang="en">Install Fairylight, open it and scan the code again. If the app is installed already, open this link with Fairylight.</p>
+    <p lang="de">Installiere Fairylight, öffne die App und scanne den Code noch einmal. Ist die App schon installiert, öffne diesen Link mit Fairylight.</p>
+    <a class="button" href="/download/Fairylight.apk"><span lang="en">Download for Android</span><span lang="de">Für Android laden</span></a>
+    <p class="small">Version {{VERSION}} · Android 8 or newer</p>
+  </main>
+  <script>
+    // German for German phones, English otherwise.
+    if ((navigator.language || "").toLowerCase().startsWith("de")) document.documentElement.lang = "de";
+  </script>
+</body>
+</html>

@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fairylight</title>
+  <meta name="description" content="Discreet calls for help at parties: guests reach the awareness team phone to phone over Bluetooth, no reception needed.">
+  <link rel="icon" href="/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <main>
+    <img src="/logo.svg" alt="" class="logo" width="160" height="160">
+    <h1>Fairylight</h1>
+    <p lang="en">Reach the awareness team quietly – even without mobile reception. Your call travels from phone to phone over Bluetooth until a team member gets it.</p>
+    <p lang="de">Erreiche das Awareness-Team unauffällig – auch ohne Handyempfang. Dein Ruf geht von Handy zu Handy über Bluetooth, bis ihn jemand vom Team bekommt.</p>
+    <a class="button" href="/download/Fairylight.apk"><span lang="en">Download for Android</span><span lang="de">Für Android laden</span></a>
+    <p class="small">Version {{VERSION}} · Android 8 or newer</p>
+    <ol lang="en">
+      <li>Install the app. Android asks once to allow installs from your browser.</li>
+      <li>Scan the event's code at the entrance.</li>
+      <li>If you need help, hold the firefly.</li>
+    </ol>
+    <ol lang="de">
+      <li>Installiere die App. Android fragt einmal, ob dein Browser Apps installieren darf.</li>
+      <li>Scanne den Code der Veranstaltung am Eingang.</li>
+      <li>Wenn du Hilfe brauchst, halte das Glühwürmchen.</li>
+    </ol>
+  </main>
+  <script>
+    // German for German phones, English otherwise.
+    if ((navigator.language || "").toLowerCase().startsWith("de")) document.documentElement.lang = "de";
+  </script>
+</body>
+</html>
