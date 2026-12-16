@@ -76,6 +76,9 @@ class AppContainer(context: Context, storageAead: Aead?, onEventEnded: ((String)
     private val announceEventEnded: (String) -> Unit = onEventEnded ?: EventEndedNotifier(context.applicationContext)::show
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val clock = MonotonicClock { SystemClock.elapsedRealtime() }
+
+    /** A leaving team phone's goodbye: the radio and the event's messages outlast the event by a moment. */
+    val farewell = fairylight.sunken.dev.service.Farewell { clock.nowMillis() }
     val random = SecureRandom()
 
     val settings = SettingsRepository(context.applicationContext.settingsDataStore)
@@ -349,9 +352,6 @@ class AppContainer(context: Context, storageAead: Aead?, onEventEnded: ((String)
         ReplyFeedback(realTracker, VibratorReplyHaptics(context.applicationContext), notifier::show).start(appScope)
     }
 
-    /** A leaving team phone's goodbye: the radio and the event's messages outlast the event by a moment. */
-    val farewell = fairylight.sunken.dev.service.Farewell { clock.nowMillis() }
-
     /**
      * Leaves tonight's event on the user's request, at once. A team phone first queues the status
      * that tells its teammates it left; [farewell] keeps the radio on until it is out.
@@ -453,8 +453,6 @@ internal fun advertisesOpenCall(state: fairylight.core.GuestAlertState, now: Lon
 
 private const val FINDABLE_AFTER_COMING_MILLIS = 15 * 60_000L
 private const val NO_SIGNAL_DBM = -100
-
-/** How long a leaving team phone keeps its radio on, so its "left" status reaches the others. */
 
 /** One-way: member ids of two events cannot be linked to the same phone. */
 private fun memberIdFor(salt: Long, eventId: EventId): Long {

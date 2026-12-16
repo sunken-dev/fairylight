@@ -133,7 +133,11 @@ class MeshService : Service() {
             val changed = withTimeoutOrNull(CHECK_MILLIS) { container.events.mode.drop(1).first() } ?: continue
             when (ServiceLifetime.afterModeChange(changed.event)) {
                 ModeChange.STOP -> {
-                    if (!afterFarewell()) continue
+                    if (!afterFarewell()) {
+                        // Another event was joined during the goodbye: show it in the notification.
+                        getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification())
+                        continue
+                    }
                     container.techLog.log("service", "event left")
                     shutDown()
                     return
