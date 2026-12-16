@@ -18,6 +18,7 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: write
+      actions: write
       id-token: write
       attestations: write
       artifact-metadata: write
@@ -87,3 +88,9 @@ jobs:
             --target "$GITHUB_SHA" \
             --title "Fairylight $VERSION" \
             --generate-notes
+
+      # Releases made with the workflow token start no other workflows by themselves.
+      - name: Update the website download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref main
