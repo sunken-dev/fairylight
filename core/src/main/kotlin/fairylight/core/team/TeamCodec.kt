@@ -63,6 +63,8 @@ object TeamCodec {
                 if (message.name == null) buffer.put(NO_WHO) else buffer.put(HAS_WHO).putName(message.name)
                 buffer.putShort(message.othersInRange.coerceIn(0, 0xFFFF).toShort()).put(message.heard.size.toByte())
                 message.heard.forEach { buffer.putInt(it.peer).put(it.rssi.coerceIn(-128, 127).toByte()) }
+                require(message.battery == null || message.battery in 0..100) { "Battery out of range" }
+                buffer.put((message.battery ?: UNKNOWN_BATTERY).toByte()).put(if (message.charging) 1 else 0)
             }
             is TeamMessage.BeaconZone -> buffer.put(KIND_BEACON_ZONE).putLong(message.atWall).putLong(message.beaconId).putZone(message.zone).putName(message.by)
         }
@@ -136,7 +138,17 @@ object TeamCodec {
                     val count = buffer.get().toInt() and 0xFF
                     if (count > TeamMessage.MAX_HEARD) return null
                     val heard = List(count) { TeamMessage.Heard(buffer.getInt(), buffer.get().toInt()) }
-                    TeamMessage.Neighbors(member, at, peer, role, zone, name, others, heard)
+                    // Older builds end here; newer ones add the battery and whether it charges.
+                    var battery: Int? = null
+                    var charging = false
+                    if (buffer.hasRemaining()) {
+                        val level = buffer.get().toInt() and 0xFF
+                        val charge = buffer.get().toInt()
+                        if ((level > 100 && level != UNKNOWN_BATTERY) || charge !in 0..1) return null
+                        battery = level.takeIf { it != UNKNOWN_BATTERY }
+                        charging = charge == 1
+                    }
+                    TeamMessage.Neighbors(member, at, peer, role, zone, name, others, heard, battery, charging)
                 }
                 KIND_BEACON_ZONE -> {
                     val beacon = buffer.getLong()
@@ -201,6 +213,8 @@ object TeamCodec {
         return text.takeIf { (allowEmpty || it.isNotBlank()) && it.length <= max }
     }
 }
+
+private const val UNKNOWN_BATTERY = 0xFF
 
 private const val STATUS_FREE: Byte = 0
 private const val STATUS_BUSY: Byte = 1

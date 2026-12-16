@@ -58,6 +58,9 @@ sealed interface TeamMessage {
         val name: String?,
         val othersInRange: Int,
         val heard: List<Heard>,
+        /** Battery in percent (0–100); null when unknown or not shared. Heartbeats of older builds carry none. */
+        val battery: Int? = null,
+        val charging: Boolean = false,
     ) : TeamMessage
 
     /** A team member assigns [zone] to the beacon with the permanent code [beaconId]. */
