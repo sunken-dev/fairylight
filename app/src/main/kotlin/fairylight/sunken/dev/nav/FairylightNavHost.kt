@@ -538,11 +538,14 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                     custom?.let { uri -> runCatching { android.media.RingtoneManager.getRingtone(appContext, uri.toUri())?.getTitle(appContext) }.getOrNull() }
                 }
                 val event = mode.event
-                val ruleNote = when {
-                    event?.silentAlarms == true -> stringResource(R.string.alert_rule_silent)
-                    event?.loudAlarms == true -> stringResource(R.string.alert_rule_loud)
-                    event?.defaultAlarmSound == true -> stringResource(R.string.alert_rule_app_sound)
-                    else -> null
+                // Silent alarms override the rest; loud alarms and the app's sound can both apply.
+                val ruleNote = if (event?.silentAlarms == true) {
+                    stringResource(R.string.alert_rule_silent)
+                } else {
+                    listOfNotNull(
+                        if (event?.loudAlarms == true) stringResource(R.string.alert_rule_loud) else null,
+                        if (event?.defaultAlarmSound == true) stringResource(R.string.alert_rule_app_sound) else null,
+                    ).joinToString(" ").ifEmpty { null }
                 }
                 val picker = rememberLauncherForActivityResult(PickAlertSound()) { picked ->
                     if (picked != null) scope.launch { container.settings.setAlertSoundUri(picked.value) }
