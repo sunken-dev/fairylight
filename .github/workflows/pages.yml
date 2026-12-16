@@ -38,7 +38,9 @@ jobs:
           mkdir _site/download
           gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern '*.apk' --pattern '*.apk.sha256' --dir _site/download
           cp "_site/download/Fairylight-$version.apk" _site/download/Fairylight.apk
-          find _site -name '*.html' -exec sed -i "s/{{VERSION}}/$version/g" {} +
+          (cd _site/download && sha256sum Fairylight.apk > Fairylight.apk.sha256)
+          size="$(stat -c %s _site/download/Fairylight.apk | awk '{ printf "%.1f MB", $1 / 1000000 }')"
+          find _site -name '*.html' -exec sed -i "s/{{VERSION}}/$version/g; s/{{SIZE}}/$size/g" {} +
           # Cloudflare in front of Pages caches styles and images for hours: new URLs per deploy.
           find _site -name '*.html' -exec sed -i "s#/style.css\"#/style.css?v=${GITHUB_SHA::7}\"#g; s#/logo.svg\"#/logo.svg?v=${GITHUB_SHA::7}\"#g" {} +
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
