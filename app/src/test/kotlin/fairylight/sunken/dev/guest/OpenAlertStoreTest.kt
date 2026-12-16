@@ -98,4 +98,15 @@ class OpenAlertStoreTest {
         store().clear()
         assertFalse(tmp.root.resolve("open-alert.tmp").exists())
     }
+
+    @Test
+    fun the_secret_survives_a_restart_so_the_call_can_still_be_cancelled() {
+        val secret = ByteArray(16) { (it * 3).toByte() }
+        store().save(saved.copy(alertId = fairylight.core.CancelProof.alertIdFor(secret), secret = secret))
+        val loaded = store().load()!!
+        assertTrue(secret.contentEquals(loaded.secret))
+        val tracker = GuestAlertTracker(MonotonicClock { 5_000 }) { _, _ -> true }
+        assertTrue(restoreOpenAlert(tracker, loaded, currentBoot = 3, currentEvent = EventId(5)))
+        assertTrue(secret.contentEquals(tracker.cancel()?.secret))
+    }
 }

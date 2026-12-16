@@ -3,6 +3,7 @@ package fairylight.sunken.dev.ui.guest
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import fairylight.core.CancelProof
 import fairylight.core.EventId
 import fairylight.core.GuestAlert
 import fairylight.core.GuestAlertState
@@ -20,6 +21,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlin.random.asKotlinRandom
 
 /** [canAddWristNumber] is false without tonight's code: there is no team key to seal the number for. */
 data class GuestUi(
@@ -81,11 +83,19 @@ class GuestHomeViewModel(
         setWristSent(false)
         viewModelScope.launch {
             try {
-                tracker.onSent(node.send(GuestAlert(zone = zoneHint()), eventId = eventId.value))
+                val secret = CancelProof.newSecret(secureRandom)
+                tracker.onSent(node.send(GuestAlert(zone = zoneHint()), eventId = eventId.value, id = CancelProof.alertIdFor(secret)), secret)
             } finally {
                 sending = false
             }
         }
+    }
+
+    /** "I'm okay now": takes back the open call, so the team stops looking. */
+    fun onImOkay() {
+        val cancel = tracker.cancel() ?: return
+        setWristSent(false)
+        viewModelScope.launch { node.send(cancel, eventId = eventId.value) }
     }
 
     fun onWristNumberSubmitted(number: String) {
@@ -104,5 +114,8 @@ class GuestHomeViewModel(
 
     private companion object {
         const val KEY_WRIST_SENT = "wristSent"
+
+        /** The cancel secret must not be guessable. */
+        val secureRandom = java.security.SecureRandom().asKotlinRandom()
     }
 }

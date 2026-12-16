@@ -18,6 +18,8 @@ data class OpenAlert(
     val boot: Int,
     val eventId: EventId?,
     val zone: ZoneId? = null,
+    /** Lets the guest still cancel the call after a restart (see CancelProof). */
+    val secret: ByteArray? = null,
 )
 
 /**
@@ -29,7 +31,7 @@ class OpenAlertStore(private val file: File) {
         val tmp = File(file.parentFile, file.name + ".tmp")
         try {
             tmp.writeText(
-                listOf(alert.alertId.value, alert.phase.name, alert.sentAt, alert.receivedAt ?: "", alert.boot, alert.eventId?.value ?: "", alert.zone?.value ?: "")
+                listOf(alert.alertId.value, alert.phase.name, alert.sentAt, alert.receivedAt ?: "", alert.boot, alert.eventId?.value ?: "", alert.zone?.value ?: "", alert.secret?.toHex() ?: "")
                     .joinToString(";"),
             )
             if (!tmp.renameTo(file)) {
@@ -42,8 +44,8 @@ class OpenAlertStore(private val file: File) {
 
     fun load(): OpenAlert? = try {
         val parts = file.readText().split(";")
-        // Six fields: written before the zone was kept.
-        if (parts.size !in 6..7) {
+        // Six or seven fields: written before the zone or the cancel secret was kept.
+        if (parts.size !in 6..8) {
             null
         } else {
             OpenAlert(
@@ -54,6 +56,7 @@ class OpenAlertStore(private val file: File) {
                 boot = parts[4].toInt(),
                 eventId = parts[5].takeIf { it.isNotEmpty() }?.let { EventId(it.toInt()) },
                 zone = parts.getOrNull(6)?.takeIf { it.isNotEmpty() }?.let { ZoneId(it.toInt()) },
+                secret = parts.getOrNull(7)?.takeIf { it.isNotEmpty() }?.hexToBytes(),
             )
         }
     } catch (_: IOException) {
@@ -77,7 +80,7 @@ fun openAlertOf(state: GuestAlertState, boot: Int, eventId: EventId?): OpenAlert
     val id = state.alertId ?: return null
     val sentAt = state.sentAtMillis ?: return null
     if (state.phase == GuestPhase.IDLE) return null
-    return OpenAlert(id, state.phase, sentAt, state.receivedAtMillis, boot, eventId, state.zone)
+    return OpenAlert(id, state.phase, sentAt, state.receivedAtMillis, boot, eventId, state.zone, state.cancelSecret)
 }
 
 /**
@@ -91,6 +94,14 @@ fun restoreOpenAlert(tracker: GuestAlertTracker, alert: OpenAlert, currentBoot: 
     val sameBoot = currentBoot != 0 && alert.boot == currentBoot
     val sentAt = if (sameBoot) alert.sentAt else Long.MAX_VALUE
     val receivedAt = if (sameBoot) alert.receivedAt else alert.receivedAt?.let { Long.MAX_VALUE }
-    tracker.restore(alert.alertId, alert.phase, sentAt, receivedAt, alert.zone)
+    tracker.restore(alert.alertId, alert.phase, sentAt, receivedAt, alert.zone, alert.secret)
     return true
+}
+
+private fun ByteArray.toHex(): String = joinToString("") { "%02x".format(it) }
+
+/** Throws IllegalArgumentException (a corrupted file) on anything but pairs of hex digits. */
+private fun String.hexToBytes(): ByteArray {
+    require(length % 2 == 0) { "Odd hex length" }
+    return ByteArray(length / 2) { substring(2 * it, 2 * it + 2).toInt(16).toByte() }
 }

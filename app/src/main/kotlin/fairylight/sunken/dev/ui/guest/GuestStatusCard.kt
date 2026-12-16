@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import fairylight.sunken.dev.ui.theme.LocalReducedMotion
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
@@ -39,6 +40,8 @@ fun GuestStatusCard(
     modifier: Modifier = Modifier,
     liveRegion: LiveRegionMode = LiveRegionMode.Polite,
     announcementPrefix: String? = null,
+    /** A small action at the end of the card, e.g. "I'm okay now"; it never adds a card of its own. */
+    action: (@Composable () -> Unit)? = null,
 ) {
     val (container, content, icon) = toneStyle(tone)
     val reducedMotion = LocalReducedMotion.current
@@ -51,12 +54,14 @@ fun GuestStatusCard(
         colors = CardDefaults.cardColors(containerColor = container, contentColor = content),
     ) {
         Row(
-            Modifier.padding(16.dp),
+            // A text button (40 dp) takes the room of the vertical padding, so the card keeps the height it has without one.
+            Modifier.padding(if (action != null) PaddingValues(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp) else PaddingValues(16.dp)),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(icon, contentDescription = null)
-            Text(text, style = MaterialTheme.typography.titleMedium)
+            Text(text, style = MaterialTheme.typography.titleMedium, modifier = if (action != null) Modifier.weight(1f) else Modifier)
+            action?.invoke()
         }
     }
 }

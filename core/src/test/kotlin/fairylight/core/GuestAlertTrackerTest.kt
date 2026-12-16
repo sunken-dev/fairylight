@@ -219,4 +219,29 @@ class GuestAlertTrackerTest {
         assertEquals(10, tracker.state.value.sentAtMillis)
         assertEquals(20, tracker.state.value.receivedAtMillis)
     }
+
+    @Test
+    fun cancelling_returns_to_idle_and_keeps_a_note() {
+        val secret = CancelProof.newSecret(kotlin.random.Random(1))
+        val sent = envelope(GuestAlert(zone = null), id = CancelProof.alertIdFor(secret))
+        tracker.onSent(sent, secret)
+        clock.advance(30)
+        val cancel = tracker.cancel()
+        assertEquals(sent.id, cancel?.alertId)
+        assertTrue(CancelProof.proves(cancel!!.alertId, cancel.secret))
+        assertEquals(GuestPhase.IDLE, phase())
+        assertEquals(clock.nowMillis(), tracker.state.value.cancelledAtMillis)
+        tracker.onReceived(reply(sent.id, ReplyKind.COMING, validSignature))
+        assertEquals(GuestPhase.IDLE, phase(), "a late reply does not reopen it")
+        tracker.onSent(alert())
+        assertNull(tracker.state.value.cancelledAtMillis)
+    }
+
+    @Test
+    fun nothing_to_cancel_without_an_open_call_or_its_secret() {
+        assertNull(tracker.cancel())
+        sentAlert()
+        assertNull(tracker.cancel())
+        assertEquals(GuestPhase.SENT, phase())
+    }
 }

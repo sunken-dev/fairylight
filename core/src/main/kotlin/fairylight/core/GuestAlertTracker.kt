@@ -19,6 +19,10 @@ data class GuestAlertState(
     val comingAtMillis: Long? = null,
     /** The zone the alert was sent with, so it can be sent again unchanged. */
     val zone: ZoneId? = null,
+    /** Proves the open call is this phone's own, to cancel it (see CancelProof); null for calls without one. */
+    val cancelSecret: ByteArray? = null,
+    /** When the guest last said "I'm okay now", on the monotonic clock; cleared by the next call. */
+    val cancelledAtMillis: Long? = null,
 )
 
 /**
@@ -34,9 +38,11 @@ class GuestAlertTracker(
     val state: StateFlow<GuestAlertState> = _state.asStateFlow()
 
     @Synchronized
-    fun onSent(alert: Envelope) {
+    fun onSent(alert: Envelope, cancelSecret: ByteArray? = null) {
         _state.update {
             it.copy(
+                cancelSecret = cancelSecret,
+                cancelledAtMillis = null,
                 phase = GuestPhase.SENT,
                 alertId = alert.id,
                 showFallback = false,
@@ -65,6 +71,17 @@ class GuestAlertTracker(
                 _state.update { it.copy(phase = GuestPhase.COMING, showFallback = false, comingAtMillis = clock.nowMillis()) }
             }
         }
+    }
+
+    /** Ends the open call on the guest's word; null when nothing is open or the call has no proof. */
+    @Synchronized
+    fun cancel(): GuestCancel? {
+        val s = _state.value
+        if (s.phase == GuestPhase.IDLE) return null
+        val id = s.alertId ?: return null
+        val secret = s.cancelSecret?.takeIf { CancelProof.proves(id, it) } ?: return null
+        _state.update { GuestAlertState(noPeersNearby = it.noPeersNearby, hasEventCode = it.hasEventCode, cancelledAtMillis = clock.nowMillis()) }
+        return GuestCancel(id, secret)
     }
 
     /** Back to no alert, e.g. when tonight's event is wiped or left. */
@@ -98,9 +115,10 @@ class GuestAlertTracker(
     }
 
     @Synchronized
-    fun restore(alertId: MessageId, phase: GuestPhase, sentAtMillis: Long, receivedAtMillis: Long?, zone: ZoneId? = null) {
+    fun restore(alertId: MessageId, phase: GuestPhase, sentAtMillis: Long, receivedAtMillis: Long?, zone: ZoneId? = null, cancelSecret: ByteArray? = null) {
         _state.update {
             it.copy(
+                cancelSecret = cancelSecret,
                 phase = phase,
                 alertId = alertId,
                 sentAtMillis = sentAtMillis,

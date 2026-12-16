@@ -169,6 +169,7 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                     step = step,
                     onBulbTriggered = vm::onBulbTriggered,
                     onWristNumberSubmitted = vm::onWristNumberSubmitted,
+                    onImOkay = vm::onImOkay,
                     onNext = tutorial::next,
                     onSkip = { leave() },
                     onFinish = { leave() },
@@ -386,6 +387,7 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                         publicAlerts = publicAlerts,
                         onBulbTriggered = vm::onBulbTriggered,
                         onWristNumberSubmitted = vm::onWristNumberSubmitted,
+                        onImOkay = vm::onImOkay,
                         onOpenSettings = { backStack.add(Route.Settings) },
                         banner = { SetupBanner(setup.step, onFix = { backStack.add(Route.Setup) }) },
                     )

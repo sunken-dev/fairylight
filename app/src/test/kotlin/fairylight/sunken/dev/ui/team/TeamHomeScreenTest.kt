@@ -409,6 +409,15 @@ class TeamHomeScreenTest {
 
     @Test
     @Config(qualifiers = "w411dp-h2400dp")
+    fun a_cancelled_call_says_so_and_has_no_buttons() {
+        show(TeamUi.EMPTY.copy(alerts = listOf(alert(TeamAlertPhase.CANCELLED)), monoNow = now, wallNow = now))
+        rule.onNodeWithText("Cancelled by the guest").assertIsDisplayed()
+        rule.onNodeWithText("I'm coming").assertDoesNotExist()
+        rule.onNodeWithText("Resolved").assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h2400dp")
     fun earlier_items_can_be_filtered_into_alerts_and_reports() {
         val closed = alert(TeamAlertPhase.RESOLVED).copy(resolvedBy = "Kim")
         val found = fairylight.core.team.MissingPerson(MessageId(9), "Alex", "", "Sam", now - 10 * minute, foundBy = "Kim", foundAtWall = now - 5 * minute)

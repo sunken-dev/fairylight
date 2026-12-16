@@ -90,6 +90,13 @@ class TeamNotesTest {
     }
 
     @Test
+    fun a_cancelled_alert_note_goes() {
+        notes.update(empty)
+        assertEquals(listOf("alert:1"), shown(notes.update(TeamState(alerts = listOf(alert(1, TeamAlertPhase.COMING, comingBy = "Kim"))))).map { it.tag })
+        assertEquals(listOf("alert:1"), cancelled(notes.update(TeamState(alerts = listOf(alert(1, TeamAlertPhase.CANCELLED))))))
+    }
+
+    @Test
     fun a_missing_person_stays_until_found() {
         notes.update(empty)
         val person = MissingPerson(MessageId(9), "Alex", "", "Sam", 10)

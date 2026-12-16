@@ -42,7 +42,9 @@ class GuestHomeScreenTest {
 
     private var scanned = 0
 
-    private fun show(ui: GuestUi, fontScale: Float = 1f, onScanCode: (() -> Unit)? = null) {
+    private var okay = 0
+
+    private fun show(ui: GuestUi, fontScale: Float = 1f, onScanCode: (() -> Unit)? = null, onImOkay: (() -> Unit)? = null) {
         rule.setContent {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
@@ -54,6 +56,7 @@ class GuestHomeScreenTest {
                         onWristNumberSubmitted = {},
                         onOpenSettings = {},
                         onScanCode = onScanCode,
+                        onImOkay = onImOkay,
                     )
                 }
             }
@@ -275,5 +278,65 @@ class GuestHomeScreenTest {
         rule.onNodeWithContentDescription("Call the awareness team").performScrollTo().assertIsDisplayed()
         rule.onNodeWithText("No answer yet. Go to the bar or the meeting point.").performScrollTo().assertIsDisplayed()
         rule.onNodeWithContentDescription("Settings").assertIsDisplayed()
+    }
+
+    @Test
+    fun an_open_call_offers_im_okay_and_asks_first() {
+        show(state(GuestPhase.SENT), onImOkay = { okay++ })
+        rule.onNodeWithText("I'm okay now").performScrollTo().performClick()
+        assertEquals(0, okay)
+        rule.onNodeWithText("Tell the team you're okay?").assertIsDisplayed()
+        rule.onNodeWithText("I'm okay").performClick()
+        assertEquals(1, okay)
+    }
+
+    @Test
+    fun im_okay_is_only_offered_while_a_call_is_open() {
+        show(state(GuestPhase.IDLE), onImOkay = { okay++ })
+        rule.onNodeWithText("I'm okay now").assertDoesNotExist()
+    }
+
+    @Test
+    fun after_cancelling_the_guest_sees_the_team_knows() {
+        show(state(GuestPhase.IDLE).let { it.copy(alert = it.alert.copy(cancelledAtMillis = 5)) }, onImOkay = { okay++ })
+        rule.onNodeWithText("The team knows you're okay.").performScrollTo().assertIsDisplayed()
+    }
+
+    private fun fireflyTop(fontScale: Float, withOkay: Boolean): Float {
+        val offered = androidx.compose.runtime.mutableStateOf(false)
+        rule.setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
+                FairylightTheme {
+                    GuestHomeScreen(
+                        ui = state(GuestPhase.RECEIVED),
+                        practiceBanner = false,
+                        onBulbTriggered = {},
+                        onWristNumberSubmitted = {},
+                        onOpenSettings = {},
+                        onImOkay = if (offered.value) ({ okay++ }) else null,
+                    )
+                }
+            }
+        }
+        val without = rule.onNodeWithContentDescription("Call the awareness team").getBoundsInRoot().top.value
+        offered.value = withOkay
+        rule.waitForIdle()
+        rule.mainClock.advanceTimeBy(1_000)
+        val with = rule.onNodeWithContentDescription("Call the awareness team").getBoundsInRoot().top.value
+        assertEquals("the firefly keeps its place", without, with, 0.5f)
+        return with
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h740dp")
+    fun im_okay_does_not_move_the_firefly() {
+        fireflyTop(fontScale = 1f, withOkay = true)
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h740dp")
+    fun im_okay_does_not_move_the_firefly_with_large_text() {
+        fireflyTop(fontScale = 2f, withOkay = true)
     }
 }

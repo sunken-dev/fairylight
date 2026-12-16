@@ -362,6 +362,7 @@ private fun alertTitle(team: TeamCode, alert: TeamAlert): String {
 @Composable
 private fun phaseText(alert: TeamAlert): String = when {
     alert.phase == TeamAlertPhase.RESOLVED -> stringResource(R.string.alert_state_resolved, alert.resolvedBy ?: "")
+    alert.phase == TeamAlertPhase.CANCELLED -> stringResource(R.string.alert_state_cancelled)
     alert.comingIsMe -> stringResource(R.string.alert_state_coming_me)
     alert.teammate != null && alert.phase == TeamAlertPhase.COMING ->
         alert.comingBy?.let { stringResource(R.string.team_call_coming_by, it) } ?: stringResource(R.string.alert_state_coming)

@@ -93,6 +93,21 @@ class GuestHomeViewModelTest {
     }
 
     @Test
+    fun im_okay_sends_a_cancel_only_this_phone_can_prove() = runTest(dispatcher) {
+        val f = Fixture(this)
+        runCurrent()
+        f.vm.onBulbTriggered()
+        runCurrent()
+        val call = f.atTeam.single { it.body is GuestAlert }
+        f.vm.onImOkay()
+        runCurrent()
+        val cancel = f.atTeam.single { it.body is fairylight.core.GuestCancel }.body as fairylight.core.GuestCancel
+        assertEquals(call.id, cancel.alertId)
+        assertTrue(fairylight.core.CancelProof.proves(call.id, cancel.secret))
+        assertEquals(GuestPhase.IDLE, f.vm.ui.value.alert.phase)
+    }
+
+    @Test
     fun trigger_sends_one_alert_and_enters_sent() = runTest(dispatcher) {
         val f = Fixture(this)
         runCurrent()

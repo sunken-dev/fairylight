@@ -19,12 +19,14 @@ fun PracticeScreen(
     onFinish: () -> Unit,
     onKeepPractising: () -> Unit,
     onClose: () -> Unit,
+    onImOkay: () -> Unit = {},
 ) {
     GuestHomeScreen(
         ui = ui,
         practiceBanner = true,
         onBulbTriggered = onBulbTriggered,
         onWristNumberSubmitted = onWristNumberSubmitted,
+        onImOkay = onImOkay,
         onOpenSettings = null,
         onClose = onClose,
         guide = if (step == TutorialStep.SANDBOX) null else {
