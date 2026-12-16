@@ -359,7 +359,9 @@ class AppContainer(context: Context, storageAead: Aead?, onEventEnded: ((String)
                 val log = fairylight.core.PublicAlertLog(entrance.event.eventId, verifier::verify, verifier::verifyWithdrawal, allowed = entrance.event.publicAlerts)
                 publicLog = log
                 launch { log.alerts.collect { _publicAlerts.value = it } }
-                realNode.delivered.collect(log::onDelivered)
+                launch(start = CoroutineStart.UNDISPATCHED) { realNode.delivered.collect(log::onDelivered) }
+                // What this phone already holds (e.g. after switching between team and guest mode).
+                realNode.held().forEach(log::onDelivered)
             }
         }
     }

@@ -93,6 +93,34 @@ class AppContainerTest {
     }
 
     @Test
+    fun switching_to_guest_mode_keeps_the_event_and_switching_back_needs_no_scan() {
+        val context = ApplicationProvider.getApplicationContext<FairylightApp>()
+        val aead = com.google.crypto.tink.KeysetHandle.generateNew(
+            com.google.crypto.tink.aead.PredefinedAeadParameters.AES256_GCM, EventKeys.config,
+        ).getPrimitive(EventKeys.config, com.google.crypto.tink.Aead::class.java)
+        val fresh = AppContainer(context, aead, onEventEnded = {})
+        val now = System.currentTimeMillis()
+        fresh.events.createEvent(EventInfo(EventId(13), "Party", now, now + 3_600_000L, 1, listOf("Bar")))
+        runBlocking {
+            withTimeout(5_000) { while (fresh.team.value == null) kotlinx.coroutines.delay(10) }
+            assertTrue(fresh.team.value!!.sendPublicAlert("Exit B is closed"))
+            withTimeout(5_000) { fresh.publicAlerts.first { it.isNotEmpty() } }
+            val held = fresh.realNode.storedCount
+
+            assertTrue(fresh.switchToGuest())
+            withTimeout(1_000) { while (fresh.team.value != null) kotlinx.coroutines.delay(10) }
+            assertTrue((fresh.events.mode.value as fairylight.sunken.dev.event.EventMode.Guest).keptTeam != null)
+            assertTrue("nothing of the event is wiped", fresh.realNode.storedCount >= held)
+            withTimeout(5_000) { fresh.publicAlerts.first { it.isNotEmpty() } }
+
+            assertTrue(fresh.events.switchToTeam())
+            withTimeout(5_000) { while (fresh.team.value == null) kotlinx.coroutines.delay(10) }
+            withTimeout(5_000) { fresh.publicAlerts.first { it.isNotEmpty() } }
+            fresh.events.leave()
+        }
+    }
+
+    @Test
     fun ended_event_is_left_automatically_and_announced() {
         val context = ApplicationProvider.getApplicationContext<FairylightApp>()
         val aead = com.google.crypto.tink.KeysetHandle.generateNew(
