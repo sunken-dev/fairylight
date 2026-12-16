@@ -488,4 +488,9 @@
         <item quantity="other">alle %1$d Min.</item>
     </plurals>
     <string name="organizer_heartbeat_hint">Kürzer braucht mehr Akku. 5 Min. passen meist.</string>
+    <string name="tile_label">Team rufen</string>
+    <string name="tile_ready">Zweimal tippen zum Rufen</string>
+    <string name="tile_armed">Noch einmal tippen zum Rufen</string>
+    <string name="tile_no_code">Erst den Gäste-Code scannen</string>
+    <string name="tile_team">Nur auf Gäste-Handys</string>
 </resources>
