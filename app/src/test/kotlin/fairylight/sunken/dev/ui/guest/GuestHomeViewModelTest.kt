@@ -68,6 +68,7 @@ class GuestHomeViewModelTest {
         sealer: WristNumberSealer? = PracticeWristSealer,
         eventId: EventId? = null,
         zoneHint: fairylight.core.ZoneId? = null,
+        savedNumber: String? = null,
     ) {
         val air = InMemoryAir()
         val guest = MeshNode(PeerId(1), air.radioFor(PeerId(1)), MeshStore(clock), scope.backgroundScope)
@@ -80,8 +81,18 @@ class GuestHomeViewModelTest {
         init {
             air.link(PeerId(1), PeerId(2))
             scope.backgroundScope.launch { team.delivered.collect { atTeam += it } }
-            vm = GuestHomeViewModel(guest, tracker, MutableStateFlow(sealer), MutableStateFlow(eventId), saved, haptics, zoneHint = { zoneHint })
+            vm = GuestHomeViewModel(guest, tracker, MutableStateFlow(sealer), MutableStateFlow(eventId), saved, haptics, zoneHint = { zoneHint }, savedWristNumber = MutableStateFlow(savedNumber))
         }
+    }
+
+    @Test
+    fun a_number_saved_ahead_counts_as_sent_with_every_call() = runTest(dispatcher) {
+        val f = Fixture(this, savedNumber = "17")
+        runCurrent()
+        assertFalse("no call yet", f.vm.ui.value.wristNumberSent)
+        f.vm.onBulbTriggered()
+        runCurrent()
+        assertTrue(f.vm.ui.value.wristNumberSent)
     }
 
     @Test

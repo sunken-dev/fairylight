@@ -267,6 +267,7 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                         caller = container.guestCaller,
                         // Real replies are felt through the app-wide ReplyFeedback, also with the screen closed.
                         haptics = NoReplyHaptics,
+                        savedWristNumber = container.savedWristNumber,
                     )
                 }
                 val ui by vm.ui.collectAsStateWithLifecycle()
@@ -414,13 +415,13 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
             }
             entry<Route.Scan> {
                 val vm = viewModel { ScanViewModel(container.events, deviceSecure = { isDeviceSecure(appContext) }) }
-                ScanScreen(viewModel = vm, onDone = { backStack.removeLastOrNull() }, onBack = { backStack.removeLastOrNull() })
+                ScanScreen(viewModel = vm, onDone = { backStack.removeLastOrNull() }, onBack = { backStack.removeLastOrNull() }, onWristNumber = { number -> container.events.mode.value.event?.eventId?.let { id -> container.appScope.launch { container.settings.setWristNumber(id, number) } } })
             }
             entry<Route.ImportCode> { key ->
                 val vm = viewModel {
                     ScanViewModel(container.events, deviceSecure = { isDeviceSecure(appContext) }).also { it.onScanned(key.text) }
                 }
-                ScanScreen(viewModel = vm, onDone = { backStack.removeLastOrNull() }, onBack = { backStack.removeLastOrNull() }, importing = true)
+                ScanScreen(viewModel = vm, onDone = { backStack.removeLastOrNull() }, onBack = { backStack.removeLastOrNull() }, importing = true, onWristNumber = { number -> container.events.mode.value.event?.eventId?.let { id -> container.appScope.launch { container.settings.setWristNumber(id, number) } } })
             }
             entry<Route.NewEvent> {
                 val nameTemplate = stringResource(R.string.organizer_default_name)
@@ -570,6 +571,7 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                 var editingMe by rememberSaveable { mutableStateOf(false) }
                 val settingsScope = rememberCoroutineScope()
                 val shareBattery by container.shareBattery.collectAsStateWithLifecycle()
+                val savedWrist by container.savedWristNumber.collectAsStateWithLifecycle()
                 if (editingMe) {
                     ProfileDialog(
                         initial = (me as? ProfileState.Loaded)?.profile,
@@ -650,6 +652,9 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                     onOrganize = { backStack.add(Route.NewEvent) },
                     onShowCodes = { backStack.add(Route.Codes) },
                     onLeaveEvent = { container.appScope.launch { container.leaveEvent() } },
+                    wristIdentity = (mode as? EventMode.Guest)?.entrance?.event?.identity?.takeIf { it.allowsNumber },
+                    wristNumber = savedWrist.orEmpty(),
+                    onWristNumber = { number -> container.events.mode.value.event?.eventId?.let { id -> container.appScope.launch { container.settings.setWristNumber(id, number) } } },
                     onShareCode = { shareTonightsCode(context, resources, mode) },
                     onAboutTapped = {
                         // Hidden debug screen: seven taps on About, on every phone (plan-13 design, item 7).

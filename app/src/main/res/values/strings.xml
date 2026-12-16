@@ -10,6 +10,11 @@
     <string name="settings_language">Language</string>
     <string name="settings_language_summary">Choose the app language</string>
     <string name="settings_about">About</string>
+    <string name="settings_group_tonight">Tonight\'s event</string>
+    <string name="settings_wrist">Wrist number</string>
+    <string name="settings_wrist_unset">Not given yet</string>
+    <string name="settings_wrist_set">%1$s · sent with every call</string>
+    <string name="settings_wrist_save">Save</string>
     <string name="settings_version">Version %1$s · Build %2$d · %3$s</string>
     <string name="bulb_label">Hold for 2 seconds\nto call the awareness team</string>
     <string name="bulb_action">Call the awareness team</string>
@@ -25,6 +30,7 @@
     <string name="guest_no_code">Scan the guest code to see when the team has your call.</string>
     <string name="wrist_label">Wrist number (optional)</string>
     <string name="wrist_hint">Only the team can read it.</string>
+    <string name="wrist_ahead_hint">Sent with every call. Only the team can read it.</string>
     <string name="wrist_send">Send number</string>
     <string name="wrist_sent">Wrist number sent</string>
     <string name="practice_banner">Nothing is sent</string>

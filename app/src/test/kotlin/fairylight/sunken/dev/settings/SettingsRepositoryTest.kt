@@ -53,6 +53,21 @@ class SettingsRepositoryTest {
         withRepository { repo -> assertEquals(false, repo.shareBattery.first()) }
     }
 
+    @Test
+    fun the_wristband_number_is_kept_per_event_and_wiped_with_it() {
+        withRepository { repo ->
+            assertEquals(null, repo.wristNumber(EventId(1)).first())
+            repo.setWristNumber(EventId(1), "17")
+            assertEquals("17", repo.wristNumber(EventId(1)).first())
+            assertEquals("another event's number", null, repo.wristNumber(EventId(2)).first())
+            repo.setWristNumber(EventId(1), "")
+            assertEquals(null, repo.wristNumber(EventId(1)).first())
+            repo.setWristNumber(EventId(1), "18")
+            repo.clearEventData()
+            assertEquals(null, repo.wristNumber(EventId(1)).first())
+        }
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun empty_names_are_refused() {
         withRepository { repo -> repo.setUserProfile(UserProfile(" ", null)) }

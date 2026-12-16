@@ -4,6 +4,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import fairylight.sunken.dev.ui.theme.FairylightTheme
@@ -19,7 +20,14 @@ class SettingsScreenTest {
 
     private val calls = mutableListOf<String>()
 
-    private fun show(state: EventSettingsState, switchToGuest: Boolean = false, switchToTeam: Boolean = false, shareBattery: Boolean? = null) {
+    private fun show(
+        state: EventSettingsState,
+        switchToGuest: Boolean = false,
+        switchToTeam: Boolean = false,
+        shareBattery: Boolean? = null,
+        wristIdentity: fairylight.core.event.GuestIdentity? = null,
+        wristNumber: String = "",
+    ) {
         rule.setContent {
             FairylightTheme {
                 SettingsScreen(
@@ -38,6 +46,9 @@ class SettingsScreenTest {
                     onOrganize = { calls += "organize" },
                     onShowCodes = { calls += "codes" },
                     onLeaveEvent = { calls += "leave" },
+                    wristIdentity = wristIdentity,
+                    wristNumber = wristNumber,
+                    onWristNumber = { calls += "wrist $it" },
                 )
             }
         }
@@ -48,6 +59,28 @@ class SettingsScreenTest {
         show(EventSettingsState.NONE)
         val info = "Version ${fairylight.sunken.dev.BuildConfig.VERSION_NAME} · Build ${fairylight.sunken.dev.BuildConfig.VERSION_CODE} · ${fairylight.sunken.dev.BuildConfig.GIT_SHA}"
         rule.onNodeWithText(info).performScrollTo()
+    }
+
+    @Test
+    fun a_guest_can_give_the_wristband_number_for_tonight_ahead() {
+        show(EventSettingsState.GUEST, wristIdentity = fairylight.core.event.GuestIdentity.WRIST_NUMBER)
+        rule.onNodeWithText("Tonight's event").performScrollTo()
+        rule.onNodeWithText("Not given yet").performScrollTo().performClick()
+        rule.onNodeWithText("Wrist number (optional)").performTextInput("17")
+        rule.onNodeWithText("Save").performClick()
+        assertEquals(listOf("wrist 17"), calls)
+    }
+
+    @Test
+    fun a_saved_number_is_shown_and_the_section_is_hidden_without_one_to_give() {
+        show(EventSettingsState.GUEST, wristIdentity = fairylight.core.event.GuestIdentity.WRIST_NUMBER, wristNumber = "17")
+        rule.onNodeWithText("17 · sent with every call").performScrollTo()
+    }
+
+    @Test
+    fun no_wristband_section_when_the_event_does_not_ask_for_numbers() {
+        show(EventSettingsState.GUEST)
+        rule.onNodeWithText("Tonight's event").assertDoesNotExist()
     }
 
     @Test

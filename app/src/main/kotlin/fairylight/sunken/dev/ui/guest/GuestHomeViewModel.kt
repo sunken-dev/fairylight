@@ -47,14 +47,21 @@ class GuestHomeViewModel(
     zoneHint: () -> fairylight.core.ZoneId? = { null },
     /** Sends the call; shared with the lock-screen tile for the real mesh. */
     private val caller: GuestCaller = GuestCaller(node, tracker, { eventId.value }, zoneHint),
+    /** The number given ahead for tonight; the caller sends it with every call. */
+    private val savedWristNumber: StateFlow<String?> = MutableStateFlow(null),
 ) : ViewModel(*closeables.toTypedArray()) {
 
     /** The call the wrist number was sent with; a later call (also one from the tile) asks again. */
     private val wristSentFor = MutableStateFlow(saved?.get<Long>(KEY_WRIST_SENT_FOR))
 
     val ui: StateFlow<GuestUi> =
-        combine(tracker.state, wristSentFor, sealer, identity) { alert, sentFor, sealer, identity -> GuestUi(alert, sentFor.matches(alert), sealer != null, identity) }
-            .stateIn(viewModelScope, SharingStarted.Eagerly, GuestUi(tracker.state.value, wristSentFor.value.matches(tracker.state.value), sealer.value != null, identity.value))
+        combine(tracker.state, wristSentFor, sealer, identity, savedWristNumber) { alert, sentFor, sealer, identity, saved ->
+            GuestUi(alert, sentFor.matches(alert) || sentAhead(saved, alert), sealer != null, identity)
+        }.stateIn(
+            viewModelScope,
+            SharingStarted.Eagerly,
+            GuestUi(tracker.state.value, wristSentFor.value.matches(tracker.state.value) || sentAhead(savedWristNumber.value, tracker.state.value), sealer.value != null, identity.value),
+        )
 
     init {
         viewModelScope.launch {
@@ -103,6 +110,8 @@ class GuestHomeViewModel(
     }
 
     private fun Long?.matches(alert: GuestAlertState): Boolean = this != null && alert.alertId?.value == this
+
+    private fun sentAhead(saved: String?, alert: GuestAlertState): Boolean = !saved.isNullOrEmpty() && alert.alertId != null
 
     private companion object {
         const val KEY_WRIST_SENT_FOR = "wristSentFor"

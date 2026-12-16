@@ -59,6 +59,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import fairylight.sunken.dev.ui.common.IconBadge
 import fairylight.sunken.dev.BuildConfig
+import fairylight.core.event.GuestIdentity
+import fairylight.sunken.dev.ui.guest.SavedWristNumberInput
+import androidx.compose.material.icons.filled.Edit
 import fairylight.sunken.dev.R
 
 /** What the settings screen needs to know about tonight's event. */
@@ -89,9 +92,14 @@ fun SettingsScreen(
     /** Whether this team phone shares its battery level; null hides the switch (no team phone). */
     shareBattery: Boolean? = null,
     onShareBattery: (Boolean) -> Unit = {},
+    /** How tonight's event lets guests identify themselves; non-null shows "Tonight's event" with the number given ahead. */
+    wristIdentity: GuestIdentity? = null,
+    wristNumber: String = "",
+    onWristNumber: (String) -> Unit = {},
 ) {
     val context = LocalContext.current
     var confirmLeave by rememberSaveable { mutableStateOf(false) }
+    var editingWrist by rememberSaveable { mutableStateOf(false) }
     var confirmGuestMode by rememberSaveable { mutableStateOf(false) }
     Scaffold(
         containerColor = Color.Transparent,
@@ -113,6 +121,17 @@ fun SettingsScreen(
         ) {
             SettingsGroup(stringResource(R.string.settings_group_you)) {
                 SettingsRow(Icons.Filled.Person, stringResource(R.string.settings_profile), profile ?: stringResource(R.string.settings_profile_unset), onEditProfile)
+            }
+            if (wristIdentity != null) {
+                // Only while the event runs; given here, it goes out with every call (plan-13 design, item 9).
+                SettingsGroup(stringResource(R.string.settings_group_tonight)) {
+                    SettingsRow(
+                        Icons.Filled.Edit,
+                        stringResource(if (wristIdentity.allowsName) R.string.identity_name_or_number else R.string.settings_wrist),
+                        if (wristNumber.isEmpty()) stringResource(R.string.settings_wrist_unset) else stringResource(R.string.settings_wrist_set, wristNumber),
+                        onClick = { editingWrist = true },
+                    )
+                }
             }
             SettingsGroup(stringResource(R.string.settings_group_alerts)) {
                 SettingsRow(Icons.Filled.Notifications, stringResource(R.string.settings_alert_settings), stringResource(R.string.settings_alert_settings_summary), onAlertSettings)
@@ -202,6 +221,22 @@ fun SettingsScreen(
                 }) { Text(stringResource(R.string.settings_guest_mode_confirm)) }
             },
             dismissButton = { TextButton(onClick = { confirmGuestMode = false }) { Text(stringResource(R.string.bulb_confirm_cancel)) } },
+        )
+    }
+
+    if (editingWrist && wristIdentity != null) {
+        var number by rememberSaveable { mutableStateOf(wristNumber) }
+        AlertDialog(
+            onDismissRequest = { editingWrist = false },
+            title = { Text(stringResource(if (wristIdentity.allowsName) R.string.identity_name_or_number else R.string.settings_wrist)) },
+            text = { SavedWristNumberInput(wristIdentity, number, onValueChange = { number = it }) },
+            confirmButton = {
+                TextButton(onClick = {
+                    editingWrist = false
+                    onWristNumber(wristIdentity.limit(number))
+                }) { Text(stringResource(R.string.settings_wrist_save)) }
+            },
+            dismissButton = { TextButton(onClick = { editingWrist = false }) { Text(stringResource(R.string.bulb_confirm_cancel)) } },
         )
     }
 

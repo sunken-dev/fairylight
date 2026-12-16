@@ -109,7 +109,26 @@ class AppContainer(context: Context, storageAead: Aead?, onEventEnded: ((String)
     val realTracker = GuestAlertTracker(clock, verifier = null).also { appScope.followNode(it, realNode) }
 
     /** The guest's call, shared by the firefly and the lock-screen tile so only one goes out at a time. */
-    val guestCaller by lazy { fairylight.sunken.dev.guest.GuestCaller(realNode, realTracker, { currentEventId.value }, radio::strongestAnchorZone) }
+    val guestCaller by lazy {
+        fairylight.sunken.dev.guest.GuestCaller(
+            realNode,
+            realTracker,
+            { currentEventId.value },
+            radio::strongestAnchorZone,
+            savedWristNumber = {
+                val event = events.mode.value.event
+                val number = event?.identity?.takeIf { it.allowsNumber }
+                    ?.limit(settings.wristNumber(event.eventId).first().orEmpty())?.takeIf { it.isNotEmpty() }
+                val sealer = wristSealer.value
+                if (number != null && sealer != null) sealer to number else null
+            },
+        )
+    }
+
+    /** The guest's wristband number given ahead for tonight's event; null when none. */
+    val savedWristNumber: StateFlow<String?> by lazy {
+        currentEventId.flatMapLatest { id -> id?.let(settings::wristNumber) ?: flowOf(null) }.stateIn(appScope, SharingStarted.Eagerly, null)
+    }
 
     val currentEventId: StateFlow<EventId?> =
         events.mode.map { it.event?.eventId }.stateIn(appScope, SharingStarted.Eagerly, events.mode.value.event?.eventId)

@@ -6,7 +6,9 @@ import fairylight.core.GuestAlert
 import fairylight.core.GuestAlertTracker
 import fairylight.core.GuestPhase
 import fairylight.core.MeshNode
+import fairylight.core.WristNumber
 import fairylight.core.ZoneId
+import fairylight.sunken.dev.crypto.WristNumberSealer
 import java.security.SecureRandom
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.random.Random
@@ -21,6 +23,8 @@ class GuestCaller(
     private val zoneHint: () -> ZoneId?,
     /** The cancel secret must not be guessable. */
     private val random: Random = SecureRandom().asKotlinRandom(),
+    /** The wristband number saved for tonight and how to seal it for the team; null sends none. */
+    private val savedWristNumber: suspend () -> Pair<WristNumberSealer, String>? = { null },
 ) {
     private val sending = AtomicBoolean(false)
 
@@ -36,7 +40,12 @@ class GuestCaller(
         if (!canCall() || !sending.compareAndSet(false, true)) return false
         try {
             val secret = CancelProof.newSecret(random)
-            tracker.onSent(node.send(GuestAlert(zone = zoneHint()), eventId = eventId(), id = CancelProof.alertIdFor(secret)), secret)
+            val event = eventId()
+            val sent = node.send(GuestAlert(zone = zoneHint()), eventId = event, id = CancelProof.alertIdFor(secret))
+            tracker.onSent(sent, secret)
+            val alertId = sent.id
+            // Saved ahead, so the guest need not type it now; sealed to this call like a typed one.
+            savedWristNumber()?.let { (sealer, number) -> node.send(WristNumber(alertId, sealer.seal(alertId, number)), eventId = event) }
             return true
         } finally {
             sending.set(false)
