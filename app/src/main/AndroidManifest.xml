@@ -84,6 +84,19 @@
             android:exported="false"
             android:foregroundServiceType="connectedDevice" />
 
+        <!-- showWhenLocked in the manifest: Android 14+ opens it from the tile through the system UI, which only reads this. -->
+        <activity
+            android:name=".guest.LockScreenCallActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:noHistory="true"
+            android:screenOrientation="portrait"
+            android:showWhenLocked="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Fairylight"
+            tools:ignore="LockedOrientationActivity,DiscouragedApi"
+            tools:targetApi="27" />
+
         <service
             android:name=".guest.CallTileService"
             android:exported="true"

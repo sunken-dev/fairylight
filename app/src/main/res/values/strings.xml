@@ -490,8 +490,7 @@
     </plurals>
     <string name="organizer_heartbeat_hint">Shorter uses more battery. 5 min fits most.</string>
     <string name="tile_label">Call the team</string>
-    <string name="tile_ready">Tap twice to call</string>
-    <string name="tile_armed">Tap again to call</string>
+    <string name="tile_ready">Tap, then hold the firefly</string>
     <string name="tile_no_code">Scan the guest code first</string>
     <string name="tile_team">Only on guest phones</string>
     <string name="tile_sent">Sent</string>
@@ -499,4 +498,5 @@
     <string name="tile_no_answer">No answer yet</string>
     <string name="tile_no_phone">No phone nearby</string>
     <string name="tile_open_app">Open Fairylight to send</string>
+    <string name="lock_close">Close</string>
 </resources>

@@ -31,16 +31,13 @@ class VibratorReplyHaptics(context: Context) : ReplyHaptics {
     }
 }
 
-/** The lock-screen tile's feedback: armed by a first tap, and the call sent; each unlike the replies. */
+/** The lock-screen call's feedback once the call has left the phone; unlike the team's replies. */
 class TileHaptics(context: Context) {
     private val vibrator = systemVibrator(context)
-
-    fun armed() = vibrator.play(ARMED)
 
     fun sent() = vibrator.play(SENT)
 
     companion object {
-        val ARMED = longArrayOf(0, 40)
         val SENT = longArrayOf(0, 500)
     }
 }

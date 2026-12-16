@@ -1,0 +1,88 @@
+package fairylight.sunken.dev.ui.guest
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import fairylight.core.GuestAlertState
+import fairylight.core.GuestPhase
+import fairylight.sunken.dev.R
+import fairylight.sunken.dev.guest.CallTile
+import fairylight.sunken.dev.guest.TileMode
+import kotlinx.coroutines.delay
+
+/** A hold has to start this soon after the screen opens (or after letting go early); otherwise it closes. */
+const val HOLD_START_MILLIS = 3_000L
+
+/**
+ * The call screen the lock-screen tile opens: only the firefly (hold 2 s to call) and how an open
+ * call is going; nothing about the event. Without a call it closes when no hold starts within
+ * [HOLD_START_MILLIS], unless [keepOpen] (TalkBack users confirm in a dialog and need more time).
+ */
+@Composable
+fun LockScreenCallScreen(
+    call: GuestAlertState,
+    canCall: Boolean,
+    radioRunning: Boolean,
+    keepOpen: Boolean,
+    onCall: () -> Unit,
+    onClose: () -> Unit,
+) {
+    val currentOnClose by rememberUpdatedState(onClose)
+    var holding by remember { mutableStateOf(false) }
+    val waitsForHold = call.phase == GuestPhase.IDLE && !keepOpen
+    LaunchedEffect(holding, waitsForHold) {
+        if (!holding && waitsForHold) {
+            delay(HOLD_START_MILLIS)
+            // A touch can land just before the time is up, before this effect restarts.
+            if (!holding) currentOnClose()
+        }
+    }
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        Box(Modifier.fillMaxSize().safeDrawingPadding()) {
+            IconButton(onClick = onClose, modifier = Modifier.align(Alignment.TopStart).padding(8.dp)) {
+                Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.lock_close))
+            }
+            Column(
+                Modifier.fillMaxSize().padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterVertically),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                BulbButton(onTriggered = onCall, enabled = canCall, onHoldingChange = { holding = it }, caption = {
+                    Text(
+                        stringResource(R.string.bulb_label),
+                        style = MaterialTheme.typography.headlineSmall,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth().clearAndSetSemantics {},
+                    )
+                })
+                if (call.phase != GuestPhase.IDLE) {
+                    GuestStatusCard(stringResource(CallTile.subtitle(TileMode.READY, call, radioRunning)), StatusTone.PROGRESS)
+                }
+            }
+        }
+    }
+}

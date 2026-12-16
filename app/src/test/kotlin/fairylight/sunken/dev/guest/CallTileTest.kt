@@ -7,40 +7,21 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class CallTileTest {
-    private fun tap(mode: TileMode = TileMode.READY, callOpen: Boolean = false, armedUntil: Long? = null, now: Long = 10_000) =
-        CallTile.onTap(mode, callOpen, armedUntil, now)
-
     @Test
-    fun the_first_tap_arms_and_a_second_within_four_seconds_calls() {
-        assertEquals(TapResult.ARM, tap())
-        assertEquals(TapResult.CALL, tap(armedUntil = 10_000 + CallTile.ARM_MILLIS, now = 10_000 + CallTile.ARM_MILLIS))
+    fun a_tap_on_a_guest_phone_opens_the_call_screen_and_does_nothing_elsewhere() {
+        assertEquals(TapResult.OPEN, CallTile.onTap(TileMode.READY))
+        assertEquals(TapResult.NOTHING, CallTile.onTap(TileMode.NO_CODE))
+        assertEquals(TapResult.NOTHING, CallTile.onTap(TileMode.TEAM))
     }
 
-    @Test
-    fun after_four_seconds_a_tap_only_arms_again() {
-        assertEquals(TapResult.ARM, tap(armedUntil = 10_000, now = 10_001))
-    }
-
-    @Test
-    fun without_a_guest_code_or_on_a_team_phone_a_tap_does_nothing() {
-        assertEquals(TapResult.NOTHING, tap(mode = TileMode.NO_CODE, armedUntil = 20_000))
-        assertEquals(TapResult.NOTHING, tap(mode = TileMode.TEAM, armedUntil = 20_000))
-    }
-
-    @Test
-    fun while_a_call_waits_for_the_team_a_tap_does_nothing() {
-        assertEquals(TapResult.NOTHING, tap(callOpen = true, armedUntil = 20_000))
-    }
-
-    private fun says(mode: TileMode = TileMode.READY, phase: GuestPhase = GuestPhase.IDLE, armed: Boolean = false, fallback: Boolean = false, noPeers: Boolean = false, radio: Boolean = true) =
-        CallTile.subtitle(mode, GuestAlertState(phase = phase, showFallback = fallback, noPeersNearby = noPeers), armed, radioRunning = radio)
+    private fun says(mode: TileMode = TileMode.READY, phase: GuestPhase = GuestPhase.IDLE, fallback: Boolean = false, noPeers: Boolean = false, radio: Boolean = true) =
+        CallTile.subtitle(mode, GuestAlertState(phase = phase, showFallback = fallback, noPeersNearby = noPeers), radioRunning = radio)
 
     @Test
     fun the_tile_says_what_a_tap_does_or_how_the_call_is_going() {
         assertEquals(R.string.tile_no_code, says(mode = TileMode.NO_CODE))
         assertEquals(R.string.tile_team, says(mode = TileMode.TEAM))
         assertEquals(R.string.tile_ready, says())
-        assertEquals(R.string.tile_armed, says(armed = true))
         assertEquals(R.string.tile_sent, says(phase = GuestPhase.SENT))
         assertEquals(R.string.tile_received, says(phase = GuestPhase.RECEIVED))
         assertEquals(R.string.guest_state_coming, says(phase = GuestPhase.COMING))

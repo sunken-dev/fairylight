@@ -1,0 +1,73 @@
+package fairylight.sunken.dev.guest
+
+import android.os.Build
+import android.os.Bundle
+import android.view.WindowManager
+import android.view.accessibility.AccessibilityManager
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import fairylight.sunken.dev.FairylightApp
+import fairylight.sunken.dev.haptics.TileHaptics
+import fairylight.sunken.dev.service.MeshService
+import fairylight.sunken.dev.ui.guest.LockScreenCallScreen
+import fairylight.sunken.dev.ui.theme.FairylightTheme
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+
+/**
+ * Shown over the lock screen when the tile is tapped: hold the firefly to call (LockScreenCallScreen).
+ * Not in recents and gone once the phone is locked again or the screen is left.
+ */
+class LockScreenCallActivity : ComponentActivity() {
+    private val container get() = (application as FairylightApp).container
+    private val haptics by lazy { TileHaptics(applicationContext) }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        // The manifest covers Android 8.1+; Android 8.0 has only the window flag.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O_MR1) {
+            @Suppress("DEPRECATION")
+            window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED)
+        }
+        // With TalkBack the screen is explored by touch, which takes longer than the hold window.
+        val keepOpen = getSystemService(AccessibilityManager::class.java).isTouchExplorationEnabled
+        setContent {
+            FairylightTheme {
+                val call by container.realTracker.state.collectAsStateWithLifecycle()
+                val radio by container.radio.state.collectAsStateWithLifecycle()
+                LockScreenCallScreen(
+                    call = call,
+                    canCall = container.guestCaller.canCall(),
+                    radioRunning = radio.running,
+                    keepOpen = keepOpen,
+                    onCall = { container.appScope.launch { call() } },
+                    onClose = ::finish,
+                )
+            }
+        }
+    }
+
+    /**
+     * The mesh only runs in its service, which a phone restart, the system or "Switch off" may have
+     * stopped: the call starts it, and only a running radio earns the "sent" vibration. Otherwise the
+     * screen says to open the app, which sends the stored call.
+     */
+    private suspend fun call() {
+        container.settings.clearSwitchOff()
+        try {
+            MeshService.start(applicationContext)
+        } catch (_: IllegalStateException) {
+            // Android may refuse to start the service; the app sends the call when opened.
+        }
+        if (!container.guestCaller.call()) return
+        val running = withTimeoutOrNull(RADIO_WAIT_MILLIS) { container.radio.state.first { it.running } } != null
+        if (running) haptics.sent()
+    }
+
+    private companion object {
+        const val RADIO_WAIT_MILLIS = 3_000L
+    }
+}

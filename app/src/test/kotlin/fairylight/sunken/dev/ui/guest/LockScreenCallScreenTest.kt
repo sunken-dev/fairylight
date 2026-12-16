@@ -1,0 +1,139 @@
+package fairylight.sunken.dev.ui.guest
+
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import fairylight.core.GuestAlertState
+import fairylight.core.GuestPhase
+import fairylight.sunken.dev.ui.theme.FairylightTheme
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class LockScreenCallScreenTest {
+    @get:Rule
+    val rule = createComposeRule()
+
+    private var calls = 0
+    private var closed = 0
+
+    private val call = androidx.compose.runtime.mutableStateOf(GuestAlertState())
+
+    private fun show(start: GuestAlertState = GuestAlertState(), canCall: Boolean = true, keepOpen: Boolean = false) {
+        call.value = start
+        rule.mainClock.autoAdvance = false
+        rule.setContent {
+            FairylightTheme {
+                LockScreenCallScreen(
+                    call = call.value,
+                    canCall = canCall,
+                    radioRunning = true,
+                    keepOpen = keepOpen,
+                    onCall = {
+                        calls++
+                        call.value = GuestAlertState(phase = GuestPhase.SENT)
+                    },
+                    onClose = { closed++ },
+                )
+            }
+        }
+    }
+
+    private fun firefly() = rule.onNodeWithContentDescription("Call the awareness team")
+
+    @Test
+    fun it_closes_when_no_hold_starts_within_three_seconds() {
+        show()
+        rule.mainClock.advanceTimeBy(2_900)
+        assertEquals(0, closed)
+        rule.mainClock.advanceTimeBy(300)
+        assertEquals(1, closed)
+        assertEquals(0, calls)
+    }
+
+    @Test
+    fun a_hold_starting_at_the_last_moment_still_counts() {
+        show()
+        rule.mainClock.advanceTimeBy(2_990)
+        firefly().performTouchInput { down(center) }
+        rule.mainClock.advanceTimeBy(2_100)
+        assertEquals(0, closed)
+        assertEquals(1, calls)
+    }
+
+    @Test
+    fun after_calling_it_stays_and_shows_the_call() {
+        show()
+        firefly().performTouchInput { down(center) }
+        rule.mainClock.advanceTimeBy(2_100)
+        firefly().performTouchInput { up() }
+        rule.mainClock.advanceTimeBy(10_000)
+        assertEquals(1, calls)
+        assertEquals(0, closed)
+        rule.onNodeWithText("Sent").assertExists()
+    }
+
+    @Test
+    fun it_stays_open_while_the_call_is_being_confirmed() {
+        show()
+        firefly().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        rule.mainClock.advanceTimeBy(10_000)
+        assertEquals(0, closed)
+        rule.onNodeWithText("Cancel").performClick()
+        rule.mainClock.advanceTimeBy(3_100)
+        assertEquals(1, closed)
+    }
+
+    @Test
+    fun a_hold_that_starts_in_time_calls_after_two_seconds() {
+        show()
+        rule.mainClock.advanceTimeBy(2_500)
+        firefly().performTouchInput { down(center) }
+        rule.mainClock.advanceTimeBy(2_100)
+        assertEquals(1, calls)
+        assertEquals("starting in time is enough", 0, closed)
+    }
+
+    @Test
+    fun letting_go_early_gives_three_new_seconds() {
+        show()
+        rule.mainClock.advanceTimeBy(1_000)
+        firefly().performTouchInput { down(center) }
+        rule.mainClock.advanceTimeBy(1_000)
+        firefly().performTouchInput { up() }
+        rule.mainClock.advanceTimeBy(2_900)
+        assertEquals(0, closed)
+        rule.mainClock.advanceTimeBy(300)
+        assertEquals(1, closed)
+        assertEquals(0, calls)
+    }
+
+    @Test
+    fun with_a_call_open_it_stays_and_shows_how_the_call_is_going() {
+        show(start = GuestAlertState(phase = GuestPhase.RECEIVED), canCall = false)
+        rule.mainClock.advanceTimeBy(10_000)
+        assertEquals(0, closed)
+        rule.onNodeWithText("The team got your call").assertExists()
+    }
+
+    @Test
+    fun with_talkback_it_does_not_close_by_itself() {
+        show(keepOpen = true)
+        rule.mainClock.advanceTimeBy(10_000)
+        assertEquals(0, closed)
+    }
+
+    @Test
+    fun it_can_be_closed_by_hand() {
+        show()
+        rule.onNodeWithContentDescription("Close").performTouchInput { down(center); up() }
+        rule.mainClock.advanceTimeBy(200)
+        assertEquals(1, closed)
+    }
+}
