@@ -469,4 +469,6 @@
         <item quantity="one">Seit %d Min. kommt niemand.</item>
         <item quantity="other">Seit %d Min. kommt niemand.</item>
     </plurals>
+    <string name="settings_share_battery">Akkustand teilen</string>
+    <string name="settings_share_battery_summary">Das Team sieht den Akku dieses Handys</string>
 </resources>

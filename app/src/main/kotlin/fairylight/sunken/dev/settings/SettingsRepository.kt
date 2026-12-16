@@ -64,6 +64,11 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         it[TEAM_BUSY] = busy
     }
 
+    /** Whether this team phone's heartbeat tells the team its battery level (Settings); on unless switched off. */
+    val shareBattery: Flow<Boolean> = dataStore.data.map { it[SHARE_BATTERY] ?: true }
+
+    suspend fun setShareBattery(share: Boolean) = dataStore.edit { it[SHARE_BATTERY] = share }
+
     /** How alerts ring on this phone (Settings › Alerts). */
     val alertPrefs: Flow<AlertPrefs> = dataStore.data.map {
         AlertPrefs(
@@ -183,6 +188,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         val ALERT_SOUND_URI = stringPreferencesKey("alert_sound_uri")
         val TEAM_BUSY_EVENT = intPreferencesKey("team_busy_event")
         val TEAM_BUSY = booleanPreferencesKey("team_busy")
+        val SHARE_BATTERY = booleanPreferencesKey("share_battery")
     }
 }
 

@@ -145,6 +145,11 @@ class AppContainer(context: Context, storageAead: Aead?, onEventEnded: ((String)
         settings.alertPrefs.stateIn(appScope, SharingStarted.Eagerly, AlertPrefs())
     }
 
+    /** Whether heartbeats carry this phone's battery level (Settings). */
+    val shareBattery: StateFlow<Boolean> by lazy {
+        settings.shareBattery.stateIn(appScope, SharingStarted.Eagerly, true)
+    }
+
     /** The zone this phone serves as an anchor tonight; null when it is no anchor (or not known yet). */
     val anchorZone: StateFlow<ZoneId?> by lazy {
         anchorSetting.map { it?.zone }.stateIn(appScope, SharingStarted.Eagerly, null)
@@ -245,6 +250,7 @@ class AppContainer(context: Context, storageAead: Aead?, onEventEnded: ((String)
                                 beaconZoneSince = { anchorZoneChangedAt.value },
                                 savedBusy = { settings.teamBusy(it.event.eventId).first() },
                                 onBusy = { busy -> settings.setTeamBusy(it.event.eventId, busy) },
+                                battery = { if (shareBattery.value) fairylight.sunken.dev.team.readBattery(context) else null },
                             )
                         }
                     }

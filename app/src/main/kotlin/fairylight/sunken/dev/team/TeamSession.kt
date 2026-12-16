@@ -74,6 +74,8 @@ class TeamSession(
     private val savedBusy: suspend () -> Boolean = { false },
     /** Saves a new busy choice, so a restart keeps it. */
     private val onBusy: suspend (Boolean) -> Unit = {},
+    /** This phone's battery for its heartbeat; null when unknown or not shared (Settings). */
+    private val battery: () -> BatteryLevel? = { null },
     /** Phones this one hears right now, with signal strength, for the network heartbeat. */
     private val neighbours: () -> Map<PeerId, Int> = { emptyMap() },
     /** An anchor got a new zone from a team member (via its beacon code), assigned at the given sender time. */
@@ -267,7 +269,7 @@ class TeamSession(
             name = if (isAnchor) null else plainName(),
             othersInRange = heardNow.keys.count { it.value !in known && it != node.self },
             heard = heard,
-        )
+        ).let { report -> battery()?.let { report.copy(battery = it.percent, charging = it.charging) } ?: report }
         val plain = TeamCodec.encodeOrNull(report) ?: return
         val current = keys
         node.send(fairylight.core.TeamHeartbeat(current.team.event.version, current.cipher.seal(plain)), eventId)

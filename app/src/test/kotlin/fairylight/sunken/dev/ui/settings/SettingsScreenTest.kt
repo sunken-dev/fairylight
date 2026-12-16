@@ -19,13 +19,15 @@ class SettingsScreenTest {
 
     private val calls = mutableListOf<String>()
 
-    private fun show(state: EventSettingsState, switchToGuest: Boolean = false, switchToTeam: Boolean = false) {
+    private fun show(state: EventSettingsState, switchToGuest: Boolean = false, switchToTeam: Boolean = false, shareBattery: Boolean? = null) {
         rule.setContent {
             FairylightTheme {
                 SettingsScreen(
                     event = state,
                     onSwitchToGuest = if (switchToGuest) ({ calls += "guest mode" }) else null,
                     onSwitchToTeam = if (switchToTeam) ({ calls += "team mode" }) else null,
+                    shareBattery = shareBattery,
+                    onShareBattery = { calls += "battery $it" },
                     onAlertSettings = { calls += "alert settings" },
                     onShareApp = { calls += "share app" },
                     onBack = {},
@@ -128,5 +130,19 @@ class SettingsScreenTest {
         assertEquals(listOf("team mode"), calls)
         rule.onNodeWithText("Leave event").performScrollTo().performClick()
         rule.onNodeWithText("Scan the team code to join again", substring = true).assertExists()
+    }
+
+    @Test
+    fun team_phones_can_stop_sharing_their_battery() {
+        show(EventSettingsState.TEAM, shareBattery = true)
+        rule.onNodeWithText("Share battery level").performScrollTo().performClick()
+        assertEquals(listOf("battery false"), calls)
+    }
+
+    @Test
+    fun guests_are_not_asked_about_their_battery() {
+        show(EventSettingsState.GUEST)
+        rule.onNodeWithText("Alert sound").performScrollTo()
+        rule.onNodeWithText("Share battery level").assertDoesNotExist()
     }
 }

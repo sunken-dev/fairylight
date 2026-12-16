@@ -1,5 +1,7 @@
 package fairylight.sunken.dev.ui.settings
 
+import androidx.compose.material3.Switch
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Notifications
 import fairylight.sunken.dev.ui.common.transparentBarColors
@@ -84,6 +86,9 @@ fun SettingsScreen(
     onShareApp: () -> Unit = {},
     onSwitchToGuest: (() -> Unit)? = null,
     onSwitchToTeam: (() -> Unit)? = null,
+    /** Whether this team phone shares its battery level; null hides the switch (no team phone). */
+    shareBattery: Boolean? = null,
+    onShareBattery: (Boolean) -> Unit = {},
 ) {
     val context = LocalContext.current
     var confirmLeave by rememberSaveable { mutableStateOf(false) }
@@ -128,6 +133,16 @@ fun SettingsScreen(
                 }
                 if (onSwitchToTeam != null) {
                     SettingsRow(Icons.Filled.Person, stringResource(R.string.settings_team_mode), stringResource(R.string.settings_team_mode_summary), onSwitchToTeam)
+                }
+                if (shareBattery != null) {
+                    ListItem(
+                        leadingContent = { IconBadge(Icons.Filled.Info, MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer) },
+                        headlineContent = { Text(stringResource(R.string.settings_share_battery)) },
+                        supportingContent = { Text(stringResource(R.string.settings_share_battery_summary)) },
+                        trailingContent = { Switch(checked = shareBattery, onCheckedChange = null) },
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                        modifier = Modifier.toggleable(value = shareBattery, role = Role.Switch, onValueChange = onShareBattery),
+                    )
                 }
                 if (onUseAsAnchor != null) {
                     SettingsRow(Icons.Filled.LocationOn, stringResource(R.string.settings_anchor), stringResource(R.string.settings_anchor_summary), onUseAsAnchor)

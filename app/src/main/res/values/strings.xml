@@ -470,4 +470,6 @@
         <item quantity="one">Nobody coming for %d min.</item>
         <item quantity="other">Nobody coming for %d min.</item>
     </plurals>
+    <string name="settings_share_battery">Share battery level</string>
+    <string name="settings_share_battery_summary">Teammates see this phone\'s battery</string>
 </resources>

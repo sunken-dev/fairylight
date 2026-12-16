@@ -558,6 +558,7 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                 val me by container.userProfileState.collectAsStateWithLifecycle()
                 var editingMe by rememberSaveable { mutableStateOf(false) }
                 val settingsScope = rememberCoroutineScope()
+                val shareBattery by container.shareBattery.collectAsStateWithLifecycle()
                 if (editingMe) {
                     ProfileDialog(
                         initial = (me as? ProfileState.Loaded)?.profile,
@@ -607,6 +608,8 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                         }
                     },
                     onUseAsAnchor = if (teamMode != null) ({ pickingAnchor = true }) else null,
+                    shareBattery = if (mode is EventMode.Team) shareBattery else null,
+                    onShareBattery = { share -> settingsScope.launch { container.settings.setShareBattery(share) } },
                     onSwitchToGuest = if (mode is EventMode.Team) {
                         {
                             settingsScope.launch {

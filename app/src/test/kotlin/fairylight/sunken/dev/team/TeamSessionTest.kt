@@ -389,6 +389,32 @@ class TeamSessionTest {
         assertEquals(ZoneId(1), anchorSeen.zone)
     }
 
+    private fun TestScope.batteryOfKim(level: BatteryLevel?): fairylight.core.team.NetworkDevice {
+        val world = World(this)
+        val a = world.node(2)
+        val b = world.node(3)
+        world.air.link(PeerId(2), PeerId(3))
+        TeamSession(team, a, backgroundScope, world.clock, reporterName = { "Kim" }, random = Random(1), memberId = 1,
+            wallClock = { wallStart + testScheduler.currentTime }, battery = { level })
+        val anchor = TeamSession(team, b, backgroundScope, world.clock, reporterName = { "Anchor" }, random = Random(2), memberId = 2,
+            wallClock = { wallStart + testScheduler.currentTime }, zoneForAlerts = { ZoneId(1) }, anchor = { true })
+        advanceTimeBy(2 * 60_000)
+        runCurrent()
+        return anchor.network.devices.value.single { it.member == 1L }
+    }
+
+    @Test
+    fun heartbeats_carry_the_battery() = runTest {
+        val kim = batteryOfKim(BatteryLevel(34, charging = true))
+        assertEquals(34, kim.battery)
+        assertTrue(kim.charging)
+    }
+
+    @Test
+    fun with_battery_sharing_off_heartbeats_say_unknown() = runTest {
+        assertEquals(null, batteryOfKim(null).battery)
+    }
+
     @Test
     fun a_team_member_assigns_a_zone_to_an_anchor_by_its_beacon_code() = runTest {
         val world = World(this)
