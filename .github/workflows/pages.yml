@@ -39,6 +39,8 @@ jobs:
           gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern '*.apk' --pattern '*.apk.sha256' --dir _site/download
           cp "_site/download/Fairylight-$version.apk" _site/download/Fairylight.apk
           find _site -name '*.html' -exec sed -i "s/{{VERSION}}/$version/g" {} +
+          # Cloudflare in front of Pages caches styles and images for hours: new URLs per deploy.
+          find _site -name '*.html' -exec sed -i "s#/style.css\"#/style.css?v=${GITHUB_SHA::7}\"#g; s#/logo.svg\"#/logo.svg?v=${GITHUB_SHA::7}\"#g" {} +
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
 
