@@ -65,6 +65,10 @@ class SettingsRepositoryTest {
             repo.setWristNumber(EventId(1), "18")
             repo.clearEventData()
             assertEquals(null, repo.wristNumber(EventId(1)).first())
+            // Also the clean-up at start, when the event is already gone.
+            repo.setWristNumber(EventId(1), "19")
+            repo.clearTeamZone()
+            assertEquals(null, repo.wristNumber(EventId(1)).first())
         }
     }
 

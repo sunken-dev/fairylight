@@ -148,6 +148,8 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
             it.remove(ANCHOR_EVENT)
             it.remove(ANCHOR_ZONE)
             it.remove(ANCHOR_ZONE_AT)
+            it.remove(WRIST_EVENT)
+            it.remove(WRIST_NUMBER)
         }
     }
 
