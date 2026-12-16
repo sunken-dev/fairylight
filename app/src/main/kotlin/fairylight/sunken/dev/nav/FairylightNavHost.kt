@@ -597,6 +597,12 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                 SettingsScreen(
                     onAlertSettings = { backStack.add(Route.AlertSettings) },
                     onEventHistory = { backStack.add(Route.EventHistory) },
+                    onShareApp = {
+                        settingsScope.launch {
+                            val shared = fairylight.sunken.dev.ui.settings.shareApp(context, resources.getString(R.string.settings_share_app))
+                            if (!shared) android.widget.Toast.makeText(appContext, R.string.settings_share_app_split, android.widget.Toast.LENGTH_LONG).show()
+                        }
+                    },
                     onUseAsAnchor = if (teamMode != null) ({ pickingAnchor = true }) else null,
                     profile = (me as? ProfileState.Loaded)?.profile?.display,
                     onEditProfile = { editingMe = true },

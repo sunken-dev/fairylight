@@ -446,4 +446,7 @@
     <string name="history_team_beacon">Beacon moved to %1$s</string>
     <string name="history_encrypted_lock">Encrypted</string>
     <string name="sighting_show_all">show all reports of this person</string>
+    <string name="settings_share_app">Share the app</string>
+    <string name="settings_share_app_summary">Send Fairylight to another phone as an APK</string>
+    <string name="settings_share_app_split">This copy of Fairylight came from a store in parts and cannot be shared as one file.</string>
 </resources>

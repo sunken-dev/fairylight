@@ -80,6 +80,10 @@ Use the debug screen (Settings › tap "About" 7 times; team phones or developme
 
 - [ ] Settings › App › **Event history** lists every message the phone received, newest first with the time: calls for help with their zone, replies, messages to all guests. On a guest phone team messages say "Encrypted · team only"; on a team phone they show what they say (report, chat, status, …). The list updates while open.
 
+## Sharing the app
+
+- [ ] Settings › App › **Share the app** (above About) opens the share sheet with "Fairylight-<version>.apk"; sent to another phone (e.g. Nearby Share or a chat), it installs there after allowing installs from that app.
+
 ## Accessibility
 
 - [ ] TalkBack: walk welcome → setup → practice → guest home. Every control is announced with a name; the light is "Call the awareness team, button"; double tap opens the confirmation; status changes are announced, in practice prefixed with "Practice".

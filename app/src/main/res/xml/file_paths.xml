@@ -2,4 +2,5 @@
 <paths>
     <cache-path name="codes" path="codes/" />
     <cache-path name="logs" path="logs/" />
+    <cache-path name="apk" path="apk/" />
 </paths>

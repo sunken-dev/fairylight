@@ -4,6 +4,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import fairylight.sunken.dev.ui.theme.FairylightTheme
 import org.junit.Assert.assertEquals
@@ -24,6 +25,7 @@ class SettingsScreenTest {
                 SettingsScreen(
                     event = state,
                     onAlertSettings = { calls += "alert settings" },
+                    onShareApp = { calls += "share app" },
                     onBack = {},
                     onGuestTour = { calls += "guest tour" },
                     onTeamTour = { calls += "team tour" },
@@ -94,5 +96,16 @@ class SettingsScreenTest {
     fun the_event_history_is_in_the_app_section() {
         show(EventSettingsState.GUEST)
         rule.onNodeWithText("Event history").performScrollTo().assertExists()
+    }
+
+    @Test
+    fun the_app_can_be_shared_from_the_app_section_above_about() {
+        show(EventSettingsState.NONE)
+        rule.onNodeWithText("About").performScrollTo()
+        val share = rule.onNodeWithText("Share the app").getBoundsInRoot()
+        val about = rule.onNodeWithText("About").getBoundsInRoot()
+        org.junit.Assert.assertTrue(share.top < about.top)
+        rule.onNodeWithText("Share the app").performClick()
+        assertEquals(listOf("share app"), calls)
     }
 }
