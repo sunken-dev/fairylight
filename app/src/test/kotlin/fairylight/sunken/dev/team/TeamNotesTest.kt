@@ -8,7 +8,7 @@ import fairylight.core.team.MissingPerson
 import fairylight.core.team.SightingEntry
 import fairylight.core.team.TeamAlert
 import fairylight.core.team.TeamAlertPhase
-import fairylight.core.team.TeamMessage
+import fairylight.core.team.ChatMessage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -34,8 +34,8 @@ class TeamNotesTest {
     @Test
     fun what_streams_in_while_settling_is_not_announced_later() {
         notes.update(empty)
-        notes.settle(TeamState(broadcasts = listOf(TeamMessage.Broadcast(MessageId(1), 10, "Old", "Kim", member = 3))))
-        val changes = notes.update(TeamState(broadcasts = listOf(TeamMessage.Broadcast(MessageId(2), 20, "New", "Kim", member = 3), TeamMessage.Broadcast(MessageId(1), 10, "Old", "Kim", member = 3))))
+        notes.settle(TeamState(broadcasts = listOf(ChatMessage(MessageId(1), 10, "Old", "Kim", member = 3))))
+        val changes = notes.update(TeamState(broadcasts = listOf(ChatMessage(MessageId(2), 20, "New", "Kim", member = 3), ChatMessage(MessageId(1), 10, "Old", "Kim", member = 3))))
         assertEquals(listOf(listOf("New")), shown(changes).map { (it as ChatNote).messages.map { m -> m.text } })
     }
 
@@ -57,9 +57,9 @@ class TeamNotesTest {
     @Test
     fun chat_messages_from_others_collect_in_one_note_until_the_chat_is_seen() {
         notes.update(empty)
-        val first = TeamMessage.Broadcast(MessageId(1), 10, "Meet at the bar", "Kim", member = 3)
-        val mine = TeamMessage.Broadcast(MessageId(2), 11, "On my way", "Me", member = me)
-        val second = TeamMessage.Broadcast(MessageId(3), 12, "Thanks", "Kim", member = 3)
+        val first = ChatMessage(MessageId(1), 10, "Meet at the bar", "Kim", member = 3)
+        val mine = ChatMessage(MessageId(2), 11, "On my way", "Me", member = me)
+        val second = ChatMessage(MessageId(3), 12, "Thanks", "Kim", member = 3)
         notes.update(TeamState(broadcasts = listOf(first)))
         val changes = notes.update(TeamState(broadcasts = listOf(second, mine, first)))
         assertEquals(listOf(listOf("Meet at the bar", "Thanks")), shown(changes).map { (it as ChatNote).messages.map { m -> m.text } })
@@ -70,7 +70,7 @@ class TeamNotesTest {
     fun nothing_is_announced_for_the_tab_being_looked_at() {
         notes.update(empty)
         notes.visibleTab = NoteTab.CHAT
-        assertTrue(notes.update(TeamState(broadcasts = listOf(TeamMessage.Broadcast(MessageId(1), 10, "Hi", "Kim", member = 3)))).isEmpty())
+        assertTrue(notes.update(TeamState(broadcasts = listOf(ChatMessage(MessageId(1), 10, "Hi", "Kim", member = 3)))).isEmpty())
     }
 
     @Test

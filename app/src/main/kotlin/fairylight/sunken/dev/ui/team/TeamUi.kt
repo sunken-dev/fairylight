@@ -9,7 +9,7 @@ import fairylight.core.team.SightingEntry
 import fairylight.core.team.TeamAlert
 import fairylight.core.team.MemberStatus
 import fairylight.core.team.MissingPerson
-import fairylight.core.team.TeamMessage
+import fairylight.core.team.ChatMessage
 
 /** A sighting with the earlier sightings of the same person, newest first. */
 data class SightingRow(val entry: SightingEntry, val earlier: List<SightingEntry>)
@@ -22,7 +22,7 @@ data class TeamUi(
     val myZone: ZoneId?,
     val monoNow: Long,
     val wallNow: Long,
-    val broadcasts: List<TeamMessage.Broadcast> = emptyList(),
+    val broadcasts: List<ChatMessage> = emptyList(),
     val statuses: List<MemberStatus> = emptyList(),
     val missing: List<MissingPerson> = emptyList(),
     val busy: Boolean = false,

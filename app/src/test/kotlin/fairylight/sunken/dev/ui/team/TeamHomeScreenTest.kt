@@ -927,8 +927,8 @@ class TeamHomeScreenTest {
             wallNow = now,
             myMember = me,
             broadcasts = listOf(
-                fairylight.core.team.TeamMessage.Broadcast(MessageId(2), now - minute, "On my way", "Sam", member = me),
-                fairylight.core.team.TeamMessage.Broadcast(MessageId(1), now - 2 * minute, "Meet at the bar", "Kim", member = 3),
+                fairylight.core.team.ChatMessage(MessageId(2), now - minute, "On my way", "Sam", member = me),
+                fairylight.core.team.ChatMessage(MessageId(1), now - 2 * minute, "Meet at the bar", "Kim", member = 3),
             ),
         )
         show(ui, TeamActions(broadcast = { sent += it }))
@@ -949,7 +949,7 @@ class TeamHomeScreenTest {
 
     @Test
     fun chat_warnings_sit_above_the_messages_and_stay_while_they_scroll() {
-        val many = (1..40).map { fairylight.core.team.TeamMessage.Broadcast(MessageId(it.toLong()), now - it * minute, "Message $it", "Kim", member = 3) }
+        val many = (1..40).map { fairylight.core.team.ChatMessage(MessageId(it.toLong()), now - it * minute, "Message $it", "Kim", member = 3) }
         show(TeamUi.EMPTY.copy(monoNow = now, wallNow = now, broadcasts = many), deviceSecure = false)
         openChat()
 
@@ -997,7 +997,7 @@ class TeamHomeScreenTest {
 
     @Test
     fun a_message_from_a_teammate_that_arrives_while_the_chat_is_open_is_announced_by_the_live_region_that_was_already_there() {
-        val first = fairylight.core.team.TeamMessage.Broadcast(MessageId(1), now - minute, "Meet at the bar", "Kim", member = 3)
+        val first = fairylight.core.team.ChatMessage(MessageId(1), now - minute, "Meet at the bar", "Kim", member = 3)
         var ui by mutableStateOf(TeamUi.EMPTY.copy(monoNow = now, wallNow = now, myMember = 7, broadcasts = listOf(first)))
         rule.setContent {
             FairylightTheme { TeamHomeScreen(team = team, deviceSecure = true, ui = ui, actions = TeamActions(), onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {}) }
@@ -1005,7 +1005,7 @@ class TeamHomeScreenTest {
         openChat()
         val regions = rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion)).fetchSemanticsNodes().map { it.id }
 
-        ui = ui.copy(broadcasts = listOf(fairylight.core.team.TeamMessage.Broadcast(MessageId(2), now, "On my way", "Sam", member = 4), first))
+        ui = ui.copy(broadcasts = listOf(fairylight.core.team.ChatMessage(MessageId(2), now, "On my way", "Sam", member = 4), first))
         rule.waitForIdle()
         rule.mainClock.advanceTimeBy(1_000)
 
@@ -1019,7 +1019,7 @@ class TeamHomeScreenTest {
             .single { !it.config.isMergingSemanticsOfDescendants }
             .config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString(" ")
 
-    private fun samMessage(id: Long, text: String) = fairylight.core.team.TeamMessage.Broadcast(MessageId(id), now, text, "Sam", member = 4)
+    private fun samMessage(id: Long, text: String) = fairylight.core.team.ChatMessage(MessageId(id), now, text, "Sam", member = 4)
 
     @Test
     fun an_announced_chat_message_leaves_no_extra_stop_behind() {
@@ -1104,7 +1104,7 @@ class TeamHomeScreenTest {
 
     @Test
     fun the_chat_list_and_its_input_are_no_live_region() {
-        val message = fairylight.core.team.TeamMessage.Broadcast(MessageId(1), now - minute, "Meet at the bar", "Kim", member = 3)
+        val message = fairylight.core.team.ChatMessage(MessageId(1), now - minute, "Meet at the bar", "Kim", member = 3)
         show(TeamUi.EMPTY.copy(monoNow = now, wallNow = now, myMember = 7, broadcasts = listOf(message)))
         openChat()
 
@@ -1121,7 +1121,7 @@ class TeamHomeScreenTest {
         }
         openChat()
 
-        ui = ui.copy(broadcasts = listOf(fairylight.core.team.TeamMessage.Broadcast(MessageId(2), now, "On my way", "Me", member = 7)))
+        ui = ui.copy(broadcasts = listOf(fairylight.core.team.ChatMessage(MessageId(2), now, "On my way", "Me", member = 7)))
         rule.waitForIdle()
         rule.mainClock.advanceTimeBy(1_000)
 
@@ -1188,7 +1188,7 @@ class TeamHomeScreenTest {
         val tab = { label: String -> hasText(label) and SemanticsMatcher.expectValue(SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Tab) }
         rule.onNode(tab("Chat") and isNew).assertDoesNotExist()
         ui = ui.copy(
-            broadcasts = listOf(fairylight.core.team.TeamMessage.Broadcast(MessageId(1), now, "Meet at the bar", "Kim", member = 3)),
+            broadcasts = listOf(fairylight.core.team.ChatMessage(MessageId(1), now, "Meet at the bar", "Kim", member = 3)),
             statuses = listOf(fairylight.core.team.MemberStatus(3, "Kim", busy = false, lastHeardWall = now)),
             sightings = listOf(SightingRow(SightingEntry(MessageId(4), "17", ZoneId(0), "Kim", now), emptyList())),
         )
@@ -1199,7 +1199,7 @@ class TeamHomeScreenTest {
         rule.onNode(tab("Chat")).performClick()
         rule.onNode(tab("Chat") and isNew).assertDoesNotExist()
         // My own messages are no news.
-        ui = ui.copy(broadcasts = ui.broadcasts + fairylight.core.team.TeamMessage.Broadcast(MessageId(2), now, "On my way", "Sam", member = me))
+        ui = ui.copy(broadcasts = ui.broadcasts + fairylight.core.team.ChatMessage(MessageId(2), now, "On my way", "Sam", member = me))
         rule.onNode(tab("Alerts")).performClick()
         rule.onNode(tab("Chat") and isNew).assertDoesNotExist()
         ui = ui.copy(statuses = listOf(fairylight.core.team.MemberStatus(3, "Kim", busy = true, lastHeardWall = now)))

@@ -28,17 +28,42 @@ data class MissingPerson(
     val open: Boolean get() = foundBy == null
 }
 
+/**
+ * A team chat message as the team sees it: [text] after its sender's latest edit ([edited]). A
+ * [deleted] one keeps its place without its text, so replies to it still make sense.
+ */
+data class ChatMessage(
+    val id: MessageId,
+    val atWall: Long,
+    val text: String,
+    val from: String,
+    val member: Long = 0,
+    val replyTo: MessageId? = null,
+    val edited: Boolean = false,
+    val deleted: Boolean = false,
+)
+
 /** Broadcasts, team members' status and missing persons, as every team phone sees them. Times are sender times (atWall). */
 class TeamBoard {
-    private val broadcastById = LinkedHashMap<MessageId, TeamMessage.Broadcast>()
+    private val broadcastById = LinkedHashMap<MessageId, ChatMessage>()
+
+    /** When each chat message was last edited (sender time), so an older edit that arrives late never wins. */
+    private val editedAt = HashMap<MessageId, Long>()
+
+    /** Edits and deletes that arrived before their message, applied once it comes. */
+    private val earlyChanges = object : LinkedHashMap<MessageId, MutableList<TeamMessage>>() {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<MessageId, MutableList<TeamMessage>>): Boolean = size > MAX_ENTRIES
+    }
     private val statusByMember = HashMap<Long, MemberStatus>()
     private val missingById = LinkedHashMap<MessageId, MissingPerson>()
     private val earlyFound = object : LinkedHashMap<MessageId, TeamMessage.Found>() {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<MessageId, TeamMessage.Found>): Boolean = size > MAX_ENTRIES
     }
 
-    private val _broadcasts = MutableStateFlow<List<TeamMessage.Broadcast>>(emptyList())
-    val broadcasts: StateFlow<List<TeamMessage.Broadcast>> = _broadcasts.asStateFlow()
+    private val _broadcasts = MutableStateFlow<List<ChatMessage>>(emptyList())
+
+    /** The chat, newest first. */
+    val broadcasts: StateFlow<List<ChatMessage>> = _broadcasts.asStateFlow()
     private val _statuses = MutableStateFlow<List<MemberStatus>>(emptyList())
 
     /** Members in guest mode are not listed until they switch back. */
@@ -52,10 +77,18 @@ class TeamBoard {
     fun onMessage(message: TeamMessage) {
         when (message) {
             is TeamMessage.Broadcast -> if (message.id !in broadcastById) {
-                broadcastById[message.id] = message
-                if (broadcastById.size > MAX_ENTRIES) broadcastById.values.minByOrNull { it.atWall }?.let { broadcastById.remove(it.id) }
-                _broadcasts.value = broadcastById.values.sortedByDescending { it.atWall }
+                broadcastById[message.id] = ChatMessage(message.id, message.atWall, message.text, message.from, message.member, message.replyTo)
+                earlyChanges.remove(message.id)?.forEach(::change)
+                if (broadcastById.size > MAX_ENTRIES) {
+                    broadcastById.values.minByOrNull { it.atWall }?.let {
+                        broadcastById.remove(it.id)
+                        editedAt.remove(it.id)
+                    }
+                }
+                publishChat()
             }
+            is TeamMessage.BroadcastEdit -> if (change(message)) publishChat()
+            is TeamMessage.BroadcastDelete -> if (change(message)) publishChat()
             is TeamMessage.Status -> {
                 val known = statusByMember[message.member]
                 if (known == null || message.atWall >= known.lastHeardWall) {
@@ -88,11 +121,47 @@ class TeamBoard {
         }
     }
 
+    /**
+     * Applies an edit or delete when its sender sent the message, within
+     * [TeamMessage.EDIT_WINDOW_MILLIS] of it; true when the chat changed. One for a message not
+     * here yet waits for it.
+     */
+    private fun change(message: TeamMessage): Boolean {
+        val (id, member) = when (message) {
+            is TeamMessage.BroadcastEdit -> message.broadcastId to message.member
+            is TeamMessage.BroadcastDelete -> message.broadcastId to message.member
+            else -> return false
+        }
+        val shown = broadcastById[id]
+        if (shown == null) {
+            val waiting = earlyChanges.getOrPut(id) { ArrayList() }
+            if (waiting.size < MAX_EARLY_CHANGES) waiting += message
+            return false
+        }
+        if (shown.deleted || member != shown.member || message.atWall - shown.atWall !in 0..TeamMessage.EDIT_WINDOW_MILLIS) return false
+        broadcastById[id] = when (message) {
+            is TeamMessage.BroadcastEdit -> {
+                if (message.atWall < (editedAt[id] ?: Long.MIN_VALUE)) return false
+                editedAt[id] = message.atWall
+                shown.copy(text = message.text, edited = true)
+            }
+            else -> shown.copy(text = "", deleted = true)
+        }
+        return true
+    }
+
+    private fun publishChat() {
+        _broadcasts.value = broadcastById.values.sortedByDescending { it.atWall }
+    }
+
     private fun publishMissing() {
         _missing.value = missingById.values.sortedWith(compareBy<MissingPerson> { !it.open }.thenByDescending { it.atWall })
     }
 
     private companion object {
         const val MAX_ENTRIES = 500
+
+        /** Edits and deletes kept per message that has not arrived yet. */
+        const val MAX_EARLY_CHANGES = 8
     }
 }

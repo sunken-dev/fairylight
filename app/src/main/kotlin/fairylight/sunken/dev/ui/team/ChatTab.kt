@@ -44,6 +44,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import fairylight.core.team.ChatMessage
 import fairylight.core.team.TeamMessage
 import fairylight.sunken.dev.R
 
@@ -55,7 +56,7 @@ import fairylight.sunken.dev.R
  */
 @Composable
 internal fun ChatTab(
-    broadcasts: List<TeamMessage.Broadcast>,
+    broadcasts: List<ChatMessage>,
     myMember: Long?,
     actions: TeamActions,
     top: @Composable (gap: Modifier) -> Unit = {},
@@ -159,7 +160,7 @@ private const val ANNOUNCE_HOLD_MILLIS = 2_000L
 private const val WARNINGS_MAX_SHARE = 0.4f
 
 @Composable
-private fun ChatBubble(broadcast: TeamMessage.Broadcast, mine: Boolean, showName: Boolean, modifier: Modifier = Modifier) {
+private fun ChatBubble(broadcast: ChatMessage, mine: Boolean, showName: Boolean, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     // The corner nearest the sender's side stays sharp, like a speech bubble's tail.
     val shape = if (mine) RoundedCornerShape(18.dp, 18.dp, 4.dp, 18.dp) else RoundedCornerShape(18.dp, 18.dp, 18.dp, 4.dp)

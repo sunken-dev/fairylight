@@ -110,7 +110,7 @@ class TeamViewModel(
     }
 
     private data class BoardPart(
-        val broadcasts: List<fairylight.core.team.TeamMessage.Broadcast>,
+        val broadcasts: List<fairylight.core.team.ChatMessage>,
         val statuses: List<fairylight.core.team.MemberStatus>,
         val missing: List<fairylight.core.team.MissingPerson>,
         val busy: Boolean,

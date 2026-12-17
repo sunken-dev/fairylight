@@ -30,6 +30,116 @@ class TeamBoardTest {
         assertEquals(500, board.broadcasts.value.size)
     }
 
+    private val minute = 60_000L
+    private val kim = 3L
+    private val sam = 4L
+    private val original = TeamMessage.Broadcast(MessageId(1), 10 * minute, "Meet at the bar", "Kim", member = kim)
+
+    @Test
+    fun a_reply_names_the_message_it_answers() {
+        board.onMessage(original)
+
+        board.onMessage(TeamMessage.Broadcast(MessageId(2), 11 * minute, "On my way", "Sam", member = sam, replyTo = MessageId(1)))
+
+        assertEquals(MessageId(1), board.broadcasts.value.first().replyTo)
+    }
+
+    @Test
+    fun the_sender_edits_a_message_within_five_minutes() {
+        board.onMessage(original)
+
+        board.onMessage(TeamMessage.BroadcastEdit(MessageId(1), 15 * minute, "Meet at the stage", member = kim))
+
+        val shown = board.broadcasts.value.single()
+        assertEquals("Meet at the stage", shown.text)
+        assertTrue(shown.edited)
+        assertEquals(10 * minute, shown.atWall, "the message keeps its place")
+    }
+
+    @Test
+    fun an_edit_later_than_five_minutes_after_the_message_is_ignored() {
+        board.onMessage(original)
+
+        board.onMessage(TeamMessage.BroadcastEdit(MessageId(1), 15 * minute + 1, "Meet at the stage", member = kim))
+
+        assertEquals(ChatMessage(MessageId(1), 10 * minute, "Meet at the bar", "Kim", member = kim), board.broadcasts.value.single())
+    }
+
+    @Test
+    fun an_edit_dated_before_the_message_is_ignored() {
+        board.onMessage(original)
+
+        board.onMessage(TeamMessage.BroadcastEdit(MessageId(1), 10 * minute - 1, "Meet at the stage", member = kim))
+
+        assertEquals("Meet at the bar", board.broadcasts.value.single().text)
+    }
+
+    @Test
+    fun an_edit_from_another_member_is_ignored() {
+        board.onMessage(original)
+
+        board.onMessage(TeamMessage.BroadcastEdit(MessageId(1), 11 * minute, "Meet at the stage", member = sam))
+
+        assertEquals("Meet at the bar", board.broadcasts.value.single().text)
+    }
+
+    @Test
+    fun the_latest_edit_wins_whatever_order_edits_arrive_in() {
+        board.onMessage(original)
+
+        board.onMessage(TeamMessage.BroadcastEdit(MessageId(1), 13 * minute, "Meet at the stage", member = kim))
+        board.onMessage(TeamMessage.BroadcastEdit(MessageId(1), 12 * minute, "Meet at the gate", member = kim))
+
+        assertEquals("Meet at the stage", board.broadcasts.value.single().text)
+    }
+
+    @Test
+    fun a_deleted_message_stays_as_a_placeholder_without_its_text() {
+        board.onMessage(original)
+
+        board.onMessage(TeamMessage.BroadcastDelete(MessageId(1), 12 * minute, member = kim))
+
+        val shown = board.broadcasts.value.single()
+        assertTrue(shown.deleted)
+        assertEquals("", shown.text)
+        assertEquals(MessageId(1), shown.id)
+    }
+
+    @Test
+    fun a_delete_later_than_five_minutes_or_from_another_member_is_ignored() {
+        board.onMessage(original)
+
+        board.onMessage(TeamMessage.BroadcastDelete(MessageId(1), 16 * minute, member = kim))
+        board.onMessage(TeamMessage.BroadcastDelete(MessageId(1), 11 * minute, member = sam))
+
+        assertEquals(false, board.broadcasts.value.single().deleted)
+    }
+
+    @Test
+    fun a_deleted_message_cannot_be_edited_back() {
+        board.onMessage(original)
+        board.onMessage(TeamMessage.BroadcastDelete(MessageId(1), 13 * minute, member = kim))
+
+        board.onMessage(TeamMessage.BroadcastEdit(MessageId(1), 14 * minute, "Meet at the stage", member = kim))
+
+        assertTrue(board.broadcasts.value.single().deleted)
+        assertEquals("", board.broadcasts.value.single().text)
+    }
+
+    @Test
+    fun edits_and_deletes_that_arrive_before_their_message_apply_once_it_arrives() {
+        board.onMessage(TeamMessage.BroadcastEdit(MessageId(1), 11 * minute, "Meet at the stage", member = sam))
+        board.onMessage(TeamMessage.BroadcastEdit(MessageId(1), 12 * minute, "Meet at the gate", member = kim))
+        board.onMessage(TeamMessage.BroadcastDelete(MessageId(2), 12 * minute, member = kim))
+
+        board.onMessage(original)
+        board.onMessage(TeamMessage.Broadcast(MessageId(2), 11 * minute, "Oops", "Kim", member = kim))
+
+        val byId = board.broadcasts.value.associateBy { it.id }
+        assertEquals("Meet at the gate", byId.getValue(MessageId(1)).text, "only the sender's edit counts")
+        assertTrue(byId.getValue(MessageId(2)).deleted)
+    }
+
     @Test
     fun newest_status_wins_per_member_even_with_the_same_name() {
         board.onMessage(TeamMessage.Status(member = 1, atWall = 20, name = "Kim", busy = true))
