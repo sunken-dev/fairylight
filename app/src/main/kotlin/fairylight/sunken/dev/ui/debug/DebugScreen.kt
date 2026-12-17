@@ -116,7 +116,7 @@ private fun deviceInfo(context: Context): String {
 }
 
 private fun shareLog(context: Context, techLog: TechLog) {
-    val file = techLog.export(File(context.cacheDir, "logs"))
+    val file = techLog.export(File(context.cacheDir, "logs")) ?: return
     val uri = FileProvider.getUriForFile(context, "${context.packageName}.codes", file)
     val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     context.startActivity(Intent.createChooser(send, null))

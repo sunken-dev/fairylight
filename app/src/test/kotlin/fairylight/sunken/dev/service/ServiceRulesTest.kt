@@ -60,7 +60,7 @@ class ServiceRulesTest {
         repeat(200) { log.log("radio", "message number $it with some padding") }
         val files = tmp.root.listFiles()!!.filter { it.name.startsWith("tech") }
         assertTrue(files.sumOf { it.length() } <= 2_000 + 200)
-        val export = log.export(tmp.newFolder("out"))
+        val export = log.export(tmp.newFolder("out"))!!
         assertTrue(export.readText().contains("message number 199"))
         assertFalse(export.readText().contains("message number 0 "))
     }
