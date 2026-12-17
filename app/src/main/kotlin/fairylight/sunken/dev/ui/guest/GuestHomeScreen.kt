@@ -66,8 +66,7 @@ import fairylight.sunken.dev.ui.theme.card
 import fairylight.sunken.dev.ui.common.WarningBanner
 import fairylight.sunken.dev.ui.common.liveArea
 import fairylight.sunken.dev.setup.SetupStep
-import fairylight.sunken.dev.ui.setup.SetupBanner
-import fairylight.sunken.dev.ui.setup.setupBannerText
+import fairylight.sunken.dev.guest.GuestWarning
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -79,7 +78,7 @@ fun GuestHomeScreen(
     onOpenSettings: (() -> Unit)?,
     onClose: (() -> Unit)? = null,
     onScanCode: (() -> Unit)? = null,
-    /** What the mesh still needs; anything but READY shows the setup banner, whose fix calls [onFixSetup]. */
+    /** What the mesh still needs; anything but READY is part of the warning, whose fix calls [onFixSetup]. */
     setupStep: SetupStep = SetupStep.READY,
     onFixSetup: () -> Unit = {},
     /** The practice guide, at the top under the title, or beside the firefly when wider than tall; give it a steady height (TallestOf) so nothing moves. */
@@ -131,7 +130,6 @@ fun GuestHomeScreen(
         var bannerHeight by remember { mutableIntStateOf(0) }
         var statusHeight by remember { mutableIntStateOf(0) }
         val reducedMotion = LocalReducedMotion.current
-        val setupProblem = setupBannerText(setupStep) != null
         val header = @Composable {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 if (eventName != null) {
@@ -140,12 +138,7 @@ fun GuestHomeScreen(
                         Text(eventName, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
                     }
                 }
-                // The setup warning's live region is always there, so a problem that comes up is announced too.
-                Box(Modifier.then(if (setupProblem && eventName != null) Modifier.padding(top = HEADER_GAP) else Modifier).liveArea()) {
-                    SetupBanner(setupStep, onFix = onFixSetup, inLiveArea = true)
-                }
-                val above = eventName != null || setupProblem
-                PublicAlertCarousel(publicAlerts, if (above) Modifier.padding(top = HEADER_GAP) else Modifier)
+                PublicAlertCarousel(publicAlerts, if (eventName != null) Modifier.padding(top = HEADER_GAP) else Modifier)
             }
         }
         val firefly = @Composable {
@@ -161,19 +154,20 @@ fun GuestHomeScreen(
         val phaseText = stateText(alert.phase)?.let { (text, tone) -> stringResource(text) to tone }
         val takenBack = (alert.phase == GuestPhase.IDLE && alert.cancelledAtMillis != null).thenText(R.string.guest_okay_sent)
         val noCode = (open && !alert.hasEventCode).thenText(R.string.guest_no_code)
-        val fallback = alert.showFallback.thenText(R.string.guest_fallback)
-        val noPeers = alert.noPeersNearby.thenText(R.string.guest_no_peers)
+        // Setup and call problems are one message (GuestWarning), never two warnings at once.
+        val warning = GuestWarning.of(setupStep, alert)
+        val warningText = warning?.texts?.map { stringResource(it) }?.joinToString(" ")
         val wristInfo = when {
             alert.phase == GuestPhase.IDLE -> null
             ui.wristNumberSent -> stringResource(sentText(ui.identity))
             !ui.canAddWristNumber -> stringResource(R.string.wrist_needs_code)
             else -> null
         }
-        val hasStatus = listOfNotNull(phaseText, takenBack, noCode, fallback, noPeers, wristInfo).isNotEmpty()
+        val hasStatus = listOfNotNull(phaseText, takenBack, noCode, warningText, wristInfo).isNotEmpty()
         val asksForWrist = alert.phase != GuestPhase.IDLE && wristInfo == null
-        // The status area is reserved from the start ([modifier] gives it its room). Its messages
-        // are one live region that is always there, so each status is announced, also the first;
-        // the scan card and the wristband field around it are not messages and stay outside.
+        // The status area is reserved from the start ([modifier] gives it its room). Its messages,
+        // the warning too, are the page's one live region, always there, so each status is announced,
+        // also the first; the scan card and the wristband field around it are not messages and stay outside.
         val status = @Composable { modifier: Modifier ->
             Column(modifier.fillMaxWidth()) {
                 if (onScanCode != null) ScanCodeCard(onScanCode)
@@ -196,8 +190,13 @@ fun GuestHomeScreen(
                     }
                     takenBack?.let { GuestStatusCard(it, StatusTone.GOOD, inLiveArea = true) }
                     noCode?.let { GuestStatusCard(it, StatusTone.INFO, inLiveArea = true) }
-                    fallback?.let { WarningBanner(it, inLiveArea = true) }
-                    noPeers?.let { WarningBanner(it, inLiveArea = true) }
+                    if (warning != null && warningText != null) {
+                        if (warning.fixable) {
+                            WarningBanner(warningText, actionLabel = stringResource(R.string.banner_fix), onAction = onFixSetup, inLiveArea = true)
+                        } else {
+                            WarningBanner(warningText, inLiveArea = true)
+                        }
+                    }
                     wristInfo?.let { GuestStatusCard(it, StatusTone.INFO, inLiveArea = true) }
                 }
                 if (asksForWrist) {
@@ -269,7 +268,7 @@ fun GuestHomeScreen(
 @Composable
 private fun Boolean.thenText(text: Int): String? = if (this) stringResource(text) else null
 
-/** Between the welcome, the setup warning and the public messages at the top. */
+/** Between the welcome and the public messages at the top. */
 private val HEADER_GAP = 12.dp
 
 /** Between the cards of the status area. */

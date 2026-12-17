@@ -26,6 +26,7 @@
     <string name="guest_state_coming">Jemand kommt.</string>
     <string name="guest_no_peers">Das Team ist von hier gerade nicht erreichbar. Ein Ruf geht von selbst raus, sobald es eine Verbindung gibt. Brauchst du jetzt Hilfe? Geh zur Bar oder zum Treffpunkt.</string>
     <string name="guest_fallback">Noch keine Antwort. Geh zur Bar oder zum Treffpunkt.</string>
+    <string name="guest_no_peers_no_answer">Noch keine Antwort, und das Team ist von hier gerade nicht erreichbar. Ein Ruf geht von selbst raus, sobald es eine Verbindung gibt. Geh zur Bar oder zum Treffpunkt.</string>
     <string name="guest_no_code">Scanne den Gäste-Code, um zu sehen, wann das Team deinen Ruf hat.</string>
     <string name="wrist_label">Armbandnummer (optional)</string>
     <string name="wrist_hint">Nur das Team kann sie lesen.</string>
@@ -565,6 +566,7 @@
     <string name="tile_coming">Jemand kommt</string>
     <string name="tile_no_answer">Noch keine Antwort</string>
     <string name="tile_no_connection">Team noch nicht erreichbar</string>
+    <string name="tile_no_connection_no_answer">Team nicht erreichbar, noch keine Antwort</string>
     <string name="widget_join">Einer Veranstaltung beitreten</string>
     <string name="widget_description">Tippen, dann das Glühwürmchen halten, um das Awareness-Team zu rufen, auch vom Sperrbildschirm.</string>
     <string name="tile_open_app">Fairylight öffnen zum Senden</string>

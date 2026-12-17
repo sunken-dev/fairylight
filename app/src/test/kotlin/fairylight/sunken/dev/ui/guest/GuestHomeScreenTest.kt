@@ -10,6 +10,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
@@ -300,8 +301,46 @@ class GuestHomeScreenTest {
             }
         }
 
-        assertEquals(listOf("Fix", "I'm okay now"), rule.controlsInLiveRegions())
+        assertEquals(listOf("I'm okay now", "Fix"), rule.controlsInLiveRegions())
         rule.onNode(hasText("Fix") and fairylight.sunken.dev.ui.common.hasClickLabel("Fix. Bluetooth is off")).assertExists()
+    }
+
+    private fun showWithSetup(ui: GuestUi, step: fairylight.sunken.dev.setup.SetupStep) {
+        rule.setContent {
+            FairylightTheme {
+                GuestHomeScreen(ui = ui, practiceBanner = false, onBulbTriggered = {}, onWristNumberSubmitted = {}, onOpenSettings = {}, setupStep = step)
+            }
+        }
+    }
+
+    @Test
+    fun not_reachable_and_no_answer_show_as_one_message() {
+        show(state(GuestPhase.SENT, noPeers = true, fallback = true))
+
+        rule.onNodeWithText("No answer yet, and the team can't be reached from here right now. A call goes out by itself once there's a connection. Go to the bar or the meeting point.")
+            .performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("No answer yet. Go to the bar or the meeting point.").assertDoesNotExist()
+        rule.onNodeWithText("Can't reach the team", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun a_setup_problem_and_the_calls_problem_show_as_one_message_with_its_fix() {
+        showWithSetup(state(GuestPhase.SENT, noPeers = true, fallback = true), fairylight.sunken.dev.setup.SetupStep.BLUETOOTH)
+
+        rule.onNodeWithText("Bluetooth is off. Calls cannot be passed on. No answer yet. Go to the bar or the meeting point.").performScrollTo().assertIsDisplayed()
+        assertEquals(1, rule.onAllNodesWithText("Bluetooth is off", substring = true, useUnmergedTree = true).fetchSemanticsNodes().size)
+        assertEquals(1, rule.onAllNodesWithText("Go to the bar", substring = true, useUnmergedTree = true).fetchSemanticsNodes().size)
+        rule.onNodeWithText("Fix").assertExists()
+    }
+
+    @Test
+    fun every_message_of_the_page_is_said_by_one_live_area() {
+        showWithSetup(state(GuestPhase.SENT, fallback = true), fairylight.sunken.dev.setup.SetupStep.BLUETOOTH)
+
+        val regions = rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion)).fetchSemanticsNodes()
+
+        assertEquals(1, regions.size)
+        assertEquals("Sent. Waiting for the team. Bluetooth is off. Calls cannot be passed on. No answer yet. Go to the bar or the meeting point.", regions.single().said())
     }
 
     @Test

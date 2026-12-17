@@ -45,6 +45,13 @@ class CallTileTest {
     }
 
     @Test
+    fun not_reachable_and_no_answer_are_said_together() {
+        val said = says(phase = GuestPhase.SENT, noPeers = true, fallback = true)
+
+        assertEquals(R.string.tile_no_connection_no_answer, said)
+    }
+
+    @Test
     fun a_call_without_a_running_radio_says_to_open_the_app() {
         assertEquals(R.string.tile_open_app, says(phase = GuestPhase.SENT, radio = false))
         assertEquals("before a call the radio does not matter", R.string.tile_ready, says(radio = false))

@@ -25,18 +25,24 @@ object CallTile {
     fun onTap(mode: TileMode): TapResult = if (mode == TileMode.READY) TapResult.OPEN else TapResult.NOTHING
 
     /**
-     * The tile's second line: what a tap does, or how the open call is going, with the warnings the
-     * guest home shows. Without a running radio a call waits on this phone until the app is opened.
+     * The tile's second line: what a tap does, or how the open call is going, with the call's
+     * problems combined as on the guest home (GuestWarning). Without a running radio a call waits
+     * on this phone until the app is opened.
      */
     fun subtitle(mode: TileMode, call: GuestAlertState, radioRunning: Boolean): Int = when {
         mode == TileMode.NO_CODE -> R.string.tile_no_code
         mode == TileMode.TEAM -> R.string.tile_team
         call.phase == GuestPhase.IDLE -> R.string.tile_ready
         !radioRunning && call.phase == GuestPhase.SENT -> R.string.tile_open_app
-        call.noPeersNearby -> R.string.tile_no_connection
-        call.showFallback -> R.string.tile_no_answer
-        call.phase == GuestPhase.SENT -> R.string.tile_sent
-        call.phase == GuestPhase.RECEIVED -> R.string.tile_received
-        else -> R.string.tile_coming
+        else -> when (GuestWarning.callProblem(call)) {
+            CallProblem.NO_CONNECTION_NO_ANSWER -> R.string.tile_no_connection_no_answer
+            CallProblem.NO_CONNECTION -> R.string.tile_no_connection
+            CallProblem.NO_ANSWER -> R.string.tile_no_answer
+            null -> when (call.phase) {
+                GuestPhase.SENT -> R.string.tile_sent
+                GuestPhase.RECEIVED -> R.string.tile_received
+                else -> R.string.tile_coming
+            }
+        }
     }
 }

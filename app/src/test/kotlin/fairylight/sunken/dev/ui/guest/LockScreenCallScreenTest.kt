@@ -116,6 +116,15 @@ class LockScreenCallScreenTest {
     }
 
     @Test
+    fun not_reachable_and_no_answer_show_as_one_status_announced_at_once() {
+        show(GuestAlertState(phase = GuestPhase.SENT, noPeersNearby = true, showFallback = true))
+
+        rule.onNodeWithText("Team not reachable, no answer yet").assertExists()
+        rule.onNodeWithText("No answer yet").assertDoesNotExist()
+        assertEquals(androidx.compose.ui.semantics.LiveRegionMode.Assertive, liveRegionOf("Team not reachable, no answer yet"))
+    }
+
+    @Test
     fun someone_coming_is_announced_at_once() {
         show(GuestAlertState(phase = GuestPhase.COMING))
 
