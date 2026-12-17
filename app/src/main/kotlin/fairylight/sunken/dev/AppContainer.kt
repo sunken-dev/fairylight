@@ -266,6 +266,7 @@ class AppContainer(context: Context, storageAead: Aead?, onEventEnded: ((String)
                                 appScope,
                                 clock,
                                 reporterName = { (userProfileState.value as? ProfileState.Loaded)?.profile?.display },
+                                fallbackName = { context.getString(R.string.team_fallback_name) },
                                 profile = { (userProfileState.value as? ProfileState.Loaded)?.profile },
                                 memberId = memberIdFor(memberSalt, it.event.eventId),
                                 zoneForAlerts = { anchorZone.value ?: teamZone.value },

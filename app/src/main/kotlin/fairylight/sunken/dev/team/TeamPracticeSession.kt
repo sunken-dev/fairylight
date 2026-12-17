@@ -31,6 +31,8 @@ enum class TeamTutorialStep { WAIT_FOR_ALERT, TAP_COMING, REPORT_SIGHTING, DONE 
 class TeamPracticeSession(
     parent: CoroutineScope,
     clock: MonotonicClock,
+    /** What this phone goes by in practice, in the phone's language. */
+    fallbackName: String,
     wallClock: () -> Long = System::currentTimeMillis,
 ) : AutoCloseable {
     private val job = SupervisorJob(parent.coroutineContext[Job])
@@ -49,7 +51,7 @@ class TeamPracticeSession(
             zones = listOf("Bar", "Main room", "Garden"),
         ),
     )
-    val session = TeamSession(team, teamNode, scope, clock, reporterName = { null }, wallClock = wallClock)
+    val session = TeamSession(team, teamNode, scope, clock, reporterName = { null }, fallbackName = { fallbackName }, wallClock = wallClock)
 
     val step: StateFlow<TeamTutorialStep> = combine(session.inbox.alerts, session.sightings.entries) { alerts, sightings ->
         val alert = alerts.firstOrNull()

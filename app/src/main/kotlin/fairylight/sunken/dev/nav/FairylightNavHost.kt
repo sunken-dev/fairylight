@@ -201,7 +201,8 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                 FindScreen(trend, signal, zone, onBack = { backStack.removeLastOrNull() }, guessing = guessing)
             }
             entry<Route.TeamPractice> {
-                val holder = viewModel { TeamPracticeHolder(TeamPracticeSession(container.appScope, container.clock)) }
+                val fallbackName = stringResource(R.string.team_fallback_name)
+                val holder = viewModel { TeamPracticeHolder(TeamPracticeSession(container.appScope, container.clock, fallbackName)) }
                 val practiceVm = viewModel(key = "team-practice") {
                     TeamViewModel(
                         session = holder.practice.session,

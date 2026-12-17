@@ -159,6 +159,7 @@
     <string name="guest_scan_hint">Scan the guest code to see when the team has your call.</string>
     <string name="guest_scan_action">Scan code</string>
     <string name="team_title">Team</string>
+    <string name="team_fallback_name">Team</string>
     <string name="team_event_info">Team code version %1$d · expires %2$s</string>
     <string name="team_show_codes">Show codes</string>
     <string name="settings_scan">Scan a code</string>

@@ -14,7 +14,7 @@ import org.junit.Test
 class TeamPracticeTest {
     @Test
     fun the_guide_follows_alert_coming_and_sighting() = runTest {
-        val practice = TeamPracticeSession(backgroundScope, MonotonicClock { testScheduler.currentTime }, wallClock = { 1_765_000_000_000 + testScheduler.currentTime })
+        val practice = TeamPracticeSession(backgroundScope, MonotonicClock { testScheduler.currentTime }, fallbackName = "Team", wallClock = { 1_765_000_000_000 + testScheduler.currentTime })
         runCurrent()
         assertEquals(TeamTutorialStep.WAIT_FOR_ALERT, practice.step.value)
         advanceTimeBy(TeamPracticeSession.ALERT_AFTER_MILLIS + 100)

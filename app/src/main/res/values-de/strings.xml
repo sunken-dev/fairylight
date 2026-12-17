@@ -158,6 +158,7 @@
     <string name="guest_scan_hint">Scanne den Gäste-Code, um zu sehen, wann das Team deinen Ruf hat.</string>
     <string name="guest_scan_action">Code scannen</string>
     <string name="team_title">Team</string>
+    <string name="team_fallback_name">Team</string>
     <string name="team_event_info">Team-Code-Version %1$d · läuft ab %2$s</string>
     <string name="team_show_codes">Codes zeigen</string>
     <string name="settings_scan">Code scannen</string>

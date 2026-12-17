@@ -40,7 +40,7 @@ class TeamSessionTest {
     }
 
     private fun TestScope.session(world: World, node: MeshNode, name: String, seed: Int = 1, code: fairylight.core.event.TeamCode = team) =
-        TeamSession(code, node, backgroundScope, world.clock, reporterName = { name }, random = Random(seed), memberId = seed.toLong(), wallClock = { wallStart + testScheduler.currentTime })
+        TeamSession(code, node, backgroundScope, world.clock, reporterName = { name }, fallbackName = { "Team" }, random = Random(seed), memberId = seed.toLong(), wallClock = { wallStart + testScheduler.currentTime })
 
     /** Inside the fixture event's validity (eventInfo(): created 1 000, expires 2 000). */
     private val wallStart = 1_500L
@@ -257,6 +257,22 @@ class TeamSessionTest {
     }
 
     @Test
+    fun without_a_name_this_phone_goes_by_the_fallback_name_it_was_given() = runTest {
+        val world = World(this)
+        val a = world.node(2)
+        val b = world.node(3)
+        world.air.link(PeerId(2), PeerId(3))
+        val nameless = TeamSession(team, a, backgroundScope, world.clock, reporterName = { null }, fallbackName = { "Équipe" }, random = Random(1), memberId = 1, wallClock = { wallStart + testScheduler.currentTime })
+        val sam = session(world, b, "Sam", seed = 2)
+        runCurrent()
+
+        nameless.broadcast("On my way")
+        runCurrent()
+
+        assertEquals("Équipe", sam.board.broadcasts.value.single().from)
+    }
+
+    @Test
     fun broadcast_status_and_missing_persons_reach_the_other_phone() = runTest {
         val world = World(this)
         val a = world.node(2)
@@ -371,9 +387,9 @@ class TeamSessionTest {
         val a = world.node(2)
         val b = world.node(3)
         world.air.link(PeerId(2), PeerId(3))
-        val kim = TeamSession(team, a, backgroundScope, world.clock, reporterName = { "Kim" }, random = Random(1), memberId = 1,
+        val kim = TeamSession(team, a, backgroundScope, world.clock, reporterName = { "Kim" }, fallbackName = { "Team" }, random = Random(1), memberId = 1,
             wallClock = { wallStart + testScheduler.currentTime }, neighbours = { mapOf(PeerId(3) to -60, PeerId(77) to -80) })
-        val anchor = TeamSession(team, b, backgroundScope, world.clock, reporterName = { "Anchor" }, random = Random(2), memberId = 2,
+        val anchor = TeamSession(team, b, backgroundScope, world.clock, reporterName = { "Anchor" }, fallbackName = { "Team" }, random = Random(2), memberId = 2,
             wallClock = { wallStart + testScheduler.currentTime }, zoneForAlerts = { ZoneId(1) }, anchor = { true },
             neighbours = { mapOf(PeerId(2) to -58) })
         // First reports plus the early second round: the map is complete within two minutes.
@@ -394,9 +410,9 @@ class TeamSessionTest {
         val a = world.node(2)
         val b = world.node(3)
         world.air.link(PeerId(2), PeerId(3))
-        TeamSession(team, a, backgroundScope, world.clock, reporterName = { "Kim" }, random = Random(1), memberId = 1,
+        TeamSession(team, a, backgroundScope, world.clock, reporterName = { "Kim" }, fallbackName = { "Team" }, random = Random(1), memberId = 1,
             wallClock = { wallStart + testScheduler.currentTime }, battery = { level })
-        val anchor = TeamSession(team, b, backgroundScope, world.clock, reporterName = { "Anchor" }, random = Random(2), memberId = 2,
+        val anchor = TeamSession(team, b, backgroundScope, world.clock, reporterName = { "Anchor" }, fallbackName = { "Team" }, random = Random(2), memberId = 2,
             wallClock = { wallStart + testScheduler.currentTime }, zoneForAlerts = { ZoneId(1) }, anchor = { true })
         advanceTimeBy(2 * 60_000)
         runCurrent()
@@ -410,7 +426,7 @@ class TeamSessionTest {
         world.air.link(PeerId(2), PeerId(3))
         var count = 0
         backgroundScope.launch { b.delivered.collect { if (it.body is fairylight.core.TeamHeartbeat) count++ } }
-        TeamSession(fairylight.core.event.TeamCode(team.event.copy(heartbeatMinutes = minutes), team.teamKey, team.signingKey, team.wristPrivateKey), a, backgroundScope, world.clock, reporterName = { "Kim" }, random = Random(1), memberId = 1,
+        TeamSession(fairylight.core.event.TeamCode(team.event.copy(heartbeatMinutes = minutes), team.teamKey, team.signingKey, team.wristPrivateKey), a, backgroundScope, world.clock, reporterName = { "Kim" }, fallbackName = { "Team" }, random = Random(1), memberId = 1,
             wallClock = { wallStart + testScheduler.currentTime })
         advanceTimeBy(10 * 60_000)
         runCurrent()
@@ -447,7 +463,7 @@ class TeamSessionTest {
         world.air.link(PeerId(2), PeerId(3))
         val kim = session(world, a, "Kim", seed = 1)
         val assigned = mutableListOf<ZoneId>()
-        val anchor = TeamSession(team, b, backgroundScope, world.clock, reporterName = { "Anchor" }, random = Random(2), memberId = 2,
+        val anchor = TeamSession(team, b, backgroundScope, world.clock, reporterName = { "Anchor" }, fallbackName = { "Team" }, random = Random(2), memberId = 2,
             wallClock = { wallStart + testScheduler.currentTime }, anchor = { true }, onBeaconZone = { zone, _ -> assigned += zone })
         runCurrent()
         assertTrue(kim.assignBeaconZone(anchor.beaconId, ZoneId(1)))
@@ -466,7 +482,7 @@ class TeamSessionTest {
         val kim = session(world, a, "Kim", seed = 1)
         val assigned = mutableListOf<ZoneId>()
         // The anchor's zone was changed on the anchor itself after the assignment below was made.
-        val anchor = TeamSession(team, b, backgroundScope, world.clock, reporterName = { "Anchor" }, random = Random(2), memberId = 2,
+        val anchor = TeamSession(team, b, backgroundScope, world.clock, reporterName = { "Anchor" }, fallbackName = { "Team" }, random = Random(2), memberId = 2,
             wallClock = { wallStart + testScheduler.currentTime }, anchor = { true }, onBeaconZone = { zone, _ -> assigned += zone },
             beaconZoneSince = { wallStart + 10_000 })
         runCurrent()
@@ -487,7 +503,7 @@ class TeamSessionTest {
         world.air.link(PeerId(2), PeerId(3))
         val kim = session(world, a, "Kim", seed = 1)
         val assigned = mutableListOf<ZoneId>()
-        val sam = TeamSession(team, b, backgroundScope, world.clock, reporterName = { "Sam" }, random = Random(2), memberId = 2,
+        val sam = TeamSession(team, b, backgroundScope, world.clock, reporterName = { "Sam" }, fallbackName = { "Team" }, random = Random(2), memberId = 2,
             wallClock = { wallStart + testScheduler.currentTime }, onBeaconZone = { zone, _ -> assigned += zone })
         runCurrent()
         kim.assignBeaconZone(sam.beaconId, ZoneId(1))
@@ -543,7 +559,7 @@ class TeamSessionTest {
         val b = world.node(3)
         world.air.link(PeerId(2), PeerId(3))
         var profile = fairylight.sunken.dev.profile.UserProfile("Kim", "they/them")
-        val kim = TeamSession(team, a, backgroundScope, world.clock, reporterName = { profile.display }, random = Random(1), memberId = 1,
+        val kim = TeamSession(team, a, backgroundScope, world.clock, reporterName = { profile.display }, fallbackName = { "Team" }, random = Random(1), memberId = 1,
             wallClock = { wallStart + testScheduler.currentTime }, profile = { profile })
         val sam = session(world, b, "Sam", seed = 2)
         runCurrent()
@@ -585,7 +601,7 @@ class TeamSessionTest {
         val b = world.node(3)
         world.air.link(PeerId(2), PeerId(3))
         var saved = false
-        val kim = TeamSession(team, a, backgroundScope, world.clock, reporterName = { "Kim" }, random = Random(1), memberId = 1,
+        val kim = TeamSession(team, a, backgroundScope, world.clock, reporterName = { "Kim" }, fallbackName = { "Team" }, random = Random(1), memberId = 1,
             wallClock = { wallStart + testScheduler.currentTime }, savedBusy = { saved }, onBusy = { saved = it })
         val sam = session(world, b, "Sam", seed = 2)
         runCurrent()
@@ -595,7 +611,7 @@ class TeamSessionTest {
         kim.close()
         advanceTimeBy(1_000)
         // After a restart the phone starts from the saved choice and tells the others the same.
-        val again = TeamSession(team, a, backgroundScope, world.clock, reporterName = { "Kim" }, random = Random(3), memberId = 1,
+        val again = TeamSession(team, a, backgroundScope, world.clock, reporterName = { "Kim" }, fallbackName = { "Team" }, random = Random(3), memberId = 1,
             wallClock = { wallStart + testScheduler.currentTime }, savedBusy = { saved }, onBusy = { saved = it })
         runCurrent()
         assertTrue(again.busy.value)
@@ -623,7 +639,7 @@ class TeamSessionTest {
         val b = world.node(3)
         world.air.link(PeerId(2), PeerId(3))
         val profile = fairylight.sunken.dev.profile.UserProfile("Kim", "they/them")
-        val kim = TeamSession(team, a, backgroundScope, world.clock, reporterName = { profile.display }, random = Random(1), memberId = 1,
+        val kim = TeamSession(team, a, backgroundScope, world.clock, reporterName = { profile.display }, fallbackName = { "Team" }, random = Random(1), memberId = 1,
             wallClock = { wallStart + testScheduler.currentTime }, profile = { profile })
         val sam = session(world, b, "Sam", seed = 2)
         runCurrent()
@@ -684,7 +700,7 @@ class TeamSessionTest {
         val atGuest = guestLog()
         val own = guestLog()
         backgroundScope.launch { guestNode.delivered.collect(atGuest::onDelivered) }
-        val kim = TeamSession(team, teamNode, backgroundScope, world.clock, reporterName = { "Kim" }, random = Random(1), memberId = 1,
+        val kim = TeamSession(team, teamNode, backgroundScope, world.clock, reporterName = { "Kim" }, fallbackName = { "Team" }, random = Random(1), memberId = 1,
             wallClock = { wallStart + testScheduler.currentTime }, onOwnMessage = own::onDelivered)
         runCurrent()
         assertTrue(kim.sendPublicAlert("Bar closes"))
@@ -707,9 +723,9 @@ class TeamSessionTest {
         world.air.link(PeerId(2), PeerId(3))
         val atGuest = mutableListOf<fairylight.core.Envelope>()
         backgroundScope.launch { guestNode.delivered.collect { atGuest += it } }
-        TeamSession(team, anchorNode, backgroundScope, world.clock, reporterName = { "Anchor" }, random = Random(1), memberId = 9,
+        TeamSession(team, anchorNode, backgroundScope, world.clock, reporterName = { "Anchor" }, fallbackName = { "Team" }, random = Random(1), memberId = 9,
             wallClock = { wallStart + testScheduler.currentTime }, zoneForAlerts = { ZoneId(1) }, anchor = { true })
-        val member = TeamSession(team, teamNode, backgroundScope, world.clock, reporterName = { "Kim" }, random = Random(2), memberId = 8,
+        val member = TeamSession(team, teamNode, backgroundScope, world.clock, reporterName = { "Kim" }, fallbackName = { "Team" }, random = Random(2), memberId = 8,
             wallClock = { wallStart + testScheduler.currentTime })
         runCurrent()
         val alert = guestNode.send(GuestAlert(null), eventId)
@@ -729,7 +745,7 @@ class TeamSessionTest {
         val heard = mutableListOf<fairylight.core.Envelope>()
         backgroundScope.launch { b.delivered.collect { heard += it } }
         var anchor: Boolean? = null
-        TeamSession(team, a, backgroundScope, world.clock, reporterName = { "Anchor" }, random = Random(1), memberId = 9,
+        TeamSession(team, a, backgroundScope, world.clock, reporterName = { "Anchor" }, fallbackName = { "Team" }, random = Random(1), memberId = 9,
             wallClock = { wallStart + testScheduler.currentTime }, anchor = { anchor })
         runCurrent()
         advanceTimeBy(1_000)

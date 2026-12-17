@@ -60,6 +60,8 @@ class TeamSession(
     private val clock: MonotonicClock,
     /** This member as the team sees them, e.g. "Kim (they/them)"; null when not set yet. */
     private val reporterName: () -> String?,
+    /** What this member goes by while [reporterName] has none, in the phone's language. */
+    private val fallbackName: () -> String,
     private val random: Random = SecureRandom().asKotlinRandom(),
     /** Random per phone and event, so status from two members with the same name stays apart. */
     val memberId: Long = random.nextLong(),
@@ -424,7 +426,7 @@ class TeamSession(
     private fun plainName(): String = profile()?.takeIf { UserProfile.validName(it.name) }?.name?.trim() ?: myName()
 
     /** Name with pronouns, as shown in the chat and when calling teammates for backup. */
-    private fun myName(): String = reporterName()?.trim()?.takeIf { it.length in 1..TeamMessage.MAX_NAME_LENGTH } ?: FALLBACK_NAME
+    private fun myName(): String = reporterName()?.trim()?.takeIf { it.length in 1..TeamMessage.MAX_NAME_LENGTH } ?: fallbackName()
 
     private companion object {
         const val RECEIVED_JITTER_MILLIS = 1_500L
@@ -434,6 +436,5 @@ class TeamSession(
         const val HEARTBEAT_JITTER_MILLIS = 30_000L
         const val FIRST_HEARTBEAT_JITTER_MILLIS = 10_000L
         const val SECOND_HEARTBEAT_MILLIS = 90_000L
-        const val FALLBACK_NAME = "Team"
     }
 }
