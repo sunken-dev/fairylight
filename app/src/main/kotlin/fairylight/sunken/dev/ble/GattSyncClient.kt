@@ -11,6 +11,7 @@ import android.bluetooth.BluetoothProfile
 import android.bluetooth.BluetoothStatusCodes
 import android.content.Context
 import android.os.Build
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 
 /** Runs a [SyncPull] over a GATT connection to a nearby phone, then disconnects. */
@@ -58,6 +59,8 @@ class GattSyncClient(private val context: Context, private val log: (String) -> 
         } ?: return null
         return try {
             SyncPull(Link(gatt), events).run(request)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: RuntimeException) {
             log("sync exchange failed: ${e.javaClass.simpleName}")
             null

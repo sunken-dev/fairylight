@@ -73,6 +73,18 @@ class RadioLoopsTest {
     }
 
     @Test
+    fun a_cancelled_pull_ends_without_counting_as_an_error() = runTest {
+        val logged = mutableListOf<String>()
+        val pulling = launch { scheduler.pullOnce(peer, theirDigest = 1, log = logged::add) { awaitCancellation() } }
+        runCurrent()
+
+        pulling.cancel()
+        runCurrent()
+
+        assertEquals(emptyList<String>(), logged)
+    }
+
+    @Test
     fun a_failing_pull_is_logged_and_lets_the_peer_be_pulled_again_later() = runTest {
         val logged = mutableListOf<String>()
 

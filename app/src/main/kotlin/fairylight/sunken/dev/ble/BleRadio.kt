@@ -312,6 +312,8 @@ internal suspend fun SyncScheduler.pullOnce(peer: PeerId, theirDigest: Int, log:
         val news = pull()
         answered = news != null
         gotNews = news == true
+    } catch (e: CancellationException) {
+        throw e
     } catch (e: RuntimeException) {
         log("sync error: ${e.javaClass.simpleName}")
     } finally {
