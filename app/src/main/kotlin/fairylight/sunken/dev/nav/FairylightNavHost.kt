@@ -300,13 +300,14 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                     }
                     val session by container.team.collectAsStateWithLifecycle()
                     val anchorZone by container.anchorZone.collectAsStateWithLifecycle()
-                    val anchorPeers by container.radio.peers.collectAsStateWithLifecycle()
                     val profileState by container.userProfileState.collectAsStateWithLifecycle()
                     val profile = (profileState as? ProfileState.Loaded)?.profile
                     val scope = rememberCoroutineScope()
                     val current = session
                     val anchoredAt = anchorZone
                     if (anchoredAt != null) {
+                        // Collected only here: phones coming and going must not redraw the team home.
+                        val anchorPeers by container.radio.peers.collectAsStateWithLifecycle()
                         AnchorScreen(
                             zone = currentMode.team.event.zones.getOrElse(anchoredAt.value) { "" },
                             phonesInRange = anchorPeers.size,
