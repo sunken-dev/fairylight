@@ -59,8 +59,8 @@ class DebugTest {
     @Test
     fun meter_card_says_the_trend_in_words() {
         val texts = mapOf(
-            Trend.WARMER to "Warmer – getting closer",
-            Trend.COLDER to "Colder – moving away",
+            Trend.WARMER to "Warmer, getting closer",
+            Trend.COLDER to "Colder, moving away",
             Trend.STEADY to "Same distance",
             Trend.LOST to "Signal lost",
         )

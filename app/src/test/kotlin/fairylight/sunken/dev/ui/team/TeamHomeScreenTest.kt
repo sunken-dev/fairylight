@@ -338,7 +338,7 @@ class TeamHomeScreenTest {
     fun the_guest_and_the_no_code_warning_of_a_call_are_shown_in_full() {
         show(TeamUi.EMPTY.copy(alerts = listOf(alert(guest = "1234").copy(hasEventCode = false)), monoNow = now, wallNow = now))
 
-        assertNotCut("Wristband number 1234 (not checked) · No event code – may not be from tonight.")
+        assertNotCut("Wristband number 1234 (not checked) · Sent without an event code. It may not be from tonight.")
     }
 
     @Test

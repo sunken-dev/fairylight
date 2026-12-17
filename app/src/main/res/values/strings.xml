@@ -181,8 +181,8 @@
     <string name="service_switch_off">Off until the event ends</string>
     <string name="reply_channel">Replies from the team</string>
     <string name="reply_received">The team got your call.</string>
-    <string name="meter_warmer">Warmer – getting closer</string>
-    <string name="meter_colder">Colder – moving away</string>
+    <string name="meter_warmer">Warmer, getting closer</string>
+    <string name="meter_colder">Colder, moving away</string>
     <string name="meter_steady">Same distance</string>
     <string name="meter_lost">Signal lost</string>
     <string name="meter_signal">Signal %1$d dBm</string>
@@ -255,7 +255,7 @@
     </plurals>
     <string name="alert_guest_number">Wristband number %1$s (not checked)</string>
     <string name="alert_guest_name">Name: %1$s (not checked)</string>
-    <string name="alert_no_code">No event code – may not be from tonight.</string>
+    <string name="alert_no_code">Sent without an event code. It may not be from tonight.</string>
     <string name="alert_state_new">Nobody answered yet.</string>
     <string name="alert_state_received">Received. Nobody coming yet.</string>
     <string name="alert_state_coming">Someone is coming.</string>

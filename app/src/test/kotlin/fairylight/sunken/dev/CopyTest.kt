@@ -9,6 +9,10 @@ import javax.xml.parsers.DocumentBuilderFactory
 
 /** Wording rules that hold across all texts of a language (terms the app uses for one thing). */
 class CopyTest {
+    private companion object {
+        val SPACED_DASH = Regex("\\s[–—]\\s")
+    }
+
     private val english = texts("values")
     private val german = texts("values-de")
 
@@ -101,6 +105,16 @@ class CopyTest {
 
         assertEquals(emptyMap<String, String>(), offenders)
     }
+
+    @Test
+    fun no_text_joins_sentences_with_a_spaced_dash() {
+        val offenders = (english + german.mapKeys { "de:${it.key}" }).filterValues(::hasSpacedDash)
+
+        assertEquals(emptyMap<String, String>(), offenders)
+    }
+
+    /** A dash with space on both sides (also a no-break space, written or as `&nbsp;`), the sentence connector the copy avoids. */
+    private fun hasSpacedDash(text: String): Boolean = SPACED_DASH.containsMatchIn(text.replace("&nbsp;", " "))
 
     /** Every translatable text of the app in one language, keyed by resource name (plurals and arrays per item). */
     private fun texts(folder: String): Map<String, String> {
