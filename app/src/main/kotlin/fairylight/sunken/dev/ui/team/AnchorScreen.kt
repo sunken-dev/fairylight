@@ -1,6 +1,16 @@
 package fairylight.sunken.dev.ui.team
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.semantics.isTraversalGroup
+import fairylight.sunken.dev.ui.codes.QR_MIN_SIZE
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import fairylight.sunken.dev.ui.codes.QrCodeImage
@@ -38,17 +48,14 @@ fun AnchorScreen(
         view.keepScreenOn = charging
         onDispose { view.keepScreenOn = false }
     }
-    // Shown without a Scaffold: keeps clear of the status and navigation bars itself.
-    CenteredColumn(Modifier.safeDrawingPadding()) {
-        banner()
+    val title = @Composable {
         Text(stringResource(R.string.anchor_title, zone), style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
         Text(stringResource(R.string.anchor_phones, phonesInRange), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
-        if (beaconCode != null) {
-            // Always shown, so a team member can scan it and assign this anchor a zone.
-            val description = stringResource(R.string.anchor_code)
-            QrCodeImage(beaconCode, contentDescription = description, modifier = Modifier.size(200.dp))
-            Text(description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-        }
+    }
+    val caption = @Composable { description: String ->
+        Text(description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+    }
+    val power = @Composable {
         Text(
             stringResource(if (charging) R.string.anchor_charging else R.string.anchor_plug_in),
             style = MaterialTheme.typography.bodyLarge,
@@ -56,5 +63,39 @@ fun AnchorScreen(
             textAlign = TextAlign.Center,
         )
         OutlinedButton(onClick = onStop, modifier = Modifier.padding(top = 16.dp)) { Text(stringResource(R.string.anchor_stop)) }
+    }
+    // Shown without a Scaffold: keeps clear of the status and navigation bars itself.
+    BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
+        val room = maxHeight
+        if (beaconCode != null && maxWidth > maxHeight) {
+            // Held sideways: the whole code as large as the height allows, everything else beside it.
+            // Only below its smallest readable size does the code's side scroll.
+            val description = stringResource(R.string.anchor_code)
+            val codeSize = minOf(room - 48.dp, maxWidth / 2).coerceAtLeast(QR_MIN_SIZE)
+            Row(Modifier.fillMaxSize()) {
+                Column(
+                    Modifier.semantics { isTraversalGroup = true }.verticalScroll(rememberScrollState()).heightIn(min = room).padding(24.dp),
+                    verticalArrangement = Arrangement.Center,
+                ) { QrCodeImage(beaconCode, contentDescription = description, modifier = Modifier.size(codeSize)) }
+                CenteredColumn(Modifier.weight(1f).semantics { isTraversalGroup = true }) {
+                    banner()
+                    title()
+                    caption(description)
+                    power()
+                }
+            }
+        } else {
+            CenteredColumn {
+                banner()
+                title()
+                if (beaconCode != null) {
+                    // Always shown, so a team member can scan it and assign this anchor a zone.
+                    val description = stringResource(R.string.anchor_code)
+                    QrCodeImage(beaconCode, contentDescription = description, modifier = Modifier.size(200.dp))
+                    caption(description)
+                }
+                power()
+            }
+        }
     }
 }

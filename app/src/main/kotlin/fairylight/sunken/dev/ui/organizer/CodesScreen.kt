@@ -10,6 +10,11 @@ import fairylight.sunken.dev.nfc.NfcInvite
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.semantics.isTraversalGroup
+import fairylight.sunken.dev.ui.codes.QR_MIN_SIZE
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
@@ -66,6 +71,9 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+
+/** No code needs more room than this to be read. */
+private val QR_MAX_SIZE = 480.dp
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -126,11 +134,17 @@ fun CodesContent(
     val expiry = fairylight.sunken.dev.ui.team.dateAndTime(Instant.ofEpochMilli(team.event.expiresAtMillis).atZone(ZoneId.systemDefault()))
     val labels = listOf(stringResource(R.string.codes_entrance), stringResource(R.string.codes_team))
 
-    Column(
-        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
+    val isTeam = tab == 1
+    if (isTeam) BlockScreenshots()
+    if (offerByNfc) {
+        val shown = if (isTeam) teamText else entranceText
+        // Only while the screen is in front: in the background the phone must not hand out codes.
+        LifecycleResumeEffect(shown) {
+            NfcInvite.offered = shown
+            onPauseOrDispose { NfcInvite.offered = null }
+        }
+    }
+    val tabs = @Composable {
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
             labels.forEachIndexed { index, label ->
                 SegmentedButton(
@@ -141,21 +155,15 @@ fun CodesContent(
                 ) { Text(label) }
             }
         }
-        val isTeam = tab == 1
-        if (isTeam) BlockScreenshots()
-        if (offerByNfc) {
-            val shown = if (isTeam) teamText else entranceText
-            // Only while the screen is in front: in the background the phone must not hand out codes.
-            LifecycleResumeEffect(shown) {
-                NfcInvite.offered = shown
-                onPauseOrDispose { NfcInvite.offered = null }
-            }
-        }
+    }
+    val code = @Composable { codeModifier: Modifier ->
         QrCodeImage(
             text = if (isTeam) teamText else entranceText,
             contentDescription = stringResource(if (isTeam) R.string.codes_team_description else R.string.codes_entrance_description, team.event.name),
-            modifier = Modifier.fillMaxWidth().widthIn(max = 480.dp),
+            modifier = codeModifier,
         )
+    }
+    val details = @Composable {
         Text(
             stringResource(R.string.codes_info, team.event.version, expiry),
             style = MaterialTheme.typography.labelMedium,
@@ -177,6 +185,39 @@ fun CodesContent(
             // Secondary to "Go to event", the screen's one main button.
             FilledTonalButton(onClick = { onShareEntrance(entranceText) }, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.codes_share))
+            }
+        }
+    }
+
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        val room = maxHeight
+        if (maxWidth > maxHeight) {
+            // Held sideways: the whole code as large as the height allows, everything else beside it.
+            // Only below its smallest readable size does the code's side scroll.
+            val codeSize = minOf(room - 32.dp, maxWidth / 2, QR_MAX_SIZE).coerceAtLeast(QR_MIN_SIZE)
+            Row(Modifier.fillMaxSize()) {
+                Column(
+                    Modifier.semantics { isTraversalGroup = true }.verticalScroll(rememberScrollState()).heightIn(min = room).padding(16.dp),
+                    verticalArrangement = Arrangement.Center,
+                ) { code(Modifier.size(codeSize)) }
+                Column(
+                    Modifier.weight(1f).semantics { isTraversalGroup = true }.verticalScroll(rememberScrollState()).heightIn(min = room).padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    tabs()
+                    details()
+                }
+            }
+        } else {
+            Column(
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                tabs()
+                code(Modifier.fillMaxWidth().widthIn(max = QR_MAX_SIZE))
+                details()
             }
         }
     }
