@@ -88,7 +88,8 @@ class AppContainer(
     /** Runs disk and Keystore work. */
     io: CoroutineDispatcher = Dispatchers.IO,
     val clock: MonotonicClock = MonotonicClock { SystemClock.elapsedRealtime() },
-    wallClock: () -> Long = System::currentTimeMillis,
+    /** Wall-clock epoch milliseconds, for event times. */
+    val wallClock: () -> Long = System::currentTimeMillis,
     settingsStore: DataStore<Preferences> = context.applicationContext.settingsDataStore,
 ) {
     private val announceEventEnded: (String) -> Unit = onEventEnded ?: EventEndedNotifier(context.applicationContext)::show

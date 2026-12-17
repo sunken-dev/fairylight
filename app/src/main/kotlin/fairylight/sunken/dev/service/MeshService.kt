@@ -116,7 +116,7 @@ class MeshService : Service() {
         }
         var lastBeat = 0L
         while (kotlinx.coroutines.currentCoroutineContext().isActive) {
-            val now = System.currentTimeMillis()
+            val now = container.wallClock()
             container.wipeIfExpired()
             val prefs = container.settings.service.first()
             val mode = container.events.mode.value
@@ -166,7 +166,7 @@ class MeshService : Service() {
     }
 
     private fun shutDown() {
-        container.appScope.launch { container.settings.heartbeat(System.currentTimeMillis(), bootCount(this@MeshService), expected = false) }
+        container.appScope.launch { container.settings.heartbeat(container.wallClock(), bootCount(this@MeshService), expected = false) }
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         // Some phones keep a foreground notification that was re-posted; remove it for sure.
         getSystemService(NotificationManager::class.java).cancel(NOTIFICATION_ID)
