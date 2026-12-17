@@ -28,6 +28,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -132,16 +133,16 @@ fun BulbButton(
 
     val reducedMotion = LocalReducedMotion.current
     val layers = rememberFireflyLayers()
-    val pulse = if (reducedMotion) {
-        0.5f
+    // Read only while drawing: the resting glow repaints the firefly but never recomposes the button.
+    val pulse: State<Float> = if (reducedMotion || !enabled) {
+        StillPulse
     } else {
-        val value by rememberInfiniteTransition(label = "glow").animateFloat(
+        rememberInfiniteTransition(label = "glow").animateFloat(
             initialValue = 0f,
             targetValue = 1f,
             animationSpec = infiniteRepeatable(tween(1_800, easing = LinearEasing), RepeatMode.Reverse),
             label = "pulse",
         )
-        value
     }
     // Wing beat: runs only while held (and while settling after release), so an idle screen costs no frames.
     // The beat quickens and widens the longer the firefly is held; on release it settles smoothly.
@@ -250,7 +251,7 @@ fun BulbButton(
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Canvas(Modifier.size(280.dp)) {
-                val look = bulbLook(progress = maxOf(progress, flash.value), pulse = pulse)
+                val look = bulbLook(progress = maxOf(progress, flash.value), pulse = pulse.value)
                 drawBulb(layers, look, enabled = enabled, progress = progress, flap = flap, focused = focused)
             }
             caption?.invoke()
@@ -279,6 +280,11 @@ fun BulbButton(
 /** How the firefly looks while resting ([pulse] 0..1) or held ([progress] 0..1 until it fires). */
 @Immutable
 data class BulbLook(val color: Color, val glowAlpha: Float, val glowRadius: Float, val rays: Float)
+
+/** The resting glow with reduced motion or while the firefly cannot be used. */
+private object StillPulse : State<Float> {
+    override val value: Float = 0.5f
+}
 
 /** The body before it is held: greyed out, so lighting it up is the feedback. */
 val UnlitBody = Color(0xFF77738A)

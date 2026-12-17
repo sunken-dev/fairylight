@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Recomposer
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -57,6 +58,19 @@ class BulbButtonTest {
     private val holding = mutableListOf<Boolean>()
 
     private fun bulb() = rule.onNodeWithContentDescription(label)
+
+    private fun compositionChanges(): Long = Recomposer.runningRecomposers.value.sumOf { it.changeCount }
+
+    @Test
+    fun the_resting_glow_redraws_without_recomposing() {
+        show()
+        rule.mainClock.advanceTimeBy(100)
+        val before = compositionChanges()
+
+        rule.mainClock.advanceTimeBy(2_000)
+
+        assertEquals(before, compositionChanges())
+    }
 
     @Test
     fun it_tells_when_a_hold_starts_and_ends() {
