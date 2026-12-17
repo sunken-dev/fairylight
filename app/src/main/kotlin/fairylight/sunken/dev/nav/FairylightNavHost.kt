@@ -1,22 +1,20 @@
 package fairylight.sunken.dev.nav
 
 import fairylight.sunken.dev.OpenRequest
-import fairylight.sunken.dev.OpenTarget
 import androidx.compose.runtime.DisposableEffect
 import androidx.core.net.toUri
 import fairylight.sunken.dev.ui.settings.AlertSettingsScreen
 import fairylight.sunken.dev.ui.settings.PickAlertSound
 import androidx.activity.compose.rememberLauncherForActivityResult
-import fairylight.sunken.dev.settings.Tours
 import fairylight.sunken.dev.ui.practice.TourOffer
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.LifecycleResumeEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
@@ -54,7 +52,6 @@ import fairylight.sunken.dev.ui.guest.GuestHomeScreen
 import fairylight.sunken.dev.ui.guest.GuestHomeViewModel
 import fairylight.sunken.dev.ui.practice.PracticeScreen
 import fairylight.sunken.dev.ui.practice.PracticeWristSealer
-import fairylight.sunken.dev.ui.practice.TutorialStep
 import fairylight.sunken.dev.ui.practice.TutorialViewModel
 import fairylight.sunken.dev.event.EventMode
 import fairylight.sunken.dev.ui.organizer.CodesScreen
@@ -62,7 +59,6 @@ import fairylight.sunken.dev.ui.organizer.NewEventScreen
 import fairylight.sunken.dev.ui.organizer.NewEventViewModel
 import fairylight.sunken.dev.ui.scan.ScanScreen
 import fairylight.sunken.dev.ui.scan.ScanViewModel
-import fairylight.sunken.dev.ui.settings.EventSettingsState
 import fairylight.sunken.dev.ui.settings.SettingsScreen
 import fairylight.sunken.dev.ui.team.TeamHomeScreen
 import fairylight.sunken.dev.ui.team.TeamActions
@@ -76,7 +72,6 @@ import fairylight.sunken.dev.team.TeamPracticeSession
 import fairylight.sunken.dev.team.TeamTutorialStep
 import fairylight.sunken.dev.ui.practice.CoachMark
 import fairylight.sunken.dev.ui.team.TeamPracticeHolder
-import fairylight.sunken.dev.profile.ProfileState
 import androidx.compose.runtime.saveable.rememberSaveable
 import fairylight.sunken.dev.ui.setup.SetupBanner
 import fairylight.sunken.dev.ui.setup.SetupRoute
@@ -278,16 +273,17 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                 }
                 val ui by vm.ui.collectAsStateWithLifecycle()
                 val setup = rememberSetupStatus(container.setupChecker, container.settings)
-                val mode by container.events.mode.collectAsStateWithLifecycle()
-                val currentMode = mode
-                val guestTourAsked by remember { container.settings.guestTourAsked }.collectAsStateWithLifecycle(initialValue = null)
-                val teamTourAsked by remember { container.settings.teamTourAsked }.collectAsStateWithLifecycle(initialValue = null)
-                val tourScope = rememberCoroutineScope()
-                // Each tour is offered once per tour version: on the first start (guest), on first
-                // joining as team (team), and again after an update that raised the version.
-                val offerTeamTour = currentMode is EventMode.Team && (teamTourAsked ?: Tours.TEAM) < Tours.TEAM
-                val inGuestMode = (currentMode as? EventMode.Guest)?.keptTeam != null
-                val offerGuestTour = currentMode !is EventMode.Team && !inGuestMode && (guestTourAsked ?: Tours.GUEST) < Tours.GUEST
+                val home = viewModel {
+                    fairylight.sunken.dev.ui.join.HomeViewModel(
+                        mode = container.events.mode,
+                        beaconZone = container.anchorZone,
+                        profile = container.userProfileState,
+                        settings = container.settings,
+                        writes = container.appScope,
+                    )
+                }
+                val homeUi by home.ui.collectAsStateWithLifecycle()
+                val currentMode = homeUi.mode
                 if (homeFor(currentMode) == Home.JOIN) {
                     JoinEventScreen(
                         onScan = { backStack.add(Route.Scan) },
@@ -302,12 +298,8 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                         onPauseOrDispose { }
                     }
                     val session by container.team.collectAsStateWithLifecycle()
-                    val anchorZone by container.anchorZone.collectAsStateWithLifecycle()
-                    val profileState by container.userProfileState.collectAsStateWithLifecycle()
-                    val profile = (profileState as? ProfileState.Loaded)?.profile
-                    val scope = rememberCoroutineScope()
                     val current = session
-                    val anchoredAt = anchorZone
+                    val anchoredAt = homeUi.beaconZone
                     if (anchoredAt != null) {
                         // Collected only here: phones coming and going must not redraw the team home.
                         val anchorPeers by container.radio.peers.collectAsStateWithLifecycle()
@@ -315,7 +307,7 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                             zone = currentMode.team.event.zones.getOrElse(anchoredAt.value) { "" },
                             phonesInRange = anchorPeers.size,
                             charging = rememberCharging(),
-                            onStop = { scope.launch { container.settings.setAnchorZone(currentMode.team.event.eventId, null) } },
+                            onStop = home::stopBeacon,
                             beaconCode = current?.let { fairylight.core.event.BeaconCode.encode(it.beaconId) },
                         )
                     } else if (current != null) {
@@ -323,9 +315,7 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                             TeamViewModel(
                                 sessions = container.team,
                                 myZone = container.teamZone,
-                                onZoneUsed = { zone ->
-                                    container.events.mode.value.event?.eventId?.let { id -> container.appScope.launch { container.settings.setTeamZone(id, zone) } }
-                                },
+                                onZoneUsed = home::setMyZone,
                                 clock = container.clock,
                                 wallClock = System::currentTimeMillis,
                                 publicAlerts = container.publicAlerts,
@@ -342,7 +332,7 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                                 imComing = teamVm::imComing,
                                 resolve = teamVm::resolve,
                                 report = teamVm::report,
-                                setMyZone = { zone -> scope.launch { container.settings.setTeamZone(currentMode.team.event.eventId, zone) } },
+                                setMyZone = home::setMyZone,
                                 broadcast = teamVm::broadcast,
                                 setBusy = teamVm::setBusy,
                                 reportMissing = teamVm::reportMissing,
@@ -379,21 +369,16 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                         )
                     }
                     // A team member without a name is asked once; changing it later is in Settings.
-                    if (profileState is ProfileState.Loaded && profile == null) {
-                        ProfileDialog(
-                            initial = null,
-                            onSave = { chosen -> scope.launch { container.settings.setUserProfile(chosen) } },
-                            onDismiss = null,
-                        )
+                    if (homeUi.askName) {
+                        ProfileDialog(initial = null, onSave = home::saveProfile, onDismiss = null)
                     }
                 } else {
-                    val me by container.userProfileState.collectAsStateWithLifecycle()
                     val publicAlerts by container.publicAlerts.collectAsStateWithLifecycle()
                     GuestHomeScreen(
                         ui = ui,
                         practiceBanner = false,
                         eventName = currentMode.event?.name,
-                        myName = (me as? ProfileState.Loaded)?.profile?.display,
+                        myName = homeUi.profile?.display,
                         publicAlerts = publicAlerts,
                         onBulbTriggered = vm::onBulbTriggered,
                         onWristNumberSubmitted = vm::onWristNumberSubmitted,
@@ -402,23 +387,23 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                         banner = { SetupBanner(setup.step, onFix = { backStack.add(Route.Setup) }) },
                     )
                 }
-                if (offerGuestTour) {
+                if (homeUi.offerGuestTour) {
                     TourOffer(
                         team = false,
                         onStart = {
-                            tourScope.launch { container.settings.setGuestTourAsked(Tours.GUEST) }
+                            home.guestTourAnswered()
                             backStack.add(Route.Practice)
                         },
-                        onLater = { tourScope.launch { container.settings.setGuestTourAsked(Tours.GUEST) } },
+                        onLater = home::guestTourAnswered,
                     )
-                } else if (offerTeamTour && (container.userProfileState.collectAsStateWithLifecycle().value as? ProfileState.Loaded)?.profile != null) {
+                } else if (homeUi.offerTeamTour) {
                     TourOffer(
                         team = true,
                         onStart = {
-                            tourScope.launch { container.settings.setTeamTourAsked(Tours.TEAM) }
+                            home.teamTourAnswered()
                             backStack.add(Route.TeamPractice)
                         },
-                        onLater = { tourScope.launch { container.settings.setTeamTourAsked(Tours.TEAM) } },
+                        onLater = home::teamTourAnswered,
                     )
                 }
             }
