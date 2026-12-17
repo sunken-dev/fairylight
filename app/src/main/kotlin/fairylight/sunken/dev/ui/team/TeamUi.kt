@@ -50,6 +50,11 @@ data class TeamActions(
     val report: (who: String?, zone: ZoneId, note: String?) -> Unit = { _, _, _ -> },
     val setMyZone: (ZoneId) -> Unit = {},
     val broadcast: (String) -> Unit = {},
+    /** A chat message answering the message [to]. */
+    val reply: (text: String, to: MessageId) -> Unit = { _, _ -> },
+    /** New text for this phone's own chat message. */
+    val editBroadcast: (MessageId, String) -> Unit = { _, _ -> },
+    val deleteBroadcast: (MessageId) -> Unit = {},
     val setBusy: (Boolean) -> Unit = {},
     val reportMissing: (who: String, note: String) -> Unit = { _, _ -> },
     val markFound: (MessageId) -> Unit = {},

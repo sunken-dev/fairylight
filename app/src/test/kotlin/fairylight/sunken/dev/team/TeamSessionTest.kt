@@ -296,6 +296,60 @@ class TeamSessionTest {
     }
 
     @Test
+    fun a_reply_an_edit_and_a_delete_reach_the_other_phone() = runTest {
+        val world = World(this)
+        val a = world.node(2)
+        val b = world.node(3)
+        world.air.link(PeerId(2), PeerId(3))
+        val kim = session(world, a, "Kim", seed = 1)
+        val sam = session(world, b, "Sam", seed = 2)
+        runCurrent()
+        kim.broadcast("Meet at the bar")
+        kim.broadcast("Wrong chat")
+        runCurrent()
+        val idOf = { text: String -> sam.board.broadcasts.value.single { it.text == text }.id }
+        val meet = idOf("Meet at the bar")
+        val wrong = idOf("Wrong chat")
+
+        sam.broadcast("On my way", replyTo = meet)
+        val edited = kim.editBroadcast(meet, "Meet at the stage")
+        val deleted = kim.deleteBroadcast(wrong)
+        runCurrent()
+
+        assertTrue(edited && deleted)
+        listOf(kim, sam).forEach { phone ->
+            val chat = phone.board.broadcasts.value.associateBy { it.id }
+            assertEquals("Meet at the stage", chat.getValue(meet).text)
+            assertTrue(chat.getValue(meet).edited)
+            assertTrue(chat.getValue(wrong).deleted)
+            assertEquals(meet, chat.values.single { it.text == "On my way" }.replyTo)
+        }
+    }
+
+    @Test
+    fun only_the_sender_edits_or_deletes_and_only_within_five_minutes() = runTest {
+        val world = World(this)
+        val a = world.node(2)
+        val b = world.node(3)
+        world.air.link(PeerId(2), PeerId(3))
+        val kim = session(world, a, "Kim", seed = 1)
+        val sam = session(world, b, "Sam", seed = 2)
+        runCurrent()
+        kim.broadcast("Meet at the bar")
+        runCurrent()
+        val id = sam.board.broadcasts.value.single().id
+
+        val byOther = sam.editBroadcast(id, "Meet at the stage") || sam.deleteBroadcast(id)
+        advanceTimeBy(fairylight.core.team.TeamMessage.EDIT_WINDOW_MILLIS + 1)
+        val tooLate = kim.editBroadcast(id, "Meet at the stage") || kim.deleteBroadcast(id)
+        runCurrent()
+
+        assertEquals(false, byOther)
+        assertEquals(false, tooLate)
+        listOf(kim, sam).forEach { assertEquals("Meet at the bar", it.board.broadcasts.value.single().text) }
+    }
+
+    @Test
     fun messages_from_an_older_team_code_are_noticed() = runTest {
         val world = World(this)
         val a = world.node(2)

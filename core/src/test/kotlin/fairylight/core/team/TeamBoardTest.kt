@@ -141,6 +141,18 @@ class TeamBoardTest {
     }
 
     @Test
+    fun only_the_sender_may_change_a_message_and_only_for_five_minutes() {
+        val message = ChatMessage(MessageId(1), 10 * minute, "Meet at the bar", "Kim", member = kim)
+
+        val bySender = message.changeableBy(kim, 15 * minute)
+        val byOther = message.changeableBy(sam, 11 * minute)
+        val late = message.changeableBy(kim, 15 * minute + 1)
+        val deleted = message.copy(text = "", deleted = true).changeableBy(kim, 11 * minute)
+
+        assertEquals(listOf(true, false, false, false), listOf(bySender, byOther, late, deleted))
+    }
+
+    @Test
     fun newest_status_wins_per_member_even_with_the_same_name() {
         board.onMessage(TeamMessage.Status(member = 1, atWall = 20, name = "Kim", busy = true))
         board.onMessage(TeamMessage.Status(member = 1, atWall = 10, name = "Kim", busy = false))

@@ -244,4 +244,24 @@ class TeamViewModelTest {
     fun the_old_team_code_banner_goes_after_ten_minutes() {
         assertFalse(showsOldCodeBanner(olderCodeSeenAt = hour, wallNow = hour + 10 * 60_000L))
     }
+
+    @Test
+    fun replies_edits_and_deletes_go_out_through_the_session() = runTest {
+        val (session, node) = sessionWithNode(31)
+        val vm = holdingViewModel(session, backgroundScope)
+        vm.broadcast("Meet at the bar")
+        runCurrent()
+        val id = session.board.broadcasts.value.single().id
+
+        vm.reply("On my way", id)
+        vm.editBroadcast(id, "Meet at the stage")
+        vm.deleteBroadcast(id)
+        runCurrent()
+
+        val out = sent(session, node)
+        assertEquals(id, out.filterIsInstance<fairylight.core.team.TeamMessage.Broadcast>().single { it.text == "On my way" }.replyTo)
+        assertEquals("Meet at the stage", out.filterIsInstance<fairylight.core.team.TeamMessage.BroadcastEdit>().single().text)
+        assertEquals(id, out.filterIsInstance<fairylight.core.team.TeamMessage.BroadcastDelete>().single().broadcastId)
+        vm.viewModelScope.cancel()
+    }
 }

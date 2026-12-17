@@ -41,7 +41,11 @@ data class ChatMessage(
     val replyTo: MessageId? = null,
     val edited: Boolean = false,
     val deleted: Boolean = false,
-)
+) {
+    /** Whether [member] may still edit or delete this message at [nowWall]: only its sender, within [TeamMessage.EDIT_WINDOW_MILLIS], never once deleted. */
+    fun changeableBy(member: Long?, nowWall: Long): Boolean =
+        !deleted && member == this.member && nowWall - atWall in 0..TeamMessage.EDIT_WINDOW_MILLIS
+}
 
 /** Broadcasts, team members' status and missing persons, as every team phone sees them. Times are sender times (atWall). */
 class TeamBoard {
@@ -138,7 +142,7 @@ class TeamBoard {
             if (waiting.size < MAX_EARLY_CHANGES) waiting += message
             return false
         }
-        if (shown.deleted || member != shown.member || message.atWall - shown.atWall !in 0..TeamMessage.EDIT_WINDOW_MILLIS) return false
+        if (!shown.changeableBy(member, message.atWall)) return false
         broadcastById[id] = when (message) {
             is TeamMessage.BroadcastEdit -> {
                 if (message.atWall < (editedAt[id] ?: Long.MIN_VALUE)) return false

@@ -88,6 +88,18 @@ class TeamViewModel(
         withSession { session -> session.broadcast(text) }
     }
 
+    fun reply(text: String, to: MessageId) {
+        withSession { session -> session.broadcast(text, replyTo = to) }
+    }
+
+    fun editBroadcast(id: MessageId, text: String) {
+        withSession { session -> session.editBroadcast(id, text) }
+    }
+
+    fun deleteBroadcast(id: MessageId) {
+        withSession { session -> session.deleteBroadcast(id) }
+    }
+
     fun setBusy(busy: Boolean) {
         withSession { session -> session.setBusy(busy) }
     }

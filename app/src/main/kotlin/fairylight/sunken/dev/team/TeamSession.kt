@@ -192,11 +192,30 @@ class TeamSession(
         return sendAndApply(TeamMessage.Sighting(MessageId(random.nextLong()), wallClock(), cleaned, zone, plainName(), shortNote))
     }
 
-    suspend fun broadcast(text: String): Boolean {
+    /** A chat message to the team; [replyTo] names the message it answers. */
+    suspend fun broadcast(text: String, replyTo: MessageId? = null): Boolean {
         val trimmed = text.trim().take(TeamMessage.MAX_BROADCAST_LENGTH)
         if (trimmed.isEmpty()) return false
-        return sendAndApply(TeamMessage.Broadcast(MessageId(random.nextLong()), wallClock(), trimmed, myName(), memberId))
+        return sendAndApply(TeamMessage.Broadcast(MessageId(random.nextLong()), wallClock(), trimmed, myName(), memberId, replyTo))
     }
+
+    /** Changes this phone's own chat message [id] for everyone; false once it is no longer allowed (ChatMessage.changeableBy). */
+    suspend fun editBroadcast(id: MessageId, text: String): Boolean {
+        val trimmed = text.trim().take(TeamMessage.MAX_BROADCAST_LENGTH)
+        val at = wallClock()
+        if (trimmed.isEmpty() || !ownChangeable(id, at)) return false
+        return sendAndApply(TeamMessage.BroadcastEdit(id, at, trimmed, memberId))
+    }
+
+    /** Takes this phone's own chat message [id] back for everyone; the same rules as [editBroadcast]. */
+    suspend fun deleteBroadcast(id: MessageId): Boolean {
+        val at = wallClock()
+        if (!ownChangeable(id, at)) return false
+        return sendAndApply(TeamMessage.BroadcastDelete(id, at, memberId))
+    }
+
+    private fun ownChangeable(id: MessageId, at: Long): Boolean =
+        board.broadcasts.value.firstOrNull { it.id == id }?.changeableBy(memberId, at) == true
 
     /** Sends the status again, e.g. after the name or pronouns changed. */
     suspend fun refreshStatus() {
