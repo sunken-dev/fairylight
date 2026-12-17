@@ -70,7 +70,7 @@
     <string name="vendor_vivo">vivo: Einstellungen › Akku › Stromverbrauch im Hintergrund › Fairylight › Erlauben.</string>
     <string name="vendor_other">Öffne die App-Einstellungen. Achte darauf, dass nichts Fairylight im Hintergrund stoppt.</string>
     <string name="setup_ready_title">Du bist bereit</string>
-    <string name="setup_ready_text">Lass Bluetooth während der Party an. Schalte auch NFC ein, um Veranstaltungscodes von Handy zu Handy weiterzugeben.</string>
+    <string name="setup_ready_text">Lass Bluetooth während der Party an. Schalte auch NFC ein, um Veranstaltungscodes von Handy zu Handy weiterzugeben. Um vom Sperrbildschirm zu rufen, füg das Widget oder die Schnelleinstellung „Team rufen“ hinzu.</string>
     <string name="setup_ready_action">Weiter</string>
     <string name="banner_permissions">Eine Berechtigung fehlt. Rufe können nicht weitergegeben werden.</string>
     <string name="banner_location">Der Standort ist aus. Rufe können nicht weitergegeben werden.</string>

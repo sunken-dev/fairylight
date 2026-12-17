@@ -71,7 +71,7 @@
     <string name="vendor_vivo">vivo: Settings › Battery › Background power consumption › Fairylight › Allow.</string>
     <string name="vendor_other">Open the app settings. Make sure nothing stops Fairylight in the background.</string>
     <string name="setup_ready_title">You\'re ready</string>
-    <string name="setup_ready_text">Keep Bluetooth on during the party. Turn on NFC too to hand over event codes phone to phone.</string>
+    <string name="setup_ready_text">Keep Bluetooth on during the party. Turn on NFC too to hand over event codes phone to phone. To call from the lock screen, add the “Call the team” widget or tile.</string>
     <string name="setup_ready_action">Continue</string>
     <string name="banner_permissions">A permission is missing. Calls cannot be passed on.</string>
     <string name="banner_location">Location is off. Calls cannot be passed on.</string>
