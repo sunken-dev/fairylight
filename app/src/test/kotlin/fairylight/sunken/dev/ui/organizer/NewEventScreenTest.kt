@@ -27,7 +27,7 @@ class NewEventScreenTest {
     @Test
     fun says_that_the_codes_last_beyond_the_party_end_and_why() {
         val aead = KeysetHandle.generateNew(PredefinedAeadParameters.AES256_GCM, EventKeys.config).getPrimitive(EventKeys.config, Aead::class.java)
-        val vm = NewEventViewModel(EventRepository(EventStore(null, aead)) { 0L }, wallClock = { 0L }, defaultEnd = 3_600_000L)
+        val vm = NewEventViewModel(EventRepository(EventStore(null, aead)) { 0L }, wallClock = { 0L }, defaultZones = listOf("Meeting point", "Bar", "Main room"), defaultEnd = 3_600_000L)
         rule.setContent { FairylightTheme { NewEventScreen(vm, deviceSecure = { true }, onCreated = {}, onBack = {}) } }
         rule.onNodeWithText("keeps working 4 hours after the party ends", substring = true).performScrollTo()
     }
@@ -35,7 +35,7 @@ class NewEventScreenTest {
     @Test
     fun loud_alarms_switch_off_silent_ones() {
         val aead = KeysetHandle.generateNew(PredefinedAeadParameters.AES256_GCM, EventKeys.config).getPrimitive(EventKeys.config, Aead::class.java)
-        val vm = NewEventViewModel(EventRepository(EventStore(null, aead)) { 0L }, wallClock = { 0L }, defaultEnd = 3_600_000L)
+        val vm = NewEventViewModel(EventRepository(EventStore(null, aead)) { 0L }, wallClock = { 0L }, defaultZones = listOf("Meeting point", "Bar", "Main room"), defaultEnd = 3_600_000L)
         rule.setContent { FairylightTheme { NewEventScreen(vm, deviceSecure = { true }, onCreated = {}, onBack = {}) } }
         rule.onNodeWithText("Silent alarms").performScrollTo().performClick()
         rule.onNodeWithText("Phones ring at full volume, even in silent mode.").performScrollTo()
@@ -47,7 +47,7 @@ class NewEventScreenTest {
     @Test
     fun the_network_check_says_what_a_shorter_one_costs() {
         val aead = KeysetHandle.generateNew(PredefinedAeadParameters.AES256_GCM, EventKeys.config).getPrimitive(EventKeys.config, Aead::class.java)
-        val vm = NewEventViewModel(EventRepository(EventStore(null, aead)) { 0L }, wallClock = { 0L }, defaultEnd = 3_600_000L)
+        val vm = NewEventViewModel(EventRepository(EventStore(null, aead)) { 0L }, wallClock = { 0L }, defaultZones = listOf("Meeting point", "Bar", "Main room"), defaultEnd = 3_600_000L)
         rule.setContent { FairylightTheme { NewEventScreen(vm, deviceSecure = { true }, onCreated = {}, onBack = {}) } }
         rule.onNodeWithText("Network report every 5 min").performScrollTo()
         rule.onNodeWithText("Shorter uses more battery. 5 min fits most.").performScrollTo()
@@ -61,7 +61,7 @@ class NewEventScreenTest {
     @Test
     fun the_zone_limits_it_names_are_the_ones_it_enforces() {
         val aead = KeysetHandle.generateNew(PredefinedAeadParameters.AES256_GCM, EventKeys.config).getPrimitive(EventKeys.config, Aead::class.java)
-        val vm = NewEventViewModel(EventRepository(EventStore(null, aead)) { 0L }, wallClock = { 0L }, defaultEnd = 3_600_000L)
+        val vm = NewEventViewModel(EventRepository(EventStore(null, aead)) { 0L }, wallClock = { 0L }, defaultZones = listOf("Meeting point", "Bar", "Main room"), defaultEnd = 3_600_000L)
         repeat(EventInfo.MAX_NEW_ZONES - vm.state.value.zones.size) { vm.addZone("Zone $it") }
         rule.setContent { FairylightTheme { NewEventScreen(vm, deviceSecure = { true }, onCreated = {}, onBack = {}) } }
 
@@ -75,7 +75,7 @@ class NewEventScreenTest {
     @Test
     fun the_name_limit_it_names_is_the_one_it_enforces() {
         val aead = KeysetHandle.generateNew(PredefinedAeadParameters.AES256_GCM, EventKeys.config).getPrimitive(EventKeys.config, Aead::class.java)
-        val vm = NewEventViewModel(EventRepository(EventStore(null, aead)) { 0L }, wallClock = { 0L }, defaultEnd = 3_600_000L)
+        val vm = NewEventViewModel(EventRepository(EventStore(null, aead)) { 0L }, wallClock = { 0L }, defaultZones = listOf("Meeting point", "Bar", "Main room"), defaultEnd = 3_600_000L)
         vm.setName("x".repeat(EventInfo.MAX_NAME_LENGTH + 1))
         rule.setContent { FairylightTheme { NewEventScreen(vm, deviceSecure = { true }, onCreated = {}, onBack = {}) } }
 

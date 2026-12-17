@@ -31,6 +31,7 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import fairylight.sunken.dev.AppContainer
 import fairylight.sunken.dev.R
@@ -424,12 +425,14 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
             }
             entry<Route.NewEvent> {
                 val nameTemplate = stringResource(R.string.organizer_default_name)
+                val defaultZones = stringArrayResource(R.array.organizer_default_zones).toList()
                 val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
                 val vm = viewModel {
                     val now = System.currentTimeMillis()
                     NewEventViewModel(
                         container.events,
                         wallClock = System::currentTimeMillis,
+                        defaultZones = defaultZones,
                         defaultName = NewEventViewModel.partyName(nameTemplate, now, java.time.ZoneId.systemDefault(), locale),
                         draft = container.newEventDraft,
                     )

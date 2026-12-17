@@ -103,6 +103,11 @@
     <string name="organizer_new_event">Neue Veranstaltung</string>
     <string name="organizer_name">Name der Veranstaltung</string>
     <string name="organizer_default_name">Party am %1$s</string>
+    <string-array name="organizer_default_zones">
+        <item>Treffpunkt</item>
+        <item>Bar</item>
+        <item>Hauptraum</item>
+    </string-array>
     <string name="organizer_end">Party endet</string>
     <string name="organizer_zones">Zonen</string>
     <string name="organizer_remove_zone">Zone %1$s entfernen</string>

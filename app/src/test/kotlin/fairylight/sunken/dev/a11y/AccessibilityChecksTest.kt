@@ -115,7 +115,7 @@ class AccessibilityChecksTest {
             com.google.crypto.tink.aead.PredefinedAeadParameters.AES256_GCM, fairylight.sunken.dev.crypto.EventKeys.config,
         ).getPrimitive(fairylight.sunken.dev.crypto.EventKeys.config, com.google.crypto.tink.Aead::class.java)
         val repo = fairylight.sunken.dev.event.EventRepository(fairylight.sunken.dev.event.EventStore(null, aead)) { 0L }
-        val vm = fairylight.sunken.dev.ui.organizer.NewEventViewModel(repo, wallClock = { 0L }, defaultEnd = 3_600_000L)
+        val vm = fairylight.sunken.dev.ui.organizer.NewEventViewModel(repo, wallClock = { 0L }, defaultZones = listOf("Meeting point", "Bar", "Main room"), defaultEnd = 3_600_000L)
         check { fairylight.sunken.dev.ui.organizer.NewEventScreen(vm, deviceSecure = { true }, onCreated = {}, onBack = {}) }
     }
 

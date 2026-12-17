@@ -42,12 +42,14 @@ data class NewEventState(
 class NewEventViewModel(
     private val repository: EventRepository,
     private val wallClock: () -> Long,
+    /** The zones a new event starts with, in the phone's language. */
+    defaultZones: List<String>,
     defaultEnd: Long = nextFourAm(wallClock()),
     defaultName: String = partyName("Party on %1\$s", wallClock(), ZoneId.systemDefault(), java.util.Locale.getDefault()),
     /** Kept outside this screen, so leaving and coming back keeps what was entered until the event is created. */
     private val draft: MutableStateFlow<NewEventState?> = MutableStateFlow(null),
 ) : ViewModel() {
-    private val _state = MutableStateFlow(validate(draft.value ?: NewEventState(defaultName, defaultEnd, DEFAULT_ZONES, emptySet())))
+    private val _state = MutableStateFlow(validate(draft.value ?: NewEventState(defaultName, defaultEnd, defaultZones, emptySet())))
     val state: StateFlow<NewEventState> = _state.asStateFlow()
 
     fun setName(name: String) = change { it.copy(name = name) }
@@ -144,7 +146,6 @@ class NewEventViewModel(
     fun endDates(zone: ZoneId): ClosedRange<java.time.LocalDate> = firstEndDate(wallClock(), zone)..lastEndDate(wallClock(), zone)
 
     companion object {
-        private val DEFAULT_ZONES = listOf("Meeting point", "Bar", "Main room")
         private val random = SecureRandom()
 
         /** The earliest end date the picker offers: today. */

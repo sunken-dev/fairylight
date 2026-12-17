@@ -18,7 +18,8 @@ class NewEventViewModelTest {
     private val aead: Aead = KeysetHandle.generateNew(PredefinedAeadParameters.AES256_GCM, EventKeys.config)
         .getPrimitive(EventKeys.config, Aead::class.java)
     private val repo = EventRepository(EventStore(null, aead)) { now }
-    private val vm = NewEventViewModel(repo, wallClock = { now }, defaultEnd = now + 6 * hour)
+    private val zones = listOf("Meeting point", "Bar", "Main room")
+    private val vm = NewEventViewModel(repo, wallClock = { now }, defaultZones = zones, defaultEnd = now + 6 * hour)
 
     private fun errors() = vm.state.value.errors
 
@@ -33,13 +34,22 @@ class NewEventViewModelTest {
     }
 
     @Test
+    fun the_default_zones_are_the_ones_given_in_the_phones_language() {
+        val german = listOf("Treffpunkt", "Bar", "Hauptraum")
+
+        val vm = NewEventViewModel(repo, wallClock = { now }, defaultZones = german, defaultEnd = now + 6 * hour)
+
+        assertEquals(german, vm.state.value.zones)
+    }
+
+    @Test
     fun what_was_entered_survives_leaving_the_screen_until_the_event_is_created() {
         val draft = kotlinx.coroutines.flow.MutableStateFlow<NewEventState?>(null)
-        val first = NewEventViewModel(repo, wallClock = { now }, defaultEnd = now + 6 * hour, draft = draft)
+        val first = NewEventViewModel(repo, wallClock = { now }, defaultZones = zones, defaultEnd = now + 6 * hour, draft = draft)
         first.setName("Kellerparty")
         first.addZone("Garden")
         first.setPublicAlerts(true)
-        val again = NewEventViewModel(repo, wallClock = { now }, defaultEnd = now + 6 * hour, draft = draft)
+        val again = NewEventViewModel(repo, wallClock = { now }, defaultZones = zones, defaultEnd = now + 6 * hour, draft = draft)
         assertEquals("Kellerparty", again.state.value.name)
         assertTrue("Garden" in again.state.value.zones)
         assertEquals(true, again.state.value.publicAlerts)

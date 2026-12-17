@@ -1,5 +1,6 @@
 package fairylight.sunken.dev
 
+import fairylight.core.event.EventInfo
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.w3c.dom.Element
@@ -23,6 +24,16 @@ class CopyTest {
         val offenders = german.filterValues { it.contains("Bereich") }
 
         assertEquals(emptyMap<String, String>(), offenders)
+    }
+
+    @Test
+    fun the_default_zones_of_a_new_event_fit_its_zone_limits() {
+        listOf(english, german).forEach { texts ->
+            val zones = texts.filterKeys { it.startsWith("organizer_default_zones[") }.values
+
+            assertEquals(3, zones.size)
+            assertEquals(emptyList<String>(), zones.filter { it.length > EventInfo.MAX_NEW_ZONE_LENGTH })
+        }
     }
 
     /** Every translatable text of the app in one language, keyed by resource name (plurals and arrays per item). */
