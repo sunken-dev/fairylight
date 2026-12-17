@@ -26,8 +26,8 @@ class CallTileService : TileService() {
 
     override fun onStartListening() {
         watching?.cancel()
-        watching = CoroutineScope(container.appScope.coroutineContext + Dispatchers.Main).launch {
-            combine(container.realTracker.state, container.radio.state) { _, _ -> }.collect { refresh() }
+        watching = mainScope().launch {
+            combine(container.realTracker.state, container.radio.state, container.events.mode) { _, _, _ -> }.collect { refresh() }
         }
     }
 
@@ -36,7 +36,21 @@ class CallTileService : TileService() {
         watching = null
     }
 
+    /** Right after a cold start the stored event is read first, so a tap is never taken for "no event". */
     override fun onClick() {
+        if (container.ready.value) {
+            open()
+        } else {
+            mainScope().launch {
+                container.awaitReady()
+                open()
+            }
+        }
+    }
+
+    private fun mainScope() = CoroutineScope(container.appScope.coroutineContext + Dispatchers.Main)
+
+    private fun open() {
         if (CallTile.onTap(mode()) != TapResult.OPEN) {
             refresh()
             return

@@ -44,17 +44,22 @@ sealed interface ScanOutcome {
 enum class RefusalReason { INVALID_CODE, UNSUPPORTED_VERSION, OLDER_TEAM_CODE, KEYS_CHANGED, OTHER_EVENT_ACTIVE, NO_SCREEN_LOCK, EXPIRED, NOT_SAVED }
 
 /**
- * The phone's role for tonight: no event, guest (entrance code) or team (team code). Every change
- * is stored first (encrypted) on [io], one at a time; callers may be on the main thread.
+ * The phone's role for tonight: no event, guest (entrance code) or team (team code). The stored
+ * event is read by [load] or before the first change; until then [mode] is [EventMode.None]. Every
+ * change is stored first (encrypted) on [io], one at a time; callers may be on the main thread.
  */
 class EventRepository(
     private val store: EventStore,
     private val io: CoroutineDispatcher = Dispatchers.IO,
     private val wallClock: () -> Long,
 ) {
-    private val _mode = MutableStateFlow(load())
+    private val _mode = MutableStateFlow<EventMode>(EventMode.None)
     val mode: StateFlow<EventMode> = _mode.asStateFlow()
     private val changing = Mutex()
+    private var loaded = false
+
+    /** Reads the stored event into [mode], once. */
+    suspend fun load() = change { }
 
     suspend fun applyScanned(text: String, deviceSecure: Boolean): ScanOutcome = change { scanned(text, deviceSecure) }
 
@@ -97,7 +102,15 @@ class EventRepository(
         wipe
     }
 
-    private suspend fun <T> change(block: () -> T): T = withContext(io) { changing.withLock { block() } }
+    private suspend fun <T> change(block: () -> T): T = withContext(io) {
+        changing.withLock {
+            if (!loaded) {
+                _mode.value = stored()
+                loaded = true
+            }
+            block()
+        }
+    }
 
     private fun clear() {
         store.clear()
@@ -167,7 +180,7 @@ class EventRepository(
         return stored
     }
 
-    private fun load(): EventMode {
+    private fun stored(): EventMode {
         val text = store.read()
         val guestMode = text?.startsWith(GUEST_MODE_MARK) == true
         return when (val decoded = text?.removePrefix(GUEST_MODE_MARK)?.let(CodeFormat::decode)) {

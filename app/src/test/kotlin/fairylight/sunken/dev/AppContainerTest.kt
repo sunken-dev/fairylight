@@ -74,6 +74,7 @@ class AppContainerTest {
 
     private fun withContainer(
         aead: Aead? = newAead(),
+        storageAead: () -> Aead? = { aead },
         onEventEnded: (String) -> Unit = {},
         block: suspend TestScope.(AppContainer) -> Unit,
     ) = runTest(dispatcher) {
@@ -81,7 +82,7 @@ class AppContainerTest {
         try {
             val container = AppContainer(
                 context,
-                aead,
+                storageAead,
                 onEventEnded,
                 scopeContext = dispatcher + containerJob,
                 io = dispatcher,
@@ -94,6 +95,24 @@ class AppContainerTest {
             block(container)
         } finally {
             containerJob.cancel()
+        }
+    }
+
+    @Test
+    fun the_stored_event_and_its_key_are_read_in_the_background_after_construction() {
+        val aead = newAead()
+        storeEvent(aead, entranceText(EventKeys.newEvent(info(18))))
+        var keyFetched = false
+
+        withContainer(storageAead = { keyFetched = true; aead }) { container ->
+            val fetchedAtConstruction = keyFetched
+            val readyAtConstruction = container.ready.value
+            runCurrent()
+
+            assertFalse(fetchedAtConstruction)
+            assertFalse(readyAtConstruction)
+            assertTrue(container.ready.value)
+            assertEquals(EventId(18), container.currentEventId.value)
         }
     }
 

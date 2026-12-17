@@ -38,9 +38,11 @@ class LockScreenCallActivity : ComponentActivity() {
             FairylightTheme {
                 val call by container.realTracker.state.collectAsStateWithLifecycle()
                 val radio by container.radio.state.collectAsStateWithLifecycle()
+                val ready by container.ready.collectAsStateWithLifecycle()
                 LockScreenCallScreen(
                     call = call,
-                    canCall = container.guestCaller.canCall(),
+                    // Right after a cold start the firefly takes the hold already; the call waits until the stored event is read.
+                    canCall = !ready || container.guestCaller.canCall(),
                     radioRunning = radio.running,
                     keepOpen = keepOpen,
                     onCall = { container.appScope.launch { call() } },
@@ -56,6 +58,7 @@ class LockScreenCallActivity : ComponentActivity() {
      * screen says to open the app, which sends the stored call.
      */
     private suspend fun call() {
+        container.awaitReady()
         container.settings.clearSwitchOff()
         try {
             MeshService.start(applicationContext)

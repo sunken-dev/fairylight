@@ -93,8 +93,11 @@ class MainActivity : ComponentActivity() {
         splash.setKeepOnScreenCondition { start == null }
         val container = (application as FairylightApp).container
         val settings = container.settings
+        // The splash stays until the stored event is read, so the first screen already shows it.
         lifecycleScope.launch {
-            start = if (settings.setupDone.first()) Route.GuestHome else Route.Welcome
+            val setupDone = settings.setupDone.first()
+            container.awaitReady()
+            start = if (setupDone) Route.GuestHome else Route.Welcome
         }
         if (savedInstanceState == null) receive(intent)
         startMeshWithEvents(container)

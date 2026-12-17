@@ -13,7 +13,7 @@ open class FairylightApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        container = AppContainer(this, storageAead())
+        container = AppContainer(this, ::storageAead)
         container.appScope.launch {
             while (isActive) {
                 container.wipeIfExpired()

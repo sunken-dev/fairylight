@@ -53,6 +53,7 @@ class MeshService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_SWITCH_OFF) {
             container.appScope.launch {
+                container.awaitReady()
                 container.events.mode.value.event?.let { container.settings.switchOffUntil(ServiceLifetime.switchOffUntil(it)) }
                 container.techLog.log("service", "switched off by user")
             }
@@ -108,6 +109,11 @@ class MeshService : Service() {
     }
 
     private suspend fun keepAlive() {
+        // After a restart by the system the stored event is still being read: no event yet is not the end of one.
+        if (!container.ready.value) {
+            container.awaitReady()
+            refreshNotification()
+        }
         var lastBeat = 0L
         while (kotlinx.coroutines.currentCoroutineContext().isActive) {
             val now = System.currentTimeMillis()

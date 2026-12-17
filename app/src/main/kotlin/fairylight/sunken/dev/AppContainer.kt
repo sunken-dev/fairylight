@@ -70,6 +70,7 @@ import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import kotlin.coroutines.CoroutineContext
 import java.security.SecureRandom
@@ -80,7 +81,8 @@ private val Context.settingsDataStore by preferencesDataStore(name = "settings",
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class AppContainer(
     context: Context,
-    storageAead: Aead?,
+    /** The key for data at rest; asked for on [io] after construction, as it may wait for the Android Keystore. */
+    storageAead: () -> Aead?,
     onEventEnded: ((String) -> Unit)? = null,
     /** Runs the app's background work; a [kotlinx.coroutines.Job] in it becomes the parent of [appScope]. */
     scopeContext: CoroutineContext = Dispatchers.Default,
@@ -111,7 +113,7 @@ class AppContainer(
     private val selfId = PeerId(random.nextInt())
 
     val events = EventRepository(
-        EventStore(storageAead?.let { File(context.filesDir, "event.bin") }, storageAead),
+        EventStore(File(context.filesDir, "event.bin"), lazy(storageAead)),
         io,
         wallClock,
     )
@@ -219,7 +221,8 @@ class AppContainer(
         .stateIn(appScope, SharingStarted.Eagerly, null)
 
     /** Random per install, so this phone's team member id is stable for an event across restarts (unless it cannot be saved). */
-    private val memberSalt: Long = File(context.noBackupFilesDir, "member-salt").let { saltFile ->
+    private val memberSalt: Long by lazy {
+        val saltFile = File(context.noBackupFilesDir, "member-salt")
         saltFile.takeIf { it.isFile }?.readText()?.toLongOrNull()
             ?: random.nextLong().also { salt ->
                 try {
@@ -241,45 +244,20 @@ class AppContainer(
 
     private val _team = MutableStateFlow<TeamSession?>(null)
 
+    private val _ready = MutableStateFlow(false)
+
+    /**
+     * False while the stored event and the open call are read after the start. The splash screen,
+     * the lock-screen call and the service wait for it; until then [events] has no event.
+     */
+    val ready: StateFlow<Boolean> = _ready.asStateFlow()
+
     /** The team side of the mesh while this phone is a team phone; null otherwise. */
     val team: StateFlow<TeamSession?> = _team.asStateFlow()
 
     init {
-        val boot = MeshService.bootCount(context)
-        openAlerts.load()?.let { saved ->
-            if (restoreOpenAlert(realTracker, saved, boot, events.mode.value.event?.eventId)) {
-                // The mesh store lives in memory: offer the restored alert to nearby phones again.
-                val alert = Envelope(saved.alertId, saved.eventId, realNode.self, hops = 0, ageMillis = 0, body = GuestAlert(zone = saved.zone))
-                appScope.launch { realNode.resend(alert) }
-            } else {
-                openAlerts.clear()
-            }
-        }
-        // Taken-back calls of tonight's event are offered again, like the open alert above.
-        val currentEvent = events.mode.value.event?.eventId
-        val cancels = currentEvent?.let(sentCancels::load).orEmpty()
-        if (cancels.isNotEmpty()) {
-            realTracker.restoreSentCancels(cancels)
-            appScope.launch { cancels.forEach { realNode.send(it, eventId = currentEvent) } }
-        }
-        appScope.launch {
-            realTracker.state
-                .map { it.sentCancels }
-                .distinctUntilChanged()
-                .collect { sent ->
-                    val event = events.mode.value.event?.eventId
-                    if (sent.isEmpty() || event == null) sentCancels.clear() else sentCancels.save(event, sent)
-                }
-        }
-        appScope.launch {
-            realTracker.state
-                .map { openAlertOf(it, boot, events.mode.value.event?.eventId) }
-                .distinctUntilChanged()
-                .collect { open -> if (open != null) openAlerts.save(open) else openAlerts.clear() }
-        }
-        // Event-scoped settings of an event that ended while the app was not running.
-        if (events.mode.value.event == null) appScope.launch { settings.clearTeamZone() }
-        var previousEvent = events.mode.value.event?.eventId
+        appScope.launch { start(context, io) }
+        var previousEvent: EventId? = null
         var currentTeam: TeamCode? = null
         var forgetLater: kotlinx.coroutines.Job? = null
         appScope.launch(start = CoroutineStart.UNDISPATCHED) {
@@ -389,6 +367,57 @@ class AppContainer(
     }
 
     /**
+     * Reads what the last run left (event, open call, taken-back calls) on [io], restores it and
+     * then keeps it saved; [ready] turns true at the end.
+     */
+    private suspend fun start(context: Context, io: CoroutineDispatcher) {
+        val boot = MeshService.bootCount(context)
+        val (saved, cancels) = withContext(io) {
+            events.load()
+            val event = events.mode.value.event?.eventId
+            openAlerts.load() to event?.let(sentCancels::load).orEmpty()
+        }
+        val currentEvent = events.mode.value.event?.eventId
+        if (saved != null) {
+            if (restoreOpenAlert(realTracker, saved, boot, currentEvent)) {
+                // The mesh store lives in memory: offer the restored alert to nearby phones again.
+                val alert = Envelope(saved.alertId, saved.eventId, realNode.self, hops = 0, ageMillis = 0, body = GuestAlert(zone = saved.zone))
+                appScope.launch { realNode.resend(alert) }
+            } else {
+                withContext(io) { openAlerts.clear() }
+            }
+        }
+        // Taken-back calls of tonight's event are offered again, like the open alert above.
+        if (cancels.isNotEmpty()) {
+            realTracker.restoreSentCancels(cancels)
+            appScope.launch { cancels.forEach { realNode.send(it, eventId = currentEvent) } }
+        }
+        appScope.launch(io) {
+            realTracker.state
+                .map { it.sentCancels }
+                .distinctUntilChanged()
+                .collect { sent ->
+                    val event = events.mode.value.event?.eventId
+                    if (sent.isEmpty() || event == null) sentCancels.clear() else sentCancels.save(event, sent)
+                }
+        }
+        appScope.launch(io) {
+            realTracker.state
+                .map { openAlertOf(it, boot, events.mode.value.event?.eventId) }
+                .distinctUntilChanged()
+                .collect { open -> if (open != null) openAlerts.save(open) else openAlerts.clear() }
+        }
+        // Event-scoped settings of an event that ended while the app was not running.
+        if (currentEvent == null) appScope.launch { settings.clearTeamZone() }
+        _ready.value = true
+    }
+
+    /** Suspends until [ready]. */
+    suspend fun awaitReady() {
+        ready.first { it }
+    }
+
+    /**
      * Leaves tonight's event on the user's request, at once. A team phone first queues the status
      * that tells its teammates it left; [farewell] keeps the radio on until it is out.
      */
@@ -418,6 +447,7 @@ class AppContainer(
      * and tells the user; without an event the background mesh stops (ServiceLifetime).
      */
     suspend fun wipeIfExpired(): Boolean {
+        awaitReady()
         val phase = realTracker.state.value.phase
         val name = events.mode.value.event?.name ?: return false
         if (!events.wipeIfExpired(somethingOpen = phase == GuestPhase.SENT || phase == GuestPhase.RECEIVED)) return false

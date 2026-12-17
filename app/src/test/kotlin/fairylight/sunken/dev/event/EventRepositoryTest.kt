@@ -27,7 +27,7 @@ class EventRepositoryTest {
 
     private fun info(id: Int = 1) = EventInfo(EventId(id), "Party", now, now + 10 * hour, 1, listOf("Bar"))
     private fun file() = tmp.root.resolve("event.bin")
-    private fun repo() = EventRepository(EventStore(file(), aead)) { now }
+    private suspend fun repo() = EventRepository(EventStore(file(), aead)) { now }.also { it.load() }
 
     private val team = EventKeys.newEvent(info())
     private val entranceText = CodeFormat.encodeEntrance(EventKeys.entranceFor(team))
@@ -64,6 +64,41 @@ class EventRepositoryTest {
         } finally {
             executor.shutdown()
         }
+    }
+
+    @Test
+    fun the_stored_event_is_read_only_when_loaded() = runBlocking<Unit> {
+        repo().applyScanned(entranceText, deviceSecure = false)
+        val fresh = EventRepository(EventStore(file(), aead)) { now }
+        val before = fresh.mode.value
+
+        fresh.load()
+
+        assertEquals(EventMode.None, before)
+        assertTrue(fresh.mode.value is EventMode.Guest)
+    }
+
+    @Test
+    fun a_change_before_loading_is_judged_against_the_stored_event() = runBlocking<Unit> {
+        repo().applyScanned(teamText, deviceSecure = true)
+        val fresh = EventRepository(EventStore(file(), aead)) { now }
+
+        val switched = fresh.switchToGuest()
+
+        assertTrue(switched)
+        assertEquals(team, (fresh.mode.value as EventMode.Guest).keptTeam)
+    }
+
+    @Test
+    fun the_storage_key_is_fetched_only_when_the_event_is_read() = runBlocking<Unit> {
+        var fetched = false
+        val repository = EventRepository(EventStore(file(), lazy { fetched = true; aead })) { now }
+        val fetchedBefore = fetched
+
+        repository.load()
+
+        assertFalse(fetchedBefore)
+        assertTrue(fetched)
     }
 
     @Test
