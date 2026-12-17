@@ -64,7 +64,7 @@ class GattSyncServer(
         service.addCharacteristic(
             BluetoothGattCharacteristic(
                 BleIds.SYNC_REQUEST,
-                BluetoothGattCharacteristic.PROPERTY_WRITE,
+                BluetoothGattCharacteristic.PROPERTY_WRITE or BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE,
                 BluetoothGattCharacteristic.PERMISSION_WRITE,
             ),
         )

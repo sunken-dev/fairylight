@@ -16,7 +16,11 @@ import fairylight.core.ble.MeshTiming
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.withTimeoutOrNull
 
-/** One short pull: connect, send our sync request, collect the answer, disconnect. */
+/**
+ * One short pull: connect, send our sync request, collect the answer, disconnect. The connection
+ * asks for its fastest interval for these few seconds, and every request frame but the last is
+ * written without waiting for an answer; the last one is confirmed, and frames arrive in order.
+ */
 @SuppressLint("MissingPermission") // Only used after the setup guide confirmed the permissions.
 class GattSyncClient(private val context: Context, private val log: (String) -> Unit) {
     private sealed interface Event {
@@ -87,6 +91,7 @@ class GattSyncClient(private val context: Context, private val log: (String) -> 
     private suspend fun exchange(gatt: BluetoothGatt, events: Channel<Event>, request: ByteArray, maxAnswerBytes: Int): ByteArray? {
         val connected = withTimeoutOrNull(MeshTiming.GATT_CONNECT_TIMEOUT_MILLIS) { events.next<Event.Connection>() }
         if (connected?.connected != true) return null
+        gatt.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH)
         val mtu = if (gatt.requestMtu(MeshTiming.REQUESTED_MTU)) events.next<Event.Mtu>().mtu else DEFAULT_MTU
         if (!gatt.discoverServices() || !events.next<Event.Services>().ok) return null
         val service = gatt.getService(BleIds.SERVICE) ?: return null
@@ -95,8 +100,11 @@ class GattSyncClient(private val context: Context, private val log: (String) -> 
         val config = data.getDescriptor(BleIds.CLIENT_CONFIG) ?: return null
         if (!gatt.setCharacteristicNotification(data, true)) return null
         if (!writeDescriptor(gatt, config) || !events.next<Event.Written>().ok) return null
-        for (frame in Framing.split(request, Framing.frameSize(mtu))) {
-            if (!writeCharacteristic(gatt, requestCharacteristic, frame) || !events.next<Event.Written>().ok) return null
+        val frames = Framing.split(request, Framing.frameSize(mtu))
+        for ((index, frame) in frames.withIndex()) {
+            val confirmed = index == frames.lastIndex
+            // Also unconfirmed writes report back once sent, and only one write may be under way at a time.
+            if (!writeCharacteristic(gatt, requestCharacteristic, frame, confirmed) || !events.next<Event.Written>().ok) return null
         }
         val reassembler = Framing.Reassembler(maxAnswerBytes)
         while (true) {
@@ -128,18 +136,20 @@ class GattSyncClient(private val context: Context, private val log: (String) -> 
         }
 
     @Suppress("DEPRECATION") // Value-taking overloads exist only from API 33.
-    private fun writeCharacteristic(gatt: BluetoothGatt, characteristic: BluetoothGattCharacteristic, value: ByteArray): Boolean =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+    private fun writeCharacteristic(gatt: BluetoothGatt, characteristic: BluetoothGattCharacteristic, value: ByteArray, confirmed: Boolean): Boolean {
+        val writeType = if (confirmed) BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT else BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             try {
-                gatt.writeCharacteristic(characteristic, value, BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT) == BluetoothStatusCodes.SUCCESS
+                gatt.writeCharacteristic(characteristic, value, writeType) == BluetoothStatusCodes.SUCCESS
             } catch (_: IllegalArgumentException) {
                 false
             }
         } else {
-            characteristic.writeType = BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
+            characteristic.writeType = writeType
             characteristic.value = value
             gatt.writeCharacteristic(characteristic)
         }
+    }
 
     /** The peer went away mid-exchange: an ordinary failed sync, never a cancellation of the caller. */
     private class Disconnected : Exception()
