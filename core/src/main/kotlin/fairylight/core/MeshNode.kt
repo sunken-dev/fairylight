@@ -67,7 +67,6 @@ class MeshNode(
     /** How many messages this phone holds (debug screen). */
     val storedCount: Int get() = store.ids().size
 
-    /** Sync request listing what this phone holds. */
     /** Forgets everything received and sent (see [MeshStore.clear]). */
     fun forgetAll() {
         store.clear()
@@ -77,12 +76,13 @@ class MeshNode(
     /** The messages this phone already holds, for a reader that starts later than they arrived (see [delivered]). */
     fun held(): List<Envelope> = store.held()
 
-    fun syncRequest(): ByteArray = SyncProtocol.request(store.recentIds(MeshTiming.SYNC_MAX_IDS))
+    /** Sync request listing what this phone holds. */
+    fun syncRequest(): ByteArray = SyncProtocol.request(store.recentIds(MeshTiming.SYNC_MAX_IDS), salt = random.nextInt())
 
     /** Answer to a peer's sync request: what it lacks, urgent first, within [maxBytes]; each copy counts one hop. */
     fun answerSync(request: ByteArray, maxBytes: Int = MeshTiming.SYNC_MAX_RESPONSE_BYTES): ByteArray {
         val theirs = SyncProtocol.parseRequest(request) ?: return SyncProtocol.response(emptyList())
-        val missing = store.missingAmongRecent(theirs, MeshTiming.SYNC_MAX_IDS).mapNotNull(store::forwardable)
+        val missing = store.missingAmongRecent(theirs::mightHold, MeshTiming.SYNC_MAX_IDS).mapNotNull(store::forwardable)
         return SyncProtocol.response(missing, maxBytes)
     }
 

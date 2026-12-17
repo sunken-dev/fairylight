@@ -19,6 +19,7 @@ import fairylight.core.SyncResult
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -28,17 +29,58 @@ class SyncProtocolTest {
     private val clock = FakeClock()
 
     @Test
-    fun request_round_trip_and_cap() {
+    fun request_recognises_every_id_it_lists() {
+        val ids = List(MeshTiming.SYNC_MAX_IDS) { MessageId(Random(it).nextLong()) }
+
+        val parsed = SyncProtocol.parseRequest(SyncProtocol.request(ids, salt = 42))!!
+
+        assertTrue(ids.all(parsed::mightHold))
+    }
+
+    @Test
+    fun a_full_request_stays_small() {
         val ids = (1L..600L).map(::MessageId)
-        val parsed = SyncProtocol.parseRequest(SyncProtocol.request(ids))!!
-        assertEquals(MeshTiming.SYNC_MAX_IDS, parsed.size)
+
+        val bytes = SyncProtocol.request(ids, salt = 42)
+
+        assertTrue(bytes.size <= SyncProtocol.MAX_REQUEST_BYTES)
+        assertTrue(bytes.size < 700, "was ${bytes.size} bytes")
+    }
+
+    @Test
+    fun a_full_request_mistakes_about_one_in_a_hundred_other_ids_for_held_ones() {
+        val random = Random(7)
+        val parsed = SyncProtocol.parseRequest(SyncProtocol.request(List(MeshTiming.SYNC_MAX_IDS) { MessageId(random.nextLong()) }, salt = 3))!!
+
+        val mistaken = (1..100_000).count { parsed.mightHold(MessageId(random.nextLong())) }
+
+        assertTrue(mistaken in 1..2_000, "$mistaken of 100 000")
+    }
+
+    @Test
+    fun an_id_mistaken_for_a_held_one_is_seen_as_missing_by_a_later_request() {
+        val held = List(MeshTiming.SYNC_MAX_IDS) { MessageId(Random(it).nextLong()) }
+        val first = SyncProtocol.parseRequest(SyncProtocol.request(held, salt = 1))!!
+        val hidden = generateSequence(1L) { it + 1 }.map(::MessageId).first { it !in held && first.mightHold(it) }
+
+        val later = SyncProtocol.parseRequest(SyncProtocol.request(held, salt = 2))!!
+
+        assertFalse(later.mightHold(hidden))
+    }
+
+    @Test
+    fun an_empty_request_holds_nothing() {
+        val parsed = SyncProtocol.parseRequest(SyncProtocol.request(emptyList(), salt = 9))!!
+
+        assertFalse(parsed.mightHold(MessageId(1)))
     }
 
     @Test
     fun malformed_request_is_rejected() {
-        assertNull(SyncProtocol.parseRequest(byteArrayOf(0)))
-        assertNull(SyncProtocol.parseRequest(byteArrayOf(0, 2, 1, 2, 3)))
-        assertNull(SyncProtocol.parseRequest(byteArrayOf(0xFF.toByte(), 0xFF.toByte())))
+        assertNull(SyncProtocol.parseRequest(byteArrayOf()))
+        assertNull(SyncProtocol.parseRequest(byteArrayOf(SyncProtocol.FORMAT, 1, 2, 3)))
+        assertNull(SyncProtocol.parseRequest(byteArrayOf(9, 0, 0, 0, 0, 1)))
+        assertNull(SyncProtocol.parseRequest(ByteArray(SyncProtocol.MAX_REQUEST_BYTES + 1).also { it[0] = SyncProtocol.FORMAT }))
     }
 
     @Test
@@ -56,7 +98,11 @@ class SyncProtocolTest {
         assertEquals(emptyList(), SyncProtocol.parseResponse(byteArrayOf(0, 5, 0, 99, 1)))
         val random = Random(4)
         repeat(10_000) { SyncProtocol.parseResponse(random.nextBytes(random.nextInt(0, 300))) }
-        repeat(10_000) { SyncProtocol.parseRequest(random.nextBytes(random.nextInt(0, 300))) }
+        repeat(10_000) {
+            val bytes = random.nextBytes(random.nextInt(0, 700))
+            if (bytes.isNotEmpty() && random.nextBoolean()) bytes[0] = SyncProtocol.FORMAT
+            SyncProtocol.parseRequest(bytes)?.mightHold(MessageId(random.nextLong()))
+        }
     }
 
     @Test
@@ -80,8 +126,11 @@ class SyncProtocolTest {
         assertEquals(alert.id, atB.first().id, "urgent alert first")
     }
 
+    /** Seeded, so the salt of every sync request, and with it every chance mistake of its filter, is the same on each run. */
+    private fun seeded(seed: Long) = java.security.SecureRandom.getInstance("SHA1PRNG").apply { setSeed(seed) }
+
     private fun node(id: Int, air: InMemoryAir, scope: kotlinx.coroutines.CoroutineScope, capacity: Int = 2_000) =
-        MeshNode(PeerId(id), air.radioFor(PeerId(id)), MeshStore(clock, capacity = capacity), scope)
+        MeshNode(PeerId(id), air.radioFor(PeerId(id)), MeshStore(clock, capacity = capacity), scope, seeded(id.toLong()))
 
     @Test
     fun large_stores_still_sync_the_one_missing_message() = runTest {
@@ -90,7 +139,7 @@ class SyncProtocolTest {
         val b = node(2, air, backgroundScope)
         runCurrent()
         repeat(700) { a.send(AlertReply(MessageId(it.toLong()), ReplyKind.COMING, ByteArray(64)), null) }
-        val everything = SyncProtocol.response(SyncProtocol.parseResponse(a.answerSync(SyncProtocol.request(emptyList()), maxBytes = 1_000_000)), 1_000_000)
+        val everything = SyncProtocol.response(SyncProtocol.parseResponse(a.answerSync(SyncProtocol.request(emptyList(), salt = 1), maxBytes = 1_000_000)), 1_000_000)
         repeat(3) {
             b.applySync(everything, PeerId(1))
             clock.advance(60_000)
@@ -106,7 +155,7 @@ class SyncProtocolTest {
         val air = InMemoryAir()
         val a = node(1, air, backgroundScope)
         val sent = a.send(GuestAlert(null), null)
-        val answer = SyncProtocol.parseResponse(a.answerSync(SyncProtocol.request(emptyList())))
+        val answer = SyncProtocol.parseResponse(a.answerSync(SyncProtocol.request(emptyList(), salt = 1)))
         assertEquals(sent.hops + 1, answer.single().hops)
     }
 

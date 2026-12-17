@@ -90,9 +90,9 @@ class MeshStore(
 
     /** Of this phone's [limit] newest messages, those the other side lacks: urgent first, then newest. */
     @Synchronized
-    fun missingAmongRecent(theirIds: Set<MessageId>, limit: Int): List<Envelope> =
+    fun missingAmongRecent(theyHold: (MessageId) -> Boolean, limit: Int): List<Envelope> =
         syncWindow(limit)
-            .filter { it.id !in theirIds }
+            .filterNot { theyHold(it.id) }
             .sortedWith(syncOrder)
 
     @Synchronized

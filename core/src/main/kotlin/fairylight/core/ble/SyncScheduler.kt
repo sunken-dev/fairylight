@@ -6,7 +6,8 @@ import fairylight.core.PeerId
 /**
  * Decides when to pull from a peer: only when digests differ, with a cooldown and failure backoff.
  * A pull that brought nothing while the peer's digest stays the same is retried after a growing
- * pause: usually they hold messages this phone dropped, but no pull may rule out a message for good.
+ * pause: usually they hold messages this phone dropped, but a sync request can also hide a missing
+ * message by chance (see [SyncProtocol]), and the next request hides different ones.
  */
 class SyncScheduler(private val clock: MonotonicClock) {
     private class State(

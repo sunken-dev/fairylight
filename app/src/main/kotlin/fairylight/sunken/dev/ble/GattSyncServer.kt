@@ -15,6 +15,7 @@ import android.content.Context
 import android.os.Build
 import fairylight.core.ble.Framing
 import fairylight.core.ble.MeshTiming
+import fairylight.core.ble.SyncProtocol
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -202,7 +203,7 @@ class GattSyncServer(
 
     private companion object {
         const val DEFAULT_MTU = 23
-        const val MAX_REQUEST_BYTES = 2 + MeshTiming.SYNC_MAX_IDS * 8
+        const val MAX_REQUEST_BYTES = SyncProtocol.MAX_REQUEST_BYTES
         const val MAX_CONCURRENT_REPLIES = 3
     }
 }

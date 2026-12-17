@@ -30,7 +30,7 @@ class MeshStoreTest {
         store.offer(beat(2))
         assertEquals(sighting.id, store.missingFor(emptySet()).first().id)
         assertEquals(listOf(sighting.id), store.recentIds(limit = 1))
-        assertEquals(sighting.id, store.missingAmongRecent(emptySet(), limit = 1).single().id)
+        assertEquals(sighting.id, store.missingAmongRecent({ false }, limit = 1).single().id)
     }
 
     @Test
