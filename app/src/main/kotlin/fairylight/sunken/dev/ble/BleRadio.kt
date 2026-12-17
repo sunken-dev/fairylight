@@ -96,7 +96,7 @@ class BleRadio(
     override val peers: StateFlow<Set<PeerId>> = peerTable.peers
     override val incoming: Flow<Received> = _incoming.asSharedFlow()
 
-    /** Every signal-strength reading of a peer, for the warmer/colder meter. */
+    /** Every signal-strength reading of a peer, for the warmer/colder meter; while collected, the scan runs in low-latency mode. */
     val samples: SharedFlow<Pair<PeerId, Int>> = _samples.asSharedFlow()
     val state: StateFlow<RadioState> = _state.asStateFlow()
     val transmitFailures: StateFlow<Int> = _transmitFailures.asStateFlow()
@@ -212,7 +212,7 @@ class BleRadio(
 
     private suspend fun scanLoop() {
         while (currentCoroutineContext().isActive) {
-            scanner?.ensure(wantLowLatency = ownAlertOpen() || fastPath.current().isNotEmpty())
+            scanner?.ensure(wantLowLatency = wantsLowLatencyScan())
             // Expired heartbeats leave the advertised digest, so peers do not pull for them.
             node.expireStale()
             val before = peerTable.peers.value
@@ -224,6 +224,10 @@ class BleRadio(
             delay(SCAN_CHECK_MILLIS)
         }
     }
+
+    /** Fast scanning while a call is open or repeated, or while someone follows [samples] (the Find meter needs several readings a second). */
+    internal fun wantsLowLatencyScan(): Boolean =
+        ownAlertOpen() || fastPath.current().isNotEmpty() || _samples.subscriptionCount.value > 0
 
     private suspend fun syncLoop() {
         while (currentCoroutineContext().isActive) {
