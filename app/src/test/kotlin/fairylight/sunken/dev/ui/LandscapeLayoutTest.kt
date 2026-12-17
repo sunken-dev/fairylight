@@ -7,6 +7,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.crypto.tink.Aead
@@ -94,6 +95,20 @@ class LandscapeLayoutTest {
         val callTeam = rule.onNodeWithText("Call the team").assertIsDisplayed().getBoundsInRoot()
         val alertsTab = rule.onNodeWithText("Alerts").assertIsDisplayed().getBoundsInRoot()
         assertTrue("the tabs sit beside the content, not below it: $alertsTab, $callTeam", alertsTab.bottom < callTeam.top)
+    }
+
+    @Test
+    @Config(qualifiers = "w800dp-h360dp-land")
+    fun the_team_chat_keeps_its_warning_and_its_input_in_reach() {
+        rule.setContent {
+            FairylightTheme {
+                TeamHomeScreen(team = team, deviceSecure = false, ui = TeamUi.EMPTY.copy(monoNow = now), actions = TeamActions(), onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {})
+            }
+        }
+        rule.onNodeWithText("Chat").performClick()
+
+        rule.onNodeWithText("Message to the team").assertIsDisplayed()
+        rule.onNodeWithText("No screen lock", substring = true).performScrollTo().assertIsDisplayed()
     }
 
     @Test

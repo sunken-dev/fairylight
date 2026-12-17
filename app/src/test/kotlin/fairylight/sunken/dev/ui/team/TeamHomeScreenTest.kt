@@ -1,6 +1,7 @@
 package fairylight.sunken.dev.ui.team
 
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.assertIsDisplayed
@@ -792,6 +793,57 @@ class TeamHomeScreenTest {
         rule.onNodeWithText("Message to the team").performTextInput("All good")
         rule.onNodeWithContentDescription("Send to the team").performClick()
         assertEquals(listOf("All good"), sent)
+    }
+
+    private fun openChat() =
+        rule.onNode(hasText("Chat") and SemanticsMatcher.expectValue(SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Tab)).performClick()
+
+    @Test
+    fun chat_warnings_sit_above_the_messages_and_stay_while_they_scroll() {
+        val many = (1..40).map { fairylight.core.team.TeamMessage.Broadcast(MessageId(it.toLong()), now - it * minute, "Message $it", "Kim", member = 3) }
+        show(TeamUi.EMPTY.copy(monoNow = now, wallNow = now, broadcasts = many), deviceSecure = false)
+        openChat()
+
+        val warning = rule.onNodeWithText("No screen lock", substring = true)
+            .assert(androidx.compose.ui.test.hasAnyAncestor(hasScrollToIndexAction()).not())
+            .assertIsDisplayed()
+            .getBoundsInRoot()
+        val newest = rule.onNodeWithText("Message 1").assertIsDisplayed().getBoundsInRoot()
+        assertTrue("$warning above $newest", warning.bottom <= newest.top)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun an_empty_chat_explains_itself_in_the_middle_of_the_room_below_the_warnings() {
+        show(TeamUi.EMPTY.copy(monoNow = now, wallNow = now), deviceSecure = false)
+        openChat()
+
+        val warning = rule.onNodeWithText("Set a screen lock").getBoundsInRoot()
+        val input = rule.onNodeWithText("Message to the team").getBoundsInRoot()
+        val empty = rule.onNodeWithText("No messages yet", substring = true).getBoundsInRoot()
+        val middle = (warning.bottom + input.top) / 2
+        // The empty state is its 88 dp tile, 16 dp of space and this text.
+        val centre = (empty.top - 104.dp + empty.bottom) / 2
+        assertTrue("empty state centre $centre, room centre $middle", (centre - middle).value in -24f..24f)
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp")
+    fun an_empty_chat_can_be_read_whole_with_every_warning_and_large_text() {
+        showLargeText(TeamUi.EMPTY.copy(monoNow = now, olderCodeSeen = true), deviceSecure = false, notificationsAllowed = false)
+        openChat()
+
+        rule.onNodeWithText("No messages yet", substring = true).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp")
+    fun with_every_warning_and_large_text_the_chat_input_stays_reachable() {
+        showLargeText(TeamUi.EMPTY.copy(monoNow = now, olderCodeSeen = true), deviceSecure = false, notificationsAllowed = false)
+        openChat()
+
+        rule.onNodeWithText("Message to the team").assertIsDisplayed()
+        rule.onNodeWithText("old team code", substring = true).performScrollTo().assertIsDisplayed()
     }
 
     @Test

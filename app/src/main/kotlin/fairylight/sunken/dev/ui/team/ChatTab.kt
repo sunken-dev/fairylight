@@ -4,6 +4,10 @@ import fairylight.sunken.dev.ui.common.StickyBar
 import fairylight.sunken.dev.ui.common.EmptyState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -53,10 +57,26 @@ internal fun ChatTab(ui: TeamUi, actions: TeamActions, top: (@Composable () -> U
         }
     }
     // The keyboard inset is applied during layout, frame by frame with the keyboard animation, without recomposing the chat.
-    Column(Modifier.fillMaxSize().imePadding()) {
+    BoxWithConstraints(Modifier.fillMaxSize().imePadding()) {
+    val warningsMax = maxHeight * WARNINGS_MAX_SHARE
+    Column(Modifier.fillMaxSize()) {
+        if (top != null) {
+            // Above the list, not in it, so they stay while the messages scroll; many large ones scroll
+            // on their own, so the messages keep most of the room.
+            Box(
+                Modifier.fillMaxWidth().heightIn(max = warningsMax).verticalScroll(rememberScrollState())
+                    .padding(start = 16.dp, end = 16.dp, top = 8.dp),
+            ) { top() }
+        }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             if (ui.broadcasts.isEmpty()) {
-                EmptyState(painterResource(R.drawable.ic_tab_chat), stringResource(R.string.chat_empty), Modifier.align(Alignment.Center))
+                // Centred in the room below the warnings while it fits; with large text it scrolls.
+                BoxWithConstraints(Modifier.fillMaxSize()) {
+                    val room = maxHeight
+                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).heightIn(min = room), verticalArrangement = Arrangement.Center) {
+                        EmptyState(painterResource(R.drawable.ic_tab_chat), stringResource(R.string.chat_empty))
+                    }
+                }
             }
             // Newest first, drawn from the bottom up, so the chat opens at the latest message.
             LazyColumn(
@@ -71,8 +91,6 @@ internal fun ChatTab(ui: TeamUi, actions: TeamActions, top: (@Composable () -> U
                     val firstOfRun = older == null || older.member != broadcast.member || older.from != broadcast.from
                     ChatBubble(broadcast, mine, showName = !mine && firstOfRun, modifier = Modifier.padding(top = if (firstOfRun) 6.dp else 0.dp))
                 }
-                // Above the oldest message, as the list is drawn from the bottom up.
-                if (top != null) item(key = "warnings") { Box(Modifier.padding(bottom = 8.dp)) { top() } }
             }
         }
         StickyBar(atScreenBottom = false) {
@@ -96,7 +114,11 @@ internal fun ChatTab(ui: TeamUi, actions: TeamActions, top: (@Composable () -> U
         }
         }
     }
+    }
 }
+
+/** At most this share of the chat's height goes to warnings. */
+private const val WARNINGS_MAX_SHARE = 0.4f
 
 @Composable
 private fun ChatBubble(broadcast: TeamMessage.Broadcast, mine: Boolean, showName: Boolean, modifier: Modifier = Modifier) {
