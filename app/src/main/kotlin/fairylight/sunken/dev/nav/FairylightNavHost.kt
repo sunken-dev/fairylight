@@ -130,17 +130,14 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                 WelcomeScreen(onStart = { backStack.add(Route.Setup) })
             }
             entry<Route.Setup> {
-                val scope = rememberCoroutineScope()
                 SetupRoute(container.setupChecker, container.settings) {
                     if (container.events.mode.value.event != null) MeshService.start(appContext)
-                    scope.launch {
-                        container.settings.setSetupDone(true)
-                        if (backStack.firstOrNull() == Route.Welcome) {
-                            // The guest tour is offered there, on the first start.
-                            backStack.replaceAll(Route.GuestHome)
-                        } else {
-                            backStack.removeLastOrNull()
-                        }
+                    container.appScope.launch { container.settings.setSetupDone(true) }
+                    if (backStack.firstOrNull() == Route.Welcome) {
+                        // The guest tour is offered there, on the first start.
+                        backStack.replaceAll(Route.GuestHome)
+                    } else {
+                        backStack.removeLastOrNull()
                     }
                 }
             }
