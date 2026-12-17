@@ -275,6 +275,20 @@ class TeamHomeScreenTest {
     }
 
     @Test
+    fun a_missing_person_is_reported_on_a_full_screen_page_like_a_sighting() {
+        val reported = mutableListOf<Pair<String, String>>()
+        show(actions = TeamActions(reportMissing = { who, note -> reported += who to note }))
+        rule.onNode(hasText("People") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)).performClick()
+
+        rule.onNodeWithText("Report a missing person").performScrollTo().performClick()
+        rule.onNodeWithContentDescription("Cancel").assertIsDisplayed()
+        rule.onNode(hasSetTextAction() and hasText("Who? Name, number or looks")).performTextInput("Alex")
+        rule.onNodeWithText("Send").performClick()
+
+        assertEquals(listOf("Alex" to ""), reported)
+    }
+
+    @Test
     fun no_alerts_explains_that_the_phone_rings() {
         show()
         rule.onNodeWithText("Nothing yet", substring = true).assertIsDisplayed()

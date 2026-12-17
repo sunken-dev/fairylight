@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -35,7 +34,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.ui.semantics.Role
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -79,7 +77,7 @@ internal fun TeamToolsTab(team: TeamCode, ui: TeamUi, actions: TeamActions, top:
             MissingCard(person, onFound = { actions.markFound(person.id) })
         }
     }
-    if (reportingMissing) MissingDialog(team, onSend = { who, note -> reportingMissing = false; actions.reportMissing(who, note) }, onDismiss = { reportingMissing = false })
+    if (reportingMissing) MissingDialog(onSend = { who, note -> reportingMissing = false; actions.reportMissing(who, note) }, onDismiss = { reportingMissing = false })
 }
 
 /** One teammate: name with pronouns, free or busy, when the status was last updated and the phone's battery. */
@@ -156,33 +154,33 @@ private fun SectionTitle(text: String) {
 }
 
 
+/** Like reporting a sighting: a full-screen page with one large Send button the keyboard never hides. */
 @Composable
-private fun MissingDialog(team: TeamCode, onSend: (String, String) -> Unit, onDismiss: () -> Unit) {
+private fun MissingDialog(onSend: (String, String) -> Unit, onDismiss: () -> Unit) {
     var who by rememberSaveable { mutableStateOf("") }
     var note by rememberSaveable { mutableStateOf("") }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.missing_report)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(
-                    value = who,
-                    onValueChange = { who = it.take(TeamMessage.MAX_WHO_LENGTH) },
-                    label = { Text(stringResource(R.string.missing_who)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth().focusOnShow(),
-                )
-                OutlinedTextField(
-                    value = note,
-                    onValueChange = { note = it.take(TeamMessage.MAX_NOTE_LENGTH) },
-                    label = { Text(stringResource(R.string.missing_note)) },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-        },
-        confirmButton = { TextButton(enabled = MISSING_WHO.limit(who).isNotEmpty(), onClick = { onSend(who, note) }) { Text(stringResource(R.string.sighting_send)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.bulb_confirm_cancel)) } },
-    )
+    ActionSheet(
+        title = stringResource(R.string.missing_report),
+        actionLabel = stringResource(R.string.sighting_send),
+        actionEnabled = MISSING_WHO.limit(who).isNotEmpty(),
+        onAction = { onSend(who, note) },
+        onDismiss = onDismiss,
+    ) {
+        OutlinedTextField(
+            value = who,
+            onValueChange = { who = it.take(TeamMessage.MAX_WHO_LENGTH) },
+            label = { Text(stringResource(R.string.missing_who)) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth().focusOnShow(),
+        )
+        OutlinedTextField(
+            value = note,
+            onValueChange = { note = it.take(TeamMessage.MAX_NOTE_LENGTH) },
+            label = { Text(stringResource(R.string.missing_note)) },
+            maxLines = 4,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
 }
 
 /** Missing persons are described freely: a name, a number or what they look like. */
