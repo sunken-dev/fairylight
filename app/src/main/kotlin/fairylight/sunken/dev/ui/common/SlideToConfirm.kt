@@ -14,6 +14,7 @@ import kotlinx.coroutines.launch
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
@@ -74,6 +75,7 @@ fun SlideToConfirm(text: String, onConfirmed: () -> Unit, modifier: Modifier = M
     val view = LocalView.current
     val confirm by rememberUpdatedState(onConfirmed)
     var offset by remember { mutableFloatStateOf(0f) }
+    val focus = remember { MutableInteractionSource() }
     // The track's length, known once laid out; the hold moves the handle that far.
     var holdTravel by remember { mutableFloatStateOf(1f) }
     BoxWithConstraints(
@@ -82,6 +84,7 @@ fun SlideToConfirm(text: String, onConfirmed: () -> Unit, modifier: Modifier = M
             .height(TRACK_HEIGHT)
             .clip(CircleShape)
             .background(MaterialTheme.colorScheme.errorContainer)
+            .focusRing(focus, CircleShape, MaterialTheme.colorScheme.onErrorContainer)
             .semantics(mergeDescendants = true) {
                 role = Role.Button
                 contentDescription = text
@@ -99,7 +102,7 @@ fun SlideToConfirm(text: String, onConfirmed: () -> Unit, modifier: Modifier = M
                     false
                 }
             }
-            .focusable()
+            .focusable(interactionSource = focus)
             .pointerInput(Unit) {
                 coroutineScope {
                     awaitEachGesture {

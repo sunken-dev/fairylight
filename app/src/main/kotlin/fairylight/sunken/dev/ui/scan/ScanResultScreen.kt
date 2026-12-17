@@ -17,6 +17,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import fairylight.sunken.dev.ui.common.focusRing
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -121,13 +123,16 @@ fun JoinConfirmContent(offered: OfferedCode, onJoin: () -> Unit, onCancel: () ->
 @Composable
 private fun Heading(text: String) {
     val focus = remember { FocusRequester() }
+    val interaction = remember { MutableInteractionSource() }
     LaunchedEffect(text) { focus.requestFocus() }
     Text(
         text,
         style = MaterialTheme.typography.headlineSmall,
         modifier = Modifier
+            .focusRing(interaction, MaterialTheme.shapes.small)
+            .padding(4.dp)
             .focusRequester(focus)
-            .focusable()
+            .focusable(interactionSource = interaction)
             .semantics {
                 heading()
                 liveRegion = LiveRegionMode.Polite

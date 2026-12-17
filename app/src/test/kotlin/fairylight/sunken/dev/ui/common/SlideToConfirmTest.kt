@@ -1,6 +1,9 @@
 package fairylight.sunken.dev.ui.common
 
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performTouchInput
@@ -48,6 +51,28 @@ class SlideToConfirmTest {
         rule.mainClock.advanceTimeBy(3_000)
 
         assertEquals(0, confirmed)
+    }
+
+    @Test
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun keyboard_focus_is_visible() {
+        val keyboard = object : androidx.compose.ui.input.InputModeManager {
+            override val inputMode = androidx.compose.ui.input.InputMode.Keyboard
+            override fun requestInputMode(inputMode: androidx.compose.ui.input.InputMode) = true
+        }
+        rule.mainClock.autoAdvance = false
+        rule.setContent {
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalInputModeManager provides keyboard) {
+                FairylightTheme { SlideToConfirm("Slide or hold to share", onConfirmed = { confirmed++ }) }
+            }
+        }
+        val unfocused = slider().captureToImage().asAndroidBitmap()
+
+        slider().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.RequestFocus)
+        rule.mainClock.advanceTimeBy(500)
+        val focused = slider().captureToImage().asAndroidBitmap()
+
+        org.junit.Assert.assertFalse("focus changes how it looks", unfocused.sameAs(focused))
     }
 
     @Test
