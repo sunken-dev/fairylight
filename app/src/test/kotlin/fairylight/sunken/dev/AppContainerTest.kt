@@ -1,270 +1,312 @@
 package fairylight.sunken.dev
 
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.google.crypto.tink.Aead
+import com.google.crypto.tink.KeysetHandle
+import com.google.crypto.tink.aead.PredefinedAeadParameters
 import fairylight.core.Envelope
-import fairylight.core.GuestAlert
 import fairylight.core.EventId
+import fairylight.core.GuestAlert
+import fairylight.core.GuestAlertState
+import fairylight.core.GuestCancel
 import fairylight.core.GuestPhase
+import fairylight.core.MessageId
+import fairylight.core.MonotonicClock
+import fairylight.core.PeerId
+import fairylight.core.TeamHeartbeat
 import fairylight.core.event.CodeFormat
 import fairylight.core.event.EventInfo
+import fairylight.core.event.TeamCode
+import fairylight.core.team.TeamMessage
 import fairylight.sunken.dev.crypto.EventKeys
-import kotlinx.coroutines.CoroutineStart
+import fairylight.sunken.dev.event.EventMode
+import fairylight.sunken.dev.event.EventStore
+import fairylight.sunken.dev.guest.OpenAlert
+import fairylight.sunken.dev.guest.OpenAlertStore
+import fairylight.sunken.dev.guest.SentCancelStore
+import fairylight.sunken.dev.service.Farewell
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
+import java.io.File
 
+/** The container on virtual time, with its own settings file; its scope ends with each test. */
 @RunWith(AndroidJUnit4::class)
 class AppContainerTest {
-    private val container = ApplicationProvider.getApplicationContext<FairylightApp>().container
+    @get:Rule
+    val tmp = TemporaryFolder()
+
+    private val context = ApplicationProvider.getApplicationContext<FairylightApp>()
+    private val dispatcher = StandardTestDispatcher()
+    private val wall = 1_000_000_000_000L
+    private val hour = 3_600_000L
+
+    private fun newAead(): Aead = KeysetHandle.generateNew(PredefinedAeadParameters.AES256_GCM, EventKeys.config)
+        .getPrimitive(EventKeys.config, Aead::class.java)
+
+    private fun info(id: Int, createdAt: Long = wall - 1_000, expiresAt: Long = wall + hour) =
+        EventInfo(EventId(id), "Party", createdAt, expiresAt, 1, listOf("Bar"))
+
+    private fun entranceText(team: TeamCode) = CodeFormat.encodeEntrance(EventKeys.entranceFor(team))
+
+    private fun storeEvent(aead: Aead, text: String) {
+        EventStore(File(context.filesDir, "event.bin"), aead).write(text)
+    }
+
+    private fun withContainer(
+        aead: Aead? = newAead(),
+        onEventEnded: (String) -> Unit = {},
+        block: suspend TestScope.(AppContainer) -> Unit,
+    ) = runTest(dispatcher) {
+        val settingsScope = CoroutineScope(dispatcher + Job())
+        val container = AppContainer(
+            context,
+            aead,
+            onEventEnded,
+            dispatcher = dispatcher,
+            clock = MonotonicClock { testScheduler.currentTime },
+            wallClock = { wall },
+            settingsStore = PreferenceDataStoreFactory.create(scope = settingsScope) { tmp.root.resolve("settings.preferences_pb") },
+        )
+        try {
+            block(container)
+        } finally {
+            container.appScope.cancel()
+            settingsScope.cancel()
+        }
+    }
 
     @Test
-    fun scanning_entrance_code_lets_the_real_tracker_verify_replies() = runBlocking {
-        val now = System.currentTimeMillis()
-        val team = EventKeys.newEvent(EventInfo(EventId(3), "Party", now - 1_000, now + 3_600_000, 1, listOf("Bar")))
-        container.events.applyScanned(CodeFormat.encodeEntrance(EventKeys.entranceFor(team)), deviceSecure = false)
-        withTimeout(5_000) { container.realTracker.state.first { it.hasEventCode } }
+    fun scanning_entrance_code_lets_the_real_tracker_verify_replies() = withContainer { container ->
+        container.events.applyScanned(entranceText(EventKeys.newEvent(info(3))), deviceSecure = false)
+        runCurrent()
+
+        assertTrue(container.realTracker.state.value.hasEventCode)
         assertEquals(EventId(3), container.currentEventId.value)
+
         container.events.leave()
-        withTimeout(5_000) { container.realTracker.state.first { !it.hasEventCode } }
-        Unit
+        runCurrent()
+
+        assertFalse(container.realTracker.state.value.hasEventCode)
     }
 
     @Test
     fun alert_without_event_is_not_restored_at_start() {
-        val context = ApplicationProvider.getApplicationContext<FairylightApp>()
-        fairylight.sunken.dev.guest.OpenAlertStore(java.io.File(context.filesDir, "open-alert"))
-            .save(fairylight.sunken.dev.guest.OpenAlert(fairylight.core.MessageId(42), GuestPhase.SENT, sentAt = 1, receivedAt = null, boot = 0, eventId = null))
-        val fresh = AppContainer(context, storageAead = null)
-        assertEquals("an alert without an event is not brought back", GuestPhase.IDLE, fresh.realTracker.state.value.phase)
+        OpenAlertStore(File(context.filesDir, "open-alert"))
+            .save(OpenAlert(MessageId(42), GuestPhase.SENT, sentAt = 1, receivedAt = null, boot = 0, eventId = null))
+
+        withContainer(aead = null) { container ->
+            runCurrent()
+
+            assertEquals("an alert without an event is not brought back", GuestPhase.IDLE, container.realTracker.state.value.phase)
+        }
     }
 
     @Test
     fun restored_alert_of_the_current_event_holds_off_the_wipe() {
-        val context = ApplicationProvider.getApplicationContext<FairylightApp>()
-        val aead = com.google.crypto.tink.KeysetHandle.generateNew(
-            com.google.crypto.tink.aead.PredefinedAeadParameters.AES256_GCM, EventKeys.config,
-        ).getPrimitive(EventKeys.config, com.google.crypto.tink.Aead::class.java)
-        val now = System.currentTimeMillis()
-        val expired = EventKeys.newEvent(EventInfo(EventId(9), "Party", now - 10 * 3_600_000L, now - 10 * 60_000L, 1, listOf("Bar")))
-        fairylight.sunken.dev.event.EventStore(java.io.File(context.filesDir, "event.bin"), aead)
-            .write(CodeFormat.encodeEntrance(EventKeys.entranceFor(expired)))
-        fairylight.sunken.dev.guest.OpenAlertStore(java.io.File(context.filesDir, "open-alert"))
-            .save(fairylight.sunken.dev.guest.OpenAlert(fairylight.core.MessageId(43), GuestPhase.SENT, sentAt = 1, receivedAt = null, boot = 0, eventId = EventId(9)))
+        val aead = newAead()
+        val expired = EventKeys.newEvent(info(9, createdAt = wall - 10 * hour, expiresAt = wall - 10 * 60_000L))
+        storeEvent(aead, entranceText(expired))
+        OpenAlertStore(File(context.filesDir, "open-alert"))
+            .save(OpenAlert(MessageId(43), GuestPhase.SENT, sentAt = 1, receivedAt = null, boot = 0, eventId = EventId(9)))
 
-        val fresh = AppContainer(context, aead)
+        withContainer(aead) { container ->
+            runCurrent()
 
-        assertEquals(GuestPhase.SENT, fresh.realTracker.state.value.phase)
-        assertEquals(fairylight.core.MessageId(43), fresh.realTracker.state.value.alertId)
-        assertEquals(false, fresh.wipeIfExpired())
-        runBlocking { withTimeout(5_000) { while (fresh.realNode.storedCount == 0) kotlinx.coroutines.delay(10) } }
-        assertEquals("the restored alert is offered to the mesh again", 1, fresh.realNode.storedCount)
+            assertEquals(GuestPhase.SENT, container.realTracker.state.value.phase)
+            assertEquals(MessageId(43), container.realTracker.state.value.alertId)
+            assertEquals(false, container.wipeIfExpired())
+            assertEquals("the restored alert is offered to the mesh again", 1, container.realNode.storedCount)
+        }
     }
 
     @Test
     fun a_taken_back_call_is_offered_to_the_mesh_again_after_a_restart() {
-        val context = ApplicationProvider.getApplicationContext<FairylightApp>()
-        val aead = com.google.crypto.tink.KeysetHandle.generateNew(
-            com.google.crypto.tink.aead.PredefinedAeadParameters.AES256_GCM, EventKeys.config,
-        ).getPrimitive(EventKeys.config, com.google.crypto.tink.Aead::class.java)
-        val now = System.currentTimeMillis()
-        val event = EventKeys.newEvent(EventInfo(EventId(15), "Party", now - 1_000, now + 3_600_000L, 1, listOf("Bar")))
-        fairylight.sunken.dev.event.EventStore(java.io.File(context.filesDir, "event.bin"), aead)
-            .write(CodeFormat.encodeEntrance(EventKeys.entranceFor(event)))
-        val cancel = fairylight.core.GuestCancel(fairylight.core.MessageId(77), ByteArray(16) { 3 })
-        fairylight.sunken.dev.guest.SentCancelStore(java.io.File(context.filesDir, "sent-cancels")).save(EventId(15), listOf(cancel))
+        val aead = newAead()
+        storeEvent(aead, entranceText(EventKeys.newEvent(info(15))))
+        val cancel = GuestCancel(MessageId(77), ByteArray(16) { 3 })
+        SentCancelStore(File(context.filesDir, "sent-cancels")).save(EventId(15), listOf(cancel))
 
-        val fresh = AppContainer(context, aead)
+        withContainer(aead) { container ->
+            runCurrent()
 
-        runBlocking { withTimeout(5_000) { while (fresh.realNode.held().none { it.body == cancel }) kotlinx.coroutines.delay(10) } }
-        fresh.events.leave()
+            assertTrue(container.realNode.held().any { it.body == cancel })
+        }
     }
 
     @Test
     fun the_call_stays_findable_for_a_while_after_someone_is_coming() {
         val minute = 60_000L
-        fun state(phase: fairylight.core.GuestPhase, comingAt: Long? = null) = fairylight.core.GuestAlertState(phase = phase, comingAtMillis = comingAt)
-        assertEquals(false, advertisesOpenCall(state(fairylight.core.GuestPhase.IDLE), now = 0))
-        assertEquals(true, advertisesOpenCall(state(fairylight.core.GuestPhase.SENT), now = 0))
-        assertEquals(true, advertisesOpenCall(state(fairylight.core.GuestPhase.RECEIVED), now = 0))
-        assertEquals(true, advertisesOpenCall(state(fairylight.core.GuestPhase.COMING, comingAt = 0), now = 14 * minute))
-        assertEquals(false, advertisesOpenCall(state(fairylight.core.GuestPhase.COMING, comingAt = 0), now = 16 * minute))
+        fun state(phase: GuestPhase, comingAt: Long? = null) = GuestAlertState(phase = phase, comingAtMillis = comingAt)
+
+        assertEquals(false, advertisesOpenCall(state(GuestPhase.IDLE), now = 0))
+        assertEquals(true, advertisesOpenCall(state(GuestPhase.SENT), now = 0))
+        assertEquals(true, advertisesOpenCall(state(GuestPhase.RECEIVED), now = 0))
+        assertEquals(true, advertisesOpenCall(state(GuestPhase.COMING, comingAt = 0), now = 14 * minute))
+        assertEquals(false, advertisesOpenCall(state(GuestPhase.COMING, comingAt = 0), now = 16 * minute))
     }
 
     @Test
-    fun team_mode_runs_a_team_session_until_the_event_is_left() {
-        val context = ApplicationProvider.getApplicationContext<FairylightApp>()
-        val aead = com.google.crypto.tink.KeysetHandle.generateNew(
-            com.google.crypto.tink.aead.PredefinedAeadParameters.AES256_GCM, EventKeys.config,
-        ).getPrimitive(EventKeys.config, com.google.crypto.tink.Aead::class.java)
-        val fresh = AppContainer(context, aead, onEventEnded = {})
-        assertEquals(null, fresh.team.value)
-        val now = System.currentTimeMillis()
-        fresh.events.createEvent(EventInfo(EventId(12), "Party", now, now + 3_600_000L, 1, listOf("Bar")))
-        runBlocking { withTimeout(5_000) { while (fresh.team.value == null) kotlinx.coroutines.delay(10) } }
-        fresh.events.leave()
-        runBlocking { withTimeout(5_000) { while (fresh.team.value != null) kotlinx.coroutines.delay(10) } }
+    fun team_mode_runs_a_team_session_until_the_event_is_left() = withContainer { container ->
+        assertNull(container.team.value)
+
+        container.events.createEvent(info(12))
+        runCurrent()
+
+        assertNotNull(container.team.value)
+
+        container.events.leave()
+        runCurrent()
+
+        assertNull(container.team.value)
     }
 
     @Test
-    fun leaving_a_team_event_is_instant_and_the_goodbye_is_kept_until_it_went_out() {
-        val context = ApplicationProvider.getApplicationContext<FairylightApp>()
-        val aead = com.google.crypto.tink.KeysetHandle.generateNew(
-            com.google.crypto.tink.aead.PredefinedAeadParameters.AES256_GCM, EventKeys.config,
-        ).getPrimitive(EventKeys.config, com.google.crypto.tink.Aead::class.java)
-        val fresh = AppContainer(context, aead, onEventEnded = {})
-        val now = System.currentTimeMillis()
-        fresh.events.createEvent(EventInfo(EventId(14), "Party", now, now + 3_600_000L, 1, listOf("Bar")))
-        runBlocking {
-            withTimeout(5_000) { while (fresh.team.value == null || fresh.realNode.storedCount == 0) kotlinx.coroutines.delay(10) }
-            val started = System.nanoTime()
-            fresh.leaveEvent()
-            val tookMillis = (System.nanoTime() - started) / 1_000_000
-            assertTrue("leaving waited ${tookMillis} ms", tookMillis < fairylight.sunken.dev.service.Farewell.GRACE_MILLIS / 3)
-            assertEquals(fairylight.sunken.dev.event.EventMode.None, fresh.events.mode.value)
-            kotlinx.coroutines.delay(200)
-            assertTrue("the goodbye waits for the radio", fresh.realNode.storedCount > 0)
-            withTimeout(fairylight.sunken.dev.service.Farewell.GRACE_MILLIS + 3_000) { while (fresh.realNode.storedCount > 0) kotlinx.coroutines.delay(50) }
-        }
+    fun leaving_a_team_event_is_instant_and_the_goodbye_is_kept_until_it_went_out() = withContainer { container ->
+        container.events.createEvent(info(14))
+        advanceTimeBy(STATUS_WAIT_MILLIS)
+        runCurrent()
+        assertNotNull(container.team.value)
+        assertTrue(container.realNode.storedCount > 0)
+        val before = testScheduler.currentTime
+
+        container.leaveEvent()
+
+        assertEquals("leaving waits for nothing", before, testScheduler.currentTime)
+        assertEquals(EventMode.None, container.events.mode.value)
+        advanceTimeBy(Farewell.GRACE_MILLIS - 1)
+        runCurrent()
+        assertTrue("the goodbye waits for the radio", container.realNode.storedCount > 0)
+        advanceTimeBy(2)
+        runCurrent()
+        assertEquals(0, container.realNode.storedCount)
     }
 
     @Test
-    fun switching_to_guest_mode_keeps_the_event_and_switching_back_needs_no_scan() {
-        val context = ApplicationProvider.getApplicationContext<FairylightApp>()
-        val aead = com.google.crypto.tink.KeysetHandle.generateNew(
-            com.google.crypto.tink.aead.PredefinedAeadParameters.AES256_GCM, EventKeys.config,
-        ).getPrimitive(EventKeys.config, com.google.crypto.tink.Aead::class.java)
-        val fresh = AppContainer(context, aead, onEventEnded = {})
-        val now = System.currentTimeMillis()
-        fresh.events.createEvent(EventInfo(EventId(13), "Party", now, now + 3_600_000L, 1, listOf("Bar")))
-        runBlocking {
-            withTimeout(5_000) { while (fresh.team.value == null) kotlinx.coroutines.delay(10) }
-            assertTrue(fresh.team.value!!.sendPublicAlert("Exit B is closed"))
-            withTimeout(5_000) { fresh.publicAlerts.first { it.isNotEmpty() } }
-            val held = fresh.realNode.storedCount
-            // Every value the list takes: a mode change empties it, the replay fills it again.
-            val sizes = java.util.Collections.synchronizedList(mutableListOf<Int>())
-            val watcher = fresh.appScope.launch(kotlinx.coroutines.Dispatchers.Unconfined) { fresh.publicAlerts.collect { sizes += it.size } }
-            suspend fun refilledAfterMarker(marker: Int) = withTimeout(5_000) {
-                while (true) {
-                    val after = synchronized(sizes) { sizes.drop(marker) }
-                    if (after.contains(0) && after.last() > 0) break
-                    kotlinx.coroutines.delay(10)
-                }
-            }
+    fun switching_to_guest_mode_keeps_the_event_and_switching_back_needs_no_scan() = withContainer { container ->
+        container.events.createEvent(info(13))
+        runCurrent()
+        assertTrue(container.team.value!!.sendPublicAlert("Exit B is closed"))
+        runCurrent()
+        assertTrue(container.publicAlerts.value.isNotEmpty())
+        val held = container.realNode.storedCount
+        // Every value the list takes: a mode change empties it, the replay fills it again.
+        val sizes = mutableListOf<Int>()
+        val watcher = container.appScope.launch { container.publicAlerts.collect { sizes += it.size } }
+        runCurrent()
 
-            var marker = sizes.size
-            assertTrue(fresh.switchToGuest())
-            withTimeout(1_000) { while (fresh.team.value != null) kotlinx.coroutines.delay(10) }
-            assertTrue((fresh.events.mode.value as fairylight.sunken.dev.event.EventMode.Guest).keptTeam != null)
-            assertTrue("nothing of the event is wiped", fresh.realNode.storedCount >= held)
-            refilledAfterMarker(marker)
+        var marker = sizes.size
+        assertTrue(container.switchToGuest())
+        runCurrent()
 
-            marker = sizes.size
-            assertTrue(fresh.events.switchToTeam())
-            withTimeout(5_000) { while (fresh.team.value == null) kotlinx.coroutines.delay(10) }
-            refilledAfterMarker(marker)
-            watcher.cancel()
-            fresh.events.leave()
-        }
+        assertNull(container.team.value)
+        assertTrue((container.events.mode.value as EventMode.Guest).keptTeam != null)
+        assertTrue("nothing of the event is wiped", container.realNode.storedCount >= held)
+        assertTrue("emptied and refilled: $sizes", sizes.drop(marker).contains(0) && sizes.last() > 0)
+
+        marker = sizes.size
+        assertTrue(container.events.switchToTeam())
+        runCurrent()
+
+        assertNotNull(container.team.value)
+        assertTrue("emptied and refilled: $sizes", sizes.drop(marker).contains(0) && sizes.last() > 0)
+        watcher.cancel()
     }
 
     @Test
-    fun a_switch_that_cannot_be_saved_keeps_the_team_phone() {
-        val context = ApplicationProvider.getApplicationContext<FairylightApp>()
-        val aead = com.google.crypto.tink.KeysetHandle.generateNew(
-            com.google.crypto.tink.aead.PredefinedAeadParameters.AES256_GCM, EventKeys.config,
-        ).getPrimitive(EventKeys.config, com.google.crypto.tink.Aead::class.java)
-        val fresh = AppContainer(context, aead, onEventEnded = {})
-        val now = System.currentTimeMillis()
-        fresh.events.createEvent(EventInfo(EventId(14), "Party", now, now + 3_600_000L, 1, listOf("Bar")))
-        val stored = java.io.File(context.filesDir, "event.bin")
+    fun a_switch_that_cannot_be_saved_keeps_the_team_phone() = withContainer { container ->
+        container.events.createEvent(info(14))
+        runCurrent()
+        val stored = File(context.filesDir, "event.bin")
         // A directory where the event file belongs: saving the guest-mode choice fails.
         stored.delete()
-        java.io.File(stored, "blocker").apply { parentFile!!.mkdirs(); writeText("x") }
-        runBlocking {
-            withTimeout(5_000) { while (fresh.team.value == null) kotlinx.coroutines.delay(10) }
-            assertEquals(false, fresh.switchToGuest())
-            assertTrue(fresh.events.mode.value is fairylight.sunken.dev.event.EventMode.Team)
-            assertTrue(fresh.team.value != null)
-        }
+        File(stored, "blocker").apply { parentFile!!.mkdirs(); writeText("x") }
+
+        val switched = container.switchToGuest()
+        runCurrent()
+
+        assertEquals(false, switched)
+        assertTrue(container.events.mode.value is EventMode.Team)
+        assertNotNull(container.team.value)
         stored.deleteRecursively()
-        fresh.events.leave()
     }
 
     @Test
-    fun with_battery_sharing_off_even_the_first_heartbeat_after_start_has_no_battery() {
-        val context = ApplicationProvider.getApplicationContext<FairylightApp>()
+    fun with_battery_sharing_off_even_the_first_heartbeat_after_start_has_no_battery() = withContainer { container ->
         @Suppress("DEPRECATION")
         context.sendStickyBroadcast(
             android.content.Intent(android.content.Intent.ACTION_BATTERY_CHANGED)
                 .putExtra(android.os.BatteryManager.EXTRA_LEVEL, 50)
                 .putExtra(android.os.BatteryManager.EXTRA_SCALE, 100),
         )
-        runBlocking { container.settings.setShareBattery(false) }
-        val now = System.currentTimeMillis()
-        container.events.createEvent(EventInfo(EventId(16), "Party", now, now + 3_600_000L, 1, listOf("Bar")))
-        runBlocking {
-            val heartbeat = withTimeout(20_000) {
-                var found: Envelope? = null
-                while (found == null) {
-                    found = container.realNode.held().firstOrNull { it.body is fairylight.core.TeamHeartbeat }
-                    kotlinx.coroutines.delay(50)
-                }
-                found
-            }
-            val report = container.team.value!!.readTeam(heartbeat.body) as fairylight.core.team.TeamMessage.Neighbors
-            assertEquals(null, report.battery)
-            container.settings.setShareBattery(true)
-        }
-        container.events.leave()
+        container.settings.setShareBattery(false)
+
+        container.events.createEvent(info(16))
+        advanceTimeBy(HEARTBEAT_WAIT_MILLIS)
+        runCurrent()
+
+        val heartbeat = container.realNode.held().first { it.body is TeamHeartbeat }
+        val report = container.team.value!!.readTeam(heartbeat.body) as TeamMessage.Neighbors
+        assertEquals(null, report.battery)
     }
 
     @Test
     fun ended_event_is_left_automatically_and_announced() {
-        val context = ApplicationProvider.getApplicationContext<FairylightApp>()
-        val aead = com.google.crypto.tink.KeysetHandle.generateNew(
-            com.google.crypto.tink.aead.PredefinedAeadParameters.AES256_GCM, EventKeys.config,
-        ).getPrimitive(EventKeys.config, com.google.crypto.tink.Aead::class.java)
-        val now = System.currentTimeMillis()
-        val ended = EventKeys.newEvent(EventInfo(EventId(11), "Party", now - 10 * 3_600_000L, now - 1_000L, 1, listOf("Bar")))
-        fairylight.sunken.dev.event.EventStore(java.io.File(context.filesDir, "event.bin"), aead)
-            .write(CodeFormat.encodeEntrance(EventKeys.entranceFor(ended)))
+        val aead = newAead()
+        storeEvent(aead, entranceText(EventKeys.newEvent(info(11, createdAt = wall - 10 * hour, expiresAt = wall - 1_000L))))
         val announced = mutableListOf<String>()
-        val fresh = AppContainer(context, aead, onEventEnded = { announced += it })
 
-        assertEquals(true, fresh.wipeIfExpired())
+        withContainer(aead, onEventEnded = { announced += it }) { container ->
+            val left = container.wipeIfExpired()
 
-        assertEquals(fairylight.sunken.dev.event.EventMode.None, fresh.events.mode.value)
-        assertEquals(listOf("Party"), announced)
-    }
-
-    @Test
-    fun leaving_the_event_clears_the_open_alert() = runBlocking {
-        val context = ApplicationProvider.getApplicationContext<FairylightApp>()
-        val now = System.currentTimeMillis()
-        val team = EventKeys.newEvent(EventInfo(EventId(4), "Party", now - 1_000, now + 3_600_000, 1, listOf("Bar")))
-        container.events.applyScanned(CodeFormat.encodeEntrance(EventKeys.entranceFor(team)), deviceSecure = false)
-        container.realTracker.onSent(fairylight.core.Envelope(fairylight.core.MessageId(77), EventId(4), fairylight.core.PeerId(1), 0, 0, fairylight.core.GuestAlert(null)))
-        withTimeout(5_000) { while (!java.io.File(context.filesDir, "open-alert").exists()) kotlinx.coroutines.delay(10) }
-        container.events.leave()
-        withTimeout(5_000) { container.realTracker.state.first { it.phase == GuestPhase.IDLE } }
-        withTimeout(5_000) { while (java.io.File(context.filesDir, "open-alert").exists()) kotlinx.coroutines.delay(10) }
-        Unit
-    }
-
-    @Test
-    fun practice_never_reaches_the_real_node() = runBlocking {
-        val heard = mutableListOf<Envelope>()
-        val listening = container.appScope.launch(start = CoroutineStart.UNDISPATCHED) {
-            container.realNode.delivered.collect { heard += it }
+            assertEquals(true, left)
+            assertEquals(EventMode.None, container.events.mode.value)
+            assertEquals(listOf("Party"), announced)
         }
+    }
+
+    @Test
+    fun leaving_the_event_clears_the_open_alert() = withContainer { container ->
+        val openAlert = File(context.filesDir, "open-alert")
+        container.events.applyScanned(entranceText(EventKeys.newEvent(info(4))), deviceSecure = false)
+        container.realTracker.onSent(Envelope(MessageId(77), EventId(4), PeerId(1), 0, 0, GuestAlert(null)))
+        runCurrent()
+        assertTrue(openAlert.exists())
+
+        container.events.leave()
+        runCurrent()
+
+        assertEquals(GuestPhase.IDLE, container.realTracker.state.value.phase)
+        assertFalse(openAlert.exists())
+    }
+
+    @Test
+    fun practice_never_reaches_the_real_node() = withContainer { container ->
+        val heard = mutableListOf<Envelope>()
+        val listening = container.appScope.launch { container.realNode.delivered.collect { heard += it } }
+        runCurrent()
+
         container.newPracticeSession().use { session ->
+            runCurrent()
             session.tracker.onSent(session.guestNode.send(GuestAlert(zone = null), eventId = null))
             withTimeout(5_000) { session.tracker.state.first { it.phase == GuestPhase.RECEIVED } }
         }
@@ -273,5 +315,13 @@ class AppContainerTest {
         assertTrue(heard.isEmpty())
         assertTrue(container.realNode.peers.value.isEmpty())
         assertEquals(GuestPhase.IDLE, container.realTracker.state.value.phase)
+    }
+
+    private companion object {
+        /** Longer than a new team session takes to send its first status. */
+        const val STATUS_WAIT_MILLIS = 1_000L
+
+        /** Longer than the first heartbeat of a new team session takes. */
+        const val HEARTBEAT_WAIT_MILLIS = 20_000L
     }
 }

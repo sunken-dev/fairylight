@@ -46,6 +46,9 @@ import fairylight.sunken.dev.ui.debug.MessageRow
 import fairylight.sunken.dev.settings.SettingsRepository
 import fairylight.sunken.dev.settings.settingsCorruptionHandler
 import fairylight.sunken.dev.setup.SetupChecker
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -73,16 +76,23 @@ private val Context.settingsDataStore by preferencesDataStore(name = "settings",
 
 /** Process-wide objects, created once in [FairylightApp]. */
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
-class AppContainer(context: Context, storageAead: Aead?, onEventEnded: ((String) -> Unit)? = null) {
+class AppContainer(
+    context: Context,
+    storageAead: Aead?,
+    onEventEnded: ((String) -> Unit)? = null,
+    dispatcher: CoroutineDispatcher = Dispatchers.Default,
+    val clock: MonotonicClock = MonotonicClock { SystemClock.elapsedRealtime() },
+    wallClock: () -> Long = System::currentTimeMillis,
+    settingsStore: DataStore<Preferences> = context.applicationContext.settingsDataStore,
+) {
     private val announceEventEnded: (String) -> Unit = onEventEnded ?: EventEndedNotifier(context.applicationContext)::show
-    val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    val clock = MonotonicClock { SystemClock.elapsedRealtime() }
+    val appScope = CoroutineScope(SupervisorJob() + dispatcher)
 
     /** A leaving team phone's goodbye: the radio and the event's messages outlast the event by a moment. */
     val farewell = fairylight.sunken.dev.service.Farewell { clock.nowMillis() }
     val random = SecureRandom()
 
-    val settings = SettingsRepository(context.applicationContext.settingsDataStore)
+    val settings = SettingsRepository(settingsStore)
     val techLog = TechLog(File(context.noBackupFilesDir, "tech"))
     val setupChecker = SetupChecker(context.applicationContext)
 
@@ -90,7 +100,7 @@ class AppContainer(context: Context, storageAead: Aead?, onEventEnded: ((String)
 
     val events = EventRepository(
         EventStore(storageAead?.let { File(context.filesDir, "event.bin") }, storageAead),
-        System::currentTimeMillis,
+        wallClock,
     )
 
     /** Checks replies signed with tonight's event key; null without an event code. */
