@@ -6,10 +6,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material3.MaterialTheme
 import fairylight.sunken.dev.ui.common.liftAboveKeyboard
 import androidx.compose.material3.OutlinedTextField
@@ -44,6 +40,7 @@ fun WristNumberField(
         GuestIdentity.WRIST_NUMBER -> R.string.wrist_label to R.string.wrist_send
         GuestIdentity.NAME_OR_NUMBER -> R.string.name_or_number_label to R.string.name_or_number_send
     }
+    // Field and its one Send button rise together above the keyboard.
     Column(modifier.liftAboveKeyboard(MaterialTheme.colorScheme.surfaceContainerHigh), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(
             value = value,
@@ -57,12 +54,6 @@ fun WristNumberField(
                 KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Send)
             },
             keyboardActions = KeyboardActions(onSend = { submit() }),
-            // Sending right next to the input stays visible while the keyboard covers the screen below.
-            trailingIcon = {
-                IconButton(onClick = submit, enabled = value.isNotBlank()) {
-                    Icon(Icons.AutoMirrored.Filled.Send, contentDescription = stringResource(sendText))
-                }
-            },
             modifier = Modifier.fillMaxWidth(),
         )
         FilledTonalButton(onClick = submit, enabled = value.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
