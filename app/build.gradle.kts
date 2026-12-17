@@ -16,8 +16,8 @@ android {
         applicationId = "fairylight.sunken.dev"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
         // The commit tells test builds apart in About, as the version code rarely changes.
         val gitSha = providers.exec {
             commandLine("git", "rev-parse", "--short=7", "HEAD")
