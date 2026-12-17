@@ -40,8 +40,7 @@ import fairylight.sunken.dev.ui.common.focusOnShow
 import fairylight.sunken.dev.ui.common.BigButton
 import fairylight.sunken.dev.ui.common.CenteredColumn
 import fairylight.sunken.dev.ui.organizer.identityLabel
-import fairylight.sunken.dev.ui.guest.GuestStatusCard
-import fairylight.sunken.dev.ui.guest.StatusTone
+import fairylight.sunken.dev.ui.common.WarningBanner
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -162,7 +161,7 @@ private fun PublicAlertDialog(onSend: (String) -> Unit, onDismiss: () -> Unit) {
             title = { Text(stringResource(R.string.public_alert_open)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    GuestStatusCard(stringResource(R.string.public_alert_calm), StatusTone.WARNING)
+                    WarningBanner(stringResource(R.string.public_alert_calm))
                     OutlinedTextField(
                         value = text,
                         onValueChange = { text = it.take(fairylight.core.PublicAlert.MAX_TEXT_LENGTH) },

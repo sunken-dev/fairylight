@@ -42,8 +42,7 @@ import fairylight.sunken.dev.event.EventMode
 import fairylight.sunken.dev.event.RefusalReason
 import fairylight.sunken.dev.event.ScanOutcome
 import fairylight.sunken.dev.event.event
-import fairylight.sunken.dev.ui.guest.GuestStatusCard
-import fairylight.sunken.dev.ui.guest.StatusTone
+import fairylight.sunken.dev.ui.common.WarningBanner
 
 @Composable
 fun ScanResultContent(
@@ -70,8 +69,8 @@ fun ScanResultContent(
                     stringResource(if (outcome.mode is EventMode.Team) R.string.scan_joined_team_text else R.string.scan_joined_guest_text),
                     style = MaterialTheme.typography.bodyLarge,
                 )
-                if (outcome.clockWarning) GuestStatusCard(stringResource(R.string.scan_clock_warning), StatusTone.WARNING)
-                if (outcome.conflict) GuestStatusCard(stringResource(R.string.scan_conflict), StatusTone.WARNING)
+                if (outcome.clockWarning) WarningBanner(stringResource(R.string.scan_clock_warning))
+                if (outcome.conflict) WarningBanner(stringResource(R.string.scan_conflict))
                 // Asked now, so a guest in trouble only has to hold the firefly.
                 val identity = (outcome.mode as? EventMode.Guest)?.entrance?.event?.identity?.takeIf { it.allowsNumber }
                 var number by rememberSaveable { mutableStateOf("") }

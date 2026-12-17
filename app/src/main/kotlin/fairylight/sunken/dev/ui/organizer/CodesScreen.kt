@@ -61,8 +61,7 @@ import fairylight.sunken.dev.ui.common.SlideToConfirm
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import fairylight.sunken.dev.ui.guest.GuestStatusCard
-import fairylight.sunken.dev.ui.guest.StatusTone
+import fairylight.sunken.dev.ui.common.WarningBanner
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -164,7 +163,7 @@ fun CodesContent(
         )
         if (offerByNfc) Text(stringResource(R.string.codes_nfc_hint), style = MaterialTheme.typography.bodyMedium)
         if (isTeam) {
-            GuestStatusCard(stringResource(R.string.codes_team_warning), StatusTone.WARNING)
+            WarningBanner(stringResource(R.string.codes_team_warning))
             // One tight group, like the tools on the More tab.
             Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
                 OutlinedButton(onClick = { sharingTeam = true }, modifier = Modifier.fillMaxWidth()) {

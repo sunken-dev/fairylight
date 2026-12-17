@@ -35,8 +35,7 @@ import fairylight.core.team.NetworkDevice
 import fairylight.core.team.TeamMessage
 import fairylight.sunken.dev.R
 import fairylight.sunken.dev.ui.common.AppTopBar
-import fairylight.sunken.dev.ui.guest.GuestStatusCard
-import fairylight.sunken.dev.ui.guest.StatusTone
+import fairylight.sunken.dev.ui.common.WarningBanner
 import fairylight.sunken.dev.ui.theme.card
 
 /**
@@ -78,8 +77,8 @@ fun NetworkScreen(event: EventInfo, devices: List<NetworkDevice>, wallNow: Long,
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(pluralStringResource(R.plurals.network_devices, devices.size, devices.size), style = MaterialTheme.typography.titleMedium)
                     Text(pluralStringResource(R.plurals.network_hint, event.heartbeatMinutes, event.heartbeatMinutes), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    if (isolated > 0) GuestStatusCard(pluralStringResource(R.plurals.network_isolated, isolated, isolated), StatusTone.WARNING)
-                    if (silent > 0) GuestStatusCard(pluralStringResource(R.plurals.network_silent, silent, silent), StatusTone.WARNING)
+                    if (isolated > 0) WarningBanner(pluralStringResource(R.plurals.network_isolated, isolated, isolated))
+                    if (silent > 0) WarningBanner(pluralStringResource(R.plurals.network_silent, silent, silent))
                 }
             }
             if (devices.isEmpty()) {

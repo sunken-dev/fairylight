@@ -63,6 +63,7 @@ import androidx.compose.ui.semantics.semantics
 import fairylight.core.event.GuestIdentity
 import fairylight.sunken.dev.R
 import fairylight.sunken.dev.ui.theme.card
+import fairylight.sunken.dev.ui.common.WarningBanner
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -174,8 +175,8 @@ fun GuestHomeScreen(
                     GuestStatusCard(stringResource(R.string.guest_okay_sent), StatusTone.GOOD, announcementPrefix = prefix)
                 }
                 if (open && !alert.hasEventCode) GuestStatusCard(stringResource(R.string.guest_no_code), StatusTone.INFO, announcementPrefix = prefix)
-                if (alert.showFallback) GuestStatusCard(stringResource(R.string.guest_fallback), StatusTone.WARNING, announcementPrefix = prefix)
-                if (alert.noPeersNearby) GuestStatusCard(stringResource(R.string.guest_no_peers), StatusTone.WARNING, announcementPrefix = prefix)
+                if (alert.showFallback) WarningBanner(stringResource(R.string.guest_fallback))
+                if (alert.noPeersNearby) WarningBanner(stringResource(R.string.guest_no_peers))
                 if (alert.phase != GuestPhase.IDLE) {
                     if (ui.wristNumberSent) {
                         GuestStatusCard(stringResource(sentText(ui.identity)), StatusTone.INFO)
