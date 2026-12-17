@@ -59,6 +59,14 @@ Record device model, Android version and app version for every run.
 - [ ] Scanner: first time asks for camera permission; after "Don't allow" it explains and offers app settings; TalkBack reads the result after scanning.
 - [ ] Phone without camera (or emulator without one): the scanner explains instead of showing a black screen.
 
+## Stored event (debug build)
+
+The key for stored data is wrapped by the Android Keystore, which Robolectric cannot run. `run-as` works on debug builds only.
+
+- [ ] Join an event, force-stop the app and open it again: the event is still there.
+- [ ] `adb shell run-as fairylight.sunken.dev cat files/event.bin` shows no readable code (no "FLT1:" and no "fairylight.sunken.dev/e#").
+- [ ] Lost key: with an event joined, `adb shell run-as fairylight.sunken.dev rm shared_prefs/fairylight_keys.xml`, then force-stop and open the app: it starts without the event and does not crash; joining again works and survives another restart.
+
 ## Radio (two or more phones)
 
 Use the debug screen (Settings › tap "About" 7 times, on any phone) and export the technical log after each run.
