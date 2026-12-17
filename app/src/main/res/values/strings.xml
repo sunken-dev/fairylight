@@ -303,7 +303,7 @@
     <string name="team_tab_team">People</string>
     <string name="team_my_status">My status</string>
     <string name="team_free">Free</string>
-    <string name="team_busy">I\'m busy</string>
+    <string name="team_busy">Busy</string>
     <string name="team_broadcast_label">Message to the team</string>
     <string name="team_broadcast_send">Send to the team</string>
     <string name="team_status_title">Teammates</string>

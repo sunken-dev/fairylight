@@ -329,7 +329,7 @@ class TeamHomeScreenTest {
         rule.onNodeWithText("3 min ago", substring = true).assertExists()
         rule.onNodeWithText("Red jacket", substring = true).performScrollTo().assertIsDisplayed()
         rule.onNodeWithText("Found").performScrollTo().performClick()
-        rule.onNodeWithText("I'm busy").performScrollTo().performClick()
+        rule.onNode(hasText("Busy") and SemanticsMatcher.expectValue(SemanticsProperties.Role, androidx.compose.ui.semantics.Role.RadioButton)).performScrollTo().performClick()
         assertTrue(actions.containsAll(listOf("found:9", "busy:true")))
     }
 

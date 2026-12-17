@@ -62,6 +62,14 @@ class CopyTest {
         }
     }
 
+    @Test
+    fun the_status_choice_pairs_free_with_busy() {
+        listOf(english, german).forEach { texts ->
+            assertEquals(texts.getValue("team_status_free"), texts.getValue("team_free"))
+            assertEquals(texts.getValue("team_status_busy"), texts.getValue("team_busy"))
+        }
+    }
+
     /** Every translatable text of the app in one language, keyed by resource name (plurals and arrays per item). */
     private fun texts(folder: String): Map<String, String> {
         val document = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(File("src/main/res/$folder/strings.xml"))
