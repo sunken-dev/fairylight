@@ -82,7 +82,7 @@ fun GuestHomeScreen(
     /** What the mesh still needs; anything but READY shows the setup banner, whose fix calls [onFixSetup]. */
     setupStep: SetupStep = SetupStep.READY,
     onFixSetup: () -> Unit = {},
-    /** The practice guide, at the top under the title; give it a steady height (TallestOf) so nothing moves. */
+    /** The practice guide, at the top under the title, or beside the firefly when wider than tall; give it a steady height (TallestOf) so nothing moves. */
     guide: (@Composable () -> Unit)? = null,
     /** Name and pronouns from Settings, offered as the name after calling. */
     myName: String? = null,
@@ -98,6 +98,9 @@ fun GuestHomeScreen(
     val open = alert.phase == GuestPhase.SENT || alert.phase == GuestPhase.RECEIVED
     val canCall = !open || alert.showFallback
     val prefix = if (practiceBanner) stringResource(R.string.practice_prefix) else null
+    // Held sideways the guide sits beside the firefly instead of taking the little height there is.
+    BoxWithConstraints {
+    val guideBeside = guide != null && maxWidth > maxHeight
     Scaffold(
         containerColor = Color.Transparent,
         topBar = {
@@ -121,7 +124,7 @@ fun GuestHomeScreen(
                         }
                     },
                 )
-                if (guide != null) Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { guide() }
+                if (guide != null && !guideBeside) Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { guide() }
             }
         },
     ) { padding ->
@@ -221,6 +224,7 @@ fun GuestHomeScreen(
                     Modifier.weight(1f).verticalScroll(rememberScrollState()).heightIn(min = room).padding(vertical = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
                 ) {
+                    if (guideBeside) guide?.invoke()
                     header()
                     status(Modifier.heightIn(min = STATUS_MIN_HEIGHT))
                 }
@@ -244,6 +248,7 @@ fun GuestHomeScreen(
         }
         }
         }
+    }
     }
     if (confirmOkay && onImOkay != null) {
         AlertDialog(

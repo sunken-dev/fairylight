@@ -14,6 +14,7 @@ import fairylight.core.GuestPhase
 import fairylight.core.MessageId
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -152,6 +153,19 @@ class PracticeScreenTest {
         val firefly = rule.onNode(hasContentDescription("Call the awareness team")).fetchSemanticsNode().boundsInRoot
         val guide = rule.onNodeWithText("Hold the firefly", substring = true).fetchSemanticsNode().boundsInRoot
         assertTrue(guide.bottom <= firefly.top)
+    }
+
+    @Test
+    @org.robolectric.annotation.Config(qualifiers = "w800dp-h360dp")
+    fun held_sideways_the_guide_sits_beside_the_firefly_which_stays_whole_on_screen() {
+        show(TutorialStep.HOLD_BULB)
+
+        val root = rule.onRoot().fetchSemanticsNode().boundsInRoot
+        val firefly = rule.onNode(hasContentDescription("Call the awareness team")).fetchSemanticsNode().boundsInRoot
+        val guide = rule.onNodeWithText("Hold the firefly", substring = true).fetchSemanticsNode().boundsInRoot
+        assertTrue("guide $guide beside firefly $firefly", guide.left >= firefly.right)
+        assertTrue("firefly $firefly on screen $root", firefly.top >= root.top && firefly.bottom <= root.bottom)
+        rule.onNodeWithText("Next").assertIsDisplayed()
     }
 
     @Test
