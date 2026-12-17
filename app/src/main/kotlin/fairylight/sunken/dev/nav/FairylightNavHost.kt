@@ -588,27 +588,44 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                 )
             }
             entry<Route.Settings> {
-                val mode by container.events.mode.collectAsStateWithLifecycle()
+                val vm = viewModel {
+                    fairylight.sunken.dev.ui.settings.SettingsViewModel(
+                        events = container.events,
+                        settings = container.settings,
+                        profile = container.userProfileState,
+                        shareBattery = container.shareBattery,
+                        wristNumber = container.savedWristNumber,
+                        switchToGuest = container::switchToGuest,
+                        leaveEvent = container::leaveEvent,
+                        writes = container.appScope,
+                    )
+                }
+                val settingsUi by vm.ui.collectAsStateWithLifecycle()
+                LaunchedEffect(vm) {
+                    vm.messages.collect { message ->
+                        when (message) {
+                            fairylight.sunken.dev.ui.settings.SettingsMessage.SWITCH_FAILED ->
+                                android.widget.Toast.makeText(appContext, R.string.settings_switch_failed, android.widget.Toast.LENGTH_LONG).show()
+                        }
+                    }
+                }
                 val taps = remember { TapCounter(now = container.clock::nowMillis) }
                 val debugOpened = stringResource(R.string.debug_opened)
-                val me by container.userProfileState.collectAsStateWithLifecycle()
                 var editingMe by rememberSaveable { mutableStateOf(false) }
                 val settingsScope = rememberCoroutineScope()
-                val shareBattery by container.shareBattery.collectAsStateWithLifecycle()
-                val savedWrist by container.savedWristNumber.collectAsStateWithLifecycle()
                 if (editingMe) {
                     ProfileDialog(
-                        initial = (me as? ProfileState.Loaded)?.profile,
+                        initial = settingsUi.profile,
                         onSave = {
                             editingMe = false
-                            settingsScope.launch { container.settings.setUserProfile(it) }
+                            vm.saveProfile(it)
                         },
                         onDismiss = { editingMe = false },
                     )
                 }
                 var pickingAnchor by rememberSaveable { mutableStateOf(false) }
-                val teamMode = mode as? EventMode.Team
-                if (pickingAnchor && teamMode != null) {
+                val beaconZones = settingsUi.beaconZones
+                if (pickingAnchor && beaconZones != null) {
                     androidx.compose.material3.AlertDialog(
                         onDismissRequest = { pickingAnchor = false },
                         title = { androidx.compose.material3.Text(stringResource(R.string.anchor_pick_zone)) },
@@ -618,11 +635,9 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                                 verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(16.dp),
                             ) {
                                 androidx.compose.material3.Text(stringResource(R.string.anchor_explain))
-                                ZonePicker(teamMode.team.event.zones, null, onSelect = { index ->
+                                ZonePicker(beaconZones, null, onSelect = { index ->
                                     pickingAnchor = false
-                                    settingsScope.launch {
-                                        container.settings.setAnchorZone(teamMode.team.event.eventId, fairylight.core.ZoneId(index))
-                                    }
+                                    vm.serveAsBeacon(index)
                                     backStack.removeLastOrNull()
                                 })
                             }
@@ -644,34 +659,14 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                             if (!shared) android.widget.Toast.makeText(appContext, R.string.settings_share_app_split, android.widget.Toast.LENGTH_LONG).show()
                         }
                     },
-                    onUseAsAnchor = if (teamMode != null) ({ pickingAnchor = true }) else null,
-                    shareBattery = if (mode is EventMode.Team) shareBattery else null,
-                    onShareBattery = { share -> settingsScope.launch { container.settings.setShareBattery(share) } },
-                    onSwitchToGuest = if (mode is EventMode.Team) {
-                        {
-                            settingsScope.launch {
-                                if (!container.switchToGuest()) android.widget.Toast.makeText(appContext, R.string.settings_switch_failed, android.widget.Toast.LENGTH_LONG).show()
-                            }
-                        }
-                    } else {
-                        null
-                    },
-                    onSwitchToTeam = if ((mode as? EventMode.Guest)?.keptTeam != null) {
-                        {
-                            settingsScope.launch {
-                                if (!container.events.switchToTeam()) android.widget.Toast.makeText(appContext, R.string.settings_switch_failed, android.widget.Toast.LENGTH_LONG).show()
-                            }
-                        }
-                    } else {
-                        null
-                    },
-                    profile = (me as? ProfileState.Loaded)?.profile?.display,
+                    onUseAsAnchor = if (beaconZones != null) ({ pickingAnchor = true }) else null,
+                    shareBattery = settingsUi.shareBattery,
+                    onShareBattery = vm::setShareBattery,
+                    onSwitchToGuest = if (settingsUi.canSwitchToGuest) vm::switchToGuest else null,
+                    onSwitchToTeam = if (settingsUi.canSwitchToTeam) vm::switchToTeam else null,
+                    profile = settingsUi.profile?.display,
                     onEditProfile = { editingMe = true },
-                    event = when (mode) {
-                        EventMode.None -> EventSettingsState.NONE
-                        is EventMode.Guest -> EventSettingsState.GUEST
-                        is EventMode.Team -> EventSettingsState.TEAM
-                    },
+                    event = settingsUi.event,
                     onBack = { backStack.removeLastOrNull() },
                     onGuestTour = { backStack.add(Route.Practice) },
                     onTeamTour = { backStack.add(Route.TeamPractice) },
@@ -679,11 +674,11 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                     onScan = { backStack.add(Route.Scan) },
                     onOrganize = { backStack.add(Route.NewEvent) },
                     onShowCodes = { backStack.add(Route.Codes) },
-                    onLeaveEvent = { container.appScope.launch { container.leaveEvent() } },
-                    wristIdentity = (mode as? EventMode.Guest)?.entrance?.event?.identity?.takeIf { it.allowsNumber },
-                    wristNumber = savedWrist.orEmpty(),
-                    onWristNumber = { number -> container.events.mode.value.event?.eventId?.let { id -> container.appScope.launch { container.settings.setWristNumber(id, number) } } },
-                    onShareCode = { shareTonightsCode(context, resources, mode) },
+                    onLeaveEvent = vm::leaveEvent,
+                    wristIdentity = settingsUi.wristIdentity,
+                    wristNumber = settingsUi.wristNumber,
+                    onWristNumber = vm::setWristNumber,
+                    onShareCode = { settingsUi.entrance?.let { shareTonightsCode(context, resources, it) } },
                     onAboutTapped = {
                         // Hidden debug screen: seven taps on About, on every phone (plan-13 design, item 7).
                         if (taps.tap()) {
@@ -723,12 +718,7 @@ private fun rememberCharging(): Boolean {
 }
 
 /** Shares tonight's entrance code (never the team code) as picture and link. */
-private fun shareTonightsCode(context: android.content.Context, resources: android.content.res.Resources, mode: EventMode) {
-    val entrance = when (mode) {
-        is EventMode.Guest -> mode.entrance
-        is EventMode.Team -> mode.entrance
-        EventMode.None -> return
-    }
+private fun shareTonightsCode(context: android.content.Context, resources: android.content.res.Resources, entrance: fairylight.core.event.EntranceCode) {
     val link = fairylight.core.event.CodeFormat.encodeEntrance(entrance)
     shareEntranceQr(
         context,
