@@ -36,7 +36,7 @@
     <string name="practice_banner">Nothing is sent</string>
     <string name="practice_close">Close tour</string>
     <string name="tutorial_hold">Hold the firefly for 2 seconds.</string>
-    <string name="tutorial_watch">Watch the status: Sent, Received, Someone is coming. Each step vibrates.</string>
+    <string name="tutorial_watch">Watch the status: “Sent”, then “The team got your call”, then “Someone is coming”. Each step vibrates.</string>
     <string name="tutorial_wrist">Add your wristband number so the team finds you. Only the team can read it.</string>
     <string name="tutorial_done_title">You\'re ready</string>
     <string name="tutorial_done">Need help? Hold the firefly. No answer? Go to the bar or the meeting point.</string>
@@ -180,7 +180,7 @@
     <string name="service_text">Welcome to %1$s</string>
     <string name="service_switch_off">Switch off until the event ends</string>
     <string name="reply_channel">Replies from the team</string>
-    <string name="reply_received">The team received your call</string>
+    <string name="reply_received">The team got your call.</string>
     <string name="meter_warmer">Warmer – getting closer</string>
     <string name="meter_colder">Colder – moving away</string>
     <string name="meter_steady">Steady</string>

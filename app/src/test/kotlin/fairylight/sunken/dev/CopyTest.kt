@@ -52,6 +52,16 @@ class CopyTest {
         assertEquals(emptyMap<String, String>(), offenders)
     }
 
+    @Test
+    fun the_guest_tutorial_and_notification_use_the_status_texts_the_guest_sees() {
+        listOf(english, german).forEach { texts ->
+            val statuses = listOf("guest_state_received", "guest_state_coming").map { texts.getValue(it).removeSuffix(".") }
+
+            assertEquals(statuses, statuses.filter { it in texts.getValue("tutorial_watch") })
+            assertEquals(texts.getValue("guest_state_received"), texts.getValue("reply_received"))
+        }
+    }
+
     /** Every translatable text of the app in one language, keyed by resource name (plurals and arrays per item). */
     private fun texts(folder: String): Map<String, String> {
         val document = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(File("src/main/res/$folder/strings.xml"))
