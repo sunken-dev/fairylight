@@ -265,6 +265,10 @@
     <string name="team_held_resolved">Marked as resolved.</string>
     <string name="team_held_found">Marked as found.</string>
     <string name="team_undo">Undo</string>
+    <plurals name="team_open_alerts">
+        <item quantity="one">%1$d open alert</item>
+        <item quantity="other">%1$d open alerts</item>
+    </plurals>
     <string name="sighting_report">Report someone</string>
     <string name="sighting_who_number">Wristband number</string>
     <string name="sighting_who_name">Name</string>

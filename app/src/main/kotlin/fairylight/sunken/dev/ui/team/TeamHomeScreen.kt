@@ -55,6 +55,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import fairylight.core.event.TeamCode
@@ -137,9 +138,16 @@ fun TeamHomeScreen(
         TeamTab.TEAM to (current != TeamTab.TEAM && hasNews(content.team, seenTeam.toSet())),
     )
     val newLabel = stringResource(R.string.tab_new)
+    val openAlertsLabel = pluralStringResource(R.plurals.team_open_alerts, openAlerts, openAlerts)
     val shownTabs = TeamTab.entries.filter { it != TeamTab.CHAT || team.event.teamChat }
-    // The dot is drawn in the icon; TalkBack hears it as the tab's state.
-    val tabState = { entry: TeamTab -> if (news[entry] == true) Modifier.semantics { stateDescription = newLabel } else Modifier }
+    // Badge and dot are drawn in the icon; TalkBack hears them as the tab's state ("2 open alerts", "new").
+    val tabState = { entry: TeamTab ->
+        val states = listOfNotNull(
+            openAlertsLabel.takeIf { entry == TeamTab.ALERTS && openAlerts > 0 },
+            newLabel.takeIf { news[entry] == true },
+        )
+        if (states.isEmpty()) Modifier else Modifier.semantics { stateDescription = states.joinToString(", ") }
+    }
     val tabIcon: @Composable (TeamTab) -> Unit = { entry ->
         when {
             entry == TeamTab.ALERTS && openAlerts > 0 -> BadgedBox(badge = { Badge { Text(openAlerts.toString()) } }) { TabIcon(entry) }

@@ -264,6 +264,10 @@
     <string name="team_held_resolved">Als erledigt markiert.</string>
     <string name="team_held_found">Als gefunden markiert.</string>
     <string name="team_undo">Rückgängig</string>
+    <plurals name="team_open_alerts">
+        <item quantity="one">%1$d offener Ruf</item>
+        <item quantity="other">%1$d offene Rufe</item>
+    </plurals>
     <string name="sighting_report">Jemanden melden</string>
     <string name="sighting_who_number">Armbandnummer</string>
     <string name="sighting_who_name">Name</string>

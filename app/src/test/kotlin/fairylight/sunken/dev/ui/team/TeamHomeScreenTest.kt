@@ -299,6 +299,14 @@ class TeamHomeScreenTest {
     }
 
     @Test
+    fun the_alerts_tab_says_how_many_alerts_are_open() {
+        show(TeamUi.EMPTY.copy(alerts = listOf(alert()), monoNow = now))
+
+        rule.onNode(hasText("Alerts") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab) and SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "1 open alert"))
+            .assertExists()
+    }
+
+    @Test
     fun no_alerts_explains_that_the_phone_rings() {
         show()
         rule.onNodeWithText("Nothing yet", substring = true).assertIsDisplayed()
