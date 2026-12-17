@@ -232,7 +232,7 @@
     <string name="feed_earlier">Earlier</string>
     <string name="report_button">Report</string>
     <string name="call_team_title">Call the team</string>
-    <string name="call_team_send">Call team</string>
+    <string name="call_team_send">Call now</string>
     <string name="team_call_mine">You called the team</string>
     <string name="team_call_waiting">Nobody is coming yet.</string>
     <string name="team_call_coming_by">%1$s is coming.</string>
@@ -430,7 +430,7 @@
         <item>Main room</item>
         <item>Garden</item>
     </string-array>
-    <string name="call_teammates_button">Call teammates</string>
+    <string name="call_teammates_button">Call the team</string>
     <string name="tab_new">New</string>
     <string name="settings_alert_settings">Alert sound</string>
     <string name="settings_alert_settings_summary">Sound, volume and silent mode</string>

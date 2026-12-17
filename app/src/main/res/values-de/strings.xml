@@ -231,7 +231,7 @@
     <string name="feed_earlier">Früher</string>
     <string name="report_button">Melden</string>
     <string name="call_team_title">Team rufen</string>
-    <string name="call_team_send">Team rufen</string>
+    <string name="call_team_send">Jetzt rufen</string>
     <string name="team_call_mine">Du hast das Team gerufen</string>
     <string name="team_call_waiting">Noch kommt niemand.</string>
     <string name="team_call_coming_by">%1$s kommt.</string>

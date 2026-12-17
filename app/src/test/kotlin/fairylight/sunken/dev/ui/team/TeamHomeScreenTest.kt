@@ -149,8 +149,8 @@ class TeamHomeScreenTest {
     fun report_button_calls_the_team_to_my_zone() {
         val called = mutableListOf<ZoneId>()
         show(TeamUi.EMPTY.copy(monoNow = now, myZone = ZoneId(1)), TeamActions(callTeam = { called += it }))
-        rule.onNodeWithText("Call teammates").performClick()
-        rule.onNodeWithText("Call team").performClick()
+        rule.onNodeWithText("Call the team").performClick()
+        rule.onNodeWithText("Call now").performClick()
         assertEquals(listOf(ZoneId(1)), called)
     }
 
@@ -218,10 +218,10 @@ class TeamHomeScreenTest {
                 TeamHomeScreen(team = big, deviceSecure = true, ui = TeamUi.EMPTY.copy(monoNow = now), actions = TeamActions(callTeam = { called += it }), onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {})
             }
         }
-        rule.onNodeWithText("Call teammates").performClick()
+        rule.onNodeWithText("Call the team").performClick()
         rule.onNodeWithText("Zone 1").assertIsDisplayed()
         rule.onNodeWithText("Zone 20").assertIsDisplayed().performClick()
-        rule.onNodeWithText("Call team").assertIsDisplayed().performClick()
+        rule.onNodeWithText("Call now").assertIsDisplayed().performClick()
         assertEquals(listOf(ZoneId(19)), called)
     }
 
