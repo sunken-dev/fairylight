@@ -24,6 +24,9 @@ import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 
 const val QUIET_ZONE_MODULES = 4
 
+/** The smallest a code is drawn on screen, so a phone camera still reads every module at close range. */
+val QR_MIN_SIZE = 160.dp
+
 /** One module per cell; error correction M survives a scuffed poster or a phone screen's glare. */
 fun qrMatrix(text: String): BitMatrix = QRCodeWriter().encode(
     text,

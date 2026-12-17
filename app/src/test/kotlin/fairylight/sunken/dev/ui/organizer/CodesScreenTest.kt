@@ -22,6 +22,17 @@ import androidx.compose.runtime.setValue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
+import androidx.compose.ui.unit.width
+import fairylight.sunken.dev.ui.codes.QR_MIN_SIZE
 
 @RunWith(AndroidJUnit4::class)
 class CodesScreenTest {
@@ -117,6 +128,76 @@ class CodesScreenTest {
         slider.performTouchInput { swipe(centerLeft + Offset(40f, 0f), centerRight + Offset(40f, 0f), durationMillis = 400) }
         rule.waitForIdle()
         assertEquals(listOf("new"), calls)
+    }
+
+    private fun showWholeScreen(fontScale: Float = 1f) {
+        rule.setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
+                FairylightTheme { CodesScreen(team = team, onNewVersion = {}, onBack = {}) }
+            }
+        }
+    }
+
+    /** The code lies wholly between the top bar and the "Go to event" bar, without scrolling, and fills that height. */
+    private fun assertWholeCodeFillsTheHeight(description: String) {
+        val topBar = rule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.PaneTitle)).getBoundsInRoot()
+        val goToEvent = rule.onNodeWithText("Go to event").assertIsDisplayed().getBoundsInRoot()
+        val code = rule.onNodeWithContentDescription(description).getBoundsInRoot()
+        assertTrue("code below the top bar: $code, $topBar", code.top >= topBar.bottom - 0.5.dp)
+        assertTrue("code above Go to event: $code, $goToEvent", code.bottom <= goToEvent.top + 0.5.dp)
+        assertEquals("square", code.width.value, code.height.value, 0.5f)
+        assertTrue("code at least ${QR_MIN_SIZE}: $code", code.height >= QR_MIN_SIZE - 0.5.dp)
+        // Only the screen's margins, the code's white border and the bar's own padding lie between them.
+        assertTrue("code fills the room: $code, $topBar, $goToEvent", code.height >= goToEvent.top - topBar.bottom - 56.dp)
+    }
+
+    private fun assertBeside(description: String, button: String) {
+        val code = rule.onNodeWithContentDescription(description).getBoundsInRoot()
+        val target = rule.onNodeWithText(button).performScrollTo().assertIsDisplayed().getBoundsInRoot()
+        assertTrue("$button right of the code: $code, $target", code.right <= target.left)
+    }
+
+    private fun held_sideways_shows_the_whole_code_left_of_tabs_and_buttons(fontScale: Float) {
+        showWholeScreen(fontScale)
+
+        assertWholeCodeFillsTheHeight("Guest code for Kellerparty")
+        assertBeside("Guest code for Kellerparty", "Team code")
+        assertBeside("Guest code for Kellerparty", "Share")
+        rule.onNodeWithText("Team code").performScrollTo().performClick()
+        assertWholeCodeFillsTheHeight("Team code for Kellerparty")
+        rule.onNodeWithText("Anyone with the code acts as the team", substring = true).performScrollTo().assertIsDisplayed()
+        assertBeside("Team code for Kellerparty", "Share or print the team code")
+        assertBeside("Team code for Kellerparty", "New team code version")
+        assertWholeCodeFillsTheHeight("Team code for Kellerparty")
+    }
+
+    @Test
+    @Config(qualifiers = "w800dp-h360dp-land")
+    fun held_sideways_the_whole_code_sits_left_of_tabs_and_buttons() = held_sideways_shows_the_whole_code_left_of_tabs_and_buttons(1f)
+
+    @Test
+    @Config(qualifiers = "w640dp-h360dp-land")
+    fun held_sideways_on_a_small_phone_the_whole_code_sits_left_of_tabs_and_buttons() = held_sideways_shows_the_whole_code_left_of_tabs_and_buttons(1f)
+
+    @Test
+    @Config(qualifiers = "w800dp-h360dp-land")
+    fun held_sideways_with_large_text_the_whole_code_stays_on_screen_and_the_buttons_in_reach() = held_sideways_shows_the_whole_code_left_of_tabs_and_buttons(2f)
+
+    @Test
+    @Config(qualifiers = "w640dp-h360dp-land")
+    fun held_sideways_on_a_small_phone_with_large_text_the_whole_code_stays_on_screen() = held_sideways_shows_the_whole_code_left_of_tabs_and_buttons(2f)
+
+    @Test
+    fun upright_the_tabs_sit_above_the_code_and_the_share_button_below_it() {
+        show()
+
+        val tabs = rule.onNodeWithText("Team code").getBoundsInRoot()
+        val code = rule.onNodeWithContentDescription("Guest code for Kellerparty").getBoundsInRoot()
+        val share = rule.onNodeWithText("Share").performScrollTo().getBoundsInRoot()
+
+        assertTrue("tabs above the code: $tabs, $code", tabs.bottom <= code.top)
+        assertTrue("share below the code: $code, $share", code.bottom <= share.top)
     }
 
     private class TestOwner : androidx.lifecycle.LifecycleOwner {
