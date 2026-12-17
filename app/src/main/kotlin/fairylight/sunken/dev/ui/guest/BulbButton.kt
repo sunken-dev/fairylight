@@ -1,7 +1,5 @@
 package fairylight.sunken.dev.ui.guest
 
-import android.os.Build
-import android.view.HapticFeedbackConstants
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -66,7 +64,8 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalContext
+import fairylight.sunken.dev.haptics.SentHaptics
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -100,8 +99,11 @@ fun BulbButton(
     caption: (@Composable () -> Unit)? = null,
     /** Told when the firefly comes into use (true: touched, or its confirmation is open) and when that ends (false). */
     onHoldingChange: (Boolean) -> Unit = {},
+    /** Vibrate as the call leaves; false where the caller vibrates only once the call is really out. */
+    vibrateOnCall: Boolean = true,
 ) {
-    val view = LocalView.current
+    val context = LocalContext.current
+    val sentHaptics = remember(context) { SentHaptics(context.applicationContext) }
     val currentOnTriggered by rememberUpdatedState(onTriggered)
     var progress by remember { mutableFloatStateOf(0f) }
     var confirming by rememberSaveable { mutableStateOf(false) }
@@ -178,9 +180,7 @@ fun BulbButton(
                 flash.animateTo(0f, tween(900))
             }
         }
-        view.performHapticFeedback(
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.LONG_PRESS,
-        )
+        if (vibrateOnCall) sentHaptics.sent()
         currentOnTriggered()
     }
 

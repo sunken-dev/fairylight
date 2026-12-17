@@ -70,7 +70,8 @@ fun LockScreenCallScreen(
                 Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.lock_close))
             }
             val firefly = @Composable {
-                BulbButton(onTriggered = onCall, enabled = canCall, onHoldingChange = { holding = it }, caption = {
+                // The activity vibrates once the call is really out (SentHaptics).
+                BulbButton(onTriggered = onCall, enabled = canCall, onHoldingChange = { holding = it }, vibrateOnCall = false, caption = {
                     Text(
                         stringResource(R.string.bulb_label),
                         style = MaterialTheme.typography.headlineSmall,

@@ -1,6 +1,5 @@
 package fairylight.sunken.dev.ui.team
 
-import android.view.HapticFeedbackConstants
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -33,6 +32,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,7 +41,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalContext
+import fairylight.sunken.dev.haptics.TrendHaptics
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -62,9 +63,14 @@ import fairylight.sunken.dev.ui.theme.LocalReducedMotion
  */
 @Composable
 fun FindScreen(trend: Trend, signal: Int?, zone: String?, onBack: () -> Unit, guessing: Boolean = false) {
-    val view = LocalView.current
+    val context = LocalContext.current
+    val haptics = remember(context) { TrendHaptics(context.applicationContext) }
     LaunchedEffect(trend) {
-        if (trend == Trend.WARMER || trend == Trend.COLDER) view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+        when (trend) {
+            Trend.WARMER -> haptics.warmer()
+            Trend.COLDER -> haptics.colder()
+            else -> Unit
+        }
     }
     Scaffold(
         containerColor = Color.Transparent,

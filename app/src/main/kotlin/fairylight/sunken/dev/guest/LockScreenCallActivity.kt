@@ -9,7 +9,7 @@ import androidx.activity.compose.setContent
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fairylight.sunken.dev.FairylightApp
-import fairylight.sunken.dev.haptics.TileHaptics
+import fairylight.sunken.dev.haptics.SentHaptics
 import fairylight.sunken.dev.service.MeshService
 import fairylight.sunken.dev.ui.guest.HOLD_START_MILLIS
 import fairylight.sunken.dev.ui.guest.LockScreenCallScreen
@@ -25,7 +25,7 @@ import kotlinx.coroutines.withTimeoutOrNull
  */
 class LockScreenCallActivity : ComponentActivity() {
     private val container get() = (application as FairylightApp).container
-    private val haptics by lazy { TileHaptics(applicationContext) }
+    private val haptics by lazy { SentHaptics(applicationContext) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableDarkEdgeToEdge()

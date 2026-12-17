@@ -44,6 +44,6 @@ class CallTileTest {
     @Test
     fun the_sent_vibration_differs_from_the_replies() {
         val replies = listOf(fairylight.sunken.dev.haptics.VibratorReplyHaptics.RECEIVED, fairylight.sunken.dev.haptics.VibratorReplyHaptics.COMING)
-        replies.forEach { org.junit.Assert.assertFalse(it.contentEquals(fairylight.sunken.dev.haptics.TileHaptics.SENT)) }
+        replies.forEach { org.junit.Assert.assertFalse(it.contentEquals(fairylight.sunken.dev.haptics.SentHaptics.SENT)) }
     }
 }

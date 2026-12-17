@@ -108,6 +108,19 @@ class BulbButtonTest {
     }
 
     @Test
+    fun a_call_from_the_firefly_feels_like_one_from_the_lock_screen() {
+        show()
+        bulb().performTouchInput { down(center) }
+        rule.mainClock.advanceTimeBy(2_100)
+        bulb().performTouchInput { up() }
+        rule.mainClock.advanceTimeBy(100)
+
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val vibrator = context.getSystemService(android.os.VibratorManager::class.java).defaultVibrator
+        org.junit.Assert.assertArrayEquals(fairylight.sunken.dev.haptics.SentHaptics.SENT, org.robolectric.Shadows.shadowOf(vibrator).pattern)
+    }
+
+    @Test
     fun release_at_1900ms_does_not_trigger() {
         show()
         bulb().performTouchInput { down(center) }
