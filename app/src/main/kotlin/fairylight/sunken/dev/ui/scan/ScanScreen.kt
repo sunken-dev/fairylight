@@ -74,6 +74,7 @@ fun ScanScreen(viewModel: ScanViewModel, onDone: () -> Unit, onBack: () -> Unit,
     val context = LocalContext.current
     val view = LocalView.current
     val outcome by viewModel.outcome.collectAsStateWithLifecycle()
+    val offered by viewModel.offered.collectAsStateWithLifecycle()
 
     LaunchedEffect(outcome) {
         if (viewModel.takeSuccessFeedback()) {
@@ -98,6 +99,7 @@ fun ScanScreen(viewModel: ScanViewModel, onDone: () -> Unit, onBack: () -> Unit,
         },
     ) { padding ->
         val current = outcome
+        val offer = offered
         if (current != null) {
             ScanResultContent(
                 outcome = current,
@@ -107,6 +109,8 @@ fun ScanScreen(viewModel: ScanViewModel, onDone: () -> Unit, onBack: () -> Unit,
                 modifier = Modifier.padding(padding),
                 onWristNumber = viewModel::onWristNumber,
             )
+        } else if (importing && offer != null) {
+            JoinConfirmContent(offer, onJoin = viewModel::join, onCancel = onBack, modifier = Modifier.padding(padding))
         } else if (importing) {
             fairylight.sunken.dev.ui.common.CenteredColumn(Modifier.padding(padding)) {
                 androidx.compose.material3.CircularProgressIndicator()

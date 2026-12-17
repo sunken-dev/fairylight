@@ -43,6 +43,44 @@ class ScanResultScreenTest {
     }
 
     @Test
+    fun a_code_from_outside_names_the_event_and_joins_only_on_request() {
+        rule.setContent {
+            FairylightTheme { JoinConfirmContent(OfferedCode("Kellerparty", team = false), onJoin = { calls += "join" }, onCancel = { calls += "cancel" }) }
+        }
+
+        rule.onNodeWithText("Join this event?").assertIsDisplayed()
+        rule.onNodeWithText("Kellerparty").assertIsDisplayed()
+        rule.onNodeWithText("As a guest", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("Cancel").performClick()
+        rule.onNodeWithText("Join").performClick()
+
+        assertEquals(listOf("cancel", "join"), calls)
+    }
+
+    @Test
+    fun a_team_code_from_outside_says_the_phone_will_ring() {
+        rule.setContent {
+            FairylightTheme { JoinConfirmContent(OfferedCode("Kellerparty", team = true), onJoin = {}, onCancel = {}) }
+        }
+
+        rule.onNodeWithText("As a team member", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    @org.robolectric.annotation.Config(qualifiers = "w360dp-h640dp")
+    fun the_join_question_fits_a_small_phone_with_large_text() {
+        rule.setContent {
+            val density = androidx.compose.ui.platform.LocalDensity.current
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(density.density, 2f)) {
+                FairylightTheme { JoinConfirmContent(OfferedCode("Sommerfest am Kanal", team = true), onJoin = {}, onCancel = {}) }
+            }
+        }
+
+        rule.onNodeWithText("Join").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Cancel").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
     fun joined_as_guest_names_the_event() {
         show(ScanOutcome.Joined(guest, clockWarning = false))
         rule.onNodeWithText("You joined Kellerparty", substring = true).assertIsDisplayed()

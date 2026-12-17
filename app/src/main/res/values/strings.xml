@@ -228,6 +228,10 @@
     <string name="share_target_label">Join with Fairylight</string>
     <string name="share_no_code">No Fairylight code found.</string>
     <string name="import_reading">Reading the code…</string>
+    <string name="import_confirm_title">Join this event?</string>
+    <string name="import_confirm_guest">As a guest</string>
+    <string name="import_confirm_team">As a team member: this phone then rings for calls.</string>
+    <string name="import_join">Join</string>
     <string name="settings_share_code">Share the code</string>
     <string name="settings_share_code_summary">Send it to friends</string>
     <string name="share_code_message">Join %1$s with Fairylight:\n%2$s</string>

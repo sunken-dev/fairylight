@@ -98,6 +98,25 @@ fun ScanResultContent(
     }
 }
 
+/**
+ * Asks before a code from outside the app (link, NFC, shared text or picture) is joined: which
+ * event, and whether this phone joins as a guest or as a team phone.
+ */
+@Composable
+fun JoinConfirmContent(offered: OfferedCode, onJoin: () -> Unit, onCancel: () -> Unit, modifier: Modifier = Modifier) {
+    fairylight.sunken.dev.ui.common.CenteredColumn(modifier) {
+        Heading(stringResource(R.string.import_confirm_title))
+        Text(offered.eventName, style = MaterialTheme.typography.titleLarge)
+        Text(
+            stringResource(if (offered.team) R.string.import_confirm_team else R.string.import_confirm_guest),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Button(onClick = onJoin, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.import_join)) }
+        OutlinedButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.bulb_confirm_cancel)) }
+    }
+}
+
 /** Takes focus when it appears, so TalkBack reads the result even though the camera view just vanished. */
 @Composable
 private fun Heading(text: String) {

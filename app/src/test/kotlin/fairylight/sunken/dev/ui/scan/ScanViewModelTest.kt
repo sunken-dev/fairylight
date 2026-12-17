@@ -124,6 +124,39 @@ class ScanViewModelTest {
     }
 
     @Test
+    fun a_code_from_outside_the_app_is_only_joined_after_asking() = runTest(dispatcher) {
+        vm.offer(CodeFormat.encodeEntrance(EventKeys.entranceFor(team)))
+        runCurrent()
+        val asked = vm.offered.value
+        val modeWhileAsking = repo.mode.value
+
+        vm.join()
+        runCurrent()
+
+        assertEquals(OfferedCode("Party", team = false), asked)
+        assertEquals(EventMode.None, modeWhileAsking)
+        assertTrue(repo.mode.value is EventMode.Guest)
+        assertNull(vm.offered.value)
+    }
+
+    @Test
+    fun an_offered_team_code_says_it_makes_this_a_team_phone() = runTest(dispatcher) {
+        vm.offer(CodeFormat.encodeTeam(team))
+
+        assertEquals(OfferedCode("Party", team = true), vm.offered.value)
+        assertEquals(true, vm.hasCode)
+    }
+
+    @Test
+    fun an_offered_code_that_is_no_code_is_refused_without_asking() = runTest(dispatcher) {
+        vm.offer("garbage")
+        runCurrent()
+
+        assertNull(vm.offered.value)
+        assertEquals(ScanOutcome.Refused(RefusalReason.INVALID_CODE), vm.outcome.value)
+    }
+
+    @Test
     fun the_import_route_keeps_no_code_in_the_saved_back_stack() {
         val saved = fairylight.sunken.dev.nav.Route.ImportCode.serializer().descriptor.elementNames.toList()
 

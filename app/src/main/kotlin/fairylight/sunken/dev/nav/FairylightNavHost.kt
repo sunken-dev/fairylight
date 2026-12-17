@@ -422,7 +422,7 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
             entry<Route.ImportCode> { key ->
                 val vm = viewModel {
                     scanViewModel(container, appContext).also { vm ->
-                        pendingImports.remove(key.id)?.let(vm::onScanned)
+                        pendingImports.remove(key.id)?.let(vm::offer)
                     }
                 }
                 // Restored after Android ended the app: the code is gone, so there is nothing to show.

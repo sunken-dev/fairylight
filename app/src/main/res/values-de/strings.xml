@@ -227,6 +227,10 @@
     <string name="share_target_label">Mit Fairylight beitreten</string>
     <string name="share_no_code">Kein Fairylight-Code gefunden.</string>
     <string name="import_reading">Code wird gelesen…</string>
+    <string name="import_confirm_title">Dieser Veranstaltung beitreten?</string>
+    <string name="import_confirm_guest">Als Gast</string>
+    <string name="import_confirm_team">Als Teammitglied: Dieses Handy klingelt dann bei Rufen.</string>
+    <string name="import_join">Beitreten</string>
     <string name="settings_share_code">Code teilen</string>
     <string name="settings_share_code_summary">Schick ihn weiter</string>
     <string name="share_code_message">Sei bei %1$s mit Fairylight dabei:\n%2$s</string>
