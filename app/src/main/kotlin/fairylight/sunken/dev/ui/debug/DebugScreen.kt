@@ -29,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -73,16 +74,7 @@ fun DebugScreen(viewModel: DebugViewModel, techLog: TechLog, onBack: () -> Unit)
             item { Line("messages=${ui.storedMessages} digest=${"%08x".format(ui.digest)}") }
             item { Section(stringResource(R.string.debug_peers)) }
             if (ui.peers.isEmpty()) item { Line(stringResource(R.string.debug_no_peers)) }
-            items(ui.peers, key = { it.peer.value }) { row ->
-                ListItem(
-                    supportingContent = {
-                        Text("rssi=${row.rssi ?: "?"} dBm · sync=${row.secondsSinceSync?.let { "${it}s ago" } ?: "never"}")
-                    },
-                    modifier = Modifier.clickable(role = Role.Button, onClickLabel = stringResource(R.string.debug_follow)) {
-                        viewModel.followWithMeter(row.peer)
-                    },
-                ) { Text("peer %08x".format(row.peer.value)) }
-            }
+            items(ui.peers, key = { it.peer.value }) { row -> PeerItem(row, onFollow = { viewModel.followWithMeter(row.peer) }) }
             ui.meterPeer?.let { peer ->
                 item { Section(stringResource(R.string.debug_meter, "%08x".format(peer.value))) }
                 item { MeterCard(trend = ui.trend, rssi = ui.peers.firstOrNull { it.peer == peer }?.rssi) }
@@ -132,3 +124,18 @@ private fun shareLog(context: Context, techLog: TechLog) {
 
 @Suppress("unused")
 private val keepManifestImport = Manifest.permission.BLUETOOTH
+
+/** One phone in range: its id, signal and when it last synced; tapping follows it with the meter. */
+@Composable
+internal fun PeerItem(row: PeerRow, onFollow: () -> Unit) {
+    val signal = row.rssi?.toString() ?: "?"
+    ListItem(
+        supportingContent = {
+            Text(
+                row.secondsSinceSync?.toInt()?.let { pluralStringResource(R.plurals.debug_peer_synced, it, signal, it) }
+                    ?: stringResource(R.string.debug_peer_never_synced, signal),
+            )
+        },
+        modifier = Modifier.clickable(role = Role.Button, onClickLabel = stringResource(R.string.debug_follow), onClick = onFollow),
+    ) { Text(stringResource(R.string.debug_peer, "%08x".format(row.peer.value))) }
+}

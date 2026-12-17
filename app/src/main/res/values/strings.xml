@@ -191,6 +191,12 @@
     <string name="debug_peers">Phones in range</string>
     <string name="debug_no_peers">No phone with Fairylight heard in the last 30 seconds.</string>
     <string name="debug_follow">follow with the meter</string>
+    <string name="debug_peer">Phone %1$s</string>
+    <plurals name="debug_peer_synced">
+        <item quantity="one">%1$s dBm · synced %2$d second ago</item>
+        <item quantity="other">%1$s dBm · synced %2$d seconds ago</item>
+    </plurals>
+    <string name="debug_peer_never_synced">%1$s dBm · never synced</string>
     <string name="debug_meter">Meter for %1$s</string>
     <string name="debug_messages">Last messages</string>
     <string name="debug_device">Device</string>
