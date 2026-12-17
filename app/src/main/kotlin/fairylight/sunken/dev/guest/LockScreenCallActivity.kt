@@ -11,6 +11,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fairylight.sunken.dev.FairylightApp
 import fairylight.sunken.dev.haptics.TileHaptics
 import fairylight.sunken.dev.service.MeshService
+import fairylight.sunken.dev.ui.guest.HOLD_START_MILLIS
 import fairylight.sunken.dev.ui.guest.LockScreenCallScreen
 import fairylight.sunken.dev.ui.theme.FairylightTheme
 import fairylight.sunken.dev.ui.theme.enableDarkEdgeToEdge
@@ -34,8 +35,7 @@ class LockScreenCallActivity : ComponentActivity() {
             @Suppress("DEPRECATION")
             window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED)
         }
-        // With TalkBack the screen is explored by touch, which takes longer than the hold window.
-        val keepOpen = getSystemService(AccessibilityManager::class.java).isTouchExplorationEnabled
+        val timing = holdTiming(getSystemService(AccessibilityManager::class.java))
         setContent {
             FairylightTheme {
                 val call by container.realTracker.state.collectAsStateWithLifecycle()
@@ -46,7 +46,8 @@ class LockScreenCallActivity : ComponentActivity() {
                     // Right after a cold start the firefly takes the hold already; the call waits until the stored event is read.
                     canCall = !ready || container.guestCaller.canCall(),
                     radioRunning = radio.running,
-                    keepOpen = keepOpen,
+                    keepOpen = timing.keepOpen,
+                    holdStartMillis = timing.startMillis,
                     onCall = { container.appScope.launch { call() } },
                     onClose = ::finish,
                 )
@@ -75,4 +76,25 @@ class LockScreenCallActivity : ComponentActivity() {
     private companion object {
         const val RADIO_WAIT_MILLIS = 3_000L
     }
+}
+
+/** Whether the call screen waits for a hold at all ([keepOpen]) and otherwise how long ([startMillis]). */
+internal data class HoldTiming(val keepOpen: Boolean, val startMillis: Long)
+
+/**
+ * Users of any assistive service (TalkBack, Switch Access, Voice Access, …) need longer than a few
+ * seconds to start a hold: for them the screen stays until closed. Everyone else gets the hold
+ * window, stretched to the phone's "Time to take action" setting (API 29+).
+ */
+internal fun holdTiming(accessibility: AccessibilityManager): HoldTiming {
+    val keepOpen = accessibility.isTouchExplorationEnabled || accessibility.isEnabled
+    val recommended = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        accessibility.getRecommendedTimeoutMillis(
+            HOLD_START_MILLIS.toInt(),
+            AccessibilityManager.FLAG_CONTENT_CONTROLS or AccessibilityManager.FLAG_CONTENT_ICONS,
+        ).toLong()
+    } else {
+        HOLD_START_MILLIS
+    }
+    return HoldTiming(keepOpen, maxOf(HOLD_START_MILLIS, recommended))
 }

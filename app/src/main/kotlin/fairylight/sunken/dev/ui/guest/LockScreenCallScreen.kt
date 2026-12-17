@@ -42,7 +42,7 @@ const val HOLD_START_MILLIS = 3_000L
 /**
  * The call screen the lock-screen tile opens: only the firefly (hold 2 s to call) and how an open
  * call is going; nothing about the event. Without a call it closes when no hold starts within
- * [HOLD_START_MILLIS], unless [keepOpen] (TalkBack users confirm in a dialog and need more time).
+ * [holdStartMillis], unless [keepOpen] (users of assistive services need more time).
  */
 @Composable
 fun LockScreenCallScreen(
@@ -52,13 +52,14 @@ fun LockScreenCallScreen(
     keepOpen: Boolean,
     onCall: () -> Unit,
     onClose: () -> Unit,
+    holdStartMillis: Long = HOLD_START_MILLIS,
 ) {
     val currentOnClose by rememberUpdatedState(onClose)
     var holding by remember { mutableStateOf(false) }
     val waitsForHold = call.phase == GuestPhase.IDLE && !keepOpen
     LaunchedEffect(holding, waitsForHold) {
         if (!holding && waitsForHold) {
-            delay(HOLD_START_MILLIS)
+            delay(holdStartMillis)
             // A touch can land just before the time is up, before this effect restarts.
             if (!holding) currentOnClose()
         }

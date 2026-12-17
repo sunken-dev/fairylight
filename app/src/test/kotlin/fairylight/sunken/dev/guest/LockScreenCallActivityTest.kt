@@ -29,6 +29,24 @@ class LockScreenCallActivityTest {
         assertEquals(false, info.exported)
     }
 
+    private val accessibility = app.getSystemService(android.view.accessibility.AccessibilityManager::class.java)
+
+    @Test
+    fun without_assistive_services_a_hold_has_to_start_within_three_seconds() {
+        val timing = holdTiming(accessibility)
+
+        assertEquals(HoldTiming(keepOpen = false, startMillis = fairylight.sunken.dev.ui.guest.HOLD_START_MILLIS), timing)
+    }
+
+    @Test
+    fun any_assistive_service_keeps_the_call_screen_open() {
+        org.robolectric.Shadows.shadowOf(accessibility).setEnabled(true)
+
+        val timing = holdTiming(accessibility)
+
+        assertTrue(timing.keepOpen)
+    }
+
     @Test
     fun the_main_screens_turn_with_the_phone() {
         val main = app.packageManager.getActivityInfo(ComponentName(app, fairylight.sunken.dev.MainActivity::class.java), 0)

@@ -25,7 +25,7 @@ class LockScreenCallScreenTest {
 
     private val call = androidx.compose.runtime.mutableStateOf(GuestAlertState())
 
-    private fun show(start: GuestAlertState = GuestAlertState(), canCall: Boolean = true, keepOpen: Boolean = false) {
+    private fun show(start: GuestAlertState = GuestAlertState(), canCall: Boolean = true, keepOpen: Boolean = false, holdStartMillis: Long = HOLD_START_MILLIS) {
         call.value = start
         rule.mainClock.autoAdvance = false
         rule.setContent {
@@ -35,6 +35,7 @@ class LockScreenCallScreenTest {
                     canCall = canCall,
                     radioRunning = true,
                     keepOpen = keepOpen,
+                    holdStartMillis = holdStartMillis,
                     onCall = {
                         calls++
                         call.value = GuestAlertState(phase = GuestPhase.SENT)
@@ -55,6 +56,15 @@ class LockScreenCallScreenTest {
         rule.mainClock.advanceTimeBy(300)
         assertEquals(1, closed)
         assertEquals(0, calls)
+    }
+
+    @Test
+    fun a_longer_time_to_act_from_the_phone_settings_keeps_it_open_longer() {
+        show(holdStartMillis = 10_000)
+        rule.mainClock.advanceTimeBy(9_900)
+        assertEquals(0, closed)
+        rule.mainClock.advanceTimeBy(300)
+        assertEquals(1, closed)
     }
 
     @Test
