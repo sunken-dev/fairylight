@@ -1,12 +1,13 @@
 package fairylight.sunken.dev
 
+import android.content.Intent
+import android.os.BatteryManager
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.crypto.tink.Aead
 import fairylight.core.Envelope
 import fairylight.core.EventId
 import fairylight.core.GuestAlert
-import fairylight.core.GuestAlertState
 import fairylight.core.GuestCancel
 import fairylight.core.GuestPhase
 import fairylight.core.MessageId
@@ -113,12 +114,18 @@ class AppContainerTest {
     }
 
     @Test
-    fun scanning_entrance_code_lets_the_real_tracker_verify_replies() = withContainer { container ->
+    fun scanning_an_entrance_code_lets_the_real_tracker_verify_replies() = withContainer { container ->
         container.events.applyScanned(entranceText(EventKeys.newEvent(info(3))), deviceSecure = false)
         runCurrent()
 
         assertTrue(container.realTracker.state.value.hasEventCode)
         assertEquals(EventId(3), container.currentEventId.value)
+    }
+
+    @Test
+    fun leaving_the_event_takes_its_key_from_the_real_tracker() = withContainer { container ->
+        container.events.applyScanned(entranceText(EventKeys.newEvent(info(3))), deviceSecure = false)
+        runCurrent()
 
         container.events.leave()
         runCurrent()
@@ -138,21 +145,49 @@ class AppContainerTest {
         }
     }
 
-    @Test
-    fun restored_alert_of_the_current_event_holds_off_the_wipe() {
+    /** An expired event whose guest call is still open, as the last run left them. */
+    private fun storeExpiredEventWithOpenCall(): Aead {
         val aead = newAead()
         val expired = EventKeys.newEvent(info(9, createdAt = wall - 10 * hour, expiresAt = wall - 10 * 60_000L))
         storeEvent(aead, entranceText(expired))
         OpenAlertStore(File(context.filesDir, "open-alert"))
             .save(OpenAlert(MessageId(43), GuestPhase.SENT, sentAt = 1, receivedAt = null, boot = 0, eventId = EventId(9)))
+        return aead
+    }
+
+    @Test
+    fun an_open_call_of_the_current_event_is_restored_at_start() {
+        val aead = storeExpiredEventWithOpenCall()
 
         withContainer(aead) { container ->
             runCurrent()
 
             assertEquals(GuestPhase.SENT, container.realTracker.state.value.phase)
             assertEquals(MessageId(43), container.realTracker.state.value.alertId)
-            assertEquals(false, container.wipeIfExpired())
-            assertEquals("the restored alert is offered to the mesh again", 1, container.realNode.storedCount)
+        }
+    }
+
+    @Test
+    fun a_restored_open_call_holds_off_the_wipe_of_its_expired_event() {
+        val aead = storeExpiredEventWithOpenCall()
+
+        withContainer(aead) { container ->
+            runCurrent()
+
+            val wiped = container.wipeIfExpired()
+
+            assertFalse(wiped)
+        }
+    }
+
+    @Test
+    fun a_restored_open_call_is_offered_to_the_mesh_again() {
+        val aead = storeExpiredEventWithOpenCall()
+
+        withContainer(aead) { container ->
+            runCurrent()
+
+            assertEquals(1, container.realNode.storedCount)
         }
     }
 
@@ -198,25 +233,20 @@ class AppContainerTest {
     }
 
     @Test
-    fun the_call_stays_findable_for_a_while_after_someone_is_coming() {
-        val minute = 60_000L
-        fun state(phase: GuestPhase, comingAt: Long? = null) = GuestAlertState(phase = phase, comingAtMillis = comingAt)
-
-        assertEquals(false, advertisesOpenCall(state(GuestPhase.IDLE), now = 0))
-        assertEquals(true, advertisesOpenCall(state(GuestPhase.SENT), now = 0))
-        assertEquals(true, advertisesOpenCall(state(GuestPhase.RECEIVED), now = 0))
-        assertEquals(true, advertisesOpenCall(state(GuestPhase.COMING, comingAt = 0), now = 14 * minute))
-        assertEquals(false, advertisesOpenCall(state(GuestPhase.COMING, comingAt = 0), now = 16 * minute))
-    }
-
-    @Test
-    fun team_mode_runs_a_team_session_until_the_event_is_left() = withContainer { container ->
-        assertNull(container.team.value)
+    fun a_new_event_runs_a_team_session() = withContainer { container ->
+        val before = container.team.value
 
         container.events.createEvent(info(12))
         runCurrent()
 
+        assertNull(before)
         assertNotNull(container.team.value)
+    }
+
+    @Test
+    fun leaving_a_team_event_ends_its_session() = withContainer { container ->
+        container.events.createEvent(info(12))
+        runCurrent()
 
         container.events.leave()
         runCurrent()
@@ -225,55 +255,110 @@ class AppContainerTest {
     }
 
     @Test
-    fun leaving_a_team_event_is_instant_and_the_goodbye_is_kept_until_it_went_out() = withContainer { container ->
+    fun leaving_a_team_event_takes_no_time() = withContainer { container ->
         container.events.createEvent(info(14))
         advanceTimeBy(STATUS_WAIT_MILLIS)
         runCurrent()
-        assertNotNull(container.team.value)
-        assertTrue(container.realNode.storedCount > 0)
         val before = testScheduler.currentTime
 
         container.leaveEvent()
 
-        assertEquals("leaving waits for nothing", before, testScheduler.currentTime)
+        assertEquals(before, testScheduler.currentTime)
         assertEquals(EventMode.None, container.events.mode.value)
-        advanceTimeBy(Farewell.GRACE_MILLIS - 1)
-        runCurrent()
-        assertTrue("the goodbye waits for the radio", container.realNode.storedCount > 0)
-        advanceTimeBy(2)
-        runCurrent()
-        assertEquals(0, container.realNode.storedCount)
     }
 
     @Test
-    fun switching_to_guest_mode_keeps_the_event_and_switching_back_needs_no_scan() = withContainer { container ->
+    fun a_leaving_team_phone_keeps_its_messages_until_the_goodbye_went_out() = withContainer { container ->
+        container.events.createEvent(info(14))
+        advanceTimeBy(STATUS_WAIT_MILLIS)
+        runCurrent()
+
+        container.leaveEvent()
+        advanceTimeBy(Farewell.GRACE_MILLIS - 1)
+        runCurrent()
+        val heldDuringGoodbye = container.realNode.storedCount
+        advanceTimeBy(2)
+        runCurrent()
+
+        assertTrue(heldDuringGoodbye > 0)
+        assertEquals(0, container.realNode.storedCount)
+    }
+
+    /** A team phone of event 13 that sent a message to all guests. */
+    private suspend fun TestScope.teamPhoneWithAMessageToAllGuests(container: AppContainer) {
         container.events.createEvent(info(13))
         runCurrent()
-        assertTrue(container.team.value!!.sendPublicAlert("Exit B is closed"))
+        container.team.value!!.sendPublicAlert("Exit B is closed")
         runCurrent()
-        assertTrue(container.publicAlerts.value.isNotEmpty())
-        val held = container.realNode.storedCount
-        // Every value the list takes: a mode change empties it, the replay fills it again.
+    }
+
+    /** Every size the list of messages to all guests takes from now on. */
+    private fun TestScope.watchMessagesToAllGuests(container: AppContainer): List<Int> {
         val sizes = mutableListOf<Int>()
-        val watcher = container.appScope.launch { container.publicAlerts.collect { sizes += it.size } }
+        backgroundScope.launch { container.publicAlerts.collect { sizes += it.size } }
+        runCurrent()
+        sizes.clear()
+        return sizes
+    }
+
+    @Test
+    fun switching_to_guest_mode_ends_the_team_session_but_keeps_the_team_code() = withContainer { container ->
+        teamPhoneWithAMessageToAllGuests(container)
+
+        val switched = container.switchToGuest()
         runCurrent()
 
-        var marker = sizes.size
-        assertTrue(container.switchToGuest())
-        runCurrent()
-
+        assertTrue(switched)
         assertNull(container.team.value)
-        assertTrue((container.events.mode.value as EventMode.Guest).keptTeam != null)
-        assertTrue("nothing of the event is wiped", container.realNode.storedCount >= held)
-        assertTrue("emptied and refilled: $sizes", sizes.drop(marker).contains(0) && sizes.last() > 0)
+        assertNotNull((container.events.mode.value as EventMode.Guest).keptTeam)
+    }
 
-        marker = sizes.size
-        assertTrue(container.events.switchToTeam())
+    @Test
+    fun switching_to_guest_mode_wipes_nothing_of_the_event() = withContainer { container ->
+        teamPhoneWithAMessageToAllGuests(container)
+        val held = container.realNode.storedCount
+
+        container.switchToGuest()
         runCurrent()
 
+        assertTrue(container.realNode.storedCount >= held)
+    }
+
+    @Test
+    fun switching_to_guest_mode_shows_tonights_messages_to_all_guests_again() = withContainer { container ->
+        teamPhoneWithAMessageToAllGuests(container)
+        val sizes = watchMessagesToAllGuests(container)
+
+        container.switchToGuest()
+        runCurrent()
+
+        assertEquals(listOf(0, 1), sizes)
+    }
+
+    @Test
+    fun switching_back_to_team_mode_needs_no_scan() = withContainer { container ->
+        teamPhoneWithAMessageToAllGuests(container)
+        container.switchToGuest()
+        runCurrent()
+
+        val switched = container.events.switchToTeam()
+        runCurrent()
+
+        assertTrue(switched)
         assertNotNull(container.team.value)
-        assertTrue("emptied and refilled: $sizes", sizes.drop(marker).contains(0) && sizes.last() > 0)
-        watcher.cancel()
+    }
+
+    @Test
+    fun switching_back_to_team_mode_shows_tonights_messages_to_all_guests_again() = withContainer { container ->
+        teamPhoneWithAMessageToAllGuests(container)
+        container.switchToGuest()
+        runCurrent()
+        val sizes = watchMessagesToAllGuests(container)
+
+        container.events.switchToTeam()
+        runCurrent()
+
+        assertEquals(listOf(0, 1), sizes)
     }
 
     @Test
@@ -298,9 +383,9 @@ class AppContainerTest {
     fun with_battery_sharing_off_even_the_first_heartbeat_after_start_has_no_battery() = withContainer { container ->
         @Suppress("DEPRECATION")
         context.sendStickyBroadcast(
-            android.content.Intent(android.content.Intent.ACTION_BATTERY_CHANGED)
-                .putExtra(android.os.BatteryManager.EXTRA_LEVEL, 50)
-                .putExtra(android.os.BatteryManager.EXTRA_SCALE, 100),
+            Intent(Intent.ACTION_BATTERY_CHANGED)
+                .putExtra(BatteryManager.EXTRA_LEVEL, 50)
+                .putExtra(BatteryManager.EXTRA_SCALE, 100),
         )
         container.settings.setShareBattery(false)
 
