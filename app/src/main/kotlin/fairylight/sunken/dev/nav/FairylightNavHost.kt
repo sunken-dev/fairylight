@@ -98,17 +98,13 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
     var teamTabRequest by remember { mutableStateOf<OpenRequest?>(null) }
     LaunchedEffect(opening) {
         val request = opening ?: return@LaunchedEffect
-        if (backStack.firstOrNull() == Route.Welcome) return@LaunchedEffect
-        backStack.replaceAll(Route.GuestHome)
-        teamTabRequest = request
+        if (backStack.openFromNotification()) teamTabRequest = request
     }
     // Codes waiting for their import screen; kept in memory only, never in the saved back stack.
     val pendingImports = remember { mutableMapOf<Long, String>() }
     LaunchedEffect(incoming) {
         if (incoming != null) {
-            val request = Route.ImportCode(System.nanoTime())
-            pendingImports[request.id] = incoming
-            backStack.add(request)
+            backStack.openImport(incoming, pendingImports, id = System.nanoTime())
             onIncomingHandled()
         }
     }
@@ -723,6 +719,23 @@ private fun shareTonightsCode(context: android.content.Context, resources: andro
         title = resources.getString(R.string.settings_share_code),
         message = resources.getString(R.string.share_code_message, entrance.event.name, link),
     )
+}
+
+/**
+ * A tapped notification leads to the home of the phone's mode; during the first setup the setup
+ * flow stays in front. False when the back stack stayed as it was.
+ */
+internal fun MutableList<NavKey>.openFromNotification(): Boolean {
+    if (firstOrNull() == Route.Welcome) return false
+    clear()
+    add(Route.GuestHome)
+    return true
+}
+
+/** A code from outside the app opens its import screen on top; the code itself waits in [pending], never in the saved back stack. */
+internal fun MutableList<NavKey>.openImport(code: String, pending: MutableMap<Long, String>, id: Long) {
+    pending[id] = code
+    add(Route.ImportCode(id))
 }
 
 /** Clears the back stack and shows [route], e.g. when a flow finishes. */
