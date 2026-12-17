@@ -27,6 +27,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import fairylight.sunken.dev.ui.common.controlsInLiveRegions
 
 @RunWith(AndroidJUnit4::class)
 class NewEventScreenTest {
@@ -126,10 +127,18 @@ class NewEventScreenTest {
 
         rule.onNodeWithText("Create event").performClick()
 
-        val region = rule.onNode(
-            SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion) and hasContentDescription("Team mode needs a screen lock", substring = true),
-        ).fetchSemanticsNode()
+        val region = rule.onNode(fairylight.sunken.dev.ui.common.liveAreaSaying("Team mode needs a screen lock", substring = true)).fetchSemanticsNode()
         org.junit.Assert.assertTrue("${region.id} in $regions", region.id in regions)
+    }
+
+    @Test
+    fun the_problem_next_to_the_button_is_announced_without_the_button() {
+        val vm = newViewModel()
+        rule.setContent { FairylightTheme { NewEventScreen(vm, deviceSecure = { false }, onCreated = {}, onBack = {}) } }
+
+        rule.onNodeWithText("Create event").performClick()
+
+        org.junit.Assert.assertEquals(emptyList<String>(), rule.controlsInLiveRegions())
     }
 
     @Test

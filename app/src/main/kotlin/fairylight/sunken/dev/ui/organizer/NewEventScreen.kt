@@ -69,8 +69,8 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
-import fairylight.sunken.dev.ui.common.announces
-import fairylight.sunken.dev.ui.common.readByLiveRegion
+import fairylight.sunken.dev.ui.common.liveArea
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -148,23 +148,28 @@ fun NewEventScreen(viewModel: NewEventViewModel, deviceSecure: () -> Boolean, on
         // Always in reach, however many zones the list holds.
         bottomBar = {
             val createErrorText = createError?.let { errorText(it) }
-            StickyBar(Modifier.announces(createErrorText.orEmpty())) {
-                if (createErrorText != null) {
-                    Text(
-                        createErrorText,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.fillMaxWidth().readByLiveRegion(),
-                    )
+            StickyBar {
+                // The problem's live region is there from the start, so its first problem is announced too.
+                Column(Modifier.fillMaxWidth()) {
+                    Box(Modifier.fillMaxWidth().liveArea()) {
+                        if (createErrorText != null) {
+                            Text(
+                                createErrorText,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
+                            )
+                        }
+                    }
+                    Button(
+                        onClick = {
+                            triedToCreate = true
+                            viewModel.create(deviceSecure())
+                            createTaps++
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text(stringResource(R.string.organizer_create)) }
                 }
-                Button(
-                    onClick = {
-                        triedToCreate = true
-                        viewModel.create(deviceSecure())
-                        createTaps++
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                ) { Text(stringResource(R.string.organizer_create)) }
             }
         },
     ) { padding ->
