@@ -10,7 +10,9 @@ import android.bluetooth.le.AdvertisingSetParameters
 /**
  * Up to two legacy advertising sets: "presence" (connectable, always) and "alert" (only while
  * alerts are relayed). The advertisement holds the service UUID so scans can filter with the
- * screen off; the 13-byte payload travels in the scan response.
+ * screen off; the 13-byte payload travels in the scan response. Presence repeats once a second
+ * (peers are forgotten only after 30 s); while this phone's own call is open, and for alerts, it
+ * repeats every 100 ms so the call spreads and can be found quickly.
  */
 @SuppressLint("MissingPermission") // Only started after the setup guide confirmed the permissions.
 class BleAdvertiser(
@@ -131,7 +133,7 @@ class BleAdvertiser(
             .setLegacyMode(true)
             .setConnectable(connectable)
             .setScannable(true)
-            .setInterval(if (lowLatency) AdvertisingSetParameters.INTERVAL_LOW else AdvertisingSetParameters.INTERVAL_MEDIUM)
+            .setInterval(if (lowLatency) AdvertisingSetParameters.INTERVAL_LOW else AdvertisingSetParameters.INTERVAL_HIGH)
             .setTxPowerLevel(AdvertisingSetParameters.TX_POWER_HIGH)
             .build()
         val data = AdvertiseData.Builder()
