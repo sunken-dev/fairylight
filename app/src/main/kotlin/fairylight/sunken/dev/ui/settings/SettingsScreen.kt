@@ -20,6 +20,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.automirrored.filled.List
@@ -149,14 +152,14 @@ fun SettingsScreen(
                     SettingsRow(Icons.AutoMirrored.Filled.List, stringResource(R.string.team_show_codes), stringResource(R.string.settings_codes_summary), onShowCodes)
                 }
                 if (onSwitchToGuest != null) {
-                    SettingsRow(Icons.Filled.Person, stringResource(R.string.settings_guest_mode), stringResource(R.string.settings_guest_mode_summary), onClick = { confirmGuestMode = true })
+                    SettingsRow(Icons.Filled.Face, stringResource(R.string.settings_guest_mode), stringResource(R.string.settings_guest_mode_summary), onClick = { confirmGuestMode = true })
                 }
                 if (onSwitchToTeam != null) {
-                    SettingsRow(Icons.Filled.Person, stringResource(R.string.settings_team_mode), stringResource(R.string.settings_team_mode_summary), onSwitchToTeam)
+                    SettingsRow(Icons.Filled.AccountCircle, stringResource(R.string.settings_team_mode), stringResource(R.string.settings_team_mode_summary), onSwitchToTeam)
                 }
                 if (shareBattery != null) {
                     ListItem(
-                        leadingContent = { IconBadge(Icons.Filled.Info, MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer) },
+                        leadingContent = { IconBadge(ImageVector.vectorResource(R.drawable.ic_battery), MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer) },
                         headlineContent = { Text(stringResource(R.string.settings_share_battery)) },
                         supportingContent = { Text(stringResource(R.string.settings_share_battery_summary)) },
                         trailingContent = { Switch(checked = shareBattery, onCheckedChange = null) },
@@ -184,7 +187,7 @@ fun SettingsScreen(
                 SettingsRow(Icons.Filled.Build, stringResource(R.string.settings_setup), stringResource(R.string.settings_setup_summary), onSetupGuide)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     SettingsRow(
-                        Icons.Filled.Face,
+                        ImageVector.vectorResource(R.drawable.ic_language),
                         stringResource(R.string.settings_language),
                         stringResource(R.string.settings_language_summary),
                         onClick = {
@@ -197,7 +200,7 @@ fun SettingsScreen(
             }
             SettingsGroup(stringResource(R.string.settings_group_app)) {
                 SettingsRow(Icons.Filled.DateRange, stringResource(R.string.history_title), stringResource(R.string.history_summary), onEventHistory)
-                SettingsRow(Icons.Filled.Share, stringResource(R.string.settings_share_app), stringResource(R.string.settings_share_app_summary), onShareApp)
+                SettingsRow(Icons.AutoMirrored.Filled.Send, stringResource(R.string.settings_share_app), stringResource(R.string.settings_share_app_summary), onShareApp)
                 ListItem(
                     leadingContent = { IconBadge(Icons.Filled.Info, MaterialTheme.colorScheme.surfaceContainerHighest, MaterialTheme.colorScheme.onSurfaceVariant) },
                     supportingContent = { Text(stringResource(R.string.settings_version, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE, BuildConfig.GIT_SHA)) },

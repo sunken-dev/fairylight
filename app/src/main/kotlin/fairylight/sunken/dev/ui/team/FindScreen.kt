@@ -19,10 +19,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -132,8 +133,8 @@ private fun ProximityRing(trend: Trend, signal: Int?, modifier: Modifier) {
     val (icon, word) = when (trend) {
         Trend.WARMER -> Icons.Filled.KeyboardArrowUp to R.string.find_warmer
         Trend.COLDER -> Icons.Filled.KeyboardArrowDown to R.string.find_colder
-        Trend.STEADY -> Icons.Filled.MoreVert to R.string.find_steady
-        Trend.LOST -> Icons.Filled.Close to R.string.find_not_heard
+        Trend.STEADY -> ImageVector.vectorResource(R.drawable.ic_steady) to R.string.find_steady
+        Trend.LOST -> Icons.Filled.Search to R.string.find_not_heard
     }
     val percent = (closeness(signal) * 100).toInt()
     val ringDescription = stringResource(R.string.find_closeness, percent)
