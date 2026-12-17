@@ -332,12 +332,12 @@
     <string name="team_tutorial_coming">Tap “I\'m coming”. The guest sees someone is on the way.</string>
     <string name="team_tutorial_sighting">Tap Report and report someone with a number or name.</string>
     <string name="team_tutorial_done">That\'s the team side. Nothing was sent.</string>
-    <string name="anchor_title">Anchor · %1$s</string>
+    <string name="anchor_title">Beacon · %1$s</string>
     <string name="anchor_phones">Phones in range: %1$d</string>
     <string name="anchor_charging">Charging. The screen stays on.</string>
     <string name="anchor_plug_in">Plug in the charger to keep the screen on.</string>
-    <string name="anchor_stop">Stop being an anchor</string>
-    <string name="settings_anchor">Use this phone as an anchor</string>
+    <string name="anchor_stop">Stop being a beacon</string>
+    <string name="settings_anchor">Use this phone as a beacon</string>
     <string name="settings_anchor_summary">For an old phone at a fixed spot</string>
     <string name="anchor_pick_zone">Where does this phone stay?</string>
     <string name="alert_find">Find</string>

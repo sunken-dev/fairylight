@@ -36,6 +36,14 @@ class CopyTest {
         }
     }
 
+    @Test
+    fun the_stationary_phone_is_called_a_beacon() {
+        val offenders = english.filterValues { it.contains("anchor", ignoreCase = true) } +
+            german.filterValues { it.contains("Anker") }
+
+        assertEquals(emptyMap<String, String>(), offenders)
+    }
+
     /** Every translatable text of the app in one language, keyed by resource name (plurals and arrays per item). */
     private fun texts(folder: String): Map<String, String> {
         val document = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(File("src/main/res/$folder/strings.xml"))

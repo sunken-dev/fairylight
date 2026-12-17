@@ -24,7 +24,7 @@ class AnchorScreenTest {
         rule.onNodeWithText("Bar", substring = true).assertIsDisplayed()
         rule.onNodeWithText("4", substring = true).assertIsDisplayed()
         rule.onNodeWithText("Plug in", substring = true).assertIsDisplayed()
-        rule.onNodeWithText("Stop being an anchor").performClick()
+        rule.onNodeWithText("Stop being a beacon").performClick()
         assertEquals(1, stopped)
     }
 

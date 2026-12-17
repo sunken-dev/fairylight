@@ -54,7 +54,7 @@ Record device model, Android version and app version for every run.
 - [ ] A second entrance or team code for the same event with different keys is refused ("does not match tonight's event").
 - [ ] Wrong phone clock (set it a day early) shows the clock warning after scanning.
 - [ ] After the expiry time the event is gone (Settings shows no "Leave event"); with an alert open it stays at most a day longer.
-- [ ] Leave event asks for confirmation and removes the codes; the app is back without the event at once, and the Fairylight notification disappears at once on guest phones and after about 3 s on team phones (their goodbye status goes out first; teammates see them leave). Settings › **Event history** is empty afterwards, the debug screen's log starts fresh, and the anchor zone and busy choice are gone; name and alert sound settings stay.
+- [ ] Leave event asks for confirmation and removes the codes; the app is back without the event at once, and the Fairylight notification disappears at once on guest phones and after about 3 s on team phones (their goodbye status goes out first; teammates see them leave). Settings › **Event history** is empty afterwards, the debug screen's log starts fresh, and the beacon zone and busy choice are gone; name and alert sound settings stay.
 - [ ] After the expiry time the notification disappears within a minute; joining a new event starts it again.
 - [ ] Scanner: first time asks for camera permission; after "Don't allow" it explains and offers app settings; TalkBack reads the result after scanning.
 - [ ] Phone without camera (or emulator without one): the scanner explains instead of showing a black screen.
@@ -146,14 +146,14 @@ Needs two or three phones on the same build: one guest phone, one or two team ph
 - [ ] Change the phone clock by +1 hour on one team phone and report a sighting: the other team phones do not show it (times outside the event or far ahead are refused). Reset the clock afterwards.
 - [ ] Settings › **Practice** on a team phone: the simulated alert arrives after a few seconds; I'm coming → report a sighting → "You're ready". Nothing appears on the other phones.
 
-## Anchors, zones and finding (plan 5)
+## Beacons, zones and finding (plan 5)
 
-- [ ] On an old team phone: Settings › **Use this phone as an anchor** › pick a zone. It shows "Anchor · Zone", phones in range, and "Plug in the charger…"; plugged in, the screen stays on; on battery it may go dark.
-- [ ] A guest next to the anchor holds the firefly: the team alert shows the anchor's zone right away.
-- [ ] Without anchors nearby, a guest alert first shows "Zone unknown"; within about a second the first anchor or team phone that heard it adds its zone, and all team phones show the same zone.
-- [ ] Anchors never confirm "Received" and never ring; a team member does.
-- [ ] The anchor screen shows its beacon code permanently. On a team phone: More › **Assign beacon zone** › scan the anchor's code: it says where the beacon is now; pick another zone › **Assign zone**: within seconds the anchor shows the new zone. Scanning any other QR code says it is no beacon code.
-- [ ] More › **Network** after 10 minutes with two team phones and one anchor: every device is listed with whom it hears (strong/okay/weak) and how many other phones; switch one phone's Bluetooth off: after three missed heartbeats (about 17 minutes) it is flagged as silent, greyed out in the graph, and its links are drawn as broken (dotted grey with a red cross); carry an anchor out of range: it is flagged as hearing no other device.
+- [ ] On an old team phone: Settings › **Use this phone as a beacon** › pick a zone. It shows "Beacon · Zone", phones in range, and "Plug in the charger…"; plugged in, the screen stays on; on battery it may go dark.
+- [ ] A guest next to the beacon holds the firefly: the team alert shows the beacon's zone right away.
+- [ ] Without beacons nearby, a guest alert first shows "Zone unknown"; within about a second the first beacon or team phone that heard it adds its zone, and all team phones show the same zone.
+- [ ] Beacons never confirm "Received" and never ring; a team member does.
+- [ ] The beacon screen shows its beacon code permanently. On a team phone: More › **Assign beacon zone** › scan the beacon's code: it says where the beacon is now; pick another zone › **Assign zone**: within seconds the beacon shows the new zone. Scanning any other QR code says it is no beacon code.
+- [ ] More › **Network** after 10 minutes with two team phones and one beacon: every device is listed with whom it hears (strong/okay/weak) and how many other phones; switch one phone's Bluetooth off: after three missed heartbeats (about 17 minutes) it is flagged as silent, greyed out in the graph, and its links are drawn as broken (dotted grey with a red cross); carry a beacon out of range: it is flagged as hearing no other device.
 - [ ] **Find** on an open alert: walk towards the guest phone – "Warmer", away – "Colder", with a tick; out of range – "Not heard directly. Go to <zone>." Leaving the screen stops it.
 
 ## Plan 13: quicker leaving, loud alarms, NFC, wristband number up front
