@@ -394,7 +394,7 @@
     <string name="beacon_scan_again">Scan another beacon</string>
     <string name="beacon_assigned">Zone sent to the beacon.</string>
     <string name="team_open_network">Network</string>
-    <string name="anchor_code">Beacon code: team members scan it to assign the zone.</string>
+    <string name="anchor_code">Beacon code: teammates scan it to assign the zone.</string>
     <string name="feed_all">All</string>
     <string name="feed_alerts">Alerts</string>
     <string name="feed_reports">Reports</string>

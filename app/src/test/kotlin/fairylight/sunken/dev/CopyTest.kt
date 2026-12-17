@@ -86,6 +86,13 @@ class CopyTest {
         assertEquals(emptyMap<String, List<String>>(), offenders)
     }
 
+    @Test
+    fun german_spells_the_same_way_everywhere() {
+        val offenders = german.filterValues { text -> listOf(" …", "Team-Mitglied", "*innen", "für das Team").any { text.contains(it) } }
+
+        assertEquals(emptyMap<String, String>(), offenders)
+    }
+
     /** Every translatable text of the app in one language, keyed by resource name (plurals and arrays per item). */
     private fun texts(folder: String): Map<String, String> {
         val document = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(File("src/main/res/$folder/strings.xml"))
