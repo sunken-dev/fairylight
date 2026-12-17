@@ -566,6 +566,7 @@
     <string name="tile_coming">Someone is coming</string>
     <string name="tile_no_answer">No answer yet</string>
     <string name="tile_no_connection">Team not reachable yet</string>
+    <string name="widget_join">Join an event</string>
     <string name="widget_description">Tap, then hold the firefly to call the awareness team, also from the lock screen.</string>
     <string name="tile_open_app">Open Fairylight to send</string>
     <string name="lock_close">Close</string>
