@@ -79,6 +79,21 @@ class NewEventViewModelTest {
     }
 
     @Test
+    fun what_was_entered_survives_the_app_being_ended_in_the_background() {
+        val saved = androidx.lifecycle.SavedStateHandle()
+        val first = NewEventViewModel(repo, wallClock = { now }, defaultZones = zones, defaultEnd = now + 6 * hour, saved = saved)
+        first.setName("Kellerparty")
+        first.addZone("Garden")
+        // What Android keeps of the screen when it ends the app, without the app-wide draft.
+        val restored = androidx.lifecycle.SavedStateHandle(saved.keys().associateWith { saved.get<Any>(it) })
+
+        val again = NewEventViewModel(repo, wallClock = { now }, defaultZones = zones, defaultEnd = now + 6 * hour, saved = restored)
+
+        assertEquals("Kellerparty", again.state.value.name)
+        assertTrue("Garden" in again.state.value.zones)
+    }
+
+    @Test
     fun the_network_check_is_every_5_minutes_unless_chosen_between_1_and_10() {
         vm.setName("Party")
         assertEquals(5, vm.state.value.heartbeatMinutes)

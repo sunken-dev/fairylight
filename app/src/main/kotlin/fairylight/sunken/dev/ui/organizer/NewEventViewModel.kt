@@ -1,5 +1,6 @@
 package fairylight.sunken.dev.ui.organizer
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import fairylight.core.EventId
@@ -36,7 +37,7 @@ data class NewEventState(
     val loudAlarms: Boolean = false,
     val defaultAlarmSound: Boolean = false,
     val heartbeatMinutes: Int = EventInfo.DEFAULT_HEARTBEAT_MINUTES,
-) {
+) : java.io.Serializable {
     val expiresAtMillis: Long get() = EventRules.defaultExpiry(endMillis)
 }
 
@@ -50,8 +51,12 @@ class NewEventViewModel(
     defaultName: String = partyName("Party on %1\$s", wallClock(), ZoneId.systemDefault(), java.util.Locale.getDefault()),
     /** Kept outside this screen, so leaving and coming back keeps what was entered until the event is created. */
     private val draft: MutableStateFlow<NewEventState?> = MutableStateFlow(null),
+    /** Keeps what was entered when Android ends the app in the background, as the app-wide [draft] is gone then. */
+    private val saved: SavedStateHandle? = null,
 ) : ViewModel() {
-    private val _state = MutableStateFlow(validate(draft.value ?: NewEventState(defaultName, defaultEnd, defaultZones, emptySet())))
+    private val _state = MutableStateFlow(
+        validate(draft.value ?: saved?.get<NewEventState>(SAVED_DRAFT) ?: NewEventState(defaultName, defaultEnd, defaultZones, emptySet())),
+    )
     val state: StateFlow<NewEventState> = _state.asStateFlow()
     private val _created = MutableStateFlow(false)
 
@@ -150,6 +155,7 @@ class NewEventViewModel(
     private fun change(transform: (NewEventState) -> NewEventState) {
         _state.update { validate(transform(it)) }
         draft.value = _state.value
+        saved?.set(SAVED_DRAFT, _state.value)
     }
 
     private fun validate(state: NewEventState): NewEventState {
@@ -170,6 +176,7 @@ class NewEventViewModel(
 
     companion object {
         private val random = SecureRandom()
+        private const val SAVED_DRAFT = "draft"
 
         /** The earliest end date the picker offers: today. */
         fun firstEndDate(now: Long, zone: ZoneId): java.time.LocalDate = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()

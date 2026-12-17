@@ -438,6 +438,7 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                         defaultZones = defaultZones,
                         defaultName = NewEventViewModel.partyName(nameTemplate, now, java.time.ZoneId.systemDefault(), locale),
                         draft = container.newEventDraft,
+                        saved = createSavedStateHandle(),
                     )
                 }
                 NewEventScreen(
