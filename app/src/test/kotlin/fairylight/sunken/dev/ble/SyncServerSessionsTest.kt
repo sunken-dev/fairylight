@@ -173,8 +173,12 @@ class SyncServerSessionsTest {
         assertEquals(1, world.link.notified.size)
     }
 
+    /**
+     * Old builds (v0.1.0, v0.2.0) send plain id lists of up to 4 KB; those longer than a current request
+     * end here, by design: sync needs phones of the same build generation (spec, "Mixed builds").
+     */
     @Test
-    fun a_request_longer_than_any_sync_request_is_not_answered() = runTest {
+    fun a_request_longer_than_any_current_sync_request_is_not_answered() = runTest {
         val world = world()
 
         world.sendRequest("A", ByteArray(SyncProtocol.MAX_REQUEST_BYTES + 1))

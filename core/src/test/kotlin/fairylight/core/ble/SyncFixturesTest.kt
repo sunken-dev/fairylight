@@ -5,11 +5,13 @@ import fairylight.core.WireSamples
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** One sync exchange as it goes over GATT, fixed in resources/fixtures. */
 class SyncFixturesTest {
     private val fixed = Fixtures.load("current/sync.txt")
+    private val v010 = Fixtures.load("v0.1.0/sync.txt")
     private val responseEnvelopes = listOf("guest-alert", "alert-reply", "guest-cancel").map(WireSamples.envelopes::getValue)
     private val frames = fixed.filterKeys { it.startsWith("response-frame-") }.toSortedMap().values.map(Fixtures::hex)
 
@@ -25,6 +27,24 @@ class SyncFixturesTest {
         val filter = assertNotNull(SyncProtocol.parseRequest(Fixtures.hex(fixed.getValue("request"))))
 
         assertTrue(WireSamples.syncIds.all(filter::mightHold))
+    }
+
+    /** Sync needs phones of the same build generation (user decision, spec "Mixed builds"): old guests get no replies through this build. */
+    @Test
+    fun an_old_builds_sync_request_is_refused_by_design() {
+        val filter = SyncProtocol.parseRequest(Fixtures.hex(v010.getValue("request")))
+
+        assertNull(filter)
+    }
+
+    @Test
+    fun an_old_builds_sync_request_with_the_most_ids_is_refused_by_design_although_it_starts_like_a_current_one() {
+        val bytes = Fixtures.hex(v010.getValue("request-with-the-most-ids"))
+
+        val filter = SyncProtocol.parseRequest(bytes)
+
+        assertEquals(SyncProtocol.FORMAT, bytes[0])
+        assertNull(filter)
     }
 
     @Test
