@@ -111,6 +111,34 @@ class LandscapeLayoutTest {
         rule.onNodeWithText("No screen lock", substring = true).performScrollTo().assertIsDisplayed()
     }
 
+    private fun assertWhollyOnScreen(text: String) {
+        val root = rule.onRoot().getBoundsInRoot()
+        val node = rule.onNodeWithText(text).assertIsDisplayed().getBoundsInRoot()
+        assertTrue("$text: $node within $root", node.top >= Dp(-0.5f) && node.bottom <= root.bottom + Dp(0.5f))
+    }
+
+    @Test
+    @Config(qualifiers = "w800dp-h360dp-land")
+    fun joining_shows_the_scan_button_without_scrolling() {
+        rule.setContent { FairylightTheme { fairylight.sunken.dev.ui.join.JoinEventScreen(onScan = {}, onOpenSettings = {}) } }
+
+        assertWhollyOnScreen("Join tonight's event")
+        assertWhollyOnScreen("Scan the code")
+    }
+
+    @Test
+    @Config(qualifiers = "w800dp-h360dp-land")
+    fun joining_with_large_text_keeps_the_scan_button_in_reach() {
+        rule.setContent {
+            val density = androidx.compose.ui.platform.LocalDensity.current
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(density.density, 2f)) {
+                FairylightTheme { fairylight.sunken.dev.ui.join.JoinEventScreen(onScan = {}, onOpenSettings = {}) }
+            }
+        }
+
+        rule.onNodeWithText("Scan the code").performScrollTo().assertIsDisplayed()
+    }
+
     @Test
     fun the_new_event_form_scrolls_and_create_stays_in_reach() {
         val aead = KeysetHandle.generateNew(PredefinedAeadParameters.AES256_GCM, EventKeys.config).getPrimitive(EventKeys.config, Aead::class.java)
