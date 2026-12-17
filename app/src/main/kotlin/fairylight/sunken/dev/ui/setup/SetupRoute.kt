@@ -11,7 +11,6 @@ import android.provider.Settings
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -20,7 +19,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.core.app.ActivityCompat
@@ -112,7 +110,6 @@ fun SetupRoute(checker: SetupChecker, settings: SettingsRepository, onDone: () -
         },
         onOpenAppSettings = { launch(appDetails(context)) },
         onOpenHelp = { uriHandler.openUri(DONT_KILL_MY_APP_URL) },
-        modifier = Modifier.safeDrawingPadding(),
     )
 }
 

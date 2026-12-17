@@ -1,6 +1,7 @@
 package fairylight.sunken.dev.ui.team
 
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import fairylight.sunken.dev.ui.codes.QrCodeImage
 import androidx.compose.material3.MaterialTheme
@@ -37,7 +38,8 @@ fun AnchorScreen(
         view.keepScreenOn = charging
         onDispose { view.keepScreenOn = false }
     }
-    CenteredColumn {
+    // Shown without a Scaffold: keeps clear of the status and navigation bars itself.
+    CenteredColumn(Modifier.safeDrawingPadding()) {
         banner()
         Text(stringResource(R.string.anchor_title, zone), style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
         Text(stringResource(R.string.anchor_phones, phonesInRange), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
