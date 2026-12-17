@@ -363,7 +363,7 @@
     <string name="network_role_beacon">Beacon</string>
     <string name="network_role_team">Team</string>
     <string name="network_reported">Reported %1$s</string>
-    <string name="network_silent_one">No report for 3 heartbeats. Check battery and Bluetooth.</string>
+    <string name="network_silent_one">Gone silent. Check battery and Bluetooth.</string>
     <string name="network_cut_off">Hears no other beacon or team phone.</string>
     <string name="network_signal_strong">strong</string>
     <string name="network_signal_ok">okay</string>
