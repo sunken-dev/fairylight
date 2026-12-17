@@ -5,7 +5,6 @@ import fairylight.sunken.dev.team.TeamState
 import fairylight.sunken.dev.team.NotePoster
 import fairylight.sunken.dev.team.NoteCenter
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.delay
 import fairylight.sunken.dev.team.AlertPrefs
 import android.content.Context
 import android.os.SystemClock
@@ -23,12 +22,11 @@ import fairylight.core.MeshStore
 import fairylight.core.MonotonicClock
 import fairylight.core.PeerId
 import fairylight.core.followNode
-import fairylight.core.ReplyVerifier
 import fairylight.core.practice.PracticeSession
 import fairylight.sunken.dev.ble.BleRadio
 import fairylight.sunken.dev.crypto.HpkeWristSealer
-import fairylight.sunken.dev.crypto.TinkReplyVerifier
 import fairylight.sunken.dev.crypto.WristNumberSealer
+import fairylight.sunken.dev.event.EventLifecycle
 import fairylight.sunken.dev.event.EventMode
 import fairylight.sunken.dev.event.EventRepository
 import fairylight.sunken.dev.event.EventStore
@@ -57,7 +55,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
-import fairylight.core.event.TeamCode
 import fairylight.sunken.dev.team.TeamSession
 import fairylight.sunken.dev.profile.ProfileState
 import fairylight.core.ZoneId
@@ -118,9 +115,6 @@ class AppContainer(
         wallClock,
     )
 
-    /** Checks replies signed with tonight's event key; null without an event code. */
-    @Volatile private var replyVerifier: ReplyVerifier? = null
-
     /** The phone's Bluetooth radio; idle until [startRadio] (setup done, permissions granted). */
     val radio: BleRadio = BleRadio(
         context = context.applicationContext,
@@ -133,7 +127,7 @@ class AppContainer(
         ownEvent = { events.mode.value.event?.eventId },
         ownAlertOpen = { advertisesOpenCall(realTracker.state.value, clock.nowMillis()) },
         anchorZone = { anchorZone.value },
-        replyVerifier = { replyVerifier },
+        replyVerifier = { lifecycle.replyVerifier },
     )
 
     val realNode = MeshNode(selfId, radio, MeshStore(clock), appScope, random).also(radio::attach)
@@ -242,7 +236,40 @@ class AppContainer(
     /** Verified public alerts of tonight's event, newest first. */
     val publicAlerts: StateFlow<List<fairylight.core.ShownPublicAlert>> = _publicAlerts.asStateFlow()
 
-    private val _team = MutableStateFlow<TeamSession?>(null)
+    private val lifecycle = EventLifecycle(
+        node = realNode,
+        tracker = realTracker,
+        farewell = farewell,
+        scope = appScope,
+        openSession = { code ->
+            TeamSession(
+                code,
+                realNode,
+                appScope,
+                clock,
+                reporterName = { (userProfileState.value as? ProfileState.Loaded)?.profile?.display },
+                fallbackName = { context.getString(R.string.team_fallback_name) },
+                profile = { (userProfileState.value as? ProfileState.Loaded)?.profile },
+                memberId = memberIdFor(memberSalt, code.event.eventId),
+                zoneForAlerts = { anchorZone.value ?: teamZone.value },
+                anchor = { anchorSetting.value?.let { it.zone != null } },
+                onOwnMessage = { env -> publicLog?.onDelivered(env) },
+                onResolved = radio::stopRelaying,
+                neighbours = { radio.peers.value.associateWith { peer -> radio.rssi(peer) ?: NO_SIGNAL_DBM } },
+                onBeaconZone = { zone, at -> appScope.launch { settings.setAnchorZone(code.event.eventId, zone, atWall = at) } },
+                beaconZoneSince = { anchorZoneChangedAt.value },
+                savedBusy = { settings.teamBusy(code.event.eventId).first() },
+                onBusy = { busy -> settings.setTeamBusy(code.event.eventId, busy) },
+                // Read from storage each time: the stored choice must count even for the first heartbeat after a start.
+                battery = { if (settings.shareBattery.first()) fairylight.sunken.dev.team.readBattery(context) else null },
+            )
+        },
+        onEventLeft = {
+            // The technical log names messages and phones of the event, so it goes too.
+            techLog.clear()
+            appScope.launch { settings.clearEventData() }
+        },
+    )
 
     private val _ready = MutableStateFlow(false)
 
@@ -253,80 +280,11 @@ class AppContainer(
     val ready: StateFlow<Boolean> = _ready.asStateFlow()
 
     /** The team side of the mesh while this phone is a team phone; null otherwise. */
-    val team: StateFlow<TeamSession?> = _team.asStateFlow()
+    val team: StateFlow<TeamSession?> = lifecycle.team
 
     init {
         appScope.launch { start(context, io) }
-        var previousEvent: EventId? = null
-        var currentTeam: TeamCode? = null
-        var forgetLater: kotlinx.coroutines.Job? = null
-        appScope.launch(start = CoroutineStart.UNDISPATCHED) {
-            events.mode.collect { mode ->
-                val teamCode = (mode as? EventMode.Team)?.team
-                if (teamCode != currentTeam) {
-                    val running = _team.value
-                    if (teamCode != null && running != null && teamCode.event.eventId == currentTeam?.event?.eventId) {
-                        // A new team code version of the same event: keep tonight's alerts and sightings.
-                        running.adopt(teamCode)
-                    } else {
-                        running?.close()
-                        _team.value = teamCode?.let {
-                            TeamSession(
-                                it,
-                                realNode,
-                                appScope,
-                                clock,
-                                reporterName = { (userProfileState.value as? ProfileState.Loaded)?.profile?.display },
-                                fallbackName = { context.getString(R.string.team_fallback_name) },
-                                profile = { (userProfileState.value as? ProfileState.Loaded)?.profile },
-                                memberId = memberIdFor(memberSalt, it.event.eventId),
-                                zoneForAlerts = { anchorZone.value ?: teamZone.value },
-                                anchor = { anchorSetting.value?.let { it.zone != null } },
-                                onOwnMessage = { env -> publicLog?.onDelivered(env) },
-                                onResolved = radio::stopRelaying,
-                                neighbours = { radio.peers.value.associateWith { peer -> radio.rssi(peer) ?: NO_SIGNAL_DBM } },
-                                onBeaconZone = { zone, at -> appScope.launch { settings.setAnchorZone(it.event.eventId, zone, atWall = at) } },
-                                beaconZoneSince = { anchorZoneChangedAt.value },
-                                savedBusy = { settings.teamBusy(it.event.eventId).first() },
-                                onBusy = { busy -> settings.setTeamBusy(it.event.eventId, busy) },
-                                // Read from storage each time: the stored choice must count even for the first heartbeat after a start.
-                                battery = { if (settings.shareBattery.first()) fairylight.sunken.dev.team.readBattery(context) else null },
-                            )
-                        }
-                    }
-                    currentTeam = teamCode
-                }
-                replyVerifier = verifierFor(mode)
-                realTracker.useVerifier(replyVerifier)
-                // An open alert belongs to its event: leaving, wiping or replacing the event ends it too.
-                val currentEvent = mode.event?.eventId
-                if (previousEvent != null && currentEvent != previousEvent) {
-                    realTracker.reset()
-                    // Everything of the event just left is wiped (spec: Data lifetime): received
-                    // and relayed messages, stored settings of it and the technical log. The messages
-                    // wait for a leaving team phone's goodbye, which is one of them.
-                    forgetLater?.cancel()
-                    val wait = farewell.remainingMillis()
-                    forgetLater = if (wait == 0L) {
-                        realNode.forgetAll()
-                        null
-                    } else {
-                        appScope.launch {
-                            delay(wait)
-                            realNode.forgetAll()
-                        }
-                    }
-                    techLog.clear()
-                    appScope.launch { settings.clearEventData() }
-                } else if (currentEvent != null && forgetLater?.isActive == true) {
-                    // Another event joined during the goodbye: the old messages go before the new ones come.
-                    forgetLater?.cancel()
-                    forgetLater = null
-                    realNode.forgetAll()
-                }
-                previousEvent = currentEvent
-            }
-        }
+        appScope.launch(start = CoroutineStart.UNDISPATCHED) { events.mode.collect(lifecycle::onMode) }
         // Notifications for team news and for messages to all guests (anchors stay quiet).
         appScope.launch {
             combine(team, anchorZone) { session, anchored -> session.takeIf { anchored == null } }
@@ -359,7 +317,7 @@ class AppContainer(
         // Teammates see a new name or pronouns without waiting for the next status heartbeat.
         appScope.launch {
             userProfileState.filterIsInstance<ProfileState.Loaded>().map { it.profile }.distinctUntilChanged().collect {
-                _team.value?.refreshStatus()
+                team.value?.refreshStatus()
             }
         }
         val notifier = ReplyNotifier(context.applicationContext)
@@ -422,7 +380,7 @@ class AppContainer(
      * that tells its teammates it left; [farewell] keeps the radio on until it is out.
      */
     suspend fun leaveEvent() {
-        _team.value?.let { session ->
+        team.value?.let { session ->
             session.announceLeaving()
             farewell.start()
         }
@@ -435,7 +393,7 @@ class AppContainer(
      * is no team phone or the choice could not be saved; the teammates then get the usual status again.
      */
     suspend fun switchToGuest(): Boolean {
-        val session = _team.value
+        val session = team.value
         session?.announceGuestMode()
         if (events.switchToGuest()) return true
         session?.refreshStatus()
@@ -525,12 +483,6 @@ private fun memberIdFor(salt: Long, eventId: EventId): Long {
     val digest = java.security.MessageDigest.getInstance("SHA-256")
         .digest(java.nio.ByteBuffer.allocate(12).putLong(salt).putInt(eventId.value).array())
     return java.nio.ByteBuffer.wrap(digest).getLong()
-}
-
-private fun verifierFor(mode: EventMode): ReplyVerifier? = when (mode) {
-    EventMode.None -> null
-    is EventMode.Guest -> TinkReplyVerifier(mode.entrance)
-    is EventMode.Team -> TinkReplyVerifier(mode.entrance)
 }
 
 private fun sealerFor(mode: EventMode): WristNumberSealer? = when (mode) {
