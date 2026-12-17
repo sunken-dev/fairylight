@@ -18,7 +18,7 @@
     <string name="bulb_label">2 Sekunden halten,\num das Awareness-Team zu rufen</string>
     <string name="bulb_action">Awareness-Team rufen</string>
     <string name="bulb_confirm_title">Awareness-Team rufen?</string>
-    <string name="bulb_confirm_text">Dein Ruf geht von Handy zu Handy ans Team. Niemand in der Nähe merkt etwas.</string>
+    <string name="bulb_confirm_text">Dein Ruf wird über Fairylight-Geräte in der Nähe ans Team weitergegeben. Niemand in der Nähe merkt etwas.</string>
     <string name="bulb_confirm_ok">Jetzt rufen</string>
     <string name="bulb_confirm_cancel">Abbrechen</string>
     <string name="guest_state_sent">Gesendet. Warte auf das Team.</string>
@@ -46,12 +46,12 @@
     <string name="welcome_text">Du fühlst dich unwohl oder brauchst Unterstützung? Das Awareness-Team kommt zu dir.</string>
     <string name="welcome_start">Los geht\'s</string>
     <string name="setup_permissions_title">Geräte in der Nähe</string>
-    <string name="setup_permissions_text">Fairylight gibt deinen Ruf über Handys in der Nähe ans Team weiter.</string>
+    <string name="setup_permissions_text">Fairylight gibt deinen Ruf über Fairylight-Geräte in der Nähe ans Team weiter.</string>
     <string name="setup_permissions_denied">Eine Berechtigung ist aus. Schalte sie in den App-Einstellungen ein.</string>
     <string name="setup_permissions_action">Erlauben</string>
     <string name="setup_open_app_settings">App-Einstellungen öffnen</string>
     <string name="setup_location_title">Standort</string>
-    <string name="setup_location_text">Deine Android-Version braucht den Standort, um Handys in der Nähe zu finden.</string>
+    <string name="setup_location_text">Deine Android-Version braucht den Standort, um Fairylight-Geräte in der Nähe zu finden.</string>
     <string name="setup_location_action">Standort einschalten</string>
     <string name="setup_bluetooth_title">Bluetooth</string>
     <string name="setup_bluetooth_text">Rufe gehen über Bluetooth. Lass es während der Party an.</string>
@@ -73,7 +73,7 @@
     <string name="setup_ready_text">Lass Bluetooth während der Party an. Schalte auch NFC ein, um Veranstaltungscodes von Handy zu Handy weiterzugeben.</string>
     <string name="setup_ready_action">Weiter</string>
     <string name="banner_permissions">Eine Berechtigung fehlt. Rufe können nicht weitergegeben werden.</string>
-    <string name="banner_location">Der Standort ist aus. Fairylight findet keine Handys in der Nähe.</string>
+    <string name="banner_location">Der Standort ist aus. Rufe können nicht weitergegeben werden.</string>
     <string name="banner_bluetooth">Bluetooth ist aus. Rufe können nicht weitergegeben werden.</string>
     <string name="banner_battery">Akkusparen kann Fairylight in der Tasche stoppen.</string>
     <string name="banner_vendor">Prüfe die Akku-Einstellung deines Handys für Fairylight.</string>
@@ -187,10 +187,10 @@
     <string name="meter_signal">Signal %1$d dBm</string>
     <string name="debug_title">Debug</string>
     <string name="debug_radio">Funk</string>
-    <string name="debug_peers">Handys in Reichweite</string>
-    <string name="debug_no_peers">In den letzten 30 Sekunden kein Handy mit Fairylight gehört.</string>
+    <string name="debug_peers">Geräte in Reichweite</string>
+    <string name="debug_no_peers">In den letzten 30 Sekunden kein Fairylight-Gerät gehört.</string>
     <string name="debug_follow">mit dem Messgerät folgen</string>
-    <string name="debug_peer">Handy %1$s</string>
+    <string name="debug_peer">Gerät %1$s</string>
     <plurals name="debug_peer_synced">
         <item quantity="one">%1$s dBm · vor %2$d Sekunde synchronisiert</item>
         <item quantity="other">%1$s dBm · vor %2$d Sekunden synchronisiert</item>
@@ -353,7 +353,7 @@
     <string name="team_tutorial_sighting">Tippe auf Melden und melde jemanden mit Nummer oder Name.</string>
     <string name="team_tutorial_done">Das ist die Team-Seite. Es wurde nichts gesendet.</string>
     <string name="anchor_title">Beacon · %1$s</string>
-    <string name="anchor_phones">Handys in Reichweite: %1$d</string>
+    <string name="anchor_phones">Geräte in Reichweite: %1$d</string>
     <string name="anchor_charging">Lädt. Der Bildschirm bleibt an.</string>
     <string name="anchor_plug_in">Schließ das Ladegerät an, damit der Bildschirm an bleibt.</string>
     <string name="anchor_stop">Kein Beacon mehr sein</string>
@@ -371,7 +371,7 @@
     <string name="find_steady">Gleich weit</string>
     <string name="find_not_heard">Nicht gehört</string>
     <string name="find_closeness">Nähe: %1$d %%</string>
-    <string name="network_empty">Noch kein Handy hat sich gemeldet.</string>
+    <string name="network_empty">Noch kein Beacon und kein Team-Handy hat sich gemeldet.</string>
     <string name="network_title">Netzwerk</string>
     <string name="network_graph">Netzwerkgrafik: %1$s, %2$s</string>
     <plurals name="network_graph_devices">

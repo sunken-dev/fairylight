@@ -84,7 +84,7 @@ class DebugTest {
             }
         }
 
-        rule.onNodeWithText("Phone 0000002a").assertIsDisplayed()
+        rule.onNodeWithText("Device 0000002a").assertIsDisplayed()
         rule.onNodeWithText("-61 dBm · synced 12 seconds ago").assertIsDisplayed()
         rule.onNodeWithText("? dBm · never synced").assertIsDisplayed()
     }

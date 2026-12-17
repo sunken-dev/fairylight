@@ -107,6 +107,14 @@ class CopyTest {
     }
 
     @Test
+    fun what_passes_calls_on_is_a_fairylight_device_as_beacons_count_too() {
+        val offenders = english.filterValues { text -> listOf("phone nearby", "phones nearby", "nearby phone", "phones in range", "from phone to phone to the team").any { text.contains(it, ignoreCase = true) } } +
+            german.filterValues { text -> listOf("Handy in der Nähe", "Handys in der Nähe", "Handys in Reichweite", "von Handy zu Handy ans Team").any { text.contains(it, ignoreCase = true) } }.mapKeys { "de:${it.key}" }
+
+        assertEquals(emptyMap<String, String>(), offenders)
+    }
+
+    @Test
     fun no_text_joins_sentences_with_a_spaced_dash() {
         val offenders = (english + german.mapKeys { "de:${it.key}" }).filterValues(::hasSpacedDash)
 

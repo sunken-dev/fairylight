@@ -19,7 +19,7 @@
     <string name="bulb_label">Hold for 2 seconds\nto call the awareness team</string>
     <string name="bulb_action">Call the awareness team</string>
     <string name="bulb_confirm_title">Call the awareness team?</string>
-    <string name="bulb_confirm_text">It goes from phone to phone to the team. Nobody nearby notices.</string>
+    <string name="bulb_confirm_text">Your call is passed on to the team through Fairylight devices nearby. Nobody nearby notices.</string>
     <string name="bulb_confirm_ok">Call now</string>
     <string name="bulb_confirm_cancel">Cancel</string>
     <string name="guest_state_sent">Sent. Waiting for the team.</string>
@@ -47,12 +47,12 @@
     <string name="welcome_text">Feeling unsafe or need support? The awareness team comes to you.</string>
     <string name="welcome_start">Start</string>
     <string name="setup_permissions_title">Nearby devices</string>
-    <string name="setup_permissions_text">Fairylight passes your call through nearby phones to the team.</string>
+    <string name="setup_permissions_text">Fairylight passes your call on to the team through Fairylight devices nearby.</string>
     <string name="setup_permissions_denied">A permission is off. Turn it on in the app settings.</string>
     <string name="setup_permissions_action">Allow</string>
     <string name="setup_open_app_settings">Open app settings</string>
     <string name="setup_location_title">Location</string>
-    <string name="setup_location_text">Your Android version needs location to find phones nearby.</string>
+    <string name="setup_location_text">Your Android version needs location to find Fairylight devices nearby.</string>
     <string name="setup_location_action">Turn on location</string>
     <string name="setup_bluetooth_title">Bluetooth</string>
     <string name="setup_bluetooth_text">Calls go over Bluetooth. Keep it on during the party.</string>
@@ -74,7 +74,7 @@
     <string name="setup_ready_text">Keep Bluetooth on during the party. Turn on NFC too to hand over event codes phone to phone.</string>
     <string name="setup_ready_action">Continue</string>
     <string name="banner_permissions">A permission is missing. Calls cannot be passed on.</string>
-    <string name="banner_location">Location is off. Fairylight cannot find phones nearby.</string>
+    <string name="banner_location">Location is off. Calls cannot be passed on.</string>
     <string name="banner_bluetooth">Bluetooth is off. Calls cannot be passed on.</string>
     <string name="banner_battery">Battery saving may stop Fairylight in your pocket.</string>
     <string name="banner_vendor">Check your phone\'s battery setting for Fairylight.</string>
@@ -188,10 +188,10 @@
     <string name="meter_signal">Signal %1$d dBm</string>
     <string name="debug_title">Debug</string>
     <string name="debug_radio">Radio</string>
-    <string name="debug_peers">Phones in range</string>
-    <string name="debug_no_peers">No phone with Fairylight heard in the last 30 seconds.</string>
+    <string name="debug_peers">Devices in range</string>
+    <string name="debug_no_peers">No Fairylight device heard in the last 30 seconds.</string>
     <string name="debug_follow">follow with the meter</string>
-    <string name="debug_peer">Phone %1$s</string>
+    <string name="debug_peer">Device %1$s</string>
     <plurals name="debug_peer_synced">
         <item quantity="one">%1$s dBm · synced %2$d second ago</item>
         <item quantity="other">%1$s dBm · synced %2$d seconds ago</item>
@@ -354,7 +354,7 @@
     <string name="team_tutorial_sighting">Tap Report and report someone with a number or name.</string>
     <string name="team_tutorial_done">That\'s the team side. Nothing was sent.</string>
     <string name="anchor_title">Beacon · %1$s</string>
-    <string name="anchor_phones">Phones in range: %1$d</string>
+    <string name="anchor_phones">Devices in range: %1$d</string>
     <string name="anchor_charging">Charging. The screen stays on.</string>
     <string name="anchor_plug_in">Plug in the charger to keep the screen on.</string>
     <string name="anchor_stop">Stop being a beacon</string>
@@ -373,7 +373,7 @@
     <string name="find_not_heard">Not heard</string>
     <string name="find_closeness">Closeness: %1$d%%</string>
     <string name="network_title">Network</string>
-    <string name="network_empty">No phone has reported yet.</string>
+    <string name="network_empty">No beacon or team phone has reported yet.</string>
     <string name="network_graph">Network graph: %1$s, %2$s</string>
     <plurals name="network_graph_devices">
         <item quantity="one">%1$d device</item>
