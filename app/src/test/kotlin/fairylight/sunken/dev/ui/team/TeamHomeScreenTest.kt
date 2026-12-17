@@ -316,6 +316,19 @@ class TeamHomeScreenTest {
     }
 
     @Test
+    fun the_chat_input_keeps_its_label_while_typing() {
+        show(TeamUi.EMPTY.copy(monoNow = now))
+        rule.onNodeWithText("Chat").performClick()
+
+        rule.onNode(hasSetTextAction()).performTextInput("Meet at the bar")
+
+        rule.onNode(hasSetTextAction() and hasText("Meet at the bar") and hasText(chatLabel())).assertExists()
+    }
+
+    private fun chatLabel() = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        .getString(fairylight.sunken.dev.R.string.team_broadcast_label)
+
+    @Test
     fun no_alerts_explains_that_the_phone_rings() {
         show()
         rule.onNodeWithText("Nothing yet", substring = true).assertIsDisplayed()

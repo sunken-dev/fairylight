@@ -84,7 +84,8 @@ internal fun ChatTab(ui: TeamUi, actions: TeamActions, top: (@Composable () -> U
             OutlinedTextField(
                 value = message,
                 onValueChange = { message = it.take(TeamMessage.MAX_BROADCAST_LENGTH) },
-                placeholder = { Text(stringResource(R.string.team_broadcast_label)) },
+                // A label, not a placeholder: it stays once text is typed.
+                label = { Text(stringResource(R.string.team_broadcast_label)) },
                 shape = RoundedCornerShape(24.dp),
                 maxLines = 4,
                 modifier = Modifier.weight(1f),
