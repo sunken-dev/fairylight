@@ -1,0 +1,62 @@
+package fairylight.sunken.dev.ui.common
+
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performTouchInput
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import fairylight.sunken.dev.ui.theme.FairylightTheme
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** Besides sliding, holding still confirms (WCAG 2.5.7: an alternative to dragging), but never a tap. */
+@RunWith(AndroidJUnit4::class)
+class SlideToConfirmTest {
+    @get:Rule
+    val rule = createComposeRule()
+
+    private var confirmed = 0
+
+    private fun show() {
+        rule.mainClock.autoAdvance = false
+        rule.setContent { FairylightTheme { SlideToConfirm("Slide or hold to share", onConfirmed = { confirmed++ }) } }
+    }
+
+    private fun slider() = rule.onNodeWithContentDescription("Slide or hold to share")
+
+    @Test
+    fun holding_without_dragging_confirms_once() {
+        show()
+
+        slider().performTouchInput { down(centerLeft + androidx.compose.ui.geometry.Offset(40f, 0f)) }
+        rule.mainClock.advanceTimeBy(3_500)
+        slider().performTouchInput { up() }
+        rule.mainClock.advanceTimeBy(1_000)
+
+        assertEquals(1, confirmed)
+    }
+
+    @Test
+    fun letting_go_of_a_hold_early_confirms_nothing() {
+        show()
+
+        slider().performTouchInput { down(center) }
+        rule.mainClock.advanceTimeBy(1_000)
+        slider().performTouchInput { up() }
+        rule.mainClock.advanceTimeBy(3_000)
+
+        assertEquals(0, confirmed)
+    }
+
+    @Test
+    fun a_tap_confirms_nothing() {
+        show()
+
+        slider().performTouchInput { click(center) }
+        rule.mainClock.advanceTimeBy(3_000)
+
+        assertEquals(0, confirmed)
+    }
+}

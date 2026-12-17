@@ -1,7 +1,16 @@
 package fairylight.sunken.dev.ui.common
 
 import android.view.HapticFeedbackConstants
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
@@ -24,6 +33,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
@@ -55,14 +65,17 @@ import kotlin.math.roundToInt
 /**
  * A pill with a round handle that must be dragged all the way to the end, like unlocking a
  * phone: for actions that must never happen by a stray tap. Letting go earlier springs back.
- * Screen readers and keyboards activate it directly, since dragging is not possible for
- * everyone; the text around it says what it does.
+ * Holding it still also moves the handle to the end, in [HOLD_MILLIS], for everyone who cannot
+ * drag (WCAG 2.5.7); a tap does nothing. Screen readers and keyboards activate it directly; the
+ * text around it says what it does.
  */
 @Composable
 fun SlideToConfirm(text: String, onConfirmed: () -> Unit, modifier: Modifier = Modifier) {
     val view = LocalView.current
     val confirm by rememberUpdatedState(onConfirmed)
     var offset by remember { mutableFloatStateOf(0f) }
+    // The track's length, known once laid out; the hold moves the handle that far.
+    var holdTravel by remember { mutableFloatStateOf(1f) }
     BoxWithConstraints(
         modifier
             .fillMaxWidth()
@@ -86,9 +99,38 @@ fun SlideToConfirm(text: String, onConfirmed: () -> Unit, modifier: Modifier = M
                     false
                 }
             }
-            .focusable(),
+            .focusable()
+            .pointerInput(Unit) {
+                coroutineScope {
+                    awaitEachGesture {
+                        awaitFirstDown(requireUnconsumed = false)
+                        val hold = launch {
+                            delay(HOLD_START_MILLIS)
+                            animate(offset, holdTravel, animationSpec = tween(HOLD_MILLIS.toInt(), easing = LinearEasing)) { value, _ -> offset = value }
+                            view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                            confirm()
+                            animate(offset, 0f, animationSpec = spring()) { value, _ -> offset = value }
+                        }
+                        // Final pass: the handle has had its chance to start a drag, which then takes over.
+                        var released = false
+                        while (true) {
+                            val change = awaitPointerEvent(PointerEventPass.Final).changes.first()
+                            if (!change.pressed) {
+                                released = true
+                                break
+                            }
+                            if (change.isConsumed) break
+                        }
+                        if (hold.isActive) {
+                            hold.cancel()
+                            if (released) launch { animate(offset, 0f, animationSpec = spring()) { value, _ -> offset = value } }
+                        }
+                    }
+                }
+            },
     ) {
         val travel = with(LocalDensity.current) { (maxWidth - HANDLE_SIZE - HANDLE_INSET * 2).toPx() }.coerceAtLeast(1f)
+        SideEffect { holdTravel = travel }
         val progress = offset / travel
         val draggableState = rememberDraggableState { delta -> offset = (offset + delta).coerceIn(0f, travel) }
         Box(
@@ -140,3 +182,9 @@ private val TRACK_HEIGHT = 64.dp
 private val HANDLE_SIZE = 56.dp
 private val HANDLE_INSET = 4.dp
 private const val CONFIRM_AT = 0.95f
+
+/** A touch that rests this long starts the hold; a tap ends sooner and moves nothing. */
+private const val HOLD_START_MILLIS = 300L
+
+/** How long a held handle takes to travel to the end. */
+private const val HOLD_MILLIS = 2_000L
