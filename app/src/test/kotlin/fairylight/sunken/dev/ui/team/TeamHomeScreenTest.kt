@@ -289,6 +289,16 @@ class TeamHomeScreenTest {
     }
 
     @Test
+    fun the_more_tab_scrolls_as_one_page() {
+        val alerts = (1..12).map { fairylight.core.ShownPublicAlert(MessageId(100L + it), now - it * minute, "Message $it") }
+        show(TeamUi.EMPTY.copy(monoNow = now, wallNow = now, publicAlerts = alerts))
+        rule.onNodeWithText("More").performClick()
+
+        rule.onAllNodes(androidx.compose.ui.test.hasScrollAction()).assertCountEquals(1)
+        rule.onNodeWithText("Message 12").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
     fun no_alerts_explains_that_the_phone_rings() {
         show()
         rule.onNodeWithText("Nothing yet", substring = true).assertIsDisplayed()

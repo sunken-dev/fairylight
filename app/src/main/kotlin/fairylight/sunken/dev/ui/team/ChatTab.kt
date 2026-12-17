@@ -62,7 +62,7 @@ internal fun ChatTab(ui: TeamUi, actions: TeamActions, top: (@Composable () -> U
             LazyColumn(
                 Modifier.fillMaxSize(),
                 reverseLayout = true,
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 itemsIndexed(ui.broadcasts, key = { _, it -> it.id.value }) { index, broadcast ->

@@ -3,7 +3,6 @@ package fairylight.sunken.dev.ui.team
 import androidx.compose.foundation.layout.Arrangement
 import fairylight.sunken.dev.ui.common.SectionHeader
 import fairylight.sunken.dev.ui.common.EmptyState
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.semantics.contentDescription
@@ -55,9 +54,9 @@ internal fun MoreTab(team: TeamCode, ui: TeamUi, actions: TeamActions, onShowCod
     var removing by rememberSaveable { mutableStateOf<Long?>(null) }
     val expiry = dateAndTime(Instant.ofEpochMilli(event.expiresAtMillis).atZone(ZoneId.systemDefault()))
     val zonesLabel = stringResource(R.string.organizer_zones) + ": " + event.zones.joinToString()
-    // Top-aligned: the event and tools stay put, and the messages on guest phones scroll in the room below.
+    // One scrolling page, top-aligned: the event and its tools, then the messages on guest phones.
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 16.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -107,11 +106,7 @@ internal fun MoreTab(team: TeamCode, ui: TeamUi, actions: TeamActions, onShowCod
             if (ui.publicAlerts.isEmpty()) {
                 EmptyState(painterResource(R.drawable.ic_kind_public), stringResource(R.string.public_alert_none), compact = true)
             }
-            // Many messages scroll inside this section; the page itself only scrolls when the screen is too small.
-            Column(
-                Modifier.fillMaxWidth().heightIn(max = GUEST_MESSAGES_MAX_HEIGHT).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 ui.publicAlerts.forEach { alert -> key(alert.id.value) {
                     Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
                         Row(Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -187,4 +182,3 @@ private fun PublicAlertDialog(onSend: (String) -> Unit, onDismiss: () -> Unit) {
     }
 }
 
-private val GUEST_MESSAGES_MAX_HEIGHT = 320.dp
