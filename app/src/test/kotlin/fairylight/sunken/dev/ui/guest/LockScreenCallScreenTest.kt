@@ -95,6 +95,20 @@ class LockScreenCallScreenTest {
     }
 
     @Test
+    @org.robolectric.annotation.Config(qualifiers = "w320dp-h480dp")
+    fun with_large_text_on_a_small_screen_the_call_status_can_be_scrolled_to() {
+        call.value = GuestAlertState(phase = GuestPhase.SENT, noPeersNearby = true)
+        rule.setContent {
+            val density = androidx.compose.ui.platform.LocalDensity.current
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(density.density, 2f)) {
+                FairylightTheme { LockScreenCallScreen(call = call.value, canCall = true, radioRunning = true, keepOpen = true, onCall = {}, onClose = {}) }
+            }
+        }
+
+        rule.onNodeWithText("No phone nearby").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
     fun a_hold_starting_at_the_last_moment_still_counts() {
         show()
         rule.mainClock.advanceTimeBy(2_990)

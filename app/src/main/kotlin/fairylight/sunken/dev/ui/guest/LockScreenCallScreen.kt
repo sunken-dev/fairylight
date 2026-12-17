@@ -2,6 +2,9 @@ package fairylight.sunken.dev.ui.guest
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
@@ -67,9 +70,6 @@ fun LockScreenCallScreen(
     }
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Box(Modifier.fillMaxSize().safeDrawingPadding()) {
-            IconButton(onClick = onClose, modifier = Modifier.align(Alignment.TopStart).padding(8.dp)) {
-                Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.lock_close))
-            }
             val firefly = @Composable {
                 // The activity vibrates once the call is really out (SentHaptics).
                 BulbButton(onTriggered = onCall, enabled = canCall, onHoldingChange = { holding = it }, vibrateOnCall = false, caption = {
@@ -100,8 +100,9 @@ fun LockScreenCallScreen(
                         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { status() }
                     }
                 } else {
+                    // Centred while it fits; with large text on a small screen it scrolls.
                     Column(
-                        Modifier.fillMaxSize(),
+                        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = maxHeight),
                         verticalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterVertically),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
@@ -109,6 +110,10 @@ fun LockScreenCallScreen(
                         status()
                     }
                 }
+            }
+            // Last, so it lies above the scrolling content and always takes its tap.
+            IconButton(onClick = onClose, modifier = Modifier.align(Alignment.TopStart).padding(8.dp)) {
+                Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.lock_close))
             }
         }
     }
