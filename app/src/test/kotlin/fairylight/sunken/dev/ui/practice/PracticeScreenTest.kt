@@ -23,6 +23,7 @@ import fairylight.sunken.dev.ui.theme.FairylightTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
+import fairylight.sunken.dev.ui.common.said
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -74,9 +75,7 @@ class PracticeScreenTest {
         assertEquals(before, rule.onNode(firefly).getBoundsInRoot())
     }
 
-    private fun regionSaying(text: String) = rule.onNode(
-        hasContentDescription(text) and androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.LiveRegion),
-    )
+    private fun regionSaying(text: String) = rule.onNode(fairylight.sunken.dev.ui.common.liveAreaSaying(text))
 
     @Test
     fun the_next_step_is_announced_by_the_live_region_of_the_step_before() {
@@ -96,16 +95,18 @@ class PracticeScreenTest {
         step = TutorialStep.DONE
         rule.waitForIdle()
 
-        val after = regionSaying("You're ready Need help? Hold the firefly. No answer? Go to the bar or the meeting point.").fetchSemanticsNode().id
-        assertEquals(before, after)
+        val after = regionSaying("You're ready").fetchSemanticsNode()
+        assertEquals(before, after.id)
+        assertEquals("You're ready Need help? Hold the firefly. No answer? Go to the bar or the meeting point.", after.said())
     }
 
     @Test
-    fun the_step_text_is_read_once_by_its_live_region() {
+    fun the_step_text_stays_readable_in_its_live_region() {
         show(TutorialStep.HOLD_BULB)
 
+        regionSaying("Hold the firefly for 2 seconds.").assertExists()
         rule.onNodeWithText("Hold the firefly for 2 seconds.", useUnmergedTree = true)
-            .assert(androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.HideFromAccessibility))
+            .assert(androidx.compose.ui.test.SemanticsMatcher.keyNotDefined(androidx.compose.ui.semantics.SemanticsProperties.HideFromAccessibility))
     }
 
     @Test

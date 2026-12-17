@@ -32,7 +32,7 @@ fun PracticeScreen(
             {
                 val steps = GUIDED_STEPS
                 val current = steps.indexOf(step).coerceAtLeast(0)
-                CoachSteps(steps.size, current, guideOf(steps[current]).announcement()) { index ->
+                CoachSteps(steps.size, current) { index ->
                     val guide = guideOf(steps[index])
                     val done = steps[index] == TutorialStep.DONE
                     CoachMark(
@@ -59,6 +59,3 @@ private fun guideOf(step: TutorialStep): Guide = when (step) {
     TutorialStep.WATCH_STATES -> Guide(null, R.string.tutorial_watch, R.string.action_next, R.string.tutorial_skip)
     else -> Guide(null, R.string.tutorial_wrist, R.string.action_next, R.string.tutorial_skip)
 }
-
-@Composable
-private fun Guide.announcement(): String = listOfNotNull(title?.let { stringResource(it) }, stringResource(text)).joinToString(" ")

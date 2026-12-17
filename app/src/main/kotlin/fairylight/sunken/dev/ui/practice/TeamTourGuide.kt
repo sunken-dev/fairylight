@@ -8,7 +8,7 @@ import fairylight.sunken.dev.team.TeamTutorialStep
 /** The guide of the team tour; [onEnd] closes the tour, skipped or finished. */
 @Composable
 fun TeamTourGuide(step: TeamTutorialStep, onEnd: () -> Unit) {
-    CoachSteps(TeamTutorialStep.entries.size, step.ordinal, announcement(step)) { index ->
+    CoachSteps(TeamTutorialStep.entries.size, step.ordinal) { index ->
         val shown = TeamTutorialStep.entries[index]
         val done = shown == TeamTutorialStep.DONE
         CoachMark(
@@ -18,12 +18,6 @@ fun TeamTourGuide(step: TeamTutorialStep, onEnd: () -> Unit) {
             onPrimary = onEnd,
         )
     }
-}
-
-@Composable
-private fun announcement(step: TeamTutorialStep): String {
-    val text = stringResource(textOf(step))
-    return if (step == TeamTutorialStep.DONE) stringResource(R.string.tutorial_done_title) + " " + text else text
 }
 
 private fun textOf(step: TeamTutorialStep): Int = when (step) {

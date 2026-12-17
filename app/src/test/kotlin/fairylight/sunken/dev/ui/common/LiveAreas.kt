@@ -32,7 +32,9 @@ fun SemanticsNodeInteractionsProvider.controlsInLiveRegions(): List<String> =
         .filter { SemanticsActions.OnClick in it.config || SemanticsActions.SetText in it.config }
         .map { it.label() }
 
-private fun SemanticsNode.descendants(): List<SemanticsNode> = children.flatMap { listOf(it) + it.descendants() }
+/** The nodes inside, as far as screen readers see them: placed, and not below a node that clears its content's semantics. */
+private fun SemanticsNode.descendants(): List<SemanticsNode> =
+    children.filter { it.layoutInfo.isPlaced }.flatMap { child -> listOf(child) + if (child.config.isClearingSemantics) emptyList() else child.descendants() }
 
 private fun SemanticsNode.label(): String =
     (config.getOrNull(SemanticsProperties.ContentDescription) ?: config.getOrNull(SemanticsProperties.Text)?.map { it.text })?.joinToString()

@@ -3,9 +3,10 @@ package fairylight.sunken.dev.ui.practice
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
+import fairylight.sunken.dev.ui.common.controlsInLiveRegions
+import fairylight.sunken.dev.ui.common.liveAreaSaying
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -22,7 +23,7 @@ class TeamTourGuideTest {
     @get:Rule
     val rule = createComposeRule()
 
-    private fun regionSaying(text: String) = rule.onNode(hasContentDescription(text) and SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion))
+    private fun regionSaying(text: String) = rule.onNode(liveAreaSaying(text))
 
     @Test
     fun the_next_step_is_announced_by_the_live_region_of_the_step_before() {
@@ -35,6 +36,14 @@ class TeamTourGuideTest {
 
         val after = regionSaying("Tap “I'm coming”. The guest sees someone is on the way.").fetchSemanticsNode().id
         assertEquals(before, after)
+    }
+
+    @Test
+    fun the_buttons_are_stops_of_their_own_outside_the_live_region() {
+        rule.setContent { FairylightTheme { TeamTourGuide(TeamTutorialStep.DONE, onEnd = {}) } }
+
+        assertEquals(emptyList<String>(), rule.controlsInLiveRegions())
+        rule.onNode(hasText("Finish") and hasClickAction()).assertExists()
     }
 
     @Test
