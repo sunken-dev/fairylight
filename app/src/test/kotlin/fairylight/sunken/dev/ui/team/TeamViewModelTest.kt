@@ -7,6 +7,7 @@ import fairylight.core.MeshNode
 import fairylight.core.MeshStore
 import fairylight.core.MonotonicClock
 import fairylight.core.PeerId
+import fairylight.core.ZoneId
 import fairylight.core.event.EventInfo
 import fairylight.sunken.dev.crypto.EventKeys
 import fairylight.sunken.dev.team.TeamSession
@@ -24,6 +25,8 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
@@ -151,5 +154,76 @@ class TeamViewModelTest {
         assertEquals(false, earlier.busy.value)
         assertEquals(true, current.busy.value)
         vm.viewModelScope.cancel()
+    }
+
+    private fun TestScope.zoneViewModel(session: TeamSession, used: MutableList<ZoneId>) = TeamViewModel(
+        sessions = MutableStateFlow(session),
+        myZone = MutableStateFlow(null),
+        onZoneUsed = { used += it },
+        clock = MonotonicClock { testScheduler.currentTime },
+        wallClock = { hour },
+    )
+
+    @Test
+    fun calling_the_team_from_a_zone_makes_it_my_zone() = runTest(dispatcher) {
+        val used = mutableListOf<ZoneId>()
+        val vm = zoneViewModel(session(eventId = 1, member = 11), used)
+
+        vm.callTeam(ZoneId(0))
+        runCurrent()
+
+        assertEquals(listOf(ZoneId(0)), used)
+        vm.viewModelScope.cancel()
+    }
+
+    @Test
+    fun a_team_call_that_was_not_sent_leaves_my_zone() = runTest(dispatcher) {
+        val used = mutableListOf<ZoneId>()
+        val vm = zoneViewModel(session(eventId = 1, member = 11), used)
+
+        vm.callTeam(ZoneId(5))
+        runCurrent()
+
+        assertEquals(emptyList<ZoneId>(), used)
+        vm.viewModelScope.cancel()
+    }
+
+    @Test
+    fun reporting_from_a_zone_makes_it_my_zone() = runTest(dispatcher) {
+        val used = mutableListOf<ZoneId>()
+        val vm = zoneViewModel(session(eventId = 1, member = 11), used)
+
+        vm.report("17", ZoneId(0))
+        runCurrent()
+
+        assertEquals(listOf(ZoneId(0)), used)
+        vm.viewModelScope.cancel()
+    }
+
+    @Test
+    fun a_report_that_was_not_sent_leaves_my_zone() = runTest(dispatcher) {
+        val used = mutableListOf<ZoneId>()
+        val vm = zoneViewModel(session(eventId = 1, member = 11), used)
+
+        vm.report("17", ZoneId(5))
+        runCurrent()
+
+        assertEquals(emptyList<ZoneId>(), used)
+        vm.viewModelScope.cancel()
+    }
+
+    @Test
+    fun no_old_team_code_banner_without_an_old_code_seen() {
+        assertFalse(showsOldCodeBanner(olderCodeSeenAt = null, wallNow = hour))
+    }
+
+    @Test
+    fun the_old_team_code_banner_shows_until_just_before_ten_minutes() {
+        assertTrue(showsOldCodeBanner(olderCodeSeenAt = hour, wallNow = hour + 10 * 60_000L - 1))
+    }
+
+    @Test
+    fun the_old_team_code_banner_goes_after_ten_minutes() {
+        assertFalse(showsOldCodeBanner(olderCodeSeenAt = hour, wallNow = hour + 10 * 60_000L))
     }
 }

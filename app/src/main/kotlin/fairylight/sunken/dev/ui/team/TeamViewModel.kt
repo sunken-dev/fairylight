@@ -75,7 +75,7 @@ class TeamViewModel(
             statuses = part.statuses,
             missing = part.missing,
             busy = part.busy,
-            olderCodeSeen = part.olderAt != null && wallNow - part.olderAt < OLD_CODE_BANNER_MILLIS,
+            olderCodeSeen = showsOldCodeBanner(part.olderAt, wallNow),
             publicAlerts = part.publicAlerts,
             batteries = part.batteries,
             myMember = session.memberId,
@@ -120,7 +120,6 @@ class TeamViewModel(
     companion object {
         /** How long [resolve] and [markFound] wait for an undo. */
         const val UNDO_MILLIS = 5_000L
-        private const val OLD_CODE_BANNER_MILLIS = 10 * 60_000L
     }
 
     /** Runs [action] with the session current at the tap. */
@@ -195,6 +194,12 @@ class TeamViewModel(
         withSession { session -> if (session.reportSighting(who, zone, note)) onZoneUsed(zone) }
     }
 }
+
+/** Whether the team home still warns that a teammate uses an old team code, last seen at [olderCodeSeenAt]: for ten minutes. */
+internal fun showsOldCodeBanner(olderCodeSeenAt: Long?, wallNow: Long): Boolean =
+    olderCodeSeenAt != null && wallNow - olderCodeSeenAt < OLD_CODE_BANNER_MILLIS
+
+private const val OLD_CODE_BANNER_MILLIS = 10 * 60_000L
 
 enum class HeldKind { RESOLVED, FOUND }
 
