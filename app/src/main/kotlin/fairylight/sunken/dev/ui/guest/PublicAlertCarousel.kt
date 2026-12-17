@@ -19,6 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -50,6 +51,8 @@ fun PublicAlertCarousel(alerts: List<ShownPublicAlert>, modifier: Modifier = Mod
     if (alerts.isEmpty()) return
     val pager = rememberPagerState { alerts.size }
     val reducedMotion = LocalReducedMotion.current
+    // Read by the pager when the page count changes, before its own content is composed again.
+    val shown by rememberUpdatedState(alerts)
     val newest = alerts.first().id
     // A new message is shown at once, wherever the guest had swiped to.
     LaunchedEffect(newest) { if (reducedMotion) pager.scrollToPage(0) else pager.animateScrollToPage(0) }
@@ -65,10 +68,10 @@ fun PublicAlertCarousel(alerts: List<ShownPublicAlert>, modifier: Modifier = Mod
             val row = subcompose("pager") {
                 HorizontalPager(
                     state = pager,
-                    key = { alerts[it].id.value },
+                    key = { shown[it].id.value },
                     pageSpacing = 12.dp,
                     modifier = Modifier.fillMaxWidth().height(tallest.toDp()),
-                ) { page -> PublicAlertCard(alerts[page], page, alerts.size, live = page == 0, modifier = Modifier.fillMaxSize()) }
+                ) { page -> PublicAlertCard(shown[page], page, shown.size, live = page == 0, modifier = Modifier.fillMaxSize()) }
             }.map { it.measure(loose) }
             layout(constraints.maxWidth, row.maxOf { it.height }) { row.forEach { it.place(0, 0) } }
         }

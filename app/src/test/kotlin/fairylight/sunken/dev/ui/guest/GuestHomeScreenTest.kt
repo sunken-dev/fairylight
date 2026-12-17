@@ -1,6 +1,8 @@
 package fairylight.sunken.dev.ui.guest
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -163,6 +165,26 @@ class GuestHomeScreenTest {
         val longNode = rule.onNode(hasText(long) and SemanticsMatcher.keyIsDefined(SemanticsProperties.StateDescription))
         longNode.assertIsDisplayed()
         assertEquals("swiping never changes the height", shortHeight, longNode.getBoundsInRoot().height)
+    }
+
+    @Test
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE) // Real text measurement: long text wraps.
+    fun a_new_longer_public_alert_makes_the_row_taller() {
+        val short = fairylight.core.ShownPublicAlert(MessageId(1), 10, "Short")
+        val long = fairylight.core.ShownPublicAlert(MessageId(2), 20, "Please use the side exit next to the bar because the main stairs are being cleaned right now. ".repeat(3).trim())
+        var alerts by androidx.compose.runtime.mutableStateOf(listOf(short))
+        rule.setContent {
+            FairylightTheme {
+                GuestHomeScreen(ui = state(GuestPhase.IDLE), practiceBanner = false, onBulbTriggered = {}, onWristNumberSubmitted = {}, onOpenSettings = {}, publicAlerts = alerts)
+            }
+        }
+        val before = rule.onNodeWithText("Short").getBoundsInRoot().height
+
+        alerts = listOf(long, short)
+        rule.waitForIdle()
+
+        val after = rule.onNode(hasText(long.text) and SemanticsMatcher.keyIsDefined(SemanticsProperties.StateDescription)).getBoundsInRoot().height
+        assertTrue("$before before, $after after", after > before)
     }
 
     @Test
