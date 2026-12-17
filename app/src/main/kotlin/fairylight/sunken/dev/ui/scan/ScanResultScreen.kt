@@ -19,7 +19,12 @@ import androidx.compose.material3.Text
 import androidx.compose.foundation.focusable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import fairylight.sunken.dev.ui.guest.SavedWristNumberInput
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.Alignment
@@ -45,6 +50,8 @@ fun ScanResultContent(
     onRetry: () -> Unit,
     onOpenSecuritySettings: () -> Unit,
     modifier: Modifier = Modifier,
+    /** The wristband number a guest gives right after joining, cleaned; saved for every call tonight. */
+    onWristNumber: (String) -> Unit = {},
 ) {
     fairylight.sunken.dev.ui.common.CenteredColumn(modifier) {
         when (outcome) {
@@ -63,7 +70,17 @@ fun ScanResultContent(
                 )
                 if (outcome.clockWarning) GuestStatusCard(stringResource(R.string.scan_clock_warning), StatusTone.WARNING)
                 if (outcome.conflict) GuestStatusCard(stringResource(R.string.scan_conflict), StatusTone.WARNING)
-                Button(onClick = onDone, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.scan_done)) }
+                // Asked now, so a guest in trouble only has to hold the firefly.
+                val identity = (outcome.mode as? EventMode.Guest)?.entrance?.event?.identity?.takeIf { it.allowsNumber }
+                var number by rememberSaveable { mutableStateOf("") }
+                if (identity != null) SavedWristNumberInput(identity, number, onValueChange = { number = it })
+                Button(
+                    onClick = {
+                        identity?.limit(number)?.takeIf { it.isNotEmpty() }?.let(onWristNumber)
+                        onDone()
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text(stringResource(R.string.scan_done)) }
             }
             is ScanOutcome.Refused -> {
                 Icon(Icons.Filled.Warning, contentDescription = null, tint = MaterialTheme.colorScheme.error)

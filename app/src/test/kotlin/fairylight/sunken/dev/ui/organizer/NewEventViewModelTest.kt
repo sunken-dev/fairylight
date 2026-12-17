@@ -84,6 +84,21 @@ class NewEventViewModelTest {
     }
 
     @Test
+    fun loud_and_silent_alarms_exclude_each_other() {
+        vm.setName("Party")
+        assertEquals(false, vm.state.value.loudAlarms)
+        vm.setLoudAlarms(true)
+        vm.setSilentAlarms(true)
+        assertEquals(false, vm.state.value.loudAlarms)
+        vm.setLoudAlarms(true)
+        assertEquals(false, vm.state.value.silentAlarms)
+        vm.create(deviceSecure = true)
+        val event = (repo.mode.value as EventMode.Team).team.event
+        assertEquals(true, event.loudAlarms)
+        assertEquals(false, event.silentAlarms)
+    }
+
+    @Test
     fun the_end_can_be_picked_up_to_a_month_ahead() {
         val zone = java.time.ZoneId.of("Europe/Vienna")
         val today = java.time.Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
@@ -156,7 +171,7 @@ class NewEventViewModelTest {
     @Test
     fun create_carries_how_guests_identify_themselves() {
         vm.setName("Party")
-        assertEquals("names are the default", GuestIdentity.NAME, vm.state.value.identity)
+        assertEquals("wristband numbers are the default", GuestIdentity.WRIST_NUMBER, vm.state.value.identity)
         vm.setIdentity(GuestIdentity.NAME_OR_NUMBER)
         assertEquals(true, vm.create(deviceSecure = true))
         assertEquals(GuestIdentity.NAME_OR_NUMBER, (repo.mode.value as EventMode.Team).team.event.identity)
@@ -170,6 +185,15 @@ class NewEventViewModelTest {
         vm.setReporterPicksZone(false)
         assertEquals(true, vm.create(deviceSecure = true))
         assertEquals(false, (repo.mode.value as EventMode.Team).team.event.reporterPicksZone)
+    }
+
+    @Test
+    fun default_name_is_the_party_of_the_weekday_in_the_phones_language() {
+        // 2026-12-16 is a Wednesday.
+        val wednesday = java.time.LocalDate.of(2026, 12, 16).atTime(20, 0).atZone(java.time.ZoneId.of("Europe/Vienna")).toInstant().toEpochMilli()
+        val zone = java.time.ZoneId.of("Europe/Vienna")
+        assertEquals("Party on Wednesday", NewEventViewModel.partyName("Party on %1\$s", wednesday, zone, java.util.Locale.ENGLISH))
+        assertEquals("Party am Mittwoch", NewEventViewModel.partyName("Party am %1\$s", wednesday, zone, java.util.Locale.GERMAN))
     }
 
     @Test

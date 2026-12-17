@@ -9,7 +9,12 @@
     <string name="settings_language">Sprache</string>
     <string name="settings_language_summary">App-Sprache wählen</string>
     <string name="settings_about">Über die App</string>
-    <string name="settings_version">Version %1$s</string>
+    <string name="settings_group_tonight">Heutige Veranstaltung</string>
+    <string name="settings_wrist">Armbandnummer</string>
+    <string name="settings_wrist_unset">Noch nicht angegeben</string>
+    <string name="settings_wrist_set">%1$s · wird bei jedem Ruf mitgeschickt</string>
+    <string name="settings_wrist_save">Speichern</string>
+    <string name="settings_version">Version %1$s · Build %2$d · %3$s</string>
     <string name="bulb_label">2 Sekunden halten,\num das Awareness-Team zu rufen</string>
     <string name="bulb_action">Awareness-Team rufen</string>
     <string name="bulb_confirm_title">Awareness-Team rufen?</string>
@@ -24,6 +29,7 @@
     <string name="guest_no_code">Scanne den Gäste-Code, um zu sehen, wann das Team deinen Ruf hat.</string>
     <string name="wrist_label">Armbandnummer (optional)</string>
     <string name="wrist_hint">Nur das Team kann sie lesen.</string>
+    <string name="wrist_ahead_hint">Wird bei jedem Ruf mitgeschickt. Nur das Team kann sie lesen.</string>
     <string name="wrist_send">Nummer senden</string>
     <string name="wrist_sent">Armbandnummer gesendet</string>
     <string name="practice_banner">Es wird nichts gesendet</string>
@@ -64,7 +70,7 @@
     <string name="vendor_vivo">vivo: Einstellungen › Akku › Stromverbrauch im Hintergrund › Fairylight › Erlauben.</string>
     <string name="vendor_other">Öffne die App-Einstellungen. Achte darauf, dass nichts Fairylight im Hintergrund stoppt.</string>
     <string name="setup_ready_title">Du bist startklar</string>
-    <string name="setup_ready_text">Lass Bluetooth während der Party an.</string>
+    <string name="setup_ready_text">Lass Bluetooth während der Party an. Schalte auch NFC ein, um Veranstaltungscodes von Handy zu Handy weiterzugeben.</string>
     <string name="setup_ready_action">Weiter</string>
     <string name="banner_permissions">Eine Berechtigung fehlt. Rufe können nicht weitergegeben werden.</string>
     <string name="banner_location">Der Standort ist aus. Fairylight findet keine Handys in der Nähe.</string>
@@ -96,6 +102,7 @@
     <string name="scan_expired">Dieser Code ist abgelaufen.</string>
     <string name="organizer_new_event">Neue Veranstaltung</string>
     <string name="organizer_name">Name der Veranstaltung</string>
+    <string name="organizer_default_name">Party am %1$s</string>
     <string name="organizer_end">Party endet</string>
     <string name="organizer_zones">Bereiche</string>
     <string name="organizer_remove_zone">Bereich %1$s entfernen</string>
@@ -118,6 +125,8 @@
     <string name="codes_entrance_description">Gäste-Code für %1$s</string>
     <string name="codes_team_description">Team-Code für %1$s</string>
     <string name="codes_info">Version %1$d · gültig bis %2$s</string>
+    <string name="codes_nfc_hint">Oder beide Handys Rücken an Rücken halten (NFC).</string>
+    <string name="nfc_invite_service">Fairylight-Veranstaltungscodes</string>
     <string name="codes_share">Teilen</string>
     <string name="codes_go_to_event">Zur Veranstaltung</string>
     <string name="codes_team_warning">Wer den Code hat, tritt als Team auf.</string>
@@ -413,6 +422,8 @@
     </plurals>
     <string name="organizer_silent_alarms">Stumme Rufe</string>
     <string name="organizer_silent_alarms_hint">Handys vibrieren bei Rufen nur.</string>
+    <string name="organizer_loud_alarms">Laute Rufe</string>
+    <string name="organizer_loud_alarms_hint">Handys klingeln mit voller Lautstärke, auch im Lautlos-Modus.</string>
     <string name="organizer_default_alarm_sound">App-Alarmton verwenden</string>
     <string name="organizer_default_alarm_sound_hint">Handys klingeln mit dem eigenen Ton von Fairylight.</string>
     <string name="alert_tone_app">Fairylight-Alarm</string>
@@ -421,6 +432,7 @@
     <string name="alert_tone_other">Anderer Ton …</string>
     <string name="alert_tone_other_named">Anderer: %1$s</string>
     <string name="alert_rule_silent">Für die heutige Veranstaltung vibrieren Rufe nur (Vorgabe der Organisation).</string>
+    <string name="alert_rule_loud">Für die heutige Veranstaltung klingeln Rufe mit voller Lautstärke, auch im Lautlos-Modus (Vorgabe der Organisation).</string>
     <string name="alert_rule_app_sound">Für die heutige Veranstaltung klingeln Rufe mit dem Fairylight-Alarm (Vorgabe der Organisation).</string>
     <string name="note_channel_team">Team-Neuigkeiten</string>
     <string name="note_channel_guest">Nachrichten vom Awareness-Team</string>
@@ -448,6 +460,9 @@
     <string name="history_team_beacon">Beacon verschoben nach %1$s</string>
     <string name="history_encrypted_lock">Verschlüsselt</string>
     <string name="sighting_show_all">alle Meldungen zu dieser Person zeigen</string>
+    <string name="sighting_show_less">nur die neueste Meldung zeigen</string>
+    <string name="state_expanded">Ausgeklappt</string>
+    <string name="state_collapsed">Eingeklappt</string>
     <string name="settings_share_app">App teilen</string>
     <string name="settings_share_app_summary">Fairylight als APK an ein anderes Handy schicken</string>
     <string name="settings_share_app_split">Diese Fairylight-Installation kam in Teilen aus einem Store und lässt sich nicht als eine Datei teilen.</string>

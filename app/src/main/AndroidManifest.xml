@@ -32,6 +32,11 @@
     <uses-feature
         android:name="android.hardware.camera"
         android:required="false" />
+    <!-- Optional: handing over event codes by holding two phones together. -->
+    <uses-permission android:name="android.permission.NFC" />
+    <uses-feature
+        android:name="android.hardware.nfc.hce"
+        android:required="false" />
 
     <application
         android:name=".FairylightApp"
@@ -77,7 +82,33 @@
                     android:host="fairylight.sunken.dev"
                     android:pathPrefix="/e" />
             </intent-filter>
+            <!-- Codes read by NFC from a phone on its Event codes screen (nfc/NfcInviteService). -->
+            <intent-filter>
+                <action android:name="android.nfc.action.NDEF_DISCOVERED" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data
+                    android:scheme="https"
+                    android:host="fairylight.sunken.dev"
+                    android:pathPrefix="/e" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.nfc.action.NDEF_DISCOVERED" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/vnd.dev.sunken.fairylight" />
+            </intent-filter>
         </activity>
+
+        <service
+            android:name=".nfc.NfcInviteService"
+            android:exported="true"
+            android:permission="android.permission.BIND_NFC_SERVICE">
+            <intent-filter>
+                <action android:name="android.nfc.cardemulation.action.HOST_APDU_SERVICE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.nfc.cardemulation.host_apdu_service"
+                android:resource="@xml/nfc_invite_aid" />
+        </service>
 
         <service
             android:name=".service.MeshService"

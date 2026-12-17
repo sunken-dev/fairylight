@@ -76,6 +76,9 @@ class AppContainer(context: Context, storageAead: Aead?, onEventEnded: ((String)
     private val announceEventEnded: (String) -> Unit = onEventEnded ?: EventEndedNotifier(context.applicationContext)::show
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val clock = MonotonicClock { SystemClock.elapsedRealtime() }
+
+    /** A leaving team phone's goodbye: the radio and the event's messages outlast the event by a moment. */
+    val farewell = fairylight.sunken.dev.service.Farewell { clock.nowMillis() }
     val random = SecureRandom()
 
     val settings = SettingsRepository(context.applicationContext.settingsDataStore)
@@ -109,7 +112,26 @@ class AppContainer(context: Context, storageAead: Aead?, onEventEnded: ((String)
     val realTracker = GuestAlertTracker(clock, verifier = null).also { appScope.followNode(it, realNode) }
 
     /** The guest's call, shared by the firefly and the lock-screen tile so only one goes out at a time. */
-    val guestCaller by lazy { fairylight.sunken.dev.guest.GuestCaller(realNode, realTracker, { currentEventId.value }, radio::strongestAnchorZone) }
+    val guestCaller by lazy {
+        fairylight.sunken.dev.guest.GuestCaller(
+            realNode,
+            realTracker,
+            { currentEventId.value },
+            radio::strongestAnchorZone,
+            savedWristNumber = {
+                val event = events.mode.value.event
+                val number = event?.identity?.takeIf { it.allowsNumber }
+                    ?.limit(settings.wristNumber(event.eventId).first().orEmpty())?.takeIf { it.isNotEmpty() }
+                val sealer = wristSealer.value
+                if (number != null && sealer != null) sealer to number else null
+            },
+        )
+    }
+
+    /** The guest's wristband number given ahead for tonight's event; null when none. */
+    val savedWristNumber: StateFlow<String?> by lazy {
+        currentEventId.flatMapLatest { id -> id?.let(settings::wristNumber) ?: flowOf(null) }.stateIn(appScope, SharingStarted.Eagerly, null)
+    }
 
     val currentEventId: StateFlow<EventId?> =
         events.mode.map { it.event?.eventId }.stateIn(appScope, SharingStarted.Eagerly, events.mode.value.event?.eventId)
@@ -226,6 +248,7 @@ class AppContainer(context: Context, storageAead: Aead?, onEventEnded: ((String)
         if (events.mode.value.event == null) appScope.launch { settings.clearTeamZone() }
         var previousEvent = events.mode.value.event?.eventId
         var currentTeam: TeamCode? = null
+        var forgetLater: kotlinx.coroutines.Job? = null
         appScope.launch(start = CoroutineStart.UNDISPATCHED) {
             events.mode.collect { mode ->
                 val teamCode = (mode as? EventMode.Team)?.team
@@ -266,10 +289,26 @@ class AppContainer(context: Context, storageAead: Aead?, onEventEnded: ((String)
                 if (previousEvent != null && currentEvent != previousEvent) {
                     realTracker.reset()
                     // Everything of the event just left is wiped (spec: Data lifetime): received
-                    // and relayed messages, stored settings of it and the technical log.
-                    realNode.forgetAll()
+                    // and relayed messages, stored settings of it and the technical log. The messages
+                    // wait for a leaving team phone's goodbye, which is one of them.
+                    forgetLater?.cancel()
+                    val wait = farewell.remainingMillis()
+                    forgetLater = if (wait == 0L) {
+                        realNode.forgetAll()
+                        null
+                    } else {
+                        appScope.launch {
+                            delay(wait)
+                            realNode.forgetAll()
+                        }
+                    }
                     techLog.clear()
                     appScope.launch { settings.clearEventData() }
+                } else if (currentEvent != null && forgetLater?.isActive == true) {
+                    // Another event joined during the goodbye: the old messages go before the new ones come.
+                    forgetLater?.cancel()
+                    forgetLater = null
+                    realNode.forgetAll()
                 }
                 previousEvent = currentEvent
             }
@@ -314,13 +353,13 @@ class AppContainer(context: Context, storageAead: Aead?, onEventEnded: ((String)
     }
 
     /**
-     * Leaves tonight's event on the user's request. A team phone first tells its teammates it left
-     * and keeps the radio on for [LEAVE_GRACE_MILLIS], so that last status gets out.
+     * Leaves tonight's event on the user's request, at once. A team phone first queues the status
+     * that tells its teammates it left; [farewell] keeps the radio on until it is out.
      */
     suspend fun leaveEvent() {
         _team.value?.let { session ->
             session.announceLeaving()
-            delay(LEAVE_GRACE_MILLIS)
+            farewell.start()
         }
         events.leave()
     }
@@ -414,9 +453,6 @@ internal fun advertisesOpenCall(state: fairylight.core.GuestAlertState, now: Lon
 
 private const val FINDABLE_AFTER_COMING_MILLIS = 15 * 60_000L
 private const val NO_SIGNAL_DBM = -100
-
-/** How long a leaving team phone keeps its radio on, so its "left" status reaches the others. */
-private const val LEAVE_GRACE_MILLIS = 3_000L
 
 /** One-way: member ids of two events cannot be linked to the same phone. */
 private fun memberIdFor(salt: Long, eventId: EventId): Long {

@@ -67,4 +67,40 @@ class GuestCallerTest {
         assertEquals(false, second)
         assertEquals(1, guest.held().count { it.body is GuestAlert })
     }
+
+    @Test
+    fun a_saved_wristband_number_follows_the_call_sealed_for_it() = runTest {
+        val air = InMemoryAir()
+        val guest = MeshNode(PeerId(1), air.radioFor(PeerId(1)), MeshStore(clock), backgroundScope)
+        val team = MeshNode(PeerId(2), air.radioFor(PeerId(2)), MeshStore(clock), backgroundScope)
+        air.link(PeerId(1), PeerId(2))
+        val atTeam = mutableListOf<fairylight.core.Envelope>()
+        backgroundScope.launch { team.delivered.collect { atTeam += it } }
+        val tracker = GuestAlertTracker(clock) { _, _ -> true }
+        val sealer = fairylight.sunken.dev.crypto.WristNumberSealer { id, number -> "${id.value}:$number".encodeToByteArray() }
+        val caller = GuestCaller(guest, tracker, eventId = { EventId(7) }, zoneHint = { null }, savedWristNumber = { sealer to "17" })
+        testScheduler.runCurrent()
+
+        assertTrue(caller.call())
+        testScheduler.runCurrent()
+        val call = atTeam.single { it.body is GuestAlert }
+        val number = atTeam.single { it.body is fairylight.core.WristNumber }.body as fairylight.core.WristNumber
+        assertEquals(call.id, number.alertId)
+        assertEquals("${call.id.value}:17", number.ciphertext.decodeToString())
+    }
+
+    @Test
+    fun without_a_saved_number_only_the_call_goes_out() = runTest {
+        val air = InMemoryAir()
+        val guest = MeshNode(PeerId(1), air.radioFor(PeerId(1)), MeshStore(clock), backgroundScope)
+        val team = MeshNode(PeerId(2), air.radioFor(PeerId(2)), MeshStore(clock), backgroundScope)
+        air.link(PeerId(1), PeerId(2))
+        val atTeam = mutableListOf<fairylight.core.Envelope>()
+        backgroundScope.launch { team.delivered.collect { atTeam += it } }
+        val caller = GuestCaller(guest, GuestAlertTracker(clock) { _, _ -> true }, eventId = { EventId(7) }, zoneHint = { null })
+        testScheduler.runCurrent()
+        assertTrue(caller.call())
+        testScheduler.runCurrent()
+        assertEquals(listOf(GuestAlert::class), atTeam.map { it.body::class })
+    }
 }

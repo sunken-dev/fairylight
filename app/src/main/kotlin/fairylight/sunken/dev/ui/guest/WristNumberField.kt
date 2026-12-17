@@ -47,12 +47,7 @@ fun WristNumberField(
     Column(modifier.liftAboveKeyboard(MaterialTheme.colorScheme.surfaceContainerHigh), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(
             value = value,
-            onValueChange = { input ->
-                val allowed = if (byName) input.filterNot(Char::isISOControl) else input.filter(Char::isDigit)
-                // Final cleaning happens on sending (GuestIdentity.limit); here only keep it short without halving a character.
-                val end = if (allowed.length > identity.maxLength && Character.isHighSurrogate(allowed[identity.maxLength - 1])) identity.maxLength - 1 else identity.maxLength
-                value = allowed.take(end)
-            },
+            onValueChange = { value = typed(identity, it) },
             label = { Text(stringResource(labelText)) },
             supportingText = { Text(stringResource(R.string.wrist_hint)) },
             singleLine = true,
@@ -74,4 +69,32 @@ fun WristNumberField(
             Text(stringResource(sendText))
         }
     }
+}
+
+/**
+ * What the field keeps while typing: digits for wrist numbers, otherwise text without control characters.
+ * Final cleaning happens on sending (GuestIdentity.limit); here only keep it short without halving a character.
+ */
+internal fun typed(identity: GuestIdentity, input: String): String {
+    val allowed = if (identity.allowsName) input.filterNot(Char::isISOControl) else input.filter(Char::isDigit)
+    val end = if (allowed.length > identity.maxLength && Character.isHighSurrogate(allowed[identity.maxLength - 1])) identity.maxLength - 1 else identity.maxLength
+    return allowed.take(end)
+}
+
+/** The wristband number (or name) given ahead, sent with every call of tonight's event. */
+@Composable
+fun SavedWristNumberInput(identity: GuestIdentity, value: String, onValueChange: (String) -> Unit, modifier: Modifier = Modifier) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = { onValueChange(typed(identity, it)) },
+        label = { Text(stringResource(if (identity.allowsName) R.string.name_or_number_label else R.string.wrist_label)) },
+        supportingText = { Text(stringResource(R.string.wrist_ahead_hint)) },
+        singleLine = true,
+        keyboardOptions = if (identity.allowsName) {
+            KeyboardOptions(keyboardType = KeyboardType.Text, capitalization = KeyboardCapitalization.Words, autoCorrectEnabled = false)
+        } else {
+            KeyboardOptions(keyboardType = KeyboardType.NumberPassword)
+        },
+        modifier = modifier.fillMaxWidth(),
+    )
 }

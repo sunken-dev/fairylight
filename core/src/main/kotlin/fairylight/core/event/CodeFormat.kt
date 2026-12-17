@@ -32,6 +32,8 @@ object CodeFormat {
     /** Placeholder host of codes made before the app had its own domain; still accepted. */
     private const val LEGACY_ENTRANCE_PREFIX = "https://fairylight.example/e#"
     private const val TEAM_PREFIX = "FLT1:"
+    /** Same layout as [FORMAT_VERSION_WITH_HEARTBEAT]; only team codes with loud alarms use it, so older apps say "update" instead of "invalid". */
+    private const val FORMAT_VERSION_WITH_LOUD_ALARMS: Byte = 5
     private const val FORMAT_VERSION_WITH_HEARTBEAT: Byte = 4
     private const val FORMAT_VERSION: Byte = 3
     private const val FORMAT_VERSION_WITHOUT_FLAGS: Byte = 2
@@ -41,8 +43,10 @@ object CodeFormat {
     private const val FLAG_NO_TEAM_CHAT = 4
     private const val FLAG_SILENT_ALARMS = 8
     private const val FLAG_DEFAULT_ALARM_SOUND = 16
+    /** Team codes only, in format [FORMAT_VERSION_WITH_LOUD_ALARMS]: guests do not ring and must still join with older apps. */
+    private const val FLAG_LOUD_ALARMS = 32
     private const val FLAGS_BEFORE_THE_BYTE = FLAG_REPORTER_PICKS_ZONE or FLAG_PUBLIC_ALERTS
-    private const val KNOWN_FLAGS = FLAG_REPORTER_PICKS_ZONE or FLAG_PUBLIC_ALERTS or FLAG_NO_TEAM_CHAT or FLAG_SILENT_ALARMS or FLAG_DEFAULT_ALARM_SOUND
+    private const val KNOWN_FLAGS = FLAG_REPORTER_PICKS_ZONE or FLAG_PUBLIC_ALERTS or FLAG_NO_TEAM_CHAT or FLAG_SILENT_ALARMS or FLAG_DEFAULT_ALARM_SOUND or FLAG_LOUD_ALARMS
     private const val KIND_ENTRANCE: Byte = 1
     private const val KIND_TEAM: Byte = 2
     private const val MAX_KEY_BYTES = 4_096
@@ -87,10 +91,17 @@ object CodeFormat {
         validate(event)
         val name = event.name.encodeToByteArray()
         val zones = event.zones.map { it.encodeToByteArray() }
-        val withHeartbeat = kind == KIND_TEAM && event.heartbeatMinutes != EventInfo.DEFAULT_HEARTBEAT_MINUTES
+        val loud = kind == KIND_TEAM && event.loudAlarms
+        val withHeartbeat = loud || (kind == KIND_TEAM && event.heartbeatMinutes != EventInfo.DEFAULT_HEARTBEAT_MINUTES)
         val size = 2 + 4 + 2 + name.size + 8 + 8 + 4 + 1 + zones.sumOf { 2 + it.size } + 2 + (if (withHeartbeat) 1 else 0) + keys.sumOf { 2 + it.size }
         val buffer = ByteBuffer.allocate(size)
-            .put(if (withHeartbeat) FORMAT_VERSION_WITH_HEARTBEAT else FORMAT_VERSION).put(kind)
+            .put(
+                when {
+                    loud -> FORMAT_VERSION_WITH_LOUD_ALARMS
+                    withHeartbeat -> FORMAT_VERSION_WITH_HEARTBEAT
+                    else -> FORMAT_VERSION
+                },
+            ).put(kind)
             .putInt(event.eventId.value)
         buffer.putBlob(name)
         buffer.putLong(event.createdAtMillis).putLong(event.expiresAtMillis).putInt(event.version)
@@ -102,7 +113,8 @@ object CodeFormat {
                 (if (event.publicAlerts) FLAG_PUBLIC_ALERTS else 0) or
                 (if (event.teamChat) 0 else FLAG_NO_TEAM_CHAT) or
                 (if (event.silentAlarms) FLAG_SILENT_ALARMS else 0) or
-                (if (event.defaultAlarmSound) FLAG_DEFAULT_ALARM_SOUND else 0)).toByte(),
+                (if (event.defaultAlarmSound) FLAG_DEFAULT_ALARM_SOUND else 0) or
+                (if (event.loudAlarms && kind == KIND_TEAM) FLAG_LOUD_ALARMS else 0)).toByte(),
         )
         if (withHeartbeat) buffer.put(event.heartbeatMinutes.toByte())
         keys.forEach {
@@ -114,7 +126,7 @@ object CodeFormat {
 
     private fun read(buffer: ByteBuffer, expectedKind: Byte): DecodedCode {
         val format = buffer.get()
-        if (format !in FORMAT_VERSION_WITHOUT_IDENTITY..FORMAT_VERSION_WITH_HEARTBEAT) return DecodedCode.Invalid(InvalidReason.UNSUPPORTED_VERSION)
+        if (format !in FORMAT_VERSION_WITHOUT_IDENTITY..FORMAT_VERSION_WITH_LOUD_ALARMS) return DecodedCode.Invalid(InvalidReason.UNSUPPORTED_VERSION)
         require(buffer.get() == expectedKind) { "Kind does not match prefix" }
         val eventId = EventId(buffer.getInt())
         val name = buffer.getBlob().decodeToString()
@@ -140,6 +152,7 @@ object CodeFormat {
             teamChat = flags and FLAG_NO_TEAM_CHAT == 0,
             silentAlarms = flags and FLAG_SILENT_ALARMS != 0,
             defaultAlarmSound = flags and FLAG_DEFAULT_ALARM_SOUND != 0,
+            loudAlarms = flags and FLAG_LOUD_ALARMS != 0,
             heartbeatMinutes = heartbeat,
         ).also(::validate)
         val decoded = if (expectedKind == KIND_ENTRANCE) {

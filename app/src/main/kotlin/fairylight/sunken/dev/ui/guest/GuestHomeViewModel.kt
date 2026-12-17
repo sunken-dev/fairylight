@@ -53,8 +53,13 @@ class GuestHomeViewModel(
     private val wristSentFor = MutableStateFlow(saved?.get<Long>(KEY_WRIST_SENT_FOR))
 
     val ui: StateFlow<GuestUi> =
-        combine(tracker.state, wristSentFor, sealer, identity) { alert, sentFor, sealer, identity -> GuestUi(alert, sentFor.matches(alert), sealer != null, identity) }
-            .stateIn(viewModelScope, SharingStarted.Eagerly, GuestUi(tracker.state.value, wristSentFor.value.matches(tracker.state.value), sealer.value != null, identity.value))
+        combine(tracker.state, wristSentFor, sealer, identity, caller.numberSentWith) { alert, sentFor, sealer, identity, sentAhead ->
+            GuestUi(alert, sentFor.matches(alert) || (sentAhead != null && sentAhead == alert.alertId), sealer != null, identity)
+        }.stateIn(
+            viewModelScope,
+            SharingStarted.Eagerly,
+            GuestUi(tracker.state.value, wristSentFor.value.matches(tracker.state.value), sealer.value != null, identity.value),
+        )
 
     init {
         viewModelScope.launch {
@@ -103,7 +108,6 @@ class GuestHomeViewModel(
     }
 
     private fun Long?.matches(alert: GuestAlertState): Boolean = this != null && alert.alertId?.value == this
-
     private companion object {
         const val KEY_WRIST_SENT_FOR = "wristSentFor"
     }

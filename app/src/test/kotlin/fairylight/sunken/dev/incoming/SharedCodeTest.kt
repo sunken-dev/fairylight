@@ -22,6 +22,20 @@ class SharedCodeTest {
     }
 
     @Test
+    fun reads_codes_handed_over_by_nfc_as_link_or_team_record() {
+        val linkTap = Intent(android.nfc.NfcAdapter.ACTION_NDEF_DISCOVERED, Uri.parse(link))
+        assertTrue(SharedCode.isIncoming(linkTap))
+        assertEquals(link, SharedCode.fromText(linkTap))
+
+        val teamCode = "FLT1:AQEAAAAB"
+        val record = android.nfc.NdefRecord.createMime(fairylight.sunken.dev.nfc.Ndef.TEAM_CODE_MIME_TYPE, teamCode.encodeToByteArray())
+        val teamTap = Intent(android.nfc.NfcAdapter.ACTION_NDEF_DISCOVERED)
+            .setType(fairylight.sunken.dev.nfc.Ndef.TEAM_CODE_MIME_TYPE)
+            .putExtra(android.nfc.NfcAdapter.EXTRA_NDEF_MESSAGES, arrayOf(android.nfc.NdefMessage(record)))
+        assertEquals(teamCode, SharedCode.fromText(teamTap))
+    }
+
+    @Test
     fun finds_the_link_when_it_is_opened() {
         val intent = Intent(Intent.ACTION_VIEW, Uri.parse(link))
         assertEquals(link, SharedCode.fromText(intent))

@@ -10,7 +10,12 @@
     <string name="settings_language">Language</string>
     <string name="settings_language_summary">Choose the app language</string>
     <string name="settings_about">About</string>
-    <string name="settings_version">Version %1$s</string>
+    <string name="settings_group_tonight">Tonight\'s event</string>
+    <string name="settings_wrist">Wrist number</string>
+    <string name="settings_wrist_unset">Not given yet</string>
+    <string name="settings_wrist_set">%1$s · sent with every call</string>
+    <string name="settings_wrist_save">Save</string>
+    <string name="settings_version">Version %1$s · Build %2$d · %3$s</string>
     <string name="bulb_label">Hold for 2 seconds\nto call the awareness team</string>
     <string name="bulb_action">Call the awareness team</string>
     <string name="bulb_confirm_title">Call the awareness team?</string>
@@ -25,6 +30,7 @@
     <string name="guest_no_code">Scan the guest code to see when the team has your call.</string>
     <string name="wrist_label">Wrist number (optional)</string>
     <string name="wrist_hint">Only the team can read it.</string>
+    <string name="wrist_ahead_hint">Sent with every call. Only the team can read it.</string>
     <string name="wrist_send">Send number</string>
     <string name="wrist_sent">Wrist number sent</string>
     <string name="practice_banner">Nothing is sent</string>
@@ -65,7 +71,7 @@
     <string name="vendor_vivo">vivo: Settings › Battery › Background power consumption › Fairylight › Allow.</string>
     <string name="vendor_other">Open the app settings. Make sure nothing stops Fairylight in the background.</string>
     <string name="setup_ready_title">You\'re ready</string>
-    <string name="setup_ready_text">Keep Bluetooth on during the party.</string>
+    <string name="setup_ready_text">Keep Bluetooth on during the party. Turn on NFC too to hand over event codes phone to phone.</string>
     <string name="setup_ready_action">Continue</string>
     <string name="banner_permissions">A permission is missing. Calls cannot be passed on.</string>
     <string name="banner_location">Location is off. Fairylight cannot find phones nearby.</string>
@@ -97,6 +103,7 @@
     <string name="scan_expired">This code has expired.</string>
     <string name="organizer_new_event">New event</string>
     <string name="organizer_name">Event name</string>
+    <string name="organizer_default_name">Party on %1$s</string>
     <string name="organizer_end">Party ends</string>
     <string name="organizer_zones">Zones</string>
     <string name="organizer_remove_zone">Remove zone %1$s</string>
@@ -119,6 +126,8 @@
     <string name="codes_entrance_description">Guest code for %1$s</string>
     <string name="codes_team_description">Team code for %1$s</string>
     <string name="codes_info">Version %1$d · expires %2$s</string>
+    <string name="codes_nfc_hint">Or hold both phones back to back (NFC).</string>
+    <string name="nfc_invite_service">Fairylight event codes</string>
     <string name="codes_share">Share</string>
     <string name="codes_go_to_event">Go to event</string>
     <string name="codes_team_warning">Anyone with the code acts as the team.</string>
@@ -414,6 +423,8 @@
     </plurals>
     <string name="organizer_silent_alarms">Silent alarms</string>
     <string name="organizer_silent_alarms_hint">Phones vibrate only on alerts.</string>
+    <string name="organizer_loud_alarms">Loud alarms</string>
+    <string name="organizer_loud_alarms_hint">Phones ring at full volume, even in silent mode.</string>
     <string name="organizer_default_alarm_sound">Use app alarm sound</string>
     <string name="organizer_default_alarm_sound_hint">Phones ring with Fairylight\'s own sound.</string>
     <string name="alert_tone_app">Fairylight alarm</string>
@@ -422,6 +433,7 @@
     <string name="alert_tone_other">Other sound…</string>
     <string name="alert_tone_other_named">Other: %1$s</string>
     <string name="alert_rule_silent">For tonight\'s event the organizer set alerts to vibrate only.</string>
+    <string name="alert_rule_loud">For tonight\'s event the organizer set alerts to full volume, even in silent mode.</string>
     <string name="alert_rule_app_sound">For tonight\'s event the organizer set alerts to the Fairylight alarm.</string>
     <string name="note_channel_team">Team news</string>
     <string name="note_channel_guest">Messages from the awareness team</string>
@@ -449,6 +461,9 @@
     <string name="history_team_beacon">Beacon moved to %1$s</string>
     <string name="history_encrypted_lock">Encrypted</string>
     <string name="sighting_show_all">show all reports of this person</string>
+    <string name="sighting_show_less">show only the latest report</string>
+    <string name="state_expanded">Expanded</string>
+    <string name="state_collapsed">Collapsed</string>
     <string name="settings_share_app">Share the app</string>
     <string name="settings_share_app_summary">Send Fairylight to another phone as an APK</string>
     <string name="settings_share_app_split">This copy of Fairylight came from a store in parts and cannot be shared as one file.</string>

@@ -33,7 +33,6 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import androidx.compose.ui.res.stringResource
 import fairylight.sunken.dev.AppContainer
-import fairylight.sunken.dev.BuildConfig
 import fairylight.sunken.dev.R
 import fairylight.sunken.dev.ui.debug.DebugScreen
 import fairylight.sunken.dev.ui.codes.shareEntranceQr
@@ -415,16 +414,26 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
             }
             entry<Route.Scan> {
                 val vm = viewModel { ScanViewModel(container.events, deviceSecure = { isDeviceSecure(appContext) }) }
-                ScanScreen(viewModel = vm, onDone = { backStack.removeLastOrNull() }, onBack = { backStack.removeLastOrNull() })
+                ScanScreen(viewModel = vm, onDone = { backStack.removeLastOrNull() }, onBack = { backStack.removeLastOrNull() }, onWristNumber = { number -> container.events.mode.value.event?.eventId?.let { id -> container.appScope.launch { container.settings.setWristNumber(id, number) } } })
             }
             entry<Route.ImportCode> { key ->
                 val vm = viewModel {
                     ScanViewModel(container.events, deviceSecure = { isDeviceSecure(appContext) }).also { it.onScanned(key.text) }
                 }
-                ScanScreen(viewModel = vm, onDone = { backStack.removeLastOrNull() }, onBack = { backStack.removeLastOrNull() }, importing = true)
+                ScanScreen(viewModel = vm, onDone = { backStack.removeLastOrNull() }, onBack = { backStack.removeLastOrNull() }, importing = true, onWristNumber = { number -> container.events.mode.value.event?.eventId?.let { id -> container.appScope.launch { container.settings.setWristNumber(id, number) } } })
             }
             entry<Route.NewEvent> {
-                val vm = viewModel { NewEventViewModel(container.events, wallClock = System::currentTimeMillis, draft = container.newEventDraft) }
+                val nameTemplate = stringResource(R.string.organizer_default_name)
+                val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+                val vm = viewModel {
+                    val now = System.currentTimeMillis()
+                    NewEventViewModel(
+                        container.events,
+                        wallClock = System::currentTimeMillis,
+                        defaultName = NewEventViewModel.partyName(nameTemplate, now, java.time.ZoneId.systemDefault(), locale),
+                        draft = container.newEventDraft,
+                    )
+                }
                 NewEventScreen(
                     viewModel = vm,
                     deviceSecure = { isDeviceSecure(appContext) },
@@ -529,10 +538,14 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                     custom?.let { uri -> runCatching { android.media.RingtoneManager.getRingtone(appContext, uri.toUri())?.getTitle(appContext) }.getOrNull() }
                 }
                 val event = mode.event
-                val ruleNote = when {
-                    event?.silentAlarms == true -> stringResource(R.string.alert_rule_silent)
-                    event?.defaultAlarmSound == true -> stringResource(R.string.alert_rule_app_sound)
-                    else -> null
+                // Silent alarms override the rest; loud alarms and the app's sound can both apply.
+                val ruleNote = if (event?.silentAlarms == true) {
+                    stringResource(R.string.alert_rule_silent)
+                } else {
+                    listOfNotNull(
+                        if (event?.loudAlarms == true) stringResource(R.string.alert_rule_loud) else null,
+                        if (event?.defaultAlarmSound == true) stringResource(R.string.alert_rule_app_sound) else null,
+                    ).joinToString(" ").ifEmpty { null }
                 }
                 val picker = rememberLauncherForActivityResult(PickAlertSound()) { picked ->
                     if (picked != null) scope.launch { container.settings.setAlertSoundUri(picked.value) }
@@ -560,6 +573,7 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                 var editingMe by rememberSaveable { mutableStateOf(false) }
                 val settingsScope = rememberCoroutineScope()
                 val shareBattery by container.shareBattery.collectAsStateWithLifecycle()
+                val savedWrist by container.savedWristNumber.collectAsStateWithLifecycle()
                 if (editingMe) {
                     ProfileDialog(
                         initial = (me as? ProfileState.Loaded)?.profile,
@@ -640,10 +654,13 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                     onOrganize = { backStack.add(Route.NewEvent) },
                     onShowCodes = { backStack.add(Route.Codes) },
                     onLeaveEvent = { container.appScope.launch { container.leaveEvent() } },
+                    wristIdentity = (mode as? EventMode.Guest)?.entrance?.event?.identity?.takeIf { it.allowsNumber },
+                    wristNumber = savedWrist.orEmpty(),
+                    onWristNumber = { number -> container.events.mode.value.event?.eventId?.let { id -> container.appScope.launch { container.settings.setWristNumber(id, number) } } },
                     onShareCode = { shareTonightsCode(context, resources, mode) },
                     onAboutTapped = {
-                        // Hidden debug screen: only for team phones or development builds (spec: Debug screen).
-                        if (taps.tap() && (mode is EventMode.Team || BuildConfig.DEBUG)) {
+                        // Hidden debug screen: seven taps on About, on every phone (plan-13 design, item 7).
+                        if (taps.tap()) {
                             android.widget.Toast.makeText(appContext, debugOpened, android.widget.Toast.LENGTH_SHORT).show()
                             backStack.add(Route.Debug)
                         }

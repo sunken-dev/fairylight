@@ -112,6 +112,28 @@ class AppContainerTest {
     }
 
     @Test
+    fun leaving_a_team_event_is_instant_and_the_goodbye_is_kept_until_it_went_out() {
+        val context = ApplicationProvider.getApplicationContext<FairylightApp>()
+        val aead = com.google.crypto.tink.KeysetHandle.generateNew(
+            com.google.crypto.tink.aead.PredefinedAeadParameters.AES256_GCM, EventKeys.config,
+        ).getPrimitive(EventKeys.config, com.google.crypto.tink.Aead::class.java)
+        val fresh = AppContainer(context, aead, onEventEnded = {})
+        val now = System.currentTimeMillis()
+        fresh.events.createEvent(EventInfo(EventId(14), "Party", now, now + 3_600_000L, 1, listOf("Bar")))
+        runBlocking {
+            withTimeout(5_000) { while (fresh.team.value == null || fresh.realNode.storedCount == 0) kotlinx.coroutines.delay(10) }
+            val started = System.nanoTime()
+            fresh.leaveEvent()
+            val tookMillis = (System.nanoTime() - started) / 1_000_000
+            assertTrue("leaving waited ${tookMillis} ms", tookMillis < fairylight.sunken.dev.service.Farewell.GRACE_MILLIS / 3)
+            assertEquals(fairylight.sunken.dev.event.EventMode.None, fresh.events.mode.value)
+            kotlinx.coroutines.delay(200)
+            assertTrue("the goodbye waits for the radio", fresh.realNode.storedCount > 0)
+            withTimeout(fairylight.sunken.dev.service.Farewell.GRACE_MILLIS + 3_000) { while (fresh.realNode.storedCount > 0) kotlinx.coroutines.delay(50) }
+        }
+    }
+
+    @Test
     fun switching_to_guest_mode_keeps_the_event_and_switching_back_needs_no_scan() {
         val context = ApplicationProvider.getApplicationContext<FairylightApp>()
         val aead = com.google.crypto.tink.KeysetHandle.generateNew(

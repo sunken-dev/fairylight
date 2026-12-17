@@ -24,12 +24,14 @@ data class NewEventState(
     val endMillis: Long,
     val zones: List<String>,
     val errors: Set<NewEventError>,
-    val identity: GuestIdentity = GuestIdentity.NAME,
+    val identity: GuestIdentity = GuestIdentity.WRIST_NUMBER,
     val reporterPicksZone: Boolean = true,
     /** Off by default: a message to every guest phone can cause panic, so the organizer opts in. */
     val publicAlerts: Boolean = false,
     val teamChat: Boolean = true,
     val silentAlarms: Boolean = false,
+    /** Excludes [silentAlarms]: switching one on switches the other off. */
+    val loudAlarms: Boolean = false,
     val defaultAlarmSound: Boolean = false,
     val heartbeatMinutes: Int = EventInfo.DEFAULT_HEARTBEAT_MINUTES,
 ) {
@@ -41,7 +43,7 @@ class NewEventViewModel(
     private val repository: EventRepository,
     private val wallClock: () -> Long,
     defaultEnd: Long = nextFourAm(wallClock()),
-    defaultName: String = today(wallClock()),
+    defaultName: String = partyName("Party on %1\$s", wallClock(), ZoneId.systemDefault(), java.util.Locale.getDefault()),
     /** Kept outside this screen, so leaving and coming back keeps what was entered until the event is created. */
     private val draft: MutableStateFlow<NewEventState?> = MutableStateFlow(null),
 ) : ViewModel() {
@@ -60,7 +62,9 @@ class NewEventViewModel(
 
     fun setTeamChat(on: Boolean) = change { it.copy(teamChat = on) }
 
-    fun setSilentAlarms(on: Boolean) = change { it.copy(silentAlarms = on) }
+    fun setSilentAlarms(on: Boolean) = change { it.copy(silentAlarms = on, loudAlarms = it.loudAlarms && !on) }
+
+    fun setLoudAlarms(on: Boolean) = change { it.copy(loudAlarms = on, silentAlarms = it.silentAlarms && !on) }
 
     fun setDefaultAlarmSound(on: Boolean) = change { it.copy(defaultAlarmSound = on) }
 
@@ -108,6 +112,7 @@ class NewEventViewModel(
                 publicAlerts = current.publicAlerts,
                 teamChat = current.teamChat,
                 silentAlarms = current.silentAlarms,
+                loudAlarms = current.loudAlarms && !current.silentAlarms,
                 // With silent alarms there is no sound to fix.
                 defaultAlarmSound = current.defaultAlarmSound && !current.silentAlarms,
                 heartbeatMinutes = current.heartbeatMinutes,
@@ -148,10 +153,11 @@ class NewEventViewModel(
         /** The latest end date the picker offers: a month from today (codes then last at most 32 days). */
         fun lastEndDate(now: Long, zone: ZoneId): java.time.LocalDate = firstEndDate(now, zone).plusMonths(1)
 
-        /** Tonight's date as the default event name, e.g. "Monday, 14 December 2026". */
-        private fun today(now: Long): String = Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault())
-            .format(java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.FULL))
-            .take(EventInfo.MAX_NAME_LENGTH)
+        /** The default event name: [template] (e.g. "Party on %1$s") with today's weekday in [locale]. */
+        fun partyName(template: String, now: Long, zone: ZoneId, locale: java.util.Locale): String {
+            val weekday = Instant.ofEpochMilli(now).atZone(zone).format(java.time.format.DateTimeFormatter.ofPattern("EEEE", locale))
+            return String.format(locale, template, weekday).take(EventInfo.MAX_NAME_LENGTH)
+        }
 
         /** Parties end in the early morning: default to the next 04:00 local time. */
         private fun nextFourAm(now: Long): Long {

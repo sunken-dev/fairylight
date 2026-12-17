@@ -54,14 +54,14 @@ Record device model, Android version and app version for every run.
 - [ ] A second entrance or team code for the same event with different keys is refused ("does not match tonight's event").
 - [ ] Wrong phone clock (set it a day early) shows the clock warning after scanning.
 - [ ] After the expiry time the event is gone (Settings shows no "Leave event"); with an alert open it stays at most a day longer.
-- [ ] Leave event asks for confirmation and removes the codes; the app restarts without the event and the Fairylight notification disappears at once. Settings › **Event history** is empty afterwards, the debug screen's log starts fresh, and the anchor zone and busy choice are gone; name and alert sound settings stay.
+- [ ] Leave event asks for confirmation and removes the codes; the app is back without the event at once, and the Fairylight notification disappears at once on guest phones and after about 3 s on team phones (their goodbye status goes out first; teammates see them leave). Settings › **Event history** is empty afterwards, the debug screen's log starts fresh, and the anchor zone and busy choice are gone; name and alert sound settings stay.
 - [ ] After the expiry time the notification disappears within a minute; joining a new event starts it again.
 - [ ] Scanner: first time asks for camera permission; after "Don't allow" it explains and offers app settings; TalkBack reads the result after scanning.
 - [ ] Phone without camera (or emulator without one): the scanner explains instead of showing a black screen.
 
 ## Radio (two or more phones)
 
-Use the debug screen (Settings › tap "About" 7 times; team phones or development builds) and export the technical log after each run.
+Use the debug screen (Settings › tap "About" 7 times, on any phone) and export the technical log after each run.
 
 - [ ] Fast path: phone A sends an alert with both screens off; phone B's debug screen lists it within a few seconds. Note the time.
 - [ ] Sync path: phone A holds a message while B is out of range; bring B into range; B receives it through a sync (debug: "sync … s ago"). Note the time.
@@ -155,3 +155,14 @@ Needs two or three phones on the same build: one guest phone, one or two team ph
 - [ ] The anchor screen shows its beacon code permanently. On a team phone: More › **Assign beacon zone** › scan the anchor's code: it says where the beacon is now; pick another zone › **Assign zone**: within seconds the anchor shows the new zone. Scanning any other QR code says it is no beacon code.
 - [ ] More › **Network** after 10 minutes with two team phones and one anchor: every device is listed with whom it hears (strong/okay/weak) and how many other phones; switch one phone's Bluetooth off: after three missed heartbeats (about 17 minutes) it is flagged as silent, greyed out in the graph, and its links are drawn as broken (dotted grey with a red cross); carry an anchor out of range: it is flagged as hearing no other device.
 - [ ] **Find** on an open alert: walk towards the guest phone – "Warmer", away – "Colder", with a tick; out of range – "Not heard directly. Go to <zone>." Leaving the screen stops it.
+
+## Plan 13: quicker leaving, loud alarms, NFC, wristband number up front
+
+- [ ] Settings › About shows "Version … · Build … · <commit>"; seven taps on it open the debug screen with no event, as guest and as team.
+- [ ] New event: the name is "Party on <weekday>" ("Party am <Wochentag>" in German); "Wristband number" is selected under "What guests can tell the team".
+- [ ] New event: switching on "Loud alarms" switches "Silent alarms" off and the other way round. With loud alarms, a team phone on silent rings at full volume; Settings › Alerts names the organizer's rule.
+- [ ] A guest on v0.1.0 can still join with the guest code of a loud-alarms event.
+- [ ] Team: tap a person's report with earlier reports: the card opens smoothly with an arrow pointing up; the tap effect stays inside the rounded card. Tap again: it closes.
+- [ ] Leave event on a team phone: the app is back without the event at once; a teammate sees the member leave within seconds.
+- [ ] Join as guest an event that asks for wristband numbers: the result screen asks for it; enter 17 › Done. Settings › Tonight's event shows "17 · sent with every call". Hold the firefly: the team sees wrist number 17 without typing; the call screen says the number was sent. Leave the event: the number is gone.
+- [ ] Event codes open on phone A, NFC on: hold phone B back to back: B opens Fairylight and joins (guest tab) or becomes a team phone (team tab). Without Fairylight on B, the guest code opens the /e page. With the codes screen closed, holding the phones together does nothing.

@@ -3,7 +3,10 @@ package fairylight.sunken.dev.ui.organizer
 import fairylight.sunken.dev.ui.common.StickyBar
 import fairylight.sunken.dev.ui.common.transparentBarColors
 import androidx.compose.ui.graphics.Color
+import android.content.pm.PackageManager
 import android.view.WindowManager
+import fairylight.sunken.dev.nfc.NfcInvite
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -97,6 +100,7 @@ fun CodesScreen(team: TeamCode, onNewVersion: () -> Unit, onBack: () -> Unit, on
             onNewVersion = onNewVersion,
             modifier = Modifier.padding(padding),
             onShareTeam = { shareTeamQr(context, it, teamShareTitle, resources.getString(R.string.team_share_message, team.event.name)) },
+            offerByNfc = remember { context.packageManager.hasSystemFeature(PackageManager.FEATURE_NFC_HOST_CARD_EMULATION) },
         )
     }
 }
@@ -109,6 +113,8 @@ fun CodesContent(
     onNewVersion: () -> Unit,
     modifier: Modifier = Modifier,
     onShareTeam: (String) -> Unit = {},
+    /** Whether this phone can hand over the code on screen by NFC (host card emulation). */
+    offerByNfc: Boolean = false,
 ) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var confirming by rememberSaveable { mutableStateOf(false) }
@@ -135,6 +141,14 @@ fun CodesContent(
         }
         val isTeam = tab == 1
         if (isTeam) BlockScreenshots()
+        if (offerByNfc) {
+            val shown = if (isTeam) teamText else entranceText
+            // Only while the screen is in front: in the background the phone must not hand out codes.
+            LifecycleResumeEffect(shown) {
+                NfcInvite.offered = shown
+                onPauseOrDispose { NfcInvite.offered = null }
+            }
+        }
         QrCodeImage(
             text = if (isTeam) teamText else entranceText,
             contentDescription = stringResource(if (isTeam) R.string.codes_team_description else R.string.codes_entrance_description, team.event.name),
@@ -145,6 +159,7 @@ fun CodesContent(
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        if (offerByNfc) Text(stringResource(R.string.codes_nfc_hint), style = MaterialTheme.typography.bodyMedium)
         if (isTeam) {
             GuestStatusCard(stringResource(R.string.codes_team_warning), StatusTone.WARNING)
             // One tight group, like the tools on the More tab.

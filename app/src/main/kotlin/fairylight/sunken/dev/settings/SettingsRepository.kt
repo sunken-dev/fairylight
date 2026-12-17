@@ -112,9 +112,28 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         }
     }
 
-    /** Everything stored for the event just left: zone, anchor, busy choice and switch-off. Name and alert settings stay. */
+    /** The guest's wristband number saved for [eventId], sent with every call; null when none. */
+    fun wristNumber(eventId: EventId): Flow<String?> = dataStore.data.map {
+        if (it[WRIST_EVENT] == eventId.value) it[WRIST_NUMBER] else null
+    }
+
+    /** Saves the wristband number for [eventId]; an empty one removes it. */
+    suspend fun setWristNumber(eventId: EventId, number: String) {
+        dataStore.edit {
+            if (number.isEmpty()) {
+                it.remove(WRIST_EVENT)
+                it.remove(WRIST_NUMBER)
+            } else {
+                it[WRIST_EVENT] = eventId.value
+                it[WRIST_NUMBER] = number
+            }
+        }
+    }
+
+    /** Everything stored for the event just left: zone, anchor, busy choice, wristband number and switch-off. Name and alert settings stay. */
     suspend fun clearEventData() = dataStore.edit {
-        listOf(TEAM_EVENT, TEAM_ZONE, ANCHOR_EVENT, ANCHOR_ZONE, TEAM_BUSY_EVENT).forEach(it::remove)
+        listOf(TEAM_EVENT, TEAM_ZONE, ANCHOR_EVENT, ANCHOR_ZONE, TEAM_BUSY_EVENT, WRIST_EVENT).forEach(it::remove)
+        it.remove(WRIST_NUMBER)
         it.remove(ANCHOR_ZONE_AT)
         it.remove(TEAM_BUSY)
         it.remove(SWITCHED_OFF_UNTIL)
@@ -129,6 +148,8 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
             it.remove(ANCHOR_EVENT)
             it.remove(ANCHOR_ZONE)
             it.remove(ANCHOR_ZONE_AT)
+            it.remove(WRIST_EVENT)
+            it.remove(WRIST_NUMBER)
         }
     }
 
@@ -176,6 +197,8 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         val SERVICE_EXPECTED = booleanPreferencesKey("service_expected")
         val TEAM_EVENT = intPreferencesKey("team_profile_event")
         val TEAM_ZONE = intPreferencesKey("team_profile_zone")
+        val WRIST_EVENT = intPreferencesKey("guest_wrist_event")
+        val WRIST_NUMBER = stringPreferencesKey("guest_wrist_number")
         /** Per-event name written by earlier versions; only removed, never read. */
         val LEGACY_TEAM_NAME = stringPreferencesKey("team_profile_name")
         val ANCHOR_EVENT = intPreferencesKey("anchor_event")
