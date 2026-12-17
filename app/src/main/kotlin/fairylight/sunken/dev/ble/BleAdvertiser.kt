@@ -30,6 +30,10 @@ class BleAdvertiser(
     private var alert: AdvertisingSet? = null
     private var alertCallback: AdvertisingSetCallback? = null
 
+    /** What each running set shows, so an unchanged payload is not handed to the controller again. */
+    private var presenceShown: ByteArray? = null
+    private var alertShown: ByteArray? = null
+
     /** False when the controller cannot run a second set; alerts then alternate in the presence set. */
     @Volatile
     var secondSetAvailable = adapter.isMultipleAdvertisementSupported
@@ -49,7 +53,7 @@ class BleAdvertiser(
         if (stopped) return
         val current = presence
         if (current != null && lowLatency == presenceLowLatency) {
-            guarded { current.setScanResponseData(scanResponse(payload)) }
+            if (!payload.contentEquals(presenceShown) && guarded { current.setScanResponseData(scanResponse(payload)) }) presenceShown = payload
             return
         }
         if (presenceCallback != null && current == null) {
@@ -65,7 +69,12 @@ class BleAdvertiser(
                 presenceCallback = null
                 presenceRetryAt = now() + RETRY_AFTER_FAILURE_MILLIS
             }
-        }) { synchronized(this) { presence = it } }
+        }, onDataRejected = { synchronized(this) { presenceShown = null } }) {
+            synchronized(this) {
+                presence = it
+                presenceShown = payload
+            }
+        }
     }
 
     /** Shows [payload] in the alert set, or stops it when null. Returns false when no second set exists. */
@@ -79,7 +88,7 @@ class BleAdvertiser(
         if (!secondSetAvailable) return false
         val current = alert
         if (current != null) {
-            guarded { current.setScanResponseData(scanResponse(payload)) }
+            if (!payload.contentEquals(alertShown) && guarded { current.setScanResponseData(scanResponse(payload)) }) alertShown = payload
         } else if (alertCallback == null) {
             // Any failure of the second set means alerts alternate in the presence set instead.
             alertCallback = start(payload, connectable = false, lowLatency = true, onFailed = {
@@ -87,7 +96,12 @@ class BleAdvertiser(
                     secondSetAvailable = false
                     alertCallback = null
                 }
-            }) { synchronized(this) { alert = it } }
+            }, onDataRejected = { synchronized(this) { alertShown = null } }) {
+                synchronized(this) {
+                    alert = it
+                    alertShown = payload
+                }
+            }
             if (alertCallback == null) secondSetAvailable = false
         }
         return secondSetAvailable
@@ -105,12 +119,14 @@ class BleAdvertiser(
         presenceCallback?.let(::stopSet)
         presenceCallback = null
         presence = null
+        presenceShown = null
     }
 
     private fun stopAlert() {
         alertCallback?.let(::stopSet)
         alertCallback = null
         alert = null
+        alertShown = null
     }
 
     private fun stopSet(callback: AdvertisingSetCallback) {
@@ -126,6 +142,7 @@ class BleAdvertiser(
         connectable: Boolean,
         lowLatency: Boolean,
         onFailed: () -> Unit,
+        onDataRejected: () -> Unit,
         onStarted: (AdvertisingSet) -> Unit,
     ): AdvertisingSetCallback? {
         val advertiser = adapter.bluetoothLeAdvertiser ?: return null
@@ -151,6 +168,10 @@ class BleAdvertiser(
                     onFailed()
                 }
             }
+
+            override fun onScanResponseDataSet(set: AdvertisingSet?, status: Int) {
+                if (status != ADVERTISE_SUCCESS) onDataRejected()
+            }
         }
         return try {
             advertiser.startAdvertisingSet(parameters, data, scanResponse(payload), null, null, callback)
@@ -170,13 +191,16 @@ class BleAdvertiser(
         }
     }
 
-    private inline fun guarded(block: () -> Unit) {
+    /** False when the call was refused. */
+    private inline fun guarded(block: () -> Unit): Boolean =
         try {
             block()
+            true
         } catch (_: SecurityException) {
+            false
         } catch (_: IllegalStateException) {
+            false
         }
-    }
 
     private fun scanResponse(payload: ByteArray) = AdvertiseData.Builder()
         .addServiceData(BleIds.SERVICE_PARCEL, payload)
