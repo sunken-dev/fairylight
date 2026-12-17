@@ -29,7 +29,6 @@ import fairylight.sunken.dev.guest.SentCancelStore
 import fairylight.sunken.dev.service.Farewell
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -77,21 +76,22 @@ class AppContainerTest {
         onEventEnded: (String) -> Unit = {},
         block: suspend TestScope.(AppContainer) -> Unit,
     ) = runTest(dispatcher) {
-        val settingsScope = CoroutineScope(dispatcher + Job())
-        val container = AppContainer(
-            context,
-            aead,
-            onEventEnded,
-            dispatcher = dispatcher,
-            clock = MonotonicClock { testScheduler.currentTime },
-            wallClock = { wall },
-            settingsStore = PreferenceDataStoreFactory.create(scope = settingsScope) { tmp.root.resolve("settings.preferences_pb") },
-        )
+        val containerJob = Job()
         try {
+            val container = AppContainer(
+                context,
+                aead,
+                onEventEnded,
+                scopeContext = dispatcher + containerJob,
+                clock = MonotonicClock { testScheduler.currentTime },
+                wallClock = { wall },
+                settingsStore = PreferenceDataStoreFactory.create(scope = CoroutineScope(dispatcher + containerJob)) {
+                    tmp.root.resolve("settings.preferences_pb")
+                },
+            )
             block(container)
         } finally {
-            container.appScope.cancel()
-            settingsScope.cancel()
+            containerJob.cancel()
         }
     }
 
@@ -150,6 +150,33 @@ class AppContainerTest {
             runCurrent()
 
             assertTrue(container.realNode.held().any { it.body == cancel })
+        }
+    }
+
+    @Test
+    fun a_failure_in_the_app_scope_is_logged_and_the_app_keeps_running() = withContainer { container ->
+        container.appScope.launch { throw IllegalStateException("broken") }
+        runCurrent()
+
+        val stillRunning = container.appScope.launch { }
+        runCurrent()
+
+        assertTrue(stillRunning.isCompleted)
+        val log = container.techLog.export(tmp.newFolder("log"))!!.readText()
+        assertTrue(log, log.contains("uncaught IllegalStateException"))
+    }
+
+    @Test
+    fun a_member_salt_that_cannot_be_saved_does_not_stop_the_start() {
+        // A directory where the salt file belongs: writing it fails.
+        val salt = File(context.noBackupFilesDir, "member-salt").apply { delete() }
+        File(salt, "blocker").apply { parentFile!!.mkdirs(); writeText("x") }
+
+        withContainer { container ->
+            container.events.createEvent(info(17))
+            runCurrent()
+
+            assertNotNull(container.team.value)
         }
     }
 

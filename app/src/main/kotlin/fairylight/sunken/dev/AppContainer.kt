@@ -48,7 +48,7 @@ import fairylight.sunken.dev.settings.settingsCorruptionHandler
 import fairylight.sunken.dev.setup.SetupChecker
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
-import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -70,6 +70,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.io.File
+import kotlin.coroutines.CoroutineContext
 import java.security.SecureRandom
 
 private val Context.settingsDataStore by preferencesDataStore(name = "settings", corruptionHandler = settingsCorruptionHandler)
@@ -80,20 +81,28 @@ class AppContainer(
     context: Context,
     storageAead: Aead?,
     onEventEnded: ((String) -> Unit)? = null,
-    dispatcher: CoroutineDispatcher = Dispatchers.Default,
+    /** Runs the app's background work; a [kotlinx.coroutines.Job] in it becomes the parent of [appScope]. */
+    scopeContext: CoroutineContext = Dispatchers.Default,
     val clock: MonotonicClock = MonotonicClock { SystemClock.elapsedRealtime() },
     wallClock: () -> Long = System::currentTimeMillis,
     settingsStore: DataStore<Preferences> = context.applicationContext.settingsDataStore,
 ) {
     private val announceEventEnded: (String) -> Unit = onEventEnded ?: EventEndedNotifier(context.applicationContext)::show
-    val appScope = CoroutineScope(SupervisorJob() + dispatcher)
+    val techLog = TechLog(File(context.noBackupFilesDir, "tech"))
+
+    /** A failure in one of the app's background jobs is logged; it never ends the app, which may be a guest's only way to call. */
+    val appScope = CoroutineScope(
+        scopeContext + SupervisorJob(scopeContext[kotlinx.coroutines.Job]) + CoroutineExceptionHandler { _, e ->
+            Log.e(LOG_TAG, "uncaught", e)
+            techLog.log("app", "uncaught ${e.javaClass.simpleName}")
+        },
+    )
 
     /** A leaving team phone's goodbye: the radio and the event's messages outlast the event by a moment. */
     val farewell = fairylight.sunken.dev.service.Farewell { clock.nowMillis() }
     val random = SecureRandom()
 
     val settings = SettingsRepository(settingsStore)
-    val techLog = TechLog(File(context.noBackupFilesDir, "tech"))
     val setupChecker = SetupChecker(context.applicationContext)
 
     private val selfId = PeerId(random.nextInt())
@@ -205,10 +214,15 @@ class AppContainer(
         .flatMapLatest { mode -> mode.event?.let { settings.teamZone(it.eventId) } ?: flowOf(null) }
         .stateIn(appScope, SharingStarted.Eagerly, null)
 
-    /** Random per install, so this phone's team member id is stable for an event across restarts. */
+    /** Random per install, so this phone's team member id is stable for an event across restarts (unless it cannot be saved). */
     private val memberSalt: Long = File(context.noBackupFilesDir, "member-salt").let { saltFile ->
-        saltFile.takeIf { it.exists() }?.readText()?.toLongOrNull()
-            ?: random.nextLong().also { saltFile.writeText(it.toString()) }
+        saltFile.takeIf { it.isFile }?.readText()?.toLongOrNull()
+            ?: random.nextLong().also { salt ->
+                try {
+                    saltFile.writeText(salt.toString())
+                } catch (_: java.io.IOException) {
+                }
+            }
     }
 
     /** The organizer's unfinished "New event" form, kept while the app runs. */
