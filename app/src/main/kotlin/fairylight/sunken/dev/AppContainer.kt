@@ -48,6 +48,7 @@ import fairylight.sunken.dev.settings.settingsCorruptionHandler
 import fairylight.sunken.dev.setup.SetupChecker
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -83,12 +84,14 @@ class AppContainer(
     onEventEnded: ((String) -> Unit)? = null,
     /** Runs the app's background work; a [kotlinx.coroutines.Job] in it becomes the parent of [appScope]. */
     scopeContext: CoroutineContext = Dispatchers.Default,
+    /** Runs disk and Keystore work. */
+    io: CoroutineDispatcher = Dispatchers.IO,
     val clock: MonotonicClock = MonotonicClock { SystemClock.elapsedRealtime() },
     wallClock: () -> Long = System::currentTimeMillis,
     settingsStore: DataStore<Preferences> = context.applicationContext.settingsDataStore,
 ) {
     private val announceEventEnded: (String) -> Unit = onEventEnded ?: EventEndedNotifier(context.applicationContext)::show
-    val techLog = TechLog(File(context.noBackupFilesDir, "tech"))
+    val techLog = TechLog(File(context.noBackupFilesDir, "tech"), writer = io.limitedParallelism(1))
 
     /** A failure in one of the app's background jobs is logged; it never ends the app, which may be a guest's only way to call. */
     val appScope = CoroutineScope(

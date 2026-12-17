@@ -1,5 +1,6 @@
 package fairylight.sunken.dev.ui.debug
 
+import kotlinx.coroutines.launch
 import fairylight.sunken.dev.ui.common.transparentBarColors
 import androidx.compose.ui.graphics.Color
 import android.Manifest
@@ -49,6 +50,7 @@ import java.io.File
 fun DebugScreen(viewModel: DebugViewModel, techLog: TechLog, onBack: () -> Unit) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     Scaffold(
         containerColor = Color.Transparent,
         topBar = {
@@ -84,7 +86,7 @@ fun DebugScreen(viewModel: DebugViewModel, techLog: TechLog, onBack: () -> Unit)
             item { Section(stringResource(R.string.debug_device)) }
             item { Line(deviceInfo(context)) }
             item {
-                Button(onClick = { shareLog(context, techLog) }, modifier = Modifier.padding(vertical = 16.dp)) {
+                Button(onClick = { scope.launch { shareLog(context, techLog) } }, modifier = Modifier.padding(vertical = 16.dp)) {
                     Text(stringResource(R.string.debug_export))
                 }
             }
@@ -115,7 +117,7 @@ private fun deviceInfo(context: Context): String {
     return "${Build.MANUFACTURER} ${Build.MODEL} · Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) · app ${BuildConfig.VERSION_NAME} · battery ${battery ?: "?"}% · $permissions"
 }
 
-private fun shareLog(context: Context, techLog: TechLog) {
+private suspend fun shareLog(context: Context, techLog: TechLog) {
     val file = techLog.export(File(context.cacheDir, "logs")) ?: return
     val uri = FileProvider.getUriForFile(context, "${context.packageName}.codes", file)
     val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)

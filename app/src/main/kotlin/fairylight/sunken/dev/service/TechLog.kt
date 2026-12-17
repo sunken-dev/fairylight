@@ -1,5 +1,11 @@
 package fairylight.sunken.dev.service
 
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
 import java.time.Instant
@@ -7,41 +13,54 @@ import java.time.Instant
 /**
  * Technical log for field tests: radio, service and sync events only — never names, wrist
  * numbers or message contents. Two rotating files, deleted when the phone leaves its event.
- * A log that cannot be written (full disk) loses lines; it never fails its caller.
+ * One background [writer] does all file work in call order, so logging never blocks its caller;
+ * a log that cannot be written (full disk) loses lines and never fails.
  */
-class TechLog(private val dir: File, private val maxBytes: Long = 256 * 1_024L, private val wallClock: () -> Long = System::currentTimeMillis) {
+class TechLog(
+    private val dir: File,
+    private val maxBytes: Long = 256 * 1_024L,
+    private val wallClock: () -> Long = System::currentTimeMillis,
+    private val writer: CoroutineDispatcher = Dispatchers.IO.limitedParallelism(1),
+) {
     private val current = File(dir, "tech.log")
     private val previous = File(dir, "tech.1.log")
+    private val scope = CoroutineScope(SupervisorJob() + writer)
 
-    @Synchronized
     fun log(tag: String, message: String) {
+        val line = "${Instant.ofEpochMilli(wallClock())} $tag $message\n"
+        scope.launch { append(line) }
+    }
+
+    /** Deletes the log, e.g. when the phone leaves its event (it names messages and phones of it). */
+    fun clear() {
+        scope.launch {
+            current.delete()
+            previous.delete()
+        }
+    }
+
+    /** Both files in order, with every line logged before, as one text file in [outDir] for sharing; null when it could not be written. */
+    suspend fun export(outDir: File): File? = withContext(writer) {
+        try {
+            outDir.mkdirs()
+            val out = File(outDir, "fairylight-tech-log.txt")
+            out.writeText("")
+            listOf(previous, current).filter(File::exists).forEach { out.appendText(it.readText()) }
+            out
+        } catch (_: IOException) {
+            null
+        }
+    }
+
+    private fun append(line: String) {
         try {
             dir.mkdirs()
-            current.appendText("${Instant.ofEpochMilli(wallClock())} $tag $message\n")
+            current.appendText(line)
             if (current.length() > maxBytes) {
                 previous.delete()
                 current.renameTo(previous)
             }
         } catch (_: IOException) {
         }
-    }
-
-    /** Deletes the log, e.g. when the phone leaves its event (it names messages and phones of it). */
-    @Synchronized
-    fun clear() {
-        current.delete()
-        previous.delete()
-    }
-
-    /** Both files in order, as one text file in [outDir], for sharing; null when it could not be written. */
-    @Synchronized
-    fun export(outDir: File): File? = try {
-        outDir.mkdirs()
-        val out = File(outDir, "fairylight-tech-log.txt")
-        out.writeText("")
-        listOf(previous, current).filter(File::exists).forEach { out.appendText(it.readText()) }
-        out
-    } catch (_: IOException) {
-        null
     }
 }

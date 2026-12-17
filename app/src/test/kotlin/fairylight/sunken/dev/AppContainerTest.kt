@@ -49,6 +49,7 @@ import org.junit.runner.RunWith
 import java.io.File
 
 /** The container on virtual time, with its own settings file; its scope ends with each test. */
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 @RunWith(AndroidJUnit4::class)
 class AppContainerTest {
     @get:Rule
@@ -83,6 +84,7 @@ class AppContainerTest {
                 aead,
                 onEventEnded,
                 scopeContext = dispatcher + containerJob,
+                io = dispatcher,
                 clock = MonotonicClock { testScheduler.currentTime },
                 wallClock = { wall },
                 settingsStore = PreferenceDataStoreFactory.create(scope = CoroutineScope(dispatcher + containerJob)) {
