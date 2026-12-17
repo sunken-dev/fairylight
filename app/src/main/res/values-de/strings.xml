@@ -61,7 +61,7 @@
     <string name="setup_battery_action">Erlauben</string>
     <string name="setup_vendor_title">Akku-Einstellung deines Handys</string>
     <string name="setup_vendor_text">Dein Handy hat einen eigenen Akkusparer. Ändere auch das:</string>
-    <string name="setup_vendor_action">Erledigt</string>
+    <string name="setup_vendor_action">Fertig</string>
     <string name="setup_vendor_help">Mehr Hilfe auf dontkillmyapp.com</string>
     <string name="vendor_samsung">Samsung: Einstellungen › Apps › Fairylight › Akku › Nicht eingeschränkt.</string>
     <string name="vendor_xiaomi">Xiaomi, Redmi, POCO: Einstellungen › Apps › Fairylight › Energiesparmodus › Keine Einschränkungen. Schalte auch Autostart ein.</string>
@@ -69,7 +69,7 @@
     <string name="vendor_oppo">OPPO, OnePlus, realme: Einstellungen › Akku › Fairylight › Hintergrundaktivität erlauben.</string>
     <string name="vendor_vivo">vivo: Einstellungen › Akku › Stromverbrauch im Hintergrund › Fairylight › Erlauben.</string>
     <string name="vendor_other">Öffne die App-Einstellungen. Achte darauf, dass nichts Fairylight im Hintergrund stoppt.</string>
-    <string name="setup_ready_title">Du bist startklar</string>
+    <string name="setup_ready_title">Du bist bereit</string>
     <string name="setup_ready_text">Lass Bluetooth während der Party an. Schalte auch NFC ein, um Veranstaltungscodes von Handy zu Handy weiterzugeben.</string>
     <string name="setup_ready_action">Weiter</string>
     <string name="banner_permissions">Eine Berechtigung fehlt. Rufe können nicht weitergegeben werden.</string>
@@ -159,7 +159,7 @@
     <string name="guest_scan_action">Code scannen</string>
     <string name="team_title">Team</string>
     <string name="team_fallback_name">Team</string>
-    <string name="team_event_info">Team-Code-Version %1$d · läuft ab %2$s</string>
+    <string name="team_event_info">Team-Code-Version %1$d · gültig bis %2$s</string>
     <string name="team_show_codes">Codes zeigen</string>
     <string name="settings_scan">Code scannen</string>
     <string name="settings_scan_summary">Gäste- oder Team-Code</string>

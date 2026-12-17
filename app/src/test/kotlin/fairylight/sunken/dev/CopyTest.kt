@@ -77,6 +77,15 @@ class CopyTest {
         assertEquals(emptyMap<String, String>(), offenders)
     }
 
+    @Test
+    fun one_english_text_has_one_german_translation() {
+        val translations = english.entries.filter { it.key in german }.groupBy({ it.value }, { german.getValue(it.key) })
+
+        val offenders = translations.filterValues { it.toSet().size > 1 }
+
+        assertEquals(emptyMap<String, List<String>>(), offenders)
+    }
+
     /** Every translatable text of the app in one language, keyed by resource name (plurals and arrays per item). */
     private fun texts(folder: String): Map<String, String> {
         val document = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(File("src/main/res/$folder/strings.xml"))
