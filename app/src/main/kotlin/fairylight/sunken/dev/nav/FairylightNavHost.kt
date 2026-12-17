@@ -211,6 +211,7 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                     )
                 }
                 val ui by practiceVm.ui.collectAsStateWithLifecycle()
+                val practiceHeld by practiceVm.held.collectAsStateWithLifecycle()
                 val step by holder.practice.step.collectAsStateWithLifecycle()
                 TeamHomeScreen(
                     team = holder.practice.team,
@@ -226,7 +227,9 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                         setBusy = practiceVm::setBusy,
                         reportMissing = practiceVm::reportMissing,
                         markFound = practiceVm::markFound,
+                        undo = practiceVm::undo,
                     ),
+                    held = practiceHeld,
                     onShowCodes = {},
                     onOpenSettings = {},
                     onSetScreenLock = {},
@@ -318,9 +321,11 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                                 clock = container.clock,
                                 wallClock = System::currentTimeMillis,
                                 publicAlerts = container.publicAlerts,
+                                sends = container.appScope,
                             )
                         }
                         val ui by teamVm.ui.collectAsStateWithLifecycle()
+                        val held by teamVm.held.collectAsStateWithLifecycle()
                         TeamHomeScreen(
                             team = currentMode.team,
                             deviceSecure = secure,
@@ -342,7 +347,9 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                                 openNetwork = { backStack.add(Route.Network) },
                                 find = { alert -> backStack.add(Route.FindPerson(alert.id.value)) },
                                 callTeam = teamVm::callTeam,
+                                undo = teamVm::undo,
                             ),
+                            held = held,
                             notificationsAllowed = notificationsOn,
                             onOpenAppSettings = {
                                 try {

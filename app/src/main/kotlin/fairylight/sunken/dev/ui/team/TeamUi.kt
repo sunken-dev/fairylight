@@ -57,6 +57,8 @@ data class TeamActions(
     val openNetwork: () -> Unit = {},
     val find: (TeamAlert) -> Unit = {},
     val callTeam: (ZoneId) -> Unit = {},
+    /** Keeps a held-back message (resolved, found) from going out. */
+    val undo: () -> Unit = {},
 )
 
 /** The batteries the newest heartbeats report, by member id; devices without one are left out. */

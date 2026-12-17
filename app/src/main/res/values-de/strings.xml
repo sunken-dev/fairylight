@@ -257,6 +257,9 @@
     <string name="alert_state_resolved">Erledigt von %1$s.</string>
     <string name="alert_coming">Ich komme</string>
     <string name="alert_resolve">Erledigt</string>
+    <string name="team_held_resolved">Als erledigt markiert.</string>
+    <string name="team_held_found">Als gefunden markiert.</string>
+    <string name="team_undo">Rückgängig</string>
     <string name="sighting_report">Jemanden melden</string>
     <string name="sighting_who_number">Armbandnummer</string>
     <string name="sighting_who_name">Name</string>

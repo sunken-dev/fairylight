@@ -258,6 +258,9 @@
     <string name="alert_state_resolved">Resolved by %1$s.</string>
     <string name="alert_coming">I\'m coming</string>
     <string name="alert_resolve">Resolved</string>
+    <string name="team_held_resolved">Marked as resolved.</string>
+    <string name="team_held_found">Marked as found.</string>
+    <string name="team_undo">Undo</string>
     <string name="sighting_report">Report someone</string>
     <string name="sighting_who_number">Wristband number</string>
     <string name="sighting_who_name">Name</string>

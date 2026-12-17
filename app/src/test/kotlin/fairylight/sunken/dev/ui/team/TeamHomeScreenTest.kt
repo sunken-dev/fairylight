@@ -162,6 +162,38 @@ class TeamHomeScreenTest {
     }
 
     @Test
+    fun a_held_back_resolution_offers_undo() {
+        var undone = 0
+        rule.setContent {
+            FairylightTheme {
+                TeamHomeScreen(
+                    team = team, deviceSecure = true, ui = TeamUi.EMPTY.copy(monoNow = now), actions = TeamActions(undo = { undone++ }),
+                    onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {}, held = Held(HeldKind.RESOLVED, MessageId(1)),
+                )
+            }
+        }
+
+        rule.onNodeWithText("Marked as resolved", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("Undo").performClick()
+
+        assertEquals(1, undone)
+    }
+
+    @Test
+    fun a_held_back_found_says_so() {
+        rule.setContent {
+            FairylightTheme {
+                TeamHomeScreen(
+                    team = team, deviceSecure = true, ui = TeamUi.EMPTY.copy(monoNow = now),
+                    onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {}, held = Held(HeldKind.FOUND, MessageId(1)),
+                )
+            }
+        }
+
+        rule.onNodeWithText("Marked as found", substring = true).assertIsDisplayed()
+    }
+
+    @Test
     fun no_alerts_explains_that_the_phone_rings() {
         show()
         rule.onNodeWithText("Nothing yet", substring = true).assertIsDisplayed()

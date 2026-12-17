@@ -41,6 +41,10 @@ import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -90,6 +94,8 @@ fun TeamHomeScreen(
     /** What the mesh still needs on this phone (setup guide); anything but READY is the first warning. */
     setupStep: SetupStep = SetupStep.READY,
     onFixSetup: () -> Unit = {},
+    /** A message waiting for its undo window; offered for undo in a snackbar while it waits. */
+    held: Held? = null,
 ) {
     var tab by rememberSaveable { mutableIntStateOf(TeamTab.ALERTS.ordinal) }
     LaunchedEffect(open) {
@@ -141,11 +147,21 @@ fun TeamHomeScreen(
             else -> TabIcon(entry)
         }
     }
+    val snackbars = remember { SnackbarHostState() }
+    val heldText = held?.let { stringResource(if (it.kind == HeldKind.RESOLVED) R.string.team_held_resolved else R.string.team_held_found) }
+    val undoLabel = stringResource(R.string.team_undo)
+    // Shown as long as the message is held; the view model ends the wait, an undo ends it early.
+    LaunchedEffect(held) {
+        if (heldText != null && snackbars.showSnackbar(heldText, undoLabel, duration = SnackbarDuration.Indefinite) == SnackbarResult.ActionPerformed) {
+            actions.undo()
+        }
+    }
     BoxWithConstraints {
     // Held sideways the phone has little height: the tabs move to a rail at the side.
     val sideways = maxWidth > maxHeight && maxHeight < SIDEWAYS_MAX_HEIGHT
     Scaffold(
         containerColor = Color.Transparent,
+        snackbarHost = { SnackbarHost(snackbars) },
         topBar = {
             Column {
                 AppTopBar(

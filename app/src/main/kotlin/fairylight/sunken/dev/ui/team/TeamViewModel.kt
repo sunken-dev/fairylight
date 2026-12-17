@@ -17,6 +17,9 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * Team home state from the current team session; re-emits every [tickMillis] so "x min ago" stays
@@ -32,6 +35,11 @@ class TeamViewModel(
     tickMillis: Long = 10_000,
     /** Public alerts showing on guest phones tonight. */
     private val publicAlerts: StateFlow<List<ShownPublicAlert>> = MutableStateFlow(emptyList()),
+    /**
+     * Where held-back messages go out ([resolve], [markFound]): the app's scope, so leaving the
+     * screen never drops one; null: the view model's own scope (practice).
+     */
+    private val sends: CoroutineScope? = null,
 ) : ViewModel() {
     private val ticks = flow {
         while (true) {
@@ -86,8 +94,9 @@ class TeamViewModel(
         withSession { session -> session.reportMissing(who, note) }
     }
 
+    /** Held back for [UNDO_MILLIS] like [resolve]: closing a missing person reaches every team phone and cannot be taken back. */
     fun markFound(id: MessageId) {
-        withSession { session -> session.markFound(id) }
+        hold(Held(HeldKind.FOUND, id)) { session -> session.markFound(id) }
     }
 
     fun sendPublicAlert(text: String) {
@@ -108,8 +117,10 @@ class TeamViewModel(
         val batteries: Map<Long, fairylight.sunken.dev.team.BatteryLevel> = emptyMap(),
     )
 
-    private companion object {
-        const val OLD_CODE_BANNER_MILLIS = 10 * 60_000L
+    companion object {
+        /** How long [resolve] and [markFound] wait for an undo. */
+        const val UNDO_MILLIS = 5_000L
+        private const val OLD_CODE_BANNER_MILLIS = 10 * 60_000L
     }
 
     /** Runs [action] with the session current at the tap. */
@@ -122,8 +133,56 @@ class TeamViewModel(
         withSession { session -> session.imComing(alertId) }
     }
 
+    /**
+     * Held back for [UNDO_MILLIS] with an undo offer ([held], [undo]), then sent: a resolved call
+     * closes on every team phone and cannot be taken back, so a mis-tap must be undoable.
+     */
     fun resolve(alertId: MessageId) {
-        withSession { session -> session.resolve(alertId) }
+        hold(Held(HeldKind.RESOLVED, alertId)) { session -> session.resolve(alertId) }
+    }
+
+    private val _held = MutableStateFlow<Held?>(null)
+
+    /** The message waiting for its undo window to pass; null when none. */
+    val held: StateFlow<Held?> = _held.asStateFlow()
+
+    private val holdLock = Any()
+    private var holding: Job? = null
+    private var heldSend: (suspend () -> Unit)? = null
+
+    /** Keeps the held message from going out. */
+    fun undo() {
+        synchronized(holdLock) {
+            holding?.cancel()
+            holding = null
+            heldSend = null
+            _held.value = null
+        }
+    }
+
+    private fun hold(held: Held, send: suspend (TeamSession) -> Unit) {
+        val session = sessions.value ?: return
+        val scope = sends ?: viewModelScope
+        synchronized(holdLock) {
+            if (_held.value == held) return
+            // Only one undo at a time: an earlier held message goes out now.
+            holding?.cancel()
+            heldSend?.let { earlier -> scope.launch { earlier() } }
+            val thisSend: suspend () -> Unit = { send(session) }
+            heldSend = thisSend
+            _held.value = held
+            holding = scope.launch {
+                delay(UNDO_MILLIS)
+                val due = synchronized(holdLock) {
+                    if (heldSend !== thisSend) return@launch
+                    heldSend = null
+                    holding = null
+                    _held.value = null
+                    thisSend
+                }
+                due()
+            }
+        }
     }
 
     /** Calling from a zone also makes it this member's last known zone. */
@@ -136,3 +195,8 @@ class TeamViewModel(
         withSession { session -> if (session.reportSighting(who, zone, note)) onZoneUsed(zone) }
     }
 }
+
+enum class HeldKind { RESOLVED, FOUND }
+
+/** A message to the whole team held back so it can be undone: [id] is the call or missing person it closes. */
+data class Held(val kind: HeldKind, val id: MessageId)
