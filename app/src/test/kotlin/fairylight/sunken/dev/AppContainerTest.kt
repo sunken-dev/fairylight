@@ -16,6 +16,7 @@ import fairylight.core.MessageId
 import fairylight.core.MonotonicClock
 import fairylight.core.PeerId
 import fairylight.core.TeamHeartbeat
+import fairylight.core.ZoneId
 import fairylight.core.event.CodeFormat
 import fairylight.core.event.EventInfo
 import fairylight.core.event.TeamCode
@@ -357,6 +358,96 @@ class AppContainerTest {
 
         assertEquals(GuestPhase.IDLE, container.realTracker.state.value.phase)
         assertFalse(openAlert.exists())
+    }
+
+    @Test
+    fun leaving_the_event_deletes_the_tech_log() = withContainer { container ->
+        container.events.applyScanned(entranceText(EventKeys.newEvent(info(21))), deviceSecure = false)
+        runCurrent()
+        container.techLog.log("radio", "peer 1234 synced")
+        runCurrent()
+
+        container.leaveEvent()
+        runCurrent()
+
+        val log = container.techLog.export(tmp.newFolder("log"))!!.readText()
+        assertFalse(log, log.contains("peer 1234 synced"))
+    }
+
+    @Test
+    fun leaving_the_event_forgets_the_wristband_number() = withContainer { container ->
+        container.events.applyScanned(entranceText(EventKeys.newEvent(info(22))), deviceSecure = false)
+        container.settings.setWristNumber(EventId(22), "4711")
+        runCurrent()
+
+        container.leaveEvent()
+        runCurrent()
+
+        assertNull(container.settings.wristNumber(EventId(22)).first())
+    }
+
+    @Test
+    fun leaving_a_team_event_forgets_the_beacon_zone_and_the_busy_choice() = withContainer { container ->
+        container.events.createEvent(info(23))
+        container.settings.setAnchorZone(EventId(23), ZoneId(0))
+        container.settings.setTeamBusy(EventId(23), true)
+        runCurrent()
+
+        container.leaveEvent()
+        runCurrent()
+
+        assertNull(container.settings.anchorZone(EventId(23)).first())
+        assertFalse(container.settings.teamBusy(EventId(23)).first())
+    }
+
+    @Test
+    fun leaving_the_event_forgets_its_messages() = withContainer { container ->
+        container.events.applyScanned(entranceText(EventKeys.newEvent(info(24))), deviceSecure = false)
+        container.realNode.send(GuestAlert(zone = null), eventId = EventId(24))
+        runCurrent()
+
+        container.leaveEvent()
+        runCurrent()
+
+        assertEquals(0, container.realNode.storedCount)
+    }
+
+    @Test
+    fun an_expired_event_is_wiped_like_a_left_one() {
+        val aead = newAead()
+        storeEvent(aead, entranceText(EventKeys.newEvent(info(25, createdAt = wall - 10 * hour, expiresAt = wall - 1_000L))))
+
+        withContainer(aead) { container ->
+            runCurrent()
+            container.settings.setWristNumber(EventId(25), "4711")
+            container.realNode.send(GuestAlert(zone = null), eventId = EventId(25))
+            container.techLog.log("radio", "peer 1234 synced")
+            runCurrent()
+
+            container.wipeIfExpired()
+            runCurrent()
+
+            val log = container.techLog.export(tmp.newFolder("log"))!!.readText()
+            assertFalse(log, log.contains("peer 1234 synced"))
+            assertNull(container.settings.wristNumber(EventId(25)).first())
+            assertEquals(0, container.realNode.storedCount)
+        }
+    }
+
+    @Test
+    fun joining_another_event_during_a_team_phones_goodbye_drops_the_old_messages_first() = withContainer { container ->
+        container.events.createEvent(info(26))
+        advanceTimeBy(STATUS_WAIT_MILLIS)
+        runCurrent()
+        container.leaveEvent()
+        runCurrent()
+        val heldDuringGoodbye = container.realNode.storedCount
+
+        container.events.applyScanned(entranceText(EventKeys.newEvent(info(27))), deviceSecure = false)
+        runCurrent()
+
+        assertTrue(heldDuringGoodbye > 0)
+        assertTrue(container.realNode.held().none { it.eventId == EventId(26) })
     }
 
     @Test
