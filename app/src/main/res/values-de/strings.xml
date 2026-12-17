@@ -432,6 +432,15 @@
     <string name="chat_announce">Nachricht von %1$s: %2$s</string>
     <string name="chat_empty">Noch keine Nachrichten. Was du hier schreibst, geht ans ganze Team.</string>
     <string name="chat_edited">bearbeitet</string>
+    <string name="chat_more_options">Weitere Optionen</string>
+    <string name="chat_search">Suchen</string>
+    <string name="chat_search_label">Nachrichten durchsuchen</string>
+    <string name="chat_search_close">Suche schließen</string>
+    <string name="chat_search_older">Älterer Treffer</string>
+    <string name="chat_search_newer">Neuerer Treffer</string>
+    <string name="chat_search_count">%1$d von %2$d</string>
+    <string name="chat_search_none">Keine Treffer</string>
+    <string name="chat_search_current">Aktueller Treffer</string>
     <string name="chat_deleted">Diese Nachricht wurde gelöscht</string>
     <string name="sighting_where_by">%1$s · von %2$s</string>
     <string name="missing_reported_by">Gemeldet von %1$s</string>

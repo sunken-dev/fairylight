@@ -1,6 +1,11 @@
 package fairylight.sunken.dev.ui.team
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.test.assert
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.Role
@@ -12,6 +17,18 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.isFocused
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.text.AnnotatedString
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import fairylight.core.EventId
 import fairylight.core.MessageId
@@ -43,11 +60,14 @@ class ChatTabTest {
     private var ui by mutableStateOf(TeamUi.EMPTY.copy(monoNow = now, wallNow = now, myMember = me))
 
     /** Opens the chat showing [messages], newest first. */
-    private fun showChat(vararg messages: ChatMessage, actions: TeamActions = TeamActions()) {
+    private fun showChat(vararg messages: ChatMessage, actions: TeamActions = TeamActions(), fontScale: Float = 1f) {
         ui = ui.copy(broadcasts = messages.toList())
         rule.setContent {
-            FairylightTheme {
-                TeamHomeScreen(team = team, deviceSecure = true, ui = ui, actions = actions, onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {})
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
+                FairylightTheme {
+                    TeamHomeScreen(team = team, deviceSecure = true, ui = ui, actions = actions, onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {})
+                }
             }
         }
         rule.onNode(hasText("Chat") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)).performClick()
@@ -77,5 +97,168 @@ class ChatTabTest {
         rule.mainClock.advanceTimeBy(1_000)
 
         rule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion) and hasContentDescription("Message from Kim", substring = true)).assertDoesNotExist()
+    }
+
+    private val searchField get() = rule.onNode(hasSetTextAction() and hasContentDescription("Search messages"))
+
+    private fun search(query: String) {
+        rule.onNodeWithContentDescription("More options").performClick()
+        rule.onNodeWithText("Search").performClick()
+        searchField.performTextInput(query)
+    }
+
+    /** The bubble's text with its search marks; the bubble merges its texts into one node. */
+    private fun markedRanges(text: String): List<String> {
+        val node = rule.onNode(hasText(text, substring = true)).fetchSemanticsNode()
+        val shown = node.config[SemanticsProperties.Text].single { it.text.contains(text) }
+        return shown.spanStyles.filter { it.item.background.alpha > 0f }.map { shown.text.substring(it.start, it.end) }
+    }
+
+    @Test
+    fun the_chat_keeps_settings_and_offers_search_in_its_overflow_menu() {
+        showChat(message(1, "Meet at the bar"))
+
+        rule.onNodeWithContentDescription("Settings").assertIsDisplayed()
+        rule.onNodeWithContentDescription("More options").performClick()
+
+        rule.onNodeWithText("Search").assertIsDisplayed()
+    }
+
+    @Test
+    fun other_tabs_have_no_chat_menu() {
+        showChat(message(1, "Meet at the bar"))
+
+        rule.onNode(hasText("Alerts") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)).performClick()
+
+        rule.onNodeWithContentDescription("More options").assertDoesNotExist()
+    }
+
+    @Test
+    fun search_takes_the_title_place_and_the_cursor() {
+        showChat(message(1, "Meet at the bar"))
+
+        rule.onNodeWithContentDescription("More options").performClick()
+        rule.onNodeWithText("Search").performClick()
+
+        searchField.assert(isFocused())
+        rule.onNodeWithText("Team").assertDoesNotExist()
+    }
+
+    @Test
+    fun search_marks_every_match_and_starts_at_the_newest() {
+        showChat(message(3, "Bar closes soon, bar staff leave", ago = minute), message(2, "On my way", ago = 2 * minute), message(1, "Meet at the bar", ago = 3 * minute))
+
+        search("bar")
+
+        rule.onNodeWithText("1 of 2").assertIsDisplayed()
+        assertEquals(listOf("Bar", "bar"), markedRanges("Bar closes soon"))
+        assertEquals(listOf("bar"), markedRanges("Meet at the bar"))
+        assertEquals(emptyList<String>(), markedRanges("On my way"))
+        rule.onNode(hasText("Bar closes soon", substring = true) and SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Current match")).assertExists()
+    }
+
+    @Test
+    fun the_arrows_step_through_older_and_newer_matches() {
+        showChat(message(3, "Bar closes soon", ago = minute), message(2, "On my way", ago = 2 * minute), message(1, "Meet at the bar", ago = 3 * minute))
+        search("bar")
+        rule.onNodeWithContentDescription("Newer match").assertIsNotEnabled()
+
+        rule.onNodeWithContentDescription("Older match").performClick()
+
+        rule.onNodeWithText("2 of 2").assertIsDisplayed()
+        rule.onNode(hasText("Meet at the bar", substring = true) and SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Current match")).assertExists()
+        rule.onNodeWithContentDescription("Older match").assertIsNotEnabled()
+        rule.onNodeWithContentDescription("Newer match").assertIsEnabled().performClick()
+        rule.onNodeWithText("1 of 2").assertIsDisplayed()
+    }
+
+    @Test
+    fun the_keyboard_search_key_steps_to_the_next_older_match() {
+        showChat(message(3, "Bar closes soon", ago = minute), message(1, "Meet at the bar", ago = 3 * minute))
+        search("bar")
+
+        searchField.performImeAction()
+
+        rule.onNodeWithText("2 of 2").assertIsDisplayed()
+    }
+
+    @Test
+    fun the_result_count_is_announced() {
+        showChat(message(1, "Meet at the bar"))
+
+        search("bar")
+
+        rule.onNode(hasText("1 of 1") and SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion)).assertExists()
+    }
+
+    @Test
+    fun a_search_without_matches_says_so() {
+        showChat(message(1, "Meet at the bar"))
+
+        search("stage")
+
+        rule.onNodeWithText("No results").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Older match").assertIsNotEnabled()
+    }
+
+    @Test
+    fun deleted_messages_are_never_found() {
+        showChat(message(1, "", ago = minute).copy(deleted = true))
+
+        search("deleted")
+
+        rule.onNodeWithText("No results").assertIsDisplayed()
+    }
+
+    @Test
+    fun the_current_match_scrolls_into_view() {
+        val many = (1..40).map { message(it.toLong(), "Message $it", ago = it * minute) }
+        showChat(*many.toTypedArray())
+
+        search("Message 40")
+
+        rule.onNode(hasText("Message 40") and hasSetTextAction().not()).assertIsDisplayed()
+    }
+
+    @Test
+    fun closing_the_search_brings_back_the_title_and_unmarks_the_messages() {
+        showChat(message(1, "Meet at the bar"))
+        search("bar")
+
+        rule.onNodeWithContentDescription("Close search").performClick()
+
+        rule.onNodeWithText("Team").assertIsDisplayed()
+        searchField.assertDoesNotExist()
+        assertEquals(emptyList<String>(), markedRanges("Meet at the bar"))
+    }
+
+    @Test
+    @Config(qualifiers = "w800dp-h360dp-land")
+    fun the_search_bar_fits_a_phone_held_sideways() {
+        showChat(message(3, "Bar closes soon"), message(1, "Meet at the bar", ago = 3 * minute))
+
+        search("bar")
+
+        assertSearchBarFits()
+    }
+
+    @Test
+    fun the_search_bar_fits_with_large_text() {
+        showChat(message(3, "Bar closes soon"), message(1, "Meet at the bar", ago = 3 * minute), fontScale = 2f)
+
+        search("bar")
+
+        assertSearchBarFits()
+    }
+
+    private fun assertSearchBarFits() {
+        val root = rule.onRoot().getBoundsInRoot()
+        val parts = listOf(searchField, rule.onNodeWithText("1 of 2"), rule.onNodeWithContentDescription("Older match"), rule.onNodeWithContentDescription("Newer match"), rule.onNodeWithContentDescription("Close search"))
+        parts.forEach { part ->
+            val bounds = part.assertIsDisplayed().getBoundsInRoot()
+            assertTrue("$bounds within $root", bounds.left >= root.left && bounds.right <= root.right && bounds.top >= root.top && bounds.bottom <= root.bottom)
+        }
+        val field = searchField.getBoundsInRoot()
+        assertTrue("room to type: $field", field.right - field.left >= 100.dp)
     }
 }

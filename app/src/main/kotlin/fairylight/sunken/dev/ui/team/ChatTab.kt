@@ -43,6 +43,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.lazy.rememberLazyListState
+import fairylight.core.MessageId
+import fairylight.sunken.dev.ui.theme.LocalReducedMotion
 import androidx.compose.ui.unit.dp
 import fairylight.core.team.ChatMessage
 import fairylight.core.team.TeamMessage
@@ -61,7 +67,18 @@ internal fun ChatTab(
     actions: TeamActions,
     top: @Composable (gap: Modifier) -> Unit = {},
     snackbar: @Composable () -> Unit = {},
+    /** What the chat search looks for, marked in the messages; null while not searching. */
+    searchQuery: String? = null,
+    /** The search match on show: scrolled to and set apart. */
+    currentMatch: MessageId? = null,
 ) {
+    val listState = rememberLazyListState()
+    val reducedMotion = LocalReducedMotion.current
+    LaunchedEffect(currentMatch) {
+        val index = broadcasts.indexOfFirst { it.id == currentMatch }
+        if (index < 0) return@LaunchedEffect
+        if (reducedMotion) listState.scrollToItem(index) else listState.animateScrollToItem(index)
+    }
     var message by rememberSaveable { mutableStateOf("") }
     val send = {
         if (message.isNotBlank()) {
@@ -107,6 +124,7 @@ internal fun ChatTab(
             // Newest first, drawn from the bottom up, so the chat opens at the latest message.
             LazyColumn(
                 Modifier.fillMaxSize(),
+                state = listState,
                 reverseLayout = true,
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -115,7 +133,11 @@ internal fun ChatTab(
                     val mine = myMember != null && broadcast.member == myMember
                     val older = broadcasts.getOrNull(index + 1)
                     val firstOfRun = older == null || older.member != broadcast.member || older.from != broadcast.from
-                    ChatBubble(broadcast, mine, showName = !mine && firstOfRun, modifier = Modifier.padding(top = if (firstOfRun) 6.dp else 0.dp))
+                    ChatBubble(
+                        broadcast, mine, showName = !mine && firstOfRun,
+                        searchQuery = searchQuery, currentMatch = broadcast.id == currentMatch,
+                        modifier = Modifier.padding(top = if (firstOfRun) 6.dp else 0.dp),
+                    )
                 }
             }
             // Says the arrived message; a line at the list's bottom edge, so the list itself is no live region.
@@ -160,8 +182,16 @@ private const val ANNOUNCE_HOLD_MILLIS = 2_000L
 private const val WARNINGS_MAX_SHARE = 0.4f
 
 @Composable
-private fun ChatBubble(broadcast: ChatMessage, mine: Boolean, showName: Boolean, modifier: Modifier = Modifier) {
+private fun ChatBubble(
+    broadcast: ChatMessage,
+    mine: Boolean,
+    showName: Boolean,
+    searchQuery: String?,
+    currentMatch: Boolean,
+    modifier: Modifier = Modifier,
+) {
     val colors = MaterialTheme.colorScheme
+    val currentLabel = stringResource(R.string.chat_search_current)
     // The corner nearest the sender's side stays sharp, like a speech bubble's tail.
     val shape = if (mine) RoundedCornerShape(18.dp, 18.dp, 4.dp, 18.dp) else RoundedCornerShape(18.dp, 18.dp, 18.dp, 4.dp)
     Box(modifier.fillMaxWidth(), contentAlignment = if (mine) Alignment.CenterEnd else Alignment.CenterStart) {
@@ -169,7 +199,10 @@ private fun ChatBubble(broadcast: ChatMessage, mine: Boolean, showName: Boolean,
             shape = shape,
             color = if (mine) colors.primaryContainer else colors.surfaceContainerHigh,
             contentColor = if (mine) colors.onPrimaryContainer else colors.onSurface,
-            modifier = Modifier.widthIn(max = 300.dp).semantics(mergeDescendants = true) {},
+            border = if (currentMatch) BorderStroke(2.dp, colors.primary) else null,
+            modifier = Modifier.widthIn(max = 300.dp).semantics(mergeDescendants = true) {
+                if (currentMatch) stateDescription = currentLabel
+            },
         ) {
             Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 6.dp)) {
                 if (showName) Text(broadcast.from, style = MaterialTheme.typography.labelLarge, color = colors.primary)
@@ -177,7 +210,8 @@ private fun ChatBubble(broadcast: ChatMessage, mine: Boolean, showName: Boolean,
                 if (broadcast.deleted) {
                     Text(stringResource(R.string.chat_deleted), style = MaterialTheme.typography.bodyLarge, fontStyle = FontStyle.Italic, color = quiet)
                 } else {
-                    Text(broadcast.text, style = MaterialTheme.typography.bodyLarge)
+                    val mark = SpanStyle(background = colors.tertiaryContainer, color = colors.onTertiaryContainer)
+                    Text(marked(broadcast.text, searchQuery, mark), style = MaterialTheme.typography.bodyLarge)
                 }
                 val time = clockTime(broadcast.atWall)
                 Text(

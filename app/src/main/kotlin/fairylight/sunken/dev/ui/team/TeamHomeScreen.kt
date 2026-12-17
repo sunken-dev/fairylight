@@ -1,6 +1,7 @@
 package fairylight.sunken.dev.ui.team
 
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.activity.compose.BackHandler
 import fairylight.sunken.dev.team.NoteTab
 import fairylight.sunken.dev.OpenTarget
 import fairylight.sunken.dev.OpenRequest
@@ -159,6 +160,13 @@ fun TeamHomeScreen(
             else -> TabIcon(entry)
         }
     }
+    // Chat search: null while not searching; the position counts from the newest match.
+    var chatQuery by rememberSaveable { mutableStateOf<String?>(null) }
+    var chatPosition by rememberSaveable { mutableIntStateOf(0) }
+    LaunchedEffect(current) { if (current != TeamTab.CHAT) chatQuery = null }
+    val chatMatches = remember(ui.broadcasts, chatQuery) { chatMatches(ui.broadcasts, chatQuery.orEmpty()) }
+    val matchPosition = chatPosition.coerceIn(0, maxOf(0, chatMatches.size - 1))
+    BackHandler(enabled = chatQuery != null) { chatQuery = null }
     val snackbars = remember { SnackbarHostState() }
     val heldText = held?.let { stringResource(if (it.kind == HeldKind.RESOLVED) R.string.team_held_resolved else R.string.team_held_found) }
     val undoLabel = stringResource(R.string.team_undo)
@@ -177,7 +185,22 @@ fun TeamHomeScreen(
         containerColor = Color.Transparent,
         topBar = {
             Column {
-                AppTopBar(
+                val query = chatQuery
+                if (query != null && current == TeamTab.CHAT) {
+                    ChatSearchBar(
+                        title = stringResource(if (practice) R.string.settings_practice else R.string.team_title),
+                        query = query,
+                        onQuery = {
+                            chatQuery = it
+                            chatPosition = 0
+                        },
+                        position = matchPosition,
+                        count = chatMatches.size,
+                        onOlder = { chatPosition = matchPosition + 1 },
+                        onNewer = { chatPosition = matchPosition - 1 },
+                        onClose = { chatQuery = null },
+                    )
+                } else AppTopBar(
                     title = stringResource(if (practice) R.string.settings_practice else R.string.team_title),
                     titleContent = { if (practice) PracticeTitle() else Text(stringResource(R.string.team_title), style = MaterialTheme.typography.titleLarge) },
                     navigationIcon = {
@@ -192,6 +215,12 @@ fun TeamHomeScreen(
                             IconButton(onClick = onOpenSettings) {
                                 Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.settings_title))
                             }
+                        }
+                        if (current == TeamTab.CHAT) {
+                            ChatMenu(onSearch = {
+                                chatQuery = ""
+                                chatPosition = 0
+                            })
                         }
                     },
                 )
@@ -270,7 +299,11 @@ fun TeamHomeScreen(
                 val shown = ui.copy(held = held)
                 when (TeamTab.entries.getOrElse(tab) { TeamTab.ALERTS }) {
                     TeamTab.ALERTS -> AlertsTab(team, shown, actions, warnings, snackbar)
-                    TeamTab.CHAT -> ChatTab(ui.broadcasts, ui.myMember, actions, warnings, snackbar)
+                    TeamTab.CHAT -> ChatTab(
+                        ui.broadcasts, ui.myMember, actions, warnings, snackbar,
+                        searchQuery = chatQuery?.takeIf { it.isNotBlank() },
+                        currentMatch = chatMatches.getOrNull(matchPosition),
+                    )
                     TeamTab.TEAM -> TeamToolsTab(team, shown, actions, warnings)
                     TeamTab.MORE -> MoreTab(team, shown, actions, onShowCodes, warnings)
                 }
