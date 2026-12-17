@@ -67,6 +67,40 @@ class TeamNotesTest {
     }
 
     @Test
+    fun an_unseen_chat_message_that_is_edited_shows_its_new_text() {
+        notes.update(empty)
+        val first = ChatMessage(MessageId(1), 10, "Meet at the bar", "Kim", member = 3)
+        notes.update(TeamState(broadcasts = listOf(first)))
+
+        val changes = notes.update(TeamState(broadcasts = listOf(first.copy(text = "Meet at the stage", edited = true))))
+
+        assertEquals(listOf(listOf("Meet at the stage")), shown(changes).map { (it as ChatNote).messages.map { m -> m.text } })
+    }
+
+    @Test
+    fun an_unseen_chat_message_that_is_deleted_leaves_the_note() {
+        notes.update(empty)
+        val first = ChatMessage(MessageId(1), 10, "Meet at the bar", "Kim", member = 3)
+        val second = ChatMessage(MessageId(2), 11, "Oops", "Kim", member = 3)
+        notes.update(TeamState(broadcasts = listOf(second, first)))
+
+        val fewer = notes.update(TeamState(broadcasts = listOf(second.copy(text = "", deleted = true), first)))
+        val none = notes.update(TeamState(broadcasts = listOf(second.copy(text = "", deleted = true), first.copy(text = "", deleted = true))))
+
+        assertEquals(listOf(listOf("Meet at the bar")), shown(fewer).map { (it as ChatNote).messages.map { m -> m.text } })
+        assertEquals(listOf("chat"), cancelled(none))
+    }
+
+    @Test
+    fun a_chat_message_deleted_before_it_arrives_is_not_announced() {
+        notes.update(empty)
+
+        val changes = notes.update(TeamState(broadcasts = listOf(ChatMessage(MessageId(1), 10, "", "Kim", member = 3, deleted = true))))
+
+        assertEquals(emptyList<NoteChange>(), changes)
+    }
+
+    @Test
     fun nothing_is_announced_for_the_tab_being_looked_at() {
         notes.update(empty)
         notes.visibleTab = NoteTab.CHAT

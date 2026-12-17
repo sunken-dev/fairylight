@@ -106,10 +106,20 @@ class TeamNotes(private val myMember: Long?, private val isOwn: (MessageId) -> B
             changes += NoteChange.Show(note)
         }
         val chatBefore = before.broadcasts.map { it.id }.toSet()
-        val newChat = state.broadcasts.filter { it.id !in chatBefore && it.member != myMember }.sortedBy { it.atWall }
+        val newChat = state.broadcasts.filter { it.id !in chatBefore && it.member != myMember && !it.deleted }.sortedBy { it.atWall }
+        // The note follows edits and deletes: it never shows words their sender took back.
+        val chatNow = state.broadcasts.associateBy { it.id }
+        val unseenNow = unseenChat.mapNotNull { (chatNow[it.id] ?: it).takeUnless(ChatMessage::deleted) }
+        val unseenChanged = unseenNow != unseenChat
+        if (unseenChanged) {
+            unseenChat.clear()
+            unseenChat += unseenNow
+        }
         if (newChat.isNotEmpty() && visibleTab != NoteTab.CHAT) {
             unseenChat += newChat
             changes += NoteChange.Show(ChatNote(unseenChat.toList()))
+        } else if (unseenChanged) {
+            changes += if (unseenChat.isEmpty()) NoteChange.Cancel(CHAT_TAG) else NoteChange.Show(ChatNote(unseenChat.toList()))
         }
         val statusBefore = before.statuses.associateBy { it.member }
         if (visibleTab != NoteTab.TEAM) {
