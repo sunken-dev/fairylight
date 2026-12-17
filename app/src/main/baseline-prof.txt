@@ -1,0 +1,5 @@
+# Hand-written Baseline Profile: the app is sideloaded, so no Play cloud profile fills in for it.
+# ART compiles all of Fairylight's own code ahead of time at install (ProfileInstaller does this
+# for sideloaded installs); the libraries bring their own rules.
+HSPLfairylight/sunken/dev/**->**(**)**
+HSPLfairylight/core/**->**(**)**
