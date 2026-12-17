@@ -176,8 +176,8 @@
     <string name="team_no_screen_lock">Keine Displaysperre: Jeder mit diesem Handy könnte sich als Team ausgeben. Richte eine ein oder verlasse die Veranstaltung.</string>
     <string name="service_channel">Rufe weitergeben</string>
     <string name="service_title">Veranstaltung läuft</string>
-    <string name="service_text">Willkommen bei %1$s</string>
-    <string name="service_switch_off">Bis zum Ende der Veranstaltung ausschalten</string>
+    <string name="service_text">Fairylight gibt bei %1$s Rufe weiter.</string>
+    <string name="service_switch_off">Aus bis Veranstaltungsende</string>
     <string name="reply_channel">Antworten vom Team</string>
     <string name="reply_received">Das Team hat deinen Ruf.</string>
     <string name="meter_warmer">Wärmer – du kommst näher</string>
