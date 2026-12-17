@@ -5,9 +5,11 @@ import fairylight.core.PeerId
 
 /**
  * Decides when to pull from a peer: only when digests differ, with a cooldown and failure backoff.
- * A pull that brought nothing while the peer's digest stays the same is retried after a growing
- * pause: usually they hold messages this phone dropped, but a sync request can also hide a missing
- * message by chance (see [SyncProtocol]), and the next request hides different ones.
+ * A pull that brought nothing while the peer's digest stays the same is retried after a doubling
+ * pause, as a sync request can hide a missing message by chance (see [SyncProtocol]) and the next
+ * request hides different ones. After [MeshTiming.SYNC_PULLS_WITHOUT_NEWS_MAX] such pulls the peer
+ * is left alone until its digest changes: the digests cover every stored message but a pull offers
+ * only the newest [MeshTiming.SYNC_MAX_IDS], so phones holding more may differ for good.
  */
 class SyncScheduler(private val clock: MonotonicClock) {
     private class State(
@@ -29,7 +31,9 @@ class SyncScheduler(private val clock: MonotonicClock) {
         if (state.running) return false
         // A floor even when their digest keeps changing, so a peer cannot trigger back-to-back pulls.
         if (clock.nowMillis() < state.notBefore) return false
-        if (state.exhausted && state.lastDigest == theirDigest) return clock.nowMillis() >= state.nextAllowed
+        if (state.exhausted && state.lastDigest == theirDigest) {
+            return state.pullsWithoutNews < MeshTiming.SYNC_PULLS_WITHOUT_NEWS_MAX && clock.nowMillis() >= state.nextAllowed
+        }
         if (state.failures == 0 && state.lastDigest != theirDigest) return true
         return clock.nowMillis() >= state.nextAllowed
     }
@@ -63,7 +67,7 @@ class SyncScheduler(private val clock: MonotonicClock) {
     }
 
     private fun retryWithoutNews(pulls: Int): Long =
-        (MeshTiming.SYNC_RETRY_WITHOUT_NEWS_MIN_MILLIS shl (pulls - 1).coerceIn(0, 10)).coerceAtMost(MeshTiming.SYNC_RETRY_WITHOUT_NEWS_MAX_MILLIS)
+        MeshTiming.SYNC_RETRY_WITHOUT_NEWS_MILLIS shl (pulls - 1).coerceIn(0, MeshTiming.SYNC_PULLS_WITHOUT_NEWS_MAX)
 
     @Synchronized
     fun forget(peer: PeerId) {

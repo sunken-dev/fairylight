@@ -14,8 +14,8 @@ import java.nio.ByteBuffer
  *
  * Request = format(1) | salt(4) | filter bits, 10 bits per id: at most 645 bytes, where the plain
  * 8-byte ids would take 4 KB. The filter mistakes about 1 % of the other ids for held ones; the random salt of
- * each request makes those mistakes different every time, and [SyncScheduler] keeps pulling while
- * digests differ, so a message hidden once arrives with a later pull.
+ * each request makes those mistakes different every time, and [SyncScheduler] pulls a few times
+ * while digests differ, so a message hidden once arrives with a later pull.
  */
 object SyncProtocol {
     const val FORMAT: Byte = 2
