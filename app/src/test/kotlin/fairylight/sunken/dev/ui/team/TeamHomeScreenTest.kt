@@ -193,6 +193,50 @@ class TeamHomeScreenTest {
         rule.onNodeWithText("Marked as found", substring = true).assertIsDisplayed()
     }
 
+    private fun assertNotCut(text: String) {
+        val results = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+        // Placed only: a header that is measured to decide on scrolling is never drawn.
+        val node = rule.onAllNodesWithText(text, useUnmergedTree = true).fetchSemanticsNodes().single { it.layoutInfo.isPlaced }
+        node.config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action!!.invoke(results)
+        val layout = results.single()
+        val last = layout.lineCount - 1
+        val cut = layout.getLineEnd(last, visibleEnd = true) < text.trimEnd().length || layout.didOverflowHeight || layout.isLineEllipsized(last) ||
+            layout.multiParagraph.intrinsics.minIntrinsicWidth > layout.size.width + 1f
+        assertTrue("'$text' is cut off", !cut)
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h740dp")
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun a_missing_persons_description_and_note_are_shown_in_full() {
+        val who = "Tall, red jacket, blue cap, green bag 1"
+        val note = "Last seen near the stage, asked for water and seemed confused, may be heading to the exit gate"
+        show(TeamUi.EMPTY.copy(monoNow = now, wallNow = now, missing = listOf(fairylight.core.team.MissingPerson(MessageId(9), who, note, "Sam", now - minute))))
+
+        assertNotCut("Missing: $who")
+        assertNotCut(note)
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h740dp")
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun the_guest_and_the_no_code_warning_of_a_call_are_shown_in_full() {
+        show(TeamUi.EMPTY.copy(alerts = listOf(alert(guest = "1234").copy(hasEventCode = false)), monoNow = now, wallNow = now))
+
+        assertNotCut("Wristband number 1234 (not checked) · No event code – may not be from tonight.")
+    }
+
+    @Test
+    @Config(qualifiers = "de-w360dp-h640dp")
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun the_team_buttons_keep_their_whole_label_with_large_text() {
+        showLargeText(TeamUi.EMPTY.copy(monoNow = now, alerts = listOf(alert(TeamAlertPhase.RESOLVED)), sightings = listOf(SightingRow(SightingEntry(MessageId(3), "42", ZoneId(1), "Sam", now - 2 * minute), emptyList()))))
+
+        assertNotCut("Team rufen")
+        assertNotCut("Melden")
+        assertNotCut("Meldungen")
+    }
+
     @Test
     fun no_alerts_explains_that_the_phone_rings() {
         show()

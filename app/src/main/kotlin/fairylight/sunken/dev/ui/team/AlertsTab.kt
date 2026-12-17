@@ -2,6 +2,7 @@ package fairylight.sunken.dev.ui.team
 
 import fairylight.sunken.dev.ui.common.StickyBar
 import fairylight.sunken.dev.ui.common.SectionHeader
+import fairylight.sunken.dev.ui.common.ChoiceChips
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -49,8 +51,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import fairylight.sunken.dev.team.escalatesAtMillis
 import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import fairylight.core.team.MissingPerson
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -170,10 +170,15 @@ internal fun AlertsTab(team: TeamCode, ui: TeamUi, actions: TeamActions, top: (@
             },
         )
         // Both actions one tap away; calling for backup is the urgent one and gets the main colour.
+        // Side by side while both labels fit, otherwise one above the other.
         StickyBar(atScreenBottom = false) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilledTonalButton(onClick = { reporting = true }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.report_button), maxLines = 1) }
-                Button(onClick = { calling = true }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.call_teammates_button), maxLines = 1) }
+            FlowRow(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                FilledTonalButton(onClick = { reporting = true }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.report_button), textAlign = TextAlign.Center) }
+                Button(onClick = { calling = true }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.call_teammates_button), textAlign = TextAlign.Center) }
             }
         }
     }
@@ -255,17 +260,7 @@ private fun PinnedHeaderList(
 
 @Composable
 private fun FeedFilterRow(filter: FeedFilter, onChange: (FeedFilter) -> Unit) {
-    val filters = FeedFilter.entries
-    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-        filters.forEachIndexed { index, option ->
-            SegmentedButton(
-                selected = filter == option,
-                onClick = { onChange(option) },
-                shape = SegmentedButtonDefaults.itemShape(index, filters.size),
-                icon = {},
-            ) { Text(stringResource(option.label), maxLines = 1) }
-        }
-    }
+    ChoiceChips(FeedFilter.entries, filter, label = { stringResource(it.label) }, onSelect = onChange, modifier = Modifier.fillMaxWidth())
 }
 
 /** Items slide to their new place instead of jumping; with reduced motion they move at once. */
