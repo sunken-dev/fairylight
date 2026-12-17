@@ -88,6 +88,24 @@ class TeamHomeScreenTest {
     }
 
     @Test
+    fun each_warning_carries_its_fix_inside_it() {
+        show(deviceSecure = false)
+
+        rule.onNode(hasText("Set a screen lock") and androidx.compose.ui.test.hasAnyAncestor(hasText("No screen lock", substring = true)))
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun the_old_code_warning_leads_to_the_codes() {
+        var codes = 0
+        show(TeamUi.EMPTY.copy(monoNow = now, olderCodeSeen = true), onShowCodes = { codes++ })
+
+        rule.onNode(hasText("Show codes") and androidx.compose.ui.test.hasAnyAncestor(hasText("old team code", substring = true))).performClick()
+
+        assertEquals(1, codes)
+    }
+
+    @Test
     fun no_alerts_explains_that_the_phone_rings() {
         show()
         rule.onNodeWithText("Nothing yet", substring = true).assertIsDisplayed()

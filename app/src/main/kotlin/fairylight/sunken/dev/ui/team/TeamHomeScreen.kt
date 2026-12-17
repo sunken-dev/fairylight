@@ -35,7 +35,6 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.NavigationBar
@@ -57,8 +56,7 @@ import androidx.compose.ui.unit.dp
 import fairylight.core.event.TeamCode
 import fairylight.sunken.dev.R
 import fairylight.sunken.dev.ui.common.AppTopBar
-import fairylight.sunken.dev.ui.guest.GuestStatusCard
-import fairylight.sunken.dev.ui.guest.StatusTone
+import fairylight.sunken.dev.ui.common.WarningBanner
 
 private enum class TeamTab(val label: Int, val vector: ImageVector? = null, val drawable: Int? = null) {
     ALERTS(R.string.team_tab_alerts, Icons.Filled.Notifications),
@@ -184,21 +182,28 @@ fun TeamHomeScreen(
                 enter = if (reducedMotion) EnterTransition.None else expandVertically(),
                 exit = if (reducedMotion) ExitTransition.None else shrinkVertically(),
             ) {
-                Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                    GuestStatusCard(stringResource(R.string.team_old_code), StatusTone.WARNING)
-                }
+                WarningBanner(
+                    stringResource(R.string.team_old_code),
+                    Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    actionLabel = stringResource(R.string.team_show_codes),
+                    onAction = onShowCodes,
+                )
             }
             if (!deviceSecure) {
-                Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                    GuestStatusCard(stringResource(R.string.team_no_screen_lock), StatusTone.WARNING)
-                    Button(onClick = onSetScreenLock, modifier = Modifier.padding(top = 8.dp)) { Text(stringResource(R.string.scan_set_screen_lock)) }
-                }
+                WarningBanner(
+                    stringResource(R.string.team_no_screen_lock),
+                    Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    actionLabel = stringResource(R.string.scan_set_screen_lock),
+                    onAction = onSetScreenLock,
+                )
             }
             if (!notificationsAllowed) {
-                Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                    GuestStatusCard(stringResource(R.string.team_notifications_off), StatusTone.WARNING)
-                    Button(onClick = onOpenAppSettings, modifier = Modifier.padding(top = 8.dp)) { Text(stringResource(R.string.setup_open_app_settings)) }
-                }
+                WarningBanner(
+                    stringResource(R.string.team_notifications_off),
+                    Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    actionLabel = stringResource(R.string.setup_open_app_settings),
+                    onAction = onOpenAppSettings,
+                )
             }
             Box(Modifier.weight(1f)) {
                 when (TeamTab.entries.getOrElse(tab) { TeamTab.ALERTS }) {
