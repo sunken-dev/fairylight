@@ -41,6 +41,50 @@ class SlideToConfirmTest {
         assertEquals(1, confirmed)
     }
 
+    private val onHandle get() = androidx.compose.ui.geometry.Offset(40f, 0f)
+
+    @Test
+    fun a_small_drift_while_holding_still_confirms() {
+        show()
+
+        slider().performTouchInput { down(centerLeft + onHandle) }
+        rule.mainClock.advanceTimeBy(250)
+        slider().performTouchInput { moveBy(androidx.compose.ui.geometry.Offset(30f, 12f)) }
+        rule.mainClock.advanceTimeBy(3_500)
+        slider().performTouchInput { up() }
+        rule.mainClock.advanceTimeBy(1_000)
+
+        assertEquals(1, confirmed)
+    }
+
+    @Test
+    fun drifting_far_off_a_hold_confirms_nothing() {
+        show()
+
+        slider().performTouchInput { down(centerLeft + onHandle) }
+        rule.mainClock.advanceTimeBy(250)
+        slider().performTouchInput { moveBy(androidx.compose.ui.geometry.Offset(0f, 200f)) }
+        rule.mainClock.advanceTimeBy(3_500)
+        slider().performTouchInput { up() }
+        rule.mainClock.advanceTimeBy(1_000)
+
+        assertEquals(0, confirmed)
+    }
+
+    @Test
+    fun dragging_the_handle_to_the_end_confirms() {
+        show()
+
+        slider().performTouchInput {
+            down(centerLeft + onHandle)
+            moveTo(centerRight, delayMillis = 50)
+            up()
+        }
+        rule.mainClock.advanceTimeBy(1_000)
+
+        assertEquals(1, confirmed)
+    }
+
     @Test
     fun letting_go_of_a_hold_early_confirms_nothing() {
         show()

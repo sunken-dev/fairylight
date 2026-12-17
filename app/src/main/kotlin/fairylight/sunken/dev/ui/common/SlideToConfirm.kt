@@ -67,7 +67,7 @@ import kotlin.math.roundToInt
  * A pill with a round handle that must be dragged all the way to the end, like unlocking a
  * phone: for actions that must never happen by a stray tap. Letting go earlier springs back.
  * Holding it still also moves the handle to the end, in [HOLD_MILLIS], for everyone who cannot
- * drag (WCAG 2.5.7); a tap does nothing. Screen readers and keyboards activate it directly; the
+ * drag (WCAG 2.5.7), even when the finger drifts a little; a tap does nothing. Screen readers and keyboards activate it directly; the
  * text around it says what it does.
  */
 @Composable
@@ -106,7 +106,9 @@ fun SlideToConfirm(text: String, onConfirmed: () -> Unit, modifier: Modifier = M
             .pointerInput(Unit) {
                 coroutineScope {
                     awaitEachGesture {
-                        awaitFirstDown(requireUnconsumed = false)
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        val maxDrift = MAX_DRIFT.toPx()
+                        var grabbed = false
                         val hold = launch {
                             delay(HOLD_START_MILLIS)
                             animate(offset, holdTravel, animationSpec = tween(HOLD_MILLIS.toInt(), easing = LinearEasing)) { value, _ -> offset = value }
@@ -114,19 +116,24 @@ fun SlideToConfirm(text: String, onConfirmed: () -> Unit, modifier: Modifier = M
                             confirm()
                             animate(offset, 0f, animationSpec = spring()) { value, _ -> offset = value }
                         }
-                        // Final pass: the handle has had its chance to start a drag, which then takes over.
-                        var released = false
+                        var takenOver = false
                         while (true) {
+                            // A finger that rests a moment is a hold, like on the firefly: from then on the
+                            // slider keeps the touch from the handle's drag and from a scrolling parent, so a
+                            // small drift keeps the hold. Drifting further lets go of it.
+                            val early = awaitPointerEvent(PointerEventPass.Initial).changes.first()
+                            if (early.pressed && early.uptimeMillis - down.uptimeMillis >= GRAB_AFTER_MILLIS) grabbed = true
+                            val drift = (early.position - down.position).getDistance()
+                            if (grabbed && drift <= maxDrift) early.consume()
+                            // Final pass: before the grab, the handle or a parent has had its chance to take the move.
                             val change = awaitPointerEvent(PointerEventPass.Final).changes.first()
-                            if (!change.pressed) {
-                                released = true
-                                break
-                            }
-                            if (change.isConsumed) break
+                            takenOver = !grabbed && change.isConsumed
+                            if (!change.pressed || drift > maxDrift || takenOver) break
                         }
                         if (hold.isActive) {
                             hold.cancel()
-                            if (released) launch { animate(offset, 0f, animationSpec = spring()) { value, _ -> offset = value } }
+                            // A drag that took over moves and springs back the handle itself.
+                            if (!takenOver) launch { animate(offset, 0f, animationSpec = spring()) { value, _ -> offset = value } }
                         }
                     }
                 }
@@ -185,6 +192,12 @@ private val TRACK_HEIGHT = 64.dp
 private val HANDLE_SIZE = 56.dp
 private val HANDLE_INSET = 4.dp
 private const val CONFIRM_AT = 0.95f
+
+/** How long a finger has to rest before the slider keeps the touch from a drag or a scrolling parent. */
+private const val GRAB_AFTER_MILLIS = 200L
+
+/** How far a held finger may drift (a tremor, a nudge in the crowd) before the hold is let go. */
+private val MAX_DRIFT = 48.dp
 
 /** A touch that rests this long starts the hold; a tap ends sooner and moves nothing. */
 private const val HOLD_START_MILLIS = 300L
