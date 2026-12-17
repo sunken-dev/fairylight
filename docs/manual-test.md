@@ -53,7 +53,7 @@ Record device model, Android version and app version for every run.
 - [ ] New team code version: the warning says old team phones are cut off from team messages and that it cannot be undone; only sliding **Slide to make a new version** to the end creates it. Other team phones accept it; scanning the old version afterwards is refused as older.
 - [ ] A second entrance or team code for the same event with different keys is refused ("does not match tonight's event").
 - [ ] Wrong phone clock (set it a day early) shows the clock warning after scanning.
-- [ ] After the expiry time the event is gone (Settings shows no "Leave event"); with an alert open it stays at most a day longer.
+- [ ] After the expiry time the event is gone (Settings shows no "Leave event"); with an alert open it stays at most an hour longer.
 - [ ] Leave event asks for confirmation and removes the codes; the app is back without the event at once, and the Fairylight notification disappears at once on guest phones and after about 3 s on team phones (their goodbye status goes out first; teammates see them leave). Settings › **Event history** is empty afterwards, the debug screen's log starts fresh, and the beacon zone and busy choice are gone; name and alert sound settings stay.
 - [ ] After the expiry time the notification disappears within a minute; joining a new event starts it again.
 - [ ] Scanner: first time asks for camera permission; after "Don't allow" it explains and offers app settings; TalkBack reads the result after scanning.
