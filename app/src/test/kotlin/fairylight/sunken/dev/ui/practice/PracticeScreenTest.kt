@@ -3,6 +3,7 @@ package fairylight.sunken.dev.ui.practice
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -71,6 +72,40 @@ class PracticeScreenTest {
         step = TutorialStep.DONE
         rule.waitForIdle()
         assertEquals(before, rule.onNode(firefly).getBoundsInRoot())
+    }
+
+    private fun regionSaying(text: String) = rule.onNode(
+        hasContentDescription(text) and androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.LiveRegion),
+    )
+
+    @Test
+    fun the_next_step_is_announced_by_the_live_region_of_the_step_before() {
+        var step by mutableStateOf(TutorialStep.HOLD_BULB)
+        rule.setContent {
+            FairylightTheme {
+                PracticeScreen(
+                    ui = GuestUi(GuestAlertState(), wristNumberSent = false, canAddWristNumber = true),
+                    step = step,
+                    onBulbTriggered = {}, onWristNumberSubmitted = {}, onNext = {}, onSkip = {},
+                    onFinish = {}, onKeepPractising = {}, onClose = {},
+                )
+            }
+        }
+        val before = regionSaying("Hold the firefly for 2 seconds.").fetchSemanticsNode().id
+
+        step = TutorialStep.DONE
+        rule.waitForIdle()
+
+        val after = regionSaying("You're ready Need help? Hold the firefly. No answer? Go to the bar or the meeting point.").fetchSemanticsNode().id
+        assertEquals(before, after)
+    }
+
+    @Test
+    fun the_step_text_is_read_once_by_its_live_region() {
+        show(TutorialStep.HOLD_BULB)
+
+        rule.onNodeWithText("Hold the firefly for 2 seconds.", useUnmergedTree = true)
+            .assert(androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.HideFromAccessibility))
     }
 
     @Test

@@ -13,13 +13,22 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
+import fairylight.sunken.dev.ui.common.TallestOf
+import fairylight.sunken.dev.ui.common.announces
+import fairylight.sunken.dev.ui.common.readByLiveRegion
 import androidx.compose.ui.unit.dp
 
-/** One step of the practice guide. Changes are announced so TalkBack users follow along. */
+/**
+ * A guide's steps, each in the room of the longest one ([TallestOf]), so nothing around them moves.
+ * The steps are [CoachMark]s read by one always-present live region that says the shown step
+ * ([announcement]), so each new step is announced and TalkBack users follow along.
+ */
+@Composable
+fun CoachSteps(count: Int, current: Int, announcement: String, step: @Composable (Int) -> Unit) {
+    TallestOf(count, current, Modifier.announces(announcement), step)
+}
+
+/** One step of the practice guide; its title and text are read by the live region of [CoachSteps]. */
 @Composable
 fun CoachMark(
     title: String?,
@@ -40,12 +49,12 @@ fun CoachMark(
     ) {
         Column(Modifier.padding(start = 16.dp, top = 14.dp, end = 12.dp, bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             if (title != null) {
-                Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+                Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.readByLiveRegion())
             }
             Text(
                 text,
                 style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(end = 4.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                modifier = Modifier.padding(end = 4.dp).readByLiveRegion(),
             )
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, androidx.compose.ui.Alignment.End), modifier = Modifier.fillMaxWidth()) {
                 if (secondaryLabel != null) TextButton(onClick = onSecondary) { Text(secondaryLabel) }

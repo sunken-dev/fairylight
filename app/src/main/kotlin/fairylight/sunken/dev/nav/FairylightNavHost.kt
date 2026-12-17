@@ -43,7 +43,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.foundation.verticalScroll
 import fairylight.sunken.dev.service.MeshService
 import fairylight.sunken.dev.ui.team.AssignBeaconScreen
-import fairylight.sunken.dev.ui.common.TallestOf
 import fairylight.sunken.dev.ui.team.NetworkScreen
 import fairylight.sunken.dev.haptics.VibratorReplyHaptics
 import fairylight.sunken.dev.ui.guest.GuestHomeScreen
@@ -70,8 +69,7 @@ import fairylight.sunken.dev.ui.team.FindScreen
 import fairylight.sunken.dev.ui.team.FindViewModel
 import fairylight.sunken.dev.ui.team.ZonePicker
 import fairylight.sunken.dev.team.TeamPracticeSession
-import fairylight.sunken.dev.team.TeamTutorialStep
-import fairylight.sunken.dev.ui.practice.CoachMark
+import fairylight.sunken.dev.ui.practice.TeamTourGuide
 import fairylight.sunken.dev.ui.team.TeamPracticeHolder
 import androidx.compose.runtime.saveable.rememberSaveable
 import fairylight.sunken.dev.ui.setup.SetupBanner
@@ -237,26 +235,7 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                     onSetScreenLock = {},
                     practice = true,
                     onClose = { backStack.removeLastOrNull() },
-                    guide = {
-                        // Every step in the room of the longest one, so the screen never moves between steps.
-                        TallestOf(TeamTutorialStep.entries.size, step.ordinal) { index ->
-                            val shown = TeamTutorialStep.entries[index]
-                            val done = shown == TeamTutorialStep.DONE
-                            CoachMark(
-                                title = if (done) stringResource(R.string.tutorial_done_title) else null,
-                                text = stringResource(
-                                    when (shown) {
-                                        TeamTutorialStep.WAIT_FOR_ALERT -> R.string.team_tutorial_wait
-                                        TeamTutorialStep.TAP_COMING -> R.string.team_tutorial_coming
-                                        TeamTutorialStep.REPORT_SIGHTING -> R.string.team_tutorial_sighting
-                                        TeamTutorialStep.DONE -> R.string.team_tutorial_done
-                                    },
-                                ),
-                                primaryLabel = stringResource(if (done) R.string.tutorial_finish else R.string.tutorial_skip),
-                                onPrimary = { backStack.removeLastOrNull() },
-                            )
-                        }
-                    },
+                    guide = { TeamTourGuide(step, onEnd = { backStack.removeLastOrNull() }) },
                 )
             }
             entry<Route.GuestHome> {
