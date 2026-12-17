@@ -86,6 +86,13 @@ class ScanResultScreenTest {
     }
 
     @Test
+    fun an_older_team_code_says_where_to_get_the_newest() {
+        show(ScanOutcome.Refused(RefusalReason.OLDER_TEAM_CODE))
+
+        rule.onNodeWithText("This team code is older than the one on this phone. Ask the team for the newest code.").assertIsDisplayed()
+    }
+
+    @Test
     fun missing_screen_lock_offers_security_settings_and_retry() {
         show(ScanOutcome.Refused(RefusalReason.NO_SCREEN_LOCK))
         rule.onNodeWithText("Set a screen lock").performClick()

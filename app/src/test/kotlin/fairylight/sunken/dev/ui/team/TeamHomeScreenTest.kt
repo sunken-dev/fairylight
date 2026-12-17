@@ -548,7 +548,7 @@ class TeamHomeScreenTest {
     fun a_teammate_who_left_is_shown_as_left() {
         show(TeamUi.EMPTY.copy(monoNow = now, wallNow = now, statuses = listOf(fairylight.core.team.MemberStatus(3, "Alex", busy = false, lastHeardWall = now, left = true))))
         rule.onNode(hasText("People") and SemanticsMatcher.expectValue(SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Tab)).performClick()
-        rule.onNode(hasText("Alex") and hasText("Left")).assertIsDisplayed()
+        rule.onNode(hasText("Alex") and hasText("Has left")).assertIsDisplayed()
         rule.onNode(hasText("Alex") and hasText("Free")).assertDoesNotExist()
     }
 

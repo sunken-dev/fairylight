@@ -95,7 +95,7 @@
     <string name="scan_set_screen_lock">Displaysperre einrichten</string>
     <string name="scan_invalid">Das ist kein Fairylight-Code.</string>
     <string name="scan_unsupported">Dieser Code braucht ein neueres Fairylight. Aktualisiere die App.</string>
-    <string name="scan_older">Dieser Team-Code ist älter als der auf diesem Handy.</string>
+    <string name="scan_older">Dieser Team-Code ist älter als der auf diesem Handy. Frag das Team nach dem neuesten Code.</string>
     <string name="scan_keys_changed">Dieser Code passt nicht zur heutigen Veranstaltung. Frag das Team am Treffpunkt.</string>
     <string name="scan_other_event">Dieses Handy ist in einer anderen Veranstaltung. Verlasse sie zuerst in den Einstellungen.</string>
     <string name="scan_no_screen_lock">Der Team-Modus braucht eine Displaysperre. Dann kann niemand ein verlorenes Handy nutzen.</string>
