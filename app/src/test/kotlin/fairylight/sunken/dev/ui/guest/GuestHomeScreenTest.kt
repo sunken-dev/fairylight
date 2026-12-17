@@ -222,7 +222,7 @@ class GuestHomeScreenTest {
     @Test
     fun shows_coming_state_text() {
         show(state(GuestPhase.COMING))
-        rule.onNodeWithText("Someone is coming").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Someone is coming.").performScrollTo().assertIsDisplayed()
     }
 
     @Test

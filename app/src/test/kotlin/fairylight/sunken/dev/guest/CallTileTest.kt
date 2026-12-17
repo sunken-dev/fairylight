@@ -24,7 +24,7 @@ class CallTileTest {
         assertEquals(R.string.tile_ready, says())
         assertEquals(R.string.tile_sent, says(phase = GuestPhase.SENT))
         assertEquals(R.string.tile_received, says(phase = GuestPhase.RECEIVED))
-        assertEquals(R.string.guest_state_coming, says(phase = GuestPhase.COMING))
+        assertEquals(R.string.tile_coming, says(phase = GuestPhase.COMING))
     }
 
     @Test
@@ -38,7 +38,7 @@ class CallTileTest {
         assertEquals(R.string.tile_open_app, says(phase = GuestPhase.SENT, radio = false))
         assertEquals("before a call the radio does not matter", R.string.tile_ready, says(radio = false))
         assertEquals("once the team has the call nothing needs sending", R.string.tile_received, says(phase = GuestPhase.RECEIVED, radio = false))
-        assertEquals(R.string.guest_state_coming, says(phase = GuestPhase.COMING, radio = false))
+        assertEquals(R.string.tile_coming, says(phase = GuestPhase.COMING, radio = false))
     }
 
     @Test

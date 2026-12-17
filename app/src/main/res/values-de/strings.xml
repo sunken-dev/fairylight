@@ -23,7 +23,7 @@
     <string name="bulb_confirm_cancel">Abbrechen</string>
     <string name="guest_state_sent">Gesendet. Warte auf das Team.</string>
     <string name="guest_state_received">Das Team hat deinen Ruf.</string>
-    <string name="guest_state_coming">Jemand kommt</string>
+    <string name="guest_state_coming">Jemand kommt.</string>
     <string name="guest_no_peers">Kein Fairylight-Handy in der Nähe. Geh zur Bar oder zum Treffpunkt.</string>
     <string name="guest_fallback">Noch keine Antwort. Geh zur Bar oder zum Treffpunkt.</string>
     <string name="guest_no_code">Scanne den Gäste-Code, um zu sehen, wann das Team deinen Ruf hat.</string>
@@ -254,7 +254,7 @@
     <string name="alert_state_received">Empfangen. Noch kommt niemand.</string>
     <string name="alert_state_coming">Jemand kommt.</string>
     <string name="alert_state_coming_me">Du kommst.</string>
-    <string name="alert_state_resolved">Erledigt von %1$s</string>
+    <string name="alert_state_resolved">Erledigt von %1$s.</string>
     <string name="alert_coming">Ich komme</string>
     <string name="alert_resolve">Erledigt</string>
     <string name="sighting_report">Jemanden melden</string>
@@ -485,6 +485,7 @@
     <string name="history_help_call">Ruf um Hilfe</string>
     <string name="history_received">Vom Team empfangen</string>
     <string name="history_coming">Jemand kommt</string>
+    <string name="history_resolved">Erledigt von %1$s</string>
     <string name="history_identity">Armbandnummer oder Name</string>
     <string name="history_team">Team-Nachricht</string>
     <string name="history_network">Netzwerk-Meldung</string>
@@ -516,7 +517,7 @@
     <string name="guest_okay_confirm">Alles okay</string>
     <string name="guest_okay_sent">Ruf zurückgenommen.</string>
     <string name="guest_okay_keep">Ruf behalten</string>
-    <string name="alert_state_cancelled">Vom Gast abgesagt</string>
+    <string name="alert_state_cancelled">Vom Gast abgesagt.</string>
     <string name="settings_switch_failed">Wechseln hat nicht geklappt. Versuch es noch einmal.</string>
     <plurals name="alert_state_unanswered">
         <item quantity="one">Seit %d Min. kommt niemand.</item>
@@ -544,6 +545,7 @@
     <string name="tile_team">Nur auf Gäste-Handys</string>
     <string name="tile_sent">Gesendet</string>
     <string name="tile_received">Das Team hat deinen Ruf</string>
+    <string name="tile_coming">Jemand kommt</string>
     <string name="tile_no_answer">Noch keine Antwort</string>
     <string name="tile_no_phone">Kein Handy in der Nähe</string>
     <string name="tile_open_app">Fairylight öffnen zum Senden</string>

@@ -24,7 +24,7 @@
     <string name="bulb_confirm_cancel">Cancel</string>
     <string name="guest_state_sent">Sent. Waiting for the team.</string>
     <string name="guest_state_received">The team got your call.</string>
-    <string name="guest_state_coming">Someone is coming</string>
+    <string name="guest_state_coming">Someone is coming.</string>
     <string name="guest_no_peers">No Fairylight phone nearby. Go to the bar or the meeting point.</string>
     <string name="guest_fallback">No answer yet. Go to the bar or the meeting point.</string>
     <string name="guest_no_code">Scan the guest code to see when the team has your call.</string>
@@ -255,7 +255,7 @@
     <string name="alert_state_received">Received. Nobody coming yet.</string>
     <string name="alert_state_coming">Someone is coming.</string>
     <string name="alert_state_coming_me">You are coming.</string>
-    <string name="alert_state_resolved">Resolved by %1$s</string>
+    <string name="alert_state_resolved">Resolved by %1$s.</string>
     <string name="alert_coming">I\'m coming</string>
     <string name="alert_resolve">Resolved</string>
     <string name="sighting_report">Report someone</string>
@@ -486,6 +486,7 @@
     <string name="history_help_call">Call for help</string>
     <string name="history_received">Received by the team</string>
     <string name="history_coming">Someone is coming</string>
+    <string name="history_resolved">Resolved by %1$s</string>
     <string name="history_identity">Wristband number or name</string>
     <string name="history_team">Team message</string>
     <string name="history_network">Network report</string>
@@ -517,7 +518,7 @@
     <string name="guest_okay_confirm">I\'m okay</string>
     <string name="guest_okay_sent">Call taken back.</string>
     <string name="guest_okay_keep">Keep call</string>
-    <string name="alert_state_cancelled">Cancelled by the guest</string>
+    <string name="alert_state_cancelled">Cancelled by the guest.</string>
     <string name="settings_switch_failed">Could not switch. Try again.</string>
     <plurals name="alert_state_unanswered">
         <item quantity="one">Nobody coming for %d min.</item>
@@ -545,6 +546,7 @@
     <string name="tile_team">Only on guest phones</string>
     <string name="tile_sent">Sent</string>
     <string name="tile_received">The team got your call</string>
+    <string name="tile_coming">Someone is coming</string>
     <string name="tile_no_answer">No answer yet</string>
     <string name="tile_no_phone">No phone nearby</string>
     <string name="tile_open_app">Open Fairylight to send</string>

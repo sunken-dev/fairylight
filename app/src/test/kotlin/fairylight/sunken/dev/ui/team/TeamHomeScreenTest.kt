@@ -457,7 +457,7 @@ class TeamHomeScreenTest {
     @Config(qualifiers = "w411dp-h2400dp")
     fun a_cancelled_call_says_so_and_has_no_buttons() {
         show(TeamUi.EMPTY.copy(alerts = listOf(alert(TeamAlertPhase.CANCELLED)), monoNow = now, wallNow = now))
-        rule.onNodeWithText("Cancelled by the guest").assertIsDisplayed()
+        rule.onNodeWithText("Cancelled by the guest.").assertIsDisplayed()
         rule.onNodeWithText("I'm coming").assertDoesNotExist()
         rule.onNodeWithText("Resolved").assertDoesNotExist()
     }
@@ -469,17 +469,17 @@ class TeamHomeScreenTest {
         val found = fairylight.core.team.MissingPerson(MessageId(9), "Alex", "", "Sam", now - 10 * minute, foundBy = "Kim", foundAtWall = now - 5 * minute)
         val sighting = SightingRow(SightingEntry(MessageId(3), "42", ZoneId(1), "Sam", now - 2 * minute), emptyList())
         show(TeamUi.EMPTY.copy(alerts = listOf(closed), missing = listOf(found), sightings = listOf(sighting), monoNow = now, wallNow = now))
-        rule.onNodeWithText("Resolved by Kim").assertIsDisplayed()
+        rule.onNodeWithText("Resolved by Kim.").assertIsDisplayed()
         rule.onNodeWithText("Missing: Alex").assertIsDisplayed()
         rule.onNodeWithText("Wristband number 42").assertIsDisplayed()
 
         rule.onNode(hasText("Reports") and isFilterChoice).performClick()
         rule.onNodeWithText("Wristband number 42").assertIsDisplayed()
-        rule.onNodeWithText("Resolved by Kim").assertDoesNotExist()
+        rule.onNodeWithText("Resolved by Kim.").assertDoesNotExist()
         rule.onNodeWithText("Missing: Alex").assertDoesNotExist()
 
         rule.onNode(hasText("Alerts") and isFilterChoice).performClick()
-        rule.onNodeWithText("Resolved by Kim").assertIsDisplayed()
+        rule.onNodeWithText("Resolved by Kim.").assertIsDisplayed()
         rule.onNodeWithText("Missing: Alex").assertIsDisplayed()
         rule.onNodeWithText("Wristband number 42").assertDoesNotExist()
     }

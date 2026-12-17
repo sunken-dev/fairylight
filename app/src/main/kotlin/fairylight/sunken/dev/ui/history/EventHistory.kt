@@ -166,7 +166,7 @@ private fun detail(item: HistoryItem, zones: List<String>): String? {
             is TeamMessage.Found -> stringResource(R.string.missing_found_by, m.by)
             is TeamMessage.TeamCall -> stringResource(R.string.ringing_title_team, m.from) + " · " + zone(m.zone)
             is TeamMessage.Coming -> stringResource(R.string.team_call_coming_by, m.by)
-            is TeamMessage.AlertResolved -> stringResource(R.string.alert_state_resolved, m.by)
+            is TeamMessage.AlertResolved -> stringResource(R.string.history_resolved, m.by)
             is TeamMessage.AlertZone -> zone(m.zone)
             is TeamMessage.BeaconZone -> stringResource(R.string.history_team_beacon, zone(m.zone))
             is TeamMessage.Neighbors, null -> null

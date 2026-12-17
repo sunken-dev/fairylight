@@ -83,7 +83,7 @@ class PracticeScreenTest {
     @Test
     fun practice_status_is_announced_as_practice() {
         show(TutorialStep.SANDBOX, phase = GuestPhase.COMING)
-        rule.onNode(hasContentDescription("Tour: Someone is coming")).assertExists()
+        rule.onNode(hasContentDescription("Tour: Someone is coming.")).assertExists()
     }
 
     @Test
