@@ -113,6 +113,16 @@ class CopyTest {
         assertEquals(emptyMap<String, String>(), offenders)
     }
 
+    @Test
+    fun no_website_text_joins_sentences_with_a_spaced_dash() {
+        val pages = File("../site").walkTopDown().filter { it.extension == "html" }.toList()
+
+        val offenders = pages.flatMap { page -> page.readLines().filter(::hasSpacedDash).map { "${page.path}: ${it.trim()}" } }
+
+        assertEquals(4, pages.size)
+        assertEquals(emptyList<String>(), offenders)
+    }
+
     /** A dash with space on both sides (also a no-break space, written or as `&nbsp;`), the sentence connector the copy avoids. */
     private fun hasSpacedDash(text: String): Boolean = SPACED_DASH.containsMatchIn(text.replace("&nbsp;", " "))
 

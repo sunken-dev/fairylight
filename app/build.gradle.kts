@@ -78,6 +78,12 @@ android {
     testOptions {
         unitTests {
             isIncludeAndroidResources = true
+            // CopyTest reads the website's pages, so a change there runs the tests again.
+            all { test ->
+                test.inputs.files(fileTree(rootProject.file("site")) { include("**/*.html") })
+                    .withPropertyName("websitePages")
+                    .withPathSensitivity(PathSensitivity.RELATIVE)
+            }
         }
     }
 
