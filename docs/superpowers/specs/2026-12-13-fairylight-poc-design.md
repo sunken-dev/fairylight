@@ -190,4 +190,4 @@ No near deadline; thorough testing on many devices is planned before the pitch (
 - Play policy for the direct battery-exemption dialog.
 - Whether a Quick Settings tile's tap reaches the app while the phone is locked: the official docs do not say (they leave safe actions to run over the lock screen); to be checked on several phones.
 - Whether coroutine timers run while the phone deep-sleeps with the mesh service running; escalation re-checks every 10 s at most, so the worst case is a 10 s delay.
-- Mixed builds: older builds drop the new status byte, cancels and battery heartbeats, and cannot read team codes with a non-default interval.
+- Mixed builds: Bluetooth sync needs phones of the same build generation (user decision 2026-12-17: nothing is live yet). The sync request is a Bloom filter (format byte 2) that v0.1.0 and v0.2.0 cannot read, and their plain id lists are refused in turn, so a guest on an old build gets no replies through new phones. Older builds also drop the new status byte, cancels and battery heartbeats, and cannot read team codes with a non-default interval.

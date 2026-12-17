@@ -169,7 +169,7 @@ Needs two or three phones on the same build: one guest phone, one or two team ph
 - [ ] Settings › About shows "Version … · Build … · <commit>"; seven taps on it open the debug screen with no event, as guest and as team.
 - [ ] New event: the name is "Party on <weekday>" ("Party am <Wochentag>" in German); "Wristband number" is selected under "What guests can tell the team".
 - [ ] New event: switching on "Loud alerts" switches "Silent alerts" off and the other way round. With loud alerts, a team phone on silent rings at full volume; Settings › Alerts names the organizer's rule.
-- [ ] A guest on v0.1.0 can still join with the guest code of a loud-alarms event.
+- [ ] A guest on v0.1.0 can still join with the guest code of a loud-alarms event. Replies do not reach it through phones of this build: sync needs the same build generation (spec, "Mixed builds").
 - [ ] Team: tap a person's report with earlier reports: the card opens smoothly with an arrow pointing up; the tap effect stays inside the rounded card. Tap again: it closes.
 - [ ] Leave event on a team phone: the app is back without the event at once; a teammate sees the member leave within seconds.
 - [ ] Join as guest an event that asks for wristband numbers: the result screen asks for it; enter 17 › Done. Settings › Tonight's event shows "17 · sent with every call". Hold the firefly: the team sees wristband number 17 without typing; the call screen says the number was sent. Leave the event: the number is gone.
