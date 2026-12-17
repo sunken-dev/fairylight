@@ -27,4 +27,4 @@ Download the app from [fairylight.sunken.dev](https://fairylight.sunken.dev) and
 ./gradlew check                      # tests and lint
 ```
 
-Releases are built by the *Release* workflow from the version in `app/build.gradle.kts`; the website in `site/` is deployed by the *Website* workflow. The design lives in `docs/superpowers/specs/`.
+Releases are built by the *Release* workflow from the version in `gradle.properties` (`fairylight.version`; the version code follows from it); the website in `site/` is deployed by the *Website* workflow. The design lives in `docs/superpowers/specs/`.

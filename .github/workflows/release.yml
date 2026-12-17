@@ -1,6 +1,6 @@
 name: Release
 
-# Run by hand from the Actions tab. Releases the versionName in app/build.gradle.kts as tag
+# Run by hand from the Actions tab. Releases fairylight.version in gradle.properties as tag
 # v<version>; fails when that release already exists, so bump the version first.
 on:
   workflow_dispatch:
@@ -35,8 +35,8 @@ jobs:
       - name: Read version
         id: version
         run: |
-          version=$(sed -n 's/^ *versionName = "\(.*\)"$/\1/p' app/build.gradle.kts)
-          if [ -z "$version" ]; then echo "::error::No versionName in app/build.gradle.kts"; exit 1; fi
+          version=$(sed -n 's/^fairylight\.version=\(.*\)$/\1/p' gradle.properties)
+          if [ -z "$version" ]; then echo "::error::No fairylight.version in gradle.properties"; exit 1; fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "tag=v$version" >> "$GITHUB_OUTPUT"
 
@@ -46,7 +46,7 @@ jobs:
           TAG: ${{ steps.version.outputs.tag }}
         run: |
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
-            echo "::error::$TAG is already released. Raise versionName and versionCode first."
+            echo "::error::$TAG is already released. Raise fairylight.version in gradle.properties first."
             exit 1
           fi
 
