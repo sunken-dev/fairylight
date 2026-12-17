@@ -31,6 +31,9 @@ enum class TeamTutorialStep { WAIT_FOR_ALERT, TAP_COMING, REPORT_SIGHTING, DONE 
 class TeamPracticeSession(
     parent: CoroutineScope,
     clock: MonotonicClock,
+    /** Name and zones of the practice event, in the phone's language. */
+    eventName: String,
+    zones: List<String>,
     /** What this phone goes by in practice, in the phone's language. */
     fallbackName: String,
     wallClock: () -> Long = System::currentTimeMillis,
@@ -44,11 +47,11 @@ class TeamPracticeSession(
     val team = EventKeys.newEvent(
         EventInfo(
             eventId = EventId(PRACTICE_EVENT),
-            name = "Practice",
+            name = eventName,
             createdAtMillis = wallClock() - 60_000,
             expiresAtMillis = wallClock() + 6 * 3_600_000L,
             version = 1,
-            zones = listOf("Bar", "Main room", "Garden"),
+            zones = zones,
         ),
     )
     val session = TeamSession(team, teamNode, scope, clock, reporterName = { null }, fallbackName = { fallbackName }, wallClock = wallClock)

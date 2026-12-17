@@ -423,6 +423,12 @@
     <string name="settings_tour_guest_summary">Wie Gäste das Team rufen. Es wird nichts gesendet.</string>
     <string name="settings_tour_team">Team-Tour</string>
     <string name="settings_tour_team_summary">Rufe, Meldungen und Chat. Es wird nichts gesendet.</string>
+    <string name="team_tour_event_name">Team-Tour</string>
+    <string-array name="team_tour_zones">
+        <item>Bar</item>
+        <item>Hauptraum</item>
+        <item>Garten</item>
+    </string-array>
     <string name="call_teammates_button">Team rufen</string>
     <string name="tab_new">Neu</string>
     <string name="settings_alert_settings">Ruf-Ton</string>

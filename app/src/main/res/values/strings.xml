@@ -424,6 +424,12 @@
     <string name="settings_tour_guest_summary">How guests call the team. Nothing is sent.</string>
     <string name="settings_tour_team">Team tour</string>
     <string name="settings_tour_team_summary">Alerts, reports and chat. Nothing is sent.</string>
+    <string name="team_tour_event_name">Team tour</string>
+    <string-array name="team_tour_zones">
+        <item>Bar</item>
+        <item>Main room</item>
+        <item>Garden</item>
+    </string-array>
     <string name="call_teammates_button">Call teammates</string>
     <string name="tab_new">New</string>
     <string name="settings_alert_settings">Alert sound</string>
