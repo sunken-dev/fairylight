@@ -315,16 +315,17 @@ class SyncServerSessionsTest {
 
     @Test
     fun an_answer_that_fails_is_logged_and_frees_its_slot() = runTest {
-        val world = world { throw IllegalStateException("broken store") }
+        var storeBroken = true
+        val world = world { if (storeBroken) throw IllegalStateException("broken store") else answer }
         listOf("A", "B", "C").forEach { world.sendRequest(it) }
+        runCurrent()
+        storeBroken = false
+
+        world.sendRequest("D")
         runCurrent()
 
         assertTrue(world.logged.contains("sync answer failed: IllegalStateException"))
-        world.link.canNotify = true
-        val again = world { answer }
-        again.sendRequest("D")
-        runCurrent()
-        assertEquals(1, again.link.framesTo("D").size)
+        assertEquals(1, world.link.framesTo("D").size)
     }
 
     @Test
