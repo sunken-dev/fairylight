@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="night">#0E1020</color>
+    <color name="cream">#F6F0E2</color>
+    <color name="lavender">#C9B9FF</color>
 </resources>

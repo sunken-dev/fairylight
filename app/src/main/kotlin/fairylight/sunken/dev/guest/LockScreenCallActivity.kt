@@ -21,7 +21,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * Shown over the lock screen when the tile is tapped: hold the firefly to call (LockScreenCallScreen).
+ * Shown over the lock screen when the tile or the widget is tapped: hold the firefly to call (LockScreenCallScreen).
  * Not in recents and gone once the phone is locked again or the screen is left.
  */
 class LockScreenCallActivity : ComponentActivity() {

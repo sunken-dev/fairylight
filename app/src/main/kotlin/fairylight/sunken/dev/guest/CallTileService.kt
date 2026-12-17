@@ -9,7 +9,6 @@ import android.service.quicksettings.TileService
 import fairylight.core.GuestPhase
 import fairylight.sunken.dev.FairylightApp
 import fairylight.sunken.dev.R
-import fairylight.sunken.dev.event.EventMode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -68,11 +67,7 @@ class CallTileService : TileService() {
     @Suppress("DEPRECATION")
     private fun startOnOlderAndroid(screen: Intent) = startActivityAndCollapse(screen)
 
-    private fun mode(): TileMode = when (container.events.mode.value) {
-        is EventMode.Guest -> TileMode.READY
-        is EventMode.Team -> TileMode.TEAM
-        EventMode.None -> TileMode.NO_CODE
-    }
+    private fun mode(): TileMode = CallTile.modeOf(container.events.mode.value)
 
     private fun refresh() {
         val tile = qsTile ?: return

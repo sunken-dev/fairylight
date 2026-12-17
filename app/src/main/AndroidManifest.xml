@@ -135,6 +135,19 @@
             </intent-filter>
         </service>
 
+        <!-- Home and lock screen widget "Call the team": a tap opens the call screen like the tile. -->
+        <receiver
+            android:name=".guest.CallWidgetProvider"
+            android:exported="true"
+            android:label="@string/tile_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/call_widget_info" />
+        </receiver>
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.codes"

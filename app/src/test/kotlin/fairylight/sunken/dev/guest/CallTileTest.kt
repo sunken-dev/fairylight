@@ -3,6 +3,7 @@ package fairylight.sunken.dev.guest
 import fairylight.core.GuestAlertState
 import fairylight.core.GuestPhase
 import fairylight.sunken.dev.R
+import fairylight.sunken.dev.event.EventMode
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -12,6 +13,16 @@ class CallTileTest {
         assertEquals(TapResult.OPEN, CallTile.onTap(TileMode.READY))
         assertEquals(TapResult.NOTHING, CallTile.onTap(TileMode.NO_CODE))
         assertEquals(TapResult.NOTHING, CallTile.onTap(TileMode.TEAM))
+    }
+
+    @Test
+    fun guest_phones_can_call_team_phones_cannot_and_without_an_event_there_is_no_call() {
+        val entrance = fairylight.core.event.EntranceCode(fairylight.core.event.EventInfo(fairylight.core.EventId(1), "Party", 0, 1, 1, listOf("Bar")), byteArrayOf(1), byteArrayOf(1))
+        val team = fairylight.sunken.dev.crypto.EventKeys.newEvent(entrance.event)
+
+        val modes = listOf(EventMode.Guest(entrance), EventMode.Team(team), EventMode.None).map(CallTile::modeOf)
+
+        assertEquals(listOf(TileMode.READY, TileMode.TEAM, TileMode.NO_CODE), modes)
     }
 
     private fun says(mode: TileMode = TileMode.READY, phase: GuestPhase = GuestPhase.IDLE, fallback: Boolean = false, noPeers: Boolean = false, radio: Boolean = true) =
@@ -30,7 +41,7 @@ class CallTileTest {
     @Test
     fun the_tile_passes_on_the_warnings_of_the_guest_home() {
         assertEquals(R.string.tile_no_answer, says(phase = GuestPhase.SENT, fallback = true))
-        assertEquals(R.string.tile_no_phone, says(phase = GuestPhase.SENT, noPeers = true))
+        assertEquals(R.string.tile_no_connection, says(phase = GuestPhase.SENT, noPeers = true))
     }
 
     @Test

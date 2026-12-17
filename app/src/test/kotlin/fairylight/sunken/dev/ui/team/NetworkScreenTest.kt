@@ -37,7 +37,7 @@ class NetworkScreenTest {
     fun without_any_report_it_says_so() {
         rule.setContent { FairylightTheme { NetworkScreen(event, emptyList(), now, onBack = {}) } }
 
-        rule.onNodeWithText("No phone has reported yet.").assertIsDisplayed()
+        rule.onNodeWithText("No beacon or team phone has reported yet.").assertIsDisplayed()
     }
 
     @Test

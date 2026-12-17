@@ -9,6 +9,10 @@ import javax.xml.parsers.DocumentBuilderFactory
 
 /** Wording rules that hold across all texts of a language (terms the app uses for one thing). */
 class CopyTest {
+    private companion object {
+        val SPACED_DASH = Regex("\\s[–—]\\s")
+    }
+
     private val english = texts("values")
     private val german = texts("values-de")
 
@@ -101,6 +105,34 @@ class CopyTest {
 
         assertEquals(emptyMap<String, String>(), offenders)
     }
+
+    @Test
+    fun what_passes_calls_on_is_a_fairylight_device_as_beacons_count_too() {
+        val offenders = english.filterValues { text -> listOf("phone nearby", "phones nearby", "nearby phone", "phones in range", "from phone to phone to the team").any { text.contains(it, ignoreCase = true) } } +
+            german.filterValues { text -> listOf("Handy in der Nähe", "Handys in der Nähe", "Handys in Reichweite", "von Handy zu Handy ans Team").any { text.contains(it, ignoreCase = true) } }.mapKeys { "de:${it.key}" }
+
+        assertEquals(emptyMap<String, String>(), offenders)
+    }
+
+    @Test
+    fun no_text_joins_sentences_with_a_spaced_dash() {
+        val offenders = (english + german.mapKeys { "de:${it.key}" }).filterValues(::hasSpacedDash)
+
+        assertEquals(emptyMap<String, String>(), offenders)
+    }
+
+    @Test
+    fun no_website_text_joins_sentences_with_a_spaced_dash() {
+        val pages = File("../site").walkTopDown().filter { it.extension == "html" }.toList()
+
+        val offenders = pages.flatMap { page -> page.readLines().filter(::hasSpacedDash).map { "${page.path}: ${it.trim()}" } }
+
+        assertEquals(4, pages.size)
+        assertEquals(emptyList<String>(), offenders)
+    }
+
+    /** A dash with space on both sides (also a no-break space, written or as `&nbsp;`), the sentence connector the copy avoids. */
+    private fun hasSpacedDash(text: String): Boolean = SPACED_DASH.containsMatchIn(text.replace("&nbsp;", " "))
 
     /** Every translatable text of the app in one language, keyed by resource name (plurals and arrays per item). */
     private fun texts(folder: String): Map<String, String> {
