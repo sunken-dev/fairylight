@@ -57,14 +57,32 @@ class TeamViewModelTest {
 
     private fun sent(session: TeamSession, node: MeshNode) = node.held().mapNotNull { session.readTeam(it.body) }
 
-    private fun TestScope.holdingViewModel(session: TeamSession, sends: kotlinx.coroutines.CoroutineScope) = TeamViewModel(
+    private fun TestScope.holdingViewModel(session: TeamSession, sends: kotlinx.coroutines.CoroutineScope, undoMillis: Long = TeamViewModel.UNDO_MILLIS) = TeamViewModel(
         sessions = MutableStateFlow(session),
         myZone = MutableStateFlow(null),
         onZoneUsed = {},
         clock = MonotonicClock { testScheduler.currentTime },
         wallClock = { 0L },
         sends = sends,
+        undoMillis = undoMillis,
     )
+
+    @Test
+    fun a_longer_time_to_take_action_keeps_the_undo_offer_longer() = runTest(dispatcher) {
+        val (session, node) = sessionWithNode(eventId = 6)
+        val vm = holdingViewModel(session, backgroundScope, undoMillis = 20_000)
+
+        vm.resolve(fairylight.core.MessageId(8))
+        advanceTimeBy(TeamViewModel.UNDO_MILLIS + 1)
+        val heldAfterFiveSeconds = vm.held.value
+        val sentAfterFiveSeconds = sent(session, node).filterIsInstance<fairylight.core.team.TeamMessage.AlertResolved>()
+        advanceTimeBy(15_000)
+
+        assertEquals(Held(HeldKind.RESOLVED, fairylight.core.MessageId(8)), heldAfterFiveSeconds)
+        assertEquals(emptyList<Any>(), sentAfterFiveSeconds)
+        assertEquals(listOf(fairylight.core.MessageId(8)), sent(session, node).filterIsInstance<fairylight.core.team.TeamMessage.AlertResolved>().map { it.alertId })
+        vm.viewModelScope.cancel()
+    }
 
     @Test
     fun resolved_goes_to_the_team_only_after_the_undo_window_even_when_the_screen_closes() = runTest(dispatcher) {

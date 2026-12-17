@@ -40,6 +40,8 @@ class TeamViewModel(
      * screen never drops one; null: the view model's own scope (practice).
      */
     private val sends: CoroutineScope? = null,
+    /** How long [resolve] and [markFound] wait for an undo; the phone's time to take action ([undoWindowMillis]). */
+    private val undoMillis: Long = UNDO_MILLIS,
 ) : ViewModel() {
     private val ticks = flow {
         while (true) {
@@ -94,7 +96,7 @@ class TeamViewModel(
         withSession { session -> session.reportMissing(who, note) }
     }
 
-    /** Held back for [UNDO_MILLIS] like [resolve]: closing a missing person reaches every team phone and cannot be taken back. */
+    /** Held back for [undoMillis] like [resolve]: closing a missing person reaches every team phone and cannot be taken back. */
     fun markFound(id: MessageId) {
         hold(Held(HeldKind.FOUND, id)) { session -> session.markFound(id) }
     }
@@ -118,7 +120,7 @@ class TeamViewModel(
     )
 
     companion object {
-        /** How long [resolve] and [markFound] wait for an undo. */
+        /** How long [resolve] and [markFound] wait for an undo at least. */
         const val UNDO_MILLIS = 5_000L
     }
 
@@ -133,7 +135,7 @@ class TeamViewModel(
     }
 
     /**
-     * Held back for [UNDO_MILLIS] with an undo offer ([held], [undo]), then sent: a resolved call
+     * Held back for [undoMillis] with an undo offer ([held], [undo]), then sent: a resolved call
      * closes on every team phone and cannot be taken back, so a mis-tap must be undoable.
      */
     fun resolve(alertId: MessageId) {
@@ -171,7 +173,7 @@ class TeamViewModel(
             heldSend = thisSend
             _held.value = held
             holding = scope.launch {
-                delay(UNDO_MILLIS)
+                delay(undoMillis)
                 val due = synchronized(holdLock) {
                     if (heldSend !== thisSend) return@launch
                     heldSend = null
@@ -193,6 +195,20 @@ class TeamViewModel(
     fun report(who: String?, zone: ZoneId, note: String? = null) {
         withSession { session -> if (session.reportSighting(who, zone, note)) onZoneUsed(zone) }
     }
+}
+
+/**
+ * How long the undo offer for a resolved call or a found person lasts: [TeamViewModel.UNDO_MILLIS],
+ * stretched to the phone's "Time to take action" setting (API 29+), as reaching Undo with an
+ * assistive service takes longer. The snackbar shows exactly as long, as it ends with the hold.
+ */
+fun undoWindowMillis(accessibility: android.view.accessibility.AccessibilityManager): Long {
+    if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q) return TeamViewModel.UNDO_MILLIS
+    val recommended = accessibility.getRecommendedTimeoutMillis(
+        TeamViewModel.UNDO_MILLIS.toInt(),
+        android.view.accessibility.AccessibilityManager.FLAG_CONTENT_TEXT or android.view.accessibility.AccessibilityManager.FLAG_CONTENT_CONTROLS,
+    ).toLong()
+    return maxOf(TeamViewModel.UNDO_MILLIS, recommended)
 }
 
 /** Whether the team home still warns that a teammate uses an old team code, last seen at [olderCodeSeenAt]: for ten minutes. */

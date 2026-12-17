@@ -70,6 +70,7 @@ import fairylight.sunken.dev.ui.team.FindViewModel
 import fairylight.sunken.dev.ui.team.ZonePicker
 import fairylight.sunken.dev.team.TeamPracticeSession
 import fairylight.sunken.dev.ui.practice.TeamTourGuide
+import fairylight.sunken.dev.ui.team.undoWindowMillis
 import fairylight.sunken.dev.ui.team.TeamPracticeHolder
 import androidx.compose.runtime.saveable.rememberSaveable
 import fairylight.sunken.dev.ui.setup.SetupBanner
@@ -208,6 +209,7 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                         onZoneUsed = { holder.zone.value = it },
                         clock = container.clock,
                         wallClock = System::currentTimeMillis,
+                        undoMillis = undoWindowMillis(context.getSystemService(android.view.accessibility.AccessibilityManager::class.java)),
                     )
                 }
                 val ui by practiceVm.ui.collectAsStateWithLifecycle()
@@ -303,6 +305,7 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                                 wallClock = System::currentTimeMillis,
                                 publicAlerts = container.publicAlerts,
                                 sends = container.appScope,
+                                undoMillis = undoWindowMillis(context.getSystemService(android.view.accessibility.AccessibilityManager::class.java)),
                             )
                         }
                         val ui by teamVm.ui.collectAsStateWithLifecycle()
