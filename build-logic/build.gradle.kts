@@ -12,6 +12,7 @@ gradlePlugin {
 }
 
 dependencies {
+    testImplementation(gradleTestKit())
     testImplementation(kotlin("test"))
     testImplementation(platform(libs.junit.bom))
     testImplementation(libs.junit.jupiter)

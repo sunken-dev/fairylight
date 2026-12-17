@@ -16,6 +16,13 @@ data class AppVersion(val major: Int, val minor: Int, val patch: Int, val isSnap
 
     val versionCode: Int get() = major * 10_000 + minor * 100 + patch
 
+    /** The next patch as a snapshot; past patch 99 the next minor, past minor 99 the next major. */
+    fun nextSnapshot(): AppVersion = when {
+        patch < MAX_PART -> AppVersion(major, minor, patch + 1, isSnapshot = true)
+        minor < MAX_PART -> AppVersion(major, minor + 1, 0, isSnapshot = true)
+        else -> AppVersion(major + 1, 0, 0, isSnapshot = true)
+    }
+
     companion object {
         private const val MAX_PART = 99
         // The highest version code Google Play accepts.
@@ -29,5 +36,26 @@ data class AppVersion(val major: Int, val minor: Int, val patch: Int, val isSnap
             val (major, minor, patch) = match.destructured
             return AppVersion(major.toInt(), minor.toInt(), patch.toInt(), isSnapshot = match.groupValues[4].isNotEmpty())
         }
+
+        /** The version released after [lastReleaseTag] (vX.Y.Z); without an earlier release, [current]'s numbers. */
+        fun releaseAfter(lastReleaseTag: String?, current: AppVersion, bump: Bump): AppVersion {
+            if (lastReleaseTag == null) return current.copy(isSnapshot = false)
+            val last = parse(lastReleaseTag.removePrefix("v"))
+            require(lastReleaseTag.startsWith("v") && !last.isSnapshot) { "Release tag \"$lastReleaseTag\" is not vX.Y.Z" }
+            return when (bump) {
+                Bump.PATCH -> AppVersion(last.major, last.minor, last.patch + 1, isSnapshot = false)
+                Bump.MINOR -> AppVersion(last.major, last.minor + 1, 0, isSnapshot = false)
+                Bump.MAJOR -> AppVersion(last.major + 1, 0, 0, isSnapshot = false)
+            }
+        }
+    }
+}
+
+enum class Bump {
+    PATCH, MINOR, MAJOR;
+
+    companion object {
+        fun parse(name: String): Bump = entries.firstOrNull { it.name.lowercase() == name }
+            ?: throw IllegalArgumentException("Bump \"$name\" is not one of ${entries.joinToString { it.name.lowercase() }}")
     }
 }

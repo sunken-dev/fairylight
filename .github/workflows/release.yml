@@ -1,9 +1,16 @@
 name: Release
 
-# Run by hand from the Actions tab. Releases fairylight.version in gradle.properties as tag
-# v<version>; fails when that release already exists, so bump the version first.
+# Run by hand on main from the Actions tab, choosing the part of the version to raise. Releases the
+# newest release tag vX.Y.Z raised by that part (with no release yet: fairylight.version from
+# gradle.properties without -SNAPSHOT), then commits the next patch snapshot X.Y.(Z+1)-SNAPSHOT to main.
 on:
   workflow_dispatch:
+    inputs:
+      bump:
+        description: Part of the version to raise
+        type: choice
+        options: [patch, minor, major]
+        default: minor
 
 permissions:
   contents: read
@@ -22,7 +29,16 @@ jobs:
       id-token: write
       attestations: write
       artifact-metadata: write
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      next_snapshot: ${{ steps.version.outputs.next_snapshot }}
     steps:
+      - name: Stop unless on main
+        if: ${{ github.ref != 'refs/heads/main' }}
+        run: |
+          echo "::error::Releases are made from main, which then gets the next snapshot version."
+          exit 1
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -32,13 +48,35 @@ jobs:
           java-version: '21'
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
 
-      - name: Read version
+      - name: Compute the version
         id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUMP: ${{ inputs.bump }}
         run: |
-          version=$(sed -n 's/^fairylight\.version=\(.*\)$/\1/p' gradle.properties)
-          if [ -z "$version" ]; then echo "::error::No fairylight.version in gradle.properties"; exit 1; fi
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+          tags=$(gh release list --repo "$GITHUB_REPOSITORY" --exclude-drafts --limit 1000 --json tagName --jq '.[].tagName')
+          last_tag=$(printf '%s\n' "$tags" | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1) || last_tag=""
+          # A second run on the same commit (a re-run, a repeated start) would release it again under the next version.
+          if [ -n "$last_tag" ]; then
+            last_sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/tags/$last_tag" --jq .sha)
+            if [ "$last_sha" = "$GITHUB_SHA" ]; then
+              echo "::error::$last_tag already releases this commit."
+              exit 1
+            fi
+          fi
+          versions=$(./gradlew -q :app:releaseVersion -Pbump="$BUMP" -PlastReleaseTag="$last_tag")
+          version=$(printf '%s\n' "$versions" | sed -n 's/^version=//p')
+          next_snapshot=$(printf '%s\n' "$versions" | sed -n 's/^next_snapshot=//p')
+          if [ -z "$version" ] || [ -z "$next_snapshot" ]; then
+            echo "::error::releaseVersion printed no version: $versions"
+            exit 1
+          fi
+          echo "Releasing $version (last release: ${last_tag:-none}); main continues with $next_snapshot."
+          {
+            echo "version=$version"
+            echo "tag=v$version"
+            echo "next_snapshot=$next_snapshot"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Stop if the release exists
         env:
@@ -46,12 +84,14 @@ jobs:
           TAG: ${{ steps.version.outputs.tag }}
         run: |
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
-            echo "::error::$TAG is already released. Raise fairylight.version in gradle.properties first."
+            echo "::error::$TAG is already released."
             exit 1
           fi
 
       - name: Unit tests and lint
-        run: ./gradlew check
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: ./gradlew check -Pfairylight.version="$VERSION"
 
       - name: Build signed APK
         env:
@@ -63,11 +103,18 @@ jobs:
         run: |
           export RELEASE_KEYSTORE_FILE="$RUNNER_TEMP/release.jks"
           echo "$RELEASE_KEYSTORE_BASE64" | base64 --decode > "$RELEASE_KEYSTORE_FILE"
-          ./gradlew :app:assembleRelease
+          ./gradlew :app:assembleRelease -Pfairylight.version="$VERSION"
           rm -f "$RELEASE_KEYSTORE_FILE"
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk "dist/Fairylight-$VERSION.apk"
-          "$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)/apksigner" verify --print-certs "dist/Fairylight-$VERSION.apk"
+          apk="dist/Fairylight-$VERSION.apk"
+          cp app/build/outputs/apk/release/app-release.apk "$apk"
+          build_tools="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          "$build_tools/apksigner" verify --print-certs "$apk"
+          badging=$("$build_tools/aapt2" dump badging "$apk")
+          if ! grep -qF "versionName='$VERSION'" <<< "$badging"; then
+            echo "::error::$apk does not carry versionName $VERSION"
+            exit 1
+          fi
           (cd dist && sha256sum "Fairylight-$VERSION.apk" > "Fairylight-$VERSION.apk.sha256")
 
       # Build provenance; GitHub offers it for public repositories (private ones need Enterprise Cloud).
@@ -94,3 +141,43 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref main
+
+  # Its own job, so the push credentials never meet the build or the signing key.
+  next-snapshot:
+    needs: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: true
+      - name: Commit the next snapshot version to main
+        env:
+          VERSION: ${{ needs.release.outputs.version }}
+          NEXT_SNAPSHOT: ${{ needs.release.outputs.next_snapshot }}
+        run: |
+          sed -i "s/^fairylight\.version=.*/fairylight.version=$NEXT_SNAPSHOT/" gradle.properties
+          if ! grep -qxF "fairylight.version=$NEXT_SNAPSHOT" gradle.properties; then
+            echo "::error::No fairylight.version line in gradle.properties on main"
+            exit 1
+          fi
+          if git diff --quiet; then
+            echo "main already carries $NEXT_SNAPSHOT."
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit --quiet --all --message "Continue with version $NEXT_SNAPSHOT after releasing $VERSION"
+          # main may have moved since the checkout: put the commit on top of it and try again.
+          for _ in 1 2 3; do
+            if git push origin HEAD:main; then exit 0; fi
+            if ! git pull --rebase origin main; then
+              echo "::error::Could not rebase onto main (gradle.properties changed there?). Set fairylight.version=$NEXT_SNAPSHOT on main by hand."
+              exit 1
+            fi
+          done
+          echo "::error::Could not push to main. Set fairylight.version=$NEXT_SNAPSHOT on main by hand."
+          exit 1

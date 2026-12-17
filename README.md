@@ -27,4 +27,10 @@ Download the app from [fairylight.sunken.dev](https://fairylight.sunken.dev) and
 ./gradlew check                      # tests and lint
 ```
 
-Releases are built by the *Release* workflow from the version in `gradle.properties` (`fairylight.version`; the version code follows from it); the website in `site/` is deployed by the *Website* workflow. The design lives in `docs/superpowers/specs/`.
+The website in `site/` is deployed by the *Website* workflow. The design lives in `docs/superpowers/specs/`.
+
+### Versions and releases
+
+`main` carries a snapshot version, `fairylight.version=X.Y.Z-SNAPSHOT` in `gradle.properties`: the patch after the newest release. Test builds show it in About. The version code follows from it: major × 10000 + minor × 100 + patch (minor and patch up to 99).
+
+To release, run the *Release* workflow on `main` and choose *patch*, *minor* or *major*. It raises that part of the newest release tag (v0.1.0 with *minor* gives 0.2.0; only with no release yet are the snapshot's numbers released), checks, builds and signs that version, publishes it as tag `vX.Y.Z` and updates the website download. Then it commits the next patch snapshot, `X.Y.(Z+1)-SNAPSHOT`, to `main`. It refuses to release a commit the newest release already covers.
