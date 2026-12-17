@@ -62,6 +62,7 @@ import fairylight.core.ZoneId
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.asFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterIsInstance
@@ -289,7 +290,7 @@ class AppContainer(
 
     init {
         appScope.launch { start(context, io) }
-        appScope.launch(start = CoroutineStart.UNDISPATCHED) { events.mode.collect(lifecycle::onMode) }
+        appScope.launch(start = CoroutineStart.UNDISPATCHED) { events.mode.collectEach(failed("event lifecycle"), lifecycle::onMode) }
         // Notifications for team news and for messages to all guests (anchors stay quiet).
         appScope.launch {
             combine(team, anchorZone) { session, anchored -> session.takeIf { anchored == null } }
@@ -467,15 +468,28 @@ class AppContainer(
                     is EventMode.Team -> mode.entrance
                     EventMode.None -> null
                 } ?: return@collectLatest
-                val verifier = fairylight.sunken.dev.crypto.TinkPublicAlertVerifier(entrance)
-                val log = fairylight.core.PublicAlertLog(entrance.event.eventId, verifier::verify, verifier::verifyWithdrawal, allowed = entrance.event.publicAlerts)
+                val onFailure = failed("public alerts")
+                val log = try {
+                    val verifier = fairylight.sunken.dev.crypto.TinkPublicAlertVerifier(entrance)
+                    fairylight.core.PublicAlertLog(entrance.event.eventId, verifier::verify, verifier::verifyWithdrawal, allowed = entrance.event.publicAlerts)
+                } catch (e: Exception) {
+                    // Public alerts stay off for this event; the next mode tries again.
+                    onFailure(e)
+                    return@collectLatest
+                }
                 publicLog = log
                 launch { log.alerts.collect { _publicAlerts.value = it } }
-                launch(start = CoroutineStart.UNDISPATCHED) { realNode.delivered.collect(log::onDelivered) }
+                launch(start = CoroutineStart.UNDISPATCHED) { realNode.delivered.collectEach(onFailure, log::onDelivered) }
                 // What this phone already holds (e.g. after switching between team and guest mode).
-                realNode.held().forEach(log::onDelivered)
+                realNode.held().asFlow().collectEach(onFailure, log::onDelivered)
             }
         }
+    }
+
+    /** Logs a failure of [what] that the app goes on after. */
+    private fun failed(what: String): (Exception) -> Unit = { e ->
+        Log.e(LOG_TAG, what, e)
+        techLog.log("app", "$what failed ${e.javaClass.simpleName}")
     }
 
     /** A fresh simulated world; the caller closes it. */
