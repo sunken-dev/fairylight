@@ -43,6 +43,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import fairylight.sunken.dev.haptics.TrendHaptics
+import fairylight.sunken.dev.ui.theme.inactiveIndicator
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -127,7 +128,7 @@ private fun ProximityRing(trend: Trend, signal: Int?, modifier: Modifier) {
     }
     val color by animateColorAsState(target, if (reducedMotion) tween(0) else tween(400), label = "ring colour")
     val fill by animateFloatAsState(closeness(signal), if (reducedMotion) tween(0) else tween(600), label = "ring fill")
-    val track = scheme.surfaceContainerHighest
+    val track = scheme.inactiveIndicator
     val (icon, word) = when (trend) {
         Trend.WARMER -> Icons.Filled.KeyboardArrowUp to R.string.find_warmer
         Trend.COLDER -> Icons.Filled.KeyboardArrowDown to R.string.find_colder

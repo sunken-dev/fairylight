@@ -62,3 +62,9 @@ fun contrastRatio(foreground: Color, background: Color): Double {
     val b = background.luminance().toDouble()
     return (max(a, b) + 0.05) / (min(a, b) + 0.05)
 }
+
+/**
+ * Parts of a control that show "not this one" or "not yet" (inactive page dots, the empty track
+ * of a meter): at least 3:1 on the backdrop (WCAG 1.4.11), unlike the fainter outlineVariant.
+ */
+val androidx.compose.material3.ColorScheme.inactiveIndicator: Color get() = outline

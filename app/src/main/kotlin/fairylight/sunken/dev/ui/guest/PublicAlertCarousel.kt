@@ -1,5 +1,6 @@
 package fairylight.sunken.dev.ui.guest
 
+import fairylight.sunken.dev.ui.theme.inactiveIndicator
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -144,7 +145,7 @@ private fun PageDots(count: Int, current: Int) {
         repeat(count) { index ->
             val selected = index == current
             val color by animateColorAsState(
-                if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.inactiveIndicator,
                 label = "dot",
             )
             Box(Modifier.size(if (selected) 8.dp else 6.dp).background(color, CircleShape))
