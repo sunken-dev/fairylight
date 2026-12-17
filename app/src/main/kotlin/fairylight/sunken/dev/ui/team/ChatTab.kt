@@ -42,7 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.unit.dp
 import fairylight.core.team.ChatMessage
 import fairylight.core.team.TeamMessage
@@ -83,7 +83,7 @@ internal fun ChatTab(
         // before each message, so the same words again are said again, and after it, so it leaves
         // no stop for screen readers behind.
         val atOpen = remember { broadcasts.map { it.id }.toSet() }
-        val arrived = broadcasts.firstOrNull { it.id !in atOpen && it.member != myMember }
+        val arrived = broadcasts.firstOrNull { it.id !in atOpen && it.member != myMember && !it.deleted }
         val announcement = arrived?.let { stringResource(R.string.chat_announce, it.from, it.text) }.orEmpty()
         var said by remember { mutableStateOf("") }
         LaunchedEffect(arrived?.id) {
@@ -173,11 +173,17 @@ private fun ChatBubble(broadcast: ChatMessage, mine: Boolean, showName: Boolean,
         ) {
             Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 6.dp)) {
                 if (showName) Text(broadcast.from, style = MaterialTheme.typography.labelLarge, color = colors.primary)
-                Text(broadcast.text, style = MaterialTheme.typography.bodyLarge)
+                val quiet = (if (mine) colors.onPrimaryContainer else colors.onSurfaceVariant).copy(alpha = 0.8f)
+                if (broadcast.deleted) {
+                    Text(stringResource(R.string.chat_deleted), style = MaterialTheme.typography.bodyLarge, fontStyle = FontStyle.Italic, color = quiet)
+                } else {
+                    Text(broadcast.text, style = MaterialTheme.typography.bodyLarge)
+                }
+                val time = clockTime(broadcast.atWall)
                 Text(
-                    clockTime(broadcast.atWall),
+                    if (broadcast.edited && !broadcast.deleted) stringResource(R.string.chat_edited) + " · " + time else time,
                     style = MaterialTheme.typography.labelSmall.merge(TabularNumbers),
-                    color = (if (mine) colors.onPrimaryContainer else colors.onSurfaceVariant).copy(alpha = 0.8f),
+                    color = quiet,
                     modifier = Modifier.align(Alignment.End),
                 )
             }
