@@ -8,18 +8,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.runtime.remember
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
-import fairylight.sunken.dev.ui.theme.LocalReducedMotion
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.Alignment
 import androidx.compose.material.icons.filled.Close
@@ -174,44 +169,43 @@ fun TeamHomeScreen(
             }
         },
     ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
-            // Slides in and out instead of pushing the list down at once.
-            val reducedMotion = LocalReducedMotion.current
-            AnimatedVisibility(
-                ui.olderCodeSeen,
-                enter = if (reducedMotion) EnterTransition.None else expandVertically(),
-                exit = if (reducedMotion) ExitTransition.None else shrinkVertically(),
-            ) {
-                WarningBanner(
-                    stringResource(R.string.team_old_code),
-                    Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                    actionLabel = stringResource(R.string.team_show_codes),
-                    onAction = onShowCodes,
-                )
-            }
-            if (!deviceSecure) {
-                WarningBanner(
-                    stringResource(R.string.team_no_screen_lock),
-                    Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                    actionLabel = stringResource(R.string.scan_set_screen_lock),
-                    onAction = onSetScreenLock,
-                )
-            }
-            if (!notificationsAllowed) {
-                WarningBanner(
-                    stringResource(R.string.team_notifications_off),
-                    Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                    actionLabel = stringResource(R.string.setup_open_app_settings),
-                    onAction = onOpenAppSettings,
-                )
-            }
-            Box(Modifier.weight(1f)) {
-                when (TeamTab.entries.getOrElse(tab) { TeamTab.ALERTS }) {
-                    TeamTab.ALERTS -> AlertsTab(team, ui, actions)
-                    TeamTab.CHAT -> ChatTab(ui, actions)
-                    TeamTab.TEAM -> TeamToolsTab(team, ui, actions)
-                    TeamTab.MORE -> MoreTab(team, ui, actions, onShowCodes)
+        // Warnings scroll with each tab's content, so however many there are and however large the
+        // text, the calls and the team's buttons stay within reach. Most urgent first.
+        val warnings: (@Composable () -> Unit)? = if (deviceSecure && notificationsAllowed && !ui.olderCodeSeen) {
+            null
+        } else {
+            {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (!notificationsAllowed) {
+                        WarningBanner(
+                            stringResource(R.string.team_notifications_off),
+                            actionLabel = stringResource(R.string.setup_open_app_settings),
+                            onAction = onOpenAppSettings,
+                        )
+                    }
+                    if (!deviceSecure) {
+                        WarningBanner(
+                            stringResource(R.string.team_no_screen_lock),
+                            actionLabel = stringResource(R.string.scan_set_screen_lock),
+                            onAction = onSetScreenLock,
+                        )
+                    }
+                    if (ui.olderCodeSeen) {
+                        WarningBanner(
+                            stringResource(R.string.team_old_code),
+                            actionLabel = stringResource(R.string.team_show_codes),
+                            onAction = onShowCodes,
+                        )
+                    }
                 }
+            }
+        }
+        Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
+            when (TeamTab.entries.getOrElse(tab) { TeamTab.ALERTS }) {
+                TeamTab.ALERTS -> AlertsTab(team, ui, actions, warnings)
+                TeamTab.CHAT -> ChatTab(ui, actions, warnings)
+                TeamTab.TEAM -> TeamToolsTab(team, ui, actions, warnings)
+                TeamTab.MORE -> MoreTab(team, ui, actions, onShowCodes, warnings)
             }
         }
     }

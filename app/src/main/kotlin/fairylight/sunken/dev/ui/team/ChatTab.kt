@@ -42,7 +42,7 @@ import fairylight.sunken.dev.R
  * the bottom and rises with the keyboard, taking the list with it.
  */
 @Composable
-internal fun ChatTab(ui: TeamUi, actions: TeamActions) {
+internal fun ChatTab(ui: TeamUi, actions: TeamActions, top: (@Composable () -> Unit)? = null) {
     var message by rememberSaveable { mutableStateOf("") }
     val send = {
         if (message.isNotBlank()) {
@@ -75,6 +75,8 @@ internal fun ChatTab(ui: TeamUi, actions: TeamActions) {
                     val firstOfRun = older == null || older.member != broadcast.member || older.from != broadcast.from
                     ChatBubble(broadcast, mine, showName = !mine && firstOfRun, modifier = Modifier.padding(top = if (firstOfRun) 6.dp else 0.dp))
                 }
+                // Above the oldest message, as the list is drawn from the bottom up.
+                if (top != null) item(key = "warnings") { Box(Modifier.padding(bottom = 8.dp)) { top() } }
             }
         }
         StickyBar(atScreenBottom = false) {

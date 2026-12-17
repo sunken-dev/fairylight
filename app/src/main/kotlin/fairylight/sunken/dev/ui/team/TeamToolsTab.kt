@@ -53,9 +53,10 @@ import fairylight.sunken.dev.ui.common.focusOnShow
 
 /** Team tab: own status, the teammates with their status, and missing persons. */
 @Composable
-internal fun TeamToolsTab(team: TeamCode, ui: TeamUi, actions: TeamActions) {
+internal fun TeamToolsTab(team: TeamCode, ui: TeamUi, actions: TeamActions, top: (@Composable () -> Unit)? = null) {
     var reportingMissing by rememberSaveable { mutableStateOf(false) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (top != null) item(key = "warnings") { top() }
         item { SectionTitle(stringResource(R.string.team_my_status)) }
         item {
             // Radio choices, not toggles: a member is either free or busy.

@@ -97,7 +97,8 @@ private fun FeedItem.shownFor(filter: FeedFilter) = when (filter) {
 }
 
 @Composable
-internal fun AlertsTab(team: TeamCode, ui: TeamUi, actions: TeamActions) {
+/** [top]: warnings shown first, scrolling with the list. */
+internal fun AlertsTab(team: TeamCode, ui: TeamUi, actions: TeamActions, top: (@Composable () -> Unit)? = null) {
     var reporting by rememberSaveable { mutableStateOf(false) }
     var calling by rememberSaveable { mutableStateOf(false) }
     var changingZone by rememberSaveable { mutableStateOf(false) }
@@ -141,45 +142,32 @@ internal fun AlertsTab(team: TeamCode, ui: TeamUi, actions: TeamActions) {
         }
     }
     Column(Modifier.fillMaxSize()) {
-        if (open.isEmpty() && allEarlier.isEmpty()) {
-            Column(Modifier.weight(1f).fillMaxWidth().padding(16.dp)) {
+        val empty = open.isEmpty() && allEarlier.isEmpty()
+        PinnedHeaderList(
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            header = {
+                top?.invoke()
                 MyZoneRow(team, ui.myZone, onChange = { changingZone = true })
-                Column(
-                    Modifier.weight(1f).fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.size(88.dp)) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Filled.Notifications, contentDescription = null, modifier = Modifier.size(40.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
-                        }
-                    }
-                    Text(stringResource(R.string.alerts_empty), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+                open.forEach { item -> key(item.key) { card(item) } }
+                if (allEarlier.isNotEmpty()) {
+                    SectionHeading(stringResource(R.string.feed_earlier))
+                    FeedFilterRow(filter, onChange = { filter = it })
                 }
-            }
-        } else {
-            PinnedHeaderList(
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-                header = {
-                    MyZoneRow(team, ui.myZone, onChange = { changingZone = true })
-                    open.forEach { item -> key(item.key) { card(item) } }
-                    if (allEarlier.isNotEmpty()) {
-                        SectionHeading(stringResource(R.string.feed_earlier))
-                        FeedFilterRow(filter, onChange = { filter = it })
+            },
+            items = {
+                if (empty) {
+                    item(key = "empty", contentType = "empty") { NoAlertsYet() }
+                }
+                if (allEarlier.isNotEmpty() && earlier.isEmpty()) {
+                    item(key = "filtered-empty", contentType = "hint") {
+                        Text(stringResource(R.string.feed_filtered_empty), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                },
-                items = {
-                    if (allEarlier.isNotEmpty() && earlier.isEmpty()) {
-                        item(key = "filtered-empty", contentType = "hint") {
-                            Text(stringResource(R.string.feed_filtered_empty), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
-                    items(earlier, key = { it.key }, contentType = { it::class }) { item ->
-                        Box(Modifier.feedPlacement(this, reducedMotion)) { card(item) }
-                    }
-                },
-            )
-        }
+                }
+                items(earlier, key = { it.key }, contentType = { it::class }) { item ->
+                    Box(Modifier.feedPlacement(this, reducedMotion)) { card(item) }
+                }
+            },
+        )
         // Both actions one tap away; calling for backup is the urgent one and gets the main colour.
         StickyBar(atScreenBottom = false) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -196,6 +184,22 @@ internal fun AlertsTab(team: TeamCode, ui: TeamUi, actions: TeamActions) {
     }
     if (changingZone) {
         MyZoneDialog(team, ui.myZone, onSelect = { changingZone = false; actions.setMyZone(it) }, onDismiss = { changingZone = false })
+    }
+}
+
+@Composable
+private fun NoAlertsYet() {
+    Column(
+        Modifier.fillMaxWidth().padding(top = 32.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.size(88.dp)) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(Icons.Filled.Notifications, contentDescription = null, modifier = Modifier.size(40.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
+            }
+        }
+        Text(stringResource(R.string.alerts_empty), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
     }
 }
 

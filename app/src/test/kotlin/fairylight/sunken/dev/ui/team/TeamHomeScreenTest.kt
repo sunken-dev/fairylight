@@ -105,6 +105,42 @@ class TeamHomeScreenTest {
         assertEquals(1, codes)
     }
 
+    private fun showLargeText(ui: TeamUi, deviceSecure: Boolean = true, notificationsAllowed: Boolean = true) {
+        rule.setContent {
+            val density = androidx.compose.ui.platform.LocalDensity.current
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(density.density, 2f)) {
+                FairylightTheme {
+                    TeamHomeScreen(
+                        team = team, deviceSecure = deviceSecure, ui = ui, actions = TeamActions(), onShowCodes = {}, onOpenSettings = {},
+                        onSetScreenLock = {}, notificationsAllowed = notificationsAllowed,
+                    )
+                }
+            }
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "de-w360dp-h640dp")
+    fun with_every_warning_and_large_text_an_open_call_and_the_team_buttons_stay_reachable_on_a_small_phone() {
+        showLargeText(TeamUi.EMPTY.copy(alerts = listOf(alert()), monoNow = now, olderCodeSeen = true), deviceSecure = false, notificationsAllowed = false)
+
+        rule.onNodeWithText("Ich komme").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Team rufen").assertIsDisplayed()
+        rule.onNodeWithText("Keine Displaysperre", substring = true).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp")
+    fun warnings_scroll_with_every_tab() {
+        showLargeText(TeamUi.EMPTY.copy(monoNow = now), deviceSecure = false)
+
+        rule.onNodeWithText("No screen lock", substring = true).assertIsDisplayed()
+        listOf("Chat", "People", "More").forEach { tab ->
+            rule.onNode(hasText(tab) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)).performClick()
+            rule.onNodeWithText("No screen lock", substring = true).performScrollTo().assertIsDisplayed()
+        }
+    }
+
     @Test
     fun no_alerts_explains_that_the_phone_rings() {
         show()

@@ -46,7 +46,7 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
 @Composable
-internal fun MoreTab(team: TeamCode, ui: TeamUi, actions: TeamActions, onShowCodes: () -> Unit) {
+internal fun MoreTab(team: TeamCode, ui: TeamUi, actions: TeamActions, onShowCodes: () -> Unit, top: (@Composable () -> Unit)? = null) {
     val event = team.event
     var composing by rememberSaveable { mutableStateOf(false) }
     var removing by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -58,6 +58,7 @@ internal fun MoreTab(team: TeamCode, ui: TeamUi, actions: TeamActions, onShowCod
         verticalArrangement = Arrangement.spacedBy(12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        top?.invoke()
         Text(event.name, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
         Text(
             stringResource(R.string.team_event_info, event.version, expiry),
