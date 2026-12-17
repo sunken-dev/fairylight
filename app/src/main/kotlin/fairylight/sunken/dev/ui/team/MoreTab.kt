@@ -2,6 +2,7 @@ package fairylight.sunken.dev.ui.team
 
 import androidx.compose.foundation.layout.Arrangement
 import fairylight.sunken.dev.ui.common.SectionHeader
+import fairylight.sunken.dev.ui.common.EmptyState
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -29,6 +30,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -103,12 +105,7 @@ internal fun MoreTab(team: TeamCode, ui: TeamUi, actions: TeamActions, onShowCod
                 modifier = Modifier.fillMaxWidth(),
             )
             if (ui.publicAlerts.isEmpty()) {
-                Text(
-                    stringResource(R.string.public_alert_none),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                EmptyState(painterResource(R.drawable.ic_kind_public), stringResource(R.string.public_alert_none), compact = true)
             }
             // Many messages scroll inside this section; the page itself only scrolls when the screen is too small.
             Column(

@@ -1,6 +1,9 @@
 package fairylight.sunken.dev.ui.history
 
 import androidx.compose.foundation.layout.Arrangement
+import fairylight.sunken.dev.ui.common.EmptyState
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -100,7 +103,7 @@ fun EventHistoryScreen(items: List<HistoryItem>, zones: List<String>, onBack: ()
     ) { padding ->
         if (items.isEmpty()) {
             Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-                Text(stringResource(R.string.history_empty), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+                EmptyState(rememberVectorPainter(Icons.Filled.DateRange), stringResource(R.string.history_empty))
             }
             return@Scaffold
         }

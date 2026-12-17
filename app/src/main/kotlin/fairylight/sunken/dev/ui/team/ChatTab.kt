@@ -1,6 +1,7 @@
 package fairylight.sunken.dev.ui.team
 
 import fairylight.sunken.dev.ui.common.StickyBar
+import fairylight.sunken.dev.ui.common.EmptyState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,6 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -54,13 +56,7 @@ internal fun ChatTab(ui: TeamUi, actions: TeamActions, top: (@Composable () -> U
     Column(Modifier.fillMaxSize().imePadding()) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
             if (ui.broadcasts.isEmpty()) {
-                Text(
-                    stringResource(R.string.chat_empty),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.align(Alignment.Center).padding(32.dp),
-                )
+                EmptyState(painterResource(R.drawable.ic_tab_chat), stringResource(R.string.chat_empty), Modifier.align(Alignment.Center))
             }
             // Newest first, drawn from the bottom up, so the chat opens at the latest message.
             LazyColumn(

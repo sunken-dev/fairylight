@@ -50,6 +50,10 @@ import fairylight.sunken.dev.R
 import fairylight.sunken.dev.ui.common.focusOnShow
 import fairylight.sunken.dev.ui.common.SectionHeader
 import fairylight.sunken.dev.ui.common.ChoiceChips
+import fairylight.sunken.dev.ui.common.EmptyState
+import androidx.compose.material.icons.Icons
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.material.icons.filled.AccountCircle
 
 /** Team tab: own status, the teammates with their status, and missing persons. */
 @Composable
@@ -69,7 +73,7 @@ internal fun TeamToolsTab(team: TeamCode, ui: TeamUi, actions: TeamActions, top:
             )
         }
         item { SectionTitle(stringResource(R.string.team_status_title)) }
-        if (ui.statuses.isEmpty()) item { Text(stringResource(R.string.team_status_empty), style = MaterialTheme.typography.bodyLarge) }
+        if (ui.statuses.isEmpty()) item { EmptyState(rememberVectorPainter(Icons.Filled.AccountCircle), stringResource(R.string.team_status_empty), compact = true) }
         items(ui.statuses, key = { "s" + it.member }) { status -> TeammateRow(status, ui.wallNow, ui.batteries[status.member]) }
         item { SectionTitle(stringResource(R.string.missing_title)) }
         item { OutlinedButton(onClick = { reportingMissing = true }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.missing_report)) } }

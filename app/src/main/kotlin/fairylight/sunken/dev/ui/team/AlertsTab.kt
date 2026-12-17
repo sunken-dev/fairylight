@@ -3,6 +3,8 @@ package fairylight.sunken.dev.ui.team
 import fairylight.sunken.dev.ui.common.StickyBar
 import fairylight.sunken.dev.ui.common.SectionHeader
 import fairylight.sunken.dev.ui.common.ChoiceChips
+import fairylight.sunken.dev.ui.common.EmptyState
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
@@ -195,18 +197,7 @@ internal fun AlertsTab(team: TeamCode, ui: TeamUi, actions: TeamActions, top: (@
 
 @Composable
 private fun NoAlertsYet() {
-    Column(
-        Modifier.fillMaxWidth().padding(top = 32.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.size(88.dp)) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(Icons.Filled.Notifications, contentDescription = null, modifier = Modifier.size(40.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
-            }
-        }
-        Text(stringResource(R.string.alerts_empty), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
-    }
+    EmptyState(rememberVectorPainter(Icons.Filled.Notifications), stringResource(R.string.alerts_empty), Modifier.padding(top = 8.dp))
 }
 
 @Composable
