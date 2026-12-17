@@ -109,7 +109,7 @@
         <item>Bar</item>
         <item>Main room</item>
     </string-array>
-    <string name="organizer_end">Party ends</string>
+    <string name="organizer_end">Event ends</string>
     <string name="organizer_zones">Zones</string>
     <string name="organizer_remove_zone">Remove zone %1$s</string>
     <string name="organizer_add_zone">New zone</string>
@@ -122,7 +122,7 @@
         <item quantity="other">The name can have at most %1$d characters.</item>
     </plurals>
     <string name="organizer_error_past">The end must be in the future.</string>
-    <string name="organizer_error_too_long">The party can end at most a month from today.</string>
+    <string name="organizer_error_too_long">The event can end at most a month from today.</string>
     <string name="organizer_error_zones">Add at least one zone.</string>
     <string name="organizer_zone_blank">Type a zone name.</string>
     <string name="organizer_zone_duplicate">This zone already exists.</string>
@@ -165,7 +165,7 @@
     <string name="settings_scan">Scan a code</string>
     <string name="settings_scan_summary">Guest or team code</string>
     <string name="settings_organize">Organize an event</string>
-    <string name="settings_organize_summary">Make codes for a new party</string>
+    <string name="settings_organize_summary">Make codes for a new event</string>
     <string name="settings_codes_summary">Guest and team code</string>
     <string name="settings_leave">Leave event</string>
     <string name="settings_leave_summary">Stop taking part tonight</string>
@@ -442,8 +442,8 @@
     <string name="organizer_team_chat">Team chat</string>
     <string name="organizer_team_chat_hint">Team phones can write to each other.</string>
     <plurals name="organizer_expiry">
-        <item quantity="one">The code keeps working %1$d hour after the party ends.</item>
-        <item quantity="other">The code keeps working %1$d hours after the party ends.</item>
+        <item quantity="one">The code keeps working %1$d hour after the event ends.</item>
+        <item quantity="other">The code keeps working %1$d hours after the event ends.</item>
     </plurals>
     <string name="organizer_silent_alarms">Silent alerts</string>
     <string name="organizer_silent_alarms_hint">Phones vibrate only on alerts.</string>

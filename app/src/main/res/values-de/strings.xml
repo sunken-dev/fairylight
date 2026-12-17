@@ -108,7 +108,7 @@
         <item>Bar</item>
         <item>Hauptraum</item>
     </string-array>
-    <string name="organizer_end">Party endet</string>
+    <string name="organizer_end">Ende der Veranstaltung</string>
     <string name="organizer_zones">Zonen</string>
     <string name="organizer_remove_zone">Zone %1$s entfernen</string>
     <string name="organizer_add_zone">Neue Zone</string>
@@ -121,7 +121,7 @@
         <item quantity="other">Der Name darf höchstens %1$d Zeichen haben.</item>
     </plurals>
     <string name="organizer_error_past">Das Ende muss in der Zukunft liegen.</string>
-    <string name="organizer_error_too_long">Die Party kann höchstens einen Monat ab heute enden.</string>
+    <string name="organizer_error_too_long">Die Veranstaltung kann höchstens einen Monat ab heute enden.</string>
     <string name="organizer_error_zones">Füge mindestens eine Zone hinzu.</string>
     <string name="organizer_zone_blank">Gib einen Zonennamen ein.</string>
     <string name="organizer_zone_duplicate">Diese Zone gibt es schon.</string>
@@ -164,7 +164,7 @@
     <string name="settings_scan">Code scannen</string>
     <string name="settings_scan_summary">Gäste- oder Team-Code</string>
     <string name="settings_organize">Veranstaltung organisieren</string>
-    <string name="settings_organize_summary">Codes für eine neue Party</string>
+    <string name="settings_organize_summary">Codes für eine neue Veranstaltung</string>
     <string name="settings_codes_summary">Gäste- und Team-Code</string>
     <string name="settings_leave">Veranstaltung verlassen</string>
     <string name="settings_leave_summary">Heute nicht mehr teilnehmen</string>
@@ -441,8 +441,8 @@
     <string name="organizer_team_chat">Team-Chat</string>
     <string name="organizer_team_chat_hint">Team-Handys können sich gegenseitig schreiben.</string>
     <plurals name="organizer_expiry">
-        <item quantity="one">Der Code gilt noch %1$d Stunde nach dem Ende der Party.</item>
-        <item quantity="other">Der Code gilt noch %1$d Stunden nach dem Ende der Party.</item>
+        <item quantity="one">Der Code gilt noch %1$d Stunde nach dem Ende der Veranstaltung.</item>
+        <item quantity="other">Der Code gilt noch %1$d Stunden nach dem Ende der Veranstaltung.</item>
     </plurals>
     <string name="organizer_silent_alarms">Stumme Rufe</string>
     <string name="organizer_silent_alarms_hint">Handys vibrieren bei Rufen nur.</string>

@@ -93,6 +93,15 @@ class CopyTest {
         assertEquals(emptyMap<String, String>(), offenders)
     }
 
+    @Test
+    fun the_organizer_form_says_event_not_party() {
+        val form = { key: String -> (key.startsWith("organizer_") || key.startsWith("settings_organize")) && !key.startsWith("organizer_default_name") }
+
+        val offenders = (english + german.mapKeys { "de:${it.key}" }).filter { (key, text) -> form(key.removePrefix("de:")) && text.contains("party", ignoreCase = true) }
+
+        assertEquals(emptyMap<String, String>(), offenders)
+    }
+
     /** Every translatable text of the app in one language, keyed by resource name (plurals and arrays per item). */
     private fun texts(folder: String): Map<String, String> {
         val document = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(File("src/main/res/$folder/strings.xml"))
