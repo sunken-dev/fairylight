@@ -214,6 +214,7 @@
     <string name="scan_camera_title">Camera needed</string>
     <string name="organizer_identity">What guests can tell the team</string>
     <string name="organizer_identity_hint">Optional. Only the team can read it.</string>
+    <string name="organizer_identity_one_on">One of them stays on.</string>
     <string name="identity_wrist_number">Wristband number</string>
     <string name="identity_name">Name</string>
     <string name="team_identity">Guests can add: %1$s</string>

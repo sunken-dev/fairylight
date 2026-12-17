@@ -18,6 +18,8 @@ import fairylight.sunken.dev.ui.theme.FairylightTheme
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.isFocused
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.SemanticsMatcher
@@ -128,6 +130,27 @@ class NewEventScreenTest {
             SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion) and hasContentDescription("Team mode needs a screen lock", substring = true),
         ).fetchSemanticsNode()
         org.junit.Assert.assertTrue("${region.id} in $regions", region.id in regions)
+    }
+
+    @Test
+    fun the_only_selected_way_for_guests_to_tell_who_they_are_shows_as_selected_and_not_disabled() {
+        val vm = newViewModel()
+        rule.setContent { FairylightTheme { NewEventScreen(vm, deviceSecure = { true }, onCreated = {}, onBack = {}) } }
+
+        rule.onNodeWithText("Wristband number").performScrollTo()
+            .assertIsSelected()
+            .assertIsEnabled()
+    }
+
+    @Test
+    fun switching_off_the_only_selected_way_keeps_it_and_says_one_stays_on() {
+        val vm = newViewModel()
+        rule.setContent { FairylightTheme { NewEventScreen(vm, deviceSecure = { true }, onCreated = {}, onBack = {}) } }
+
+        rule.onNodeWithText("Wristband number").performScrollTo().performClick()
+
+        rule.onNodeWithText("Wristband number").assertIsSelected()
+        rule.onNode(hasText("One of them stays on.", substring = true) and SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion)).assertExists()
     }
 
     private fun colorOf(text: String): androidx.compose.ui.graphics.Color {

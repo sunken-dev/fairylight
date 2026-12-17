@@ -67,6 +67,8 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.semantics.error
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import fairylight.sunken.dev.ui.common.announces
 import fairylight.sunken.dev.ui.common.readByLiveRegion
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -100,6 +102,7 @@ fun NewEventScreen(viewModel: NewEventViewModel, deviceSecure: () -> Boolean, on
     var pickTime by rememberSaveable { mutableStateOf(false) }
     var triedToCreate by rememberSaveable { mutableStateOf(false) }
     var createTaps by rememberSaveable { mutableIntStateOf(0) }
+    var triedNoIdentity by rememberSaveable { mutableStateOf(false) }
     val nameArea = remember { BringIntoViewRequester() }
     val endArea = remember { BringIntoViewRequester() }
     val zonesArea = remember { BringIntoViewRequester() }
@@ -203,24 +206,32 @@ fun NewEventScreen(viewModel: NewEventViewModel, deviceSecure: () -> Boolean, on
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             SectionHeader(stringResource(R.string.organizer_identity))
-            // Name first; both can be on. At least one stays on.
+            // Name first; both can be on. At least one stays on: the last one keeps its selected look,
+            // and switching it off only says so.
+            val pickIdentity = { identity: GuestIdentity? ->
+                triedNoIdentity = identity == null
+                identity?.let(viewModel::setIdentity)
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(
                     selected = state.identity.allowsName,
-                    enabled = state.identity != GuestIdentity.NAME,
-                    onClick = { GuestIdentity.of(name = !state.identity.allowsName, number = state.identity.allowsNumber)?.let(viewModel::setIdentity) },
+                    onClick = { pickIdentity(GuestIdentity.of(name = !state.identity.allowsName, number = state.identity.allowsNumber)) },
                     label = { Text(stringResource(R.string.identity_name)) },
                     leadingIcon = if (state.identity.allowsName) ({ Icon(Icons.Filled.Check, contentDescription = null) }) else null,
                 )
                 FilterChip(
                     selected = state.identity.allowsNumber,
-                    enabled = state.identity != GuestIdentity.WRIST_NUMBER,
-                    onClick = { GuestIdentity.of(name = state.identity.allowsName, number = !state.identity.allowsNumber)?.let(viewModel::setIdentity) },
+                    onClick = { pickIdentity(GuestIdentity.of(name = state.identity.allowsName, number = !state.identity.allowsNumber)) },
                     label = { Text(stringResource(R.string.identity_wrist_number)) },
                     leadingIcon = if (state.identity.allowsNumber) ({ Icon(Icons.Filled.Check, contentDescription = null) }) else null,
                 )
             }
-            Text(stringResource(R.string.organizer_identity_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                stringResource(R.string.organizer_identity_hint) + if (triedNoIdentity) " " + stringResource(R.string.organizer_identity_one_on) else "",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
             Row(
                 Modifier.fillMaxWidth().toggleable(value = state.reporterPicksZone, role = Role.Switch, onValueChange = viewModel::setReporterPicksZone),
                 verticalAlignment = Alignment.CenterVertically,
