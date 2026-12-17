@@ -1,0 +1,127 @@
+package fairylight.core.event
+
+import fairylight.core.Fixtures
+import fairylight.core.WireSamples.entrance
+import fairylight.core.WireSamples.event
+import fairylight.core.WireSamples.strictEvent
+import fairylight.core.WireSamples.team
+import java.util.Base64
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+/** Event codes as printed on posters and shown at meeting points, fixed in resources/fixtures. */
+class CodeFixturesTest {
+    private val current = Fixtures.load("current/event-codes.txt")
+    private val v010 = Fixtures.load("v0.1.0/event-codes.txt")
+
+    private val currentCodes: Map<String, DecodedCode> = mapOf(
+        "entrance" to DecodedCode.Entrance(entrance(event)),
+        "entrance-strict" to DecodedCode.Entrance(entrance(strictEvent)),
+        "team" to DecodedCode.Team(team(event)),
+        "team-strict" to DecodedCode.Team(team(strictEvent)),
+        "team-heartbeat-2-minutes" to DecodedCode.Team(team(event.copy(heartbeatMinutes = 2))),
+        "team-loud-alarms" to DecodedCode.Team(team(event.copy(loudAlarms = true))),
+        "team-loud-alarms-heartbeat-7-minutes" to DecodedCode.Team(team(event.copy(loudAlarms = true, heartbeatMinutes = 7))),
+    )
+
+    private fun encode(code: DecodedCode): String = when (code) {
+        is DecodedCode.Entrance -> CodeFormat.encodeEntrance(code.code)
+        is DecodedCode.Team -> CodeFormat.encodeTeam(code.code)
+        is DecodedCode.Invalid -> error("not a code")
+    }
+
+    private fun formatOf(text: String): Int = Base64.getUrlDecoder().decode(text.substringAfter('#').substringAfter("FLT1:"))[0].toInt()
+
+    @Test
+    fun every_current_code_decodes_to_its_event_and_keys() {
+        val decoded = current.mapValues { (_, text) -> CodeFormat.decode(text) }
+
+        assertEquals(currentCodes, decoded)
+    }
+
+    @Test
+    fun the_current_app_writes_every_code_byte_for_byte_as_fixed() {
+        val written = currentCodes.mapValues { (_, code) -> encode(code) }
+
+        assertEquals(current, written)
+    }
+
+    @Test
+    fun only_team_codes_with_another_interval_or_loud_alarms_use_a_newer_format() {
+        val formats = current.mapValues { (_, text) -> formatOf(text) }
+
+        assertEquals(
+            mapOf(
+                "entrance" to 3, "entrance-strict" to 3, "team" to 3, "team-strict" to 3,
+                "team-heartbeat-2-minutes" to 4, "team-loud-alarms" to 5, "team-loud-alarms-heartbeat-7-minutes" to 5,
+            ),
+            formats,
+        )
+    }
+
+    @Test
+    fun codes_written_by_v0_1_0_still_decode() {
+        val decoded = v010.mapValues { (_, text) -> CodeFormat.decode(text) }
+
+        assertEquals(
+            mapOf(
+                "entrance" to DecodedCode.Entrance(entrance(event)),
+                "entrance-strict" to DecodedCode.Entrance(entrance(strictEvent)),
+                "team" to DecodedCode.Team(team(event)),
+                "team-strict" to DecodedCode.Team(team(strictEvent)),
+            ),
+            decoded,
+        )
+    }
+
+    @Test
+    fun guest_codes_stay_byte_for_byte_what_v0_1_0_wrote_and_reads() {
+        val written = CodeFormat.encodeEntrance(entrance(event))
+        val strict = CodeFormat.encodeEntrance(entrance(strictEvent))
+
+        assertEquals(v010.getValue("entrance"), written)
+        assertEquals(v010.getValue("entrance-strict"), strict)
+    }
+
+    @Test
+    fun loud_alarms_and_another_interval_stay_out_of_guest_codes_so_v0_1_0_reads_them() {
+        val written = CodeFormat.encodeEntrance(entrance(event.copy(loudAlarms = true, heartbeatMinutes = 2)))
+
+        assertEquals(v010.getValue("entrance"), written)
+    }
+
+    @Test
+    fun team_codes_with_the_usual_interval_and_no_loud_alarms_stay_what_v0_1_0_wrote() {
+        val written = CodeFormat.encodeTeam(team(event))
+        val strict = CodeFormat.encodeTeam(team(strictEvent))
+
+        assertEquals(v010.getValue("team"), written)
+        assertEquals(v010.getValue("team-strict"), strict)
+    }
+
+    @Test
+    fun format_1_codes_mean_wrist_numbers_with_reporters_picking_the_zone_and_public_alerts() {
+        val format1 = Fixtures.load("format-1/event-codes.txt")
+
+        val decoded = format1.mapValues { (_, text) -> CodeFormat.decode(text) }
+
+        assertEquals(mapOf("entrance" to DecodedCode.Entrance(entrance(event)), "team" to DecodedCode.Team(team(event))), decoded)
+    }
+
+    @Test
+    fun format_2_codes_keep_their_guest_identity_with_reporters_picking_the_zone_and_public_alerts() {
+        val format2 = Fixtures.load("format-2/event-codes.txt")
+
+        val decoded = format2.mapValues { (_, text) -> CodeFormat.decode(text) }
+
+        assertEquals(
+            mapOf(
+                "entrance" to DecodedCode.Entrance(entrance(event)),
+                "entrance-by-name" to DecodedCode.Entrance(entrance(event.copy(identity = GuestIdentity.NAME))),
+                "team" to DecodedCode.Team(team(event)),
+            ),
+            decoded,
+        )
+    }
+
+}

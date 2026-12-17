@@ -1,0 +1,8 @@
+# Written by the current app from WireSamples. A deliberate format change replaces a line here;
+# bytes older apps wrote stay readable through the files of those versions.
+presence f111223344e241556677880000
+presence-of-a-beacon-with-an-open-call f111223344e241ffffffff0304
+alert f201020304050607080103e241
+alert-without-zone f2fffffffffffffffeff00e241
+event-tag -7615
+digest 353227244
