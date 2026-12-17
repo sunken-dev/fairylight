@@ -64,7 +64,6 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import fairylight.core.ZoneId
 import fairylight.core.event.GuestIdentity
@@ -270,8 +269,6 @@ private fun MyZoneRow(team: TeamCode, zone: ZoneId?, onChange: () -> Unit) {
         Text(
             stringResource(R.string.my_zone, zone?.value?.let(team.event.zones::getOrNull) ?: stringResource(R.string.my_zone_unknown)),
             style = MaterialTheme.typography.titleMedium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f).padding(start = 8.dp),
         )
         val changeLabel = stringResource(R.string.my_zone_change_description)

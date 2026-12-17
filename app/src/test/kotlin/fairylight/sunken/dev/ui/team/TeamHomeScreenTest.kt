@@ -322,6 +322,50 @@ class TeamHomeScreenTest {
         assertNotCut("Beschäftigt")
     }
 
+    private fun largeText(content: @androidx.compose.runtime.Composable () -> Unit) {
+        rule.setContent {
+            val density = androidx.compose.ui.platform.LocalDensity.current
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(density.density, 2f)) {
+                FairylightTheme { content() }
+            }
+        }
+    }
+
+    private val longZone = "Garden behind the main stage next to the food trucks"
+
+    @Test
+    @Config(qualifiers = "w360dp-h740dp")
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun my_zone_is_shown_in_full_with_large_text() {
+        val longZones = EventKeys.newEvent(EventInfo(EventId(3), "Kellerparty", 0, 3_600_000, 2, listOf("Bar", longZone)))
+        largeText {
+            TeamHomeScreen(team = longZones, deviceSecure = true, ui = TeamUi.EMPTY.copy(monoNow = now, myZone = ZoneId(1)), onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {})
+        }
+
+        assertNotCut("Your zone: $longZone")
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h740dp")
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun a_teammates_name_is_shown_in_full_with_large_text() {
+        val name = "Alexandra-Marie Kowalczyk-Brennan"
+        showLargeText(TeamUi.EMPTY.copy(monoNow = now, wallNow = now, statuses = listOf(fairylight.core.team.MemberStatus(1, name, busy = false, lastHeardWall = now, pronouns = "she/her"))))
+        rule.onNode(hasText("People") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)).performClick()
+
+        assertNotCut(name)
+        assertNotCut("she/her")
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h740dp")
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun a_long_zone_name_is_shown_in_full_in_the_zone_picker_with_large_text() {
+        largeText { ZonePicker(listOf("Bar", longZone), selected = 1, onSelect = {}) }
+
+        assertNotCut(longZone)
+    }
+
     /** The colour of the last text [text] on screen (lists come after the controls above them). */
     private fun textColorOf(text: String): androidx.compose.ui.graphics.Color {
         val results = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
