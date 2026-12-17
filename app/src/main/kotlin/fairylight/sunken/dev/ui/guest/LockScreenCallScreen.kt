@@ -2,6 +2,7 @@ package fairylight.sunken.dev.ui.guest
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Column
@@ -82,7 +83,9 @@ fun LockScreenCallScreen(
             }
             val status = @Composable {
                 if (call.phase != GuestPhase.IDLE) {
-                    GuestStatusCard(stringResource(CallTile.subtitle(TileMode.READY, call, radioRunning)), StatusTone.PROGRESS)
+                    val text = CallTile.subtitle(TileMode.READY, call, radioRunning)
+                    val (tone, announce) = statusStyle(text)
+                    GuestStatusCard(stringResource(text), tone, liveRegion = announce)
                 }
             }
             BoxWithConstraints(Modifier.fillMaxSize().padding(24.dp)) {
@@ -109,4 +112,11 @@ fun LockScreenCallScreen(
             }
         }
     }
+}
+
+/** Like on the home screen: a problem or someone coming is announced at once, progress politely. */
+private fun statusStyle(text: Int): Pair<StatusTone, LiveRegionMode> = when (text) {
+    R.string.tile_open_app, R.string.tile_no_phone, R.string.tile_no_answer -> StatusTone.WARNING to LiveRegionMode.Assertive
+    R.string.tile_coming -> StatusTone.GOOD to LiveRegionMode.Assertive
+    else -> StatusTone.PROGRESS to LiveRegionMode.Polite
 }

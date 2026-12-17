@@ -5,6 +5,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import fairylight.core.GuestAlertState
@@ -65,6 +67,31 @@ class LockScreenCallScreenTest {
         assertEquals(0, closed)
         rule.mainClock.advanceTimeBy(300)
         assertEquals(1, closed)
+    }
+
+    private fun liveRegionOf(text: String) =
+        rule.onNode(androidx.compose.ui.test.hasText(text) and androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.LiveRegion))
+            .fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.LiveRegion]
+
+    @Test
+    fun a_problem_with_the_call_is_announced_at_once_like_on_the_home_screen() {
+        show(GuestAlertState(phase = GuestPhase.SENT, noPeersNearby = true))
+
+        assertEquals(androidx.compose.ui.semantics.LiveRegionMode.Assertive, liveRegionOf("No phone nearby"))
+    }
+
+    @Test
+    fun someone_coming_is_announced_at_once() {
+        show(GuestAlertState(phase = GuestPhase.COMING))
+
+        assertEquals(androidx.compose.ui.semantics.LiveRegionMode.Assertive, liveRegionOf("Someone is coming"))
+    }
+
+    @Test
+    fun progress_is_announced_politely() {
+        show(GuestAlertState(phase = GuestPhase.SENT))
+
+        assertEquals(androidx.compose.ui.semantics.LiveRegionMode.Polite, liveRegionOf("Sent"))
     }
 
     @Test
