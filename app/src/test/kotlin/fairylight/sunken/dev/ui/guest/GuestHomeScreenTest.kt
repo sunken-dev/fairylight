@@ -252,14 +252,14 @@ class GuestHomeScreenTest {
     @Test
     fun wrist_number_field_offered_after_sending() {
         show(state(GuestPhase.SENT))
-        rule.onNodeWithText("Wrist number (optional)").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Wristband number (optional)").performScrollTo().assertIsDisplayed()
     }
 
     @Test
     fun without_code_wrist_number_shows_hint() {
         show(state(GuestPhase.SENT, canAddWrist = false))
-        rule.onNodeWithText("Wrist number (optional)").assertDoesNotExist()
-        rule.onNodeWithText("Scan the guest code to add your wrist number.").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Wristband number (optional)").assertDoesNotExist()
+        rule.onNodeWithText("Scan the guest code to add your wristband number.").performScrollTo().assertIsDisplayed()
     }
 
     @Test

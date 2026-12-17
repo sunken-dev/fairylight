@@ -11,7 +11,7 @@
     <string name="settings_language_summary">Choose the app language</string>
     <string name="settings_about">About</string>
     <string name="settings_group_tonight">Tonight\'s event</string>
-    <string name="settings_wrist">Wrist number</string>
+    <string name="settings_wrist">Wristband number</string>
     <string name="settings_wrist_unset">Not given yet</string>
     <string name="settings_wrist_set">%1$s · sent with every call</string>
     <string name="settings_wrist_save">Save</string>
@@ -28,16 +28,16 @@
     <string name="guest_no_peers">No Fairylight phone nearby. Go to the bar or the meeting point.</string>
     <string name="guest_fallback">No answer yet. Go to the bar or the meeting point.</string>
     <string name="guest_no_code">Scan the guest code to see when the team has your call.</string>
-    <string name="wrist_label">Wrist number (optional)</string>
+    <string name="wrist_label">Wristband number (optional)</string>
     <string name="wrist_hint">Only the team can read it.</string>
     <string name="wrist_ahead_hint">Sent with every call. Only the team can read it.</string>
     <string name="wrist_send">Send number</string>
-    <string name="wrist_sent">Wrist number sent</string>
+    <string name="wrist_sent">Wristband number sent</string>
     <string name="practice_banner">Nothing is sent</string>
     <string name="practice_close">Close tour</string>
     <string name="tutorial_hold">Hold the firefly for 2 seconds.</string>
     <string name="tutorial_watch">Watch the status: Sent, Received, Someone is coming. Each step vibrates.</string>
-    <string name="tutorial_wrist">Add your wrist number so the team finds you. Only the team can read it.</string>
+    <string name="tutorial_wrist">Add your wristband number so the team finds you. Only the team can read it.</string>
     <string name="tutorial_done_title">You\'re ready</string>
     <string name="tutorial_done">Need help? Hold the firefly. No answer? Go to the bar or the meeting point.</string>
     <string name="tutorial_skip">Skip</string>
@@ -80,7 +80,7 @@
     <string name="banner_vendor">Check your phone\'s battery setting for Fairylight.</string>
     <string name="banner_fix">Fix</string>
     <string name="practice_prefix">"Tour: "</string>
-    <string name="wrist_needs_code">Scan the guest code to add your wrist number.</string>
+    <string name="wrist_needs_code">Scan the guest code to add your wristband number.</string>
     <string name="scan_title">Scan a code</string>
     <string name="scan_camera_reason">The camera only reads the code. Nothing is recorded.</string>
     <string name="scan_allow_camera">Allow camera</string>
@@ -227,7 +227,7 @@
         <item quantity="one">%d min ago</item>
         <item quantity="other">%d min ago</item>
     </plurals>
-    <string name="alert_guest_number">Wrist number %1$s (not checked)</string>
+    <string name="alert_guest_number">Wristband number %1$s (not checked)</string>
     <string name="alert_guest_name">Name: %1$s (not checked)</string>
     <string name="alert_no_code">No event code – may not be from tonight.</string>
     <string name="alert_state_new">Nobody answered yet.</string>
@@ -238,13 +238,13 @@
     <string name="alert_coming">I\'m coming</string>
     <string name="alert_resolve">Resolved</string>
     <string name="sighting_report">Report someone</string>
-    <string name="sighting_who_number">Wrist number</string>
+    <string name="sighting_who_number">Wristband number</string>
     <string name="sighting_who_name">Name</string>
     <string name="sighting_where">Where?</string>
     <string name="sighting_send">Send</string>
     <string name="sighting_note">Anything else? (optional)</string>
     <string name="sighting_unknown_person">Unknown person</string>
-    <string name="sighting_number">Wrist number %1$s</string>
+    <string name="sighting_number">Wristband number %1$s</string>
     <plurals name="sighting_seen_before">
         <item quantity="one">Seen %d time before</item>
         <item quantity="other">Seen %d times before</item>
@@ -451,7 +451,7 @@
     <string name="history_help_call">Call for help</string>
     <string name="history_received">Received by the team</string>
     <string name="history_coming">Someone is coming</string>
-    <string name="history_identity">Wrist number or name</string>
+    <string name="history_identity">Wristband number or name</string>
     <string name="history_team">Team message</string>
     <string name="history_network">Network report</string>
     <string name="history_public">Message to all guests</string>

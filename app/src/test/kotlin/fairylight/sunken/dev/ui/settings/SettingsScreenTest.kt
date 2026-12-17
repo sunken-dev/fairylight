@@ -66,7 +66,7 @@ class SettingsScreenTest {
         show(EventSettingsState.GUEST, wristIdentity = fairylight.core.event.GuestIdentity.WRIST_NUMBER)
         rule.onNodeWithText("Tonight's event").performScrollTo()
         rule.onNodeWithText("Not given yet").performScrollTo().performClick()
-        rule.onNodeWithText("Wrist number (optional)").performTextInput("17")
+        rule.onNodeWithText("Wristband number (optional)").performTextInput("17")
         rule.onNodeWithText("Save").performClick()
         assertEquals(listOf("wrist 17"), calls)
     }

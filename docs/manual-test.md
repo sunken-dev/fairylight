@@ -49,7 +49,7 @@ Record device model, Android version and app version for every run.
 - [ ] Guest code: Share as image works; a printed poster is read by the phone camera (opens the download link) and by the app scanner, also in a dark room.
 - [ ] Team code: shown on screen; another phone reads it off the screen; team mode needs a screen lock.
 - [ ] **Share or print the team code**: the warning is shown; **Slide to share**: dragging the handle all the way to the end shares; letting go earlier springs it back and a tap does nothing (TalkBack double-tap shares); the share sheet offers print/chat with the QR image only; a second phone imports the shared image as the team code.
-- [ ] A guest who scans the guest code then sees replies advance (once Bluetooth arrives) and can add a wrist number; without the code the wrist field is replaced by a hint.
+- [ ] A guest who scans the guest code then sees replies advance (once Bluetooth arrives) and can add a wristband number; without the code the wristband field is replaced by a hint.
 - [ ] New team code version: the warning says old team phones are cut off from team messages and that it cannot be undone; only sliding **Slide to recreate** to the end creates it. Other team phones accept it; scanning the old version afterwards is refused as older.
 - [ ] A second entrance or team code for the same event with different keys is refused ("does not match tonight's event").
 - [ ] Wrong phone clock (set it a day early) shows the clock warning after scanning.
@@ -115,12 +115,12 @@ Needs two or three phones on the same build: one guest phone, one or two team ph
 - [ ] Ringing in **silent mode** (ringer off) – record whether the alarm sound plays (ASSUMPTION: alarm usage plays; Do Not Disturb is not bypassed). Settings › **Alert sound**: **Fairylight alarm (default)** plays with the play button and rings for alerts on every phone the same; **Phone's alarm sound** and **Other sound…** (the phone's picker) also ring; with **Ring in silent mode** off, a silenced phone only vibrates; **Vibrate only** never plays a sound; **Full volume** rings at full alarm volume and the alarm volume is back to its old level after **I'm coming**.
 - [ ] Guest shows **Received** without any team action (only one team phone confirms).
 - [ ] Team taps **I'm coming**: all team phones stop ringing, the guest shows **Someone is coming**, the tapping phone shows "You are coming".
-- [ ] Guest adds a wrist number or name: the team card shows it marked "not checked".
+- [ ] Guest adds a wristband number or name: the team card shows it marked "not checked".
 - [ ] **Resolved** closes the alert on every team phone with the name of who closed it.
 - [ ] **Report › Call teammates to me** on one team phone: the others ring with "<name> needs backup · <zone>"; **I'm coming** on one stops the ringing everywhere and the caller sees "<name> is coming."; **Find** leads to the caller's phone.
 - [ ] With 20 zones, **Report someone** and **Call teammates to me** show all zones in two columns on one screen; the large **Send**/**Call team** button stays visible, also with the keyboard open; a short note can be added to a sighting and shows on the other phone.
 - [ ] Event without public alerts: More shows no public alert option; guest phones ignore public alerts.
-- [ ] **Report › Report someone**: own zone is preselected; send a wrist number (or name) and zone; **Send** stays off until someone is named (there is no "Unknown"). The other team phone shows it with time and reporter. Report the same person again in another zone: the new card is highlighted with "Seen 1 time before" and the earlier time and zone. Tapping a report folds all reports of that person (same number, or same name if there is no number) into one card listing time, zone and reporter of each; tapping again unfolds them.
+- [ ] **Report › Report someone**: own zone is preselected; send a wristband number (or name) and zone; **Send** stays off until someone is named (there is no "Unknown"). The other team phone shows it with time and reporter. Report the same person again in another zone: the new card is highlighted with "Seen 1 time before" and the earlier time and zone. Tapping a report folds all reports of that person (same number, or same name if there is no number) into one card listing time, zone and reporter of each; tapping again unfolds them.
 - [ ] Guests never see sightings or resolutions (check the guest's debug screen: messages arrive as TeamPayload but nothing is shown).
 - [ ] Organizer creates **New team code version**; team phones scan it: open alerts and sightings stay.
 - [ ] Leaving team mode (Settings › Leave event) stops ringing immediately.
@@ -164,5 +164,5 @@ Needs two or three phones on the same build: one guest phone, one or two team ph
 - [ ] A guest on v0.1.0 can still join with the guest code of a loud-alarms event.
 - [ ] Team: tap a person's report with earlier reports: the card opens smoothly with an arrow pointing up; the tap effect stays inside the rounded card. Tap again: it closes.
 - [ ] Leave event on a team phone: the app is back without the event at once; a teammate sees the member leave within seconds.
-- [ ] Join as guest an event that asks for wristband numbers: the result screen asks for it; enter 17 › Done. Settings › Tonight's event shows "17 · sent with every call". Hold the firefly: the team sees wrist number 17 without typing; the call screen says the number was sent. Leave the event: the number is gone.
+- [ ] Join as guest an event that asks for wristband numbers: the result screen asks for it; enter 17 › Done. Settings › Tonight's event shows "17 · sent with every call". Hold the firefly: the team sees wristband number 17 without typing; the call screen says the number was sent. Leave the event: the number is gone.
 - [ ] Event codes open on phone A, NFC on: hold phone B back to back: B opens Fairylight and joins (guest tab) or becomes a team phone (team tab). Without Fairylight on B, the guest code opens the /e page. With the codes screen closed, holding the phones together does nothing.

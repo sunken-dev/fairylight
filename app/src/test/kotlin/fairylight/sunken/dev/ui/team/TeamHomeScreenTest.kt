@@ -100,7 +100,7 @@ class TeamHomeScreenTest {
         show(TeamUi.EMPTY.copy(alerts = listOf(alert(guest = "17")), monoNow = now, wallNow = now), TeamActions(imComing = { coming += it }))
         rule.onNodeWithText("Bar").assertIsDisplayed()
         rule.onNodeWithText(clockTime(now - 5 * minute)).assertIsDisplayed()
-        rule.onNodeWithText("Wrist number 17", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("Wristband number 17", substring = true).assertIsDisplayed()
         rule.onNodeWithText("I'm coming").performClick()
         assertEquals(listOf(MessageId(1)), coming)
     }
@@ -191,7 +191,7 @@ class TeamHomeScreenTest {
         val reports = mutableListOf<Pair<String?, ZoneId>>()
         show(TeamUi.EMPTY.copy(myZone = ZoneId(1), monoNow = now), TeamActions(report = { who, zone, _ -> reports += who to zone }))
         rule.onNode(hasText("Report") and hasClickAction()).performClick()
-        rule.onNodeWithText("Wrist number").performTextInput("17")
+        rule.onNodeWithText("Wristband number").performTextInput("17")
         rule.onNodeWithText("Send").performClick()
         assertEquals(listOf<Pair<String?, ZoneId>>("17" to ZoneId(1)), reports)
     }
@@ -471,17 +471,17 @@ class TeamHomeScreenTest {
         show(TeamUi.EMPTY.copy(alerts = listOf(closed), missing = listOf(found), sightings = listOf(sighting), monoNow = now, wallNow = now))
         rule.onNodeWithText("Resolved by Kim").assertIsDisplayed()
         rule.onNodeWithText("Missing: Alex").assertIsDisplayed()
-        rule.onNodeWithText("Wrist number 42").assertIsDisplayed()
+        rule.onNodeWithText("Wristband number 42").assertIsDisplayed()
 
         rule.onNode(hasText("Reports") and isFilterChoice).performClick()
-        rule.onNodeWithText("Wrist number 42").assertIsDisplayed()
+        rule.onNodeWithText("Wristband number 42").assertIsDisplayed()
         rule.onNodeWithText("Resolved by Kim").assertDoesNotExist()
         rule.onNodeWithText("Missing: Alex").assertDoesNotExist()
 
         rule.onNode(hasText("Alerts") and isFilterChoice).performClick()
         rule.onNodeWithText("Resolved by Kim").assertIsDisplayed()
         rule.onNodeWithText("Missing: Alex").assertIsDisplayed()
-        rule.onNodeWithText("Wrist number 42").assertDoesNotExist()
+        rule.onNodeWithText("Wristband number 42").assertDoesNotExist()
     }
 
     @Test
@@ -559,7 +559,7 @@ class TeamHomeScreenTest {
         val second = SightingEntry(MessageId(2), "Alex 17", ZoneId(1), "Kim", now - 10 * minute, note = "by the stairs")
         val other = SightingEntry(MessageId(3), "Robin", ZoneId(0), "Sam", now - 20 * minute)
         show(TeamUi.EMPTY.copy(sightings = listOf(SightingRow(second, emptyList()), SightingRow(other, emptyList()), SightingRow(first, emptyList())), monoNow = now, wallNow = now))
-        rule.onNode(hasText("Wrist number 17") and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).assertExists()
+        rule.onNode(hasText("Wristband number 17") and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).assertExists()
         val clickLabel = { label: String -> SemanticsMatcher("tap says \"$label\"") { it.config.getOrElseNullable(androidx.compose.ui.semantics.SemanticsActions.OnClick) { null }?.label == label } }
         rule.onAllNodes(clickLabel("show all reports of this person")).assertCountEquals(3)
         rule.onNodeWithText("Alex 17").performClick()
@@ -568,10 +568,10 @@ class TeamHomeScreenTest {
         // One card for the person, listing both sightings; the other person stays.
         rule.onNodeWithText("${clockTime(now - 30 * minute)} · Bar · by Sam", substring = true).assertIsDisplayed()
         rule.onNodeWithText("${clockTime(now - 10 * minute)} · Garden · by Kim", substring = true).assertIsDisplayed()
-        rule.onNode(hasText("Wrist number 17") and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).assertDoesNotExist()
+        rule.onNode(hasText("Wristband number 17") and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).assertDoesNotExist()
         rule.onNodeWithText("Robin").assertIsDisplayed()
         rule.onNodeWithText("Alex 17").performClick()
-        rule.onNode(hasText("Wrist number 17") and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).assertExists()
+        rule.onNode(hasText("Wristband number 17") and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).assertExists()
     }
 
     @Test
@@ -618,7 +618,7 @@ class TeamHomeScreenTest {
         val sighting = SightingRow(SightingEntry(MessageId(3), "42", ZoneId(1), "Sam", now - 2 * minute, note = "a very long note ".repeat(10).trim()), emptyList())
         val found = fairylight.core.team.MissingPerson(MessageId(9), "Alex", "", "Sam", now - 10 * minute, foundBy = "Kim", foundAtWall = now - 5 * minute)
         show(TeamUi.EMPTY.copy(alerts = listOf(closed), missing = listOf(found), sightings = listOf(sighting), monoNow = now, wallNow = now))
-        val cards = listOf("Resolved by Kim", "Wrist number 42", "Missing: Alex").map { rule.onNode(hasText(it, substring = true) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)) }
+        val cards = listOf("Resolved by Kim", "Wristband number 42", "Missing: Alex").map { rule.onNode(hasText(it, substring = true) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)) }
         cards.forEach { card ->
             val texts = card.fetchSemanticsNode().config.getOrElse(SemanticsProperties.Text) { emptyList() }
             assertTrue("at most three lines and none empty: $texts", texts.size in 2..4 && texts.none { it.isBlank() })

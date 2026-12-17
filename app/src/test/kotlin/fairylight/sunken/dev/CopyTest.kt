@@ -1,0 +1,39 @@
+package fairylight.sunken.dev
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import org.w3c.dom.Element
+import java.io.File
+import javax.xml.parsers.DocumentBuilderFactory
+
+/** Wording rules that hold across all texts of a language (terms the app uses for one thing). */
+class CopyTest {
+    private val english = texts("values")
+    private val german = texts("values-de")
+
+    @Test
+    fun english_calls_the_guest_field_the_wristband_number() {
+        val offenders = english.filterValues { it.contains("wrist number", ignoreCase = true) }
+
+        assertEquals(emptyMap<String, String>(), offenders)
+    }
+
+    /** Every translatable text of the app in one language, keyed by resource name (plurals and arrays per item). */
+    private fun texts(folder: String): Map<String, String> {
+        val document = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(File("src/main/res/$folder/strings.xml"))
+        val root = document.documentElement
+        return buildMap {
+            for (i in 0 until root.childNodes.length) {
+                val node = root.childNodes.item(i) as? Element ?: continue
+                if (node.getAttribute("translatable") == "false") continue
+                val name = node.getAttribute("name")
+                val items = node.getElementsByTagName("item")
+                if (items.length == 0) put(name, node.textContent)
+                for (j in 0 until items.length) {
+                    val item = items.item(j) as Element
+                    put("$name[${item.getAttribute("quantity").ifEmpty { j.toString() }}]", item.textContent)
+                }
+            }
+        }
+    }
+}

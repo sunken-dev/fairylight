@@ -54,7 +54,7 @@ class ScanResultScreenTest {
     fun a_guest_can_save_the_wristband_number_right_after_joining() {
         show(ScanOutcome.Joined(guest, clockWarning = false))
         rule.onNodeWithText("Sent with every call. Only the team can read it.").performScrollTo()
-        rule.onNodeWithText("Wrist number (optional)").performScrollTo().performTextInput("17")
+        rule.onNodeWithText("Wristband number (optional)").performScrollTo().performTextInput("17")
         rule.onNodeWithText("Done").performScrollTo().performClick()
         assertEquals(listOf("number 17", "done"), calls)
     }
@@ -63,7 +63,7 @@ class ScanResultScreenTest {
     fun no_number_is_asked_for_events_that_want_names_or_on_team_phones() {
         val byName = EventMode.Guest(EntranceCode(guest.entrance.event.copy(identity = fairylight.core.event.GuestIdentity.NAME), byteArrayOf(1), byteArrayOf(1)))
         show(ScanOutcome.Joined(byName, clockWarning = false))
-        rule.onNodeWithText("Wrist number (optional)").assertDoesNotExist()
+        rule.onNodeWithText("Wristband number (optional)").assertDoesNotExist()
         rule.onNodeWithText("Done").performClick()
         assertEquals(listOf("done"), calls)
     }
