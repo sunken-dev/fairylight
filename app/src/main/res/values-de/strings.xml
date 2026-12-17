@@ -425,6 +425,7 @@
     <string name="missing_card_title">Vermisst: %1$s</string>
     <string name="anchor_explain">Lass dieses Handy an einem Ort am Strom. Es zeigt dem Team, von wo Rufe kommen. Es klingelt nie.</string>
     <string name="team_tab_chat">Chat</string>
+    <string name="chat_announce">Nachricht von %1$s: %2$s</string>
     <string name="chat_empty">Noch keine Nachrichten. Was du hier schreibst, geht ans ganze Team.</string>
     <string name="sighting_where_by">%1$s · von %2$s</string>
     <string name="missing_reported_by">Gemeldet von %1$s</string>

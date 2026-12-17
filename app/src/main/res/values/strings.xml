@@ -426,6 +426,7 @@
     <string name="missing_card_title">Missing: %1$s</string>
     <string name="anchor_explain">Leave this phone plugged in at one spot. It tells the team where calls come from. It never rings.</string>
     <string name="team_tab_chat">Chat</string>
+    <string name="chat_announce">Message from %1$s: %2$s</string>
     <string name="chat_empty">No messages yet. What you write here goes to the whole team.</string>
     <string name="sighting_where_by">%1$s · by %2$s</string>
     <string name="missing_reported_by">Reported by %1$s</string>

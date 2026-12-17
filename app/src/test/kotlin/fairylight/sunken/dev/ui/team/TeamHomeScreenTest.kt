@@ -847,6 +847,37 @@ class TeamHomeScreenTest {
     }
 
     @Test
+    fun a_message_from_a_teammate_that_arrives_while_the_chat_is_open_is_announced_by_the_live_region_that_was_already_there() {
+        val first = fairylight.core.team.TeamMessage.Broadcast(MessageId(1), now - minute, "Meet at the bar", "Kim", member = 3)
+        var ui by mutableStateOf(TeamUi.EMPTY.copy(monoNow = now, wallNow = now, myMember = 7, broadcasts = listOf(first)))
+        rule.setContent {
+            FairylightTheme { TeamHomeScreen(team = team, deviceSecure = true, ui = ui, actions = TeamActions(), onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {}) }
+        }
+        openChat()
+        val regions = rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion)).fetchSemanticsNodes().map { it.id }
+
+        ui = ui.copy(broadcasts = listOf(fairylight.core.team.TeamMessage.Broadcast(MessageId(2), now, "On my way", "Sam", member = 4), first))
+        rule.waitForIdle()
+
+        val region = rule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion) and hasContentDescription("Message from Sam: On my way")).fetchSemanticsNode()
+        assertTrue("${region.id} in $regions", region.id in regions)
+    }
+
+    @Test
+    fun my_own_chat_message_is_not_announced() {
+        var ui by mutableStateOf(TeamUi.EMPTY.copy(monoNow = now, wallNow = now, myMember = 7))
+        rule.setContent {
+            FairylightTheme { TeamHomeScreen(team = team, deviceSecure = true, ui = ui, actions = TeamActions(), onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {}) }
+        }
+        openChat()
+
+        ui = ui.copy(broadcasts = listOf(fairylight.core.team.TeamMessage.Broadcast(MessageId(2), now, "On my way", "Me", member = 7)))
+        rule.waitForIdle()
+
+        rule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion) and hasContentDescription("On my way", substring = true)).assertDoesNotExist()
+    }
+
+    @Test
     fun a_tapped_notification_switches_to_its_tab() {
         var request by mutableStateOf<fairylight.sunken.dev.OpenRequest?>(null)
         rule.setContent { FairylightTheme { TeamHomeScreen(team = team, deviceSecure = true, ui = TeamUi.EMPTY.copy(monoNow = now), actions = TeamActions(), onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {}, open = request) } }

@@ -30,6 +30,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import fairylight.sunken.dev.ui.common.announces
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -68,7 +70,12 @@ internal fun ChatTab(ui: TeamUi, actions: TeamActions, top: (@Composable () -> U
                     .padding(start = 16.dp, end = 16.dp, top = 8.dp),
             ) { top() }
         }
-        Box(Modifier.weight(1f).fillMaxWidth()) {
+        // Messages from teammates that arrive while the chat is open are announced here, as their
+        // notification stays quiet then (TeamNotes); the newest one is said.
+        val atOpen = remember { ui.broadcasts.map { it.id }.toSet() }
+        val arrived = ui.broadcasts.firstOrNull { it.id !in atOpen && it.member != ui.myMember }
+        val announcement = arrived?.let { stringResource(R.string.chat_announce, it.from, it.text) }.orEmpty()
+        Box(Modifier.weight(1f).fillMaxWidth().announces(announcement)) {
             if (ui.broadcasts.isEmpty()) {
                 // Centred in the room below the warnings while it fits; with large text it scrolls.
                 BoxWithConstraints(Modifier.fillMaxSize()) {
