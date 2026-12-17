@@ -55,6 +55,7 @@ import fairylight.sunken.dev.ui.practice.PracticeWristSealer
 import fairylight.sunken.dev.ui.practice.TutorialViewModel
 import fairylight.sunken.dev.event.EventMode
 import fairylight.sunken.dev.ui.organizer.CodesScreen
+import fairylight.sunken.dev.ui.team.AssignBeaconViewModel
 import fairylight.sunken.dev.ui.organizer.NewEventScreen
 import fairylight.sunken.dev.ui.organizer.NewEventViewModel
 import fairylight.sunken.dev.ui.scan.ScanScreen
@@ -461,27 +462,23 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                 }
             }
             entry<Route.AssignBeacon> {
-                val mode by container.events.mode.collectAsStateWithLifecycle()
-                val session by container.team.collectAsStateWithLifecycle()
-                val team = (mode as? EventMode.Team)?.team
-                val current = session
-                if (team == null || current == null) {
+                val vm = viewModel { AssignBeaconViewModel(container.events.mode, container.team, container.appScope) }
+                val assignUi by vm.ui.collectAsStateWithLifecycle()
+                val sent = stringResource(R.string.beacon_assigned)
+                LaunchedEffect(vm) {
+                    vm.assigned.collect {
+                        android.widget.Toast.makeText(appContext, sent, android.widget.Toast.LENGTH_SHORT).show()
+                        backStack.removeLastOrNull()
+                    }
+                }
+                val shown = assignUi
+                if (shown == null) {
                     LaunchedEffect(Unit) { backStack.removeLastOrNull() }
                 } else {
-                    val devices by current.network.devices.collectAsStateWithLifecycle()
-                    val sent = stringResource(R.string.beacon_assigned)
-                    val assignScope = rememberCoroutineScope()
                     AssignBeaconScreen(
-                        event = team.event,
-                        devices = devices,
-                        onAssign = { beacon, zone ->
-                            assignScope.launch {
-                                if (current.assignBeaconZone(beacon, zone)) {
-                                    android.widget.Toast.makeText(appContext, sent, android.widget.Toast.LENGTH_SHORT).show()
-                                    backStack.removeLastOrNull()
-                                }
-                            }
-                        },
+                        event = shown.event,
+                        devices = shown.devices,
+                        onAssign = vm::assign,
                         onBack = { backStack.removeLastOrNull() },
                     )
                 }
