@@ -243,6 +243,9 @@ class AppContainer(
     /** Verified public alerts of tonight's event, newest first. */
     val publicAlerts: StateFlow<List<fairylight.core.ShownPublicAlert>> = _publicAlerts.asStateFlow()
 
+    /** Why the event is being left, logged right after the tech log of that event is deleted. */
+    @Volatile private var leaveReason: String? = null
+
     private val lifecycle = EventLifecycle(
         node = realNode,
         tracker = realTracker,
@@ -274,6 +277,8 @@ class AppContainer(
         onEventLeft = {
             // The technical log names messages and phones of the event, so it goes too.
             techLog.clear()
+            leaveReason?.let { techLog.log("event", it) }
+            leaveReason = null
             appScope.launch { settings.clearEventData() }
         },
     )
@@ -432,8 +437,11 @@ class AppContainer(
         awaitReady()
         val phase = realTracker.state.value.phase
         val name = events.mode.value.event?.name ?: return false
-        if (!events.wipeIfExpired(somethingOpen = phase == GuestPhase.SENT || phase == GuestPhase.RECEIVED)) return false
-        techLog.log("event", "ended and left automatically")
+        leaveReason = "ended and left automatically"
+        if (!events.wipeIfExpired(somethingOpen = phase == GuestPhase.SENT || phase == GuestPhase.RECEIVED)) {
+            leaveReason = null
+            return false
+        }
         announceEventEnded(name)
         return true
     }

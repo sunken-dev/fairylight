@@ -414,6 +414,23 @@ class AppContainerTest {
     }
 
     @Test
+    fun the_automatic_leave_of_an_ended_event_stays_in_the_tech_log() {
+        val aead = newAead()
+        storeEvent(aead, entranceText(EventKeys.newEvent(info(12, createdAt = wall - 10 * hour, expiresAt = wall - 1_000L))))
+
+        withContainer(aead) { container ->
+            runCurrent()
+            container.techLog.log("radio", "peer 1234 synced")
+            container.wipeIfExpired()
+            runCurrent()
+
+            val log = container.techLog.export(tmp.newFolder("log"))!!.readText()
+            assertTrue(log, log.contains("ended and left automatically"))
+            assertFalse(log, log.contains("peer 1234 synced"))
+        }
+    }
+
+    @Test
     fun leaving_the_event_clears_the_open_alert() = withContainer { container ->
         val openAlert = File(context.filesDir, "open-alert")
         container.events.applyScanned(entranceText(EventKeys.newEvent(info(4))), deviceSecure = false)
