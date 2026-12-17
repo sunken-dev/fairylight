@@ -81,8 +81,8 @@ fun SetupRoute(checker: SetupChecker, settings: SettingsRepository, onBack: (() 
     val settingsLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         holder.refresh()
     }
-    val permanentlyDenied = askedForPermissions && status.missingPermissions.isNotEmpty() && activity != null &&
-        status.missingPermissions.none { ActivityCompat.shouldShowRequestPermissionRationale(activity, it) }
+    val permanentlyDenied = activity != null &&
+        permissionsDeniedForGood(askedForPermissions, status.missingPermissions) { ActivityCompat.shouldShowRequestPermissionRationale(activity, it) }
 
     fun launch(intent: Intent) {
         try {
@@ -113,6 +113,13 @@ fun SetupRoute(checker: SetupChecker, settings: SettingsRepository, onBack: (() 
         onBack = onBack,
     )
 }
+
+/**
+ * Android stops showing the permission dialog once permissions were denied for good: they were
+ * asked for, some are still missing, and Android offers an explanation for none of them.
+ */
+internal fun permissionsDeniedForGood(asked: Boolean, missing: List<String>, showsRationale: (String) -> Boolean): Boolean =
+    asked && missing.isNotEmpty() && missing.none(showsRationale)
 
 /**
  * The direct exemption dialog the plan asks for. Google Play only allows it for some app
