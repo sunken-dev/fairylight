@@ -28,6 +28,13 @@ class FindScreenTest {
     }
 
     @Test
+    fun steady_says_the_distance_stays_the_same_so_the_helper_keeps_walking() {
+        rule.setContent { FairylightTheme { FindScreen(Trend.STEADY, signal = -70, zone = "Bar", onBack = {}) } }
+
+        rule.onNodeWithText("Same distance").assertIsDisplayed()
+    }
+
+    @Test
     fun lost_sends_the_helper_to_the_zone() {
         rule.setContent { FairylightTheme { FindScreen(Trend.LOST, signal = null, zone = "Garden", onBack = {}) } }
         rule.onNodeWithText("Not heard").assertIsDisplayed()

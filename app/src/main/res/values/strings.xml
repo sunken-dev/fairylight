@@ -183,7 +183,7 @@
     <string name="reply_received">The team got your call.</string>
     <string name="meter_warmer">Warmer – getting closer</string>
     <string name="meter_colder">Colder – moving away</string>
-    <string name="meter_steady">Steady</string>
+    <string name="meter_steady">Same distance</string>
     <string name="meter_lost">Signal lost</string>
     <string name="meter_signal">Signal %1$d dBm</string>
     <string name="debug_title">Debug</string>
@@ -354,7 +354,7 @@
     <string name="find_guessing">Following the nearest phone with an open call.</string>
     <string name="find_warmer">Warmer</string>
     <string name="find_colder">Colder</string>
-    <string name="find_steady">Hold on</string>
+    <string name="find_steady">Same distance</string>
     <string name="find_not_heard">Not heard</string>
     <string name="find_closeness">Closeness: %1$d%%</string>
     <string name="network_title">Network</string>

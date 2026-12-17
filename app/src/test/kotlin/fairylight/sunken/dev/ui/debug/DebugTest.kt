@@ -61,7 +61,7 @@ class DebugTest {
         val texts = mapOf(
             Trend.WARMER to "Warmer – getting closer",
             Trend.COLDER to "Colder – moving away",
-            Trend.STEADY to "Steady",
+            Trend.STEADY to "Same distance",
             Trend.LOST to "Signal lost",
         )
         var trend by mutableStateOf(Trend.WARMER)
