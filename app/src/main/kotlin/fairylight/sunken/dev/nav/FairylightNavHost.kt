@@ -1,6 +1,7 @@
 package fairylight.sunken.dev.nav
 
 import fairylight.sunken.dev.OpenRequest
+import fairylight.sunken.dev.OpenTarget
 import androidx.compose.runtime.DisposableEffect
 import androidx.core.net.toUri
 import fairylight.sunken.dev.ui.settings.AlertSettingsScreen
@@ -92,12 +93,12 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
     val resources = LocalResources.current
     val appContext = context.applicationContext
     val backStack = rememberNavBackStack(start)
-    // A tapped notification leads to its screen: the home of the phone's mode, for a ringing
-    // alert the team's Alerts tab. During first setup the setup flow stays in front.
+    // A tapped notification or widget leads to its screen: the home of the phone's mode, for a
+    // ringing alert the team's Alerts tab, to join an event the scanner. During first setup the setup flow stays in front.
     var teamTabRequest by remember { mutableStateOf<OpenRequest?>(null) }
     LaunchedEffect(opening) {
         val request = opening ?: return@LaunchedEffect
-        if (backStack.openFromNotification()) teamTabRequest = request
+        if (backStack.openTarget(request.target)) teamTabRequest = request
     }
     // Codes waiting for their import screen; kept in memory only, never in the saved back stack.
     val pendingImports = remember { mutableMapOf<Long, String>() }
@@ -705,13 +706,15 @@ private fun shareTonightsCode(context: android.content.Context, resources: andro
 }
 
 /**
- * A tapped notification leads to the home of the phone's mode; during the first setup the setup
- * flow stays in front. False when the back stack stayed as it was.
+ * A tapped notification or widget leads to the home of the phone's mode, for [OpenTarget.SCAN]
+ * with the code scanner over it; during the first setup the setup flow stays in front. False when
+ * the back stack stayed as it was.
  */
-internal fun MutableList<NavKey>.openFromNotification(): Boolean {
+internal fun MutableList<NavKey>.openTarget(target: OpenTarget): Boolean {
     if (firstOrNull() == Route.Welcome) return false
     clear()
     add(Route.GuestHome)
+    if (target == OpenTarget.SCAN) add(Route.Scan)
     return true
 }
 
