@@ -100,8 +100,8 @@ private fun FeedItem.shownFor(filter: FeedFilter) = when (filter) {
 }
 
 @Composable
-/** [top]: warnings shown first, scrolling with the list. */
-internal fun AlertsTab(team: TeamCode, ui: TeamUi, actions: TeamActions, top: (@Composable () -> Unit)? = null, snackbar: @Composable () -> Unit = {}) {
+/** [top]: warnings shown first, scrolling with the list; it applies the gap it is given while it shows any. */
+internal fun AlertsTab(team: TeamCode, ui: TeamUi, actions: TeamActions, top: @Composable (gap: Modifier) -> Unit = {}, snackbar: @Composable () -> Unit = {}) {
     var reporting by rememberSaveable { mutableStateOf(false) }
     var calling by rememberSaveable { mutableStateOf(false) }
     var changingZone by rememberSaveable { mutableStateOf(false) }
@@ -151,8 +151,10 @@ internal fun AlertsTab(team: TeamCode, ui: TeamUi, actions: TeamActions, top: (@
         PinnedHeaderList(
             modifier = Modifier.fillMaxSize(),
             header = {
-                top?.invoke()
-                MyZoneRow(team, ui.myZone, onChange = { changingZone = true })
+                Column {
+                    top(Modifier.padding(bottom = 12.dp))
+                    MyZoneRow(team, ui.myZone, onChange = { changingZone = true })
+                }
                 open.forEach { item -> key(item.key) { card(item) } }
                 if (allEarlier.isNotEmpty()) {
                     SectionHeader(stringResource(R.string.feed_earlier), Modifier.padding(top = 8.dp))

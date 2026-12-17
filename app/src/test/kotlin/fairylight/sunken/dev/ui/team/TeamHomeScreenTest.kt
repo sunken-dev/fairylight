@@ -40,6 +40,8 @@ import fairylight.sunken.dev.ui.theme.FairylightTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
+import fairylight.sunken.dev.ui.common.controlsInLiveRegions
+import fairylight.sunken.dev.ui.common.liveAreaSaying
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
@@ -60,6 +62,9 @@ class TeamHomeScreenTest {
         TeamAlert(MessageId(1), ZoneId(0), now - 5 * minute, phase, comingIsMe, guest, hasEventCode = true, resolvedBy = null)
 
     private val isFilterChoice = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton)
+
+    /** Laid out on screen, unlike a copy that is only measured. */
+    private val isPlaced = SemanticsMatcher("is placed") { it.layoutInfo.isPlaced }
 
     private fun show(ui: TeamUi = TeamUi.EMPTY.copy(monoNow = now), actions: TeamActions = TeamActions(), deviceSecure: Boolean = true, onShowCodes: () -> Unit = {}, onSetScreenLock: () -> Unit = {}) {
         rule.setContent {
@@ -109,7 +114,9 @@ class TeamHomeScreenTest {
         rule.onNode(hasClickAction() and hasContentDescription("Set a screen lock. No screen lock", substring = true)).assertExists()
     }
 
+    /** On a common phone the first warning fits above the alerts without making the whole tab scroll as one. */
     @Test
+    @Config(qualifiers = "w411dp-h891dp")
     fun a_warning_that_appears_is_announced_by_the_live_region_that_was_already_there() {
         var secure by mutableStateOf(true)
         rule.setContent {
@@ -122,8 +129,28 @@ class TeamHomeScreenTest {
         secure = false
         rule.waitForIdle()
 
-        val region = rule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion) and hasContentDescription("No screen lock", substring = true)).fetchSemanticsNode()
+        val region = rule.onNode(liveAreaSaying("No screen lock", substring = true)).fetchSemanticsNode()
         assertTrue("${region.id} in $regions", region.id in regions)
+    }
+
+    @Test
+    fun the_warnings_stay_readable_in_their_live_region() {
+        show(deviceSecure = false)
+
+        rule.onNode(liveAreaSaying("No screen lock", substring = true)).assertExists()
+        rule.onNode(hasText("No screen lock", substring = true) and isPlaced, useUnmergedTree = true)
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.HideFromAccessibility))
+    }
+
+    @Test
+    fun on_every_tab_the_live_regions_hold_only_the_warnings_and_their_fixes() {
+        show(TeamUi.EMPTY.copy(monoNow = now, wallNow = now, olderCodeSeen = true, alerts = listOf(alert())), deviceSecure = false)
+
+        for (tab in listOf("Alerts", "Chat", "People", "More")) {
+            rule.onNode(hasText(tab) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)).performClick()
+
+            assertEquals(tab, listOf("Set a screen lock", "Show codes"), rule.controlsInLiveRegions().map { it.substringBefore(". ") })
+        }
     }
 
     @Test
@@ -184,8 +211,8 @@ class TeamHomeScreenTest {
             }
         }
 
-        val bluetooth = rule.onNodeWithText("Bluetooth is off", substring = true).fetchSemanticsNode().boundsInRoot
-        val lock = rule.onNodeWithText("No screen lock", substring = true).fetchSemanticsNode().boundsInRoot
+        val bluetooth = rule.onNode(hasText("Bluetooth is off", substring = true) and isPlaced, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val lock = rule.onNode(hasText("No screen lock", substring = true) and isPlaced, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         rule.onNodeWithText("Fix").performClick()
 
         assertTrue("most urgent first", bluetooth.top < lock.top)

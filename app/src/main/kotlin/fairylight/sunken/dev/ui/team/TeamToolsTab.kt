@@ -55,13 +55,17 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.material.icons.filled.AccountCircle
 
-/** Team tab: own status, the teammates with their status, and missing persons. */
+/** Team tab: own status, the teammates with their status, and missing persons; [top] as in [AlertsTab]. */
 @Composable
-internal fun TeamToolsTab(team: TeamCode, ui: TeamUi, actions: TeamActions, top: (@Composable () -> Unit)? = null) {
+internal fun TeamToolsTab(team: TeamCode, ui: TeamUi, actions: TeamActions, top: @Composable (gap: Modifier) -> Unit = {}) {
     var reportingMissing by rememberSaveable { mutableStateOf(false) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (top != null) item(key = "warnings") { top() }
-        item { SectionTitle(stringResource(R.string.team_my_status)) }
+        item {
+            Column {
+                top(Modifier.padding(bottom = 12.dp))
+                SectionTitle(stringResource(R.string.team_my_status))
+            }
+        }
         item {
             // Radio choices, not toggles: a member is either free or busy.
             ChoiceChips(

@@ -50,7 +50,7 @@ import fairylight.sunken.dev.R
  * the bottom and rises with the keyboard, taking the list with it.
  */
 @Composable
-internal fun ChatTab(ui: TeamUi, actions: TeamActions, top: (@Composable () -> Unit)? = null, snackbar: @Composable () -> Unit = {}) {
+internal fun ChatTab(ui: TeamUi, actions: TeamActions, top: @Composable (gap: Modifier) -> Unit = {}, snackbar: @Composable () -> Unit = {}) {
     var message by rememberSaveable { mutableStateOf("") }
     val send = {
         if (message.isNotBlank()) {
@@ -62,13 +62,10 @@ internal fun ChatTab(ui: TeamUi, actions: TeamActions, top: (@Composable () -> U
     BoxWithConstraints(Modifier.fillMaxSize().imePadding()) {
     val warningsMax = maxHeight * WARNINGS_MAX_SHARE
     Column(Modifier.fillMaxSize()) {
-        if (top != null) {
-            // Above the list, not in it, so they stay while the messages scroll; many large ones scroll
-            // on their own, so the messages keep most of the room.
-            Box(
-                Modifier.fillMaxWidth().heightIn(max = warningsMax).verticalScroll(rememberScrollState())
-                    .padding(start = 16.dp, end = 16.dp, top = 8.dp),
-            ) { top() }
+        // Above the list, not in it, so they stay while the messages scroll; many large ones scroll
+        // on their own, so the messages keep most of the room.
+        Box(Modifier.fillMaxWidth().heightIn(max = warningsMax).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+            top(Modifier.padding(top = 8.dp))
         }
         // Messages from teammates that arrive while the chat is open are announced here, as their
         // notification stays quiet then (TeamNotes); the newest one is said.

@@ -64,7 +64,7 @@ import fairylight.sunken.dev.ui.common.AppTopBar
 import fairylight.sunken.dev.ui.common.WarningBanner
 import fairylight.sunken.dev.setup.SetupStep
 import fairylight.sunken.dev.ui.setup.SetupBanner
-import fairylight.sunken.dev.ui.common.announces
+import fairylight.sunken.dev.ui.common.liveArea
 import fairylight.sunken.dev.ui.setup.setupBannerText
 
 private enum class TeamTab(val label: Int, val vector: ImageVector? = null, val drawable: Int? = null) {
@@ -212,43 +212,35 @@ fun TeamHomeScreen(
     ) { padding ->
         // Warnings scroll with each tab's content, so however many there are and however large the
         // text, the calls and the team's buttons stay within reach. Most urgent first.
-        // The warnings are read by the live region around the tabs, which is always there.
-        val warningTexts = listOfNotNull(
-            setupBannerText(setupStep)?.let { stringResource(it) },
-            if (!notificationsAllowed) stringResource(R.string.team_notifications_off) else null,
-            if (!deviceSecure) stringResource(R.string.team_no_screen_lock) else null,
-            if (ui.olderCodeSeen) stringResource(R.string.team_old_code) else null,
-        )
-        val warnings: (@Composable () -> Unit)? = if (warningTexts.isEmpty()) {
-            null
-        } else {
-            {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    SetupBanner(setupStep, onFix = onFixSetup, readByRegion = true)
-                    if (!notificationsAllowed) {
-                        WarningBanner(
-                            stringResource(R.string.team_notifications_off),
-                            actionLabel = stringResource(R.string.setup_open_app_settings),
-                            onAction = onOpenAppSettings,
-                            readByRegion = true,
-                        )
-                    }
-                    if (!deviceSecure) {
-                        WarningBanner(
-                            stringResource(R.string.team_no_screen_lock),
-                            actionLabel = stringResource(R.string.scan_set_screen_lock),
-                            onAction = onSetScreenLock,
-                            readByRegion = true,
-                        )
-                    }
-                    if (ui.olderCodeSeen) {
-                        WarningBanner(
-                            stringResource(R.string.team_old_code),
-                            actionLabel = stringResource(R.string.team_show_codes),
-                            onAction = onShowCodes,
-                            readByRegion = true,
-                        )
-                    }
+        // Each tab shows them also while there are none: they are one live region, which has to be
+        // there before the first warning comes up. [gap] parts them from the tab's content.
+        val anyWarning = setupBannerText(setupStep) != null || !notificationsAllowed || !deviceSecure || ui.olderCodeSeen
+        val warnings: @Composable (gap: Modifier) -> Unit = { gap ->
+            Column(Modifier.fillMaxWidth().then(if (anyWarning) gap else Modifier).liveArea(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                SetupBanner(setupStep, onFix = onFixSetup, inLiveArea = true)
+                if (!notificationsAllowed) {
+                    WarningBanner(
+                        stringResource(R.string.team_notifications_off),
+                        actionLabel = stringResource(R.string.setup_open_app_settings),
+                        onAction = onOpenAppSettings,
+                        inLiveArea = true,
+                    )
+                }
+                if (!deviceSecure) {
+                    WarningBanner(
+                        stringResource(R.string.team_no_screen_lock),
+                        actionLabel = stringResource(R.string.scan_set_screen_lock),
+                        onAction = onSetScreenLock,
+                        inLiveArea = true,
+                    )
+                }
+                if (ui.olderCodeSeen) {
+                    WarningBanner(
+                        stringResource(R.string.team_old_code),
+                        actionLabel = stringResource(R.string.team_show_codes),
+                        onAction = onShowCodes,
+                        inLiveArea = true,
+                    )
                 }
             }
         }
@@ -266,7 +258,7 @@ fun TeamHomeScreen(
                     }
                 }
             }
-            Box(Modifier.weight(1f).fillMaxHeight().announces(warningTexts.joinToString(" "))) {
+            Box(Modifier.weight(1f).fillMaxHeight()) {
                 // Tabs with a bar of their own show the undo offer above it.
                 val snackbar = @Composable { SnackbarHost(snackbars) }
                 val shown = ui.copy(held = held)
