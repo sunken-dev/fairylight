@@ -565,6 +565,7 @@
     <string name="tile_coming">Jemand kommt</string>
     <string name="tile_no_answer">Noch keine Antwort</string>
     <string name="tile_no_connection">Team noch nicht erreichbar</string>
+    <string name="widget_description">Tippen, dann das Glühwürmchen halten, um das Awareness-Team zu rufen, auch vom Sperrbildschirm.</string>
     <string name="tile_open_app">Fairylight öffnen zum Senden</string>
     <string name="lock_close">Schließen</string>
 </resources>
