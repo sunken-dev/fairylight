@@ -12,20 +12,26 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-/** Team home state from the session; re-emits every [tickMillis] so "x min ago" stays current. */
+/**
+ * Team home state from the current team session; re-emits every [tickMillis] so "x min ago" stays
+ * current. It follows [sessions], so a new event or team code never leaves an old session behind.
+ */
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class TeamViewModel(
-    private val session: TeamSession,
+    private val sessions: StateFlow<TeamSession?>,
     myZone: StateFlow<ZoneId?>,
     private val onZoneUsed: (ZoneId) -> Unit,
     clock: MonotonicClock,
     wallClock: () -> Long,
     tickMillis: Long = 10_000,
     /** Public alerts showing on guest phones tonight. */
-    publicAlerts: StateFlow<List<ShownPublicAlert>> = MutableStateFlow(emptyList()),
+    private val publicAlerts: StateFlow<List<ShownPublicAlert>> = MutableStateFlow(emptyList()),
 ) : ViewModel() {
     private val ticks = flow {
         while (true) {
@@ -34,7 +40,7 @@ class TeamViewModel(
         }
     }
 
-    private val board = combine(
+    private fun boardOf(session: TeamSession) = combine(
         combine(session.board.broadcasts, session.board.statuses, session.board.missing, session.busy, session.olderCodeSeenAt) { b, s, m, busy, older ->
             BoardPart(b, s, m, busy, older)
         },
@@ -42,7 +48,14 @@ class TeamViewModel(
         session.network.devices,
     ) { part, public, devices -> part.copy(publicAlerts = public, batteries = batteriesOf(devices)) }
 
-    val ui: StateFlow<TeamUi> = combine(session.inbox.alerts, session.sightings.entries, myZone, board, ticks) { alerts, entries, zone, part, _ ->
+    private val empty = TeamUi.EMPTY.copy(monoNow = clock.nowMillis(), wallNow = wallClock())
+
+    val ui: StateFlow<TeamUi> = sessions.flatMapLatest { session ->
+        if (session == null) flowOf(empty) else uiOf(session, myZone, clock, wallClock)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), empty)
+
+    private fun uiOf(session: TeamSession, myZone: StateFlow<ZoneId?>, clock: MonotonicClock, wallClock: () -> Long) =
+        combine(session.inbox.alerts, session.sightings.entries, myZone, boardOf(session), ticks) { alerts, entries, zone, part, _ ->
         val wallNow = wallClock()
         TeamUi(
             alerts = alerts,
@@ -59,30 +72,30 @@ class TeamViewModel(
             batteries = part.batteries,
             myMember = session.memberId,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TeamUi.EMPTY.copy(monoNow = clock.nowMillis(), wallNow = wallClock()))
+    }
 
     fun broadcast(text: String) {
-        viewModelScope.launch { session.broadcast(text) }
+        withSession { session -> session.broadcast(text) }
     }
 
     fun setBusy(busy: Boolean) {
-        viewModelScope.launch { session.setBusy(busy) }
+        withSession { session -> session.setBusy(busy) }
     }
 
     fun reportMissing(who: String, note: String) {
-        viewModelScope.launch { session.reportMissing(who, note) }
+        withSession { session -> session.reportMissing(who, note) }
     }
 
     fun markFound(id: MessageId) {
-        viewModelScope.launch { session.markFound(id) }
+        withSession { session -> session.markFound(id) }
     }
 
     fun sendPublicAlert(text: String) {
-        viewModelScope.launch { session.sendPublicAlert(text) }
+        withSession { session -> session.sendPublicAlert(text) }
     }
 
     fun withdrawPublicAlert(id: MessageId) {
-        viewModelScope.launch { session.withdrawPublicAlert(id) }
+        withSession { session -> session.withdrawPublicAlert(id) }
     }
 
     private data class BoardPart(
@@ -99,21 +112,27 @@ class TeamViewModel(
         const val OLD_CODE_BANNER_MILLIS = 10 * 60_000L
     }
 
+    /** Runs [action] with the session current at the tap. */
+    private fun withSession(action: suspend (TeamSession) -> Unit) {
+        val session = sessions.value ?: return
+        viewModelScope.launch { action(session) }
+    }
+
     fun imComing(alertId: MessageId) {
-        viewModelScope.launch { session.imComing(alertId) }
+        withSession { session -> session.imComing(alertId) }
     }
 
     fun resolve(alertId: MessageId) {
-        viewModelScope.launch { session.resolve(alertId) }
+        withSession { session -> session.resolve(alertId) }
     }
 
     /** Calling from a zone also makes it this member's last known zone. */
     fun callTeam(zone: ZoneId) {
-        viewModelScope.launch { if (session.callTeam(zone)) onZoneUsed(zone) }
+        withSession { session -> if (session.callTeam(zone)) onZoneUsed(zone) }
     }
 
     /** Reporting from a zone also makes it this member's last known zone. */
     fun report(who: String?, zone: ZoneId, note: String? = null) {
-        viewModelScope.launch { if (session.reportSighting(who, zone, note)) onZoneUsed(zone) }
+        withSession { session -> if (session.reportSighting(who, zone, note)) onZoneUsed(zone) }
     }
 }

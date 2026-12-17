@@ -210,7 +210,7 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                 val holder = viewModel { TeamPracticeHolder(TeamPracticeSession(container.appScope, container.clock, eventName, zones, fallbackName)) }
                 val practiceVm = viewModel(key = "team-practice") {
                     TeamViewModel(
-                        session = holder.practice.session,
+                        sessions = MutableStateFlow(holder.practice.session),
                         myZone = holder.zone,
                         onZoneUsed = { holder.zone.value = it },
                         clock = container.clock,
@@ -319,11 +319,13 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                             beaconCode = current?.let { fairylight.core.event.BeaconCode.encode(it.beaconId) },
                         )
                     } else if (current != null) {
-                        val teamVm = viewModel(key = "team-${System.identityHashCode(current)}") {
+                        val teamVm = viewModel(key = "team") {
                             TeamViewModel(
-                                session = current,
+                                sessions = container.team,
                                 myZone = container.teamZone,
-                                onZoneUsed = { zone -> container.appScope.launch { container.settings.setTeamZone(currentMode.team.event.eventId, zone) } },
+                                onZoneUsed = { zone ->
+                                    container.events.mode.value.event?.eventId?.let { id -> container.appScope.launch { container.settings.setTeamZone(id, zone) } }
+                                },
                                 clock = container.clock,
                                 wallClock = System::currentTimeMillis,
                                 publicAlerts = container.publicAlerts,
