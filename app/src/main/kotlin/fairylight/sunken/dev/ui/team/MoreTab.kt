@@ -114,7 +114,10 @@ internal fun MoreTab(team: TeamCode, ui: TeamUi, actions: TeamActions, onShowCod
                                 Text(alert.text, style = MaterialTheme.typography.bodyLarge)
                                 Text(clockTime(alert.atWall), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            TextButton(onClick = { removing = alert.id.value }) { Text(stringResource(R.string.public_alert_remove)) }
+                            val removeLabel = stringResource(R.string.public_alert_remove_description, alert.text)
+                            TextButton(onClick = { removing = alert.id.value }, modifier = Modifier.semantics { contentDescription = removeLabel }) {
+                                Text(stringResource(R.string.public_alert_remove))
+                            }
                         }
                     }
                 } }

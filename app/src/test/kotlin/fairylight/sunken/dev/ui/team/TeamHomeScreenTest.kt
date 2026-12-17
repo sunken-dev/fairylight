@@ -307,6 +307,15 @@ class TeamHomeScreenTest {
     }
 
     @Test
+    fun each_remove_button_names_the_message_it_removes() {
+        val alerts = listOf(fairylight.core.ShownPublicAlert(MessageId(101), now, "Exit B is closed"))
+        show(TeamUi.EMPTY.copy(monoNow = now, wallNow = now, publicAlerts = alerts))
+        rule.onNodeWithText("More").performClick()
+
+        rule.onNodeWithContentDescription("Remove “Exit B is closed”").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
     fun no_alerts_explains_that_the_phone_rings() {
         show()
         rule.onNodeWithText("Nothing yet", substring = true).assertIsDisplayed()

@@ -344,6 +344,7 @@
     <string name="public_alert_showing">Showing on guest phones</string>
     <string name="public_alert_none">No message on guest phones.</string>
     <string name="public_alert_remove">Remove</string>
+    <string name="public_alert_remove_description">Remove “%1$s”</string>
     <string name="public_alert_remove_title">Remove from all guest phones?</string>
     <string name="team_tutorial_wait">An alert arrives in a moment. On duty, your phone would ring.</string>
     <string name="team_tutorial_coming">Tap “I\'m coming”. The guest sees someone is on the way.</string>

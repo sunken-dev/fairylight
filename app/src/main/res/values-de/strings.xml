@@ -343,6 +343,7 @@
     <string name="public_alert_showing">Gerade auf Gäste-Handys</string>
     <string name="public_alert_none">Keine Nachricht auf Gäste-Handys.</string>
     <string name="public_alert_remove">Entfernen</string>
+    <string name="public_alert_remove_description">„%1$s“ entfernen</string>
     <string name="public_alert_remove_title">Von allen Gäste-Handys entfernen?</string>
     <string name="team_tutorial_wait">Gleich kommt ein Ruf. Im Dienst würde dein Handy klingeln.</string>
     <string name="team_tutorial_coming">Tippe auf „Ich komme“. Der Gast sieht, dass jemand unterwegs ist.</string>
