@@ -112,7 +112,7 @@ class LockScreenCallScreenTest {
     fun a_problem_with_the_call_is_announced_at_once_like_on_the_home_screen() {
         show(GuestAlertState(phase = GuestPhase.SENT, noPeersNearby = true))
 
-        assertEquals(androidx.compose.ui.semantics.LiveRegionMode.Assertive, liveRegionOf("No phone nearby"))
+        assertEquals(androidx.compose.ui.semantics.LiveRegionMode.Assertive, liveRegionOf("Team not reachable yet"))
     }
 
     @Test
@@ -140,7 +140,7 @@ class LockScreenCallScreenTest {
             }
         }
 
-        rule.onNodeWithText("No phone nearby").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Team not reachable yet").performScrollTo().assertIsDisplayed()
     }
 
     @Test

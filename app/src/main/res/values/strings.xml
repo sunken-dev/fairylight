@@ -25,7 +25,7 @@
     <string name="guest_state_sent">Sent. Waiting for the team.</string>
     <string name="guest_state_received">The team got your call.</string>
     <string name="guest_state_coming">Someone is coming.</string>
-    <string name="guest_no_peers">No Fairylight phone nearby. Go to the bar or the meeting point.</string>
+    <string name="guest_no_peers">Can\'t reach the team from here right now. A call goes out by itself once there\'s a connection. Need help now? Go to the bar or the meeting point.</string>
     <string name="guest_fallback">No answer yet. Go to the bar or the meeting point.</string>
     <string name="guest_no_code">Scan the guest code to see when the team has your call.</string>
     <string name="wrist_label">Wristband number (optional)</string>
@@ -565,7 +565,7 @@
     <string name="tile_received">The team got your call</string>
     <string name="tile_coming">Someone is coming</string>
     <string name="tile_no_answer">No answer yet</string>
-    <string name="tile_no_phone">No phone nearby</string>
+    <string name="tile_no_connection">Team not reachable yet</string>
     <string name="tile_open_app">Open Fairylight to send</string>
     <string name="lock_close">Close</string>
 </resources>

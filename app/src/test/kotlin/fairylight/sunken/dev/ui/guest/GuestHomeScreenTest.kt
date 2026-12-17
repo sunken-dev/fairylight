@@ -351,9 +351,9 @@ class GuestHomeScreenTest {
     }
 
     @Test
-    fun no_peers_card_visible_when_alone() {
+    fun says_the_team_cannot_be_reached_when_no_fairylight_device_is_near() {
         show(state(GuestPhase.IDLE, noPeers = true))
-        rule.onNodeWithText("No Fairylight phone nearby. Go to the bar or the meeting point.").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Can't reach the team from here right now. A call goes out by itself once there's a connection. Need help now? Go to the bar or the meeting point.").performScrollTo().assertIsDisplayed()
     }
 
     @Test

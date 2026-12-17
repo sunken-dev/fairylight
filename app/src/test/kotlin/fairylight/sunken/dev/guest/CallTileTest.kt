@@ -30,7 +30,7 @@ class CallTileTest {
     @Test
     fun the_tile_passes_on_the_warnings_of_the_guest_home() {
         assertEquals(R.string.tile_no_answer, says(phase = GuestPhase.SENT, fallback = true))
-        assertEquals(R.string.tile_no_phone, says(phase = GuestPhase.SENT, noPeers = true))
+        assertEquals(R.string.tile_no_connection, says(phase = GuestPhase.SENT, noPeers = true))
     }
 
     @Test

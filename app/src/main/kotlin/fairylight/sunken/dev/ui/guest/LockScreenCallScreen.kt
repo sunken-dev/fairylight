@@ -127,7 +127,7 @@ private val STATUS_MIN_HEIGHT = 56.dp
 
 /** Like on the home screen: a problem or someone coming is announced at once, progress politely. */
 private fun statusStyle(text: Int): Pair<StatusTone, LiveRegionMode> = when (text) {
-    R.string.tile_open_app, R.string.tile_no_phone, R.string.tile_no_answer -> StatusTone.WARNING to LiveRegionMode.Assertive
+    R.string.tile_open_app, R.string.tile_no_connection, R.string.tile_no_answer -> StatusTone.WARNING to LiveRegionMode.Assertive
     R.string.tile_coming -> StatusTone.GOOD to LiveRegionMode.Assertive
     else -> StatusTone.PROGRESS to LiveRegionMode.Polite
 }
