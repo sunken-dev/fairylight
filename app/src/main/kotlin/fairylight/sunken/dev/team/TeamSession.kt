@@ -129,14 +129,15 @@ class TeamSession(
         // before a rejoin) are never delivered again: read them once. Readers ignore repeats by id.
         scope.launch { node.held().forEach { onDelivered(it) } }
         scope.launch {
-            // Status goes out when it changes and otherwise only rarely: every status is a new
-            // message that all phones store and sync, and they must not crowd out older reports.
+            // Status is kept by every phone only when it changes; in between it is repeated rarely
+            // and as a heartbeat, which stores drop after a while, so repeats never pile up.
             while (anchor() == null) delay(SETTING_POLL_MILLIS)
             // Start from the saved choice, so this phone and its teammates never disagree after a restart.
             _busy.value = savedBusy()
+            announceStatus()
             while (isActive) {
-                announceStatus()
                 delay(STATUS_HEARTBEAT_MILLIS)
+                announceStatus(repeat = true)
             }
         }
         scope.launch {
@@ -272,20 +273,26 @@ class TeamSession(
             othersInRange = heardNow.keys.count { it.value !in known && it != node.self },
             heard = heard,
         ).let { report -> battery()?.let { report.copy(battery = it.percent, charging = it.charging) } ?: report }
-        val plain = TeamCodec.encodeOrNull(report) ?: return
+        if (sendHeartbeat(report)) network.onReport(report)
+    }
+
+    /** Sends [message] in a heartbeat: short-lived, so stores drop it after a while. */
+    private suspend fun sendHeartbeat(message: TeamMessage): Boolean {
+        val plain = TeamCodec.encodeOrNull(message) ?: return false
         val current = keys
         node.send(fairylight.core.TeamHeartbeat(current.team.event.version, current.cipher.seal(plain)), eventId)
-        network.onReport(report)
+        return true
     }
 
     override fun close() = job.cancel()
 
-    /** Own status is not put on this phone's board: the list shows the others. */
-    private suspend fun announceStatus(left: Boolean = false, offDuty: Boolean = false) {
+    /** Own status is not put on this phone's board: the list shows the others. [repeat]: unchanged, only to show this member is still here. */
+    private suspend fun announceStatus(left: Boolean = false, offDuty: Boolean = false, repeat: Boolean = false) {
         if (anchor() != false) return
         val me = profile()?.takeIf { UserProfile.validName(it.name) }
         val pronouns = me?.pronouns?.trim()?.take(TeamMessage.MAX_PRONOUNS_LENGTH)?.takeIf { it.isNotEmpty() }
-        send(TeamMessage.Status(memberId, wallClock(), me?.name?.trim() ?: myName(), _busy.value, pronouns, left = left, offDuty = offDuty))
+        val status = TeamMessage.Status(memberId, wallClock(), me?.name?.trim() ?: myName(), _busy.value, pronouns, left = left, offDuty = offDuty)
+        if (repeat) sendHeartbeat(status) else send(status)
     }
 
     private fun onDelivered(env: Envelope) {
@@ -308,13 +315,17 @@ class TeamSession(
         }
     }
 
-    /** Heartbeats only ever carry network reports, and only of this team code version. */
+    /** Heartbeats only ever carry network reports and repeated statuses, and only of this team code version. */
     private fun onHeartbeat(beat: fairylight.core.TeamHeartbeat) {
         val current = keys
         if (beat.keyVersion != current.team.event.version) return
-        val report = current.cipher.open(beat.ciphertext)?.let(TeamCodec::decode) as? TeamMessage.Neighbors ?: return
-        if (!TeamTime.plausible(report.atWall, current.team.event, wallClock())) return
-        network.onReport(report)
+        val message = current.cipher.open(beat.ciphertext)?.let(TeamCodec::decode) ?: return
+        if (!TeamTime.plausible(message.atWall, current.team.event, wallClock())) return
+        when (message) {
+            is TeamMessage.Neighbors -> network.onReport(message)
+            is TeamMessage.Status -> board.onMessage(message)
+            else -> Unit
+        }
     }
 
     private fun onTeamPayload(payload: TeamPayload, env: Envelope) {

@@ -653,7 +653,7 @@ class TeamSessionTest {
     }
 
     @Test
-    fun status_is_sent_on_change_and_then_only_rarely() = runTest {
+    fun status_is_kept_for_good_only_when_it_changes() = runTest {
         val world = World(this)
         val a = world.node(2)
         val b = world.node(3)
@@ -662,12 +662,34 @@ class TeamSessionTest {
         backgroundScope.launch { b.delivered.collect { heard += it } }
         val kim = session(world, a, "Kim")
         runCurrent()
+
         kim.setBusy(true)
         runCurrent()
         advanceTimeBy(60 * 60_000)
         runCurrent()
+
         val payloads = heard.count { it.body is fairylight.core.TeamPayload }
-        assertTrue("status messages in one hour: $payloads", payloads in 2..7)
+        assertEquals("the first status and the change", 2, payloads)
+    }
+
+    @Test
+    fun a_repeated_status_keeps_the_member_current_and_expires_like_a_heartbeat() = runTest {
+        val world = World(this)
+        val a = world.node(2)
+        val b = world.node(3)
+        world.air.link(PeerId(2), PeerId(3))
+        val kim = session(world, a, "Kim", seed = 1)
+        val sam = session(world, b, "Sam", seed = 2)
+        runCurrent()
+
+        advanceTimeBy(31 * 60_000)
+        runCurrent()
+
+        assertEquals(wallStart + 30 * 60_000, sam.board.statuses.value.single { it.member == 1L }.lastHeardWall)
+        kim.close()
+        advanceTimeBy(fairylight.core.MeshStore.HEARTBEAT_LIFETIME_MILLIS)
+        val kept = b.held().filter { (sam.readTeam(it.body) as? fairylight.core.team.TeamMessage.Status)?.member == 1L }
+        assertTrue("only the first status stays", kept.single().body is fairylight.core.TeamPayload)
     }
 
     @Test

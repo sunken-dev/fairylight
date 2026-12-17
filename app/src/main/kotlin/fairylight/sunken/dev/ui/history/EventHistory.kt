@@ -73,7 +73,11 @@ fun historyOf(held: List<Envelope>, nowWall: Long, readTeam: (Body) -> TeamMessa
             is AlertReply -> HistoryItem(id, at, if (body.kind == ReplyKind.COMING) HistoryKind.COMING else HistoryKind.RECEIVED, encrypted = false)
             is WristNumber -> readWrist(body).let { HistoryItem(id, at, HistoryKind.IDENTITY, encrypted = true, readable = it != null, text = it) }
             is TeamPayload -> readTeam(body).let { HistoryItem(id, at, HistoryKind.TEAM, encrypted = true, readable = it != null, team = it) }
-            is TeamHeartbeat -> readTeam(body).let { HistoryItem(id, at, HistoryKind.NETWORK, encrypted = true, readable = it != null, team = it) }
+            is TeamHeartbeat -> readTeam(body).let {
+                // Heartbeats also repeat a member's status; that reads as the team message it is.
+                val kind = if (it is TeamMessage.Status) HistoryKind.TEAM else HistoryKind.NETWORK
+                HistoryItem(id, at, kind, encrypted = true, readable = it != null, team = it)
+            }
             is PublicAlert -> HistoryItem(id, at, HistoryKind.PUBLIC, encrypted = false, text = body.text)
             is PublicAlertWithdrawal -> HistoryItem(id, at, HistoryKind.PUBLIC_REMOVED, encrypted = false)
             is GuestCancel -> HistoryItem(id, at, HistoryKind.CANCELLED, encrypted = false)
