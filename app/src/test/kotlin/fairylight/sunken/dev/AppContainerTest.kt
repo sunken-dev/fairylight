@@ -1,11 +1,8 @@
 package fairylight.sunken.dev
 
-import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.crypto.tink.Aead
-import com.google.crypto.tink.KeysetHandle
-import com.google.crypto.tink.aead.PredefinedAeadParameters
 import fairylight.core.Envelope
 import fairylight.core.EventId
 import fairylight.core.GuestAlert
@@ -13,7 +10,6 @@ import fairylight.core.GuestAlertState
 import fairylight.core.GuestCancel
 import fairylight.core.GuestPhase
 import fairylight.core.MessageId
-import fairylight.core.MonotonicClock
 import fairylight.core.PeerId
 import fairylight.core.TeamHeartbeat
 import fairylight.core.ZoneId
@@ -28,7 +24,6 @@ import fairylight.sunken.dev.guest.OpenAlert
 import fairylight.sunken.dev.guest.OpenAlertStore
 import fairylight.sunken.dev.guest.SentCancelStore
 import fairylight.sunken.dev.service.Farewell
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -61,8 +56,7 @@ class AppContainerTest {
     private val wall = 1_000_000_000_000L
     private val hour = 3_600_000L
 
-    private fun newAead(): Aead = KeysetHandle.generateNew(PredefinedAeadParameters.AES256_GCM, EventKeys.config)
-        .getPrimitive(EventKeys.config, Aead::class.java)
+    private fun newAead(): Aead = newTestAead()
 
     private fun info(id: Int, createdAt: Long = wall - 1_000, expiresAt: Long = wall + hour) =
         EventInfo(EventId(id), "Party", createdAt, expiresAt, 1, listOf("Bar"))
@@ -81,18 +75,7 @@ class AppContainerTest {
     ) = runTest(dispatcher) {
         val containerJob = Job()
         try {
-            val container = AppContainer(
-                context,
-                storageAead,
-                onEventEnded,
-                scopeContext = dispatcher + containerJob,
-                io = dispatcher,
-                clock = MonotonicClock { testScheduler.currentTime },
-                wallClock = { wall },
-                settingsStore = PreferenceDataStoreFactory.create(scope = CoroutineScope(dispatcher + containerJob)) {
-                    tmp.root.resolve("settings.preferences_pb")
-                },
-            )
+            val container = virtualTimeContainer(context, dispatcher, containerJob, tmp.root, storageAead, onEventEnded, wallClock = { wall })
             block(container)
         } finally {
             containerJob.cancel()
