@@ -111,14 +111,23 @@
     <string name="organizer_create">Veranstaltung erstellen</string>
     <string name="organizer_ok">OK</string>
     <string name="organizer_error_name">Gib der Veranstaltung einen Namen.</string>
-    <string name="organizer_error_name_long">Der Name darf höchstens 60 Zeichen haben.</string>
+    <plurals name="organizer_error_name_long">
+        <item quantity="one">Der Name darf höchstens %1$d Zeichen haben.</item>
+        <item quantity="other">Der Name darf höchstens %1$d Zeichen haben.</item>
+    </plurals>
     <string name="organizer_error_past">Das Ende muss in der Zukunft liegen.</string>
     <string name="organizer_error_too_long">Die Party kann höchstens einen Monat ab heute enden.</string>
     <string name="organizer_error_zones">Füge mindestens einen Bereich hinzu.</string>
     <string name="organizer_zone_blank">Gib einen Bereichsnamen ein.</string>
     <string name="organizer_zone_duplicate">Diesen Bereich gibt es schon.</string>
-    <string name="organizer_zone_long">Bereichsnamen dürfen höchstens 24 Zeichen haben.</string>
-    <string name="organizer_zone_many">Höchstens 32 Bereiche.</string>
+    <plurals name="organizer_zone_long">
+        <item quantity="one">Bereichsnamen dürfen höchstens %1$d Zeichen haben.</item>
+        <item quantity="other">Bereichsnamen dürfen höchstens %1$d Zeichen haben.</item>
+    </plurals>
+    <plurals name="organizer_zone_many">
+        <item quantity="one">Höchstens %1$d Bereich.</item>
+        <item quantity="other">Höchstens %1$d Bereiche.</item>
+    </plurals>
     <string name="codes_title">Codes der Veranstaltung</string>
     <string name="codes_entrance">Gäste-Code</string>
     <string name="codes_team">Team-Code</string>
@@ -280,7 +289,10 @@
     <string name="organizer_reporter_zone_hint">Ohne Auswahl gilt die zuletzt bekannte Zone.</string>
     <string name="organizer_public_alerts">Nachrichten an alle Gäste</string>
     <string name="organizer_public_alerts_hint">Das Team kann auf allen Gäste-Handys eine Nachricht zeigen.</string>
-    <string name="organizer_zone_count">Zonen: %1$d / %2$d · max. 20 Zeichen</string>
+    <plurals name="organizer_zone_count">
+        <item quantity="one">Zonen: %1$d / %2$d · max. %3$d Zeichen</item>
+        <item quantity="other">Zonen: %1$d / %2$d · max. %3$d Zeichen</item>
+    </plurals>
     <string name="team_tab_team">Personen</string>
     <string name="team_my_status">Mein Status</string>
     <string name="team_free">Frei</string>

@@ -264,7 +264,7 @@ fun NewEventScreen(viewModel: NewEventViewModel, deviceSecure: () -> Boolean, on
                     label = { Text(stringResource(R.string.organizer_add_zone)) },
                     isError = zoneProblem != null,
                     supportingText = {
-                        Text(zoneProblem?.let { stringResource(zoneProblemText(it)) } ?: stringResource(R.string.organizer_zone_count, state.zones.size, EventInfo.MAX_NEW_ZONES))
+                        Text(zoneProblem?.let { zoneProblemText(it) } ?: pluralStringResource(R.plurals.organizer_zone_count, EventInfo.MAX_NEW_ZONE_LENGTH, state.zones.size, EventInfo.MAX_NEW_ZONES, EventInfo.MAX_NEW_ZONE_LENGTH))
                     },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
@@ -286,7 +286,7 @@ fun NewEventScreen(viewModel: NewEventViewModel, deviceSecure: () -> Boolean, on
                 }
             }
             if (triedToCreate) {
-                state.errors.forEach { GuestStatusCard(stringResource(errorText(it)), StatusTone.WARNING) }
+                state.errors.forEach { GuestStatusCard(errorText(it), StatusTone.WARNING) }
             }
         }
     }
@@ -342,21 +342,23 @@ fun identityLabel(identity: GuestIdentity): Int = when (identity) {
     GuestIdentity.NAME_OR_NUMBER -> R.string.identity_name_or_number
 }
 
-private fun errorText(error: NewEventError): Int = when (error) {
-    NewEventError.NAME_MISSING -> R.string.organizer_error_name
-    NewEventError.NAME_TOO_LONG -> R.string.organizer_error_name_long
-    NewEventError.END_IN_PAST -> R.string.organizer_error_past
-    NewEventError.TOO_LONG -> R.string.organizer_error_too_long
-    NewEventError.NO_ZONES -> R.string.organizer_error_zones
-    NewEventError.NO_SCREEN_LOCK -> R.string.scan_no_screen_lock
-    NewEventError.NOT_SAVED -> R.string.scan_not_saved
+@Composable
+private fun errorText(error: NewEventError): String = when (error) {
+    NewEventError.NAME_MISSING -> stringResource(R.string.organizer_error_name)
+    NewEventError.NAME_TOO_LONG -> pluralStringResource(R.plurals.organizer_error_name_long, EventInfo.MAX_NAME_LENGTH, EventInfo.MAX_NAME_LENGTH)
+    NewEventError.END_IN_PAST -> stringResource(R.string.organizer_error_past)
+    NewEventError.TOO_LONG -> stringResource(R.string.organizer_error_too_long)
+    NewEventError.NO_ZONES -> stringResource(R.string.organizer_error_zones)
+    NewEventError.NO_SCREEN_LOCK -> stringResource(R.string.scan_no_screen_lock)
+    NewEventError.NOT_SAVED -> stringResource(R.string.scan_not_saved)
 }
 
-private fun zoneProblemText(problem: ZoneProblem): Int = when (problem) {
-    ZoneProblem.BLANK -> R.string.organizer_zone_blank
-    ZoneProblem.DUPLICATE -> R.string.organizer_zone_duplicate
-    ZoneProblem.TOO_LONG -> R.string.organizer_zone_long
-    ZoneProblem.TOO_MANY -> R.string.organizer_zone_many
+@Composable
+private fun zoneProblemText(problem: ZoneProblem): String = when (problem) {
+    ZoneProblem.BLANK -> stringResource(R.string.organizer_zone_blank)
+    ZoneProblem.DUPLICATE -> stringResource(R.string.organizer_zone_duplicate)
+    ZoneProblem.TOO_LONG -> pluralStringResource(R.plurals.organizer_zone_long, EventInfo.MAX_NEW_ZONE_LENGTH, EventInfo.MAX_NEW_ZONE_LENGTH)
+    ZoneProblem.TOO_MANY -> pluralStringResource(R.plurals.organizer_zone_many, EventInfo.MAX_NEW_ZONES, EventInfo.MAX_NEW_ZONES)
 }
 
 private val EXPIRY_HOURS = (fairylight.core.event.EventRules.EXPIRY_AFTER_END / 3_600_000L).toInt()

@@ -3,11 +3,14 @@ package fairylight.sunken.dev.ui.organizer
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.crypto.tink.Aead
 import com.google.crypto.tink.KeysetHandle
 import com.google.crypto.tink.aead.PredefinedAeadParameters
+import fairylight.core.event.EventInfo
 import fairylight.sunken.dev.crypto.EventKeys
 import fairylight.sunken.dev.event.EventRepository
 import fairylight.sunken.dev.event.EventStore
@@ -53,5 +56,31 @@ class NewEventScreenTest {
         rule.onNode(androidx.compose.ui.test.hasContentDescription("Network report") and androidx.compose.ui.test.SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.StateDescription, "every 2 min")).assertExists()
         vm.setHeartbeatMinutes(1)
         rule.onNodeWithText("Network report every minute").performScrollTo()
+    }
+
+    @Test
+    fun the_zone_limits_it_names_are_the_ones_it_enforces() {
+        val aead = KeysetHandle.generateNew(PredefinedAeadParameters.AES256_GCM, EventKeys.config).getPrimitive(EventKeys.config, Aead::class.java)
+        val vm = NewEventViewModel(EventRepository(EventStore(null, aead)) { 0L }, wallClock = { 0L }, defaultEnd = 3_600_000L)
+        repeat(EventInfo.MAX_NEW_ZONES - vm.state.value.zones.size) { vm.addZone("Zone $it") }
+        rule.setContent { FairylightTheme { NewEventScreen(vm, deviceSecure = { true }, onCreated = {}, onBack = {}) } }
+
+        rule.onNodeWithText("Zones: ${EventInfo.MAX_NEW_ZONES} / ${EventInfo.MAX_NEW_ZONES} · max. ${EventInfo.MAX_NEW_ZONE_LENGTH} characters").performScrollTo()
+        rule.onNodeWithText("New zone").performTextInput("One more")
+        rule.onNodeWithText("New zone").performImeAction()
+
+        rule.onNodeWithText("At most ${EventInfo.MAX_NEW_ZONES} zones.").performScrollTo()
+    }
+
+    @Test
+    fun the_name_limit_it_names_is_the_one_it_enforces() {
+        val aead = KeysetHandle.generateNew(PredefinedAeadParameters.AES256_GCM, EventKeys.config).getPrimitive(EventKeys.config, Aead::class.java)
+        val vm = NewEventViewModel(EventRepository(EventStore(null, aead)) { 0L }, wallClock = { 0L }, defaultEnd = 3_600_000L)
+        vm.setName("x".repeat(EventInfo.MAX_NAME_LENGTH + 1))
+        rule.setContent { FairylightTheme { NewEventScreen(vm, deviceSecure = { true }, onCreated = {}, onBack = {}) } }
+
+        rule.onNodeWithText("Create event").performClick()
+
+        rule.onNodeWithText("The name can have at most ${EventInfo.MAX_NAME_LENGTH} characters.").performScrollTo()
     }
 }

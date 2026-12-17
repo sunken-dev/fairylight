@@ -112,14 +112,23 @@
     <string name="organizer_create">Create event</string>
     <string name="organizer_ok">OK</string>
     <string name="organizer_error_name">Give the event a name.</string>
-    <string name="organizer_error_name_long">The name can have at most 60 characters.</string>
+    <plurals name="organizer_error_name_long">
+        <item quantity="one">The name can have at most %1$d character.</item>
+        <item quantity="other">The name can have at most %1$d characters.</item>
+    </plurals>
     <string name="organizer_error_past">The end must be in the future.</string>
     <string name="organizer_error_too_long">The party can end at most a month from today.</string>
     <string name="organizer_error_zones">Add at least one zone.</string>
     <string name="organizer_zone_blank">Type a zone name.</string>
     <string name="organizer_zone_duplicate">This zone already exists.</string>
-    <string name="organizer_zone_long">Zone names can have at most 24 characters.</string>
-    <string name="organizer_zone_many">At most 32 zones.</string>
+    <plurals name="organizer_zone_long">
+        <item quantity="one">Zone names can have at most %1$d character.</item>
+        <item quantity="other">Zone names can have at most %1$d characters.</item>
+    </plurals>
+    <plurals name="organizer_zone_many">
+        <item quantity="one">At most %1$d zone.</item>
+        <item quantity="other">At most %1$d zones.</item>
+    </plurals>
     <string name="codes_title">Event codes</string>
     <string name="codes_entrance">Guest code</string>
     <string name="codes_team">Team code</string>
@@ -281,7 +290,10 @@
     <string name="organizer_reporter_zone_hint">The fallback is the last known zone.</string>
     <string name="organizer_public_alerts">Messages to all guests</string>
     <string name="organizer_public_alerts_hint">The team can show a message on every guest phone.</string>
-    <string name="organizer_zone_count">Zones: %1$d / %2$d · max. 20 characters</string>
+    <plurals name="organizer_zone_count">
+        <item quantity="one">Zones: %1$d / %2$d · max. %3$d character</item>
+        <item quantity="other">Zones: %1$d / %2$d · max. %3$d characters</item>
+    </plurals>
     <string name="team_tab_team">People</string>
     <string name="team_my_status">My status</string>
     <string name="team_free">Free</string>
