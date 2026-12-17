@@ -131,7 +131,13 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                 WelcomeScreen(onStart = { backStack.add(Route.Setup) })
             }
             entry<Route.Setup> {
-                SetupRoute(container.setupChecker, container.settings) {
+                // On top of another screen (Settings, a warning's Fix) it leads back there; the first start begins here.
+                val onBack: (() -> Unit)? = if (backStack.size > 1 && backStack.firstOrNull() != Route.Welcome) {
+                    { backStack.removeLastOrNull() }
+                } else {
+                    null
+                }
+                SetupRoute(container.setupChecker, container.settings, onBack = onBack) {
                     if (container.events.mode.value.event != null) MeshService.start(appContext)
                     container.appScope.launch { container.settings.setSetupDone(true) }
                     if (backStack.firstOrNull() == Route.Welcome) {

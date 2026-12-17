@@ -64,7 +64,7 @@ fun rememberSetupStatus(checker: SetupChecker, settings: SettingsRepository): Se
 }
 
 @Composable
-fun SetupRoute(checker: SetupChecker, settings: SettingsRepository, onDone: () -> Unit) {
+fun SetupRoute(checker: SetupChecker, settings: SettingsRepository, onBack: (() -> Unit)? = null, onDone: () -> Unit) {
     val context = LocalContext.current
     val activity = LocalActivity.current
     val uriHandler = LocalUriHandler.current
@@ -110,6 +110,7 @@ fun SetupRoute(checker: SetupChecker, settings: SettingsRepository, onDone: () -
         },
         onOpenAppSettings = { launch(appDetails(context)) },
         onOpenHelp = { uriHandler.openUri(DONT_KILL_MY_APP_URL) },
+        onBack = onBack,
     )
 }
 

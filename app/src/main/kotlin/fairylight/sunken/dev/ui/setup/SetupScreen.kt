@@ -34,6 +34,9 @@ import fairylight.sunken.dev.ui.common.BigButton
 import fairylight.sunken.dev.ui.common.AppTopBar
 import fairylight.sunken.dev.ui.common.CenteredColumn
 import androidx.compose.material3.Scaffold
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.navigationBarsPadding
 import fairylight.sunken.dev.ui.common.IconBadge
@@ -53,6 +56,8 @@ fun SetupStepContent(
     onOpenAppSettings: () -> Unit,
     onOpenHelp: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Opened on top of another screen (Settings, a warning's Fix): a back arrow leads there. */
+    onBack: (() -> Unit)? = null,
 ) {
     val content = stepContent(step, permissionsPermanentlyDenied)
     val stepNumber = step.ordinal + 1
@@ -64,7 +69,14 @@ fun SetupStepContent(
         containerColor = Color.Transparent,
         topBar = {
             Column {
-                AppTopBar(title = stringResource(R.string.settings_setup))
+                AppTopBar(
+                    title = stringResource(R.string.settings_setup),
+                    navigationIcon = {
+                        if (onBack != null) {
+                            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.navigate_back)) }
+                        }
+                    },
+                )
                 Column(Modifier.padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     LinearProgressIndicator(progress = { stepNumber.toFloat() / steps }, modifier = Modifier.fillMaxWidth().clearAndSetSemantics {})
                     Text(
