@@ -21,7 +21,6 @@ import fairylight.sunken.dev.R
 import fairylight.sunken.dev.event.EventMode
 import fairylight.sunken.dev.event.event
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.combine
@@ -114,7 +113,8 @@ class MeshService : Service() {
             val now = System.currentTimeMillis()
             container.wipeIfExpired()
             val prefs = container.settings.service.first()
-            val event = container.events.mode.value.event
+            val mode = container.events.mode.value
+            val event = mode.event
             val phase = container.realTracker.state.value.phase
             val alertOpen = phase == GuestPhase.SENT || phase == GuestPhase.RECEIVED
             if (!ServiceLifetime.shouldRun(now, event, prefs.switchedOffUntil, alertOpen)) {
@@ -133,7 +133,7 @@ class MeshService : Service() {
                 lastBeat = now
             }
             // Leaving the event stops the mesh at once, not at the next check.
-            val changed = withTimeoutOrNull(CHECK_MILLIS) { container.events.mode.drop(1).first() } ?: continue
+            val changed = withTimeoutOrNull(CHECK_MILLIS) { container.events.mode.changeFrom(mode) } ?: continue
             when (ServiceLifetime.afterModeChange(changed.event)) {
                 ModeChange.STOP -> {
                     if (!afterFarewell()) {

@@ -1,6 +1,8 @@
 package fairylight.sunken.dev.service
 
 import fairylight.core.event.EventInfo
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 
 /** When the background mesh runs (spec: "Service lifetime for guests"). */
 object ServiceLifetime {
@@ -47,3 +49,6 @@ enum class ModeChange {
     /** Another event or mode: show the notification again, e.g. a team phone loses the switch-off action. */
     REFRESH_NOTIFICATION,
 }
+
+/** The first value other than [seen], also when the change came before this call started waiting. */
+suspend fun <T> StateFlow<T>.changeFrom(seen: T): T = first { it != seen }

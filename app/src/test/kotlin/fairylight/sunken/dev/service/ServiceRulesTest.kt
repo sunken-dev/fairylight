@@ -17,6 +17,17 @@ class ServiceRulesTest {
     private val event = EventInfo(EventId(1), "Party", 0, 10 * hour, 1, listOf("Bar"))
 
     @Test
+    fun a_change_made_before_waiting_starts_is_not_missed() {
+        val modes = kotlinx.coroutines.flow.MutableStateFlow("guest")
+        val seen = modes.value
+        modes.value = "none"
+
+        val next = kotlinx.coroutines.runBlocking { kotlinx.coroutines.withTimeoutOrNull(1_000) { modes.changeFrom(seen) } }
+
+        assertEquals("none", next)
+    }
+
+    @Test
     fun with_event_runs_until_expiry() {
         assertTrue(ServiceLifetime.shouldRun(nowWall = 9 * hour, event = event, switchedOffUntil = null, alertOpen = false))
         assertFalse(ServiceLifetime.shouldRun(nowWall = 10 * hour, event = event, switchedOffUntil = null, alertOpen = false))
