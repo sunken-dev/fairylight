@@ -8,9 +8,9 @@ import fairylight.sunken.dev.ui.common.WarningBanner
 
 /** Warning shown while anything the mesh needs is missing; "Fix" opens the setup guide. */
 @Composable
-fun SetupBanner(step: SetupStep, onFix: () -> Unit, readByRegion: Boolean = false) {
+fun SetupBanner(step: SetupStep, onFix: () -> Unit, readByRegion: Boolean = false, inLiveArea: Boolean = false) {
     val text = setupBannerText(step) ?: return
-    WarningBanner(stringResource(text), actionLabel = stringResource(R.string.banner_fix), onAction = onFix, readByRegion = readByRegion)
+    WarningBanner(stringResource(text), actionLabel = stringResource(R.string.banner_fix), onAction = onFix, readByRegion = readByRegion, inLiveArea = inLiveArea)
 }
 
 /** The text of the [SetupBanner] for [step]; null when nothing is missing. */

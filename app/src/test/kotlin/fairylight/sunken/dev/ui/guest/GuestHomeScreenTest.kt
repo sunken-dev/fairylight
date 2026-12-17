@@ -34,6 +34,9 @@ import fairylight.core.GuestPhase
 import fairylight.core.MessageId
 import fairylight.sunken.dev.ui.theme.FairylightTheme
 import org.junit.Rule
+import fairylight.sunken.dev.ui.common.controlsInLiveRegions
+import fairylight.sunken.dev.ui.common.liveAreaSaying
+import fairylight.sunken.dev.ui.common.said
 import androidx.compose.ui.unit.height
 import org.robolectric.annotation.Config
 import org.junit.Test
@@ -231,7 +234,7 @@ class GuestHomeScreenTest {
         canAddWristNumber = canAddWrist,
     )
 
-    /** The status area's live region, after the one around the whole screen. */
+    /** The status area's live region, below the one of the setup warning. */
     private fun liveRegion() = rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion)).onLast()
 
     private fun showChanging(initial: GuestUi, practice: Boolean = false): androidx.compose.runtime.MutableState<GuestUi> {
@@ -252,9 +255,8 @@ class GuestHomeScreenTest {
         ui.value = state(GuestPhase.SENT)
         rule.waitForIdle()
 
-        val region = liveRegion().fetchSemanticsNode()
+        val region = rule.onNode(liveAreaSaying("Sent. Waiting for the team.")).fetchSemanticsNode()
         assertEquals(before, region.id)
-        assertEquals(listOf("Sent. Waiting for the team."), region.config[SemanticsProperties.ContentDescription])
     }
 
     @Test
@@ -265,12 +267,9 @@ class GuestHomeScreenTest {
         ui.value = state(GuestPhase.SENT, fallback = true)
         rule.waitForIdle()
 
-        val region = liveRegion().fetchSemanticsNode()
+        val region = rule.onNode(liveAreaSaying("No answer yet. Go to the bar or the meeting point.")).fetchSemanticsNode()
         assertEquals(before, region.id)
-        assertEquals(
-            listOf("Sent. Waiting for the team. No answer yet. Go to the bar or the meeting point."),
-            region.config[SemanticsProperties.ContentDescription],
-        )
+        assertEquals("Sent. Waiting for the team. No answer yet. Go to the bar or the meeting point.", region.said())
     }
 
     @Test
@@ -286,8 +285,22 @@ class GuestHomeScreenTest {
         step = fairylight.sunken.dev.setup.SetupStep.BLUETOOTH
         rule.waitForIdle()
 
-        val region = rule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion) and androidx.compose.ui.test.hasContentDescription("Bluetooth is off", substring = true)).fetchSemanticsNode()
+        val region = rule.onNode(liveAreaSaying("Bluetooth is off", substring = true)).fetchSemanticsNode()
         assertTrue("${region.id} in $regions", region.id in regions)
+    }
+
+    @Test
+    fun the_live_regions_hold_the_messages_and_only_their_own_actions() {
+        rule.setContent {
+            FairylightTheme {
+                GuestHomeScreen(
+                    ui = state(GuestPhase.SENT, fallback = true, noPeers = true), practiceBanner = false, onBulbTriggered = {}, onWristNumberSubmitted = {},
+                    onOpenSettings = {}, onScanCode = {}, onImOkay = {}, setupStep = fairylight.sunken.dev.setup.SetupStep.BLUETOOTH,
+                )
+            }
+        }
+
+        assertEquals(listOf("Fix. Bluetooth is off. Calls cannot be passed on.", "I'm okay now"), rule.controlsInLiveRegions())
     }
 
     @Test
@@ -304,17 +317,18 @@ class GuestHomeScreenTest {
     fun a_practice_status_is_announced_as_practice() {
         showChanging(state(GuestPhase.SENT), practice = true)
 
-        val said = liveRegion().fetchSemanticsNode().config[SemanticsProperties.ContentDescription].single()
+        val said = liveRegion().fetchSemanticsNode().said()
 
         assertTrue(said, said.startsWith("Tour: "))
     }
 
     @Test
-    fun a_status_shown_in_the_live_region_is_read_only_once() {
+    fun a_status_shown_in_the_live_region_stays_readable() {
         show(state(GuestPhase.SENT))
 
+        rule.onNode(liveAreaSaying("Sent. Waiting for the team.")).assertExists()
         rule.onNodeWithText("Sent. Waiting for the team.", useUnmergedTree = true)
-            .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.HideFromAccessibility))
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.HideFromAccessibility))
     }
 
     @Test

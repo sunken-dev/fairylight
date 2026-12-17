@@ -26,13 +26,22 @@ import fairylight.sunken.dev.ui.theme.card
  * The one look of a problem the user should fix: warning colours, icon and text, and the fix as a
  * text button inside the card, below the text so it never squeezes it. Without [actionLabel] the
  * card only informs. Inside an [announces] area the banner is [readByRegion]: its text is read
- * there, and its fix names the warning, as it is no longer read beside it.
+ * there, and its fix names the warning, as it is no longer read beside it. Inside a [liveArea] the
+ * banner is [inLiveArea]: its text is merged into that area's stop, and its fix, a stop of its
+ * own, names the warning.
  */
 @Composable
-fun WarningBanner(text: String, modifier: Modifier = Modifier, actionLabel: String? = null, onAction: () -> Unit = {}, readByRegion: Boolean = false) {
+fun WarningBanner(
+    text: String,
+    modifier: Modifier = Modifier,
+    actionLabel: String? = null,
+    onAction: () -> Unit = {},
+    readByRegion: Boolean = false,
+    inLiveArea: Boolean = false,
+) {
     val colors = MaterialTheme.colorScheme
     Card(
-        modifier = modifier.fillMaxWidth().then(if (readByRegion) Modifier else Modifier.semantics(mergeDescendants = true) {}),
+        modifier = modifier.fillMaxWidth().then(if (readByRegion || inLiveArea) Modifier else Modifier.semantics(mergeDescendants = true) {}),
         shape = MaterialTheme.shapes.card,
         colors = CardDefaults.cardColors(containerColor = colors.errorContainer, contentColor = colors.onErrorContainer),
     ) {
@@ -49,7 +58,7 @@ fun WarningBanner(text: String, modifier: Modifier = Modifier, actionLabel: Stri
                     onClick = onAction,
                     colors = ButtonDefaults.textButtonColors(contentColor = colors.onErrorContainer),
                     modifier = Modifier.align(Alignment.End).then(
-                        if (readByRegion) Modifier.semantics { contentDescription = "$actionLabel. $text" } else Modifier,
+                        if (readByRegion || inLiveArea) Modifier.semantics { contentDescription = "$actionLabel. $text" } else Modifier,
                     ),
                 ) { Text(actionLabel) }
             }

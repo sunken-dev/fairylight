@@ -64,7 +64,7 @@ import fairylight.core.event.GuestIdentity
 import fairylight.sunken.dev.R
 import fairylight.sunken.dev.ui.theme.card
 import fairylight.sunken.dev.ui.common.WarningBanner
-import fairylight.sunken.dev.ui.common.announces
+import fairylight.sunken.dev.ui.common.liveArea
 import fairylight.sunken.dev.setup.SetupStep
 import fairylight.sunken.dev.ui.setup.SetupBanner
 import fairylight.sunken.dev.ui.setup.setupBannerText
@@ -128,17 +128,21 @@ fun GuestHomeScreen(
         var bannerHeight by remember { mutableIntStateOf(0) }
         var statusHeight by remember { mutableIntStateOf(0) }
         val reducedMotion = LocalReducedMotion.current
-        val setupText = setupBannerText(setupStep)?.let { stringResource(it) }.orEmpty()
+        val setupProblem = setupBannerText(setupStep) != null
         val header = @Composable {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 if (eventName != null) {
                     Column(Modifier.semantics(mergeDescendants = true) { heading() }, horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(stringResource(R.string.guest_welcome_to), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text(eventName, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
                     }
                 }
-                SetupBanner(setupStep, onFix = onFixSetup, readByRegion = true)
-                PublicAlertCarousel(publicAlerts)
+                // The setup warning's live region is always there, so a problem that comes up is announced too.
+                Box(Modifier.then(if (setupProblem && eventName != null) Modifier.padding(top = HEADER_GAP) else Modifier).liveArea()) {
+                    SetupBanner(setupStep, onFix = onFixSetup, inLiveArea = true)
+                }
+                val above = eventName != null || setupProblem
+                PublicAlertCarousel(publicAlerts, if (above) Modifier.padding(top = HEADER_GAP) else Modifier)
             }
         }
         val firefly = @Composable {
@@ -162,40 +166,48 @@ fun GuestHomeScreen(
             !ui.canAddWristNumber -> stringResource(R.string.wrist_needs_code)
             else -> null
         }
-        val said = listOfNotNull(phaseText?.first, takenBack, noCode, fallback, noPeers, wristInfo)
-        // The status area is reserved from the start ([modifier] gives it its room), so it is the
-        // live region that announces each status, also the first.
+        val hasStatus = listOfNotNull(phaseText, takenBack, noCode, fallback, noPeers, wristInfo).isNotEmpty()
+        val asksForWrist = alert.phase != GuestPhase.IDLE && wristInfo == null
+        // The status area is reserved from the start ([modifier] gives it its room). Its messages
+        // are one live region that is always there, so each status is announced, also the first;
+        // the scan card and the wristband field around it are not messages and stay outside.
         val status = @Composable { modifier: Modifier ->
-            Column(
-                modifier.fillMaxWidth().announces(
-                    if (said.isEmpty()) "" else prefix.orEmpty() + said.joinToString(" "),
-                    if (alert.phase == GuestPhase.COMING || alert.showFallback) LiveRegionMode.Assertive else LiveRegionMode.Polite,
-                ),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
+            Column(modifier.fillMaxWidth()) {
                 if (onScanCode != null) ScanCodeCard(onScanCode)
-                phaseText?.let { (text, tone) ->
-                    GuestStatusCard(
-                        text = text,
-                        tone = tone,
-                        readByRegion = true,
-                        action = onImOkay?.takeIf { alert.canCancel }?.let { { TextButton(onClick = { confirmOkay = true }) { Text(stringResource(R.string.guest_im_okay)) } } },
-                    )
-                }
-                takenBack?.let { GuestStatusCard(it, StatusTone.GOOD, readByRegion = true) }
-                noCode?.let { GuestStatusCard(it, StatusTone.INFO, readByRegion = true) }
-                fallback?.let { WarningBanner(it, readByRegion = true) }
-                noPeers?.let { WarningBanner(it, readByRegion = true) }
-                if (alert.phase != GuestPhase.IDLE) {
-                    if (wristInfo != null) {
-                        GuestStatusCard(wristInfo, StatusTone.INFO, readByRegion = true)
-                    } else {
-                        WristNumberField(onSubmit = onWristNumberSubmitted, modifier = Modifier.fillMaxWidth(), identity = ui.identity, initial = myName)
+                Column(
+                    Modifier.fillMaxWidth()
+                        .then(if (onScanCode != null && hasStatus) Modifier.padding(top = STATUS_GAP) else Modifier)
+                        .liveArea(
+                            if (alert.phase == GuestPhase.COMING || alert.showFallback) LiveRegionMode.Assertive else LiveRegionMode.Polite,
+                            prefix = prefix.takeIf { hasStatus },
+                        ),
+                    verticalArrangement = Arrangement.spacedBy(STATUS_GAP),
+                ) {
+                    phaseText?.let { (text, tone) ->
+                        GuestStatusCard(
+                            text = text,
+                            tone = tone,
+                            inLiveArea = true,
+                            action = onImOkay?.takeIf { alert.canCancel }?.let { { TextButton(onClick = { confirmOkay = true }) { Text(stringResource(R.string.guest_im_okay)) } } },
+                        )
                     }
+                    takenBack?.let { GuestStatusCard(it, StatusTone.GOOD, inLiveArea = true) }
+                    noCode?.let { GuestStatusCard(it, StatusTone.INFO, inLiveArea = true) }
+                    fallback?.let { WarningBanner(it, inLiveArea = true) }
+                    noPeers?.let { WarningBanner(it, inLiveArea = true) }
+                    wristInfo?.let { GuestStatusCard(it, StatusTone.INFO, inLiveArea = true) }
+                }
+                if (asksForWrist) {
+                    WristNumberField(
+                        onSubmit = onWristNumberSubmitted,
+                        modifier = Modifier.fillMaxWidth().then(if (onScanCode != null || hasStatus) Modifier.padding(top = STATUS_GAP) else Modifier),
+                        identity = ui.identity,
+                        initial = myName,
+                    )
                 }
             }
         }
-        BoxWithConstraints(Modifier.fillMaxSize().padding(padding).announces(setupText)) {
+        BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
         val room = maxHeight
         if (maxWidth > maxHeight) {
             // Held sideways: the firefly keeps its full size on one side, everything else beside it.
@@ -251,6 +263,12 @@ fun GuestHomeScreen(
 
 @Composable
 private fun Boolean.thenText(text: Int): String? = if (this) stringResource(text) else null
+
+/** Between the welcome, the setup warning and the public messages at the top. */
+private val HEADER_GAP = 12.dp
+
+/** Between the cards of the status area. */
+private val STATUS_GAP = 16.dp
 
 /** Room for one status card beside the firefly, reserved even while nothing is open. */
 private val STATUS_MIN_HEIGHT = 56.dp

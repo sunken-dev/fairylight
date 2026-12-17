@@ -119,7 +119,7 @@ class PracticeScreenTest {
     @Test
     fun practice_status_is_announced_as_practice() {
         show(TutorialStep.SANDBOX, phase = GuestPhase.COMING)
-        rule.onNode(hasContentDescription("Tour: Someone is coming.")).assertExists()
+        assertEquals("Tour: Someone is coming.", regionSaying("Someone is coming.").fetchSemanticsNode().said())
     }
 
     @Test
