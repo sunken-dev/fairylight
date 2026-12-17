@@ -1,6 +1,8 @@
 package fairylight.sunken.dev.ui.organizer
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import fairylight.core.EventId
 import fairylight.core.event.EventInfo
 import fairylight.core.event.EventRules
@@ -10,6 +12,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import java.security.SecureRandom
 import java.time.Instant
 import java.time.LocalTime
@@ -34,7 +37,7 @@ data class NewEventState(
     val loudAlarms: Boolean = false,
     val defaultAlarmSound: Boolean = false,
     val heartbeatMinutes: Int = EventInfo.DEFAULT_HEARTBEAT_MINUTES,
-) {
+) : java.io.Serializable {
     val expiresAtMillis: Long get() = EventRules.defaultExpiry(endMillis)
 }
 
@@ -42,13 +45,24 @@ data class NewEventState(
 class NewEventViewModel(
     private val repository: EventRepository,
     private val wallClock: () -> Long,
+    /** The zones a new event starts with, in the phone's language. */
+    defaultZones: List<String>,
     defaultEnd: Long = nextFourAm(wallClock()),
     defaultName: String = partyName("Party on %1\$s", wallClock(), ZoneId.systemDefault(), java.util.Locale.getDefault()),
     /** Kept outside this screen, so leaving and coming back keeps what was entered until the event is created. */
     private val draft: MutableStateFlow<NewEventState?> = MutableStateFlow(null),
+    /** Keeps what was entered when Android ends the app in the background, as the app-wide [draft] is gone then. */
+    private val saved: SavedStateHandle? = null,
 ) : ViewModel() {
-    private val _state = MutableStateFlow(validate(draft.value ?: NewEventState(defaultName, defaultEnd, DEFAULT_ZONES, emptySet())))
+    private val _state = MutableStateFlow(
+        validate(draft.value ?: saved?.get<NewEventState>(SAVED_DRAFT) ?: NewEventState(defaultName, defaultEnd, defaultZones, emptySet())),
+    )
     val state: StateFlow<NewEventState> = _state.asStateFlow()
+    private val _created = MutableStateFlow(false)
+
+    /** True once the event is created and stored; the screen then moves on. */
+    val created: StateFlow<Boolean> = _created.asStateFlow()
+    private var creating = false
 
     fun setName(name: String) = change { it.copy(name = name) }
 
@@ -88,17 +102,29 @@ class NewEventViewModel(
 
     fun removeZone(zone: String) = change { it.copy(zones = it.zones - zone) }
 
-    /** True when the event was created; otherwise the reasons are in [state]. */
-    fun create(deviceSecure: Boolean): Boolean {
+    /** Creates the event in the background; then [created] turns true, otherwise the reasons are in [state]. */
+    fun create(deviceSecure: Boolean) {
+        if (creating || _created.value) return
         val current = validate(_state.value)
         if (current.errors.isNotEmpty()) {
             _state.value = current
-            return false
+            return
         }
         if (!deviceSecure) {
             _state.value = current.copy(errors = setOf(NewEventError.NO_SCREEN_LOCK))
-            return false
+            return
         }
+        creating = true
+        viewModelScope.launch {
+            try {
+                save(current)
+            } finally {
+                creating = false
+            }
+        }
+    }
+
+    private suspend fun save(current: NewEventState) {
         val created = repository.createEvent(
             EventInfo(
                 eventId = EventId(random.nextInt()),
@@ -118,13 +144,18 @@ class NewEventViewModel(
                 heartbeatMinutes = current.heartbeatMinutes,
             ),
         )
-        if (created == null) _state.value = current.copy(errors = setOf(NewEventError.NOT_SAVED)) else draft.value = null
-        return created != null
+        if (created == null) {
+            _state.value = current.copy(errors = setOf(NewEventError.NOT_SAVED))
+        } else {
+            draft.value = null
+            _created.value = true
+        }
     }
 
     private fun change(transform: (NewEventState) -> NewEventState) {
         _state.update { validate(transform(it)) }
         draft.value = _state.value
+        saved?.set(SAVED_DRAFT, _state.value)
     }
 
     private fun validate(state: NewEventState): NewEventState {
@@ -144,8 +175,8 @@ class NewEventViewModel(
     fun endDates(zone: ZoneId): ClosedRange<java.time.LocalDate> = firstEndDate(wallClock(), zone)..lastEndDate(wallClock(), zone)
 
     companion object {
-        private val DEFAULT_ZONES = listOf("Meeting point", "Bar", "Main room")
         private val random = SecureRandom()
+        private const val SAVED_DRAFT = "draft"
 
         /** The earliest end date the picker offers: today. */
         fun firstEndDate(now: Long, zone: ZoneId): java.time.LocalDate = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()

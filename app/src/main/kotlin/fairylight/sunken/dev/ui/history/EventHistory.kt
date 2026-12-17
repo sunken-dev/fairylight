@@ -1,6 +1,9 @@
 package fairylight.sunken.dev.ui.history
 
 import androidx.compose.foundation.layout.Arrangement
+import fairylight.sunken.dev.ui.common.EmptyState
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -73,7 +76,11 @@ fun historyOf(held: List<Envelope>, nowWall: Long, readTeam: (Body) -> TeamMessa
             is AlertReply -> HistoryItem(id, at, if (body.kind == ReplyKind.COMING) HistoryKind.COMING else HistoryKind.RECEIVED, encrypted = false)
             is WristNumber -> readWrist(body).let { HistoryItem(id, at, HistoryKind.IDENTITY, encrypted = true, readable = it != null, text = it) }
             is TeamPayload -> readTeam(body).let { HistoryItem(id, at, HistoryKind.TEAM, encrypted = true, readable = it != null, team = it) }
-            is TeamHeartbeat -> readTeam(body).let { HistoryItem(id, at, HistoryKind.NETWORK, encrypted = true, readable = it != null, team = it) }
+            is TeamHeartbeat -> readTeam(body).let {
+                // Heartbeats also repeat a member's status; that reads as the team message it is.
+                val kind = if (it is TeamMessage.Status) HistoryKind.TEAM else HistoryKind.NETWORK
+                HistoryItem(id, at, kind, encrypted = true, readable = it != null, team = it)
+            }
             is PublicAlert -> HistoryItem(id, at, HistoryKind.PUBLIC, encrypted = false, text = body.text)
             is PublicAlertWithdrawal -> HistoryItem(id, at, HistoryKind.PUBLIC_REMOVED, encrypted = false)
             is GuestCancel -> HistoryItem(id, at, HistoryKind.CANCELLED, encrypted = false)
@@ -96,7 +103,7 @@ fun EventHistoryScreen(items: List<HistoryItem>, zones: List<String>, onBack: ()
     ) { padding ->
         if (items.isEmpty()) {
             Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-                Text(stringResource(R.string.history_empty), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+                EmptyState(rememberVectorPainter(Icons.Filled.DateRange), stringResource(R.string.history_empty))
             }
             return@Scaffold
         }
@@ -166,7 +173,7 @@ private fun detail(item: HistoryItem, zones: List<String>): String? {
             is TeamMessage.Found -> stringResource(R.string.missing_found_by, m.by)
             is TeamMessage.TeamCall -> stringResource(R.string.ringing_title_team, m.from) + " · " + zone(m.zone)
             is TeamMessage.Coming -> stringResource(R.string.team_call_coming_by, m.by)
-            is TeamMessage.AlertResolved -> stringResource(R.string.alert_state_resolved, m.by)
+            is TeamMessage.AlertResolved -> stringResource(R.string.history_resolved, m.by)
             is TeamMessage.AlertZone -> zone(m.zone)
             is TeamMessage.BeaconZone -> stringResource(R.string.history_team_beacon, zone(m.zone))
             is TeamMessage.Neighbors, null -> null

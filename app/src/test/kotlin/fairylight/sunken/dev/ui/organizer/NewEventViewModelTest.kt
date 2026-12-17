@@ -8,19 +8,40 @@ import fairylight.sunken.dev.crypto.EventKeys
 import fairylight.sunken.dev.event.EventMode
 import fairylight.sunken.dev.event.EventRepository
 import fairylight.sunken.dev.event.EventStore
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 
 class NewEventViewModelTest {
+    private val dispatcher = UnconfinedTestDispatcher()
+
+    @Before
+    fun setUp() = Dispatchers.setMain(dispatcher)
+
+    @After
+    fun tearDown() = Dispatchers.resetMain()
+
     private val hour = 3_600_000L
     private val now = 1_765_000_000_000L
     private val aead: Aead = KeysetHandle.generateNew(PredefinedAeadParameters.AES256_GCM, EventKeys.config)
         .getPrimitive(EventKeys.config, Aead::class.java)
-    private val repo = EventRepository(EventStore(null, aead)) { now }
-    private val vm = NewEventViewModel(repo, wallClock = { now }, defaultEnd = now + 6 * hour)
+    private val repo = EventRepository(EventStore(null, aead), io = dispatcher) { now }
+    private val zones = listOf("Meeting point", "Bar", "Main room")
+    private val vm = NewEventViewModel(repo, wallClock = { now }, defaultZones = zones, defaultEnd = now + 6 * hour)
 
     private fun errors() = vm.state.value.errors
+
+    /** Creating runs in the background, which the unconfined test dispatcher finishes at once. */
+    private fun NewEventViewModel.createNow(deviceSecure: Boolean): Boolean {
+        create(deviceSecure)
+        return created.value
+    }
 
     @Test
     fun defaults_are_valid_once_named() {
@@ -33,19 +54,43 @@ class NewEventViewModelTest {
     }
 
     @Test
+    fun the_default_zones_are_the_ones_given_in_the_phones_language() {
+        val german = listOf("Treffpunkt", "Bar", "Hauptraum")
+
+        val vm = NewEventViewModel(repo, wallClock = { now }, defaultZones = german, defaultEnd = now + 6 * hour)
+
+        assertEquals(german, vm.state.value.zones)
+    }
+
+    @Test
     fun what_was_entered_survives_leaving_the_screen_until_the_event_is_created() {
         val draft = kotlinx.coroutines.flow.MutableStateFlow<NewEventState?>(null)
-        val first = NewEventViewModel(repo, wallClock = { now }, defaultEnd = now + 6 * hour, draft = draft)
+        val first = NewEventViewModel(repo, wallClock = { now }, defaultZones = zones, defaultEnd = now + 6 * hour, draft = draft)
         first.setName("Kellerparty")
         first.addZone("Garden")
         first.setPublicAlerts(true)
-        val again = NewEventViewModel(repo, wallClock = { now }, defaultEnd = now + 6 * hour, draft = draft)
+        val again = NewEventViewModel(repo, wallClock = { now }, defaultZones = zones, defaultEnd = now + 6 * hour, draft = draft)
         assertEquals("Kellerparty", again.state.value.name)
         assertTrue("Garden" in again.state.value.zones)
         assertEquals(true, again.state.value.publicAlerts)
-        assertEquals(true, again.create(deviceSecure = true))
+        assertEquals(true, again.createNow(deviceSecure = true))
         assertEquals(null, draft.value)
         assertEquals(true, (repo.mode.value as EventMode.Team).team.event.publicAlerts)
+    }
+
+    @Test
+    fun what_was_entered_survives_the_app_being_ended_in_the_background() {
+        val saved = androidx.lifecycle.SavedStateHandle()
+        val first = NewEventViewModel(repo, wallClock = { now }, defaultZones = zones, defaultEnd = now + 6 * hour, saved = saved)
+        first.setName("Kellerparty")
+        first.addZone("Garden")
+        // What Android keeps of the screen when it ends the app, without the app-wide draft.
+        val restored = androidx.lifecycle.SavedStateHandle(saved.keys().associateWith { saved.get<Any>(it) })
+
+        val again = NewEventViewModel(repo, wallClock = { now }, defaultZones = zones, defaultEnd = now + 6 * hour, saved = restored)
+
+        assertEquals("Kellerparty", again.state.value.name)
+        assertTrue("Garden" in again.state.value.zones)
     }
 
     @Test
@@ -57,7 +102,7 @@ class NewEventViewModelTest {
         vm.setHeartbeatMinutes(11)
         assertEquals(10, vm.state.value.heartbeatMinutes)
         vm.setHeartbeatMinutes(2)
-        vm.create(deviceSecure = true)
+        vm.createNow(deviceSecure = true)
         assertEquals(2, (repo.mode.value as EventMode.Team).team.event.heartbeatMinutes)
     }
 
@@ -66,7 +111,7 @@ class NewEventViewModelTest {
         vm.setName("Party")
         assertEquals(true, vm.state.value.teamChat)
         vm.setTeamChat(false)
-        vm.create(deviceSecure = true)
+        vm.createNow(deviceSecure = true)
         assertEquals(false, (repo.mode.value as EventMode.Team).team.event.teamChat)
     }
 
@@ -77,7 +122,7 @@ class NewEventViewModelTest {
         assertEquals(false, vm.state.value.defaultAlarmSound)
         vm.setDefaultAlarmSound(true)
         vm.setSilentAlarms(true)
-        vm.create(deviceSecure = true)
+        vm.createNow(deviceSecure = true)
         val event = (repo.mode.value as EventMode.Team).team.event
         assertEquals(true, event.silentAlarms)
         assertEquals("the sound rule means nothing when alarms are silent", false, event.defaultAlarmSound)
@@ -92,7 +137,7 @@ class NewEventViewModelTest {
         assertEquals(false, vm.state.value.loudAlarms)
         vm.setLoudAlarms(true)
         assertEquals(false, vm.state.value.silentAlarms)
-        vm.create(deviceSecure = true)
+        vm.createNow(deviceSecure = true)
         val event = (repo.mode.value as EventMode.Team).team.event
         assertEquals(true, event.loudAlarms)
         assertEquals(false, event.silentAlarms)
@@ -112,7 +157,7 @@ class NewEventViewModelTest {
     @Test
     fun public_alerts_are_off_by_default() {
         vm.setName("Party")
-        vm.create(deviceSecure = true)
+        vm.createNow(deviceSecure = true)
         assertEquals(false, (repo.mode.value as EventMode.Team).team.event.publicAlerts)
     }
 
@@ -160,7 +205,7 @@ class NewEventViewModelTest {
     fun create_makes_this_phone_team_with_the_given_zones() {
         vm.setName("Kellerparty")
         vm.addZone("Garden")
-        val created = vm.create(deviceSecure = true)
+        val created = vm.createNow(deviceSecure = true)
         assertTrue(created)
         val mode = repo.mode.value as EventMode.Team
         assertEquals("Kellerparty", mode.team.event.name)
@@ -173,7 +218,7 @@ class NewEventViewModelTest {
         vm.setName("Party")
         assertEquals("wristband numbers are the default", GuestIdentity.WRIST_NUMBER, vm.state.value.identity)
         vm.setIdentity(GuestIdentity.NAME_OR_NUMBER)
-        assertEquals(true, vm.create(deviceSecure = true))
+        assertEquals(true, vm.createNow(deviceSecure = true))
         assertEquals(GuestIdentity.NAME_OR_NUMBER, (repo.mode.value as EventMode.Team).team.event.identity)
     }
 
@@ -183,7 +228,7 @@ class NewEventViewModelTest {
         assertTrue(NewEventError.NAME_MISSING !in vm.state.value.errors)
         assertEquals(true, vm.state.value.reporterPicksZone)
         vm.setReporterPicksZone(false)
-        assertEquals(true, vm.create(deviceSecure = true))
+        assertEquals(true, vm.createNow(deviceSecure = true))
         assertEquals(false, (repo.mode.value as EventMode.Team).team.event.reporterPicksZone)
     }
 
@@ -199,15 +244,30 @@ class NewEventViewModelTest {
     @Test
     fun create_needs_a_screen_lock() {
         vm.setName("Kellerparty")
-        assertEquals(false, vm.create(deviceSecure = false))
+        assertEquals(false, vm.createNow(deviceSecure = false))
         assertTrue(NewEventError.NO_SCREEN_LOCK in errors())
         assertEquals(EventMode.None, repo.mode.value)
     }
 
     @Test
+    fun a_second_tap_while_creating_creates_no_second_event() {
+        val slow = kotlinx.coroutines.test.StandardTestDispatcher(dispatcher.scheduler)
+        val repo = EventRepository(EventStore(null, aead), io = slow) { now }
+        val vm = NewEventViewModel(repo, wallClock = { now }, defaultZones = zones, defaultEnd = now + 6 * hour)
+        vm.setName("Party")
+        vm.create(deviceSecure = true)
+
+        vm.create(deviceSecure = true)
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(true, vm.created.value)
+        assertEquals(1, (repo.mode.value as EventMode.Team).team.event.version)
+    }
+
+    @Test
     fun create_with_errors_does_nothing() {
         vm.setName("")
-        assertEquals(false, vm.create(deviceSecure = true))
+        assertEquals(false, vm.createNow(deviceSecure = true))
         assertEquals(EventMode.None, repo.mode.value)
     }
 }

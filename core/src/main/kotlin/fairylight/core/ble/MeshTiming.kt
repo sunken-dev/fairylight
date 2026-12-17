@@ -12,6 +12,8 @@ object MeshTiming {
     const val SYNC_OTHERS_PER_MINUTE = 300
     const val SYNC_BACKOFF_MIN_MILLIS = 5_000L
     const val SYNC_BACKOFF_MAX_MILLIS = 60_000L
+    const val SYNC_RETRY_WITHOUT_NEWS_MILLIS = 60_000L
+    const val SYNC_PULLS_WITHOUT_NEWS_MAX = 3
     const val GATT_CONNECT_TIMEOUT_MILLIS = 8_000L
     const val SYNC_TIMEOUT_MILLIS = 15_000L
     const val ALERT_RELAY_MILLIS = 5 * 60_000L

@@ -7,6 +7,8 @@ import fairylight.core.EventId
 import fairylight.core.event.CodeFormat
 import fairylight.core.event.EventInfo
 import fairylight.sunken.dev.crypto.EventKeys
+import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -25,32 +27,90 @@ class EventRepositoryTest {
 
     private fun info(id: Int = 1) = EventInfo(EventId(id), "Party", now, now + 10 * hour, 1, listOf("Bar"))
     private fun file() = tmp.root.resolve("event.bin")
-    private fun repo() = EventRepository(EventStore(file(), aead)) { now }
+    private suspend fun repo() = EventRepository(EventStore(file(), aead)) { now }.also { it.load() }
 
     private val team = EventKeys.newEvent(info())
     private val entranceText = CodeFormat.encodeEntrance(EventKeys.entranceFor(team))
     private val teamText = CodeFormat.encodeTeam(team)
 
-    @Test
-    fun team_event_stored_by_an_older_app_version_is_still_loaded() {
-        // The format-1 text of the same code: version byte 1, no guest identity and no flags byte after the zones.
-        val v2 = java.util.Base64.getUrlDecoder().decode(teamText.removePrefix("FLT1:"))
-        val event = team.event
-        val identityAt = 2 + 4 + 2 + event.name.encodeToByteArray().size + 8 + 8 + 4 + 1 + event.zones.sumOf { 2 + it.encodeToByteArray().size }
-        val v1 = (v2.copyOfRange(0, identityAt) + v2.copyOfRange(identityAt + 2, v2.size)).also { it[0] = 1 }
-        EventStore(file(), aead).write("FLT1:" + java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(v1))
+    /** A team code with real keys and its entrance code, as written by v0.1.0. */
+    private val v010Codes: Map<String, String> = requireNotNull(javaClass.getResource("/fixtures/v0.1.0/keyed-codes.txt")).readText()
+        .lines().filter { it.isNotBlank() && !it.startsWith("#") }.associate { it.substringBefore(' ') to it.substringAfter(' ') }
 
-        assertEquals(EventMode.Team(team), repo().mode.value)
+    @Test
+    fun team_event_stored_by_v0_1_0_is_still_loaded_with_its_keys() = runBlocking<Unit> {
+        EventStore(file(), aead).write(v010Codes.getValue("team"))
+
+        val mode = repo().mode.value as EventMode.Team
+
+        assertEquals(EventInfo(EventId(123_456), "Kellerparty ✨", 1_765_000_000_000, 1_765_050_000_000, 1, listOf("Bar", "Garden", "Dance floor")), mode.team.event)
+        assertTrue(EventKeys.isUsable(mode.team))
+        assertEquals(v010Codes.getValue("entrance"), CodeFormat.encodeEntrance(mode.entrance))
         assertTrue("stored event is kept", file().exists())
     }
 
     @Test
-    fun starts_without_event() {
+    fun storing_runs_on_the_io_dispatcher() = runBlocking<Unit> {
+        val threads = mutableListOf<String>()
+        val recording = object : Aead {
+            override fun encrypt(plaintext: ByteArray, associatedData: ByteArray): ByteArray =
+                aead.encrypt(plaintext, associatedData).also { threads += Thread.currentThread().name.substringBefore(" @") }
+            override fun decrypt(ciphertext: ByteArray, associatedData: ByteArray): ByteArray = aead.decrypt(ciphertext, associatedData)
+        }
+        val executor = java.util.concurrent.Executors.newSingleThreadExecutor { Thread(it, "event-io") }
+        try {
+            val repository = EventRepository(EventStore(file(), recording), io = executor.asCoroutineDispatcher()) { now }
+
+            repository.createEvent(info())
+
+            assertEquals(listOf("event-io"), threads)
+        } finally {
+            executor.shutdown()
+        }
+    }
+
+    @Test
+    fun the_stored_event_is_read_only_when_loaded() = runBlocking<Unit> {
+        repo().applyScanned(entranceText, deviceSecure = false)
+        val fresh = EventRepository(EventStore(file(), aead)) { now }
+        val before = fresh.mode.value
+
+        fresh.load()
+
+        assertEquals(EventMode.None, before)
+        assertTrue(fresh.mode.value is EventMode.Guest)
+    }
+
+    @Test
+    fun a_change_before_loading_is_judged_against_the_stored_event() = runBlocking<Unit> {
+        repo().applyScanned(teamText, deviceSecure = true)
+        val fresh = EventRepository(EventStore(file(), aead)) { now }
+
+        val switched = fresh.switchToGuest()
+
+        assertTrue(switched)
+        assertEquals(team, (fresh.mode.value as EventMode.Guest).keptTeam)
+    }
+
+    @Test
+    fun the_storage_key_is_fetched_only_when_the_event_is_read() = runBlocking<Unit> {
+        var fetched = false
+        val repository = EventRepository(EventStore(file(), lazy { fetched = true; aead })) { now }
+        val fetchedBefore = fetched
+
+        repository.load()
+
+        assertFalse(fetchedBefore)
+        assertTrue(fetched)
+    }
+
+    @Test
+    fun starts_without_event() = runBlocking<Unit> {
         assertEquals(EventMode.None, repo().mode.value)
     }
 
     @Test
-    fun guest_code_persists_across_instances() {
+    fun guest_code_persists_across_instances() = runBlocking<Unit> {
         val joined = repo().applyScanned(entranceText, deviceSecure = false)
         assertTrue(joined is ScanOutcome.Joined)
         val mode = repo().mode.value
@@ -58,20 +118,20 @@ class EventRepositoryTest {
     }
 
     @Test
-    fun stored_file_does_not_contain_the_code_in_clear() {
+    fun stored_file_does_not_contain_the_code_in_clear() = runBlocking<Unit> {
         repo().applyScanned(teamText, deviceSecure = true)
         assertFalse(file().readBytes().decodeToString().contains("FLT1"))
     }
 
     @Test
-    fun team_code_needs_screen_lock() {
+    fun team_code_needs_screen_lock() = runBlocking<Unit> {
         val r = repo()
         assertEquals(ScanOutcome.Refused(RefusalReason.NO_SCREEN_LOCK), r.applyScanned(teamText, deviceSecure = false))
         assertEquals(EventMode.None, r.mode.value)
     }
 
     @Test
-    fun guest_upgrades_to_team_and_team_stays_team_on_entrance_scan() {
+    fun guest_upgrades_to_team_and_team_stays_team_on_entrance_scan() = runBlocking<Unit> {
         val r = repo()
         r.applyScanned(entranceText, deviceSecure = true)
         r.applyScanned(teamText, deviceSecure = true)
@@ -81,14 +141,14 @@ class EventRepositoryTest {
     }
 
     @Test
-    fun older_team_version_refused() {
+    fun older_team_version_refused() = runBlocking<Unit> {
         val r = repo()
         r.applyScanned(CodeFormat.encodeTeam(EventKeys.nextTeamVersion(team)), deviceSecure = true)
         assertEquals(ScanOutcome.Refused(RefusalReason.OLDER_TEAM_CODE), r.applyScanned(teamText, deviceSecure = true))
     }
 
     @Test
-    fun newer_team_version_accepted() {
+    fun newer_team_version_accepted() = runBlocking<Unit> {
         val r = repo()
         r.applyScanned(teamText, deviceSecure = true)
         r.applyScanned(CodeFormat.encodeTeam(EventKeys.nextTeamVersion(team)), deviceSecure = true)
@@ -96,7 +156,7 @@ class EventRepositoryTest {
     }
 
     @Test
-    fun conflicting_same_version_codes_end_on_the_same_winner() {
+    fun conflicting_same_version_codes_end_on_the_same_winner() = runBlocking<Unit> {
         val other = EventKeys.nextTeamVersion(team).let { it.copyForTest(version = 1) }
         val a = repo().also { it.applyScanned(teamText, true) }
         val outcome = a.applyScanned(CodeFormat.encodeTeam(other), true) as ScanOutcome.Joined
@@ -108,7 +168,7 @@ class EventRepositoryTest {
     }
 
     @Test
-    fun other_event_while_one_is_active_is_refused() {
+    fun other_event_while_one_is_active_is_refused() = runBlocking<Unit> {
         val r = repo()
         r.applyScanned(entranceText, true)
         val otherEntrance = CodeFormat.encodeEntrance(EventKeys.entranceFor(EventKeys.newEvent(info(id = 2))))
@@ -116,7 +176,7 @@ class EventRepositoryTest {
     }
 
     @Test
-    fun code_with_unusable_keys_is_invalid_and_not_stored() {
+    fun code_with_unusable_keys_is_invalid_and_not_stored() = runBlocking<Unit> {
         val bad = fairylight.core.event.EntranceCode(team.event, byteArrayOf(9, 9, 9), EventKeys.entranceFor(team).wristKey)
         val r = repo()
         assertEquals(ScanOutcome.Refused(RefusalReason.INVALID_CODE), r.applyScanned(CodeFormat.encodeEntrance(bad), true))
@@ -125,7 +185,7 @@ class EventRepositoryTest {
     }
 
     @Test
-    fun newer_team_version_with_changed_keys_is_refused() {
+    fun newer_team_version_with_changed_keys_is_refused() = runBlocking<Unit> {
         val r = repo()
         r.applyScanned(teamText, true)
         val impostor = EventKeys.newEvent(info()).let { fairylight.core.event.TeamCode(it.event.copy(version = 2), it.teamKey, it.signingKey, it.wristPrivateKey) }
@@ -134,7 +194,7 @@ class EventRepositoryTest {
     }
 
     @Test
-    fun guest_refuses_entrance_code_with_same_event_but_other_keys() {
+    fun guest_refuses_entrance_code_with_same_event_but_other_keys() = runBlocking<Unit> {
         val r = repo()
         r.applyScanned(entranceText, true)
         val fake = EventKeys.entranceFor(EventKeys.newEvent(info()))
@@ -143,7 +203,7 @@ class EventRepositoryTest {
     }
 
     @Test
-    fun team_refuses_entrance_code_with_other_keys() {
+    fun team_refuses_entrance_code_with_other_keys() = runBlocking<Unit> {
         val r = repo()
         r.applyScanned(teamText, true)
         val fake = EventKeys.entranceFor(EventKeys.newEvent(info()))
@@ -151,7 +211,7 @@ class EventRepositoryTest {
     }
 
     @Test
-    fun guest_refuses_team_code_whose_keys_do_not_match_the_entrance() {
+    fun guest_refuses_team_code_whose_keys_do_not_match_the_entrance() = runBlocking<Unit> {
         val r = repo()
         r.applyScanned(entranceText, true)
         val impostor = EventKeys.newEvent(info())
@@ -160,7 +220,7 @@ class EventRepositoryTest {
     }
 
     @Test
-    fun store_without_file_keeps_nothing() {
+    fun store_without_file_keeps_nothing() = runBlocking<Unit> {
         val memoryOnly = EventRepository(EventStore(null, aead)) { now }
         memoryOnly.applyScanned(entranceText, true)
         assertTrue(memoryOnly.mode.value is EventMode.Guest)
@@ -173,7 +233,7 @@ class EventRepositoryTest {
     }
 
     @Test
-    fun storage_failure_refuses_instead_of_crashing() {
+    fun storage_failure_refuses_instead_of_crashing() = runBlocking<Unit> {
         val r = EventRepository(EventStore(file(), failingAead)) { now }
         assertEquals(ScanOutcome.Refused(RefusalReason.NOT_SAVED), r.applyScanned(entranceText, true))
         assertEquals(EventMode.None, r.mode.value)
@@ -182,31 +242,31 @@ class EventRepositoryTest {
     }
 
     @Test
-    fun unreadable_file_means_no_event() {
+    fun unreadable_file_means_no_event() = runBlocking<Unit> {
         file().mkdirs()
         assertEquals(EventMode.None, repo().mode.value)
     }
 
     @Test
-    fun garbage_is_invalid() {
+    fun garbage_is_invalid() = runBlocking<Unit> {
         assertEquals(ScanOutcome.Refused(RefusalReason.INVALID_CODE), repo().applyScanned("hello", true))
     }
 
     @Test
-    fun expired_code_refused() {
+    fun expired_code_refused() = runBlocking<Unit> {
         now += 11 * hour
         assertEquals(ScanOutcome.Refused(RefusalReason.EXPIRED), repo().applyScanned(entranceText, true))
     }
 
     @Test
-    fun clock_warning_when_phone_clock_is_far_before_creation() {
+    fun clock_warning_when_phone_clock_is_far_before_creation() = runBlocking<Unit> {
         now -= 2 * hour
         val outcome = repo().applyScanned(entranceText, true) as ScanOutcome.Joined
         assertTrue(outcome.clockWarning)
     }
 
     @Test
-    fun expired_event_is_wiped_and_open_items_delay_it() {
+    fun expired_event_is_wiped_and_open_items_delay_it() = runBlocking<Unit> {
         repo().applyScanned(entranceText, true)
         now += 10 * hour
         val r = repo()
@@ -218,7 +278,7 @@ class EventRepositoryTest {
     }
 
     @Test
-    fun leave_clears_storage() {
+    fun leave_clears_storage() = runBlocking<Unit> {
         val r = repo()
         r.applyScanned(entranceText, true)
         r.leave()
@@ -226,14 +286,14 @@ class EventRepositoryTest {
     }
 
     @Test
-    fun corrupted_file_means_no_event() {
+    fun corrupted_file_means_no_event() = runBlocking<Unit> {
         repo().applyScanned(entranceText, true)
         file().writeBytes(byteArrayOf(1, 2, 3))
         assertEquals(EventMode.None, repo().mode.value)
     }
 
     @Test
-    fun create_event_makes_this_phone_team_and_new_version_bumps() {
+    fun create_event_makes_this_phone_team_and_new_version_bumps() = runBlocking<Unit> {
         val r = repo()
         val created = r.createEvent(info(id = 5))
         assertEquals((r.mode.value as EventMode.Team).team, created)
@@ -244,7 +304,7 @@ class EventRepositoryTest {
 
 
     @Test
-    fun switching_to_guest_keeps_the_team_code_and_back_needs_no_scan() {
+    fun switching_to_guest_keeps_the_team_code_and_back_needs_no_scan() = runBlocking<Unit> {
         val events = repo()
         events.applyScanned(teamText, deviceSecure = true)
         assertTrue(events.switchToGuest())
@@ -257,7 +317,7 @@ class EventRepositoryTest {
     }
 
     @Test
-    fun only_a_team_phone_can_switch_to_guest_and_only_a_kept_team_code_switches_back() {
+    fun only_a_team_phone_can_switch_to_guest_and_only_a_kept_team_code_switches_back() = runBlocking<Unit> {
         val events = repo()
         assertFalse(events.switchToGuest())
         events.applyScanned(entranceText, deviceSecure = false)
@@ -266,7 +326,7 @@ class EventRepositoryTest {
     }
 
     @Test
-    fun scanning_the_guest_code_in_guest_mode_keeps_the_team_code() {
+    fun scanning_the_guest_code_in_guest_mode_keeps_the_team_code() = runBlocking<Unit> {
         val events = repo()
         events.applyScanned(teamText, deviceSecure = true)
         events.switchToGuest()
@@ -275,7 +335,7 @@ class EventRepositoryTest {
     }
 
     @Test
-    fun scanning_the_team_code_in_guest_mode_switches_back() {
+    fun scanning_the_team_code_in_guest_mode_switches_back() = runBlocking<Unit> {
         val events = repo()
         events.applyScanned(teamText, deviceSecure = true)
         events.switchToGuest()
@@ -284,7 +344,7 @@ class EventRepositoryTest {
     }
 
     @Test
-    fun a_newer_team_code_in_guest_mode_switches_back_to_it_and_an_older_one_is_refused() {
+    fun a_newer_team_code_in_guest_mode_switches_back_to_it_and_an_older_one_is_refused() = runBlocking<Unit> {
         val events = repo()
         val newer = EventKeys.nextTeamVersion(team)
         events.applyScanned(teamText, deviceSecure = true)
@@ -298,14 +358,14 @@ class EventRepositoryTest {
     }
 
     @Test
-    fun a_damaged_guest_mode_record_starts_without_event() {
+    fun a_damaged_guest_mode_record_starts_without_event() = runBlocking<Unit> {
         EventStore(file(), aead).write("guest-mode:not a code")
         assertEquals(EventMode.None, repo().mode.value)
         assertFalse(file().exists())
     }
 
     @Test
-    fun leaving_in_guest_mode_removes_the_kept_team_code() {
+    fun leaving_in_guest_mode_removes_the_kept_team_code() = runBlocking<Unit> {
         val events = repo()
         events.applyScanned(teamText, deviceSecure = true)
         events.switchToGuest()

@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.text.style.TextOverflow
 import fairylight.core.team.MemberStatus
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -22,7 +21,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -35,7 +33,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.ui.semantics.Role
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -50,30 +47,45 @@ import fairylight.core.event.TeamCode
 import fairylight.core.team.TeamMessage
 import fairylight.sunken.dev.R
 import fairylight.sunken.dev.ui.common.focusOnShow
+import fairylight.sunken.dev.ui.common.SectionHeader
+import fairylight.sunken.dev.ui.common.ChoiceChips
+import fairylight.sunken.dev.ui.theme.card
+import fairylight.sunken.dev.ui.common.EmptyState
+import androidx.compose.material.icons.Icons
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.material.icons.filled.AccountCircle
 
-/** Team tab: own status, the teammates with their status, and missing persons. */
+/** Team tab: own status, the teammates with their status, and missing persons; [top] as in [AlertsTab]. */
 @Composable
-internal fun TeamToolsTab(team: TeamCode, ui: TeamUi, actions: TeamActions) {
+internal fun TeamToolsTab(team: TeamCode, ui: TeamUi, actions: TeamActions, top: @Composable (gap: Modifier) -> Unit = {}) {
     var reportingMissing by rememberSaveable { mutableStateOf(false) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item { SectionTitle(stringResource(R.string.team_my_status)) }
         item {
-            // Radio choices, not toggles: a member is either free or busy.
-            Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                StatusChoice(stringResource(R.string.team_free), selected = !ui.busy, onClick = { actions.setBusy(false) }, modifier = Modifier.weight(1f))
-                StatusChoice(stringResource(R.string.team_busy), selected = ui.busy, onClick = { actions.setBusy(true) }, modifier = Modifier.weight(1f))
+            Column {
+                top(Modifier.padding(bottom = 12.dp))
+                SectionTitle(stringResource(R.string.team_my_status))
             }
         }
+        item {
+            // Radio choices, not toggles: a member is either free or busy.
+            ChoiceChips(
+                listOf(false, true),
+                selected = ui.busy,
+                label = { busy -> stringResource(if (busy) R.string.team_busy else R.string.team_free) },
+                onSelect = actions.setBusy,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
         item { SectionTitle(stringResource(R.string.team_status_title)) }
-        if (ui.statuses.isEmpty()) item { Text(stringResource(R.string.team_status_empty), style = MaterialTheme.typography.bodyLarge) }
+        if (ui.statuses.isEmpty()) item { EmptyState(rememberVectorPainter(Icons.Filled.AccountCircle), stringResource(R.string.team_status_empty), compact = true) }
         items(ui.statuses, key = { "s" + it.member }) { status -> TeammateRow(status, ui.wallNow, ui.batteries[status.member]) }
         item { SectionTitle(stringResource(R.string.missing_title)) }
         item { OutlinedButton(onClick = { reportingMissing = true }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.missing_report)) } }
         items(ui.missing, key = { "m" + it.id.value }) { person ->
-            MissingCard(person, onFound = { actions.markFound(person.id) })
+            MissingCard(person, onFound = { actions.markFound(person.id) }, pending = ui.held == Held(HeldKind.FOUND, person.id))
         }
     }
-    if (reportingMissing) MissingDialog(team, onSend = { who, note -> reportingMissing = false; actions.reportMissing(who, note) }, onDismiss = { reportingMissing = false })
+    if (reportingMissing) MissingDialog(onSend = { who, note -> reportingMissing = false; actions.reportMissing(who, note) }, onDismiss = { reportingMissing = false })
 }
 
 /** One teammate: name with pronouns, free or busy, when the status was last updated and the phone's battery. */
@@ -86,22 +98,24 @@ private fun TeammateRow(status: MemberStatus, wallNow: Long, battery: BatteryLev
             else -> R.string.team_status_free
         },
     )
+    // Red stays for what needs action now (calls, missing persons); busy is just a state.
     val (pill, onPill) = if (status.busy) {
-        MaterialTheme.colorScheme.errorContainer to MaterialTheme.colorScheme.onErrorContainer
+        MaterialTheme.colorScheme.secondaryContainer to MaterialTheme.colorScheme.onSecondaryContainer
     } else {
         MaterialTheme.colorScheme.tertiaryContainer to MaterialTheme.colorScheme.onTertiaryContainer
     }
     Surface(
-        shape = MaterialTheme.shapes.large,
+        shape = MaterialTheme.shapes.card,
         color = MaterialTheme.colorScheme.surfaceContainer,
         modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
     ) {
         Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(status.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                // The pronouns move below a name that leaves them no room; neither is ever cut.
+                FlowRow(itemVerticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(status.name, style = MaterialTheme.typography.titleMedium)
                     status.pronouns?.let {
-                        Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                        Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
                 // The battery moves to a line of its own when both do not fit (narrow phones, large text).
@@ -115,8 +129,8 @@ private fun TeammateRow(status: MemberStatus, wallNow: Long, battery: BatteryLev
                 }
             }
             if (status.left) {
-                // Left: an empty pill with a dotted red outline, so it reads as "no longer here".
-                val outline = MaterialTheme.colorScheme.error
+                // Left: an empty pill with a dotted outline, so it reads as "no longer here".
+                val outline = MaterialTheme.colorScheme.outline
                 Text(
                     state,
                     style = MaterialTheme.typography.labelLarge,
@@ -144,53 +158,38 @@ private fun TeammateRow(status: MemberStatus, wallNow: Long, battery: BatteryLev
 }
 
 @Composable
-private fun StatusChoice(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier) {
-    Surface(
-        shape = MaterialTheme.shapes.medium,
-        color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
-        contentColor = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
-        modifier = modifier.selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
-    ) {
-        Row(Modifier.heightIn(min = 48.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            RadioButton(selected = selected, onClick = null)
-            Text(label, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 8.dp))
-        }
-    }
-}
-
-@Composable
 private fun SectionTitle(text: String) {
-    Text(text, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 8.dp).semantics { heading() })
+    SectionHeader(text, Modifier.padding(top = 8.dp))
 }
 
 
+/** Like reporting a sighting: a full-screen page with one large Send button the keyboard never hides. */
 @Composable
-private fun MissingDialog(team: TeamCode, onSend: (String, String) -> Unit, onDismiss: () -> Unit) {
+private fun MissingDialog(onSend: (String, String) -> Unit, onDismiss: () -> Unit) {
     var who by rememberSaveable { mutableStateOf("") }
     var note by rememberSaveable { mutableStateOf("") }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.missing_report)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(
-                    value = who,
-                    onValueChange = { who = it.take(TeamMessage.MAX_WHO_LENGTH) },
-                    label = { Text(stringResource(R.string.missing_who)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth().focusOnShow(),
-                )
-                OutlinedTextField(
-                    value = note,
-                    onValueChange = { note = it.take(TeamMessage.MAX_NOTE_LENGTH) },
-                    label = { Text(stringResource(R.string.missing_note)) },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-        },
-        confirmButton = { TextButton(enabled = MISSING_WHO.limit(who).isNotEmpty(), onClick = { onSend(who, note) }) { Text(stringResource(R.string.sighting_send)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.bulb_confirm_cancel)) } },
-    )
+    ActionSheet(
+        title = stringResource(R.string.missing_report),
+        actionLabel = stringResource(R.string.sighting_send),
+        actionEnabled = MISSING_WHO.limit(who).isNotEmpty(),
+        onAction = { onSend(who, note) },
+        onDismiss = onDismiss,
+    ) {
+        OutlinedTextField(
+            value = who,
+            onValueChange = { who = it.take(TeamMessage.MAX_WHO_LENGTH) },
+            label = { Text(stringResource(R.string.missing_who)) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth().focusOnShow(),
+        )
+        OutlinedTextField(
+            value = note,
+            onValueChange = { note = it.take(TeamMessage.MAX_NOTE_LENGTH) },
+            label = { Text(stringResource(R.string.missing_note)) },
+            maxLines = 4,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
 }
 
 /** Missing persons are described freely: a name, a number or what they look like. */

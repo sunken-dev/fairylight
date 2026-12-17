@@ -1,6 +1,9 @@
 package fairylight.sunken.dev.ui.team
 
 import androidx.compose.foundation.layout.Arrangement
+import fairylight.sunken.dev.ui.common.EmptyState
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.material.icons.filled.Place
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -32,8 +35,8 @@ import fairylight.core.team.NetworkDevice
 import fairylight.core.team.TeamMessage
 import fairylight.sunken.dev.R
 import fairylight.sunken.dev.ui.common.AppTopBar
-import fairylight.sunken.dev.ui.guest.GuestStatusCard
-import fairylight.sunken.dev.ui.guest.StatusTone
+import fairylight.sunken.dev.ui.common.WarningBanner
+import fairylight.sunken.dev.ui.theme.card
 
 /**
  * A device that missed three heartbeats is shown as silent, and its links as broken. Team phones
@@ -74,12 +77,17 @@ fun NetworkScreen(event: EventInfo, devices: List<NetworkDevice>, wallNow: Long,
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(pluralStringResource(R.plurals.network_devices, devices.size, devices.size), style = MaterialTheme.typography.titleMedium)
                     Text(pluralStringResource(R.plurals.network_hint, event.heartbeatMinutes, event.heartbeatMinutes), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    if (isolated > 0) GuestStatusCard(pluralStringResource(R.plurals.network_isolated, isolated, isolated), StatusTone.WARNING)
-                    if (silent > 0) GuestStatusCard(pluralStringResource(R.plurals.network_silent, silent, silent), StatusTone.WARNING)
+                    if (isolated > 0) WarningBanner(pluralStringResource(R.plurals.network_isolated, isolated, isolated))
+                    if (silent > 0) WarningBanner(pluralStringResource(R.plurals.network_silent, silent, silent))
                 }
             }
+            if (devices.isEmpty()) {
+                item(key = "empty") { EmptyState(rememberVectorPainter(Icons.Filled.Place), stringResource(R.string.network_empty)) }
+            } else {
+                // The overview first, the details of each device below it.
+                item(key = "graph") { NetworkGraph(event, devices, wallNow) }
+            }
             items(sorted, key = { it.member }) { device -> DeviceCard(event, device, devices, wallNow) }
-            if (devices.isNotEmpty()) item(key = "graph") { NetworkGraph(event, devices, wallNow) }
         }
     }
 }
@@ -101,7 +109,7 @@ private fun DeviceCard(event: EventInfo, device: NetworkDevice, all: List<Networ
     val warn = silent || cutOff
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.extraLarge,
+        shape = MaterialTheme.shapes.card,
         colors = CardDefaults.cardColors(
             containerColor = if (warn) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceContainer,
             contentColor = if (warn) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSurface,

@@ -1,0 +1,7 @@
+# Written by Fairylight v0.1.0 (tag v0.1.0) from WireSamples. Never edit: this is what phones and posters of that release hold.
+presence f111223344e241556677880000
+presence-of-a-beacon-with-an-open-call f111223344e241ffffffff0304
+alert f201020304050607080103e241
+alert-without-zone f2fffffffffffffffeff00e241
+event-tag -7615
+digest 353227244

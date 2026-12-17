@@ -22,10 +22,35 @@ class LockScreenCallActivityTest {
     }
 
     @Test
-    fun it_stays_out_of_recents_and_history_and_keeps_portrait() {
+    fun it_stays_out_of_recents_and_history_and_turns_with_the_phone() {
         assertTrue(info.flags and ActivityInfo.FLAG_EXCLUDE_FROM_RECENTS != 0)
         assertTrue(info.flags and ActivityInfo.FLAG_NO_HISTORY != 0)
-        assertEquals(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT, info.screenOrientation)
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED, info.screenOrientation)
         assertEquals(false, info.exported)
+    }
+
+    private val accessibility = app.getSystemService(android.view.accessibility.AccessibilityManager::class.java)
+
+    @Test
+    fun without_assistive_services_a_hold_has_to_start_within_three_seconds() {
+        val timing = holdTiming(accessibility)
+
+        assertEquals(HoldTiming(keepOpen = false, startMillis = fairylight.sunken.dev.ui.guest.HOLD_START_MILLIS), timing)
+    }
+
+    @Test
+    fun any_assistive_service_keeps_the_call_screen_open() {
+        org.robolectric.Shadows.shadowOf(accessibility).setEnabled(true)
+
+        val timing = holdTiming(accessibility)
+
+        assertTrue(timing.keepOpen)
+    }
+
+    @Test
+    fun the_main_screens_turn_with_the_phone() {
+        val main = app.packageManager.getActivityInfo(ComponentName(app, fairylight.sunken.dev.MainActivity::class.java), 0)
+
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED, main.screenOrientation)
     }
 }

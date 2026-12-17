@@ -23,23 +23,27 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import fairylight.sunken.dev.ui.theme.PracticeBannerContainer
+import fairylight.sunken.dev.ui.theme.card
+import fairylight.sunken.dev.ui.common.liveArea
 import fairylight.sunken.dev.ui.theme.PracticeBannerContent
 
 enum class StatusTone { PROGRESS, GOOD, WARNING, INFO, PRACTICE }
 
-/** One status line: icon plus text, never color alone, announced when it changes. */
+/**
+ * One status line: icon plus text, never color alone, announced when it changes. Inside a
+ * [liveArea] the card is [inLiveArea]: its text is merged into that area's stop and announced by
+ * it, its action stays its own.
+ */
 @Composable
 fun GuestStatusCard(
     text: String,
     tone: StatusTone,
     modifier: Modifier = Modifier,
-    liveRegion: LiveRegionMode = LiveRegionMode.Polite,
-    announcementPrefix: String? = null,
+    inLiveArea: Boolean = false,
     /** A small action at the end of the card, e.g. "I'm okay now"; it never adds a card of its own. */
     action: (@Composable () -> Unit)? = null,
 ) {
@@ -47,10 +51,14 @@ fun GuestStatusCard(
     val reducedMotion = LocalReducedMotion.current
     Card(
         // A new text of another length grows or shrinks the card smoothly instead of snapping.
-        modifier = modifier.fillMaxWidth().then(if (reducedMotion) Modifier else Modifier.animateContentSize()).semantics(mergeDescendants = true) {
-            this.liveRegion = liveRegion
-            if (announcementPrefix != null) contentDescription = announcementPrefix + text
-        },
+        modifier = modifier.fillMaxWidth().then(if (reducedMotion) Modifier else Modifier.animateContentSize()).then(
+            if (inLiveArea) {
+                Modifier
+            } else {
+                Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }
+            },
+        ),
+        shape = MaterialTheme.shapes.card,
         colors = CardDefaults.cardColors(containerColor = container, contentColor = content),
     ) {
         Row(
@@ -60,7 +68,11 @@ fun GuestStatusCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(icon, contentDescription = null)
-            Text(text, style = MaterialTheme.typography.titleMedium, modifier = if (action != null) Modifier.weight(1f) else Modifier)
+            Text(
+                text,
+                style = MaterialTheme.typography.titleMedium,
+                modifier = if (action != null) Modifier.weight(1f) else Modifier,
+            )
             action?.invoke()
         }
     }

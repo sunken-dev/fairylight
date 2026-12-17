@@ -17,6 +17,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import fairylight.sunken.dev.ui.common.focusRing
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -40,8 +42,7 @@ import fairylight.sunken.dev.event.EventMode
 import fairylight.sunken.dev.event.RefusalReason
 import fairylight.sunken.dev.event.ScanOutcome
 import fairylight.sunken.dev.event.event
-import fairylight.sunken.dev.ui.guest.GuestStatusCard
-import fairylight.sunken.dev.ui.guest.StatusTone
+import fairylight.sunken.dev.ui.common.WarningBanner
 
 @Composable
 fun ScanResultContent(
@@ -68,8 +69,8 @@ fun ScanResultContent(
                     stringResource(if (outcome.mode is EventMode.Team) R.string.scan_joined_team_text else R.string.scan_joined_guest_text),
                     style = MaterialTheme.typography.bodyLarge,
                 )
-                if (outcome.clockWarning) GuestStatusCard(stringResource(R.string.scan_clock_warning), StatusTone.WARNING)
-                if (outcome.conflict) GuestStatusCard(stringResource(R.string.scan_conflict), StatusTone.WARNING)
+                if (outcome.clockWarning) WarningBanner(stringResource(R.string.scan_clock_warning))
+                if (outcome.conflict) WarningBanner(stringResource(R.string.scan_conflict))
                 // Asked now, so a guest in trouble only has to hold the firefly.
                 val identity = (outcome.mode as? EventMode.Guest)?.entrance?.event?.identity?.takeIf { it.allowsNumber }
                 var number by rememberSaveable { mutableStateOf("") }
@@ -98,17 +99,39 @@ fun ScanResultContent(
     }
 }
 
+/**
+ * Asks before a code from outside the app (link, NFC, shared text or picture) is joined: which
+ * event, and whether this phone joins as a guest or as a team phone.
+ */
+@Composable
+fun JoinConfirmContent(offered: OfferedCode, onJoin: () -> Unit, onCancel: () -> Unit, modifier: Modifier = Modifier) {
+    fairylight.sunken.dev.ui.common.CenteredColumn(modifier) {
+        Heading(stringResource(R.string.import_confirm_title))
+        Text(offered.eventName, style = MaterialTheme.typography.titleLarge)
+        Text(
+            stringResource(if (offered.team) R.string.import_confirm_team else R.string.import_confirm_guest),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Button(onClick = onJoin, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.import_join)) }
+        OutlinedButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.bulb_confirm_cancel)) }
+    }
+}
+
 /** Takes focus when it appears, so TalkBack reads the result even though the camera view just vanished. */
 @Composable
 private fun Heading(text: String) {
     val focus = remember { FocusRequester() }
+    val interaction = remember { MutableInteractionSource() }
     LaunchedEffect(text) { focus.requestFocus() }
     Text(
         text,
         style = MaterialTheme.typography.headlineSmall,
         modifier = Modifier
+            .focusRing(interaction, MaterialTheme.shapes.small)
+            .padding(4.dp)
             .focusRequester(focus)
-            .focusable()
+            .focusable(interactionSource = interaction)
             .semantics {
                 heading()
                 liveRegion = LiveRegionMode.Polite

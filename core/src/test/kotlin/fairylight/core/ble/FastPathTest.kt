@@ -1,6 +1,11 @@
 package fairylight.core.ble
 
+import fairylight.core.AlertReply
+import fairylight.core.CancelProof
 import fairylight.core.EventId
+import fairylight.core.GuestCancel
+import fairylight.core.ReplyKind
+import fairylight.core.ReplyVerifier
 import fairylight.core.FakeClock
 import fairylight.core.GuestAlert
 import fairylight.core.MessageId
@@ -46,6 +51,68 @@ class FastPathTest {
         val current = fast.current()
         assertEquals(FastPath.MAX_RELAYED, current.size)
         assertEquals(MessageId(99), current.first().alertId)
+    }
+
+    private val alertId = MessageId(1)
+    private fun alert() = envelope(GuestAlert(null), id = alertId, eventId = EventId(7))
+    private fun coming() = envelope(AlertReply(alertId, ReplyKind.COMING, ByteArray(64)), eventId = EventId(7))
+    private fun pathTrusting(signed: Boolean?) = FastPath(clock, replyVerifier = { signed?.let { ok -> ReplyVerifier { _, _ -> ok } } }) { EventId(7) }
+
+    @Test
+    fun a_signed_coming_reply_ends_the_relay_of_its_alert() {
+        val fast = pathTrusting(signed = true)
+        fast.relay(alert())
+
+        fast.relay(coming())
+
+        assertTrue(fast.current().isEmpty())
+    }
+
+    @Test
+    fun a_coming_reply_that_cannot_be_verified_keeps_the_relay() {
+        val forged = pathTrusting(signed = false)
+        val withoutEventCode = pathTrusting(signed = null)
+        listOf(forged, withoutEventCode).forEach { it.relay(alert()) }
+
+        listOf(forged, withoutEventCode).forEach { it.relay(coming()) }
+
+        assertEquals(listOf(alertId), forged.current().map { it.alertId })
+        assertEquals(listOf(alertId), withoutEventCode.current().map { it.alertId })
+    }
+
+    @Test
+    fun a_received_reply_keeps_the_relay() {
+        val fast = pathTrusting(signed = true)
+        fast.relay(alert())
+
+        fast.relay(envelope(AlertReply(alertId, ReplyKind.RECEIVED, ByteArray(64)), eventId = EventId(7)))
+
+        assertEquals(1, fast.current().size)
+    }
+
+    @Test
+    fun the_guests_own_cancel_ends_the_relay_and_a_forged_one_does_not() {
+        val secret = CancelProof.newSecret(kotlin.random.Random(1))
+        val call = CancelProof.alertIdFor(secret)
+        val fast = FastPath(clock) { null }
+        fast.relay(envelope(GuestAlert(null), id = call))
+
+        fast.relay(envelope(GuestCancel(call, ByteArray(CancelProof.SECRET_BYTES))))
+        val afterForged = fast.current().size
+        fast.relay(envelope(GuestCancel(call, secret)))
+
+        assertEquals(1, afterForged)
+        assertTrue(fast.current().isEmpty())
+    }
+
+    @Test
+    fun a_settled_alert_heard_again_is_not_relayed() {
+        val fast = FastPath(clock) { EventId(7) }
+        fast.settle(alertId)
+
+        fast.relay(alert())
+
+        assertTrue(fast.current().isEmpty())
     }
 
     @Test

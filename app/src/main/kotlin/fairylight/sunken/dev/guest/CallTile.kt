@@ -29,6 +29,6 @@ object CallTile {
         call.showFallback -> R.string.tile_no_answer
         call.phase == GuestPhase.SENT -> R.string.tile_sent
         call.phase == GuestPhase.RECEIVED -> R.string.tile_received
-        else -> R.string.guest_state_coming
+        else -> R.string.tile_coming
     }
 }

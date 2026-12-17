@@ -61,7 +61,7 @@ class DebugTest {
         val texts = mapOf(
             Trend.WARMER to "Warmer – getting closer",
             Trend.COLDER to "Colder – moving away",
-            Trend.STEADY to "Steady",
+            Trend.STEADY to "Same distance",
             Trend.LOST to "Signal lost",
         )
         var trend by mutableStateOf(Trend.WARMER)
@@ -71,5 +71,21 @@ class DebugTest {
             rule.waitForIdle()
             rule.onNodeWithText(text).assertIsDisplayed()
         }
+    }
+
+    @Test
+    fun a_phone_in_range_is_described_in_words() {
+        rule.setContent {
+            FairylightTheme {
+                androidx.compose.foundation.layout.Column {
+                    PeerItem(PeerRow(PeerId(0x2a), rssi = -61, secondsSinceSync = 12), onFollow = {})
+                    PeerItem(PeerRow(PeerId(1), rssi = null, secondsSinceSync = null), onFollow = {})
+                }
+            }
+        }
+
+        rule.onNodeWithText("Phone 0000002a").assertIsDisplayed()
+        rule.onNodeWithText("-61 dBm · synced 12 seconds ago").assertIsDisplayed()
+        rule.onNodeWithText("? dBm · never synced").assertIsDisplayed()
     }
 }

@@ -43,6 +43,18 @@ class MeshNodeTest {
     }
 
     @Test
+    fun the_advertised_digest_drops_heartbeats_once_they_expire() = runTest {
+        val a = backgroundScope.node(InMemoryAir(), 1)
+        val alert = a.send(GuestAlert(zone = null), null)
+        a.send(TeamHeartbeat(1, byteArrayOf(1)), null)
+
+        clock.advance(MeshStore.HEARTBEAT_LIFETIME_MILLIS)
+        a.expireStale()
+
+        assertEquals(fairylight.core.ble.digestOf(listOf(alert.id)), a.digest.value)
+    }
+
+    @Test
     fun duplicates_delivered_once() = runTest {
         val air = InMemoryAir()
         val a = backgroundScope.node(air, 1)

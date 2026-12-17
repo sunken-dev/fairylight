@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Recomposer
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -58,6 +59,19 @@ class BulbButtonTest {
 
     private fun bulb() = rule.onNodeWithContentDescription(label)
 
+    private fun compositionChanges(): Long = Recomposer.runningRecomposers.value.sumOf { it.changeCount }
+
+    @Test
+    fun the_resting_glow_redraws_without_recomposing() {
+        show()
+        rule.mainClock.advanceTimeBy(100)
+        val before = compositionChanges()
+
+        rule.mainClock.advanceTimeBy(2_000)
+
+        assertEquals(before, compositionChanges())
+    }
+
     @Test
     fun it_tells_when_a_hold_starts_and_ends() {
         show()
@@ -91,6 +105,19 @@ class BulbButtonTest {
         bulb().performTouchInput { up() }
         rule.mainClock.advanceTimeBy(100)
         assertEquals(1, triggered)
+    }
+
+    @Test
+    fun a_call_from_the_firefly_feels_like_one_from_the_lock_screen() {
+        show()
+        bulb().performTouchInput { down(center) }
+        rule.mainClock.advanceTimeBy(2_100)
+        bulb().performTouchInput { up() }
+        rule.mainClock.advanceTimeBy(100)
+
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val vibrator = context.getSystemService(android.os.VibratorManager::class.java).defaultVibrator
+        org.junit.Assert.assertArrayEquals(fairylight.sunken.dev.haptics.SentHaptics.SENT, org.robolectric.Shadows.shadowOf(vibrator).pattern)
     }
 
     @Test
@@ -178,6 +205,48 @@ class BulbButtonTest {
         }
         bulb().performTouchInput { up() }
         rule.mainClock.advanceTimeBy(100)
+        assertEquals(0, triggered)
+    }
+
+    @Test
+    fun a_held_finger_may_drift_a_little_even_on_a_scrolling_screen() {
+        val scroll = androidx.compose.foundation.ScrollState(0)
+        rule.mainClock.autoAdvance = false
+        rule.setContent {
+            FairylightTheme {
+                Box(Modifier.height(400.dp)) {
+                    Column(Modifier.verticalScroll(scroll)) {
+                        Spacer(Modifier.height(100.dp))
+                        BulbButton(onTriggered = { triggered++ }, enabled = true)
+                        Spacer(Modifier.height(1_000.dp))
+                    }
+                }
+            }
+        }
+        val step = with(rule.density) { 10.dp.toPx() }
+        bulb().performTouchInput { down(center) }
+        rule.mainClock.advanceTimeBy(300)
+        repeat(3) {
+            bulb().performTouchInput { moveBy(androidx.compose.ui.geometry.Offset(0f, step)) }
+            rule.mainClock.advanceTimeBy(100)
+        }
+        rule.mainClock.advanceTimeBy(1_600)
+        bulb().performTouchInput { up() }
+        rule.mainClock.advanceTimeBy(100)
+
+        assertEquals(1, triggered)
+        assertEquals(0, scroll.value)
+    }
+
+    @Test
+    fun drifting_far_from_where_the_hold_started_cancels() {
+        show()
+        val far = with(rule.density) { 60.dp.toPx() }
+        bulb().performTouchInput { down(center) }
+        rule.mainClock.advanceTimeBy(300)
+        bulb().performTouchInput { moveBy(androidx.compose.ui.geometry.Offset(far, 0f)) }
+        rule.mainClock.advanceTimeBy(3_000)
+
         assertEquals(0, triggered)
     }
 

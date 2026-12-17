@@ -1,7 +1,6 @@
 package fairylight.sunken.dev.ui.practice
 
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -15,7 +14,7 @@ fun TourOffer(team: Boolean, onStart: () -> Unit, onLater: () -> Unit) {
         onDismissRequest = onLater,
         title = { Text(stringResource(R.string.tour_offer_title)) },
         text = { Text(stringResource(if (team) R.string.tour_offer_team else R.string.tour_offer_guest)) },
-        confirmButton = { Button(onClick = onStart) { Text(stringResource(R.string.tour_start)) } },
+        confirmButton = { TextButton(onClick = onStart) { Text(stringResource(R.string.tour_start)) } },
         dismissButton = { TextButton(onClick = onLater) { Text(stringResource(R.string.tour_later)) } },
     )
 }

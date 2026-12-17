@@ -1,5 +1,7 @@
 package fairylight.sunken.dev.ui.debug
 
+import fairylight.sunken.dev.ui.common.screenTitle
+import kotlinx.coroutines.launch
 import fairylight.sunken.dev.ui.common.transparentBarColors
 import androidx.compose.ui.graphics.Color
 import android.Manifest
@@ -29,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -48,11 +51,13 @@ import java.io.File
 fun DebugScreen(viewModel: DebugViewModel, techLog: TechLog, onBack: () -> Unit) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     Scaffold(
         containerColor = Color.Transparent,
         topBar = {
             CenterAlignedTopAppBar(
                 colors = transparentBarColors(),
+                modifier = Modifier.screenTitle(stringResource(R.string.debug_title)),
                 title = { Text(stringResource(R.string.debug_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -73,16 +78,7 @@ fun DebugScreen(viewModel: DebugViewModel, techLog: TechLog, onBack: () -> Unit)
             item { Line("messages=${ui.storedMessages} digest=${"%08x".format(ui.digest)}") }
             item { Section(stringResource(R.string.debug_peers)) }
             if (ui.peers.isEmpty()) item { Line(stringResource(R.string.debug_no_peers)) }
-            items(ui.peers, key = { it.peer.value }) { row ->
-                ListItem(
-                    supportingContent = {
-                        Text("rssi=${row.rssi ?: "?"} dBm · sync=${row.secondsSinceSync?.let { "${it}s ago" } ?: "never"}")
-                    },
-                    modifier = Modifier.clickable(role = Role.Button, onClickLabel = stringResource(R.string.debug_follow)) {
-                        viewModel.followWithMeter(row.peer)
-                    },
-                ) { Text("peer %08x".format(row.peer.value)) }
-            }
+            items(ui.peers, key = { it.peer.value }) { row -> PeerItem(row, onFollow = { viewModel.followWithMeter(row.peer) }) }
             ui.meterPeer?.let { peer ->
                 item { Section(stringResource(R.string.debug_meter, "%08x".format(peer.value))) }
                 item { MeterCard(trend = ui.trend, rssi = ui.peers.firstOrNull { it.peer == peer }?.rssi) }
@@ -92,7 +88,7 @@ fun DebugScreen(viewModel: DebugViewModel, techLog: TechLog, onBack: () -> Unit)
             item { Section(stringResource(R.string.debug_device)) }
             item { Line(deviceInfo(context)) }
             item {
-                Button(onClick = { shareLog(context, techLog) }, modifier = Modifier.padding(vertical = 16.dp)) {
+                Button(onClick = { scope.launch { shareLog(context, techLog) } }, modifier = Modifier.padding(vertical = 16.dp)) {
                     Text(stringResource(R.string.debug_export))
                 }
             }
@@ -123,8 +119,8 @@ private fun deviceInfo(context: Context): String {
     return "${Build.MANUFACTURER} ${Build.MODEL} · Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) · app ${BuildConfig.VERSION_NAME} · battery ${battery ?: "?"}% · $permissions"
 }
 
-private fun shareLog(context: Context, techLog: TechLog) {
-    val file = techLog.export(File(context.cacheDir, "logs"))
+private suspend fun shareLog(context: Context, techLog: TechLog) {
+    val file = techLog.export(File(context.cacheDir, "logs")) ?: return
     val uri = FileProvider.getUriForFile(context, "${context.packageName}.codes", file)
     val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     context.startActivity(Intent.createChooser(send, null))
@@ -132,3 +128,18 @@ private fun shareLog(context: Context, techLog: TechLog) {
 
 @Suppress("unused")
 private val keepManifestImport = Manifest.permission.BLUETOOTH
+
+/** One phone in range: its id, signal and when it last synced; tapping follows it with the meter. */
+@Composable
+internal fun PeerItem(row: PeerRow, onFollow: () -> Unit) {
+    val signal = row.rssi?.toString() ?: "?"
+    ListItem(
+        supportingContent = {
+            Text(
+                row.secondsSinceSync?.toInt()?.let { pluralStringResource(R.plurals.debug_peer_synced, it, signal, it) }
+                    ?: stringResource(R.string.debug_peer_never_synced, signal),
+            )
+        },
+        modifier = Modifier.clickable(role = Role.Button, onClickLabel = stringResource(R.string.debug_follow), onClick = onFollow),
+    ) { Text(stringResource(R.string.debug_peer, "%08x".format(row.peer.value))) }
+}

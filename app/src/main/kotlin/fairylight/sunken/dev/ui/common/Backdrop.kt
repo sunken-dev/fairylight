@@ -5,6 +5,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import fairylight.sunken.dev.ui.theme.Night
@@ -16,12 +19,15 @@ fun NightBackdrop(content: @Composable () -> Unit) {
         Modifier
             .fillMaxSize()
             .background(Night)
-            .background(
-                Brush.radialGradient(
-                    colors = listOf(Color(0xFF262341), Night),
-                    radius = 1_400f,
-                    center = androidx.compose.ui.geometry.Offset(540f, 0f),
-                ),
-            ),
+            .drawWithCache {
+                val (center, radius) = glowFor(size)
+                val glow = Brush.radialGradient(colors = listOf(GLOW, Night), center = center, radius = radius)
+                onDrawBehind { drawRect(glow) }
+            },
     ) { content() }
 }
+
+/** Centre and radius of the glow: top centre, reaching a little past the middle of the longer side, on every screen size. */
+internal fun glowFor(size: Size): Pair<Offset, Float> = Offset(size.width / 2, 0f) to size.maxDimension * 0.6f
+
+private val GLOW = Color(0xFF262341)

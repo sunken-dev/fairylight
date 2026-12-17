@@ -1,5 +1,7 @@
 package fairylight.sunken.dev.ui.guest
 
+import fairylight.sunken.dev.ui.theme.inactiveIndicator
+import fairylight.sunken.dev.ui.theme.card
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -12,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
@@ -19,6 +22,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -50,37 +55,63 @@ fun PublicAlertCarousel(alerts: List<ShownPublicAlert>, modifier: Modifier = Mod
     if (alerts.isEmpty()) return
     val pager = rememberPagerState { alerts.size }
     val reducedMotion = LocalReducedMotion.current
+    // Read by the pager when the page count changes, before its own content is composed again.
+    val shown by rememberUpdatedState(alerts)
     val newest = alerts.first().id
     // A new message is shown at once, wherever the guest had swiped to.
     LaunchedEffect(newest) { if (reducedMotion) pager.scrollToPage(0) else pager.animateScrollToPage(0) }
+    val tallestCard = remember(alerts) { TallestCard() }
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         SubcomposeLayout(Modifier.fillMaxWidth()) { constraints ->
             val loose = constraints.copy(minHeight = 0)
-            // Every card measured once (never drawn or read out): the row takes the tallest.
-            val tallest = alerts.indices.maxOf { i ->
-                subcompose("measure-${alerts[i].id.value}") {
-                    Box(Modifier.clearAndSetSemantics {}) { PublicAlertCard(alerts[i], i, alerts.size, live = false) }
-                }.maxOf { it.measure(loose).height }
+            // Every card measured (never drawn or read out) once per list, width and text size: the row takes the tallest.
+            val tallest = tallestCard.height(constraints.maxWidth, density, fontScale) {
+                alerts.indices.maxOf { i ->
+                    subcompose("measure-${alerts[i].id.value}") {
+                        Box(Modifier.clearAndSetSemantics {}) { PublicAlertCard(alerts[i], i, alerts.size, live = false) }
+                    }.maxOf { it.measure(loose).height }
+                }
             }
             val row = subcompose("pager") {
                 HorizontalPager(
                     state = pager,
-                    key = { alerts[it].id.value },
+                    key = { shown[it].id.value },
                     pageSpacing = 12.dp,
                     modifier = Modifier.fillMaxWidth().height(tallest.toDp()),
-                ) { page -> PublicAlertCard(alerts[page], page, alerts.size, live = page == 0, modifier = Modifier.fillMaxSize()) }
+                ) { page -> PublicAlertCard(shown[page], page, shown.size, live = page == 0, modifier = Modifier.fillMaxSize()) }
             }.map { it.measure(loose) }
             layout(constraints.maxWidth, row.maxOf { it.height }) { row.forEach { it.place(0, 0) } }
         }
-        if (alerts.size > MAX_DOTS) {
-            Text(
-                "${pager.currentPage + 1} / ${alerts.size}",
-                style = MaterialTheme.typography.labelLarge.merge(TextStyle(fontFeatureSettings = "tnum")),
-                modifier = Modifier.height(20.dp),
-            )
-        } else if (alerts.size > 1) {
-            PageDots(alerts.size, pager.currentPage)
+        PagePosition(pager, alerts.size)
+    }
+}
+
+/** The height of the tallest card, measured again only when the room for it or the text size changes. */
+private class TallestCard {
+    private var measuredFor: Triple<Int, Float, Float>? = null
+    private var height = 0
+
+    fun height(width: Int, density: Float, fontScale: Float, measure: () -> Int): Int {
+        val room = Triple(width, density, fontScale)
+        if (room != measuredFor) {
+            height = measure()
+            measuredFor = room
         }
+        return height
+    }
+}
+
+/** Reads the current page on its own, so swiping does not recompose (and re-measure) the cards. */
+@Composable
+private fun PagePosition(pager: PagerState, count: Int) {
+    if (count > MAX_DOTS) {
+        Text(
+            "${pager.currentPage + 1} / $count",
+            style = MaterialTheme.typography.labelLarge.merge(TextStyle(fontFeatureSettings = "tnum")),
+            modifier = Modifier.height(20.dp),
+        )
+    } else if (count > 1) {
+        PageDots(count, pager.currentPage)
     }
 }
 
@@ -94,7 +125,7 @@ private fun PublicAlertCard(alert: ShownPublicAlert, index: Int, count: Int, liv
             // The position is extra state: the text itself stays what TalkBack reads.
             if (count > 1) stateDescription = position
         },
-        shape = MaterialTheme.shapes.extraLarge,
+        shape = MaterialTheme.shapes.card,
         border = feedCardBorder(urgent = true),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer, contentColor = MaterialTheme.colorScheme.onErrorContainer),
     ) {
@@ -115,7 +146,7 @@ private fun PageDots(count: Int, current: Int) {
         repeat(count) { index ->
             val selected = index == current
             val color by animateColorAsState(
-                if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.inactiveIndicator,
                 label = "dot",
             )
             Box(Modifier.size(if (selected) 8.dp else 6.dp).background(color, CircleShape))

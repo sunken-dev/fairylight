@@ -2,6 +2,7 @@ package fairylight.sunken.dev.ui.setup
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -34,6 +35,27 @@ class SetupScreenTest {
                 )
             }
         }
+    }
+
+    @Test
+    fun opened_on_top_of_another_screen_it_has_a_back_arrow() {
+        rule.setContent {
+            FairylightTheme {
+                SetupStepContent(
+                    step = SetupStep.BLUETOOTH,
+                    permissionsPermanentlyDenied = false,
+                    vendor = VendorFamily.SAMSUNG,
+                    onPrimary = {},
+                    onOpenAppSettings = {},
+                    onOpenHelp = {},
+                    onBack = { calls += "back" },
+                )
+            }
+        }
+
+        rule.onNodeWithContentDescription("Back").performClick()
+
+        assertEquals(listOf("back"), calls)
     }
 
     @Test

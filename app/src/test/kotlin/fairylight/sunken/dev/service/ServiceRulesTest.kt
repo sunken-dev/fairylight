@@ -17,6 +17,17 @@ class ServiceRulesTest {
     private val event = EventInfo(EventId(1), "Party", 0, 10 * hour, 1, listOf("Bar"))
 
     @Test
+    fun a_change_made_before_waiting_starts_is_not_missed() {
+        val modes = kotlinx.coroutines.flow.MutableStateFlow("guest")
+        val seen = modes.value
+        modes.value = "none"
+
+        val next = kotlinx.coroutines.runBlocking { kotlinx.coroutines.withTimeoutOrNull(1_000) { modes.changeFrom(seen) } }
+
+        assertEquals("none", next)
+    }
+
+    @Test
     fun with_event_runs_until_expiry() {
         assertTrue(ServiceLifetime.shouldRun(nowWall = 9 * hour, event = event, switchedOffUntil = null, alertOpen = false))
         assertFalse(ServiceLifetime.shouldRun(nowWall = 10 * hour, event = event, switchedOffUntil = null, alertOpen = false))
@@ -55,12 +66,12 @@ class ServiceRulesTest {
     }
 
     @Test
-    fun tech_log_rotates_and_caps_size() {
-        val log = TechLog(tmp.root, maxBytes = 1_000) { 0L }
+    fun tech_log_rotates_and_caps_size() = kotlinx.coroutines.test.runTest {
+        val log = TechLog(tmp.root, maxBytes = 1_000, wallClock = { 0L }, writer = kotlinx.coroutines.test.StandardTestDispatcher(testScheduler))
         repeat(200) { log.log("radio", "message number $it with some padding") }
+        val export = log.export(tmp.newFolder("out"))!!
         val files = tmp.root.listFiles()!!.filter { it.name.startsWith("tech") }
         assertTrue(files.sumOf { it.length() } <= 2_000 + 200)
-        val export = log.export(tmp.newFolder("out"))
         assertTrue(export.readText().contains("message number 199"))
         assertFalse(export.readText().contains("message number 0 "))
     }

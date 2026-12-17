@@ -29,7 +29,7 @@ class ProfileDialogTest {
     @Test
     fun says_it_can_be_a_nickname_and_saves_name_with_pronouns() {
         show()
-        rule.onNodeWithText("Needn't be your real name", substring = true).assertExists()
+        rule.onNodeWithText("Doesn't have to be your real name", substring = true).assertExists()
         rule.onNodeWithText("Save").assertIsNotEnabled()
         rule.onNodeWithText("Name or nickname").performTextInput("Kim")
         rule.onNodeWithText("they/them").performScrollTo().performClick()

@@ -1,6 +1,8 @@
 package fairylight.sunken.dev.ui.guest
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -16,6 +18,8 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.onRoot
@@ -30,6 +34,9 @@ import fairylight.core.GuestPhase
 import fairylight.core.MessageId
 import fairylight.sunken.dev.ui.theme.FairylightTheme
 import org.junit.Rule
+import fairylight.sunken.dev.ui.common.controlsInLiveRegions
+import fairylight.sunken.dev.ui.common.liveAreaSaying
+import fairylight.sunken.dev.ui.common.said
 import androidx.compose.ui.unit.height
 import org.robolectric.annotation.Config
 import org.junit.Test
@@ -166,6 +173,26 @@ class GuestHomeScreenTest {
     }
 
     @Test
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE) // Real text measurement: long text wraps.
+    fun a_new_longer_public_alert_makes_the_row_taller() {
+        val short = fairylight.core.ShownPublicAlert(MessageId(1), 10, "Short")
+        val long = fairylight.core.ShownPublicAlert(MessageId(2), 20, "Please use the side exit next to the bar because the main stairs are being cleaned right now. ".repeat(3).trim())
+        var alerts by androidx.compose.runtime.mutableStateOf(listOf(short))
+        rule.setContent {
+            FairylightTheme {
+                GuestHomeScreen(ui = state(GuestPhase.IDLE), practiceBanner = false, onBulbTriggered = {}, onWristNumberSubmitted = {}, onOpenSettings = {}, publicAlerts = alerts)
+            }
+        }
+        val before = rule.onNodeWithText("Short").getBoundsInRoot().height
+
+        alerts = listOf(long, short)
+        rule.waitForIdle()
+
+        val after = rule.onNode(hasText(long.text) and SemanticsMatcher.keyIsDefined(SemanticsProperties.StateDescription)).getBoundsInRoot().height
+        assertTrue("$before before, $after after", after > before)
+    }
+
+    @Test
     fun many_public_alerts_show_a_counter_instead_of_dots() {
         val alerts = (10 downTo 1).map { fairylight.core.ShownPublicAlert(MessageId(it.toLong()), it.toLong(), "Message number $it") }
         rule.setContent {
@@ -207,6 +234,104 @@ class GuestHomeScreenTest {
         canAddWristNumber = canAddWrist,
     )
 
+    /** The status area's live region, below the one of the setup warning. */
+    private fun liveRegion() = rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion)).onLast()
+
+    private fun showChanging(initial: GuestUi, practice: Boolean = false): androidx.compose.runtime.MutableState<GuestUi> {
+        val ui = androidx.compose.runtime.mutableStateOf(initial)
+        rule.setContent {
+            FairylightTheme {
+                GuestHomeScreen(ui = ui.value, practiceBanner = practice, onBulbTriggered = {}, onWristNumberSubmitted = {}, onOpenSettings = {})
+            }
+        }
+        return ui
+    }
+
+    @Test
+    fun the_first_call_status_is_announced_by_the_live_region_that_was_already_there() {
+        val ui = showChanging(state(GuestPhase.IDLE))
+        val before = liveRegion().fetchSemanticsNode().id
+
+        ui.value = state(GuestPhase.SENT)
+        rule.waitForIdle()
+
+        val region = rule.onNode(liveAreaSaying("Sent. Waiting for the team.")).fetchSemanticsNode()
+        assertEquals(before, region.id)
+    }
+
+    @Test
+    fun a_warning_that_appears_is_announced_by_the_same_live_region() {
+        val ui = showChanging(state(GuestPhase.SENT))
+        val before = liveRegion().fetchSemanticsNode().id
+
+        ui.value = state(GuestPhase.SENT, fallback = true)
+        rule.waitForIdle()
+
+        val region = rule.onNode(liveAreaSaying("No answer yet. Go to the bar or the meeting point.")).fetchSemanticsNode()
+        assertEquals(before, region.id)
+        assertEquals("Sent. Waiting for the team. No answer yet. Go to the bar or the meeting point.", region.said())
+    }
+
+    @Test
+    fun a_setup_problem_that_appears_is_announced_by_the_live_region_that_was_already_there() {
+        var step by androidx.compose.runtime.mutableStateOf(fairylight.sunken.dev.setup.SetupStep.READY)
+        rule.setContent {
+            FairylightTheme {
+                GuestHomeScreen(ui = state(GuestPhase.IDLE), practiceBanner = false, onBulbTriggered = {}, onWristNumberSubmitted = {}, onOpenSettings = {}, setupStep = step)
+            }
+        }
+        val regions = rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion)).fetchSemanticsNodes().map { it.id }
+
+        step = fairylight.sunken.dev.setup.SetupStep.BLUETOOTH
+        rule.waitForIdle()
+
+        val region = rule.onNode(liveAreaSaying("Bluetooth is off", substring = true)).fetchSemanticsNode()
+        assertTrue("${region.id} in $regions", region.id in regions)
+    }
+
+    @Test
+    fun the_live_regions_hold_the_messages_and_only_their_own_actions() {
+        rule.setContent {
+            FairylightTheme {
+                GuestHomeScreen(
+                    ui = state(GuestPhase.SENT, fallback = true, noPeers = true), practiceBanner = false, onBulbTriggered = {}, onWristNumberSubmitted = {},
+                    onOpenSettings = {}, onScanCode = {}, onImOkay = {}, setupStep = fairylight.sunken.dev.setup.SetupStep.BLUETOOTH,
+                )
+            }
+        }
+
+        assertEquals(listOf("Fix", "I'm okay now"), rule.controlsInLiveRegions())
+        rule.onNode(hasText("Fix") and fairylight.sunken.dev.ui.common.hasClickLabel("Fix. Bluetooth is off")).assertExists()
+    }
+
+    @Test
+    fun someone_coming_is_announced_at_once() {
+        val ui = showChanging(state(GuestPhase.RECEIVED))
+
+        ui.value = state(GuestPhase.COMING)
+        rule.waitForIdle()
+
+        liveRegion().assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, androidx.compose.ui.semantics.LiveRegionMode.Assertive))
+    }
+
+    @Test
+    fun a_practice_status_is_announced_as_practice() {
+        showChanging(state(GuestPhase.SENT), practice = true)
+
+        val said = liveRegion().fetchSemanticsNode().said()
+
+        assertTrue(said, said.startsWith("Tour: "))
+    }
+
+    @Test
+    fun a_status_shown_in_the_live_region_stays_readable() {
+        show(state(GuestPhase.SENT))
+
+        rule.onNode(liveAreaSaying("Sent. Waiting for the team.")).assertExists()
+        rule.onNodeWithText("Sent. Waiting for the team.", useUnmergedTree = true)
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.HideFromAccessibility))
+    }
+
     @Test
     fun shows_sent_state_text() {
         show(state(GuestPhase.SENT))
@@ -222,7 +347,7 @@ class GuestHomeScreenTest {
     @Test
     fun shows_coming_state_text() {
         show(state(GuestPhase.COMING))
-        rule.onNodeWithText("Someone is coming").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Someone is coming.").performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -252,14 +377,14 @@ class GuestHomeScreenTest {
     @Test
     fun wrist_number_field_offered_after_sending() {
         show(state(GuestPhase.SENT))
-        rule.onNodeWithText("Wrist number (optional)").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Wristband number (optional)").performScrollTo().assertIsDisplayed()
     }
 
     @Test
     fun without_code_wrist_number_shows_hint() {
         show(state(GuestPhase.SENT, canAddWrist = false))
-        rule.onNodeWithText("Wrist number (optional)").assertDoesNotExist()
-        rule.onNodeWithText("Scan the guest code to add your wrist number.").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Wristband number (optional)").assertDoesNotExist()
+        rule.onNodeWithText("Scan the guest code to add your wristband number.").performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -317,6 +442,37 @@ class GuestHomeScreenTest {
     fun after_cancelling_the_guest_sees_the_team_knows() {
         show(state(GuestPhase.IDLE).let { it.copy(alert = it.alert.copy(cancelledAtMillis = 5)) }, onImOkay = { okay++ })
         rule.onNodeWithText("Call taken back.").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h2400dp")
+    fun cards_stacked_on_the_home_screen_share_one_shape() {
+        rule.setContent {
+            FairylightTheme {
+                // Without the size animation, whose clip would stand in for the card's own shape.
+                androidx.compose.runtime.CompositionLocalProvider(fairylight.sunken.dev.ui.theme.LocalReducedMotion provides true) {
+                GuestHomeScreen(
+                    ui = state(GuestPhase.SENT),
+                    practiceBanner = false,
+                    onBulbTriggered = {},
+                    onWristNumberSubmitted = {},
+                    onOpenSettings = {},
+                    publicAlerts = listOf(fairylight.core.ShownPublicAlert(MessageId(5), 0L, "Exit B is closed")),
+                    setupStep = fairylight.sunken.dev.setup.SetupStep.BLUETOOTH,
+                )
+                }
+            }
+        }
+        // The innermost shaped node around the text: its card.
+        fun shapeOf(text: String) = rule.onAllNodes(
+            androidx.compose.ui.test.hasAnyDescendant(androidx.compose.ui.test.hasText(text, substring = true)) and
+                androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.Shape),
+            useUnmergedTree = true,
+        ).fetchSemanticsNodes().last().config[androidx.compose.ui.semantics.SemanticsProperties.Shape]
+
+        val shapes = listOf(shapeOf("Exit B is closed"), shapeOf("Bluetooth is off"), shapeOf("Sent. Waiting for the team."))
+
+        assertEquals(shapes.toString(), 1, shapes.toSet().size)
     }
 
     private fun fireflyTop(fontScale: Float, withOkay: Boolean): Float {

@@ -11,7 +11,7 @@
     <string name="settings_language_summary">Choose the app language</string>
     <string name="settings_about">About</string>
     <string name="settings_group_tonight">Tonight\'s event</string>
-    <string name="settings_wrist">Wrist number</string>
+    <string name="settings_wrist">Wristband number</string>
     <string name="settings_wrist_unset">Not given yet</string>
     <string name="settings_wrist_set">%1$s · sent with every call</string>
     <string name="settings_wrist_save">Save</string>
@@ -24,20 +24,20 @@
     <string name="bulb_confirm_cancel">Cancel</string>
     <string name="guest_state_sent">Sent. Waiting for the team.</string>
     <string name="guest_state_received">The team got your call.</string>
-    <string name="guest_state_coming">Someone is coming</string>
+    <string name="guest_state_coming">Someone is coming.</string>
     <string name="guest_no_peers">No Fairylight phone nearby. Go to the bar or the meeting point.</string>
     <string name="guest_fallback">No answer yet. Go to the bar or the meeting point.</string>
     <string name="guest_no_code">Scan the guest code to see when the team has your call.</string>
-    <string name="wrist_label">Wrist number (optional)</string>
+    <string name="wrist_label">Wristband number (optional)</string>
     <string name="wrist_hint">Only the team can read it.</string>
     <string name="wrist_ahead_hint">Sent with every call. Only the team can read it.</string>
     <string name="wrist_send">Send number</string>
-    <string name="wrist_sent">Wrist number sent</string>
+    <string name="wrist_sent">Wristband number sent</string>
     <string name="practice_banner">Nothing is sent</string>
     <string name="practice_close">Close tour</string>
     <string name="tutorial_hold">Hold the firefly for 2 seconds.</string>
-    <string name="tutorial_watch">Watch the status: Sent, Received, Someone is coming. Each step vibrates.</string>
-    <string name="tutorial_wrist">Add your wrist number so the team finds you. Only the team can read it.</string>
+    <string name="tutorial_watch">Watch the status: “Sent”, then “The team got your call”, then “Someone is coming”. Each step vibrates.</string>
+    <string name="tutorial_wrist">Add your wristband number so the team finds you. Only the team can read it.</string>
     <string name="tutorial_done_title">You\'re ready</string>
     <string name="tutorial_done">Need help? Hold the firefly. No answer? Go to the bar or the meeting point.</string>
     <string name="tutorial_skip">Skip</string>
@@ -80,7 +80,7 @@
     <string name="banner_vendor">Check your phone\'s battery setting for Fairylight.</string>
     <string name="banner_fix">Fix</string>
     <string name="practice_prefix">"Tour: "</string>
-    <string name="wrist_needs_code">Scan the guest code to add your wrist number.</string>
+    <string name="wrist_needs_code">Scan the guest code to add your wristband number.</string>
     <string name="scan_title">Scan a code</string>
     <string name="scan_camera_reason">The camera only reads the code. Nothing is recorded.</string>
     <string name="scan_allow_camera">Allow camera</string>
@@ -96,7 +96,7 @@
     <string name="scan_set_screen_lock">Set a screen lock</string>
     <string name="scan_invalid">This is not a Fairylight code.</string>
     <string name="scan_unsupported">This code needs a newer Fairylight. Update the app.</string>
-    <string name="scan_older">This team code is older than the one on this phone.</string>
+    <string name="scan_older">This team code is older than the one on this phone. Ask the team for the newest code.</string>
     <string name="scan_keys_changed">This code does not match tonight\'s event. Ask the team at the meeting point.</string>
     <string name="scan_other_event">This phone is in another event. Leave it in Settings first.</string>
     <string name="scan_no_screen_lock">Team mode needs a screen lock. Then nobody else can use a lost phone.</string>
@@ -104,7 +104,12 @@
     <string name="organizer_new_event">New event</string>
     <string name="organizer_name">Event name</string>
     <string name="organizer_default_name">Party on %1$s</string>
-    <string name="organizer_end">Party ends</string>
+    <string-array name="organizer_default_zones">
+        <item>Meeting point</item>
+        <item>Bar</item>
+        <item>Main room</item>
+    </string-array>
+    <string name="organizer_end">Event ends</string>
     <string name="organizer_zones">Zones</string>
     <string name="organizer_remove_zone">Remove zone %1$s</string>
     <string name="organizer_add_zone">New zone</string>
@@ -112,14 +117,23 @@
     <string name="organizer_create">Create event</string>
     <string name="organizer_ok">OK</string>
     <string name="organizer_error_name">Give the event a name.</string>
-    <string name="organizer_error_name_long">The name can have at most 60 characters.</string>
+    <plurals name="organizer_error_name_long">
+        <item quantity="one">The name can have at most %1$d character.</item>
+        <item quantity="other">The name can have at most %1$d characters.</item>
+    </plurals>
     <string name="organizer_error_past">The end must be in the future.</string>
-    <string name="organizer_error_too_long">The party can end at most a month from today.</string>
+    <string name="organizer_error_too_long">The event can end at most a month from today.</string>
     <string name="organizer_error_zones">Add at least one zone.</string>
     <string name="organizer_zone_blank">Type a zone name.</string>
     <string name="organizer_zone_duplicate">This zone already exists.</string>
-    <string name="organizer_zone_long">Zone names can have at most 24 characters.</string>
-    <string name="organizer_zone_many">At most 32 zones.</string>
+    <plurals name="organizer_zone_long">
+        <item quantity="one">Zone names can have at most %1$d character.</item>
+        <item quantity="other">Zone names can have at most %1$d characters.</item>
+    </plurals>
+    <plurals name="organizer_zone_many">
+        <item quantity="one">At most %1$d zone.</item>
+        <item quantity="other">At most %1$d zones.</item>
+    </plurals>
     <string name="codes_title">Event codes</string>
     <string name="codes_entrance">Guest code</string>
     <string name="codes_team">Team code</string>
@@ -133,24 +147,25 @@
     <string name="codes_team_warning">Anyone with the code acts as the team.</string>
     <string name="codes_team_share">Share or print the team code</string>
     <string name="team_share_title">Share the team code?</string>
-    <string name="team_share_slide">Slide to share</string>
+    <string name="team_share_slide">Slide or hold to share</string>
     <string name="team_share_warning">Anyone with this code acts as your awareness team: they read all team messages and can send messages to guests.\n\nYou can\'t take it back. Share it only with people you trust, in a private chat, and destroy printouts after the event.</string>
     <string name="team_share_message">Fairylight team code for %1$s. Keep it private.</string>
     <string name="codes_new_version">New team code version</string>
     <string name="codes_new_version_title">Create a new team code version?</string>
     <string name="codes_new_version_text">Only if a team phone is lost or the code got out.\n\nPhones that don\'t scan the new code lose all team messages. Every teammate has to scan it. This can\'t be undone.</string>
-    <string name="codes_new_version_slide">Slide to recreate</string>
+    <string name="codes_new_version_slide">Slide or hold to make a new version</string>
     <string name="scan_camera_denied">The camera is off for Fairylight. Turn it on in the app settings.</string>
     <string name="scan_no_camera">This phone has no camera. Ask the team for help.</string>
     <string name="guest_scan_hint">Scan the guest code to see when the team has your call.</string>
     <string name="guest_scan_action">Scan code</string>
     <string name="team_title">Team</string>
+    <string name="team_fallback_name">Team</string>
     <string name="team_event_info">Team code version %1$d · expires %2$s</string>
     <string name="team_show_codes">Show codes</string>
     <string name="settings_scan">Scan a code</string>
     <string name="settings_scan_summary">Guest or team code</string>
     <string name="settings_organize">Organize an event</string>
-    <string name="settings_organize_summary">Make codes for a new party</string>
+    <string name="settings_organize_summary">Make codes for a new event</string>
     <string name="settings_codes_summary">Guest and team code</string>
     <string name="settings_leave">Leave event</string>
     <string name="settings_leave_summary">Stop taking part tonight</string>
@@ -162,13 +177,13 @@
     <string name="team_no_screen_lock">No screen lock: anyone with this phone could act as the team. Set one or leave the event.</string>
     <string name="service_channel">Passing on calls</string>
     <string name="service_title">Event is running</string>
-    <string name="service_text">Welcome to %1$s</string>
-    <string name="service_switch_off">Switch off until the event ends</string>
+    <string name="service_text">Fairylight passes on calls at %1$s.</string>
+    <string name="service_switch_off">Off until the event ends</string>
     <string name="reply_channel">Replies from the team</string>
-    <string name="reply_received">The team received your call</string>
+    <string name="reply_received">The team got your call.</string>
     <string name="meter_warmer">Warmer – getting closer</string>
     <string name="meter_colder">Colder – moving away</string>
-    <string name="meter_steady">Steady</string>
+    <string name="meter_steady">Same distance</string>
     <string name="meter_lost">Signal lost</string>
     <string name="meter_signal">Signal %1$d dBm</string>
     <string name="debug_title">Debug</string>
@@ -176,6 +191,12 @@
     <string name="debug_peers">Phones in range</string>
     <string name="debug_no_peers">No phone with Fairylight heard in the last 30 seconds.</string>
     <string name="debug_follow">follow with the meter</string>
+    <string name="debug_peer">Phone %1$s</string>
+    <plurals name="debug_peer_synced">
+        <item quantity="one">%1$s dBm · synced %2$d second ago</item>
+        <item quantity="other">%1$s dBm · synced %2$d seconds ago</item>
+    </plurals>
+    <string name="debug_peer_never_synced">%1$s dBm · never synced</string>
     <string name="debug_meter">Meter for %1$s</string>
     <string name="debug_messages">Last messages</string>
     <string name="debug_device">Device</string>
@@ -192,7 +213,8 @@
     <string name="settings_group_app">App</string>
     <string name="scan_camera_title">Camera needed</string>
     <string name="organizer_identity">What guests can tell the team</string>
-    <string name="organizer_identity_hint">Optional, after calling. Only the team can read it.</string>
+    <string name="organizer_identity_hint">Optional. Only the team can read it.</string>
+    <string name="organizer_identity_one_on">One of them stays on.</string>
     <string name="identity_wrist_number">Wristband number</string>
     <string name="identity_name">Name</string>
     <string name="team_identity">Guests can add: %1$s</string>
@@ -207,6 +229,10 @@
     <string name="share_target_label">Join with Fairylight</string>
     <string name="share_no_code">No Fairylight code found.</string>
     <string name="import_reading">Reading the code…</string>
+    <string name="import_confirm_title">Join this event?</string>
+    <string name="import_confirm_guest">As a guest</string>
+    <string name="import_confirm_team">As a team member: this phone then rings for calls.</string>
+    <string name="import_join">Join</string>
     <string name="settings_share_code">Share the code</string>
     <string name="settings_share_code_summary">Send it to friends</string>
     <string name="share_code_message">Join %1$s with Fairylight:\n%2$s</string>
@@ -217,7 +243,7 @@
     <string name="feed_earlier">Earlier</string>
     <string name="report_button">Report</string>
     <string name="call_team_title">Call the team</string>
-    <string name="call_team_send">Call team</string>
+    <string name="call_team_send">Call now</string>
     <string name="team_call_mine">You called the team</string>
     <string name="team_call_waiting">Nobody is coming yet.</string>
     <string name="team_call_coming_by">%1$s is coming.</string>
@@ -227,24 +253,33 @@
         <item quantity="one">%d min ago</item>
         <item quantity="other">%d min ago</item>
     </plurals>
-    <string name="alert_guest_number">Wrist number %1$s (not checked)</string>
+    <string name="alert_guest_number">Wristband number %1$s (not checked)</string>
     <string name="alert_guest_name">Name: %1$s (not checked)</string>
     <string name="alert_no_code">No event code – may not be from tonight.</string>
     <string name="alert_state_new">Nobody answered yet.</string>
     <string name="alert_state_received">Received. Nobody coming yet.</string>
     <string name="alert_state_coming">Someone is coming.</string>
     <string name="alert_state_coming_me">You are coming.</string>
-    <string name="alert_state_resolved">Resolved by %1$s</string>
+    <string name="alert_state_resolved">Resolved by %1$s.</string>
     <string name="alert_coming">I\'m coming</string>
     <string name="alert_resolve">Resolved</string>
+    <string name="team_held_resolved">Marked as resolved.</string>
+    <string name="team_held_found">Marked as found.</string>
+    <string name="team_undo">Undo</string>
+    <string name="team_pending_resolved">Resolving…</string>
+    <string name="team_pending_found">Marking found…</string>
+    <plurals name="team_open_alerts">
+        <item quantity="one">%1$d open alert</item>
+        <item quantity="other">%1$d open alerts</item>
+    </plurals>
     <string name="sighting_report">Report someone</string>
-    <string name="sighting_who_number">Wrist number</string>
+    <string name="sighting_who_number">Wristband number</string>
     <string name="sighting_who_name">Name</string>
     <string name="sighting_where">Where?</string>
     <string name="sighting_send">Send</string>
     <string name="sighting_note">Anything else? (optional)</string>
     <string name="sighting_unknown_person">Unknown person</string>
-    <string name="sighting_number">Wrist number %1$s</string>
+    <string name="sighting_number">Wristband number %1$s</string>
     <plurals name="sighting_seen_before">
         <item quantity="one">Seen %d time before</item>
         <item quantity="other">Seen %d times before</item>
@@ -258,7 +293,7 @@
     <string name="team_notifications_off">Notifications are off, so this phone can\'t ring. Turn them on in the app settings.</string>
     <string name="profile_title">Your name</string>
     <string name="profile_name">Name or nickname</string>
-    <string name="profile_name_hint">Needn\'t be your real name. Only the team sees it.</string>
+    <string name="profile_name_hint">Doesn\'t have to be your real name. Only the team sees it.</string>
     <string name="profile_pronouns">Pronouns (optional)</string>
     <string name="profile_pronouns_none">No pronouns</string>
     <string name="profile_pronouns_other">Other</string>
@@ -277,15 +312,18 @@
     <string name="my_zone_change">Change</string>
     <string name="my_zone_title">Where are you now?</string>
     <string name="sighting_where_fixed">%1$s (your last zone)</string>
-    <string name="organizer_reporter_zone">Reporters can override the zone</string>
-    <string name="organizer_reporter_zone_hint">The fallback is the last known zone.</string>
+    <string name="organizer_reporter_zone">Reporters can change the zone</string>
+    <string name="organizer_reporter_zone_hint">Otherwise a report gets the reporter\'s last zone.</string>
     <string name="organizer_public_alerts">Messages to all guests</string>
     <string name="organizer_public_alerts_hint">The team can show a message on every guest phone.</string>
-    <string name="organizer_zone_count">Zones: %1$d / %2$d · max. 20 characters</string>
+    <plurals name="organizer_zone_count">
+        <item quantity="one">Zones: %1$d / %2$d · max. %3$d character</item>
+        <item quantity="other">Zones: %1$d / %2$d · max. %3$d characters</item>
+    </plurals>
     <string name="team_tab_team">People</string>
     <string name="team_my_status">My status</string>
     <string name="team_free">Free</string>
-    <string name="team_busy">I\'m busy</string>
+    <string name="team_busy">Busy</string>
     <string name="team_broadcast_label">Message to the team</string>
     <string name="team_broadcast_send">Send to the team</string>
     <string name="team_status_title">Teammates</string>
@@ -299,27 +337,28 @@
     <string name="missing_found">Found</string>
     <string name="missing_found_by">Found by %1$s</string>
     <string name="team_old_code">Someone still uses an old team code. Show them the new one.</string>
-    <string name="public_alert_open">Public alert to all guests</string>
-    <string name="public_alert_label">Message to all guests</string>
+    <string name="public_alert_open">Message to all guests</string>
+    <string name="public_alert_label">Your message</string>
     <string name="public_alert_calm">Write calmly. Nothing that could cause panic, like “fire” or “run”. In an emergency, follow the evacuation plan.</string>
     <string name="public_alert_confirm_title">Send to all guest phones?</string>
-    <string name="public_alert_confirm_text">"%1$s" Reaches only phones with Fairylight and Bluetooth on. Never replaces the evacuation procedure.</string>
+    <string name="public_alert_confirm_text">“%1$s”\n\nOnly phones with Fairylight and Bluetooth on get this. It never replaces the evacuation plan.</string>
     <string name="public_alert_send">Send to all guests</string>
     <string name="public_alert_position">Message %1$d of %2$d</string>
-    <string name="public_alert_showing">Active alerts on guest phones</string>
+    <string name="public_alert_showing">Showing on guest phones</string>
     <string name="public_alert_none">No message on guest phones.</string>
     <string name="public_alert_remove">Remove</string>
+    <string name="public_alert_remove_description">Remove “%1$s”</string>
     <string name="public_alert_remove_title">Remove from all guest phones?</string>
     <string name="team_tutorial_wait">An alert arrives in a moment. On duty, your phone would ring.</string>
     <string name="team_tutorial_coming">Tap “I\'m coming”. The guest sees someone is on the way.</string>
     <string name="team_tutorial_sighting">Tap Report and report someone with a number or name.</string>
     <string name="team_tutorial_done">That\'s the team side. Nothing was sent.</string>
-    <string name="anchor_title">Anchor · %1$s</string>
+    <string name="anchor_title">Beacon · %1$s</string>
     <string name="anchor_phones">Phones in range: %1$d</string>
     <string name="anchor_charging">Charging. The screen stays on.</string>
     <string name="anchor_plug_in">Plug in the charger to keep the screen on.</string>
-    <string name="anchor_stop">Stop being an anchor</string>
-    <string name="settings_anchor">Use this phone as an anchor</string>
+    <string name="anchor_stop">Stop being a beacon</string>
+    <string name="settings_anchor">Use this phone as a beacon</string>
     <string name="settings_anchor_summary">For an old phone at a fixed spot</string>
     <string name="anchor_pick_zone">Where does this phone stay?</string>
     <string name="alert_find">Find</string>
@@ -330,13 +369,19 @@
     <string name="find_guessing">Following the nearest phone with an open call.</string>
     <string name="find_warmer">Warmer</string>
     <string name="find_colder">Colder</string>
-    <string name="find_steady">Hold on</string>
+    <string name="find_steady">Same distance</string>
     <string name="find_not_heard">Not heard</string>
     <string name="find_closeness">Closeness: %1$d%%</string>
     <string name="network_title">Network</string>
-    <plurals name="network_graph">
-        <item quantity="one">Network graph: %1$d devices, %2$d link</item>
-        <item quantity="other">Network graph: %1$d devices, %2$d links</item>
+    <string name="network_empty">No phone has reported yet.</string>
+    <string name="network_graph">Network graph: %1$s, %2$s</string>
+    <plurals name="network_graph_devices">
+        <item quantity="one">%1$d device</item>
+        <item quantity="other">%1$d devices</item>
+    </plurals>
+    <plurals name="network_graph_links">
+        <item quantity="one">%1$d link</item>
+        <item quantity="other">%1$d links</item>
     </plurals>
     <plurals name="network_hint">
         <item quantity="one">Beacons and team phones report every minute whom they hear. Guests are only counted.</item>
@@ -345,7 +390,7 @@
     <string name="network_role_beacon">Beacon</string>
     <string name="network_role_team">Team</string>
     <string name="network_reported">Reported %1$s</string>
-    <string name="network_silent_one">No report for 3 heartbeats. Check battery and Bluetooth.</string>
+    <string name="network_silent_one">Gone silent. Check battery and Bluetooth.</string>
     <string name="network_cut_off">Hears no other beacon or team phone.</string>
     <string name="network_signal_strong">strong</string>
     <string name="network_signal_ok">okay</string>
@@ -376,7 +421,7 @@
     <string name="beacon_scan_again">Scan another beacon</string>
     <string name="beacon_assigned">Zone sent to the beacon.</string>
     <string name="team_open_network">Network</string>
-    <string name="anchor_code">Beacon code: team members scan it to assign the zone.</string>
+    <string name="anchor_code">Beacon code: teammates scan it to assign the zone.</string>
     <string name="feed_all">All</string>
     <string name="feed_alerts">Alerts</string>
     <string name="feed_reports">Reports</string>
@@ -384,6 +429,7 @@
     <string name="missing_card_title">Missing: %1$s</string>
     <string name="anchor_explain">Leave this phone plugged in at one spot. It tells the team where calls come from. It never rings.</string>
     <string name="team_tab_chat">Chat</string>
+    <string name="chat_announce">Message from %1$s: %2$s</string>
     <string name="chat_empty">No messages yet. What you write here goes to the whole team.</string>
     <string name="sighting_where_by">%1$s · by %2$s</string>
     <string name="missing_reported_by">Reported by %1$s</string>
@@ -406,24 +452,30 @@
     <string name="settings_tour_guest_summary">How guests call the team. Nothing is sent.</string>
     <string name="settings_tour_team">Team tour</string>
     <string name="settings_tour_team_summary">Alerts, reports and chat. Nothing is sent.</string>
-    <string name="call_teammates_button">Call teammates</string>
+    <string name="team_tour_event_name">Team tour</string>
+    <string-array name="team_tour_zones">
+        <item>Bar</item>
+        <item>Main room</item>
+        <item>Garden</item>
+    </string-array>
+    <string name="call_teammates_button">Call the team</string>
     <string name="tab_new">New</string>
     <string name="settings_alert_settings">Alert sound</string>
     <string name="settings_alert_settings_summary">Sound, volume and silent mode</string>
     <string name="settings_alert_tone">Sound</string>
     <string name="settings_silent_mode">Silent mode</string>
-    <string name="team_status_left">Left</string>
+    <string name="team_status_left">Has left</string>
     <string name="network_legend_silent">Silent</string>
     <string name="network_legend_broken">Broken link</string>
     <string name="organizer_team_chat">Team chat</string>
     <string name="organizer_team_chat_hint">Team phones can write to each other.</string>
     <plurals name="organizer_expiry">
-        <item quantity="one">The code keeps working %1$d hour after the party ends.</item>
-        <item quantity="other">The code keeps working %1$d hours after the party ends.</item>
+        <item quantity="one">The code keeps working %1$d hour after the event ends.</item>
+        <item quantity="other">The code keeps working %1$d hours after the event ends.</item>
     </plurals>
-    <string name="organizer_silent_alarms">Silent alarms</string>
+    <string name="organizer_silent_alarms">Silent alerts</string>
     <string name="organizer_silent_alarms_hint">Phones vibrate only on alerts.</string>
-    <string name="organizer_loud_alarms">Loud alarms</string>
+    <string name="organizer_loud_alarms">Loud alerts</string>
     <string name="organizer_loud_alarms_hint">Phones ring at full volume, even in silent mode.</string>
     <string name="organizer_default_alarm_sound">Use app alarm sound</string>
     <string name="organizer_default_alarm_sound_hint">Phones ring with Fairylight\'s own sound.</string>
@@ -451,7 +503,8 @@
     <string name="history_help_call">Call for help</string>
     <string name="history_received">Received by the team</string>
     <string name="history_coming">Someone is coming</string>
-    <string name="history_identity">Wrist number or name</string>
+    <string name="history_resolved">Resolved by %1$s</string>
+    <string name="history_identity">Wristband number or name</string>
     <string name="history_team">Team message</string>
     <string name="history_network">Network report</string>
     <string name="history_public">Message to all guests</string>
@@ -482,7 +535,7 @@
     <string name="guest_okay_confirm">I\'m okay</string>
     <string name="guest_okay_sent">Call taken back.</string>
     <string name="guest_okay_keep">Keep call</string>
-    <string name="alert_state_cancelled">Cancelled by the guest</string>
+    <string name="alert_state_cancelled">Cancelled by the guest.</string>
     <string name="settings_switch_failed">Could not switch. Try again.</string>
     <plurals name="alert_state_unanswered">
         <item quantity="one">Nobody coming for %d min.</item>
@@ -510,6 +563,7 @@
     <string name="tile_team">Only on guest phones</string>
     <string name="tile_sent">Sent</string>
     <string name="tile_received">The team got your call</string>
+    <string name="tile_coming">Someone is coming</string>
     <string name="tile_no_answer">No answer yet</string>
     <string name="tile_no_phone">No phone nearby</string>
     <string name="tile_open_app">Open Fairylight to send</string>

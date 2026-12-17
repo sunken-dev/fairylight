@@ -65,7 +65,7 @@ class CodeFormatTest {
         assertEquals(false, info.loudAlarms)
         val loud = TeamCode(info.copy(loudAlarms = true), team.teamKey, team.signingKey, team.wristPrivateKey)
         assertEquals(DecodedCode.Team(loud), CodeFormat.decode(CodeFormat.encodeTeam(loud)))
-        // Guests do not ring; v0.1.0 refuses codes with flags it does not know.
+        // Guests do not ring: entrance codes never carry the flag.
         val guest = EntranceCode(info.copy(loudAlarms = true), entrance.verifyKey, entrance.wristKey)
         assertEquals(DecodedCode.Entrance(EntranceCode(info, entrance.verifyKey, entrance.wristKey)), CodeFormat.decode(CodeFormat.encodeEntrance(guest)))
     }
@@ -153,28 +153,9 @@ class CodeFormatTest {
     }
 
     @Test
-    fun version_two_codes_let_reporters_choose_the_zone() {
-        val byName = EntranceCode(info.copy(identity = GuestIdentity.NAME, reporterPicksZone = false), entrance.verifyKey, entrance.wristKey)
-        val v3 = payload(CodeFormat.encodeEntrance(byName))
-        val flagsAt = identityIndex() + 1
-        val v2 = (v3.copyOfRange(0, flagsAt) + v3.copyOfRange(flagsAt + 1, v3.size)).also { it[0] = 2 }
-        val expected = EntranceCode(info.copy(identity = GuestIdentity.NAME), entrance.verifyKey, entrance.wristKey)
-        assertEquals(DecodedCode.Entrance(expected), CodeFormat.decode(entranceText(v2)))
-    }
-
-    @Test
     fun unknown_event_flags_are_malformed() {
-        val bytes = payload(CodeFormat.encodeEntrance(entrance)).also { it[identityIndex() + 1] = 0x7F }
+        val bytes = payload(CodeFormat.encodeEntrance(entrance)).also { it[flagsIndex()] = 0x7F }
         assertEquals(DecodedCode.Invalid(InvalidReason.MALFORMED), CodeFormat.decode(entranceText(bytes)))
-    }
-
-    @Test
-    fun version_one_codes_still_read_as_wrist_number() {
-        val byName = EntranceCode(info.copy(identity = GuestIdentity.NAME), entrance.verifyKey, entrance.wristKey)
-        val v2 = payload(CodeFormat.encodeEntrance(byName))
-        val identityAt = identityIndex()
-        val v1 = (v2.copyOfRange(0, identityAt) + v2.copyOfRange(identityAt + 2, v2.size)).also { it[0] = 1 }
-        assertEquals(DecodedCode.Entrance(entrance), CodeFormat.decode(entranceText(v1)))
     }
 
     @Test
@@ -191,9 +172,16 @@ class CodeFormatTest {
         assertEquals(40, GuestIdentity.NAME.limit("x".repeat(60)).length)
     }
 
-    /** Version, kind, event id, name, two times, version, zone count, zones; then the identity byte. */
-    private fun identityIndex(): Int =
-        2 + 4 + 2 + info.name.encodeToByteArray().size + 8 + 8 + 4 + 1 + info.zones.sumOf { 2 + it.encodeToByteArray().size }
+    private fun identityIndex(): Int = firstDifference(info, info.copy(identity = GuestIdentity.NAME))
+
+    private fun flagsIndex(): Int = firstDifference(info, info.copy(reporterPicksZone = false))
+
+    /** Where the entrance codes of two events that differ in one field first differ. */
+    private fun firstDifference(a: EventInfo, b: EventInfo): Int {
+        val first = payload(CodeFormat.encodeEntrance(EntranceCode(a, entrance.verifyKey, entrance.wristKey)))
+        val second = payload(CodeFormat.encodeEntrance(EntranceCode(b, entrance.verifyKey, entrance.wristKey)))
+        return first.indices.first { first[it] != second[it] }
+    }
 
     @Test
     fun entrance_codes_use_the_app_domain_and_old_links_still_work() {

@@ -9,9 +9,14 @@ import fairylight.core.event.InvalidReason
 import fairylight.core.event.TeamCode
 import fairylight.core.event.TeamCodeDecision
 import fairylight.sunken.dev.crypto.EventKeys
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 sealed interface EventMode {
     data object None : EventMode
@@ -38,13 +43,27 @@ sealed interface ScanOutcome {
 
 enum class RefusalReason { INVALID_CODE, UNSUPPORTED_VERSION, OLDER_TEAM_CODE, KEYS_CHANGED, OTHER_EVENT_ACTIVE, NO_SCREEN_LOCK, EXPIRED, NOT_SAVED }
 
-/** The phone's role for tonight: no event, guest (entrance code) or team (team code). */
-class EventRepository(private val store: EventStore, private val wallClock: () -> Long) {
-    private val _mode = MutableStateFlow(load())
+/**
+ * The phone's role for tonight: no event, guest (entrance code) or team (team code). The stored
+ * event is read by [load] or before the first change; until then [mode] is [EventMode.None]. Every
+ * change is stored first (encrypted) on [io], one at a time; callers may be on the main thread.
+ */
+class EventRepository(
+    private val store: EventStore,
+    private val io: CoroutineDispatcher = Dispatchers.IO,
+    private val wallClock: () -> Long,
+) {
+    private val _mode = MutableStateFlow<EventMode>(EventMode.None)
     val mode: StateFlow<EventMode> = _mode.asStateFlow()
+    private val changing = Mutex()
+    private var loaded = false
 
-    @Synchronized
-    fun applyScanned(text: String, deviceSecure: Boolean): ScanOutcome = when (val decoded = CodeFormat.decode(text)) {
+    /** Reads the stored event into [mode], once. */
+    suspend fun load() = change { }
+
+    suspend fun applyScanned(text: String, deviceSecure: Boolean): ScanOutcome = change { scanned(text, deviceSecure) }
+
+    private fun scanned(text: String, deviceSecure: Boolean): ScanOutcome = when (val decoded = CodeFormat.decode(text)) {
         is DecodedCode.Invalid -> ScanOutcome.Refused(
             if (decoded.reason == InvalidReason.UNSUPPORTED_VERSION) RefusalReason.UNSUPPORTED_VERSION else RefusalReason.INVALID_CODE,
         )
@@ -55,42 +74,47 @@ class EventRepository(private val store: EventStore, private val wallClock: () -
     }
 
     /** Creates a new event on this phone, which becomes a team phone for it; null when it could not be saved. */
-    @Synchronized
-    fun createEvent(info: EventInfo): TeamCode? = EventKeys.newEvent(info).takeIf { set(EventMode.Team(it)) }
+    suspend fun createEvent(info: EventInfo): TeamCode? = change { EventKeys.newEvent(info).takeIf { set(EventMode.Team(it)) } }
 
     /** For a lost team phone: everyone else rescans the new version at the meeting point. */
-    @Synchronized
-    fun newTeamVersion(): TeamCode? {
-        val current = _mode.value as? EventMode.Team ?: return null
-        return EventKeys.nextTeamVersion(current.team).takeIf { set(EventMode.Team(it)) }
+    suspend fun newTeamVersion(): TeamCode? = change {
+        (_mode.value as? EventMode.Team)?.let { current -> EventKeys.nextTeamVersion(current.team).takeIf { set(EventMode.Team(it)) } }
     }
 
     /** A team phone acts as a guest phone for a while; false when this is no team phone or saving failed. */
-    @Synchronized
-    fun switchToGuest(): Boolean {
-        val current = _mode.value as? EventMode.Team ?: return false
-        return set(EventMode.Guest(current.entrance, keptTeam = current.team))
+    suspend fun switchToGuest(): Boolean = change {
+        val current = _mode.value as? EventMode.Team
+        current != null && set(EventMode.Guest(current.entrance, keptTeam = current.team))
     }
 
     /** Back to team mode with the kept team code; false when no team code is kept or saving failed. */
-    @Synchronized
-    fun switchToTeam(): Boolean {
-        val kept = (_mode.value as? EventMode.Guest)?.keptTeam ?: return false
-        return set(EventMode.Team(kept))
+    suspend fun switchToTeam(): Boolean = change {
+        val kept = (_mode.value as? EventMode.Guest)?.keptTeam
+        kept != null && set(EventMode.Team(kept))
     }
 
-    @Synchronized
-    fun leave() {
+    suspend fun leave() = change { clear() }
+
+    suspend fun wipeIfExpired(somethingOpen: Boolean): Boolean = change {
+        val event = _mode.value.event
+        val wipe = event != null && EventRules.shouldWipe(wallClock(), event, somethingOpen)
+        if (wipe) clear()
+        wipe
+    }
+
+    private suspend fun <T> change(block: () -> T): T = withContext(io) {
+        changing.withLock {
+            if (!loaded) {
+                _mode.value = stored()
+                loaded = true
+            }
+            block()
+        }
+    }
+
+    private fun clear() {
         store.clear()
         _mode.value = EventMode.None
-    }
-
-    @Synchronized
-    fun wipeIfExpired(somethingOpen: Boolean): Boolean {
-        val event = _mode.value.event ?: return false
-        if (!EventRules.shouldWipe(wallClock(), event, somethingOpen)) return false
-        leave()
-        return true
     }
 
     private fun applyEntrance(code: EntranceCode): ScanOutcome {
@@ -156,7 +180,7 @@ class EventRepository(private val store: EventStore, private val wallClock: () -
         return stored
     }
 
-    private fun load(): EventMode {
+    private fun stored(): EventMode {
         val text = store.read()
         val guestMode = text?.startsWith(GUEST_MODE_MARK) == true
         return when (val decoded = text?.removePrefix(GUEST_MODE_MARK)?.let(CodeFormat::decode)) {

@@ -43,6 +43,44 @@ class ScanResultScreenTest {
     }
 
     @Test
+    fun a_code_from_outside_names_the_event_and_joins_only_on_request() {
+        rule.setContent {
+            FairylightTheme { JoinConfirmContent(OfferedCode("Kellerparty", team = false), onJoin = { calls += "join" }, onCancel = { calls += "cancel" }) }
+        }
+
+        rule.onNodeWithText("Join this event?").assertIsDisplayed()
+        rule.onNodeWithText("Kellerparty").assertIsDisplayed()
+        rule.onNodeWithText("As a guest", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("Cancel").performClick()
+        rule.onNodeWithText("Join").performClick()
+
+        assertEquals(listOf("cancel", "join"), calls)
+    }
+
+    @Test
+    fun a_team_code_from_outside_says_the_phone_will_ring() {
+        rule.setContent {
+            FairylightTheme { JoinConfirmContent(OfferedCode("Kellerparty", team = true), onJoin = {}, onCancel = {}) }
+        }
+
+        rule.onNodeWithText("As a team member", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    @org.robolectric.annotation.Config(qualifiers = "w360dp-h640dp")
+    fun the_join_question_fits_a_small_phone_with_large_text() {
+        rule.setContent {
+            val density = androidx.compose.ui.platform.LocalDensity.current
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(density.density, 2f)) {
+                FairylightTheme { JoinConfirmContent(OfferedCode("Sommerfest am Kanal", team = true), onJoin = {}, onCancel = {}) }
+            }
+        }
+
+        rule.onNodeWithText("Join").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Cancel").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
     fun joined_as_guest_names_the_event() {
         show(ScanOutcome.Joined(guest, clockWarning = false))
         rule.onNodeWithText("You joined Kellerparty", substring = true).assertIsDisplayed()
@@ -54,7 +92,7 @@ class ScanResultScreenTest {
     fun a_guest_can_save_the_wristband_number_right_after_joining() {
         show(ScanOutcome.Joined(guest, clockWarning = false))
         rule.onNodeWithText("Sent with every call. Only the team can read it.").performScrollTo()
-        rule.onNodeWithText("Wrist number (optional)").performScrollTo().performTextInput("17")
+        rule.onNodeWithText("Wristband number (optional)").performScrollTo().performTextInput("17")
         rule.onNodeWithText("Done").performScrollTo().performClick()
         assertEquals(listOf("number 17", "done"), calls)
     }
@@ -63,7 +101,7 @@ class ScanResultScreenTest {
     fun no_number_is_asked_for_events_that_want_names_or_on_team_phones() {
         val byName = EventMode.Guest(EntranceCode(guest.entrance.event.copy(identity = fairylight.core.event.GuestIdentity.NAME), byteArrayOf(1), byteArrayOf(1)))
         show(ScanOutcome.Joined(byName, clockWarning = false))
-        rule.onNodeWithText("Wrist number (optional)").assertDoesNotExist()
+        rule.onNodeWithText("Wristband number (optional)").assertDoesNotExist()
         rule.onNodeWithText("Done").performClick()
         assertEquals(listOf("done"), calls)
     }
@@ -83,6 +121,13 @@ class ScanResultScreenTest {
         rule.onNodeWithText("in another event", substring = true).assertIsDisplayed()
         rule.onNodeWithText("Try again").performClick()
         assertEquals(listOf("retry"), calls)
+    }
+
+    @Test
+    fun an_older_team_code_says_where_to_get_the_newest() {
+        show(ScanOutcome.Refused(RefusalReason.OLDER_TEAM_CODE))
+
+        rule.onNodeWithText("This team code is older than the one on this phone. Ask the team for the newest code.").assertIsDisplayed()
     }
 
     @Test

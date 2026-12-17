@@ -3,6 +3,7 @@ package fairylight.sunken.dev.ui.practice
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -13,6 +14,7 @@ import fairylight.core.GuestPhase
 import fairylight.core.MessageId
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -22,6 +24,7 @@ import fairylight.sunken.dev.ui.theme.FairylightTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
+import fairylight.sunken.dev.ui.common.said
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -73,17 +76,51 @@ class PracticeScreenTest {
         assertEquals(before, rule.onNode(firefly).getBoundsInRoot())
     }
 
+    private fun regionSaying(text: String) = rule.onNode(fairylight.sunken.dev.ui.common.liveAreaSaying(text))
+
+    @Test
+    fun the_next_step_is_announced_by_the_live_region_of_the_step_before() {
+        var step by mutableStateOf(TutorialStep.HOLD_BULB)
+        rule.setContent {
+            FairylightTheme {
+                PracticeScreen(
+                    ui = GuestUi(GuestAlertState(), wristNumberSent = false, canAddWristNumber = true),
+                    step = step,
+                    onBulbTriggered = {}, onWristNumberSubmitted = {}, onNext = {}, onSkip = {},
+                    onFinish = {}, onKeepPractising = {}, onClose = {},
+                )
+            }
+        }
+        val before = regionSaying("Hold the firefly for 2 seconds.").fetchSemanticsNode().id
+
+        step = TutorialStep.DONE
+        rule.waitForIdle()
+
+        val after = regionSaying("You're ready").fetchSemanticsNode()
+        assertEquals(before, after.id)
+        assertEquals("You're ready Need help? Hold the firefly. No answer? Go to the bar or the meeting point.", after.said())
+    }
+
+    @Test
+    fun the_step_text_stays_readable_in_its_live_region() {
+        show(TutorialStep.HOLD_BULB)
+
+        regionSaying("Hold the firefly for 2 seconds.").assertExists()
+        rule.onNodeWithText("Hold the firefly for 2 seconds.", useUnmergedTree = true)
+            .assert(androidx.compose.ui.test.SemanticsMatcher.keyNotDefined(androidx.compose.ui.semantics.SemanticsProperties.HideFromAccessibility))
+    }
+
     @Test
     fun practice_banner_stays_visible_while_scrolling() {
         show(TutorialStep.SANDBOX, phase = GuestPhase.SENT, fontScale = 2f)
-        rule.onNodeWithText("Wrist number (optional)").performScrollTo()
+        rule.onNodeWithText("Wristband number (optional)").performScrollTo()
         rule.onNodeWithText("Nothing is sent", substring = true).assertIsDisplayed()
     }
 
     @Test
     fun practice_status_is_announced_as_practice() {
         show(TutorialStep.SANDBOX, phase = GuestPhase.COMING)
-        rule.onNode(hasContentDescription("Tour: Someone is coming")).assertExists()
+        assertEquals("Tour: Someone is coming.", regionSaying("Someone is coming.").fetchSemanticsNode().said())
     }
 
     @Test
@@ -116,6 +153,19 @@ class PracticeScreenTest {
         val firefly = rule.onNode(hasContentDescription("Call the awareness team")).fetchSemanticsNode().boundsInRoot
         val guide = rule.onNodeWithText("Hold the firefly", substring = true).fetchSemanticsNode().boundsInRoot
         assertTrue(guide.bottom <= firefly.top)
+    }
+
+    @Test
+    @org.robolectric.annotation.Config(qualifiers = "w800dp-h360dp")
+    fun held_sideways_the_guide_sits_beside_the_firefly_which_stays_whole_on_screen() {
+        show(TutorialStep.HOLD_BULB)
+
+        val root = rule.onRoot().fetchSemanticsNode().boundsInRoot
+        val firefly = rule.onNode(hasContentDescription("Call the awareness team")).fetchSemanticsNode().boundsInRoot
+        val guide = rule.onNodeWithText("Hold the firefly", substring = true).fetchSemanticsNode().boundsInRoot
+        assertTrue("guide $guide beside firefly $firefly", guide.left >= firefly.right)
+        assertTrue("firefly $firefly on screen $root", firefly.top >= root.top && firefly.bottom <= root.bottom)
+        rule.onNodeWithText("Next").assertIsDisplayed()
     }
 
     @Test

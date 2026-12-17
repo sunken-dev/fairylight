@@ -1,6 +1,7 @@
 package fairylight.sunken.dev.ui.team
 
 import androidx.compose.animation.animateContentSize
+import fairylight.sunken.dev.ui.theme.card
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -19,9 +20,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Text
@@ -31,7 +33,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -62,9 +63,10 @@ internal fun urgentOutlinedColors(): ButtonColors = ButtonDefaults.outlinedButto
 internal fun urgentOutlinedBorder() = BorderStroke(1.dp, MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.6f))
 
 /**
- * Every item in the alert list has the same shape: the kind's icon, a title with the time at its
- * end, and at most two more lines (long texts are cut, empty ones left out), so the time is
- * always in the same place. Open items add their buttons below in [actions].
+ * Every item in the alert list has the same shape: the kind's icon, a title with the time at the
+ * end of its first line, and at most two more lines (empty ones left out), so the time is always
+ * in the same place. Every text wraps instead of being cut, whatever the font size. Open items add
+ * their buttons below in [actions].
  */
 @Composable
 internal fun FeedCardLayout(
@@ -75,7 +77,7 @@ internal fun FeedCardLayout(
     third: String?,
     modifier: Modifier = Modifier,
     urgent: Boolean = false,
-    /** Instead of [second] and [third]: one text over the same two lines, cut after them. */
+    /** Instead of [second] and [third]: one text in their place. */
     body: String? = null,
     /** False when [modifier] already makes the whole card one item for screen readers. */
     textsAsOneItem: Boolean = true,
@@ -88,7 +90,7 @@ internal fun FeedCardLayout(
     /** Non-null shows an arrow that points down when closed and up when [expanded]. */
     expanded: Boolean? = null,
 ) {
-    val shape = MaterialTheme.shapes.extraLarge
+    val shape = MaterialTheme.shapes.card
     val reducedMotion = LocalReducedMotion.current
     Card(
         modifier = modifier.fillMaxWidth().clip(shape).then(
@@ -115,14 +117,18 @@ internal fun FeedCardLayout(
                 Column(Modifier.weight(1f).padding(start = 12.dp)) {
                     val titleStyle = MaterialTheme.typography.titleMedium
                     val lineStyle = MaterialTheme.typography.bodyMedium
-                    // Each line has the height of its style's line, whatever it contains (empty, emoji, ...),
-                    // so every card is equally tall.
+                    // Each line is at least as tall as its style's line, whatever it contains (empty, emoji, ...).
                     val density = LocalDensity.current
                     val titleHeight = with(density) { titleStyle.lineHeight.toDp() }
                     val lineHeight = with(density) { lineStyle.lineHeight.toDp() }
-                    Row(Modifier.height(titleHeight), verticalAlignment = Alignment.CenterVertically) {
-                        Text(title, style = titleStyle, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                        Text(time, style = MaterialTheme.typography.labelMedium.merge(TabularNumbers), maxLines = 1, modifier = Modifier.padding(start = 8.dp))
+                    Row(verticalAlignment = Alignment.Top) {
+                        Text(title, style = titleStyle, modifier = Modifier.weight(1f).heightIn(min = titleHeight))
+                        Text(
+                            time,
+                            style = MaterialTheme.typography.labelMedium.merge(TabularNumbers),
+                            maxLines = 1,
+                            modifier = Modifier.heightIn(min = titleHeight).wrapContentHeight(Alignment.CenterVertically).padding(start = 8.dp),
+                        )
                         if (expanded != null) {
                             val turn by animateFloatAsState(if (expanded) 180f else 0f, label = "arrow")
                             Icon(
@@ -132,12 +138,12 @@ internal fun FeedCardLayout(
                             )
                         }
                     }
-                    // At most two more lines, and no empty ones: the card ends where its text ends.
+                    // No empty lines: the card ends where its text ends.
                     if (body != null) {
-                        Text(body, style = lineStyle, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(body, style = lineStyle)
                     } else {
                         listOfNotNull(second?.ifBlank { null }, third?.ifBlank { null }).forEach {
-                            Text(it, style = lineStyle, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.height(lineHeight))
+                            Text(it, style = lineStyle, modifier = Modifier.heightIn(min = lineHeight))
                         }
                     }
                 }
@@ -145,4 +151,13 @@ internal fun FeedCardLayout(
             actions?.invoke(this)
         }
     }
+}
+
+/** How a card looks while its resolved or found waits for the undo window: dimmed. */
+internal const val PENDING_ALPHA = 0.6f
+
+/** In place of a card's buttons while its resolved or found waits for the undo window. */
+@Composable
+internal fun PendingText(text: String) {
+    androidx.compose.material3.Text(text, style = MaterialTheme.typography.labelLarge)
 }

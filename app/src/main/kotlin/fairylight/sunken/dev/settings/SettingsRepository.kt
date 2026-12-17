@@ -1,6 +1,8 @@
 package fairylight.sunken.dev.settings
 
 import androidx.datastore.core.DataStore
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -13,9 +15,31 @@ import fairylight.sunken.dev.profile.UserProfile
 import fairylight.sunken.dev.team.AlertPrefs
 import fairylight.sunken.dev.team.AlertSound
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.flow.map
+import java.io.IOException
+
+/** A damaged settings file is replaced by the defaults instead of failing every read. */
+val settingsCorruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() }
 
 class SettingsRepository(private val dataStore: DataStore<Preferences>) {
+    /**
+     * What is stored. A read that fails is tried again a few times; after that the defaults stand
+     * in, so no reader crashes or waits for long, and reading goes on being tried, so the stored
+     * settings come back once the file can be read again.
+     */
+    private val stored: Flow<Preferences> = dataStore.data.retryWhen { cause, attempt ->
+        if (cause !is IOException) return@retryWhen false
+        if (attempt < QUICK_RETRIES) {
+            delay(QUICK_RETRY_MILLIS * (attempt + 1))
+        } else {
+            if (attempt == QUICK_RETRIES) emit(emptyPreferences())
+            delay(SLOW_RETRY_MILLIS)
+        }
+        true
+    }
+
     val setupDone: Flow<Boolean> = flag(SETUP_DONE)
     val vendorStepConfirmed: Flow<Boolean> = flag(VENDOR_STEP_CONFIRMED)
 
@@ -23,7 +47,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
     suspend fun setVendorStepConfirmed(value: Boolean) = set(VENDOR_STEP_CONFIRMED, value)
 
     /** Background service bookkeeping (lifetime and heartbeat gap detection). */
-    val service: Flow<ServicePrefs> = dataStore.data.map {
+    val service: Flow<ServicePrefs> = stored.map {
         ServicePrefs(
             switchedOffUntil = it[SWITCHED_OFF_UNTIL],
             lastHeartbeatWall = it[LAST_HEARTBEAT] ?: 0L,
@@ -47,17 +71,17 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
     }
 
     /** The guest tour version this phone was last offered (0: never); see [Tours]. Phones that finished the earlier practice count as asked for version 1. */
-    val guestTourAsked: Flow<Int> = dataStore.data.map { it[GUEST_TOUR_ASKED] ?: if (it[TUTORIAL_DONE] == true) 1 else 0 }
+    val guestTourAsked: Flow<Int> = stored.map { it[GUEST_TOUR_ASKED] ?: if (it[TUTORIAL_DONE] == true) 1 else 0 }
 
     /** The team tour version this phone was last offered (0: never); see [Tours]. */
-    val teamTourAsked: Flow<Int> = dataStore.data.map { it[TEAM_TOUR_ASKED] ?: 0 }
+    val teamTourAsked: Flow<Int> = stored.map { it[TEAM_TOUR_ASKED] ?: 0 }
 
     suspend fun setGuestTourAsked(version: Int) = dataStore.edit { it[GUEST_TOUR_ASKED] = version }
 
     suspend fun setTeamTourAsked(version: Int) = dataStore.edit { it[TEAM_TOUR_ASKED] = version }
 
     /** Whether this team member chose "busy" at [eventId]; another event starts free. */
-    fun teamBusy(eventId: EventId): Flow<Boolean> = dataStore.data.map { it[TEAM_BUSY_EVENT] == eventId.value && it[TEAM_BUSY] == true }
+    fun teamBusy(eventId: EventId): Flow<Boolean> = stored.map { it[TEAM_BUSY_EVENT] == eventId.value && it[TEAM_BUSY] == true }
 
     suspend fun setTeamBusy(eventId: EventId, busy: Boolean) = dataStore.edit {
         it[TEAM_BUSY_EVENT] = eventId.value
@@ -65,12 +89,12 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
     }
 
     /** Whether this team phone's heartbeat tells the team its battery level (Settings); on unless switched off. */
-    val shareBattery: Flow<Boolean> = dataStore.data.map { it[SHARE_BATTERY] ?: true }
+    val shareBattery: Flow<Boolean> = stored.map { it[SHARE_BATTERY] ?: true }
 
     suspend fun setShareBattery(share: Boolean) = dataStore.edit { it[SHARE_BATTERY] = share }
 
     /** How alerts ring on this phone (Settings › Alerts). */
-    val alertPrefs: Flow<AlertPrefs> = dataStore.data.map {
+    val alertPrefs: Flow<AlertPrefs> = stored.map {
         AlertPrefs(
             ringWhenSilent = it[ALERT_RING_WHEN_SILENT] ?: true,
             sound = it[ALERT_SOUND]?.let { name -> AlertSound.entries.firstOrNull { sound -> sound.name == name } } ?: AlertSound.FULL_VOLUME,
@@ -86,7 +110,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
     suspend fun setAlertSoundUri(uri: String?) = dataStore.edit { if (uri != null) it[ALERT_SOUND_URI] = uri else it.remove(ALERT_SOUND_URI) }
 
     /** Name and pronouns from Settings; null until set. */
-    val userProfile: Flow<UserProfile?> = dataStore.data.map { prefs ->
+    val userProfile: Flow<UserProfile?> = stored.map { prefs ->
         prefs[USER_NAME]?.let { UserProfile(it, prefs[USER_PRONOUNS]) }
     }
 
@@ -101,7 +125,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
     }
 
     /** The last zone this team member reported from or set, for [eventId]; null when unknown. */
-    fun teamZone(eventId: EventId): Flow<ZoneId?> = dataStore.data.map {
+    fun teamZone(eventId: EventId): Flow<ZoneId?> = stored.map {
         if (it[TEAM_EVENT] == eventId.value) it[TEAM_ZONE]?.let(::ZoneId) else null
     }
 
@@ -113,7 +137,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
     }
 
     /** The guest's wristband number saved for [eventId], sent with every call; null when none. */
-    fun wristNumber(eventId: EventId): Flow<String?> = dataStore.data.map {
+    fun wristNumber(eventId: EventId): Flow<String?> = stored.map {
         if (it[WRIST_EVENT] == eventId.value) it[WRIST_NUMBER] else null
     }
 
@@ -154,12 +178,12 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
     }
 
     /** The zone this phone serves as an anchor for at [eventId]; null when it is no anchor. */
-    fun anchorZone(eventId: EventId): Flow<ZoneId?> = dataStore.data.map {
+    fun anchorZone(eventId: EventId): Flow<ZoneId?> = stored.map {
         if (it[ANCHOR_EVENT] == eventId.value) it[ANCHOR_ZONE]?.let(::ZoneId) else null
     }
 
     /** Sender time of the anchor's current zone (picked here or assigned by its beacon code); 0 when none. */
-    fun anchorZoneChangedAt(eventId: EventId): Flow<Long> = dataStore.data.map {
+    fun anchorZoneChangedAt(eventId: EventId): Flow<Long> = stored.map {
         if (it[ANCHOR_EVENT] == eventId.value) it[ANCHOR_ZONE_AT] ?: 0L else 0L
     }
 
@@ -177,13 +201,16 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         }
     }
 
-    private fun flag(key: Preferences.Key<Boolean>): Flow<Boolean> = dataStore.data.map { it[key] ?: false }
+    private fun flag(key: Preferences.Key<Boolean>): Flow<Boolean> = stored.map { it[key] ?: false }
 
     private suspend fun set(key: Preferences.Key<Boolean>, value: Boolean) {
         dataStore.edit { it[key] = value }
     }
 
     private companion object {
+        const val QUICK_RETRIES = 3L
+        const val QUICK_RETRY_MILLIS = 100L
+        const val SLOW_RETRY_MILLIS = 30_000L
         val SETUP_DONE = booleanPreferencesKey("setup_done")
         /** Set by earlier versions when the practice was finished; only read to skip the first tour offer. */
         val TUTORIAL_DONE = booleanPreferencesKey("tutorial_done")

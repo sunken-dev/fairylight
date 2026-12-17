@@ -5,6 +5,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import fairylight.core.GuestAlertState
@@ -13,6 +15,8 @@ import fairylight.sunken.dev.ui.theme.FairylightTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
+import fairylight.sunken.dev.ui.common.controlsInLiveRegions
+import fairylight.sunken.dev.ui.common.said
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
@@ -25,7 +29,7 @@ class LockScreenCallScreenTest {
 
     private val call = androidx.compose.runtime.mutableStateOf(GuestAlertState())
 
-    private fun show(start: GuestAlertState = GuestAlertState(), canCall: Boolean = true, keepOpen: Boolean = false) {
+    private fun show(start: GuestAlertState = GuestAlertState(), canCall: Boolean = true, keepOpen: Boolean = false, holdStartMillis: Long = HOLD_START_MILLIS) {
         call.value = start
         rule.mainClock.autoAdvance = false
         rule.setContent {
@@ -35,6 +39,7 @@ class LockScreenCallScreenTest {
                     canCall = canCall,
                     radioRunning = true,
                     keepOpen = keepOpen,
+                    holdStartMillis = holdStartMillis,
                     onCall = {
                         calls++
                         call.value = GuestAlertState(phase = GuestPhase.SENT)
@@ -55,6 +60,87 @@ class LockScreenCallScreenTest {
         rule.mainClock.advanceTimeBy(300)
         assertEquals(1, closed)
         assertEquals(0, calls)
+    }
+
+    @Test
+    fun a_longer_time_to_act_from_the_phone_settings_keeps_it_open_longer() {
+        show(holdStartMillis = 10_000)
+        rule.mainClock.advanceTimeBy(9_900)
+        assertEquals(0, closed)
+        rule.mainClock.advanceTimeBy(300)
+        assertEquals(1, closed)
+    }
+
+    private fun liveRegion() = rule.onNode(androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.LiveRegion))
+
+    private fun liveRegionOf(text: String) =
+        rule.onNode(fairylight.sunken.dev.ui.common.liveAreaSaying(text)).fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.LiveRegion]
+
+    @Test
+    fun the_first_status_of_a_call_is_announced_by_the_live_region_that_was_already_there() {
+        show()
+        val before = liveRegion().fetchSemanticsNode().id
+
+        call.value = GuestAlertState(phase = GuestPhase.SENT)
+        rule.mainClock.advanceTimeBy(100)
+
+        val region = rule.onNode(fairylight.sunken.dev.ui.common.liveAreaSaying("Sent")).fetchSemanticsNode()
+        assertEquals(before, region.id)
+    }
+
+    @Test
+    fun the_live_region_stays_the_same_node_while_the_status_changes() {
+        show(GuestAlertState(phase = GuestPhase.SENT))
+        val before = liveRegion().fetchSemanticsNode().id
+
+        call.value = GuestAlertState(phase = GuestPhase.COMING)
+        rule.mainClock.advanceTimeBy(100)
+
+        val region = rule.onNode(fairylight.sunken.dev.ui.common.liveAreaSaying("Someone is coming")).fetchSemanticsNode()
+        assertEquals(before, region.id)
+        assertEquals("Someone is coming", region.said())
+    }
+
+    @Test
+    fun the_call_status_holds_no_controls_of_the_screen() {
+        show(GuestAlertState(phase = GuestPhase.SENT, noPeersNearby = true))
+
+        assertEquals(emptyList<String>(), rule.controlsInLiveRegions())
+    }
+
+    @Test
+    fun a_problem_with_the_call_is_announced_at_once_like_on_the_home_screen() {
+        show(GuestAlertState(phase = GuestPhase.SENT, noPeersNearby = true))
+
+        assertEquals(androidx.compose.ui.semantics.LiveRegionMode.Assertive, liveRegionOf("No phone nearby"))
+    }
+
+    @Test
+    fun someone_coming_is_announced_at_once() {
+        show(GuestAlertState(phase = GuestPhase.COMING))
+
+        assertEquals(androidx.compose.ui.semantics.LiveRegionMode.Assertive, liveRegionOf("Someone is coming"))
+    }
+
+    @Test
+    fun progress_is_announced_politely() {
+        show(GuestAlertState(phase = GuestPhase.SENT))
+
+        assertEquals(androidx.compose.ui.semantics.LiveRegionMode.Polite, liveRegionOf("Sent"))
+    }
+
+    @Test
+    @org.robolectric.annotation.Config(qualifiers = "w320dp-h480dp")
+    fun with_large_text_on_a_small_screen_the_call_status_can_be_scrolled_to() {
+        call.value = GuestAlertState(phase = GuestPhase.SENT, noPeersNearby = true)
+        rule.setContent {
+            val density = androidx.compose.ui.platform.LocalDensity.current
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(density.density, 2f)) {
+                FairylightTheme { LockScreenCallScreen(call = call.value, canCall = true, radioRunning = true, keepOpen = true, onCall = {}, onClose = {}) }
+            }
+        }
+
+        rule.onNodeWithText("No phone nearby").performScrollTo().assertIsDisplayed()
     }
 
     @Test

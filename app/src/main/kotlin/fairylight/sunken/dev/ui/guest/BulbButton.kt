@@ -1,13 +1,7 @@
 package fairylight.sunken.dev.ui.guest
 
-import android.os.Build
-import android.view.HapticFeedbackConstants
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.focusable
@@ -28,6 +22,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -35,6 +30,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
@@ -65,7 +61,8 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalContext
+import fairylight.sunken.dev.haptics.SentHaptics
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -84,7 +81,8 @@ import kotlinx.coroutines.launch
 
 /**
  * The guest's help button. Holding it for [holdMillis] calls [onTriggered] once; releasing
- * early, sliding off, a parent scrolling, or the bulb becoming disabled cancels.
+ * early, sliding off or drifting more than 48 dp, a parent scrolling before the finger came to
+ * rest, or the bulb becoming disabled cancels.
  * Accessibility services and keyboards (Enter, Space, D-pad centre) get the same function
  * behind a confirmation dialog, because holding is not possible for everyone.
  */
@@ -98,8 +96,11 @@ fun BulbButton(
     caption: (@Composable () -> Unit)? = null,
     /** Told when the firefly comes into use (true: touched, or its confirmation is open) and when that ends (false). */
     onHoldingChange: (Boolean) -> Unit = {},
+    /** Vibrate as the call leaves; false where the caller vibrates only once the call is really out. */
+    vibrateOnCall: Boolean = true,
 ) {
-    val view = LocalView.current
+    val context = LocalContext.current
+    val sentHaptics = remember(context) { SentHaptics(context.applicationContext) }
     val currentOnTriggered by rememberUpdatedState(onTriggered)
     var progress by remember { mutableFloatStateOf(0f) }
     var confirming by rememberSaveable { mutableStateOf(false) }
@@ -132,17 +133,10 @@ fun BulbButton(
 
     val reducedMotion = LocalReducedMotion.current
     val layers = rememberFireflyLayers()
-    val pulse = if (reducedMotion) {
-        0.5f
-    } else {
-        val value by rememberInfiniteTransition(label = "glow").animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(tween(1_800, easing = LinearEasing), RepeatMode.Reverse),
-            label = "pulse",
-        )
-        value
-    }
+    // Each touch that ends lets the resting glow breathe again for a while.
+    var wake by remember { mutableIntStateOf(0) }
+    // Read only while drawing: the resting glow repaints the firefly but never recomposes the button.
+    val pulse = rememberRestingGlow(enabled, reducedMotion, wake)
     // Wing beat: runs only while held (and while settling after release), so an idle screen costs no frames.
     // The beat quickens and widens the longer the firefly is held; on release it settles smoothly.
     var flap by remember { mutableFloatStateOf(0f) }
@@ -176,9 +170,7 @@ fun BulbButton(
                 flash.animateTo(0f, tween(900))
             }
         }
-        view.performHapticFeedback(
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.LONG_PRESS,
-        )
+        if (vibrateOnCall) sentHaptics.sent()
         currentOnTriggered()
     }
 
@@ -218,7 +210,9 @@ fun BulbButton(
                 // gesture (e.g. the bulb becoming disabled) also stops the timer.
                 coroutineScope {
                     awaitEachGesture {
-                        awaitFirstDown()
+                        val down = awaitFirstDown()
+                        val maxDrift = MAX_DRIFT.toPx()
+                        var grabbed = false
                         pressed = true
                         reportInUse()
                         val holdJob = launch {
@@ -232,15 +226,22 @@ fun BulbButton(
                         }
                         try {
                             while (true) {
-                                // Final pass: a scrolling parent has had its chance to consume the move.
+                                // A finger that stays a moment is a hold: from then on the firefly keeps the
+                                // touch, so a scrolling parent never takes it and a small drift is fine.
+                                val main = awaitPointerEvent(PointerEventPass.Main).changes.first()
+                                if (main.pressed && main.uptimeMillis - down.uptimeMillis >= GRAB_AFTER_MILLIS) grabbed = true
+                                if (grabbed) main.consume()
+                                // Final pass: before the grab, a scrolling parent has had its chance to take the move.
                                 val change = awaitPointerEvent(PointerEventPass.Final).changes.first()
-                                val cancelled = !change.pressed || change.isConsumed || !change.position.isInside(size)
+                                val drift = (change.position - down.position).getDistance()
+                                val cancelled = !change.pressed || (!grabbed && change.isConsumed) || drift > maxDrift || !change.position.isInside(size)
                                 if (cancelled) break
                             }
                         } finally {
                             holdJob.cancel()
                             progress = 0f
                             pressed = false
+                            wake++
                             reportInUse()
                         }
                     }
@@ -250,7 +251,7 @@ fun BulbButton(
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Canvas(Modifier.size(280.dp)) {
-                val look = bulbLook(progress = maxOf(progress, flash.value), pulse = pulse)
+                val look = bulbLook(progress = maxOf(progress, flash.value), pulse = pulse.value)
                 drawBulb(layers, look, enabled = enabled, progress = progress, flap = flap, focused = focused)
             }
             caption?.invoke()
@@ -279,6 +280,41 @@ fun BulbButton(
 /** How the firefly looks while resting ([pulse] 0..1) or held ([progress] 0..1 until it fires). */
 @Immutable
 data class BulbLook(val color: Color, val glowAlpha: Float, val glowRadius: Float, val rays: Float)
+
+/** The resting glow with reduced motion or while the firefly cannot be used. */
+/** The resting glow's level while it holds still. */
+private const val STILL_PULSE = 0.5f
+
+/** Slow breaths of the resting glow after the firefly appears or is touched, then it holds still. */
+private const val BREATHS = 2
+
+/** Half a breath: from dim to bright or back. */
+private const val BREATH_MILLIS = 1_800
+
+/**
+ * The firefly's resting glow (0..1): it breathes [BREATHS] slow breaths when the firefly appears
+ * and again after each touch ([wake] changes), then holds still, so a screen left open (the guest
+ * home, the lock-screen call) costs no frames. Still from the start with reduced motion or while
+ * the firefly is disabled.
+ */
+@Composable
+internal fun rememberRestingGlow(enabled: Boolean, reducedMotion: Boolean, wake: Int): State<Float> {
+    val glow = remember { Animatable(STILL_PULSE) }
+    LaunchedEffect(enabled, reducedMotion, wake) {
+        if (!enabled || reducedMotion) {
+            glow.snapTo(STILL_PULSE)
+            return@LaunchedEffect
+        }
+        // From the still level up to bright, the breaths, and back down to the still level.
+        glow.animateTo(1f, tween((BREATH_MILLIS * (1f - glow.value)).toInt(), easing = LinearEasing))
+        repeat(BREATHS) { breath ->
+            glow.animateTo(0f, tween(BREATH_MILLIS, easing = LinearEasing))
+            if (breath < BREATHS - 1) glow.animateTo(1f, tween(BREATH_MILLIS, easing = LinearEasing))
+        }
+        glow.animateTo(STILL_PULSE, tween((BREATH_MILLIS * STILL_PULSE).toInt(), easing = LinearEasing))
+    }
+    return glow.asState()
+}
 
 /** The body before it is held: greyed out, so lighting it up is the feedback. */
 val UnlitBody = Color(0xFF77738A)
@@ -317,6 +353,12 @@ fun wingFlapDegrees(progress: Float): Float {
     // The wings beat clearly from the first touch and widen from there.
     return if (p == 0f) 0f else 8f + 8f * p
 }
+
+/** How long a finger has to rest before the firefly keeps the touch from a scrolling parent. */
+private const val GRAB_AFTER_MILLIS = 200L
+
+/** How far a held finger may drift (a tremor, a nudge in the crowd) before the hold is cancelled. */
+private val MAX_DRIFT = 48.dp
 
 private val TOUCH_WIDTH = 420.dp
 private val TOUCH_HEIGHT = 300.dp

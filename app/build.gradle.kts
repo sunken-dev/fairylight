@@ -47,6 +47,10 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // Phones are ARM; the APK is shared phone to phone, so x86 libraries (emulators) stay in debug
+            // builds only. ChromeOS on x86 runs the ARM libraries through its binary translator.
+            //noinspection ChromeOsAbiSupport
+            ndk { abiFilters += setOf("arm64-v8a", "armeabi-v7a") }
         }
         // Release code (minified, not debuggable) signed with the debug key: to judge speed on a
         // test phone. Debug builds run Compose several times slower. Installs over the debug build.

@@ -13,11 +13,13 @@ import androidx.core.content.ContextCompat
 import fairylight.core.Envelope
 import fairylight.core.EventId
 import fairylight.core.MeshNode
+import fairylight.core.MessageId
 import fairylight.core.MonotonicClock
 import fairylight.core.PeerId
 import fairylight.core.ZoneId
 import fairylight.core.Radio
 import fairylight.core.Received
+import fairylight.core.ReplyVerifier
 import fairylight.core.ble.Adverts
 import fairylight.core.ble.AlertAdvert
 import fairylight.core.ble.FastPath
@@ -66,10 +68,12 @@ class BleRadio(
     private val ownAlertOpen: () -> Boolean,
     /** Set when this phone is an anchor: its zone goes into every presence advert. */
     private val anchorZone: () -> ZoneId? = { null },
+    /** Checks "someone is coming" replies, so a call nobody needs to hear any more is no longer repeated; null without an event code. */
+    replyVerifier: () -> ReplyVerifier? = { null },
 ) : Radio {
     private val peerTable = PeerTable(clock)
     private val scheduler = SyncScheduler(clock)
-    private val fastPath = FastPath(clock, ownEvent)
+    private val fastPath = FastPath(clock, replyVerifier, ownEvent)
     private val devices = ConcurrentHashMap<PeerId, BluetoothDevice>()
     private val _incoming = MutableSharedFlow<Received>(extraBufferCapacity = 256)
     private val _samples = MutableSharedFlow<Pair<PeerId, Int>>(extraBufferCapacity = 64)
@@ -92,7 +96,7 @@ class BleRadio(
     override val peers: StateFlow<Set<PeerId>> = peerTable.peers
     override val incoming: Flow<Received> = _incoming.asSharedFlow()
 
-    /** Every signal-strength reading of a peer, for the warmer/colder meter. */
+    /** Every signal-strength reading of a peer, for the warmer/colder meter; while collected, the scan runs in low-latency mode. */
     val samples: SharedFlow<Pair<PeerId, Int>> = _samples.asSharedFlow()
     val state: StateFlow<RadioState> = _state.asStateFlow()
     val transmitFailures: StateFlow<Int> = _transmitFailures.asStateFlow()
@@ -116,6 +120,9 @@ class BleRadio(
     override suspend fun broadcast(envelope: Envelope) {
         fastPath.relay(envelope)
     }
+
+    /** Stops repeating the call [alertId] in advertisements, e.g. once the team resolved it. */
+    fun stopRelaying(alertId: MessageId) = fastPath.settle(alertId)
 
     @Synchronized
     fun start() {
@@ -162,21 +169,10 @@ class BleRadio(
         log("radio stopped")
     }
 
-    /** Runs a loop forever; an unexpected Bluetooth exception is logged and the loop restarts. */
-    private suspend fun contained(name: String, loop: suspend () -> Unit) {
-        while (currentCoroutineContext().isActive) {
-            try {
-                loop()
-                return
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: RuntimeException) {
-                log("$name loop failed: ${e.javaClass.simpleName}")
-                _transmitFailures.update { it + 1 }
-                delay(LOOP_RESTART_MILLIS)
-            }
-        }
-    }
+    private suspend fun contained(name: String, loop: suspend () -> Unit) = restartOnFailure(LOOP_RESTART_MILLIS, { e ->
+        log("$name loop failed: ${e.javaClass.simpleName}")
+        _transmitFailures.update { it + 1 }
+    }, loop)
 
     private suspend fun advertiseLoop() {
         var alternate = false
@@ -205,7 +201,9 @@ class BleRadio(
 
     private suspend fun scanLoop() {
         while (currentCoroutineContext().isActive) {
-            scanner?.ensure(wantLowLatency = ownAlertOpen() || fastPath.current().isNotEmpty())
+            scanner?.ensure(wantLowLatency = wantsLowLatencyScan())
+            // Expired heartbeats leave the advertised digest, so peers do not pull for them.
+            node.expireStale()
             val before = peerTable.peers.value
             peerTable.tick()
             (before - peerTable.peers.value).forEach { gone ->
@@ -215,6 +213,10 @@ class BleRadio(
             delay(SCAN_CHECK_MILLIS)
         }
     }
+
+    /** Fast scanning while a call is open or repeated, or while someone follows [samples] (the Find meter needs several readings a second). */
+    internal fun wantsLowLatencyScan(): Boolean =
+        ownAlertOpen() || fastPath.current().isNotEmpty() || _samples.subscriptionCount.value > 0
 
     private suspend fun syncLoop() {
         while (currentCoroutineContext().isActive) {
@@ -226,18 +228,8 @@ class BleRadio(
             } ?: continue
             val theirDigest = peerTable.presence(peer)?.digest ?: continue
             val device = devices[peer] ?: continue
-            scheduler.started(peer)
-            var gotNews = false
-            var ok = false
-            try {
-                val answer = client?.sync(device, node.syncRequest())
-                if (answer != null) gotNews = node.applySync(answer, peer).worthPullingAgain
-                ok = answer != null
-            } catch (e: RuntimeException) {
-                log("sync error: ${e.javaClass.simpleName}")
-            } finally {
-                // Always settle the peer, also on cancellation, so it can be pulled again later.
-                scheduler.finished(peer, ok, theirDigest, gotNews)
+            val ok = scheduler.pullOnce(peer, theirDigest, log) {
+                client?.sync(device, node.syncRequest())?.let { answer -> node.applySync(answer, peer).worthPullingAgain }
             }
             if (ok) _lastSync.update { it + (peer to clock.nowMillis()) } else log("sync with a peer failed")
         }
@@ -290,4 +282,42 @@ class BleRadio(
         const val SYNC_CHECK_MILLIS = 2_000L
         const val LOOP_RESTART_MILLIS = 5_000L
     }
+}
+
+/** Runs [loop] until it returns; an unexpected Bluetooth exception goes to [onFailure] and the loop starts again after [restartMillis]. */
+internal suspend fun restartOnFailure(restartMillis: Long, onFailure: (RuntimeException) -> Unit, loop: suspend () -> Unit) {
+    while (currentCoroutineContext().isActive) {
+        try {
+            loop()
+            return
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: RuntimeException) {
+            onFailure(e)
+            delay(restartMillis)
+        }
+    }
+}
+
+/**
+ * One pull from [peer]: [pull] tells whether its answer brought news, or null without an answer.
+ * The scheduler hears how it ended in every case, also when it failed or was cancelled, so the
+ * peer can be pulled again later. True when an answer came.
+ */
+internal suspend fun SyncScheduler.pullOnce(peer: PeerId, theirDigest: Int, log: (String) -> Unit, pull: suspend () -> Boolean?): Boolean {
+    started(peer)
+    var answered = false
+    var gotNews = false
+    try {
+        val news = pull()
+        answered = news != null
+        gotNews = news == true
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: RuntimeException) {
+        log("sync error: ${e.javaClass.simpleName}")
+    } finally {
+        finished(peer, answered, theirDigest, gotNews)
+    }
+    return answered
 }

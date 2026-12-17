@@ -12,20 +12,36 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.asStateFlow
 
-/** Team home state from the session; re-emits every [tickMillis] so "x min ago" stays current. */
+/**
+ * Team home state from the current team session; re-emits every [tickMillis] so "x min ago" stays
+ * current. It follows [sessions], so a new event or team code never leaves an old session behind.
+ */
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class TeamViewModel(
-    private val session: TeamSession,
+    private val sessions: StateFlow<TeamSession?>,
     myZone: StateFlow<ZoneId?>,
     private val onZoneUsed: (ZoneId) -> Unit,
     clock: MonotonicClock,
     wallClock: () -> Long,
     tickMillis: Long = 10_000,
     /** Public alerts showing on guest phones tonight. */
-    publicAlerts: StateFlow<List<ShownPublicAlert>> = MutableStateFlow(emptyList()),
+    private val publicAlerts: StateFlow<List<ShownPublicAlert>> = MutableStateFlow(emptyList()),
+    /**
+     * Where held-back messages go out ([resolve], [markFound]): the app's scope, so leaving the
+     * screen never drops one; null: the view model's own scope (practice).
+     */
+    private val sends: CoroutineScope? = null,
+    /** How long [resolve] and [markFound] wait for an undo; the phone's time to take action ([undoWindowMillis]). */
+    private val undoMillis: Long = UNDO_MILLIS,
 ) : ViewModel() {
     private val ticks = flow {
         while (true) {
@@ -34,7 +50,7 @@ class TeamViewModel(
         }
     }
 
-    private val board = combine(
+    private fun boardOf(session: TeamSession) = combine(
         combine(session.board.broadcasts, session.board.statuses, session.board.missing, session.busy, session.olderCodeSeenAt) { b, s, m, busy, older ->
             BoardPart(b, s, m, busy, older)
         },
@@ -42,7 +58,14 @@ class TeamViewModel(
         session.network.devices,
     ) { part, public, devices -> part.copy(publicAlerts = public, batteries = batteriesOf(devices)) }
 
-    val ui: StateFlow<TeamUi> = combine(session.inbox.alerts, session.sightings.entries, myZone, board, ticks) { alerts, entries, zone, part, _ ->
+    private val empty = TeamUi.EMPTY.copy(monoNow = clock.nowMillis(), wallNow = wallClock())
+
+    val ui: StateFlow<TeamUi> = sessions.flatMapLatest { session ->
+        if (session == null) flowOf(empty) else uiOf(session, myZone, clock, wallClock)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), empty)
+
+    private fun uiOf(session: TeamSession, myZone: StateFlow<ZoneId?>, clock: MonotonicClock, wallClock: () -> Long) =
+        combine(session.inbox.alerts, session.sightings.entries, myZone, boardOf(session), ticks) { alerts, entries, zone, part, _ ->
         val wallNow = wallClock()
         TeamUi(
             alerts = alerts,
@@ -54,35 +77,36 @@ class TeamViewModel(
             statuses = part.statuses,
             missing = part.missing,
             busy = part.busy,
-            olderCodeSeen = part.olderAt != null && wallNow - part.olderAt < OLD_CODE_BANNER_MILLIS,
+            olderCodeSeen = showsOldCodeBanner(part.olderAt, wallNow),
             publicAlerts = part.publicAlerts,
             batteries = part.batteries,
             myMember = session.memberId,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TeamUi.EMPTY.copy(monoNow = clock.nowMillis(), wallNow = wallClock()))
+    }
 
     fun broadcast(text: String) {
-        viewModelScope.launch { session.broadcast(text) }
+        withSession { session -> session.broadcast(text) }
     }
 
     fun setBusy(busy: Boolean) {
-        viewModelScope.launch { session.setBusy(busy) }
+        withSession { session -> session.setBusy(busy) }
     }
 
     fun reportMissing(who: String, note: String) {
-        viewModelScope.launch { session.reportMissing(who, note) }
+        withSession { session -> session.reportMissing(who, note) }
     }
 
+    /** Held back for [undoMillis] like [resolve]: closing a missing person reaches every team phone and cannot be taken back. */
     fun markFound(id: MessageId) {
-        viewModelScope.launch { session.markFound(id) }
+        hold(Held(HeldKind.FOUND, id)) { session -> session.markFound(id) }
     }
 
     fun sendPublicAlert(text: String) {
-        viewModelScope.launch { session.sendPublicAlert(text) }
+        withSession { session -> session.sendPublicAlert(text) }
     }
 
     fun withdrawPublicAlert(id: MessageId) {
-        viewModelScope.launch { session.withdrawPublicAlert(id) }
+        withSession { session -> session.withdrawPublicAlert(id) }
     }
 
     private data class BoardPart(
@@ -95,25 +119,111 @@ class TeamViewModel(
         val batteries: Map<Long, fairylight.sunken.dev.team.BatteryLevel> = emptyMap(),
     )
 
-    private companion object {
-        const val OLD_CODE_BANNER_MILLIS = 10 * 60_000L
+    companion object {
+        /** How long [resolve] and [markFound] wait for an undo at least. */
+        const val UNDO_MILLIS = 5_000L
+    }
+
+    /** Runs [action] with the session current at the tap. */
+    private fun withSession(action: suspend (TeamSession) -> Unit) {
+        val session = sessions.value ?: return
+        viewModelScope.launch { action(session) }
     }
 
     fun imComing(alertId: MessageId) {
-        viewModelScope.launch { session.imComing(alertId) }
+        withSession { session -> session.imComing(alertId) }
     }
 
+    /**
+     * Held back for [undoMillis] with an undo offer ([held], [undo]), then sent: a resolved call
+     * closes on every team phone and cannot be taken back, so a mis-tap must be undoable.
+     */
     fun resolve(alertId: MessageId) {
-        viewModelScope.launch { session.resolve(alertId) }
+        hold(Held(HeldKind.RESOLVED, alertId)) { session -> session.resolve(alertId) }
+    }
+
+    private val _held = MutableStateFlow<Held?>(null)
+
+    /** The message waiting for its undo window to pass; null when none. */
+    val held: StateFlow<Held?> = _held.asStateFlow()
+
+    private val holdLock = Any()
+    private var holding: Job? = null
+    private var heldSend: (suspend () -> Unit)? = null
+
+    /** Keeps the held message from going out. */
+    fun undo() {
+        synchronized(holdLock) {
+            holding?.cancel()
+            holding = null
+            heldSend = null
+            _held.value = null
+        }
+    }
+
+    private fun hold(held: Held, send: suspend (TeamSession) -> Unit) {
+        val session = sessions.value ?: return
+        val scope = sends ?: viewModelScope
+        synchronized(holdLock) {
+            if (_held.value == held) return
+            // Only one undo at a time: an earlier held message goes out now.
+            holding?.cancel()
+            heldSend?.let { earlier -> scope.launch { earlier() } }
+            val thisSend: suspend () -> Unit = { send(session) }
+            heldSend = thisSend
+            _held.value = held
+            holding = scope.launch {
+                delay(undoMillis)
+                val due = synchronized(holdLock) {
+                    if (heldSend !== thisSend) return@launch
+                    heldSend = null
+                    holding = null
+                    _held.value = null
+                    thisSend
+                }
+                due()
+            }
+        }
     }
 
     /** Calling from a zone also makes it this member's last known zone. */
     fun callTeam(zone: ZoneId) {
-        viewModelScope.launch { if (session.callTeam(zone)) onZoneUsed(zone) }
+        withSession { session -> if (session.callTeam(zone)) onZoneUsed(zone) }
     }
 
     /** Reporting from a zone also makes it this member's last known zone. */
     fun report(who: String?, zone: ZoneId, note: String? = null) {
-        viewModelScope.launch { if (session.reportSighting(who, zone, note)) onZoneUsed(zone) }
+        withSession { session -> if (session.reportSighting(who, zone, note)) onZoneUsed(zone) }
     }
 }
+
+/**
+ * How long the undo offer for a resolved call or a found person lasts: [TeamViewModel.UNDO_MILLIS],
+ * or [ASSISTED_UNDO_MILLIS] while any assistive service (TalkBack, Switch Access, Voice Access, …)
+ * is on, as reaching Undo with one takes longer; stretched further to the phone's "Time to take
+ * action" setting (API 29+). The snackbar shows exactly as long, as it ends with the hold.
+ */
+fun undoWindowMillis(accessibility: android.view.accessibility.AccessibilityManager): Long {
+    val assisted = accessibility.isEnabled || accessibility.isTouchExplorationEnabled
+    val base = if (assisted) ASSISTED_UNDO_MILLIS else TeamViewModel.UNDO_MILLIS
+    if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q) return base
+    val recommended = accessibility.getRecommendedTimeoutMillis(
+        base.toInt(),
+        android.view.accessibility.AccessibilityManager.FLAG_CONTENT_TEXT or android.view.accessibility.AccessibilityManager.FLAG_CONTENT_CONTROLS,
+    ).toLong()
+    return maxOf(base, recommended)
+}
+
+/** The undo offer's length while an assistive service is on, unless the phone asks for longer. */
+private const val ASSISTED_UNDO_MILLIS = 10_000L
+
+/** Whether the team home still warns that a teammate uses an old team code, last seen at [olderCodeSeenAt]: for ten minutes. */
+internal fun showsOldCodeBanner(olderCodeSeenAt: Long?, wallNow: Long): Boolean =
+    olderCodeSeenAt != null && wallNow - olderCodeSeenAt < OLD_CODE_BANNER_MILLIS
+
+private const val OLD_CODE_BANNER_MILLIS = 10 * 60_000L
+
+enum class HeldKind { RESOLVED, FOUND }
+
+/** A message to the whole team held back so it can be undone: [id] is the call or missing person it closes. */
+data class Held(val kind: HeldKind, val id: MessageId)

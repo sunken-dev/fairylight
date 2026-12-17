@@ -9,12 +9,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.LinearProgressIndicator
@@ -26,6 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
@@ -34,6 +33,9 @@ import fairylight.sunken.dev.ui.common.BigButton
 import fairylight.sunken.dev.ui.common.AppTopBar
 import fairylight.sunken.dev.ui.common.CenteredColumn
 import androidx.compose.material3.Scaffold
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.navigationBarsPadding
 import fairylight.sunken.dev.ui.common.IconBadge
@@ -53,6 +55,8 @@ fun SetupStepContent(
     onOpenAppSettings: () -> Unit,
     onOpenHelp: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Opened on top of another screen (Settings, a warning's Fix): a back arrow leads there. */
+    onBack: (() -> Unit)? = null,
 ) {
     val content = stepContent(step, permissionsPermanentlyDenied)
     val stepNumber = step.ordinal + 1
@@ -64,7 +68,14 @@ fun SetupStepContent(
         containerColor = Color.Transparent,
         topBar = {
             Column {
-                AppTopBar(title = stringResource(R.string.settings_setup))
+                AppTopBar(
+                    title = stringResource(R.string.settings_setup),
+                    navigationIcon = {
+                        if (onBack != null) {
+                            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.navigate_back)) }
+                        }
+                    },
+                )
                 Column(Modifier.padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     LinearProgressIndicator(progress = { stepNumber.toFloat() / steps }, modifier = Modifier.fillMaxWidth().clearAndSetSemantics {})
                     Text(
@@ -137,6 +148,7 @@ private fun VendorInstructions(vendor: VendorFamily) {
 
 private class StepContent(val icon: ImageVector, val title: Int, val text: Int, val action: Int)
 
+@Composable
 private fun stepContent(step: SetupStep, permanentlyDenied: Boolean): StepContent = when (step) {
     SetupStep.PERMISSIONS -> StepContent(
         Icons.Filled.Lock,
@@ -145,8 +157,8 @@ private fun stepContent(step: SetupStep, permanentlyDenied: Boolean): StepConten
         R.string.setup_permissions_action,
     )
     SetupStep.LOCATION -> StepContent(Icons.Filled.LocationOn, R.string.setup_location_title, R.string.setup_location_text, R.string.setup_location_action)
-    SetupStep.BLUETOOTH -> StepContent(Icons.Filled.Share, R.string.setup_bluetooth_title, R.string.setup_bluetooth_text, R.string.setup_bluetooth_action)
-    SetupStep.BATTERY -> StepContent(Icons.Filled.Build, R.string.setup_battery_title, R.string.setup_battery_text, R.string.setup_battery_action)
+    SetupStep.BLUETOOTH -> StepContent(ImageVector.vectorResource(R.drawable.ic_bluetooth), R.string.setup_bluetooth_title, R.string.setup_bluetooth_text, R.string.setup_bluetooth_action)
+    SetupStep.BATTERY -> StepContent(ImageVector.vectorResource(R.drawable.ic_battery), R.string.setup_battery_title, R.string.setup_battery_text, R.string.setup_battery_action)
     SetupStep.VENDOR -> StepContent(Icons.Filled.Settings, R.string.setup_vendor_title, R.string.setup_vendor_text, R.string.setup_vendor_action)
     SetupStep.READY -> StepContent(Icons.Filled.CheckCircle, R.string.setup_ready_title, R.string.setup_ready_text, R.string.setup_ready_action)
 }

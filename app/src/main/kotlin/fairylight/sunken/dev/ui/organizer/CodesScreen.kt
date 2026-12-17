@@ -1,5 +1,6 @@
 package fairylight.sunken.dev.ui.organizer
 
+import fairylight.sunken.dev.ui.common.screenTitle
 import fairylight.sunken.dev.ui.common.StickyBar
 import fairylight.sunken.dev.ui.common.transparentBarColors
 import androidx.compose.ui.graphics.Color
@@ -22,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -59,8 +61,7 @@ import fairylight.sunken.dev.ui.common.SlideToConfirm
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import fairylight.sunken.dev.ui.guest.GuestStatusCard
-import fairylight.sunken.dev.ui.guest.StatusTone
+import fairylight.sunken.dev.ui.common.WarningBanner
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -79,6 +80,7 @@ fun CodesScreen(team: TeamCode, onNewVersion: () -> Unit, onBack: () -> Unit, on
         topBar = {
             CenterAlignedTopAppBar(
                 colors = transparentBarColors(),
+                modifier = Modifier.screenTitle(stringResource(R.string.codes_title)),
                 title = { Text(stringResource(R.string.codes_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -161,7 +163,7 @@ fun CodesContent(
         )
         if (offerByNfc) Text(stringResource(R.string.codes_nfc_hint), style = MaterialTheme.typography.bodyMedium)
         if (isTeam) {
-            GuestStatusCard(stringResource(R.string.codes_team_warning), StatusTone.WARNING)
+            WarningBanner(stringResource(R.string.codes_team_warning))
             // One tight group, like the tools on the More tab.
             Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
                 OutlinedButton(onClick = { sharingTeam = true }, modifier = Modifier.fillMaxWidth()) {
@@ -172,7 +174,8 @@ fun CodesContent(
                 }
             }
         } else {
-            Button(onClick = { onShareEntrance(entranceText) }, modifier = Modifier.fillMaxWidth()) {
+            // Secondary to "Go to event", the screen's one main button.
+            FilledTonalButton(onClick = { onShareEntrance(entranceText) }, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.codes_share))
             }
         }

@@ -18,7 +18,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 
 /**
@@ -43,7 +44,10 @@ private fun ZoneCell(zone: String, selected: Boolean, onClick: () -> Unit, modif
         shape = MaterialTheme.shapes.medium,
         color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
         contentColor = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
-        modifier = modifier.selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
+        // Selected through the Surface, so the tap effect follows the rounded shape.
+        selected = selected,
+        onClick = onClick,
+        modifier = modifier.semantics { role = Role.RadioButton },
     ) {
         Row(Modifier.heightIn(min = 48.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             // A radio dot, not a check mark: exactly one zone is picked.
@@ -51,8 +55,6 @@ private fun ZoneCell(zone: String, selected: Boolean, onClick: () -> Unit, modif
             Text(
                 zone,
                 style = MaterialTheme.typography.bodyLarge,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(start = 8.dp, top = 6.dp, bottom = 6.dp),
             )
         }

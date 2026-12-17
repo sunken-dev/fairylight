@@ -12,7 +12,7 @@ import fairylight.sunken.dev.service.MeshService
 import fairylight.sunken.dev.setup.meshPermissions
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
+import fairylight.sunken.dev.ui.theme.enableDarkEdgeToEdge
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.getValue
@@ -32,27 +32,18 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
-    /**
-     * Each time the app comes to the front: notes a heartbeat gap, undoes "Switch off until the
-     * event ends", and only then starts the mesh, which runs while this phone belongs to an event
-     * (also when one is joined while the app is open). The order matters: the service reads the
-     * switch-off when it starts.
-     */
     private fun startMeshWithEvents(container: AppContainer) {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                val now = System.currentTimeMillis()
-                val prefs = container.settings.service.first()
-                if (HeartbeatGap.detected(prefs.lastHeartbeatWall, prefs.lastHeartbeatBoot, now, MeshService.bootCount(this@MainActivity), prefs.serviceExpected)) {
-                    container.techLog.log("service", "heartbeat gap detected")
-                    container.settings.setVendorStepConfirmed(false)
-                }
-                container.settings.clearSwitchOff()
-                container.events.mode.map { it.event != null }.distinctUntilChanged().collect { joined ->
-                    val granted = meshPermissions(Build.VERSION.SDK_INT)
-                        .all { ContextCompat.checkSelfPermission(this@MainActivity, it) == PackageManager.PERMISSION_GRANTED }
-                    if (joined && granted) MeshService.start(this@MainActivity)
-                }
+                followAppInFront(
+                    container,
+                    boot = MeshService.bootCount(this@MainActivity),
+                    permissionsGranted = {
+                        meshPermissions(Build.VERSION.SDK_INT)
+                            .all { ContextCompat.checkSelfPermission(this@MainActivity, it) == PackageManager.PERMISSION_GRANTED }
+                    },
+                    startMesh = { MeshService.start(this@MainActivity) },
+                )
             }
         }
     }
@@ -88,13 +79,16 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val splash = installSplashScreen()
-        enableEdgeToEdge()
+        enableDarkEdgeToEdge()
         super.onCreate(savedInstanceState)
         splash.setKeepOnScreenCondition { start == null }
         val container = (application as FairylightApp).container
         val settings = container.settings
+        // The splash stays until the stored event is read, so the first screen already shows it.
         lifecycleScope.launch {
-            start = if (settings.setupDone.first()) Route.GuestHome else Route.Welcome
+            val setupDone = settings.setupDone.first()
+            container.awaitReady()
+            start = if (setupDone) Route.GuestHome else Route.Welcome
         }
         if (savedInstanceState == null) receive(intent)
         startMeshWithEvents(container)
@@ -105,5 +99,24 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+}
+
+/**
+ * Each time the app comes to the front, until it leaves it: notes a heartbeat gap (the phone
+ * maker's battery step shows again), undoes "Switch off until the event ends", and only then
+ * starts the mesh with [startMesh], while this phone belongs to an event (also one joined while
+ * the app is open) and [permissionsGranted]. The order matters: the service reads the switch-off
+ * when it starts.
+ */
+internal suspend fun followAppInFront(container: AppContainer, boot: Int, permissionsGranted: () -> Boolean, startMesh: () -> Unit) {
+    val prefs = container.settings.service.first()
+    if (HeartbeatGap.detected(prefs.lastHeartbeatWall, prefs.lastHeartbeatBoot, container.wallClock(), boot, prefs.serviceExpected)) {
+        container.techLog.log("service", "heartbeat gap detected")
+        container.settings.setVendorStepConfirmed(false)
+    }
+    container.settings.clearSwitchOff()
+    container.events.mode.map { it.event != null }.distinctUntilChanged().collect { joined ->
+        if (joined && permissionsGranted()) startMesh()
     }
 }

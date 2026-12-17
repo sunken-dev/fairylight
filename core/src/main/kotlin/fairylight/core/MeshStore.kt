@@ -60,6 +60,10 @@ class MeshStore(
         return Offer.ACCEPTED
     }
 
+    /** Drops heartbeats whose time is up; true when any were dropped. */
+    @Synchronized
+    fun dropExpired(): Boolean = dropExpiredHeartbeats(clock.nowMillis())
+
     @Synchronized
     fun current(id: MessageId): Envelope? = entries[id]?.let(::aged)?.takeUnless(::expired)
 
@@ -90,9 +94,9 @@ class MeshStore(
 
     /** Of this phone's [limit] newest messages, those the other side lacks: urgent first, then newest. */
     @Synchronized
-    fun missingAmongRecent(theirIds: Set<MessageId>, limit: Int): List<Envelope> =
+    fun missingAmongRecent(theyHold: (MessageId) -> Boolean, limit: Int): List<Envelope> =
         syncWindow(limit)
-            .filter { it.id !in theirIds }
+            .filterNot { theyHold(it.id) }
             .sortedWith(syncOrder)
 
     @Synchronized
@@ -148,9 +152,8 @@ class MeshStore(
 
     private fun expired(envelope: Envelope): Boolean = envelope.body is TeamHeartbeat && envelope.ageMillis >= HEARTBEAT_LIFETIME_MILLIS
 
-    private fun dropExpiredHeartbeats(now: Long) {
+    private fun dropExpiredHeartbeats(now: Long): Boolean =
         entries.values.removeAll { it.envelope.body is TeamHeartbeat && it.envelope.ageMillis + (now - it.receivedAt) >= HEARTBEAT_LIFETIME_MILLIS }
-    }
 
     private fun remember(id: MessageId) {
         seen += id

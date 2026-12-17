@@ -1,6 +1,10 @@
 package fairylight.sunken.dev.ui.team
 
 import fairylight.sunken.dev.ui.common.StickyBar
+import fairylight.sunken.dev.ui.common.SectionHeader
+import fairylight.sunken.dev.ui.common.ChoiceChips
+import fairylight.sunken.dev.ui.common.EmptyState
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
@@ -13,6 +17,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -42,14 +47,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import fairylight.sunken.dev.team.escalatesAtMillis
 import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import fairylight.core.team.MissingPerson
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -60,7 +64,6 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import fairylight.core.ZoneId
 import fairylight.core.event.GuestIdentity
@@ -97,7 +100,8 @@ private fun FeedItem.shownFor(filter: FeedFilter) = when (filter) {
 }
 
 @Composable
-internal fun AlertsTab(team: TeamCode, ui: TeamUi, actions: TeamActions) {
+/** [top]: warnings shown first, scrolling with the list; it applies the gap it is given while it shows any. */
+internal fun AlertsTab(team: TeamCode, ui: TeamUi, actions: TeamActions, top: @Composable (gap: Modifier) -> Unit = {}, snackbar: @Composable () -> Unit = {}) {
     var reporting by rememberSaveable { mutableStateOf(false) }
     var calling by rememberSaveable { mutableStateOf(false) }
     var changingZone by rememberSaveable { mutableStateOf(false) }
@@ -137,54 +141,52 @@ internal fun AlertsTab(team: TeamCode, ui: TeamUi, actions: TeamActions) {
             val folded = if (foldedReports.firstOrNull()?.id == item.row.entry.id) foldedReports else emptyList()
             SightingCard(team, item.row, folded = folded, onToggle = { toggleFold(item.row.entry) })
         } else {
-            FeedCard(team, wallOffset, ui.monoNow, item, actions)
+            FeedCard(team, wallOffset, ui.monoNow, item, actions, ui.held)
         }
     }
     Column(Modifier.fillMaxSize()) {
-        if (open.isEmpty() && allEarlier.isEmpty()) {
-            Column(Modifier.weight(1f).fillMaxWidth().padding(16.dp)) {
-                MyZoneRow(team, ui.myZone, onChange = { changingZone = true })
-                Column(
-                    Modifier.weight(1f).fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.size(88.dp)) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Filled.Notifications, contentDescription = null, modifier = Modifier.size(40.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
-                        }
-                    }
-                    Text(stringResource(R.string.alerts_empty), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
-                }
-            }
-        } else {
-            PinnedHeaderList(
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-                header = {
+        val empty = open.isEmpty() && allEarlier.isEmpty()
+        // The undo offer sits over the list's bottom, above the bar, never over its buttons.
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+        PinnedHeaderList(
+            modifier = Modifier.fillMaxSize(),
+            header = {
+                Column {
+                    top(Modifier.padding(bottom = 12.dp))
                     MyZoneRow(team, ui.myZone, onChange = { changingZone = true })
-                    open.forEach { item -> key(item.key) { card(item) } }
-                    if (allEarlier.isNotEmpty()) {
-                        SectionHeading(stringResource(R.string.feed_earlier))
-                        FeedFilterRow(filter, onChange = { filter = it })
+                }
+                open.forEach { item -> key(item.key) { card(item) } }
+                if (allEarlier.isNotEmpty()) {
+                    SectionHeader(stringResource(R.string.feed_earlier), Modifier.padding(top = 8.dp))
+                    FeedFilterRow(filter, onChange = { filter = it })
+                }
+            },
+            items = {
+                if (empty) {
+                    item(key = "empty", contentType = "empty") { NoAlertsYet() }
+                }
+                if (allEarlier.isNotEmpty() && earlier.isEmpty()) {
+                    item(key = "filtered-empty", contentType = "hint") {
+                        Text(stringResource(R.string.feed_filtered_empty), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                },
-                items = {
-                    if (allEarlier.isNotEmpty() && earlier.isEmpty()) {
-                        item(key = "filtered-empty", contentType = "hint") {
-                            Text(stringResource(R.string.feed_filtered_empty), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
-                    items(earlier, key = { it.key }, contentType = { it::class }) { item ->
-                        Box(Modifier.feedPlacement(this, reducedMotion)) { card(item) }
-                    }
-                },
-            )
+                }
+                items(earlier, key = { it.key }, contentType = { it::class }) { item ->
+                    Box(Modifier.feedPlacement(this, reducedMotion)) { card(item) }
+                }
+            },
+        )
+        Box(Modifier.align(Alignment.BottomCenter)) { snackbar() }
         }
         // Both actions one tap away; calling for backup is the urgent one and gets the main colour.
+        // Side by side while both labels fit, otherwise one above the other.
         StickyBar(atScreenBottom = false) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilledTonalButton(onClick = { reporting = true }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.report_button), maxLines = 1) }
-                Button(onClick = { calling = true }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.call_teammates_button), maxLines = 1) }
+            FlowRow(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                FilledTonalButton(onClick = { reporting = true }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.report_button), textAlign = TextAlign.Center) }
+                Button(onClick = { calling = true }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.call_teammates_button), textAlign = TextAlign.Center) }
             }
         }
     }
@@ -200,10 +202,15 @@ internal fun AlertsTab(team: TeamCode, ui: TeamUi, actions: TeamActions) {
 }
 
 @Composable
-private fun FeedCard(team: TeamCode, wallOffset: Long, monoNow: Long, item: FeedItem, actions: TeamActions) = when (item) {
-    is FeedItem.Alert -> AlertCard(team, wallOffset, monoNow, item.alert, actions)
+private fun NoAlertsYet() {
+    EmptyState(rememberVectorPainter(Icons.Filled.Notifications), stringResource(R.string.alerts_empty), Modifier.padding(top = 8.dp))
+}
+
+@Composable
+private fun FeedCard(team: TeamCode, wallOffset: Long, monoNow: Long, item: FeedItem, actions: TeamActions, held: Held?) = when (item) {
+    is FeedItem.Alert -> AlertCard(team, wallOffset, monoNow, item.alert, actions, pending = held == Held(HeldKind.RESOLVED, item.alert.id))
     is FeedItem.Sighting -> SightingCard(team, item.row)
-    is FeedItem.Missing -> MissingCard(item.person, onFound = { actions.markFound(item.person.id) })
+    is FeedItem.Missing -> MissingCard(item.person, onFound = { actions.markFound(item.person.id) }, pending = held == Held(HeldKind.FOUND, item.person.id))
 }
 
 /**
@@ -250,32 +257,12 @@ private fun PinnedHeaderList(
 
 @Composable
 private fun FeedFilterRow(filter: FeedFilter, onChange: (FeedFilter) -> Unit) {
-    val filters = FeedFilter.entries
-    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-        filters.forEachIndexed { index, option ->
-            SegmentedButton(
-                selected = filter == option,
-                onClick = { onChange(option) },
-                shape = SegmentedButtonDefaults.itemShape(index, filters.size),
-                icon = {},
-            ) { Text(stringResource(option.label), maxLines = 1) }
-        }
-    }
+    ChoiceChips(FeedFilter.entries, filter, label = { stringResource(it.label) }, onSelect = onChange, modifier = Modifier.fillMaxWidth())
 }
 
 /** Items slide to their new place instead of jumping; with reduced motion they move at once. */
 private fun Modifier.feedPlacement(scope: LazyItemScope, reducedMotion: Boolean): Modifier =
     if (reducedMotion) this else with(scope) { this@feedPlacement.animateItem() }
-
-@Composable
-private fun SectionHeading(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(top = 8.dp).semantics { heading() },
-    )
-}
 
 @Composable
 private fun MyZoneRow(team: TeamCode, zone: ZoneId?, onChange: () -> Unit) {
@@ -284,8 +271,6 @@ private fun MyZoneRow(team: TeamCode, zone: ZoneId?, onChange: () -> Unit) {
         Text(
             stringResource(R.string.my_zone, zone?.value?.let(team.event.zones::getOrNull) ?: stringResource(R.string.my_zone_unknown)),
             style = MaterialTheme.typography.titleMedium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f).padding(start = 8.dp),
         )
         val changeLabel = stringResource(R.string.my_zone_change_description)
@@ -296,7 +281,7 @@ private fun MyZoneRow(team: TeamCode, zone: ZoneId?, onChange: () -> Unit) {
 }
 
 @Composable
-private fun AlertCard(team: TeamCode, wallOffset: Long, monoNow: Long, alert: TeamAlert, actions: TeamActions) {
+private fun AlertCard(team: TeamCode, wallOffset: Long, monoNow: Long, alert: TeamAlert, actions: TeamActions, pending: Boolean = false) {
     val open = alert.open
     val urgent = alert.rings
     val guest = alert.guest?.let {
@@ -310,7 +295,11 @@ private fun AlertCard(team: TeamCode, wallOffset: Long, monoNow: Long, alert: Te
         second = phaseText(alert, monoNow),
         third = listOfNotNull(guest, noCode).joinToString(" · "),
         urgent = urgent,
+        modifier = if (pending) Modifier.alpha(PENDING_ALPHA) else Modifier,
         actions = when {
+            pending -> {
+                { PendingText(stringResource(R.string.team_pending_resolved)) }
+            }
             open && !alert.mine -> {
                 {
                     // Always two rows: the main action alone at full width, so its label fits on narrow

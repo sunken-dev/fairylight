@@ -4,6 +4,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -33,6 +34,25 @@ class NetworkScreenTest {
         NetworkDevice(member, member.toInt(), role, zone?.let(::ZoneId), name, others, at, heard.map { HeardLink(it.first?.toInt() ?: 999, it.second, it.first) })
 
     @Test
+    fun without_any_report_it_says_so() {
+        rule.setContent { FairylightTheme { NetworkScreen(event, emptyList(), now, onBack = {}) } }
+
+        rule.onNodeWithText("No phone has reported yet.").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h2400dp")
+    fun the_overview_graph_comes_before_the_list_of_devices() {
+        val devices = listOf(device(1, DeviceRole.ANCHOR, zone = 0, heard = arrayOf(2L to -60)), device(2, DeviceRole.TEAM, name = "Kim", heard = arrayOf(1L to -60)))
+        rule.setContent { FairylightTheme { NetworkScreen(event, devices, now, onBack = {}) } }
+
+        val graph = rule.onNodeWithContentDescription("Network graph", substring = true).fetchSemanticsNode().boundsInRoot
+        val lowestKim = rule.onAllNodesWithText("Kim", substring = true, useUnmergedTree = true).fetchSemanticsNodes().maxOf { it.boundsInRoot.top }
+
+        org.junit.Assert.assertTrue("graph $graph above Kim's card at $lowestKim", graph.bottom <= lowestKim)
+    }
+
+    @Test
     @Config(qualifiers = "w411dp-h2400dp")
     fun shows_who_hears_whom_and_flags_cut_off_and_silent_devices() {
         val devices = listOf(
@@ -45,10 +65,19 @@ class NetworkScreenTest {
         rule.onNodeWithText("Kim · strong").assertIsDisplayed()
         rule.onNodeWithText("Bar · weak").assertIsDisplayed()
         rule.onNodeWithText("Also hears 12 other phones").assertIsDisplayed()
-        rule.onNode(hasText("Beacon · Garden") and hasText("Hears no other beacon or team phone.") and hasText("No report for 3 heartbeats", substring = true)).assertIsDisplayed()
+        rule.onNode(hasText("Beacon · Garden") and hasText("Hears no other beacon or team phone.") and hasText("Gone silent. Check battery and Bluetooth.")).assertIsDisplayed()
         rule.onNodeWithText("1 device hears no other").assertIsDisplayed()
         rule.onNodeWithText("1 device has gone silent").assertIsDisplayed()
         rule.onNodeWithContentDescription("Network graph: 3 devices, 1 link").assertExists()
+    }
+
+    @Test
+    fun the_graph_counts_devices_and_links_each_in_its_own_number() {
+        val devices = listOf(device(1, DeviceRole.ANCHOR, zone = 0))
+
+        rule.setContent { FairylightTheme { NetworkScreen(event, devices, now, onBack = {}) } }
+
+        rule.onNodeWithContentDescription("Network graph: 1 device, 0 links").assertExists()
     }
 
     @Test

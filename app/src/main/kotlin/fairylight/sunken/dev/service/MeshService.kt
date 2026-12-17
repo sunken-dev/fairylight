@@ -21,7 +21,6 @@ import fairylight.sunken.dev.R
 import fairylight.sunken.dev.event.EventMode
 import fairylight.sunken.dev.event.event
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.combine
@@ -54,6 +53,7 @@ class MeshService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_SWITCH_OFF) {
             container.appScope.launch {
+                container.awaitReady()
                 container.events.mode.value.event?.let { container.settings.switchOffUntil(ServiceLifetime.switchOffUntil(it)) }
                 container.techLog.log("service", "switched off by user")
             }
@@ -109,12 +109,18 @@ class MeshService : Service() {
     }
 
     private suspend fun keepAlive() {
+        // After a restart by the system the stored event is still being read: no event yet is not the end of one.
+        if (!container.ready.value) {
+            container.awaitReady()
+            refreshNotification()
+        }
         var lastBeat = 0L
         while (kotlinx.coroutines.currentCoroutineContext().isActive) {
-            val now = System.currentTimeMillis()
+            val now = container.wallClock()
             container.wipeIfExpired()
             val prefs = container.settings.service.first()
-            val event = container.events.mode.value.event
+            val mode = container.events.mode.value
+            val event = mode.event
             val phase = container.realTracker.state.value.phase
             val alertOpen = phase == GuestPhase.SENT || phase == GuestPhase.RECEIVED
             if (!ServiceLifetime.shouldRun(now, event, prefs.switchedOffUntil, alertOpen)) {
@@ -133,7 +139,7 @@ class MeshService : Service() {
                 lastBeat = now
             }
             // Leaving the event stops the mesh at once, not at the next check.
-            val changed = withTimeoutOrNull(CHECK_MILLIS) { container.events.mode.drop(1).first() } ?: continue
+            val changed = withTimeoutOrNull(CHECK_MILLIS) { container.events.mode.changeFrom(mode) } ?: continue
             when (ServiceLifetime.afterModeChange(changed.event)) {
                 ModeChange.STOP -> {
                     if (!afterFarewell()) {
@@ -160,7 +166,7 @@ class MeshService : Service() {
     }
 
     private fun shutDown() {
-        container.appScope.launch { container.settings.heartbeat(System.currentTimeMillis(), bootCount(this@MeshService), expected = false) }
+        container.appScope.launch { container.settings.heartbeat(container.wallClock(), bootCount(this@MeshService), expected = false) }
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         // Some phones keep a foreground notification that was re-posted; remove it for sure.
         getSystemService(NotificationManager::class.java).cancel(NOTIFICATION_ID)

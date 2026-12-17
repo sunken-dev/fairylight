@@ -1,6 +1,9 @@
 package fairylight.sunken.dev.ui.team
 
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasText
@@ -37,6 +40,11 @@ import fairylight.sunken.dev.ui.theme.FairylightTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
+import fairylight.sunken.dev.ui.common.controlsInLiveRegions
+import fairylight.sunken.dev.ui.common.liveAreaSaying
+import fairylight.sunken.dev.ui.common.announcement
+import fairylight.sunken.dev.ui.common.hasClickLabel
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
@@ -57,6 +65,9 @@ class TeamHomeScreenTest {
         TeamAlert(MessageId(1), ZoneId(0), now - 5 * minute, phase, comingIsMe, guest, hasEventCode = true, resolvedBy = null)
 
     private val isFilterChoice = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton)
+
+    /** Laid out on screen, unlike a copy that is only measured. */
+    private val isPlaced = SemanticsMatcher("is placed") { it.layoutInfo.isPlaced }
 
     private fun show(ui: TeamUi = TeamUi.EMPTY.copy(monoNow = now), actions: TeamActions = TeamActions(), deviceSecure: Boolean = true, onShowCodes: () -> Unit = {}, onSetScreenLock: () -> Unit = {}) {
         rule.setContent {
@@ -88,6 +99,395 @@ class TeamHomeScreenTest {
     }
 
     @Test
+    fun each_warning_carries_its_fix_inside_it() {
+        show(deviceSecure = false)
+
+        val card = rule.onAllNodes(
+            SemanticsMatcher.keyIsDefined(SemanticsProperties.Shape) and androidx.compose.ui.test.hasAnyDescendant(hasText("No screen lock", substring = true)),
+            useUnmergedTree = true,
+        ).onLast().getUnclippedBoundsInRoot()
+        val fix = rule.onNodeWithText("Set a screen lock").assertIsDisplayed().getUnclippedBoundsInRoot()
+        assertTrue("$fix inside $card", fix.left >= card.left && fix.right <= card.right && fix.top >= card.top && fix.bottom <= card.bottom)
+    }
+
+    @Test
+    fun each_fix_names_its_warning_to_whoever_reaches_it_on_its_own() {
+        show(deviceSecure = false)
+
+        rule.onNode(hasText("Set a screen lock") and hasClickLabel("Set a screen lock. No screen lock")).assertExists()
+    }
+
+    @Test
+    fun the_live_region_says_each_warning_once() {
+        show(deviceSecure = false)
+
+        val said = rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion), useUnmergedTree = true).fetchSemanticsNodes()
+            .joinToString(" ") { it.announcement() }
+
+        assertEquals(said, 1, Regex("No screen lock").findAll(said).count())
+    }
+
+    /** On a common phone the first warning fits above the alerts without making the whole tab scroll as one. */
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun a_warning_that_appears_is_announced_by_the_live_region_that_was_already_there() {
+        var secure by mutableStateOf(true)
+        rule.setContent {
+            FairylightTheme {
+                TeamHomeScreen(team = team, deviceSecure = secure, ui = TeamUi.EMPTY.copy(monoNow = now), onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {})
+            }
+        }
+        val regions = rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion)).fetchSemanticsNodes().map { it.id }
+
+        secure = false
+        rule.waitForIdle()
+
+        val region = rule.onNode(liveAreaSaying("No screen lock", substring = true)).fetchSemanticsNode()
+        assertTrue("${region.id} in $regions", region.id in regions)
+    }
+
+    @Test
+    fun the_warnings_stay_readable_in_their_live_region() {
+        show(deviceSecure = false)
+
+        rule.onNode(liveAreaSaying("No screen lock", substring = true)).assertExists()
+        rule.onNode(hasText("No screen lock", substring = true) and isPlaced, useUnmergedTree = true)
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.HideFromAccessibility))
+    }
+
+    @Test
+    fun on_every_tab_the_live_regions_hold_only_the_warnings_and_their_fixes() {
+        show(TeamUi.EMPTY.copy(monoNow = now, wallNow = now, olderCodeSeen = true, alerts = listOf(alert())), deviceSecure = false)
+
+        for (tab in listOf("Alerts", "Chat", "People", "More")) {
+            rule.onNode(hasText(tab) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)).performClick()
+
+            assertEquals(tab, listOf("Set a screen lock", "Show codes"), rule.controlsInLiveRegions().map { it.substringBefore(". ") })
+        }
+    }
+
+    @Test
+    fun the_old_code_warning_leads_to_the_codes() {
+        var codes = 0
+        show(TeamUi.EMPTY.copy(monoNow = now, olderCodeSeen = true), onShowCodes = { codes++ })
+
+        rule.onNode(hasText("Show codes") and hasClickLabel("old team code")).performClick()
+
+        assertEquals(1, codes)
+    }
+
+    private fun showLargeText(ui: TeamUi, deviceSecure: Boolean = true, notificationsAllowed: Boolean = true) {
+        rule.setContent {
+            val density = androidx.compose.ui.platform.LocalDensity.current
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(density.density, 2f)) {
+                FairylightTheme {
+                    TeamHomeScreen(
+                        team = team, deviceSecure = deviceSecure, ui = ui, actions = TeamActions(), onShowCodes = {}, onOpenSettings = {},
+                        onSetScreenLock = {}, notificationsAllowed = notificationsAllowed,
+                    )
+                }
+            }
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "de-w360dp-h640dp")
+    fun with_every_warning_and_large_text_an_open_call_and_the_team_buttons_stay_reachable_on_a_small_phone() {
+        showLargeText(TeamUi.EMPTY.copy(alerts = listOf(alert()), monoNow = now, olderCodeSeen = true), deviceSecure = false, notificationsAllowed = false)
+
+        rule.onNodeWithText("Ich komme").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Team rufen").assertIsDisplayed()
+        rule.onNodeWithText("Keine Displaysperre", substring = true).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp")
+    fun warnings_scroll_with_every_tab() {
+        showLargeText(TeamUi.EMPTY.copy(monoNow = now), deviceSecure = false)
+
+        rule.onNodeWithText("No screen lock", substring = true).assertIsDisplayed()
+        listOf("Chat", "People", "More").forEach { tab ->
+            rule.onNode(hasText(tab) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)).performClick()
+            rule.onNodeWithText("No screen lock", substring = true).performScrollTo().assertIsDisplayed()
+        }
+    }
+
+    @Test
+    fun warns_first_when_the_phone_can_no_longer_hear_calls() {
+        var fixed = 0
+        rule.setContent {
+            FairylightTheme {
+                TeamHomeScreen(
+                    team = team, deviceSecure = false, ui = TeamUi.EMPTY.copy(monoNow = now), onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {},
+                    setupStep = fairylight.sunken.dev.setup.SetupStep.BLUETOOTH, onFixSetup = { fixed++ },
+                )
+            }
+        }
+
+        val bluetooth = rule.onNode(hasText("Bluetooth is off", substring = true) and isPlaced, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val lock = rule.onNode(hasText("No screen lock", substring = true) and isPlaced, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        rule.onNodeWithText("Fix").performClick()
+
+        assertTrue("most urgent first", bluetooth.top < lock.top)
+        assertEquals(1, fixed)
+    }
+
+    @Test
+    fun a_held_back_resolution_offers_undo() {
+        var undone = 0
+        rule.setContent {
+            FairylightTheme {
+                TeamHomeScreen(
+                    team = team, deviceSecure = true, ui = TeamUi.EMPTY.copy(monoNow = now), actions = TeamActions(undo = { undone++ }),
+                    onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {}, held = Held(HeldKind.RESOLVED, MessageId(1)),
+                )
+            }
+        }
+
+        rule.onNodeWithText("Marked as resolved", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("Undo").performClick()
+
+        assertEquals(1, undone)
+    }
+
+    private fun showHeld(held: Held, ui: TeamUi = TeamUi.EMPTY.copy(monoNow = now, wallNow = now)) {
+        rule.setContent {
+            FairylightTheme {
+                TeamHomeScreen(team = team, deviceSecure = true, ui = ui, onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {}, held = held)
+            }
+        }
+    }
+
+    @Test
+    fun the_undo_offer_sits_above_the_report_and_call_buttons() {
+        showHeld(Held(HeldKind.RESOLVED, MessageId(1)))
+
+        val undo = rule.onNodeWithText("Marked as resolved", substring = true).getBoundsInRoot()
+        val call = rule.onNodeWithText("Call the team").assertIsDisplayed().getBoundsInRoot()
+        assertTrue("$undo above $call", undo.bottom <= call.top)
+    }
+
+    @Test
+    fun the_undo_offer_sits_above_the_chat_input() {
+        showHeld(Held(HeldKind.FOUND, MessageId(1)))
+        openChat()
+
+        val undo = rule.onNodeWithText("Marked as found", substring = true).getBoundsInRoot()
+        val input = rule.onNodeWithText("Message to the team").assertIsDisplayed().getBoundsInRoot()
+        assertTrue("$undo above $input", undo.bottom <= input.top)
+    }
+
+    @Test
+    fun a_held_back_resolution_shows_its_call_as_pending() {
+        showHeld(Held(HeldKind.RESOLVED, MessageId(1)), TeamUi.EMPTY.copy(alerts = listOf(alert()), monoNow = now, wallNow = now))
+
+        rule.onNodeWithText("Resolving…", substring = true).performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Resolved").assertDoesNotExist()
+    }
+
+    @Test
+    fun a_held_back_found_shows_its_person_as_pending() {
+        val person = fairylight.core.team.MissingPerson(MessageId(9), "Alex", "", "Sam", now - minute)
+        showHeld(Held(HeldKind.FOUND, MessageId(9)), TeamUi.EMPTY.copy(monoNow = now, wallNow = now, missing = listOf(person)))
+
+        rule.onNodeWithText("Marking found…", substring = true).performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Found").assertDoesNotExist()
+    }
+
+    @Test
+    fun a_held_back_found_says_so() {
+        rule.setContent {
+            FairylightTheme {
+                TeamHomeScreen(
+                    team = team, deviceSecure = true, ui = TeamUi.EMPTY.copy(monoNow = now),
+                    onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {}, held = Held(HeldKind.FOUND, MessageId(1)),
+                )
+            }
+        }
+
+        rule.onNodeWithText("Marked as found", substring = true).assertIsDisplayed()
+    }
+
+    private fun assertNotCut(text: String) {
+        val results = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+        // Placed only: a header that is measured to decide on scrolling is never drawn.
+        val node = rule.onAllNodesWithText(text, useUnmergedTree = true).fetchSemanticsNodes().single { it.layoutInfo.isPlaced }
+        node.config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action!!.invoke(results)
+        val layout = results.single()
+        val last = layout.lineCount - 1
+        val cut = layout.getLineEnd(last, visibleEnd = true) < text.trimEnd().length || layout.didOverflowHeight || layout.isLineEllipsized(last) ||
+            layout.multiParagraph.intrinsics.minIntrinsicWidth > layout.size.width + 1f
+        assertTrue("'$text' is cut off", !cut)
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h740dp")
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun a_missing_persons_description_and_note_are_shown_in_full() {
+        val who = "Tall, red jacket, blue cap, green bag 1"
+        val note = "Last seen near the stage, asked for water and seemed confused, may be heading to the exit gate"
+        show(TeamUi.EMPTY.copy(monoNow = now, wallNow = now, missing = listOf(fairylight.core.team.MissingPerson(MessageId(9), who, note, "Sam", now - minute))))
+
+        assertNotCut("Missing: $who")
+        assertNotCut(note)
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h740dp")
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun the_guest_and_the_no_code_warning_of_a_call_are_shown_in_full() {
+        show(TeamUi.EMPTY.copy(alerts = listOf(alert(guest = "1234").copy(hasEventCode = false)), monoNow = now, wallNow = now))
+
+        assertNotCut("Wristband number 1234 (not checked) · No event code – may not be from tonight.")
+    }
+
+    @Test
+    @Config(qualifiers = "de-w360dp-h640dp")
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun the_team_buttons_keep_their_whole_label_with_large_text() {
+        showLargeText(TeamUi.EMPTY.copy(monoNow = now, alerts = listOf(alert(TeamAlertPhase.RESOLVED)), sightings = listOf(SightingRow(SightingEntry(MessageId(3), "42", ZoneId(1), "Sam", now - 2 * minute), emptyList()))))
+
+        assertNotCut("Team rufen")
+        assertNotCut("Melden")
+        assertNotCut("Meldungen")
+    }
+
+    @Test
+    @Config(qualifiers = "de-w360dp-h640dp")
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun the_free_or_busy_choice_keeps_its_whole_label_with_large_text() {
+        showLargeText(TeamUi.EMPTY.copy(monoNow = now))
+        rule.onNode(hasText("Personen") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)).performClick()
+
+        assertNotCut("Beschäftigt")
+    }
+
+    private fun largeText(content: @androidx.compose.runtime.Composable () -> Unit) {
+        rule.setContent {
+            val density = androidx.compose.ui.platform.LocalDensity.current
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(density.density, 2f)) {
+                FairylightTheme { content() }
+            }
+        }
+    }
+
+    private val longZone = "Garden behind the main stage next to the food trucks"
+
+    @Test
+    @Config(qualifiers = "w360dp-h740dp")
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun my_zone_is_shown_in_full_with_large_text() {
+        val longZones = EventKeys.newEvent(EventInfo(EventId(3), "Kellerparty", 0, 3_600_000, 2, listOf("Bar", longZone)))
+        largeText {
+            TeamHomeScreen(team = longZones, deviceSecure = true, ui = TeamUi.EMPTY.copy(monoNow = now, myZone = ZoneId(1)), onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {})
+        }
+
+        assertNotCut("Your zone: $longZone")
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h740dp")
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun a_teammates_name_is_shown_in_full_with_large_text() {
+        val name = "Alexandra-Marie Kowalczyk-Brennan"
+        showLargeText(TeamUi.EMPTY.copy(monoNow = now, wallNow = now, statuses = listOf(fairylight.core.team.MemberStatus(1, name, busy = false, lastHeardWall = now, pronouns = "she/her"))))
+        rule.onNode(hasText("People") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)).performClick()
+
+        assertNotCut(name)
+        assertNotCut("she/her")
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h740dp")
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun a_long_zone_name_is_shown_in_full_in_the_zone_picker_with_large_text() {
+        largeText { ZonePicker(listOf("Bar", longZone), selected = 1, onSelect = {}) }
+
+        assertNotCut(longZone)
+    }
+
+    /** The colour of the last text [text] on screen (lists come after the controls above them). */
+    private fun textColorOf(text: String): androidx.compose.ui.graphics.Color {
+        val results = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+        rule.onAllNodesWithText(text, useUnmergedTree = true).fetchSemanticsNodes().last { it.layoutInfo.isPlaced }
+            .config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action!!.invoke(results)
+        return results.single().layoutInput.style.color
+    }
+
+    @Test
+    fun busy_and_left_teammates_are_not_shown_in_the_alarm_colour() {
+        var scheme: androidx.compose.material3.ColorScheme? = null
+        val statuses = listOf(
+            fairylight.core.team.MemberStatus(1, "Kim", busy = true, lastHeardWall = now),
+            fairylight.core.team.MemberStatus(2, "Sam", busy = false, lastHeardWall = now, left = true),
+        )
+        rule.setContent {
+            FairylightTheme {
+                scheme = androidx.compose.material3.MaterialTheme.colorScheme
+                TeamHomeScreen(team = team, deviceSecure = true, ui = TeamUi.EMPTY.copy(monoNow = now, wallNow = now, statuses = statuses), onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {})
+            }
+        }
+        rule.onNode(hasText("People") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)).performClick()
+
+        assertEquals(scheme!!.onSecondaryContainer, textColorOf("Busy"))
+        assertEquals(scheme!!.outline, textColorOf("Has left"))
+    }
+
+    @Test
+    fun a_missing_person_is_reported_on_a_full_screen_page_like_a_sighting() {
+        val reported = mutableListOf<Pair<String, String>>()
+        show(actions = TeamActions(reportMissing = { who, note -> reported += who to note }))
+        rule.onNode(hasText("People") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)).performClick()
+
+        rule.onNodeWithText("Report a missing person").performScrollTo().performClick()
+        rule.onNodeWithContentDescription("Cancel").assertIsDisplayed()
+        rule.onNode(hasSetTextAction() and hasText("Who? Name, number or looks")).performTextInput("Alex")
+        rule.onNodeWithText("Send").performClick()
+
+        assertEquals(listOf("Alex" to ""), reported)
+    }
+
+    @Test
+    fun the_more_tab_scrolls_as_one_page() {
+        val alerts = (1..12).map { fairylight.core.ShownPublicAlert(MessageId(100L + it), now - it * minute, "Message $it") }
+        show(TeamUi.EMPTY.copy(monoNow = now, wallNow = now, publicAlerts = alerts))
+        rule.onNodeWithText("More").performClick()
+
+        rule.onAllNodes(androidx.compose.ui.test.hasScrollAction()).assertCountEquals(1)
+        rule.onNodeWithText("Message 12").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun the_alerts_tab_says_how_many_alerts_are_open() {
+        show(TeamUi.EMPTY.copy(alerts = listOf(alert()), monoNow = now))
+
+        rule.onNode(hasText("Alerts") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab) and SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "1 open alert"))
+            .assertExists()
+    }
+
+    @Test
+    fun each_remove_button_names_the_message_it_removes() {
+        val alerts = listOf(fairylight.core.ShownPublicAlert(MessageId(101), now, "Exit B is closed"))
+        show(TeamUi.EMPTY.copy(monoNow = now, wallNow = now, publicAlerts = alerts))
+        rule.onNodeWithText("More").performClick()
+
+        rule.onNodeWithContentDescription("Remove “Exit B is closed”").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun the_chat_input_keeps_its_label_while_typing() {
+        show(TeamUi.EMPTY.copy(monoNow = now))
+        rule.onNodeWithText("Chat").performClick()
+
+        rule.onNode(hasSetTextAction()).performTextInput("Meet at the bar")
+
+        rule.onNode(hasSetTextAction() and hasText("Meet at the bar") and hasText(chatLabel())).assertExists()
+    }
+
+    private fun chatLabel() = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        .getString(fairylight.sunken.dev.R.string.team_broadcast_label)
+
+    @Test
     fun no_alerts_explains_that_the_phone_rings() {
         show()
         rule.onNodeWithText("Nothing yet", substring = true).assertIsDisplayed()
@@ -100,7 +500,7 @@ class TeamHomeScreenTest {
         show(TeamUi.EMPTY.copy(alerts = listOf(alert(guest = "17")), monoNow = now, wallNow = now), TeamActions(imComing = { coming += it }))
         rule.onNodeWithText("Bar").assertIsDisplayed()
         rule.onNodeWithText(clockTime(now - 5 * minute)).assertIsDisplayed()
-        rule.onNodeWithText("Wrist number 17", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("Wristband number 17", substring = true).assertIsDisplayed()
         rule.onNodeWithText("I'm coming").performClick()
         assertEquals(listOf(MessageId(1)), coming)
     }
@@ -149,8 +549,8 @@ class TeamHomeScreenTest {
     fun report_button_calls_the_team_to_my_zone() {
         val called = mutableListOf<ZoneId>()
         show(TeamUi.EMPTY.copy(monoNow = now, myZone = ZoneId(1)), TeamActions(callTeam = { called += it }))
-        rule.onNodeWithText("Call teammates").performClick()
-        rule.onNodeWithText("Call team").performClick()
+        rule.onNodeWithText("Call the team").performClick()
+        rule.onNodeWithText("Call now").performClick()
         assertEquals(listOf(ZoneId(1)), called)
     }
 
@@ -191,7 +591,7 @@ class TeamHomeScreenTest {
         val reports = mutableListOf<Pair<String?, ZoneId>>()
         show(TeamUi.EMPTY.copy(myZone = ZoneId(1), monoNow = now), TeamActions(report = { who, zone, _ -> reports += who to zone }))
         rule.onNode(hasText("Report") and hasClickAction()).performClick()
-        rule.onNodeWithText("Wrist number").performTextInput("17")
+        rule.onNodeWithText("Wristband number").performTextInput("17")
         rule.onNodeWithText("Send").performClick()
         assertEquals(listOf<Pair<String?, ZoneId>>("17" to ZoneId(1)), reports)
     }
@@ -218,10 +618,10 @@ class TeamHomeScreenTest {
                 TeamHomeScreen(team = big, deviceSecure = true, ui = TeamUi.EMPTY.copy(monoNow = now), actions = TeamActions(callTeam = { called += it }), onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {})
             }
         }
-        rule.onNodeWithText("Call teammates").performClick()
+        rule.onNodeWithText("Call the team").performClick()
         rule.onNodeWithText("Zone 1").assertIsDisplayed()
         rule.onNodeWithText("Zone 20").assertIsDisplayed().performClick()
-        rule.onNodeWithText("Call team").assertIsDisplayed().performClick()
+        rule.onNodeWithText("Call now").assertIsDisplayed().performClick()
         assertEquals(listOf(ZoneId(19)), called)
     }
 
@@ -329,7 +729,7 @@ class TeamHomeScreenTest {
         rule.onNodeWithText("3 min ago", substring = true).assertExists()
         rule.onNodeWithText("Red jacket", substring = true).performScrollTo().assertIsDisplayed()
         rule.onNodeWithText("Found").performScrollTo().performClick()
-        rule.onNodeWithText("I'm busy").performScrollTo().performClick()
+        rule.onNode(hasText("Busy") and SemanticsMatcher.expectValue(SemanticsProperties.Role, androidx.compose.ui.semantics.Role.RadioButton)).performScrollTo().performClick()
         assertTrue(actions.containsAll(listOf("found:9", "busy:true")))
     }
 
@@ -348,7 +748,7 @@ class TeamHomeScreenTest {
     fun writing_a_public_alert_warns_not_to_scare_people_and_status_needs_no_explanation() {
         show()
         rule.onNodeWithText("More").performClick()
-        rule.onNodeWithText("Public alert to all guests").performScrollTo().performClick()
+        rule.onNodeWithText("Message to all guests").performScrollTo().performClick()
         rule.onNodeWithText("Nothing that could cause panic", substring = true).assertIsDisplayed()
         rule.onNodeWithText("Cancel").performClick()
         rule.onNode(hasText("People") and SemanticsMatcher.expectValue(SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Tab)).performClick()
@@ -375,13 +775,34 @@ class TeamHomeScreenTest {
         val sent = mutableListOf<String>()
         show(actions = TeamActions(sendPublicAlert = { sent += it }))
         rule.onNodeWithText("More").performClick()
-        rule.onNodeWithText("Public alert to all guests").performScrollTo().performClick()
-        rule.onNodeWithText("Message to all guests").performTextInput("Please leave by the main stairs")
+        rule.onNodeWithText("Message to all guests").performScrollTo().performClick()
+        rule.onNodeWithText("Your message").performTextInput("Please leave by the main stairs")
         rule.onNodeWithText("Next").performClick()
         assertTrue(sent.isEmpty())
-        rule.onNodeWithText("Never replaces the evacuation procedure", substring = true).assertExists()
+        rule.onNodeWithText("“Please leave by the main stairs”\n\nOnly phones with Fairylight and Bluetooth on get this. It never replaces the evacuation plan.").assertExists()
         rule.onNodeWithText("Send to all guests").performClick()
         assertEquals(listOf("Please leave by the main stairs"), sent)
+    }
+
+    @Test
+    @Config(qualifiers = "w800dp-h360dp")
+    fun held_sideways_the_tour_guide_sits_beside_the_tab_instead_of_above_it() {
+        rule.setContent {
+            FairylightTheme {
+                TeamHomeScreen(
+                    team = team, deviceSecure = true, ui = TeamUi.EMPTY.copy(monoNow = now), onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {},
+                    practice = true, onClose = {},
+                    guide = { fairylight.sunken.dev.ui.practice.TeamTourGuide(fairylight.sunken.dev.team.TeamTutorialStep.WAIT_FOR_ALERT, onEnd = {}) },
+                )
+            }
+        }
+
+        val guide = rule.onNodeWithText("An alert arrives", substring = true).assertIsDisplayed().getBoundsInRoot()
+        val zone = rule.onNodeWithText("Your zone", substring = true).assertIsDisplayed().getBoundsInRoot()
+        val call = rule.onNodeWithText("Call the team").assertIsDisplayed().getBoundsInRoot()
+        assertTrue("guide $guide beside the tab's buttons $call", guide.left >= call.right)
+        assertTrue("the tab starts beside the guide, not below it: $zone, $guide", zone.top < guide.bottom)
+        rule.onNodeWithText("Skip").assertIsDisplayed()
     }
 
     @Test
@@ -457,7 +878,7 @@ class TeamHomeScreenTest {
     @Config(qualifiers = "w411dp-h2400dp")
     fun a_cancelled_call_says_so_and_has_no_buttons() {
         show(TeamUi.EMPTY.copy(alerts = listOf(alert(TeamAlertPhase.CANCELLED)), monoNow = now, wallNow = now))
-        rule.onNodeWithText("Cancelled by the guest").assertIsDisplayed()
+        rule.onNodeWithText("Cancelled by the guest.").assertIsDisplayed()
         rule.onNodeWithText("I'm coming").assertDoesNotExist()
         rule.onNodeWithText("Resolved").assertDoesNotExist()
     }
@@ -469,19 +890,19 @@ class TeamHomeScreenTest {
         val found = fairylight.core.team.MissingPerson(MessageId(9), "Alex", "", "Sam", now - 10 * minute, foundBy = "Kim", foundAtWall = now - 5 * minute)
         val sighting = SightingRow(SightingEntry(MessageId(3), "42", ZoneId(1), "Sam", now - 2 * minute), emptyList())
         show(TeamUi.EMPTY.copy(alerts = listOf(closed), missing = listOf(found), sightings = listOf(sighting), monoNow = now, wallNow = now))
-        rule.onNodeWithText("Resolved by Kim").assertIsDisplayed()
+        rule.onNodeWithText("Resolved by Kim.").assertIsDisplayed()
         rule.onNodeWithText("Missing: Alex").assertIsDisplayed()
-        rule.onNodeWithText("Wrist number 42").assertIsDisplayed()
+        rule.onNodeWithText("Wristband number 42").assertIsDisplayed()
 
         rule.onNode(hasText("Reports") and isFilterChoice).performClick()
-        rule.onNodeWithText("Wrist number 42").assertIsDisplayed()
-        rule.onNodeWithText("Resolved by Kim").assertDoesNotExist()
+        rule.onNodeWithText("Wristband number 42").assertIsDisplayed()
+        rule.onNodeWithText("Resolved by Kim.").assertDoesNotExist()
         rule.onNodeWithText("Missing: Alex").assertDoesNotExist()
 
         rule.onNode(hasText("Alerts") and isFilterChoice).performClick()
-        rule.onNodeWithText("Resolved by Kim").assertIsDisplayed()
+        rule.onNodeWithText("Resolved by Kim.").assertIsDisplayed()
         rule.onNodeWithText("Missing: Alex").assertIsDisplayed()
-        rule.onNodeWithText("Wrist number 42").assertDoesNotExist()
+        rule.onNodeWithText("Wristband number 42").assertDoesNotExist()
     }
 
     @Test
@@ -523,6 +944,190 @@ class TeamHomeScreenTest {
         assertEquals(listOf("All good"), sent)
     }
 
+    private fun openChat() =
+        rule.onNode(hasText("Chat") and SemanticsMatcher.expectValue(SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Tab)).performClick()
+
+    @Test
+    fun chat_warnings_sit_above_the_messages_and_stay_while_they_scroll() {
+        val many = (1..40).map { fairylight.core.team.TeamMessage.Broadcast(MessageId(it.toLong()), now - it * minute, "Message $it", "Kim", member = 3) }
+        show(TeamUi.EMPTY.copy(monoNow = now, wallNow = now, broadcasts = many), deviceSecure = false)
+        openChat()
+
+        val warning = rule.onNodeWithText("No screen lock", substring = true)
+            .assert(androidx.compose.ui.test.hasAnyAncestor(hasScrollToIndexAction()).not())
+            .assertIsDisplayed()
+            .getBoundsInRoot()
+        val newest = rule.onNodeWithText("Message 1").assertIsDisplayed().getBoundsInRoot()
+        assertTrue("$warning above $newest", warning.bottom <= newest.top)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun an_empty_chat_explains_itself_in_the_middle_of_the_room_below_the_warnings() {
+        show(TeamUi.EMPTY.copy(monoNow = now, wallNow = now), deviceSecure = false)
+        openChat()
+
+        val warning = rule.onNodeWithText("Set a screen lock").getBoundsInRoot()
+        val input = rule.onNodeWithText("Message to the team").getBoundsInRoot()
+        val empty = rule.onNodeWithText("No messages yet", substring = true).getBoundsInRoot()
+        val middle = (warning.bottom + input.top) / 2
+        // The empty state is its 88 dp tile, 16 dp of space and this text.
+        val centre = (empty.top - 104.dp + empty.bottom) / 2
+        assertTrue("empty state centre $centre, room centre $middle", (centre - middle).value in -24f..24f)
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp")
+    fun an_empty_chat_can_be_read_whole_with_every_warning_and_large_text() {
+        showLargeText(TeamUi.EMPTY.copy(monoNow = now, olderCodeSeen = true), deviceSecure = false, notificationsAllowed = false)
+        openChat()
+
+        rule.onNodeWithText("No messages yet", substring = true).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp")
+    fun with_every_warning_and_large_text_the_chat_input_stays_reachable() {
+        showLargeText(TeamUi.EMPTY.copy(monoNow = now, olderCodeSeen = true), deviceSecure = false, notificationsAllowed = false)
+        openChat()
+
+        rule.onNodeWithText("Message to the team").assertIsDisplayed()
+        rule.onNodeWithText("old team code", substring = true).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun a_message_from_a_teammate_that_arrives_while_the_chat_is_open_is_announced_by_the_live_region_that_was_already_there() {
+        val first = fairylight.core.team.TeamMessage.Broadcast(MessageId(1), now - minute, "Meet at the bar", "Kim", member = 3)
+        var ui by mutableStateOf(TeamUi.EMPTY.copy(monoNow = now, wallNow = now, myMember = 7, broadcasts = listOf(first)))
+        rule.setContent {
+            FairylightTheme { TeamHomeScreen(team = team, deviceSecure = true, ui = ui, actions = TeamActions(), onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {}) }
+        }
+        openChat()
+        val regions = rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion)).fetchSemanticsNodes().map { it.id }
+
+        ui = ui.copy(broadcasts = listOf(fairylight.core.team.TeamMessage.Broadcast(MessageId(2), now, "On my way", "Sam", member = 4), first))
+        rule.waitForIdle()
+        rule.mainClock.advanceTimeBy(1_000)
+
+        val region = rule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion) and hasContentDescription("Message from Sam: On my way")).fetchSemanticsNode()
+        assertTrue("${region.id} in $regions", region.id in regions)
+    }
+
+    /** What the chat's announcer line says now; null: nothing, so screen readers do not stop at it. */
+    private fun chatAnnouncer(): String? =
+        rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion), useUnmergedTree = true).fetchSemanticsNodes()
+            .single { !it.config.isMergingSemanticsOfDescendants }
+            .config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString(" ")
+
+    private fun samMessage(id: Long, text: String) = fairylight.core.team.TeamMessage.Broadcast(MessageId(id), now, text, "Sam", member = 4)
+
+    @Test
+    fun an_announced_chat_message_leaves_no_extra_stop_behind() {
+        var ui by mutableStateOf(TeamUi.EMPTY.copy(monoNow = now, wallNow = now, myMember = 7))
+        rule.setContent {
+            FairylightTheme { TeamHomeScreen(team = team, deviceSecure = true, ui = ui, actions = TeamActions(), onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {}) }
+        }
+        openChat()
+        rule.waitForIdle()
+
+        ui = ui.copy(broadcasts = listOf(samMessage(2, "On my way")))
+        rule.waitForIdle()
+        rule.mainClock.advanceTimeBy(10_000)
+
+        assertEquals(null, chatAnnouncer())
+    }
+
+    @Test
+    fun the_same_words_again_from_the_same_teammate_are_announced_again() {
+        var ui by mutableStateOf(TeamUi.EMPTY.copy(monoNow = now, wallNow = now, myMember = 7))
+        rule.setContent {
+            FairylightTheme { TeamHomeScreen(team = team, deviceSecure = true, ui = ui, actions = TeamActions(), onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {}) }
+        }
+        openChat()
+        rule.waitForIdle()
+        ui = ui.copy(broadcasts = listOf(samMessage(2, "Ok")))
+        rule.waitForIdle()
+        rule.mainClock.advanceTimeBy(1_000)
+        val said = "Message from Sam: Ok"
+        assertEquals(said, chatAnnouncer())
+
+        ui = ui.copy(broadcasts = listOf(samMessage(3, "Ok")) + ui.broadcasts)
+        rule.waitForIdle()
+        val heard = (1..30).map { rule.mainClock.advanceTimeBy(50); chatAnnouncer() }
+
+        // Screen readers learn of a change only if it lasts: Compose gathers semantics changes over 100 ms.
+        val silence = heard.takeWhile { it == null }.size
+        assertTrue("$heard", silence * 50 >= 200 && heard.drop(silence).firstOrNull() == said)
+    }
+
+    /** How often each composable of [names] ran (was not skipped) during [act]. */
+    @OptIn(androidx.compose.runtime.InternalComposeTracingApi::class)
+    private fun compositionsOf(vararg names: String, act: () -> Unit): Map<String, Int> {
+        val counts = names.associateWith { 0 }.toMutableMap()
+        androidx.compose.runtime.Composer.setTracer(object : androidx.compose.runtime.CompositionTracer {
+            override fun isTraceInProgress() = true
+            override fun traceEventStart(key: Int, dirty1: Int, dirty2: Int, info: String) {
+                val name = info.substringBefore(" (").substringAfterLast('.')
+                counts.computeIfPresent(name) { _, count -> count + 1 }
+            }
+            override fun traceEventEnd() {}
+        })
+        try {
+            act()
+        } finally {
+            androidx.compose.runtime.Composer.setTracer(object : androidx.compose.runtime.CompositionTracer {
+                override fun isTraceInProgress() = false
+                override fun traceEventStart(key: Int, dirty1: Int, dirty2: Int, info: String) {}
+                override fun traceEventEnd() {}
+            })
+        }
+        return counts
+    }
+
+    @Test
+    fun the_clock_tick_does_not_recompose_the_chat() {
+        val messages = listOf(samMessage(2, "On my way"), samMessage(1, "Meet at the bar"))
+        var ui by mutableStateOf(TeamUi.EMPTY.copy(monoNow = now, wallNow = now, myMember = 7, broadcasts = messages))
+        rule.setContent {
+            FairylightTheme { TeamHomeScreen(team = team, deviceSecure = true, ui = ui, actions = TeamActions(), onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {}) }
+        }
+        val opened = compositionsOf("ChatTab", "ChatBubble") { openChat(); rule.waitForIdle() }
+
+        val ticked = compositionsOf("ChatTab", "ChatBubble") {
+            ui = ui.copy(monoNow = now + 10_000, wallNow = now + 10_000)
+            rule.waitForIdle()
+        }
+
+        assertEquals("composed on opening the chat", mapOf("ChatTab" to 1, "ChatBubble" to 2), opened)
+        assertEquals(mapOf("ChatTab" to 0, "ChatBubble" to 0), ticked)
+    }
+
+    @Test
+    fun the_chat_list_and_its_input_are_no_live_region() {
+        val message = fairylight.core.team.TeamMessage.Broadcast(MessageId(1), now - minute, "Meet at the bar", "Kim", member = 3)
+        show(TeamUi.EMPTY.copy(monoNow = now, wallNow = now, myMember = 7, broadcasts = listOf(message)))
+        openChat()
+
+        rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion) and androidx.compose.ui.test.hasAnyDescendant(hasText("Meet at the bar")), useUnmergedTree = true)
+            .assertCountEquals(0)
+        assertEquals(emptyList<String>(), rule.controlsInLiveRegions())
+    }
+
+    @Test
+    fun my_own_chat_message_is_not_announced() {
+        var ui by mutableStateOf(TeamUi.EMPTY.copy(monoNow = now, wallNow = now, myMember = 7))
+        rule.setContent {
+            FairylightTheme { TeamHomeScreen(team = team, deviceSecure = true, ui = ui, actions = TeamActions(), onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {}) }
+        }
+        openChat()
+
+        ui = ui.copy(broadcasts = listOf(fairylight.core.team.TeamMessage.Broadcast(MessageId(2), now, "On my way", "Me", member = 7)))
+        rule.waitForIdle()
+        rule.mainClock.advanceTimeBy(1_000)
+
+        rule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion) and hasContentDescription("On my way", substring = true)).assertDoesNotExist()
+    }
+
     @Test
     fun a_tapped_notification_switches_to_its_tab() {
         var request by mutableStateOf<fairylight.sunken.dev.OpenRequest?>(null)
@@ -548,7 +1153,7 @@ class TeamHomeScreenTest {
     fun a_teammate_who_left_is_shown_as_left() {
         show(TeamUi.EMPTY.copy(monoNow = now, wallNow = now, statuses = listOf(fairylight.core.team.MemberStatus(3, "Alex", busy = false, lastHeardWall = now, left = true))))
         rule.onNode(hasText("People") and SemanticsMatcher.expectValue(SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Tab)).performClick()
-        rule.onNode(hasText("Alex") and hasText("Left")).assertIsDisplayed()
+        rule.onNode(hasText("Alex") and hasText("Has left")).assertIsDisplayed()
         rule.onNode(hasText("Alex") and hasText("Free")).assertDoesNotExist()
     }
 
@@ -559,7 +1164,7 @@ class TeamHomeScreenTest {
         val second = SightingEntry(MessageId(2), "Alex 17", ZoneId(1), "Kim", now - 10 * minute, note = "by the stairs")
         val other = SightingEntry(MessageId(3), "Robin", ZoneId(0), "Sam", now - 20 * minute)
         show(TeamUi.EMPTY.copy(sightings = listOf(SightingRow(second, emptyList()), SightingRow(other, emptyList()), SightingRow(first, emptyList())), monoNow = now, wallNow = now))
-        rule.onNode(hasText("Wrist number 17") and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).assertExists()
+        rule.onNode(hasText("Wristband number 17") and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).assertExists()
         val clickLabel = { label: String -> SemanticsMatcher("tap says \"$label\"") { it.config.getOrElseNullable(androidx.compose.ui.semantics.SemanticsActions.OnClick) { null }?.label == label } }
         rule.onAllNodes(clickLabel("show all reports of this person")).assertCountEquals(3)
         rule.onNodeWithText("Alex 17").performClick()
@@ -568,10 +1173,10 @@ class TeamHomeScreenTest {
         // One card for the person, listing both sightings; the other person stays.
         rule.onNodeWithText("${clockTime(now - 30 * minute)} · Bar · by Sam", substring = true).assertIsDisplayed()
         rule.onNodeWithText("${clockTime(now - 10 * minute)} · Garden · by Kim", substring = true).assertIsDisplayed()
-        rule.onNode(hasText("Wrist number 17") and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).assertDoesNotExist()
+        rule.onNode(hasText("Wristband number 17") and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).assertDoesNotExist()
         rule.onNodeWithText("Robin").assertIsDisplayed()
         rule.onNodeWithText("Alex 17").performClick()
-        rule.onNode(hasText("Wrist number 17") and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).assertExists()
+        rule.onNode(hasText("Wristband number 17") and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).assertExists()
     }
 
     @Test
@@ -618,7 +1223,7 @@ class TeamHomeScreenTest {
         val sighting = SightingRow(SightingEntry(MessageId(3), "42", ZoneId(1), "Sam", now - 2 * minute, note = "a very long note ".repeat(10).trim()), emptyList())
         val found = fairylight.core.team.MissingPerson(MessageId(9), "Alex", "", "Sam", now - 10 * minute, foundBy = "Kim", foundAtWall = now - 5 * minute)
         show(TeamUi.EMPTY.copy(alerts = listOf(closed), missing = listOf(found), sightings = listOf(sighting), monoNow = now, wallNow = now))
-        val cards = listOf("Resolved by Kim", "Wrist number 42", "Missing: Alex").map { rule.onNode(hasText(it, substring = true) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)) }
+        val cards = listOf("Resolved by Kim", "Wristband number 42", "Missing: Alex").map { rule.onNode(hasText(it, substring = true) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)) }
         cards.forEach { card ->
             val texts = card.fetchSemanticsNode().config.getOrElse(SemanticsProperties.Text) { emptyList() }
             assertTrue("at most three lines and none empty: $texts", texts.size in 2..4 && texts.none { it.isBlank() })

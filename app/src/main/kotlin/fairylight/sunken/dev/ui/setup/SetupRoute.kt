@@ -11,7 +11,6 @@ import android.provider.Settings
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -20,22 +19,22 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.core.app.ActivityCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fairylight.sunken.dev.settings.SettingsRepository
+import fairylight.sunken.dev.ui.common.everyWhileStarted
 import fairylight.sunken.dev.setup.DONT_KILL_MY_APP_URL
 import fairylight.sunken.dev.setup.SetupChecker
 import fairylight.sunken.dev.setup.SetupStatus
 import fairylight.sunken.dev.setup.SetupStep
 import fairylight.sunken.dev.setup.nextStep
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** Current setup status, re-checked on every resume and every minute while shown. */
+/** Current setup status, re-checked on every resume and every minute while the app is in front. */
 class SetupStatusHolder(private val checker: SetupChecker) {
     var status by mutableStateOf<SetupStatus?>(null)
         private set
@@ -57,17 +56,15 @@ fun rememberSetupStatus(checker: SetupChecker, settings: SettingsRepository): Se
         holder.refresh(vendorConfirmed)
         onPauseOrDispose { }
     }
-    LaunchedEffect(holder, vendorConfirmed) {
-        while (true) {
-            delay(RECHECK_MILLIS)
-            holder.refresh(vendorConfirmed)
-        }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(holder, vendorConfirmed, lifecycle) {
+        lifecycle.everyWhileStarted(RECHECK_MILLIS) { holder.refresh(vendorConfirmed) }
     }
     return holder
 }
 
 @Composable
-fun SetupRoute(checker: SetupChecker, settings: SettingsRepository, onDone: () -> Unit) {
+fun SetupRoute(checker: SetupChecker, settings: SettingsRepository, onBack: (() -> Unit)? = null, onDone: () -> Unit) {
     val context = LocalContext.current
     val activity = LocalActivity.current
     val uriHandler = LocalUriHandler.current
@@ -84,8 +81,8 @@ fun SetupRoute(checker: SetupChecker, settings: SettingsRepository, onDone: () -
     val settingsLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         holder.refresh()
     }
-    val permanentlyDenied = askedForPermissions && status.missingPermissions.isNotEmpty() && activity != null &&
-        status.missingPermissions.none { ActivityCompat.shouldShowRequestPermissionRationale(activity, it) }
+    val permanentlyDenied = activity != null &&
+        permissionsDeniedForGood(askedForPermissions, status.missingPermissions) { ActivityCompat.shouldShowRequestPermissionRationale(activity, it) }
 
     fun launch(intent: Intent) {
         try {
@@ -113,9 +110,16 @@ fun SetupRoute(checker: SetupChecker, settings: SettingsRepository, onDone: () -
         },
         onOpenAppSettings = { launch(appDetails(context)) },
         onOpenHelp = { uriHandler.openUri(DONT_KILL_MY_APP_URL) },
-        modifier = Modifier.safeDrawingPadding(),
+        onBack = onBack,
     )
 }
+
+/**
+ * Android stops showing the permission dialog once permissions were denied for good: they were
+ * asked for, some are still missing, and Android offers an explanation for none of them.
+ */
+internal fun permissionsDeniedForGood(asked: Boolean, missing: List<String>, showsRationale: (String) -> Boolean): Boolean =
+    asked && missing.isNotEmpty() && missing.none(showsRationale)
 
 /**
  * The direct exemption dialog the plan asks for. Google Play only allows it for some app

@@ -2,6 +2,12 @@ package fairylight.sunken.dev.ui.guest
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -30,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import fairylight.core.GuestAlertState
 import fairylight.core.GuestPhase
 import fairylight.sunken.dev.R
+import fairylight.sunken.dev.ui.common.liveArea
 import fairylight.sunken.dev.guest.CallTile
 import fairylight.sunken.dev.guest.TileMode
 import kotlinx.coroutines.delay
@@ -40,7 +47,7 @@ const val HOLD_START_MILLIS = 3_000L
 /**
  * The call screen the lock-screen tile opens: only the firefly (hold 2 s to call) and how an open
  * call is going; nothing about the event. Without a call it closes when no hold starts within
- * [HOLD_START_MILLIS], unless [keepOpen] (TalkBack users confirm in a dialog and need more time).
+ * [holdStartMillis], unless [keepOpen] (users of assistive services need more time).
  */
 @Composable
 fun LockScreenCallScreen(
@@ -50,28 +57,23 @@ fun LockScreenCallScreen(
     keepOpen: Boolean,
     onCall: () -> Unit,
     onClose: () -> Unit,
+    holdStartMillis: Long = HOLD_START_MILLIS,
 ) {
     val currentOnClose by rememberUpdatedState(onClose)
     var holding by remember { mutableStateOf(false) }
     val waitsForHold = call.phase == GuestPhase.IDLE && !keepOpen
     LaunchedEffect(holding, waitsForHold) {
         if (!holding && waitsForHold) {
-            delay(HOLD_START_MILLIS)
+            delay(holdStartMillis)
             // A touch can land just before the time is up, before this effect restarts.
             if (!holding) currentOnClose()
         }
     }
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Box(Modifier.fillMaxSize().safeDrawingPadding()) {
-            IconButton(onClick = onClose, modifier = Modifier.align(Alignment.TopStart).padding(8.dp)) {
-                Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.lock_close))
-            }
-            Column(
-                Modifier.fillMaxSize().padding(24.dp),
-                verticalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterVertically),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                BulbButton(onTriggered = onCall, enabled = canCall, onHoldingChange = { holding = it }, caption = {
+            val firefly = @Composable {
+                // The activity vibrates once the call is really out (SentHaptics).
+                BulbButton(onTriggered = onCall, enabled = canCall, onHoldingChange = { holding = it }, vibrateOnCall = false, caption = {
                     Text(
                         stringResource(R.string.bulb_label),
                         style = MaterialTheme.typography.headlineSmall,
@@ -79,10 +81,53 @@ fun LockScreenCallScreen(
                         modifier = Modifier.fillMaxWidth().clearAndSetSemantics {},
                     )
                 })
-                if (call.phase != GuestPhase.IDLE) {
-                    GuestStatusCard(stringResource(CallTile.subtitle(TileMode.READY, call, radioRunning)), StatusTone.PROGRESS)
+            }
+            val status = @Composable {
+                // Always there, also before a call, so its first status is announced too.
+                val text = if (call.phase != GuestPhase.IDLE) CallTile.subtitle(TileMode.READY, call, radioRunning) else null
+                val (tone, announce) = text?.let(::statusStyle) ?: (StatusTone.PROGRESS to LiveRegionMode.Polite)
+                val said = text?.let { stringResource(it) }.orEmpty()
+                Box(Modifier.fillMaxWidth().heightIn(min = STATUS_MIN_HEIGHT).liveArea(announce), contentAlignment = Alignment.Center) {
+                    if (text != null) GuestStatusCard(said, tone, inLiveArea = true)
                 }
+            }
+            BoxWithConstraints(Modifier.fillMaxSize().padding(24.dp)) {
+                if (maxWidth > maxHeight) {
+                    // Held sideways: the call's progress beside the firefly, which keeps its full size.
+                    Row(
+                        Modifier.fillMaxSize(),
+                        horizontalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterHorizontally),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { firefly() }
+                        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { status() }
+                    }
+                } else {
+                    // Centred while it fits; with large text on a small screen it scrolls.
+                    Column(
+                        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = maxHeight),
+                        verticalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterVertically),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        firefly()
+                        status()
+                    }
+                }
+            }
+            // Last, so it lies above the scrolling content and always takes its tap.
+            IconButton(onClick = onClose, modifier = Modifier.align(Alignment.TopStart).padding(8.dp)) {
+                Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.lock_close))
             }
         }
     }
+}
+
+/** The height of one status card, kept while there is none so the live region stays in place. */
+private val STATUS_MIN_HEIGHT = 56.dp
+
+/** Like on the home screen: a problem or someone coming is announced at once, progress politely. */
+private fun statusStyle(text: Int): Pair<StatusTone, LiveRegionMode> = when (text) {
+    R.string.tile_open_app, R.string.tile_no_phone, R.string.tile_no_answer -> StatusTone.WARNING to LiveRegionMode.Assertive
+    R.string.tile_coming -> StatusTone.GOOD to LiveRegionMode.Assertive
+    else -> StatusTone.PROGRESS to LiveRegionMode.Polite
 }

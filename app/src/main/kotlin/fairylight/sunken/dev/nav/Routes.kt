@@ -38,9 +38,12 @@ sealed interface Route : NavKey {
     @Serializable
     data object Scan : Route
 
-    /** A code that arrived from outside the app (shared picture, chat message or opened link). */
+    /**
+     * A code that arrived from outside the app (shared picture, chat message or opened link). The
+     * route only names the request: the code, possibly a team code with secret keys, stays out of the saved back stack.
+     */
     @Serializable
-    data class ImportCode(val text: String) : Route
+    data class ImportCode(val id: Long) : Route
 
     @Serializable
     data object NewEvent : Route

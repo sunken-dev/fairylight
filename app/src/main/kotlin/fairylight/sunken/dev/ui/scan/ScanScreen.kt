@@ -1,5 +1,6 @@
 package fairylight.sunken.dev.ui.scan
 
+import fairylight.sunken.dev.ui.common.screenTitle
 import fairylight.sunken.dev.ui.common.transparentBarColors
 import androidx.compose.ui.graphics.Color
 import android.Manifest
@@ -70,10 +71,11 @@ import fairylight.sunken.dev.R
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ScanScreen(viewModel: ScanViewModel, onDone: () -> Unit, onBack: () -> Unit, importing: Boolean = false, onWristNumber: (String) -> Unit = {}) {
+fun ScanScreen(viewModel: ScanViewModel, onDone: () -> Unit, onBack: () -> Unit, importing: Boolean = false) {
     val context = LocalContext.current
     val view = LocalView.current
     val outcome by viewModel.outcome.collectAsStateWithLifecycle()
+    val offered by viewModel.offered.collectAsStateWithLifecycle()
 
     LaunchedEffect(outcome) {
         if (viewModel.takeSuccessFeedback()) {
@@ -88,6 +90,7 @@ fun ScanScreen(viewModel: ScanViewModel, onDone: () -> Unit, onBack: () -> Unit,
         topBar = {
             CenterAlignedTopAppBar(
                 colors = transparentBarColors(),
+                modifier = Modifier.screenTitle(stringResource(R.string.scan_title)),
                 title = { Text(stringResource(R.string.scan_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -98,6 +101,7 @@ fun ScanScreen(viewModel: ScanViewModel, onDone: () -> Unit, onBack: () -> Unit,
         },
     ) { padding ->
         val current = outcome
+        val offer = offered
         if (current != null) {
             ScanResultContent(
                 outcome = current,
@@ -105,8 +109,10 @@ fun ScanScreen(viewModel: ScanViewModel, onDone: () -> Unit, onBack: () -> Unit,
                 onRetry = viewModel::retry,
                 onOpenSecuritySettings = { context.startSafely(Intent(Settings.ACTION_SECURITY_SETTINGS)) },
                 modifier = Modifier.padding(padding),
-                onWristNumber = onWristNumber,
+                onWristNumber = viewModel::onWristNumber,
             )
+        } else if (importing && offer != null) {
+            JoinConfirmContent(offer, onJoin = viewModel::join, onCancel = onBack, modifier = Modifier.padding(padding))
         } else if (importing) {
             fairylight.sunken.dev.ui.common.CenteredColumn(Modifier.padding(padding)) {
                 androidx.compose.material3.CircularProgressIndicator()

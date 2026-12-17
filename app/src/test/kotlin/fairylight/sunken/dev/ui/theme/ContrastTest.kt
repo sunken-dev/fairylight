@@ -43,6 +43,16 @@ class ContrastTest {
     }
 
     @Test
+    fun inactive_indicators_reach_3_to_1_on_every_backdrop_they_sit_on() {
+        val s = FairylightColorScheme
+        val backdrops = mapOf("background" to s.background, "surface" to s.surface)
+
+        val failing = backdrops.filterValues { contrastRatio(s.inactiveIndicator, it) < 3.0 }.keys
+
+        assertTrue("Inactive indicators below 3:1 on $failing", failing.isEmpty())
+    }
+
+    @Test
     fun outline_is_visible_against_background() {
         val s = FairylightColorScheme
         assertTrue(contrastRatio(s.outline, s.background) >= 3.0)

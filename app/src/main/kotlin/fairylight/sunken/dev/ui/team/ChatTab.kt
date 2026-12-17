@@ -1,8 +1,14 @@
 package fairylight.sunken.dev.ui.team
 
 import fairylight.sunken.dev.ui.common.StickyBar
+import fairylight.sunken.dev.ui.common.EmptyState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -23,13 +29,18 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import fairylight.sunken.dev.ui.common.announces
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -39,10 +50,17 @@ import fairylight.sunken.dev.R
 /**
  * The team chat, laid out like a messenger: newest at the bottom, own messages on the right,
  * others on the left with the sender's name, the time small under each text. The input sits at
- * the bottom and rises with the keyboard, taking the list with it.
+ * the bottom and rises with the keyboard, taking the list with it. It takes only what it shows, not
+ * the whole [TeamUi], so the team home's clock tick passes it by.
  */
 @Composable
-internal fun ChatTab(ui: TeamUi, actions: TeamActions) {
+internal fun ChatTab(
+    broadcasts: List<TeamMessage.Broadcast>,
+    myMember: Long?,
+    actions: TeamActions,
+    top: @Composable (gap: Modifier) -> Unit = {},
+    snackbar: @Composable () -> Unit = {},
+) {
     var message by rememberSaveable { mutableStateOf("") }
     val send = {
         if (message.isNotBlank()) {
@@ -51,31 +69,58 @@ internal fun ChatTab(ui: TeamUi, actions: TeamActions) {
         }
     }
     // The keyboard inset is applied during layout, frame by frame with the keyboard animation, without recomposing the chat.
-    Column(Modifier.fillMaxSize().imePadding()) {
+    BoxWithConstraints(Modifier.fillMaxSize().imePadding()) {
+    val warningsMax = maxHeight * WARNINGS_MAX_SHARE
+    Column(Modifier.fillMaxSize()) {
+        // Above the list, not in it, so they stay while the messages scroll; many large ones scroll
+        // on their own, so the messages keep most of the room.
+        Box(Modifier.fillMaxWidth().heightIn(max = warningsMax).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+            top(Modifier.padding(top = 8.dp))
+        }
+        // Messages from teammates that arrive while the chat is open are announced here, as their
+        // notification stays quiet then (TeamNotes); the newest one is said. The line falls silent
+        // before each message, so the same words again are said again, and after it, so it leaves
+        // no stop for screen readers behind.
+        val atOpen = remember { broadcasts.map { it.id }.toSet() }
+        val arrived = broadcasts.firstOrNull { it.id !in atOpen && it.member != myMember }
+        val announcement = arrived?.let { stringResource(R.string.chat_announce, it.from, it.text) }.orEmpty()
+        var said by remember { mutableStateOf("") }
+        LaunchedEffect(arrived?.id) {
+            said = ""
+            if (announcement.isEmpty()) return@LaunchedEffect
+            delay(ANNOUNCE_SILENCE_MILLIS)
+            said = announcement
+            delay(ANNOUNCE_HOLD_MILLIS)
+            said = ""
+        }
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            if (ui.broadcasts.isEmpty()) {
-                Text(
-                    stringResource(R.string.chat_empty),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.align(Alignment.Center).padding(32.dp),
-                )
+            if (broadcasts.isEmpty()) {
+                // Centred in the room below the warnings while it fits; with large text it scrolls.
+                BoxWithConstraints(Modifier.fillMaxSize()) {
+                    val room = maxHeight
+                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).heightIn(min = room), verticalArrangement = Arrangement.Center) {
+                        EmptyState(painterResource(R.drawable.ic_tab_chat), stringResource(R.string.chat_empty))
+                    }
+                }
             }
             // Newest first, drawn from the bottom up, so the chat opens at the latest message.
             LazyColumn(
                 Modifier.fillMaxSize(),
                 reverseLayout = true,
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                itemsIndexed(ui.broadcasts, key = { _, it -> it.id.value }) { index, broadcast ->
-                    val mine = ui.myMember != null && broadcast.member == ui.myMember
-                    val older = ui.broadcasts.getOrNull(index + 1)
+                itemsIndexed(broadcasts, key = { _, it -> it.id.value }) { index, broadcast ->
+                    val mine = myMember != null && broadcast.member == myMember
+                    val older = broadcasts.getOrNull(index + 1)
                     val firstOfRun = older == null || older.member != broadcast.member || older.from != broadcast.from
                     ChatBubble(broadcast, mine, showName = !mine && firstOfRun, modifier = Modifier.padding(top = if (firstOfRun) 6.dp else 0.dp))
                 }
             }
+            // Says the arrived message; a line at the list's bottom edge, so the list itself is no live region.
+            Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(1.dp).announces(said))
+            // The undo offer sits over the list's bottom, above the input, never over it.
+            Box(Modifier.align(Alignment.BottomCenter)) { snackbar() }
         }
         StickyBar(atScreenBottom = false) {
         Row(
@@ -86,7 +131,8 @@ internal fun ChatTab(ui: TeamUi, actions: TeamActions) {
             OutlinedTextField(
                 value = message,
                 onValueChange = { message = it.take(TeamMessage.MAX_BROADCAST_LENGTH) },
-                placeholder = { Text(stringResource(R.string.team_broadcast_label)) },
+                // A label, not a placeholder: it stays once text is typed.
+                label = { Text(stringResource(R.string.team_broadcast_label)) },
                 shape = RoundedCornerShape(24.dp),
                 maxLines = 4,
                 modifier = Modifier.weight(1f),
@@ -97,7 +143,20 @@ internal fun ChatTab(ui: TeamUi, actions: TeamActions) {
         }
         }
     }
+    }
 }
+
+/**
+ * How long the announcer line stays silent before a message: well beyond the 100 ms over which
+ * Compose gathers semantics changes into one, so screen readers notice the silence.
+ */
+private const val ANNOUNCE_SILENCE_MILLIS = 500L
+
+/** How long the announcer line holds a message: long enough for screen readers to pick it up. */
+private const val ANNOUNCE_HOLD_MILLIS = 2_000L
+
+/** At most this share of the chat's height goes to warnings. */
+private const val WARNINGS_MAX_SHARE = 0.4f
 
 @Composable
 private fun ChatBubble(broadcast: TeamMessage.Broadcast, mine: Boolean, showName: Boolean, modifier: Modifier = Modifier) {

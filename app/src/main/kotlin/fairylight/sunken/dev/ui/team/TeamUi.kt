@@ -34,6 +34,8 @@ data class TeamUi(
     val myMember: Long? = null,
     /** Battery of teammates and beacons by member id, from their newest heartbeat. */
     val batteries: Map<Long, BatteryLevel> = emptyMap(),
+    /** The message waiting for its undo window: its card shows it as pending. */
+    val held: Held? = null,
 ) {
     fun wallTimeOf(monoMillis: Long): Long = wallNow - (monoNow - monoMillis)
 
@@ -57,6 +59,8 @@ data class TeamActions(
     val openNetwork: () -> Unit = {},
     val find: (TeamAlert) -> Unit = {},
     val callTeam: (ZoneId) -> Unit = {},
+    /** Keeps a held-back message (resolved, found) from going out. */
+    val undo: () -> Unit = {},
 )
 
 /** The batteries the newest heartbeats report, by member id; devices without one are left out. */

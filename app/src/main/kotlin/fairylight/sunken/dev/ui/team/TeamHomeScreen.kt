@@ -8,18 +8,16 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.runtime.remember
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
-import fairylight.sunken.dev.ui.theme.LocalReducedMotion
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.Alignment
 import androidx.compose.material.icons.filled.Close
@@ -27,6 +25,8 @@ import fairylight.sunken.dev.ui.guest.PracticeTitle
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.AccountCircle
@@ -35,13 +35,18 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -52,13 +57,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import fairylight.core.event.TeamCode
 import fairylight.sunken.dev.R
 import fairylight.sunken.dev.ui.common.AppTopBar
-import fairylight.sunken.dev.ui.guest.GuestStatusCard
-import fairylight.sunken.dev.ui.guest.StatusTone
+import fairylight.sunken.dev.ui.common.WarningBanner
+import fairylight.sunken.dev.setup.SetupStep
+import fairylight.sunken.dev.ui.setup.SetupBanner
+import fairylight.sunken.dev.ui.common.liveArea
+import fairylight.sunken.dev.ui.setup.setupBannerText
 
 private enum class TeamTab(val label: Int, val vector: ImageVector? = null, val drawable: Int? = null) {
     ALERTS(R.string.team_tab_alerts, Icons.Filled.Notifications),
@@ -79,7 +88,7 @@ fun TeamHomeScreen(
     actions: TeamActions = TeamActions(),
     notificationsAllowed: Boolean = true,
     onOpenAppSettings: () -> Unit = {},
-    /** Team practice: guide at the top (give it a steady height, see TallestOf), close button, and the practice note at the bottom. */
+    /** Team practice: guide at the top, or beside the tab when wider than tall (give it a steady height, see TallestOf), close button, and the practice note at the bottom. */
     practice: Boolean = false,
     onClose: (() -> Unit)? = null,
     guide: (@Composable () -> Unit)? = null,
@@ -87,6 +96,11 @@ fun TeamHomeScreen(
     open: OpenRequest? = null,
     /** The tab on screen while the app is in front, null otherwise; notifications skip and clear its news. */
     onVisibleTab: (NoteTab?) -> Unit = {},
+    /** What the mesh still needs on this phone (setup guide); anything but READY is the first warning. */
+    setupStep: SetupStep = SetupStep.READY,
+    onFixSetup: () -> Unit = {},
+    /** A message waiting for its undo window; offered for undo in a snackbar while it waits. */
+    held: Held? = null,
 ) {
     var tab by rememberSaveable { mutableIntStateOf(TeamTab.ALERTS.ordinal) }
     LaunchedEffect(open) {
@@ -128,6 +142,37 @@ fun TeamHomeScreen(
         TeamTab.TEAM to (current != TeamTab.TEAM && hasNews(content.team, seenTeam.toSet())),
     )
     val newLabel = stringResource(R.string.tab_new)
+    val openAlertsLabel = pluralStringResource(R.plurals.team_open_alerts, openAlerts, openAlerts)
+    val shownTabs = TeamTab.entries.filter { it != TeamTab.CHAT || team.event.teamChat }
+    // Badge and dot are drawn in the icon; TalkBack hears them as the tab's state ("2 open alerts", "new").
+    val tabState = { entry: TeamTab ->
+        val states = listOfNotNull(
+            openAlertsLabel.takeIf { entry == TeamTab.ALERTS && openAlerts > 0 },
+            newLabel.takeIf { news[entry] == true },
+        )
+        if (states.isEmpty()) Modifier else Modifier.semantics { stateDescription = states.joinToString(", ") }
+    }
+    val tabIcon: @Composable (TeamTab) -> Unit = { entry ->
+        when {
+            entry == TeamTab.ALERTS && openAlerts > 0 -> BadgedBox(badge = { Badge { Text(openAlerts.toString()) } }) { TabIcon(entry) }
+            news[entry] == true -> BadgedBox(badge = { Badge(containerColor = MaterialTheme.colorScheme.primary) }) { TabIcon(entry) }
+            else -> TabIcon(entry)
+        }
+    }
+    val snackbars = remember { SnackbarHostState() }
+    val heldText = held?.let { stringResource(if (it.kind == HeldKind.RESOLVED) R.string.team_held_resolved else R.string.team_held_found) }
+    val undoLabel = stringResource(R.string.team_undo)
+    // Shown as long as the message is held; the view model ends the wait, an undo ends it early.
+    LaunchedEffect(held) {
+        if (heldText != null && snackbars.showSnackbar(heldText, undoLabel, duration = SnackbarDuration.Indefinite) == SnackbarResult.ActionPerformed) {
+            actions.undo()
+        }
+    }
+    BoxWithConstraints {
+    // Held sideways the phone has little height: the tabs move to a rail at the side.
+    val sideways = maxWidth > maxHeight && maxHeight < SIDEWAYS_MAX_HEIGHT
+    // Wider than tall, the guide sits beside the tab instead of taking height from it.
+    val guideBeside = guide != null && maxWidth > maxHeight
     Scaffold(
         containerColor = Color.Transparent,
         topBar = {
@@ -150,67 +195,104 @@ fun TeamHomeScreen(
                         }
                     },
                 )
-                if (guide != null) Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { guide() }
+                if (guide != null && !guideBeside) Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { guide() }
             }
         },
         bottomBar = {
-            Column {
-            NavigationBar(containerColor = Color.Transparent) {
-                TeamTab.entries.filter { it != TeamTab.CHAT || team.event.teamChat }.forEach { entry ->
-                    NavigationBarItem(
-                        // The dot is drawn in the icon; TalkBack hears it as the tab's state.
-                        modifier = if (news[entry] == true) Modifier.semantics { stateDescription = newLabel } else Modifier,
-                        selected = tab == entry.ordinal,
-                        onClick = { tab = entry.ordinal },
-                        icon = {
-                            when {
-                                entry == TeamTab.ALERTS && openAlerts > 0 -> BadgedBox(badge = { Badge { Text(openAlerts.toString()) } }) { TabIcon(entry) }
-                                news[entry] == true -> BadgedBox(badge = { Badge(containerColor = MaterialTheme.colorScheme.primary) }) { TabIcon(entry) }
-                                else -> TabIcon(entry)
-                            }
-                        },
-                        label = { Text(stringResource(entry.label)) },
-                    )
+            if (!sideways) {
+                NavigationBar(containerColor = Color.Transparent) {
+                    shownTabs.forEach { entry ->
+                        NavigationBarItem(
+                            modifier = tabState(entry),
+                            selected = tab == entry.ordinal,
+                            onClick = { tab = entry.ordinal },
+                            icon = { tabIcon(entry) },
+                            label = { Text(stringResource(entry.label)) },
+                        )
+                    }
                 }
-            }
             }
         },
     ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
-            // Slides in and out instead of pushing the list down at once.
-            val reducedMotion = LocalReducedMotion.current
-            AnimatedVisibility(
-                ui.olderCodeSeen,
-                enter = if (reducedMotion) EnterTransition.None else expandVertically(),
-                exit = if (reducedMotion) ExitTransition.None else shrinkVertically(),
-            ) {
-                Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                    GuestStatusCard(stringResource(R.string.team_old_code), StatusTone.WARNING)
+        // Warnings scroll with each tab's content, so however many there are and however large the
+        // text, the calls and the team's buttons stay within reach. Most urgent first.
+        // Each tab shows them also while there are none: they are one live region, which has to be
+        // there before the first warning comes up. [gap] parts them from the tab's content.
+        // Read here, not in [warnings], so the warnings stay the same while only the clock moves.
+        val olderCodeSeen = ui.olderCodeSeen
+        val anyWarning = setupBannerText(setupStep) != null || !notificationsAllowed || !deviceSecure || olderCodeSeen
+        val warnings: @Composable (gap: Modifier) -> Unit = { gap ->
+            Column(Modifier.fillMaxWidth().then(if (anyWarning) gap else Modifier).liveArea(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                SetupBanner(setupStep, onFix = onFixSetup, inLiveArea = true)
+                if (!notificationsAllowed) {
+                    WarningBanner(
+                        stringResource(R.string.team_notifications_off),
+                        actionLabel = stringResource(R.string.setup_open_app_settings),
+                        onAction = onOpenAppSettings,
+                        inLiveArea = true,
+                    )
+                }
+                if (!deviceSecure) {
+                    WarningBanner(
+                        stringResource(R.string.team_no_screen_lock),
+                        actionLabel = stringResource(R.string.scan_set_screen_lock),
+                        onAction = onSetScreenLock,
+                        inLiveArea = true,
+                    )
+                }
+                if (olderCodeSeen) {
+                    WarningBanner(
+                        stringResource(R.string.team_old_code),
+                        actionLabel = stringResource(R.string.team_show_codes),
+                        onAction = onShowCodes,
+                        inLiveArea = true,
+                    )
                 }
             }
-            if (!deviceSecure) {
-                Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                    GuestStatusCard(stringResource(R.string.team_no_screen_lock), StatusTone.WARNING)
-                    Button(onClick = onSetScreenLock, modifier = Modifier.padding(top = 8.dp)) { Text(stringResource(R.string.scan_set_screen_lock)) }
+        }
+        Row(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
+            if (sideways) {
+                NavigationRail(containerColor = Color.Transparent) {
+                    shownTabs.forEach { entry ->
+                        NavigationRailItem(
+                            modifier = tabState(entry),
+                            selected = tab == entry.ordinal,
+                            onClick = { tab = entry.ordinal },
+                            icon = { tabIcon(entry) },
+                            label = { Text(stringResource(entry.label)) },
+                        )
+                    }
                 }
             }
-            if (!notificationsAllowed) {
-                Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                    GuestStatusCard(stringResource(R.string.team_notifications_off), StatusTone.WARNING)
-                    Button(onClick = onOpenAppSettings, modifier = Modifier.padding(top = 8.dp)) { Text(stringResource(R.string.setup_open_app_settings)) }
-                }
-            }
-            Box(Modifier.weight(1f)) {
+            Box(Modifier.weight(1f).fillMaxHeight()) {
+                // Tabs with a bar of their own show the undo offer above it.
+                val snackbar = @Composable { SnackbarHost(snackbars) }
+                val shown = ui.copy(held = held)
                 when (TeamTab.entries.getOrElse(tab) { TeamTab.ALERTS }) {
-                    TeamTab.ALERTS -> AlertsTab(team, ui, actions)
-                    TeamTab.CHAT -> ChatTab(ui, actions)
-                    TeamTab.TEAM -> TeamToolsTab(team, ui, actions)
-                    TeamTab.MORE -> MoreTab(team, ui, actions, onShowCodes)
+                    TeamTab.ALERTS -> AlertsTab(team, shown, actions, warnings, snackbar)
+                    TeamTab.CHAT -> ChatTab(ui.broadcasts, ui.myMember, actions, warnings, snackbar)
+                    TeamTab.TEAM -> TeamToolsTab(team, shown, actions, warnings)
+                    TeamTab.MORE -> MoreTab(team, shown, actions, onShowCodes, warnings)
+                }
+                if (tab == TeamTab.TEAM.ordinal || tab == TeamTab.MORE.ordinal) {
+                    Box(Modifier.align(Alignment.BottomCenter)) { snackbar() }
+                }
+            }
+            if (guideBeside) {
+                Column(Modifier.weight(GUIDE_SHARE).fillMaxHeight().verticalScroll(rememberScrollState()).padding(top = 16.dp, end = 16.dp, bottom = 16.dp)) {
+                    guide?.invoke()
                 }
             }
         }
     }
+    }
 }
+
+/** The guide's width beside the tab, as a share of the tab's own. */
+private const val GUIDE_SHARE = 0.6f
+
+/** Below this height a phone held sideways shows the tabs as a rail (Material: compact height). */
+private val SIDEWAYS_MAX_HEIGHT = 480.dp
 
 @Composable
 private fun TabIcon(tab: TeamTab) {

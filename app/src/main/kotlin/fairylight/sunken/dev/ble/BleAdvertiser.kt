@@ -10,7 +10,9 @@ import android.bluetooth.le.AdvertisingSetParameters
 /**
  * Up to two legacy advertising sets: "presence" (connectable, always) and "alert" (only while
  * alerts are relayed). The advertisement holds the service UUID so scans can filter with the
- * screen off; the 13-byte payload travels in the scan response.
+ * screen off; the 13-byte payload travels in the scan response. Presence repeats once a second
+ * (peers are forgotten only after 30 s); while this phone's own call is open, and for alerts, it
+ * repeats every 100 ms so the call spreads and can be found quickly.
  */
 @SuppressLint("MissingPermission") // Only started after the setup guide confirmed the permissions.
 class BleAdvertiser(
@@ -27,6 +29,10 @@ class BleAdvertiser(
     private var presenceLowLatency = false
     private var alert: AdvertisingSet? = null
     private var alertCallback: AdvertisingSetCallback? = null
+
+    /** What each running set shows, so an unchanged payload is not handed to the controller again. */
+    private var presenceShown: ByteArray? = null
+    private var alertShown: ByteArray? = null
 
     /** False when the controller cannot run a second set; alerts then alternate in the presence set. */
     @Volatile
@@ -47,7 +53,7 @@ class BleAdvertiser(
         if (stopped) return
         val current = presence
         if (current != null && lowLatency == presenceLowLatency) {
-            guarded { current.setScanResponseData(scanResponse(payload)) }
+            if (!payload.contentEquals(presenceShown) && guarded { current.setScanResponseData(scanResponse(payload)) }) presenceShown = payload
             return
         }
         if (presenceCallback != null && current == null) {
@@ -63,7 +69,12 @@ class BleAdvertiser(
                 presenceCallback = null
                 presenceRetryAt = now() + RETRY_AFTER_FAILURE_MILLIS
             }
-        }) { synchronized(this) { presence = it } }
+        }, onDataRejected = { synchronized(this) { presenceShown = null } }) {
+            synchronized(this) {
+                presence = it
+                presenceShown = payload
+            }
+        }
     }
 
     /** Shows [payload] in the alert set, or stops it when null. Returns false when no second set exists. */
@@ -77,7 +88,7 @@ class BleAdvertiser(
         if (!secondSetAvailable) return false
         val current = alert
         if (current != null) {
-            guarded { current.setScanResponseData(scanResponse(payload)) }
+            if (!payload.contentEquals(alertShown) && guarded { current.setScanResponseData(scanResponse(payload)) }) alertShown = payload
         } else if (alertCallback == null) {
             // Any failure of the second set means alerts alternate in the presence set instead.
             alertCallback = start(payload, connectable = false, lowLatency = true, onFailed = {
@@ -85,7 +96,12 @@ class BleAdvertiser(
                     secondSetAvailable = false
                     alertCallback = null
                 }
-            }) { synchronized(this) { alert = it } }
+            }, onDataRejected = { synchronized(this) { alertShown = null } }) {
+                synchronized(this) {
+                    alert = it
+                    alertShown = payload
+                }
+            }
             if (alertCallback == null) secondSetAvailable = false
         }
         return secondSetAvailable
@@ -103,12 +119,14 @@ class BleAdvertiser(
         presenceCallback?.let(::stopSet)
         presenceCallback = null
         presence = null
+        presenceShown = null
     }
 
     private fun stopAlert() {
         alertCallback?.let(::stopSet)
         alertCallback = null
         alert = null
+        alertShown = null
     }
 
     private fun stopSet(callback: AdvertisingSetCallback) {
@@ -124,6 +142,7 @@ class BleAdvertiser(
         connectable: Boolean,
         lowLatency: Boolean,
         onFailed: () -> Unit,
+        onDataRejected: () -> Unit,
         onStarted: (AdvertisingSet) -> Unit,
     ): AdvertisingSetCallback? {
         val advertiser = adapter.bluetoothLeAdvertiser ?: return null
@@ -131,7 +150,7 @@ class BleAdvertiser(
             .setLegacyMode(true)
             .setConnectable(connectable)
             .setScannable(true)
-            .setInterval(if (lowLatency) AdvertisingSetParameters.INTERVAL_LOW else AdvertisingSetParameters.INTERVAL_MEDIUM)
+            .setInterval(if (lowLatency) AdvertisingSetParameters.INTERVAL_LOW else AdvertisingSetParameters.INTERVAL_HIGH)
             .setTxPowerLevel(AdvertisingSetParameters.TX_POWER_HIGH)
             .build()
         val data = AdvertiseData.Builder()
@@ -148,6 +167,10 @@ class BleAdvertiser(
                     onFailure()
                     onFailed()
                 }
+            }
+
+            override fun onScanResponseDataSet(set: AdvertisingSet?, status: Int) {
+                if (status != ADVERTISE_SUCCESS) onDataRejected()
             }
         }
         return try {
@@ -168,13 +191,16 @@ class BleAdvertiser(
         }
     }
 
-    private inline fun guarded(block: () -> Unit) {
+    /** False when the call was refused. */
+    private inline fun guarded(block: () -> Unit): Boolean =
         try {
             block()
+            true
         } catch (_: SecurityException) {
+            false
         } catch (_: IllegalStateException) {
+            false
         }
-    }
 
     private fun scanResponse(payload: ByteArray) = AdvertiseData.Builder()
         .addServiceData(BleIds.SERVICE_PARCEL, payload)

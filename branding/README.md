@@ -3,8 +3,8 @@
 The original logo in the repository root (`logo.svg`, `logo.png`) is the source of the in-app images.
 `export-icons.sh` renders it into:
 
-- `app/src/main/res/drawable-nodpi/ic_logo.png` – in-app logo (welcome and join screens)
-- `app/src/main/res/drawable-nodpi/firefly_*.png` – layers of the logo for the hold button (wings, body, rays, rest)
+- `app/src/main/res/drawable-nodpi/ic_logo.webp` – in-app logo (welcome and join screens)
+- `app/src/main/res/drawable-nodpi/firefly_*.webp` – layers of the logo for the hold button (wings, body, rays, rest)
 - `app/src/main/res/drawable-*dpi/ic_launcher_monochrome.png` – small notification icon
 
 Run it after changing the logo:

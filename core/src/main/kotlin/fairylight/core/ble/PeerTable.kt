@@ -8,7 +8,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlin.math.roundToInt
 
-/** Phones heard recently, with smoothed signal strength and their last presence advertisement. */
+/**
+ * Phones heard recently, with smoothed signal strength and their last presence advertisement.
+ * Called for every advertisement heard, so [peers] is only rebuilt when a phone comes or goes.
+ */
 class PeerTable(private val clock: MonotonicClock) {
     private class Seen(var lastSeen: Long, var rssi: Double, var presence: PresenceAdvert?)
 
@@ -22,19 +25,18 @@ class PeerTable(private val clock: MonotonicClock) {
         val entry = seen[peer]
         if (entry == null) {
             seen[peer] = Seen(now, rssi.toDouble(), presence)
+            publish()
         } else {
             entry.lastSeen = now
             entry.rssi += ALPHA * (rssi - entry.rssi)
             if (presence != null) entry.presence = presence
         }
-        publish()
     }
 
     @Synchronized
     fun tick() {
         val now = clock.nowMillis()
-        seen.entries.removeAll { now - it.value.lastSeen >= MeshTiming.PEER_TIMEOUT_MILLIS }
-        publish()
+        if (seen.entries.removeAll { now - it.value.lastSeen >= MeshTiming.PEER_TIMEOUT_MILLIS }) publish()
     }
 
     @Synchronized

@@ -31,6 +31,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import fairylight.sunken.dev.R
@@ -41,7 +44,10 @@ import fairylight.sunken.dev.ui.theme.Lavender
 @Composable
 fun transparentBarColors() = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
 
-/** Transparent, centred top bar so the night backdrop shows through. */
+/** Names the screen for screen readers, which announce it when the screen opens. */
+fun Modifier.screenTitle(title: String): Modifier = semantics { paneTitle = title }
+
+/** Transparent, centred top bar so the night backdrop shows through; it names the screen ([screenTitle]). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppTopBar(
@@ -55,6 +61,7 @@ fun AppTopBar(
         navigationIcon = navigationIcon,
         actions = actions,
         colors = transparentBarColors(),
+        modifier = Modifier.screenTitle(title),
     )
 }
 
@@ -135,6 +142,17 @@ fun StickyBar(
             )
         }
     }
+}
+
+/** The one look of a section heading on every screen: small, in the accent colour, announced as a heading. */
+@Composable
+fun SectionHeader(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text,
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = modifier.semantics { heading() },
+    )
 }
 
 /** Full-width primary action; same size as every other button, set apart only by its colour. */

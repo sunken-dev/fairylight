@@ -59,6 +59,17 @@ class EventHistoryTest {
     }
 
     @Test
+    fun a_status_repeated_as_a_heartbeat_reads_as_a_team_message() {
+        val status = TeamMessage.Status(member = 3, atWall = now, name = "Kim", busy = false)
+        val heartbeat = env(5, 10_000, fairylight.core.TeamHeartbeat(1, byteArrayOf(4, 5, 6)))
+
+        val item = historyOf(listOf(heartbeat), nowWall = now, readTeam = { status }, readWrist = { null }).single()
+
+        assertEquals(HistoryKind.TEAM, item.kind)
+        assertEquals(status, item.team)
+    }
+
+    @Test
     fun a_team_phone_shows_what_an_encrypted_message_says_and_keeps_the_lock() {
         val chat = TeamMessage.Broadcast(MessageId(9), now, "Meet at the bar", "Kim", member = 3)
         val items = historyOf(held, nowWall = now, readTeam = { chat }, readWrist = { null })

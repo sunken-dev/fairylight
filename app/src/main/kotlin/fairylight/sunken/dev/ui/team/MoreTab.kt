@@ -1,7 +1,8 @@
 package fairylight.sunken.dev.ui.team
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.heightIn
+import fairylight.sunken.dev.ui.common.SectionHeader
+import fairylight.sunken.dev.ui.common.EmptyState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.semantics.contentDescription
@@ -28,6 +29,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -38,27 +40,29 @@ import fairylight.sunken.dev.ui.common.focusOnShow
 import fairylight.sunken.dev.ui.common.BigButton
 import fairylight.sunken.dev.ui.common.CenteredColumn
 import fairylight.sunken.dev.ui.organizer.identityLabel
-import fairylight.sunken.dev.ui.guest.GuestStatusCard
-import fairylight.sunken.dev.ui.guest.StatusTone
+import fairylight.sunken.dev.ui.common.WarningBanner
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
 @Composable
-internal fun MoreTab(team: TeamCode, ui: TeamUi, actions: TeamActions, onShowCodes: () -> Unit) {
+internal fun MoreTab(team: TeamCode, ui: TeamUi, actions: TeamActions, onShowCodes: () -> Unit, top: @Composable (gap: Modifier) -> Unit = {}) {
     val event = team.event
     var composing by rememberSaveable { mutableStateOf(false) }
     var removing by rememberSaveable { mutableStateOf<Long?>(null) }
     val expiry = dateAndTime(Instant.ofEpochMilli(event.expiresAtMillis).atZone(ZoneId.systemDefault()))
     val zonesLabel = stringResource(R.string.organizer_zones) + ": " + event.zones.joinToString()
-    // Top-aligned: the event and tools stay put, and the messages on guest phones scroll in the room below.
+    // One scrolling page, top-aligned: the event and its tools, then the messages on guest phones.
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 16.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(event.name, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            top(Modifier.padding(bottom = 12.dp))
+            Text(event.name, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
+        }
         Text(
             stringResource(R.string.team_event_info, event.version, expiry),
             style = MaterialTheme.typography.bodyMedium,
@@ -93,12 +97,7 @@ internal fun MoreTab(team: TeamCode, ui: TeamUi, actions: TeamActions, onShowCod
         }
         if (event.publicAlerts) {
             HorizontalDivider(Modifier.padding(top = 12.dp), color = MaterialTheme.colorScheme.outlineVariant)
-            Text(
-                stringResource(R.string.public_alert_showing),
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.fillMaxWidth().semantics { heading() },
-            )
+            SectionHeader(stringResource(R.string.public_alert_showing), Modifier.fillMaxWidth())
             Text(
                 stringResource(R.string.public_alert_showing_hint),
                 style = MaterialTheme.typography.bodySmall,
@@ -106,18 +105,9 @@ internal fun MoreTab(team: TeamCode, ui: TeamUi, actions: TeamActions, onShowCod
                 modifier = Modifier.fillMaxWidth(),
             )
             if (ui.publicAlerts.isEmpty()) {
-                Text(
-                    stringResource(R.string.public_alert_none),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                EmptyState(painterResource(R.drawable.ic_kind_public), stringResource(R.string.public_alert_none), compact = true)
             }
-            // Many messages scroll inside this section; the page itself only scrolls when the screen is too small.
-            Column(
-                Modifier.fillMaxWidth().heightIn(max = GUEST_MESSAGES_MAX_HEIGHT).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 ui.publicAlerts.forEach { alert -> key(alert.id.value) {
                     Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
                         Row(Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -125,7 +115,10 @@ internal fun MoreTab(team: TeamCode, ui: TeamUi, actions: TeamActions, onShowCod
                                 Text(alert.text, style = MaterialTheme.typography.bodyLarge)
                                 Text(clockTime(alert.atWall), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            TextButton(onClick = { removing = alert.id.value }) { Text(stringResource(R.string.public_alert_remove)) }
+                            val removeLabel = stringResource(R.string.public_alert_remove_description, alert.text)
+                            TextButton(onClick = { removing = alert.id.value }, modifier = Modifier.semantics { contentDescription = removeLabel }) {
+                                Text(stringResource(R.string.public_alert_remove))
+                            }
                         }
                     }
                 } }
@@ -170,7 +163,7 @@ private fun PublicAlertDialog(onSend: (String) -> Unit, onDismiss: () -> Unit) {
             title = { Text(stringResource(R.string.public_alert_open)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    GuestStatusCard(stringResource(R.string.public_alert_calm), StatusTone.WARNING)
+                    WarningBanner(stringResource(R.string.public_alert_calm))
                     OutlinedTextField(
                         value = text,
                         onValueChange = { text = it.take(fairylight.core.PublicAlert.MAX_TEXT_LENGTH) },
@@ -193,4 +186,3 @@ private fun PublicAlertDialog(onSend: (String) -> Unit, onDismiss: () -> Unit) {
     }
 }
 
-private val GUEST_MESSAGES_MAX_HEIGHT = 320.dp

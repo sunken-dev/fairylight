@@ -12,23 +12,30 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import fairylight.sunken.dev.ui.common.TallestOf
+import fairylight.sunken.dev.ui.common.liveArea
 
-/** One step of the practice guide. Changes are announced so TalkBack users follow along. */
+/** One step of a practice guide: what to do now, and the ways on. */
+class CoachMark(
+    val title: String?,
+    val text: String,
+    val primaryLabel: String,
+    val onPrimary: () -> Unit,
+    val secondaryLabel: String? = null,
+    val onSecondary: () -> Unit = {},
+)
+
+/**
+ * A guide's card showing step [current] of [count]. Texts and buttons each keep the room of the
+ * longest step ([TallestOf]), so nothing around the card moves. The texts are one live region
+ * that is there for every step, so each new step is announced and TalkBack users follow along;
+ * the buttons sit outside it, as stops of their own.
+ */
 @Composable
-fun CoachMark(
-    title: String?,
-    text: String,
-    primaryLabel: String,
-    onPrimary: () -> Unit,
-    secondaryLabel: String? = null,
-    onSecondary: () -> Unit = {},
-) {
+fun CoachSteps(count: Int, current: Int, step: @Composable (Int) -> CoachMark) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
@@ -39,17 +46,19 @@ fun CoachMark(
         elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
     ) {
         Column(Modifier.padding(start = 16.dp, top = 14.dp, end = 12.dp, bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            if (title != null) {
-                Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+            TallestOf(count, current, Modifier.fillMaxWidth().liveArea()) { index ->
+                val mark = step(index)
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (mark.title != null) Text(mark.title, style = MaterialTheme.typography.titleMedium)
+                    Text(mark.text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(end = 4.dp))
+                }
             }
-            Text(
-                text,
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(end = 4.dp).semantics { liveRegion = LiveRegionMode.Polite },
-            )
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, androidx.compose.ui.Alignment.End), modifier = Modifier.fillMaxWidth()) {
-                if (secondaryLabel != null) TextButton(onClick = onSecondary) { Text(secondaryLabel) }
-                Button(onClick = onPrimary) { Text(primaryLabel) }
+            TallestOf(count, current, Modifier.fillMaxWidth()) { index ->
+                val mark = step(index)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), modifier = Modifier.fillMaxWidth()) {
+                    if (mark.secondaryLabel != null) TextButton(onClick = mark.onSecondary) { Text(mark.secondaryLabel) }
+                    Button(onClick = mark.onPrimary) { Text(mark.primaryLabel) }
+                }
             }
         }
     }

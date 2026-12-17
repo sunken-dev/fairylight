@@ -31,14 +31,34 @@ class VibratorReplyHaptics(context: Context) : ReplyHaptics {
     }
 }
 
-/** The lock-screen call's feedback once the call has left the phone; unlike the team's replies. */
-class TileHaptics(context: Context) {
+/**
+ * The feedback of a call leaving the phone, the same from the firefly and from the lock screen;
+ * unlike the team's replies. A vibration of its own, so it is felt even with touch feedback off.
+ */
+class SentHaptics(context: Context) {
     private val vibrator = systemVibrator(context)
 
     fun sent() = vibrator.play(SENT)
 
     companion object {
         val SENT = longArrayOf(0, 500)
+    }
+}
+
+/** Warmer and colder on the Find screen, each felt in its own way, also with touch feedback off. */
+class TrendHaptics(context: Context) {
+    private val vibrator = systemVibrator(context)
+
+    fun warmer() = vibrator.play(WARMER)
+
+    fun colder() = vibrator.play(COLDER)
+
+    companion object {
+        /** Three quick ticks. */
+        val WARMER = longArrayOf(0, 30, 60, 30, 60, 30)
+
+        /** One longer, dull buzz. */
+        val COLDER = longArrayOf(0, 220)
     }
 }
 
