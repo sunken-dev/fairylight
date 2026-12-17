@@ -25,6 +25,8 @@ import fairylight.sunken.dev.ui.guest.PracticeTitle
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.AccountCircle
@@ -86,7 +88,7 @@ fun TeamHomeScreen(
     actions: TeamActions = TeamActions(),
     notificationsAllowed: Boolean = true,
     onOpenAppSettings: () -> Unit = {},
-    /** Team practice: guide at the top (give it a steady height, see TallestOf), close button, and the practice note at the bottom. */
+    /** Team practice: guide at the top, or beside the tab when wider than tall (give it a steady height, see TallestOf), close button, and the practice note at the bottom. */
     practice: Boolean = false,
     onClose: (() -> Unit)? = null,
     guide: (@Composable () -> Unit)? = null,
@@ -169,6 +171,8 @@ fun TeamHomeScreen(
     BoxWithConstraints {
     // Held sideways the phone has little height: the tabs move to a rail at the side.
     val sideways = maxWidth > maxHeight && maxHeight < SIDEWAYS_MAX_HEIGHT
+    // Wider than tall, the guide sits beside the tab instead of taking height from it.
+    val guideBeside = guide != null && maxWidth > maxHeight
     Scaffold(
         containerColor = Color.Transparent,
         topBar = {
@@ -191,7 +195,7 @@ fun TeamHomeScreen(
                         }
                     },
                 )
-                if (guide != null) Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { guide() }
+                if (guide != null && !guideBeside) Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { guide() }
             }
         },
         bottomBar = {
@@ -272,10 +276,18 @@ fun TeamHomeScreen(
                     Box(Modifier.align(Alignment.BottomCenter)) { snackbar() }
                 }
             }
+            if (guideBeside) {
+                Column(Modifier.weight(GUIDE_SHARE).fillMaxHeight().verticalScroll(rememberScrollState()).padding(top = 16.dp, end = 16.dp, bottom = 16.dp)) {
+                    guide?.invoke()
+                }
+            }
         }
     }
     }
 }
+
+/** The guide's width beside the tab, as a share of the tab's own. */
+private const val GUIDE_SHARE = 0.6f
 
 /** Below this height a phone held sideways shows the tabs as a rail (Material: compact height). */
 private val SIDEWAYS_MAX_HEIGHT = 480.dp

@@ -772,6 +772,27 @@ class TeamHomeScreenTest {
     }
 
     @Test
+    @Config(qualifiers = "w800dp-h360dp")
+    fun held_sideways_the_tour_guide_sits_beside_the_tab_instead_of_above_it() {
+        rule.setContent {
+            FairylightTheme {
+                TeamHomeScreen(
+                    team = team, deviceSecure = true, ui = TeamUi.EMPTY.copy(monoNow = now), onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {},
+                    practice = true, onClose = {},
+                    guide = { fairylight.sunken.dev.ui.practice.TeamTourGuide(fairylight.sunken.dev.team.TeamTutorialStep.WAIT_FOR_ALERT, onEnd = {}) },
+                )
+            }
+        }
+
+        val guide = rule.onNodeWithText("An alert arrives", substring = true).assertIsDisplayed().getBoundsInRoot()
+        val zone = rule.onNodeWithText("Your zone", substring = true).assertIsDisplayed().getBoundsInRoot()
+        val call = rule.onNodeWithText("Call the team").assertIsDisplayed().getBoundsInRoot()
+        assertTrue("guide $guide beside the tab's buttons $call", guide.left >= call.right)
+        assertTrue("the tab starts beside the guide, not below it: $zone, $guide", zone.top < guide.bottom)
+        rule.onNodeWithText("Skip").assertIsDisplayed()
+    }
+
+    @Test
     fun practice_shows_the_banner_and_the_guide() {
         var closed = 0
         rule.setContent {
