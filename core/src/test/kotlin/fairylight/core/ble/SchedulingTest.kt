@@ -46,13 +46,52 @@ class SchedulingTest {
     }
 
     @Test
-    fun a_sync_without_news_is_not_repeated_until_their_digest_changes() {
+    fun syncs_without_news_are_retried_after_a_growing_pause() {
+        val s = SyncScheduler(clock)
+        val waits = mutableListOf<Long>()
+
+        repeat(7) {
+            s.started(PeerId(1))
+            s.finished(PeerId(1), ok = true, theirDigest = 5, gotNews = false)
+            var waited = 0L
+            while (!s.shouldSync(PeerId(1), 5, 6) && waited < 2 * MeshTiming.SYNC_RETRY_WITHOUT_NEWS_MAX_MILLIS) {
+                clock.advance(1_000)
+                waited += 1_000
+            }
+            waits += waited
+        }
+
+        assertEquals(listOf(60_000L, 120_000L, 240_000L, 480_000L, 960_000L, 1_800_000L, 1_800_000L), waits)
+    }
+
+    @Test
+    fun a_peer_without_news_is_pulled_again_as_soon_as_their_digest_changes() {
         val s = SyncScheduler(clock)
         s.started(PeerId(1))
         s.finished(PeerId(1), ok = true, theirDigest = 5, gotNews = false)
-        clock.advance(10 * MeshTiming.SYNC_COOLDOWN_MILLIS)
+
+        clock.advance(MeshTiming.SYNC_MIN_GAP_MILLIS)
+
         assertFalse(s.shouldSync(PeerId(1), 5, 6))
         assertTrue(s.shouldSync(PeerId(1), 7, 6))
+    }
+
+    @Test
+    fun news_ends_the_growing_pause() {
+        val s = SyncScheduler(clock)
+        repeat(3) {
+            s.started(PeerId(1))
+            s.finished(PeerId(1), ok = true, theirDigest = 5, gotNews = false)
+            clock.advance(MeshTiming.SYNC_RETRY_WITHOUT_NEWS_MAX_MILLIS)
+        }
+        s.started(PeerId(1))
+        s.finished(PeerId(1), ok = true, theirDigest = 5, gotNews = true)
+        s.started(PeerId(1))
+        s.finished(PeerId(1), ok = true, theirDigest = 5, gotNews = false)
+
+        clock.advance(MeshTiming.SYNC_RETRY_WITHOUT_NEWS_MIN_MILLIS)
+
+        assertTrue(s.shouldSync(PeerId(1), 5, 6))
     }
 
     @Test
