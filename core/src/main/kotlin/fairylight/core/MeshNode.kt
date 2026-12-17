@@ -73,6 +73,11 @@ class MeshNode(
         refreshDigest()
     }
 
+    /** Drops messages whose time is up and updates [digest]; to be called regularly, since no arrival triggers it. */
+    fun expireStale() {
+        if (store.dropExpired()) refreshDigest()
+    }
+
     /** The messages this phone already holds, for a reader that starts later than they arrived (see [delivered]). */
     fun held(): List<Envelope> = store.held()
 

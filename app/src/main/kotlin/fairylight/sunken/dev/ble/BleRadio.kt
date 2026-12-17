@@ -206,6 +206,8 @@ class BleRadio(
     private suspend fun scanLoop() {
         while (currentCoroutineContext().isActive) {
             scanner?.ensure(wantLowLatency = ownAlertOpen() || fastPath.current().isNotEmpty())
+            // Expired heartbeats leave the advertised digest, so peers do not pull for them.
+            node.expireStale()
             val before = peerTable.peers.value
             peerTable.tick()
             (before - peerTable.peers.value).forEach { gone ->
