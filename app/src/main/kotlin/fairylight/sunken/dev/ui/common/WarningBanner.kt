@@ -17,7 +17,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import fairylight.sunken.dev.ui.theme.card
@@ -26,7 +26,8 @@ import fairylight.sunken.dev.ui.theme.card
  * The one look of a problem the user should fix: warning colours, icon and text, and the fix as a
  * text button inside the card, below the text so it never squeezes it. Without [actionLabel] the
  * card only informs. Inside a [liveArea] the banner is [inLiveArea]: its text is merged into that
- * area's stop, and its fix, a stop of its own, names the warning.
+ * area's stop, and its fix, a stop of its own, names the warning in its click label, which screen
+ * readers say only on the fix itself, so the area's announcement says the warning once.
  */
 @Composable
 fun WarningBanner(
@@ -55,7 +56,7 @@ fun WarningBanner(
                     onClick = onAction,
                     colors = ButtonDefaults.textButtonColors(contentColor = colors.onErrorContainer),
                     modifier = Modifier.align(Alignment.End).then(
-                        if (inLiveArea) Modifier.semantics { contentDescription = "$actionLabel. $text" } else Modifier,
+                        if (inLiveArea) Modifier.semantics { onClick(label = "$actionLabel. $text") { onAction(); true } } else Modifier,
                     ),
                 ) { Text(actionLabel) }
             }

@@ -42,6 +42,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import fairylight.sunken.dev.ui.common.controlsInLiveRegions
 import fairylight.sunken.dev.ui.common.liveAreaSaying
+import fairylight.sunken.dev.ui.common.announcement
+import fairylight.sunken.dev.ui.common.hasClickLabel
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
@@ -108,10 +110,20 @@ class TeamHomeScreenTest {
     }
 
     @Test
-    fun each_fix_names_its_warning() {
+    fun each_fix_names_its_warning_to_whoever_reaches_it_on_its_own() {
         show(deviceSecure = false)
 
-        rule.onNode(hasClickAction() and hasContentDescription("Set a screen lock. No screen lock", substring = true)).assertExists()
+        rule.onNode(hasText("Set a screen lock") and hasClickLabel("Set a screen lock. No screen lock")).assertExists()
+    }
+
+    @Test
+    fun the_live_region_says_each_warning_once() {
+        show(deviceSecure = false)
+
+        val said = rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion), useUnmergedTree = true).fetchSemanticsNodes()
+            .joinToString(" ") { it.announcement() }
+
+        assertEquals(said, 1, Regex("No screen lock").findAll(said).count())
     }
 
     /** On a common phone the first warning fits above the alerts without making the whole tab scroll as one. */
@@ -158,7 +170,7 @@ class TeamHomeScreenTest {
         var codes = 0
         show(TeamUi.EMPTY.copy(monoNow = now, olderCodeSeen = true), onShowCodes = { codes++ })
 
-        rule.onNode(hasText("Show codes") and hasContentDescription("old team code", substring = true)).performClick()
+        rule.onNode(hasText("Show codes") and hasClickLabel("old team code")).performClick()
 
         assertEquals(1, codes)
     }

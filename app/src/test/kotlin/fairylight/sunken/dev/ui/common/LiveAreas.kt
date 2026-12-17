@@ -32,6 +32,24 @@ fun SemanticsNodeInteractionsProvider.controlsInLiveRegions(): List<String> =
         .filter { SemanticsActions.OnClick in it.config || SemanticsActions.SetText in it.config }
         .map { it.label() }
 
+/**
+ * What a screen reader says when this live region changes: of the region and every node inside,
+ * controls included, the description (else the text) and the state. Hints such as a click label
+ * are said only when a node is focused, not here.
+ */
+fun SemanticsNode.announcement(): String =
+    (listOf(this) + descendants()).flatMap { node ->
+        listOfNotNull(
+            node.config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString(" ")
+                ?: node.config.getOrNull(SemanticsProperties.Text)?.joinToString(" ") { it.text },
+            node.config.getOrNull(SemanticsProperties.StateDescription),
+        )
+    }.joinToString(" ")
+
+/** A control whose click is described to screen readers by a label holding [text]. */
+fun hasClickLabel(text: String): SemanticsMatcher =
+    SemanticsMatcher("click label with \"$text\"") { it.config.getOrNull(SemanticsActions.OnClick)?.label?.contains(text) == true }
+
 /** The nodes inside, as far as screen readers see them: placed, and not below a node that clears its content's semantics. */
 private fun SemanticsNode.descendants(): List<SemanticsNode> =
     children.filter { it.layoutInfo.isPlaced }.flatMap { child -> listOf(child) + if (child.config.isClearingSemantics) emptyList() else child.descendants() }

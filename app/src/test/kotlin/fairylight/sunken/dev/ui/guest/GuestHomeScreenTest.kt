@@ -300,7 +300,8 @@ class GuestHomeScreenTest {
             }
         }
 
-        assertEquals(listOf("Fix. Bluetooth is off. Calls cannot be passed on.", "I'm okay now"), rule.controlsInLiveRegions())
+        assertEquals(listOf("Fix", "I'm okay now"), rule.controlsInLiveRegions())
+        rule.onNode(hasText("Fix") and fairylight.sunken.dev.ui.common.hasClickLabel("Fix. Bluetooth is off")).assertExists()
     }
 
     @Test
