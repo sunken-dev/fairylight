@@ -92,6 +92,9 @@ class AppContainer(context: Context, storageAead: Aead?, onEventEnded: ((String)
         System::currentTimeMillis,
     )
 
+    /** Checks replies signed with tonight's event key; null without an event code. */
+    @Volatile private var replyVerifier: ReplyVerifier? = null
+
     /** The phone's Bluetooth radio; idle until [startRadio] (setup done, permissions granted). */
     val radio: BleRadio = BleRadio(
         context = context.applicationContext,
@@ -104,6 +107,7 @@ class AppContainer(context: Context, storageAead: Aead?, onEventEnded: ((String)
         ownEvent = { events.mode.value.event?.eventId },
         ownAlertOpen = { advertisesOpenCall(realTracker.state.value, clock.nowMillis()) },
         anchorZone = { anchorZone.value },
+        replyVerifier = { replyVerifier },
     )
 
     val realNode = MeshNode(selfId, radio, MeshStore(clock), appScope, random).also(radio::attach)
@@ -284,7 +288,8 @@ class AppContainer(context: Context, storageAead: Aead?, onEventEnded: ((String)
                     }
                     currentTeam = teamCode
                 }
-                realTracker.useVerifier(verifierFor(mode))
+                replyVerifier = verifierFor(mode)
+                realTracker.useVerifier(replyVerifier)
                 // An open alert belongs to its event: leaving, wiping or replacing the event ends it too.
                 val currentEvent = mode.event?.eventId
                 if (previousEvent != null && currentEvent != previousEvent) {

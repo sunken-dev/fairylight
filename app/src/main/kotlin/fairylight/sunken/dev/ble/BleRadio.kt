@@ -13,11 +13,13 @@ import androidx.core.content.ContextCompat
 import fairylight.core.Envelope
 import fairylight.core.EventId
 import fairylight.core.MeshNode
+import fairylight.core.MessageId
 import fairylight.core.MonotonicClock
 import fairylight.core.PeerId
 import fairylight.core.ZoneId
 import fairylight.core.Radio
 import fairylight.core.Received
+import fairylight.core.ReplyVerifier
 import fairylight.core.ble.Adverts
 import fairylight.core.ble.AlertAdvert
 import fairylight.core.ble.FastPath
@@ -66,10 +68,12 @@ class BleRadio(
     private val ownAlertOpen: () -> Boolean,
     /** Set when this phone is an anchor: its zone goes into every presence advert. */
     private val anchorZone: () -> ZoneId? = { null },
+    /** Checks "someone is coming" replies, so a call nobody needs to hear any more is no longer repeated; null without an event code. */
+    replyVerifier: () -> ReplyVerifier? = { null },
 ) : Radio {
     private val peerTable = PeerTable(clock)
     private val scheduler = SyncScheduler(clock)
-    private val fastPath = FastPath(clock, ownEvent)
+    private val fastPath = FastPath(clock, replyVerifier, ownEvent)
     private val devices = ConcurrentHashMap<PeerId, BluetoothDevice>()
     private val _incoming = MutableSharedFlow<Received>(extraBufferCapacity = 256)
     private val _samples = MutableSharedFlow<Pair<PeerId, Int>>(extraBufferCapacity = 64)
@@ -116,6 +120,9 @@ class BleRadio(
     override suspend fun broadcast(envelope: Envelope) {
         fastPath.relay(envelope)
     }
+
+    /** Stops repeating the call [alertId] in advertisements, e.g. once the team resolved it. */
+    fun stopRelaying(alertId: MessageId) = fastPath.settle(alertId)
 
     @Synchronized
     fun start() {
