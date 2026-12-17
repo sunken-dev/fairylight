@@ -70,6 +70,13 @@ class CopyTest {
         }
     }
 
+    @Test
+    fun german_marks_optional_fields_as_optional() {
+        val offenders = german.filterValues { it.contains("freiwillig", ignoreCase = true) }
+
+        assertEquals(emptyMap<String, String>(), offenders)
+    }
+
     /** Every translatable text of the app in one language, keyed by resource name (plurals and arrays per item). */
     private fun texts(folder: String): Map<String, String> {
         val document = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(File("src/main/res/$folder/strings.xml"))

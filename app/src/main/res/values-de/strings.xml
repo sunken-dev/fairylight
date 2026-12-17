@@ -210,10 +210,10 @@
     <string name="identity_wrist_number">Armbandnummer</string>
     <string name="identity_name">Name</string>
     <string name="team_identity">Gäste können ergänzen: %1$s</string>
-    <string name="name_label">Name (freiwillig)</string>
+    <string name="name_label">Name (optional)</string>
     <string name="name_send">Namen senden</string>
     <string name="name_sent">Name gesendet</string>
-    <string name="name_or_number_label">Name oder Armbandnummer (freiwillig)</string>
+    <string name="name_or_number_label">Name oder Armbandnummer (optional)</string>
     <string name="name_or_number_send">Senden</string>
     <string name="name_or_number_sent">An das Team gesendet</string>
     <string name="identity_name_or_number">Name oder Armbandnummer</string>
@@ -256,7 +256,7 @@
     <string name="sighting_who_name">Name</string>
     <string name="sighting_where">Wo?</string>
     <string name="sighting_send">Senden</string>
-    <string name="sighting_note">Sonst noch etwas? (freiwillig)</string>
+    <string name="sighting_note">Sonst noch etwas? (optional)</string>
     <string name="sighting_unknown_person">Unbekannte Person</string>
     <string name="sighting_number">Armbandnummer %1$s</string>
     <plurals name="sighting_seen_before">
@@ -273,7 +273,7 @@
     <string name="profile_title">Dein Name</string>
     <string name="profile_name">Name oder Spitzname</string>
     <string name="profile_name_hint">Muss nicht dein echter Name sein. Nur das Team sieht ihn.</string>
-    <string name="profile_pronouns">Pronomen (freiwillig)</string>
+    <string name="profile_pronouns">Pronomen (optional)</string>
     <string name="profile_pronouns_none">Keine Pronomen</string>
     <string name="profile_pronouns_other">Andere</string>
     <string name="profile_pronouns_own">Deine Pronomen</string>
@@ -312,7 +312,7 @@
     <string name="team_last_heard">aktualisiert %1$s</string>
     <string name="missing_title">Vermisste Personen</string>
     <string name="missing_report">Vermisste Person melden</string>
-    <string name="missing_note">Kurze Notiz (freiwillig)</string>
+    <string name="missing_note">Kurze Notiz (optional)</string>
     <string name="missing_found">Gefunden</string>
     <string name="missing_found_by">Gefunden von %1$s</string>
     <string name="team_old_code">Jemand nutzt noch einen alten Team-Code. Zeig ihnen den neuen.</string>
