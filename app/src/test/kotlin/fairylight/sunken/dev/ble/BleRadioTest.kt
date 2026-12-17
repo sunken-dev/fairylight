@@ -1,6 +1,13 @@
 package fairylight.sunken.dev.ble
 
+import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothManager
+import android.content.Intent
+import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
+import fairylight.core.MeshNode
+import fairylight.core.MeshStore
+import fairylight.core.PeerId
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import fairylight.core.MonotonicClock
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -12,6 +19,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(AndroidJUnit4::class)
@@ -24,6 +32,54 @@ class BleRadioTest {
         ownEvent = { null },
         ownAlertOpen = { ownAlertOpen },
     )
+
+    private val context = ApplicationProvider.getApplicationContext<android.app.Application>()
+
+    private fun TestScope.startedRadio(): BleRadio {
+        shadowOf(context.getSystemService(BluetoothManager::class.java).adapter).setState(BluetoothAdapter.STATE_ON)
+        return radio().also { radio ->
+            radio.attach(MeshNode(PeerId(1), radio, MeshStore(MonotonicClock { testScheduler.currentTime }), backgroundScope))
+            radio.start()
+        }
+    }
+
+    private fun bluetooth(state: Int) {
+        context.sendBroadcast(Intent(BluetoothAdapter.ACTION_STATE_CHANGED).putExtra(BluetoothAdapter.EXTRA_STATE, state))
+        shadowOf(Looper.getMainLooper()).idle()
+    }
+
+    @Test
+    fun the_radio_halts_when_bluetooth_goes_off() = runTest {
+        val radio = startedRadio()
+        val runningBefore = radio.state.value.running
+
+        bluetooth(BluetoothAdapter.STATE_OFF)
+
+        assertTrue(runningBefore)
+        assertFalse(radio.state.value.running)
+        assertFalse(radio.state.value.bluetoothOn)
+    }
+
+    @Test
+    fun a_wanted_radio_starts_again_when_bluetooth_comes_back_on() = runTest {
+        val radio = startedRadio()
+        bluetooth(BluetoothAdapter.STATE_OFF)
+
+        bluetooth(BluetoothAdapter.STATE_ON)
+
+        assertTrue(radio.state.value.running)
+    }
+
+    @Test
+    fun a_stopped_radio_stays_off_when_bluetooth_comes_back_on() = runTest {
+        val radio = startedRadio()
+        radio.stop()
+        bluetooth(BluetoothAdapter.STATE_OFF)
+
+        bluetooth(BluetoothAdapter.STATE_ON)
+
+        assertFalse(radio.state.value.running)
+    }
 
     @Test
     fun scans_in_balanced_mode_while_nothing_needs_fast_readings() = runTest {

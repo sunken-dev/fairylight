@@ -169,21 +169,10 @@ class BleRadio(
         log("radio stopped")
     }
 
-    /** Runs a loop forever; an unexpected Bluetooth exception is logged and the loop restarts. */
-    private suspend fun contained(name: String, loop: suspend () -> Unit) {
-        while (currentCoroutineContext().isActive) {
-            try {
-                loop()
-                return
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: RuntimeException) {
-                log("$name loop failed: ${e.javaClass.simpleName}")
-                _transmitFailures.update { it + 1 }
-                delay(LOOP_RESTART_MILLIS)
-            }
-        }
-    }
+    private suspend fun contained(name: String, loop: suspend () -> Unit) = restartOnFailure(LOOP_RESTART_MILLIS, { e ->
+        log("$name loop failed: ${e.javaClass.simpleName}")
+        _transmitFailures.update { it + 1 }
+    }, loop)
 
     private suspend fun advertiseLoop() {
         var alternate = false
@@ -239,18 +228,8 @@ class BleRadio(
             } ?: continue
             val theirDigest = peerTable.presence(peer)?.digest ?: continue
             val device = devices[peer] ?: continue
-            scheduler.started(peer)
-            var gotNews = false
-            var ok = false
-            try {
-                val answer = client?.sync(device, node.syncRequest())
-                if (answer != null) gotNews = node.applySync(answer, peer).worthPullingAgain
-                ok = answer != null
-            } catch (e: RuntimeException) {
-                log("sync error: ${e.javaClass.simpleName}")
-            } finally {
-                // Always settle the peer, also on cancellation, so it can be pulled again later.
-                scheduler.finished(peer, ok, theirDigest, gotNews)
+            val ok = scheduler.pullOnce(peer, theirDigest, log) {
+                client?.sync(device, node.syncRequest())?.let { answer -> node.applySync(answer, peer).worthPullingAgain }
             }
             if (ok) _lastSync.update { it + (peer to clock.nowMillis()) } else log("sync with a peer failed")
         }
@@ -303,4 +282,40 @@ class BleRadio(
         const val SYNC_CHECK_MILLIS = 2_000L
         const val LOOP_RESTART_MILLIS = 5_000L
     }
+}
+
+/** Runs [loop] until it returns; an unexpected Bluetooth exception goes to [onFailure] and the loop starts again after [restartMillis]. */
+internal suspend fun restartOnFailure(restartMillis: Long, onFailure: (RuntimeException) -> Unit, loop: suspend () -> Unit) {
+    while (currentCoroutineContext().isActive) {
+        try {
+            loop()
+            return
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: RuntimeException) {
+            onFailure(e)
+            delay(restartMillis)
+        }
+    }
+}
+
+/**
+ * One pull from [peer]: [pull] tells whether its answer brought news, or null without an answer.
+ * The scheduler hears how it ended in every case, also when it failed or was cancelled, so the
+ * peer can be pulled again later. True when an answer came.
+ */
+internal suspend fun SyncScheduler.pullOnce(peer: PeerId, theirDigest: Int, log: (String) -> Unit, pull: suspend () -> Boolean?): Boolean {
+    started(peer)
+    var answered = false
+    var gotNews = false
+    try {
+        val news = pull()
+        answered = news != null
+        gotNews = news == true
+    } catch (e: RuntimeException) {
+        log("sync error: ${e.javaClass.simpleName}")
+    } finally {
+        finished(peer, answered, theirDigest, gotNews)
+    }
+    return answered
 }
