@@ -5,7 +5,7 @@ import java.time.Instant
 
 /**
  * Technical log for field tests: radio, service and sync events only — never names, wrist
- * numbers or message contents. Two rotating files; it survives the event wipe on purpose.
+ * numbers or message contents. Two rotating files, deleted when the phone leaves its event.
  */
 class TechLog(private val dir: File, private val maxBytes: Long = 256 * 1_024L, private val wallClock: () -> Long = System::currentTimeMillis) {
     private val current = File(dir, "tech.log")
