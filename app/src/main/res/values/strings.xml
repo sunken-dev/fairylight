@@ -266,6 +266,8 @@
     <string name="team_held_resolved">Marked as resolved.</string>
     <string name="team_held_found">Marked as found.</string>
     <string name="team_undo">Undo</string>
+    <string name="team_pending_resolved">Resolving…</string>
+    <string name="team_pending_found">Marking found…</string>
     <plurals name="team_open_alerts">
         <item quantity="one">%1$d open alert</item>
         <item quantity="other">%1$d open alerts</item>

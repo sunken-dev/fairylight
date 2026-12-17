@@ -50,7 +50,7 @@ import fairylight.sunken.dev.R
  * the bottom and rises with the keyboard, taking the list with it.
  */
 @Composable
-internal fun ChatTab(ui: TeamUi, actions: TeamActions, top: (@Composable () -> Unit)? = null) {
+internal fun ChatTab(ui: TeamUi, actions: TeamActions, top: (@Composable () -> Unit)? = null, snackbar: @Composable () -> Unit = {}) {
     var message by rememberSaveable { mutableStateOf("") }
     val send = {
         if (message.isNotBlank()) {
@@ -99,6 +99,8 @@ internal fun ChatTab(ui: TeamUi, actions: TeamActions, top: (@Composable () -> U
                     ChatBubble(broadcast, mine, showName = !mine && firstOfRun, modifier = Modifier.padding(top = if (firstOfRun) 6.dp else 0.dp))
                 }
             }
+            // The undo offer sits over the list's bottom, above the input, never over it.
+            Box(Modifier.align(Alignment.BottomCenter)) { snackbar() }
         }
         StickyBar(atScreenBottom = false) {
         Row(

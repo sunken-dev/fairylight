@@ -152,3 +152,12 @@ internal fun FeedCardLayout(
         }
     }
 }
+
+/** How a card looks while its resolved or found waits for the undo window: dimmed. */
+internal const val PENDING_ALPHA = 0.6f
+
+/** In place of a card's buttons while its resolved or found waits for the undo window. */
+@Composable
+internal fun PendingText(text: String) {
+    androidx.compose.material3.Text(text, style = MaterialTheme.typography.labelLarge)
+}

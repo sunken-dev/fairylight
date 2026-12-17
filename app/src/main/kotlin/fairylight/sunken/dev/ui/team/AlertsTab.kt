@@ -47,6 +47,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.res.painterResource
@@ -101,7 +102,7 @@ private fun FeedItem.shownFor(filter: FeedFilter) = when (filter) {
 
 @Composable
 /** [top]: warnings shown first, scrolling with the list. */
-internal fun AlertsTab(team: TeamCode, ui: TeamUi, actions: TeamActions, top: (@Composable () -> Unit)? = null) {
+internal fun AlertsTab(team: TeamCode, ui: TeamUi, actions: TeamActions, top: (@Composable () -> Unit)? = null, snackbar: @Composable () -> Unit = {}) {
     var reporting by rememberSaveable { mutableStateOf(false) }
     var calling by rememberSaveable { mutableStateOf(false) }
     var changingZone by rememberSaveable { mutableStateOf(false) }
@@ -141,13 +142,15 @@ internal fun AlertsTab(team: TeamCode, ui: TeamUi, actions: TeamActions, top: (@
             val folded = if (foldedReports.firstOrNull()?.id == item.row.entry.id) foldedReports else emptyList()
             SightingCard(team, item.row, folded = folded, onToggle = { toggleFold(item.row.entry) })
         } else {
-            FeedCard(team, wallOffset, ui.monoNow, item, actions)
+            FeedCard(team, wallOffset, ui.monoNow, item, actions, ui.held)
         }
     }
     Column(Modifier.fillMaxSize()) {
         val empty = open.isEmpty() && allEarlier.isEmpty()
+        // The undo offer sits over the list's bottom, above the bar, never over its buttons.
+        Box(Modifier.weight(1f).fillMaxWidth()) {
         PinnedHeaderList(
-            modifier = Modifier.weight(1f).fillMaxWidth(),
+            modifier = Modifier.fillMaxSize(),
             header = {
                 top?.invoke()
                 MyZoneRow(team, ui.myZone, onChange = { changingZone = true })
@@ -171,6 +174,8 @@ internal fun AlertsTab(team: TeamCode, ui: TeamUi, actions: TeamActions, top: (@
                 }
             },
         )
+        Box(Modifier.align(Alignment.BottomCenter)) { snackbar() }
+        }
         // Both actions one tap away; calling for backup is the urgent one and gets the main colour.
         // Side by side while both labels fit, otherwise one above the other.
         StickyBar(atScreenBottom = false) {
@@ -201,10 +206,10 @@ private fun NoAlertsYet() {
 }
 
 @Composable
-private fun FeedCard(team: TeamCode, wallOffset: Long, monoNow: Long, item: FeedItem, actions: TeamActions) = when (item) {
-    is FeedItem.Alert -> AlertCard(team, wallOffset, monoNow, item.alert, actions)
+private fun FeedCard(team: TeamCode, wallOffset: Long, monoNow: Long, item: FeedItem, actions: TeamActions, held: Held?) = when (item) {
+    is FeedItem.Alert -> AlertCard(team, wallOffset, monoNow, item.alert, actions, pending = held == Held(HeldKind.RESOLVED, item.alert.id))
     is FeedItem.Sighting -> SightingCard(team, item.row)
-    is FeedItem.Missing -> MissingCard(item.person, onFound = { actions.markFound(item.person.id) })
+    is FeedItem.Missing -> MissingCard(item.person, onFound = { actions.markFound(item.person.id) }, pending = held == Held(HeldKind.FOUND, item.person.id))
 }
 
 /**
@@ -277,7 +282,7 @@ private fun MyZoneRow(team: TeamCode, zone: ZoneId?, onChange: () -> Unit) {
 }
 
 @Composable
-private fun AlertCard(team: TeamCode, wallOffset: Long, monoNow: Long, alert: TeamAlert, actions: TeamActions) {
+private fun AlertCard(team: TeamCode, wallOffset: Long, monoNow: Long, alert: TeamAlert, actions: TeamActions, pending: Boolean = false) {
     val open = alert.open
     val urgent = alert.rings
     val guest = alert.guest?.let {
@@ -291,7 +296,11 @@ private fun AlertCard(team: TeamCode, wallOffset: Long, monoNow: Long, alert: Te
         second = phaseText(alert, monoNow),
         third = listOfNotNull(guest, noCode).joinToString(" · "),
         urgent = urgent,
+        modifier = if (pending) Modifier.alpha(PENDING_ALPHA) else Modifier,
         actions = when {
+            pending -> {
+                { PendingText(stringResource(R.string.team_pending_resolved)) }
+            }
             open && !alert.mine -> {
                 {
                     // Always two rows: the main action alone at full width, so its label fits on narrow

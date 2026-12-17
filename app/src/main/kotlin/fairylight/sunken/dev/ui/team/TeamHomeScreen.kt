@@ -171,7 +171,6 @@ fun TeamHomeScreen(
     val sideways = maxWidth > maxHeight && maxHeight < SIDEWAYS_MAX_HEIGHT
     Scaffold(
         containerColor = Color.Transparent,
-        snackbarHost = { SnackbarHost(snackbars) },
         topBar = {
             Column {
                 AppTopBar(
@@ -268,11 +267,17 @@ fun TeamHomeScreen(
                 }
             }
             Box(Modifier.weight(1f).fillMaxHeight().announces(warningTexts.joinToString(" "))) {
+                // Tabs with a bar of their own show the undo offer above it.
+                val snackbar = @Composable { SnackbarHost(snackbars) }
+                val shown = ui.copy(held = held)
                 when (TeamTab.entries.getOrElse(tab) { TeamTab.ALERTS }) {
-                    TeamTab.ALERTS -> AlertsTab(team, ui, actions, warnings)
-                    TeamTab.CHAT -> ChatTab(ui, actions, warnings)
-                    TeamTab.TEAM -> TeamToolsTab(team, ui, actions, warnings)
-                    TeamTab.MORE -> MoreTab(team, ui, actions, onShowCodes, warnings)
+                    TeamTab.ALERTS -> AlertsTab(team, shown, actions, warnings, snackbar)
+                    TeamTab.CHAT -> ChatTab(shown, actions, warnings, snackbar)
+                    TeamTab.TEAM -> TeamToolsTab(team, shown, actions, warnings)
+                    TeamTab.MORE -> MoreTab(team, shown, actions, onShowCodes, warnings)
+                }
+                if (tab == TeamTab.TEAM.ordinal || tab == TeamTab.MORE.ordinal) {
+                    Box(Modifier.align(Alignment.BottomCenter)) { snackbar() }
                 }
             }
         }

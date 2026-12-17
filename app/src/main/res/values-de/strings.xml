@@ -265,6 +265,8 @@
     <string name="team_held_resolved">Als erledigt markiert.</string>
     <string name="team_held_found">Als gefunden markiert.</string>
     <string name="team_undo">Rückgängig</string>
+    <string name="team_pending_resolved">Wird als erledigt markiert…</string>
+    <string name="team_pending_found">Wird als gefunden markiert…</string>
     <plurals name="team_open_alerts">
         <item quantity="one">%1$d offener Ruf</item>
         <item quantity="other">%1$d offene Rufe</item>

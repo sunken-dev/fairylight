@@ -210,6 +210,50 @@ class TeamHomeScreenTest {
         assertEquals(1, undone)
     }
 
+    private fun showHeld(held: Held, ui: TeamUi = TeamUi.EMPTY.copy(monoNow = now, wallNow = now)) {
+        rule.setContent {
+            FairylightTheme {
+                TeamHomeScreen(team = team, deviceSecure = true, ui = ui, onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {}, held = held)
+            }
+        }
+    }
+
+    @Test
+    fun the_undo_offer_sits_above_the_report_and_call_buttons() {
+        showHeld(Held(HeldKind.RESOLVED, MessageId(1)))
+
+        val undo = rule.onNodeWithText("Marked as resolved", substring = true).getBoundsInRoot()
+        val call = rule.onNodeWithText("Call the team").assertIsDisplayed().getBoundsInRoot()
+        assertTrue("$undo above $call", undo.bottom <= call.top)
+    }
+
+    @Test
+    fun the_undo_offer_sits_above_the_chat_input() {
+        showHeld(Held(HeldKind.FOUND, MessageId(1)))
+        openChat()
+
+        val undo = rule.onNodeWithText("Marked as found", substring = true).getBoundsInRoot()
+        val input = rule.onNodeWithText("Message to the team").assertIsDisplayed().getBoundsInRoot()
+        assertTrue("$undo above $input", undo.bottom <= input.top)
+    }
+
+    @Test
+    fun a_held_back_resolution_shows_its_call_as_pending() {
+        showHeld(Held(HeldKind.RESOLVED, MessageId(1)), TeamUi.EMPTY.copy(alerts = listOf(alert()), monoNow = now, wallNow = now))
+
+        rule.onNodeWithText("Resolving…", substring = true).performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Resolved").assertDoesNotExist()
+    }
+
+    @Test
+    fun a_held_back_found_shows_its_person_as_pending() {
+        val person = fairylight.core.team.MissingPerson(MessageId(9), "Alex", "", "Sam", now - minute)
+        showHeld(Held(HeldKind.FOUND, MessageId(9)), TeamUi.EMPTY.copy(monoNow = now, wallNow = now, missing = listOf(person)))
+
+        rule.onNodeWithText("Marking found…", substring = true).performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Found").assertDoesNotExist()
+    }
+
     @Test
     fun a_held_back_found_says_so() {
         rule.setContent {

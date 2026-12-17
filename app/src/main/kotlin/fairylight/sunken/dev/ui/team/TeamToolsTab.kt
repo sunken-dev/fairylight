@@ -79,7 +79,7 @@ internal fun TeamToolsTab(team: TeamCode, ui: TeamUi, actions: TeamActions, top:
         item { SectionTitle(stringResource(R.string.missing_title)) }
         item { OutlinedButton(onClick = { reportingMissing = true }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.missing_report)) } }
         items(ui.missing, key = { "m" + it.id.value }) { person ->
-            MissingCard(person, onFound = { actions.markFound(person.id) })
+            MissingCard(person, onFound = { actions.markFound(person.id) }, pending = ui.held == Held(HeldKind.FOUND, person.id))
         }
     }
     if (reportingMissing) MissingDialog(onSend = { who, note -> reportingMissing = false; actions.reportMissing(who, note) }, onDismiss = { reportingMissing = false })

@@ -34,6 +34,8 @@ data class TeamUi(
     val myMember: Long? = null,
     /** Battery of teammates and beacons by member id, from their newest heartbeat. */
     val batteries: Map<Long, BatteryLevel> = emptyMap(),
+    /** The message waiting for its undo window: its card shows it as pending. */
+    val held: Held? = null,
 ) {
     fun wallTimeOf(monoMillis: Long): Long = wallNow - (monoNow - monoMillis)
 
