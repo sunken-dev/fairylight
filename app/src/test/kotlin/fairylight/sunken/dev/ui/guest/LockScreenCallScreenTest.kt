@@ -69,9 +69,37 @@ class LockScreenCallScreenTest {
         assertEquals(1, closed)
     }
 
+    private fun liveRegion() = rule.onNode(androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.LiveRegion))
+
     private fun liveRegionOf(text: String) =
-        rule.onNode(androidx.compose.ui.test.hasText(text) and androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.LiveRegion))
+        rule.onNode(androidx.compose.ui.test.hasContentDescription(text) and androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.LiveRegion))
             .fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.LiveRegion]
+
+    @Test
+    fun the_first_status_of_a_call_is_announced_by_the_live_region_that_was_already_there() {
+        show()
+        val before = liveRegion().fetchSemanticsNode().id
+
+        call.value = GuestAlertState(phase = GuestPhase.SENT)
+        rule.mainClock.advanceTimeBy(100)
+
+        val region = liveRegion().fetchSemanticsNode()
+        assertEquals(before, region.id)
+        assertEquals(listOf("Sent"), region.config[androidx.compose.ui.semantics.SemanticsProperties.ContentDescription])
+    }
+
+    @Test
+    fun the_live_region_stays_the_same_node_while_the_status_changes() {
+        show(GuestAlertState(phase = GuestPhase.SENT))
+        val before = liveRegion().fetchSemanticsNode().id
+
+        call.value = GuestAlertState(phase = GuestPhase.COMING)
+        rule.mainClock.advanceTimeBy(100)
+
+        val region = liveRegion().fetchSemanticsNode()
+        assertEquals(before, region.id)
+        assertEquals(listOf("Someone is coming"), region.config[androidx.compose.ui.semantics.SemanticsProperties.ContentDescription])
+    }
 
     @Test
     fun a_problem_with_the_call_is_announced_at_once_like_on_the_home_screen() {

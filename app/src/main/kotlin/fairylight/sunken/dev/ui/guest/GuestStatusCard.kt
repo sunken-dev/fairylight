@@ -23,7 +23,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -44,8 +43,6 @@ fun GuestStatusCard(
     text: String,
     tone: StatusTone,
     modifier: Modifier = Modifier,
-    liveRegion: LiveRegionMode = LiveRegionMode.Polite,
-    announcementPrefix: String? = null,
     readByRegion: Boolean = false,
     /** A small action at the end of the card, e.g. "I'm okay now"; it never adds a card of its own. */
     action: (@Composable () -> Unit)? = null,
@@ -58,10 +55,7 @@ fun GuestStatusCard(
             if (readByRegion) {
                 Modifier
             } else {
-                Modifier.semantics(mergeDescendants = true) {
-                    this.liveRegion = liveRegion
-                    if (announcementPrefix != null) contentDescription = announcementPrefix + text
-                }
+                Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }
             },
         ),
         shape = MaterialTheme.shapes.card,

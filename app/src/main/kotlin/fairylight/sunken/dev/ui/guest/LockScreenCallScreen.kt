@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import fairylight.core.GuestAlertState
 import fairylight.core.GuestPhase
 import fairylight.sunken.dev.R
+import fairylight.sunken.dev.ui.common.announces
 import fairylight.sunken.dev.guest.CallTile
 import fairylight.sunken.dev.guest.TileMode
 import kotlinx.coroutines.delay
@@ -82,10 +83,12 @@ fun LockScreenCallScreen(
                 })
             }
             val status = @Composable {
-                if (call.phase != GuestPhase.IDLE) {
-                    val text = CallTile.subtitle(TileMode.READY, call, radioRunning)
-                    val (tone, announce) = statusStyle(text)
-                    GuestStatusCard(stringResource(text), tone, liveRegion = announce)
+                // Always there, also before a call, so its first status is announced too.
+                val text = if (call.phase != GuestPhase.IDLE) CallTile.subtitle(TileMode.READY, call, radioRunning) else null
+                val (tone, announce) = text?.let(::statusStyle) ?: (StatusTone.PROGRESS to LiveRegionMode.Polite)
+                val said = text?.let { stringResource(it) }.orEmpty()
+                Box(Modifier.fillMaxWidth().heightIn(min = STATUS_MIN_HEIGHT).announces(said, announce), contentAlignment = Alignment.Center) {
+                    if (text != null) GuestStatusCard(said, tone, readByRegion = true)
                 }
             }
             BoxWithConstraints(Modifier.fillMaxSize().padding(24.dp)) {
@@ -118,6 +121,9 @@ fun LockScreenCallScreen(
         }
     }
 }
+
+/** The height of one status card, kept while there is none so the live region stays in place. */
+private val STATUS_MIN_HEIGHT = 56.dp
 
 /** Like on the home screen: a problem or someone coming is announced at once, progress politely. */
 private fun statusStyle(text: Int): Pair<StatusTone, LiveRegionMode> = when (text) {
