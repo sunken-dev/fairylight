@@ -1,5 +1,6 @@
 package fairylight.sunken.dev.ui.scan
 
+import fairylight.sunken.dev.ui.common.screenTitle
 import fairylight.sunken.dev.ui.common.transparentBarColors
 import androidx.compose.ui.graphics.Color
 import android.Manifest
@@ -89,6 +90,7 @@ fun ScanScreen(viewModel: ScanViewModel, onDone: () -> Unit, onBack: () -> Unit,
         topBar = {
             CenterAlignedTopAppBar(
                 colors = transparentBarColors(),
+                modifier = Modifier.screenTitle(stringResource(R.string.scan_title)),
                 title = { Text(stringResource(R.string.scan_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {

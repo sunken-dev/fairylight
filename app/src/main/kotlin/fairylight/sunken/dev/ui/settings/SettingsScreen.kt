@@ -1,5 +1,6 @@
 package fairylight.sunken.dev.ui.settings
 
+import fairylight.sunken.dev.ui.common.screenTitle
 import fairylight.sunken.dev.ui.common.SectionHeader
 import fairylight.sunken.dev.ui.theme.card
 import androidx.compose.material3.Switch
@@ -111,6 +112,7 @@ fun SettingsScreen(
         topBar = {
             CenterAlignedTopAppBar(
                 colors = transparentBarColors(),
+                modifier = Modifier.screenTitle(stringResource(R.string.settings_title)),
                 title = { Text(stringResource(R.string.settings_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {

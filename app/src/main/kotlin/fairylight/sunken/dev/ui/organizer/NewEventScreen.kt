@@ -1,5 +1,6 @@
 package fairylight.sunken.dev.ui.organizer
 
+import fairylight.sunken.dev.ui.common.screenTitle
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.material3.Slider
@@ -121,6 +122,7 @@ fun NewEventScreen(viewModel: NewEventViewModel, deviceSecure: () -> Boolean, on
         topBar = {
             CenterAlignedTopAppBar(
                 colors = transparentBarColors(),
+                modifier = Modifier.screenTitle(stringResource(R.string.organizer_new_event)),
                 title = { Text(stringResource(R.string.organizer_new_event)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {

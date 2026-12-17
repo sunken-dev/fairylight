@@ -1,5 +1,6 @@
 package fairylight.sunken.dev.ui.guest
 
+import fairylight.sunken.dev.ui.common.screenTitle
 import androidx.compose.ui.semantics.heading
 import fairylight.sunken.dev.ui.common.transparentBarColors
 import androidx.compose.ui.graphics.Color
@@ -96,6 +97,7 @@ fun GuestHomeScreen(
             Column {
                 CenterAlignedTopAppBar(
                 colors = transparentBarColors(),
+                modifier = Modifier.screenTitle(stringResource(R.string.app_name)),
                     title = { if (practiceBanner) PracticeTitle() else Text(stringResource(R.string.app_name)) },
                     navigationIcon = {
                         if (onClose != null) {

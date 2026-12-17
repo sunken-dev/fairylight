@@ -1,5 +1,6 @@
 package fairylight.sunken.dev.ui.debug
 
+import fairylight.sunken.dev.ui.common.screenTitle
 import kotlinx.coroutines.launch
 import fairylight.sunken.dev.ui.common.transparentBarColors
 import androidx.compose.ui.graphics.Color
@@ -56,6 +57,7 @@ fun DebugScreen(viewModel: DebugViewModel, techLog: TechLog, onBack: () -> Unit)
         topBar = {
             CenterAlignedTopAppBar(
                 colors = transparentBarColors(),
+                modifier = Modifier.screenTitle(stringResource(R.string.debug_title)),
                 title = { Text(stringResource(R.string.debug_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {

@@ -1,5 +1,6 @@
 package fairylight.sunken.dev.ui.organizer
 
+import fairylight.sunken.dev.ui.common.screenTitle
 import fairylight.sunken.dev.ui.common.StickyBar
 import fairylight.sunken.dev.ui.common.transparentBarColors
 import androidx.compose.ui.graphics.Color
@@ -80,6 +81,7 @@ fun CodesScreen(team: TeamCode, onNewVersion: () -> Unit, onBack: () -> Unit, on
         topBar = {
             CenterAlignedTopAppBar(
                 colors = transparentBarColors(),
+                modifier = Modifier.screenTitle(stringResource(R.string.codes_title)),
                 title = { Text(stringResource(R.string.codes_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
