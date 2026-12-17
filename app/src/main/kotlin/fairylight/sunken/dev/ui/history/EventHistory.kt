@@ -161,6 +161,8 @@ private fun detail(item: HistoryItem, zones: List<String>): String? {
         HistoryKind.TEAM -> when (val m = item.team) {
             is TeamMessage.Sighting -> stringResource(R.string.history_team_report, m.who ?: "?", zone(m.zone), m.reporter)
             is TeamMessage.Broadcast -> stringResource(R.string.history_team_chat, m.from, m.text)
+            is TeamMessage.BroadcastEdit -> m.text
+            is TeamMessage.BroadcastDelete -> null
             is TeamMessage.Status -> stringResource(
                 when {
                     m.left -> R.string.note_status_left

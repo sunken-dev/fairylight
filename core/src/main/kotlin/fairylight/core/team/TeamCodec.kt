@@ -27,6 +27,8 @@ object TeamCodec {
 
     /** A chat message answering another: a kind of its own, so a cut-off reply never reads as a plain message. */
     private const val KIND_REPLY: Byte = 12
+    private const val KIND_BROADCAST_EDIT: Byte = 13
+    private const val KIND_BROADCAST_DELETE: Byte = 14
     private const val NO_ZONE = 0xFF
     private const val NO_WHO: Byte = 0
     private const val HAS_WHO: Byte = 1
@@ -75,6 +77,9 @@ object TeamCodec {
                 require(message.battery == null || message.battery in 0..100) { "Battery out of range" }
                 buffer.put((message.battery ?: UNKNOWN_BATTERY).toByte()).put(if (message.charging) 1 else 0)
             }
+            is TeamMessage.BroadcastEdit -> buffer.put(KIND_BROADCAST_EDIT).putLong(message.atWall).putLong(message.broadcastId.value).putLong(message.member)
+                .putLongText(message.text, TeamMessage.MAX_BROADCAST_LENGTH)
+            is TeamMessage.BroadcastDelete -> buffer.put(KIND_BROADCAST_DELETE).putLong(message.atWall).putLong(message.broadcastId.value).putLong(message.member)
             is TeamMessage.BeaconZone -> buffer.put(KIND_BEACON_ZONE).putLong(message.atWall).putLong(message.beaconId).putZone(message.zone).putName(message.by)
         }
         require(buffer.position() <= MAX_PLAIN_BYTES) { "Message too large" }
@@ -108,6 +113,12 @@ object TeamCodec {
                     val from = buffer.getName() ?: return null
                     TeamMessage.Broadcast(id, at, text, from, member = buffer.getLong(), replyTo = replyTo)
                 }
+                KIND_BROADCAST_EDIT -> {
+                    val id = MessageId(buffer.getLong())
+                    val member = buffer.getLong()
+                    TeamMessage.BroadcastEdit(id, at, buffer.getLongText(TeamMessage.MAX_BROADCAST_LENGTH) ?: return null, member)
+                }
+                KIND_BROADCAST_DELETE -> TeamMessage.BroadcastDelete(MessageId(buffer.getLong()), at, member = buffer.getLong())
                 KIND_STATUS -> {
                     val member = buffer.getLong()
                     val state = buffer.get()

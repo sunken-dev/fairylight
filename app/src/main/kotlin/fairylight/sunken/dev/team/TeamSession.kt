@@ -365,7 +365,9 @@ class TeamSession(
                 val note = message.note?.let { fairylight.core.event.cleanFreeText(it, TeamMessage.MAX_SIGHTING_NOTE_LENGTH) }?.takeIf { it.isNotEmpty() }
                 sightings.add(SightingEntry(message.id, who, message.zone, message.reporter, message.atWall, note))
             }
-            is TeamMessage.Broadcast, is TeamMessage.Status, is TeamMessage.Missing, is TeamMessage.Found -> board.onMessage(message)
+            is TeamMessage.Broadcast, is TeamMessage.BroadcastEdit, is TeamMessage.BroadcastDelete,
+            is TeamMessage.Status, is TeamMessage.Missing, is TeamMessage.Found,
+            -> board.onMessage(message)
         }
     }
 

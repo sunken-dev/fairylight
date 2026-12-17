@@ -30,6 +30,15 @@ sealed interface TeamMessage {
         val replyTo: MessageId? = null,
     ) : TeamMessage
 
+    /**
+     * New [text] for the chat message [broadcastId]. Only the sending phone ([member] as in the
+     * original) may edit, and only within [EDIT_WINDOW_MILLIS] of the original (TeamBoard).
+     */
+    data class BroadcastEdit(val broadcastId: MessageId, override val atWall: Long, val text: String, val member: Long) : TeamMessage
+
+    /** Takes the chat message [broadcastId] back for everyone; the same rules as [BroadcastEdit]. */
+    data class BroadcastDelete(val broadcastId: MessageId, override val atWall: Long, val member: Long) : TeamMessage
+
     /** Free or busy, with the member's name and optional pronouns; [member] is a random id per phone and event, so equal names do not collide. */
     data class Status(val member: Long, override val atWall: Long, val name: String, val busy: Boolean, val pronouns: String? = null, val left: Boolean = false, val offDuty: Boolean = false) : TeamMessage
 
@@ -84,6 +93,9 @@ sealed interface TeamMessage {
         /** A team member as shown to the others: name, optionally with pronouns. */
         const val MAX_NAME_LENGTH = 40
         const val MAX_BROADCAST_LENGTH = 200
+
+        /** How long after sending a chat message its sender may still edit or delete it. */
+        const val EDIT_WINDOW_MILLIS = 5 * 60_000L
         const val MAX_NOTE_LENGTH = 120
         const val MAX_PRONOUNS_LENGTH = 16
         const val MAX_HEARD = 40
