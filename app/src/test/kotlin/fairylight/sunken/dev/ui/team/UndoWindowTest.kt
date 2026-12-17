@@ -23,4 +23,19 @@ class UndoWindowTest {
 
         assertEquals(30_000L, undoWindowMillis(accessibility))
     }
+
+    @Test
+    fun any_assistive_service_stretches_the_undo_offer_to_ten_seconds() {
+        shadowOf(accessibility).setEnabled(true)
+
+        assertEquals(10_000L, undoWindowMillis(accessibility))
+    }
+
+    @Test
+    fun a_longer_time_to_take_action_wins_over_the_assistive_service_default() {
+        shadowOf(accessibility).setEnabled(true)
+        shadowOf(accessibility).setInteractiveUiTimeout(30_000)
+
+        assertEquals(30_000L, undoWindowMillis(accessibility))
+    }
 }

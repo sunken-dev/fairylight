@@ -199,17 +199,23 @@ class TeamViewModel(
 
 /**
  * How long the undo offer for a resolved call or a found person lasts: [TeamViewModel.UNDO_MILLIS],
- * stretched to the phone's "Time to take action" setting (API 29+), as reaching Undo with an
- * assistive service takes longer. The snackbar shows exactly as long, as it ends with the hold.
+ * or [ASSISTED_UNDO_MILLIS] while any assistive service (TalkBack, Switch Access, Voice Access, …)
+ * is on, as reaching Undo with one takes longer; stretched further to the phone's "Time to take
+ * action" setting (API 29+). The snackbar shows exactly as long, as it ends with the hold.
  */
 fun undoWindowMillis(accessibility: android.view.accessibility.AccessibilityManager): Long {
-    if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q) return TeamViewModel.UNDO_MILLIS
+    val assisted = accessibility.isEnabled || accessibility.isTouchExplorationEnabled
+    val base = if (assisted) ASSISTED_UNDO_MILLIS else TeamViewModel.UNDO_MILLIS
+    if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q) return base
     val recommended = accessibility.getRecommendedTimeoutMillis(
-        TeamViewModel.UNDO_MILLIS.toInt(),
+        base.toInt(),
         android.view.accessibility.AccessibilityManager.FLAG_CONTENT_TEXT or android.view.accessibility.AccessibilityManager.FLAG_CONTENT_CONTROLS,
     ).toLong()
-    return maxOf(TeamViewModel.UNDO_MILLIS, recommended)
+    return maxOf(base, recommended)
 }
+
+/** The undo offer's length while an assistive service is on, unless the phone asks for longer. */
+private const val ASSISTED_UNDO_MILLIS = 10_000L
 
 /** Whether the team home still warns that a teammate uses an old team code, last seen at [olderCodeSeenAt]: for ten minutes. */
 internal fun showsOldCodeBanner(olderCodeSeenAt: Long?, wallNow: Long): Boolean =
