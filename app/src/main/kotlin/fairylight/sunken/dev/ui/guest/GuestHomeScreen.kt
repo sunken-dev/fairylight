@@ -58,12 +58,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import fairylight.core.GuestPhase
 import fairylight.core.ShownPublicAlert
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import fairylight.core.event.GuestIdentity
 import fairylight.sunken.dev.R
 import fairylight.sunken.dev.ui.theme.card
 import fairylight.sunken.dev.ui.common.WarningBanner
+import fairylight.sunken.dev.ui.common.announces
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -157,31 +157,41 @@ fun GuestHomeScreen(
                     )
                 })
             }
+            val phaseText = stateText(alert.phase)?.let { (text, tone) -> stringResource(text) to tone }
+            val takenBack = (alert.phase == GuestPhase.IDLE && alert.cancelledAtMillis != null).thenText(R.string.guest_okay_sent)
+            val noCode = (open && !alert.hasEventCode).thenText(R.string.guest_no_code)
+            val fallback = alert.showFallback.thenText(R.string.guest_fallback)
+            val noPeers = alert.noPeersNearby.thenText(R.string.guest_no_peers)
+            val wristInfo = when {
+                alert.phase == GuestPhase.IDLE -> null
+                ui.wristNumberSent -> stringResource(sentText(ui.identity))
+                !ui.canAddWristNumber -> stringResource(R.string.wrist_needs_code)
+                else -> null
+            }
+            val said = listOfNotNull(phaseText?.first, takenBack, noCode, fallback, noPeers, wristInfo)
             Column(
-                Modifier.fillMaxWidth().heightIn(min = STATUS_SPACE).onSizeChanged { statusHeight = it.height },
+                Modifier.fillMaxWidth().heightIn(min = STATUS_SPACE).onSizeChanged { statusHeight = it.height }.announces(
+                    if (said.isEmpty()) "" else prefix.orEmpty() + said.joinToString(" "),
+                    if (alert.phase == GuestPhase.COMING || alert.showFallback) LiveRegionMode.Assertive else LiveRegionMode.Polite,
+                ),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 if (onScanCode != null) ScanCodeCard(onScanCode)
-                stateText(alert.phase)?.let { (text, tone) ->
+                phaseText?.let { (text, tone) ->
                     GuestStatusCard(
-                        text = stringResource(text),
+                        text = text,
                         tone = tone,
-                        liveRegion = if (alert.phase == GuestPhase.COMING) LiveRegionMode.Assertive else LiveRegionMode.Polite,
-                        announcementPrefix = prefix,
+                        readByRegion = true,
                         action = onImOkay?.takeIf { alert.canCancel }?.let { { TextButton(onClick = { confirmOkay = true }) { Text(stringResource(R.string.guest_im_okay)) } } },
                     )
                 }
-                if (alert.phase == GuestPhase.IDLE && alert.cancelledAtMillis != null) {
-                    GuestStatusCard(stringResource(R.string.guest_okay_sent), StatusTone.GOOD, announcementPrefix = prefix)
-                }
-                if (open && !alert.hasEventCode) GuestStatusCard(stringResource(R.string.guest_no_code), StatusTone.INFO, announcementPrefix = prefix)
-                if (alert.showFallback) WarningBanner(stringResource(R.string.guest_fallback))
-                if (alert.noPeersNearby) WarningBanner(stringResource(R.string.guest_no_peers))
+                takenBack?.let { GuestStatusCard(it, StatusTone.GOOD, readByRegion = true) }
+                noCode?.let { GuestStatusCard(it, StatusTone.INFO, readByRegion = true) }
+                fallback?.let { WarningBanner(it, readByRegion = true) }
+                noPeers?.let { WarningBanner(it, readByRegion = true) }
                 if (alert.phase != GuestPhase.IDLE) {
-                    if (ui.wristNumberSent) {
-                        GuestStatusCard(stringResource(sentText(ui.identity)), StatusTone.INFO)
-                    } else if (!ui.canAddWristNumber) {
-                        GuestStatusCard(stringResource(R.string.wrist_needs_code), StatusTone.INFO)
+                    if (wristInfo != null) {
+                        GuestStatusCard(wristInfo, StatusTone.INFO, readByRegion = true)
                     } else {
                         WristNumberField(onSubmit = onWristNumberSubmitted, modifier = Modifier.fillMaxWidth(), identity = ui.identity, initial = myName)
                     }
@@ -205,6 +215,9 @@ fun GuestHomeScreen(
         )
     }
 }
+
+@Composable
+private fun Boolean.thenText(text: Int): String? = if (this) stringResource(text) else null
 
 /** Room for the status cards below the firefly, reserved even while nothing is open. */
 private val STATUS_SPACE = 200.dp

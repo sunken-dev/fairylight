@@ -26,13 +26,15 @@ import fairylight.sunken.dev.ui.theme.card
 /**
  * The one look of a problem the user should fix: warning colours, icon and text, and the fix as a
  * text button inside the card, below the text so it never squeezes it. Without [actionLabel] the
- * card only informs.
+ * card only informs. Inside an [announces] area the banner is [readByRegion]: its text is read there.
  */
 @Composable
-fun WarningBanner(text: String, modifier: Modifier = Modifier, actionLabel: String? = null, onAction: () -> Unit = {}) {
+fun WarningBanner(text: String, modifier: Modifier = Modifier, actionLabel: String? = null, onAction: () -> Unit = {}, readByRegion: Boolean = false) {
     val colors = MaterialTheme.colorScheme
     Card(
-        modifier = modifier.fillMaxWidth().semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+        modifier = modifier.fillMaxWidth().then(
+            if (readByRegion) Modifier else Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+        ),
         shape = MaterialTheme.shapes.card,
         colors = CardDefaults.cardColors(containerColor = colors.errorContainer, contentColor = colors.onErrorContainer),
     ) {
@@ -42,7 +44,7 @@ fun WarningBanner(text: String, modifier: Modifier = Modifier, actionLabel: Stri
         ) {
             Row(Modifier.padding(end = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Filled.Warning, contentDescription = null)
-                Text(text, style = MaterialTheme.typography.bodyLarge)
+                Text(text, style = MaterialTheme.typography.bodyLarge, modifier = if (readByRegion) Modifier.readByLiveRegion() else Modifier)
             }
             if (actionLabel != null) {
                 TextButton(

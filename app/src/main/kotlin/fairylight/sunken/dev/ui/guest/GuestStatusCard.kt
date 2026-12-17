@@ -29,11 +29,16 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import fairylight.sunken.dev.ui.theme.PracticeBannerContainer
 import fairylight.sunken.dev.ui.theme.card
+import fairylight.sunken.dev.ui.common.announces
+import fairylight.sunken.dev.ui.common.readByLiveRegion
 import fairylight.sunken.dev.ui.theme.PracticeBannerContent
 
 enum class StatusTone { PROGRESS, GOOD, WARNING, INFO, PRACTICE }
 
-/** One status line: icon plus text, never color alone, announced when it changes. */
+/**
+ * One status line: icon plus text, never color alone, announced when it changes. Inside an
+ * [announces] area the card is [readByRegion]: its text is read there, its action stays its own.
+ */
 @Composable
 fun GuestStatusCard(
     text: String,
@@ -41,6 +46,7 @@ fun GuestStatusCard(
     modifier: Modifier = Modifier,
     liveRegion: LiveRegionMode = LiveRegionMode.Polite,
     announcementPrefix: String? = null,
+    readByRegion: Boolean = false,
     /** A small action at the end of the card, e.g. "I'm okay now"; it never adds a card of its own. */
     action: (@Composable () -> Unit)? = null,
 ) {
@@ -48,10 +54,16 @@ fun GuestStatusCard(
     val reducedMotion = LocalReducedMotion.current
     Card(
         // A new text of another length grows or shrinks the card smoothly instead of snapping.
-        modifier = modifier.fillMaxWidth().then(if (reducedMotion) Modifier else Modifier.animateContentSize()).semantics(mergeDescendants = true) {
-            this.liveRegion = liveRegion
-            if (announcementPrefix != null) contentDescription = announcementPrefix + text
-        },
+        modifier = modifier.fillMaxWidth().then(if (reducedMotion) Modifier else Modifier.animateContentSize()).then(
+            if (readByRegion) {
+                Modifier
+            } else {
+                Modifier.semantics(mergeDescendants = true) {
+                    this.liveRegion = liveRegion
+                    if (announcementPrefix != null) contentDescription = announcementPrefix + text
+                }
+            },
+        ),
         shape = MaterialTheme.shapes.card,
         colors = CardDefaults.cardColors(containerColor = container, contentColor = content),
     ) {
@@ -62,7 +74,11 @@ fun GuestStatusCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(icon, contentDescription = null)
-            Text(text, style = MaterialTheme.typography.titleMedium, modifier = if (action != null) Modifier.weight(1f) else Modifier)
+            Text(
+                text,
+                style = MaterialTheme.typography.titleMedium,
+                modifier = (if (action != null) Modifier.weight(1f) else Modifier).then(if (readByRegion) Modifier.readByLiveRegion() else Modifier),
+            )
             action?.invoke()
         }
     }

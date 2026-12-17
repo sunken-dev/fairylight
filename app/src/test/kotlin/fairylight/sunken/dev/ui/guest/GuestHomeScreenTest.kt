@@ -18,6 +18,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.onRoot
@@ -229,6 +230,74 @@ class GuestHomeScreenTest {
         canAddWristNumber = canAddWrist,
     )
 
+    private fun liveRegion() = rule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion))
+
+    private fun showChanging(initial: GuestUi, practice: Boolean = false): androidx.compose.runtime.MutableState<GuestUi> {
+        val ui = androidx.compose.runtime.mutableStateOf(initial)
+        rule.setContent {
+            FairylightTheme {
+                GuestHomeScreen(ui = ui.value, practiceBanner = practice, onBulbTriggered = {}, onWristNumberSubmitted = {}, onOpenSettings = {})
+            }
+        }
+        return ui
+    }
+
+    @Test
+    fun the_first_call_status_is_announced_by_the_live_region_that_was_already_there() {
+        val ui = showChanging(state(GuestPhase.IDLE))
+        val before = liveRegion().fetchSemanticsNode().id
+
+        ui.value = state(GuestPhase.SENT)
+        rule.waitForIdle()
+
+        val region = liveRegion().fetchSemanticsNode()
+        assertEquals(before, region.id)
+        assertEquals(listOf("Sent. Waiting for the team."), region.config[SemanticsProperties.ContentDescription])
+    }
+
+    @Test
+    fun a_warning_that_appears_is_announced_by_the_same_live_region() {
+        val ui = showChanging(state(GuestPhase.SENT))
+        val before = liveRegion().fetchSemanticsNode().id
+
+        ui.value = state(GuestPhase.SENT, fallback = true)
+        rule.waitForIdle()
+
+        val region = liveRegion().fetchSemanticsNode()
+        assertEquals(before, region.id)
+        assertEquals(
+            listOf("Sent. Waiting for the team. No answer yet. Go to the bar or the meeting point."),
+            region.config[SemanticsProperties.ContentDescription],
+        )
+    }
+
+    @Test
+    fun someone_coming_is_announced_at_once() {
+        val ui = showChanging(state(GuestPhase.RECEIVED))
+
+        ui.value = state(GuestPhase.COMING)
+        rule.waitForIdle()
+
+        liveRegion().assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, androidx.compose.ui.semantics.LiveRegionMode.Assertive))
+    }
+
+    @Test
+    fun a_practice_status_is_announced_as_practice() {
+        showChanging(state(GuestPhase.SENT), practice = true)
+
+        val said = liveRegion().fetchSemanticsNode().config[SemanticsProperties.ContentDescription].single()
+
+        assertTrue(said, said.startsWith("Tour: "))
+    }
+
+    @Test
+    fun a_status_shown_in_the_live_region_is_read_only_once() {
+        show(state(GuestPhase.SENT))
+
+        rule.onNodeWithText("Sent. Waiting for the team.", useUnmergedTree = true)
+            .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.HideFromAccessibility))
+    }
+
     @Test
     fun shows_sent_state_text() {
         show(state(GuestPhase.SENT))
@@ -360,8 +429,12 @@ class GuestHomeScreenTest {
                 }
             }
         }
-        fun shapeOf(text: String) = rule.onNode(androidx.compose.ui.test.hasText(text, substring = true) and androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.Shape))
-            .fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.Shape]
+        // The innermost shaped node around the text: its card.
+        fun shapeOf(text: String) = rule.onAllNodes(
+            androidx.compose.ui.test.hasAnyDescendant(androidx.compose.ui.test.hasText(text, substring = true)) and
+                androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.Shape),
+            useUnmergedTree = true,
+        ).fetchSemanticsNodes().last().config[androidx.compose.ui.semantics.SemanticsProperties.Shape]
 
         val shapes = listOf(shapeOf("Exit B is closed"), shapeOf("Bluetooth is off"), shapeOf("Sent. Waiting for the team."))
 
