@@ -46,6 +46,7 @@ import androidx.compose.foundation.verticalScroll
 import fairylight.sunken.dev.service.MeshService
 import fairylight.sunken.dev.ui.team.AssignBeaconScreen
 import fairylight.sunken.dev.ui.common.TallestOf
+import fairylight.sunken.dev.ui.common.everyWhileStarted
 import fairylight.sunken.dev.ui.team.NetworkScreen
 import androidx.compose.runtime.produceState
 import fairylight.sunken.dev.haptics.VibratorReplyHaptics
@@ -498,11 +499,9 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                     LaunchedEffect(Unit) { backStack.removeLastOrNull() }
                 } else {
                     val devices by current.network.devices.collectAsStateWithLifecycle()
-                    val now by produceState(System.currentTimeMillis()) {
-                        while (true) {
-                            kotlinx.coroutines.delay(30_000)
-                            value = System.currentTimeMillis()
-                        }
+                    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+                    val now by produceState(System.currentTimeMillis(), lifecycle) {
+                        lifecycle.everyWhileStarted(30_000) { value = System.currentTimeMillis() }
                     }
                     NetworkScreen(team.event, devices, now, onBack = { backStack.removeLastOrNull() })
                 }

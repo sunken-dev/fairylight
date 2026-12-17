@@ -25,17 +25,18 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.core.app.ActivityCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fairylight.sunken.dev.settings.SettingsRepository
+import fairylight.sunken.dev.ui.common.everyWhileStarted
 import fairylight.sunken.dev.setup.DONT_KILL_MY_APP_URL
 import fairylight.sunken.dev.setup.SetupChecker
 import fairylight.sunken.dev.setup.SetupStatus
 import fairylight.sunken.dev.setup.SetupStep
 import fairylight.sunken.dev.setup.nextStep
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** Current setup status, re-checked on every resume and every minute while shown. */
+/** Current setup status, re-checked on every resume and every minute while the app is in front. */
 class SetupStatusHolder(private val checker: SetupChecker) {
     var status by mutableStateOf<SetupStatus?>(null)
         private set
@@ -57,11 +58,9 @@ fun rememberSetupStatus(checker: SetupChecker, settings: SettingsRepository): Se
         holder.refresh(vendorConfirmed)
         onPauseOrDispose { }
     }
-    LaunchedEffect(holder, vendorConfirmed) {
-        while (true) {
-            delay(RECHECK_MILLIS)
-            holder.refresh(vendorConfirmed)
-        }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(holder, vendorConfirmed, lifecycle) {
+        lifecycle.everyWhileStarted(RECHECK_MILLIS) { holder.refresh(vendorConfirmed) }
     }
     return holder
 }
