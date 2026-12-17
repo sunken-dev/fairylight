@@ -379,7 +379,7 @@ class TeamHomeScreenTest {
         rule.onNodeWithText("Your message").performTextInput("Please leave by the main stairs")
         rule.onNodeWithText("Next").performClick()
         assertTrue(sent.isEmpty())
-        rule.onNodeWithText("Never replaces the evacuation procedure", substring = true).assertExists()
+        rule.onNodeWithText("“Please leave by the main stairs”\n\nOnly phones with Fairylight and Bluetooth on get this. It never replaces the evacuation plan.").assertExists()
         rule.onNodeWithText("Send to all guests").performClick()
         assertEquals(listOf("Please leave by the main stairs"), sent)
     }

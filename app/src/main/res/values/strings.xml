@@ -321,7 +321,7 @@
     <string name="public_alert_label">Your message</string>
     <string name="public_alert_calm">Write calmly. Nothing that could cause panic, like “fire” or “run”. In an emergency, follow the evacuation plan.</string>
     <string name="public_alert_confirm_title">Send to all guest phones?</string>
-    <string name="public_alert_confirm_text">"%1$s" Reaches only phones with Fairylight and Bluetooth on. Never replaces the evacuation procedure.</string>
+    <string name="public_alert_confirm_text">“%1$s”\n\nOnly phones with Fairylight and Bluetooth on get this. It never replaces the evacuation plan.</string>
     <string name="public_alert_send">Send to all guests</string>
     <string name="public_alert_position">Message %1$d of %2$d</string>
     <string name="public_alert_showing">Showing on guest phones</string>
