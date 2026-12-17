@@ -29,6 +29,23 @@ class AnchorScreenTest {
     }
 
     @Test
+    fun warns_when_the_beacon_can_no_longer_pass_calls_on() {
+        var fixed = 0
+        rule.setContent {
+            FairylightTheme {
+                AnchorScreen(zone = "Bar", phonesInRange = 0, charging = true, onStop = {}, banner = {
+                    fairylight.sunken.dev.ui.setup.SetupBanner(fairylight.sunken.dev.setup.SetupStep.BLUETOOTH, onFix = { fixed++ })
+                })
+            }
+        }
+
+        rule.onNodeWithText("Bluetooth is off", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("Fix").performClick()
+
+        assertEquals(1, fixed)
+    }
+
+    @Test
     fun shows_its_beacon_code_permanently() {
         rule.setContent { FairylightTheme { AnchorScreen(zone = "Bar", phonesInRange = 0, charging = true, onStop = {}, beaconCode = "FLB1:00000000000000ff") } }
         rule.onNodeWithContentDescription("Beacon code", substring = true).assertExists()

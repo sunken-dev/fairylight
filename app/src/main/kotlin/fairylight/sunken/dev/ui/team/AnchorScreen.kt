@@ -23,13 +23,22 @@ import fairylight.sunken.dev.ui.common.CenteredColumn
  * on only while charging (an anchor sits on power; on battery it would drain).
  */
 @Composable
-fun AnchorScreen(zone: String, phonesInRange: Int, charging: Boolean, onStop: () -> Unit, beaconCode: String? = null) {
+fun AnchorScreen(
+    zone: String,
+    phonesInRange: Int,
+    charging: Boolean,
+    onStop: () -> Unit,
+    beaconCode: String? = null,
+    /** A warning above everything else, e.g. that Bluetooth is off and nothing is relayed. */
+    banner: @Composable () -> Unit = {},
+) {
     val view = LocalView.current
     DisposableEffect(view, charging) {
         view.keepScreenOn = charging
         onDispose { view.keepScreenOn = false }
     }
     CenteredColumn {
+        banner()
         Text(stringResource(R.string.anchor_title, zone), style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
         Text(stringResource(R.string.anchor_phones, phonesInRange), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
         if (beaconCode != null) {

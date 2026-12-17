@@ -52,6 +52,8 @@ import fairylight.core.event.TeamCode
 import fairylight.sunken.dev.R
 import fairylight.sunken.dev.ui.common.AppTopBar
 import fairylight.sunken.dev.ui.common.WarningBanner
+import fairylight.sunken.dev.setup.SetupStep
+import fairylight.sunken.dev.ui.setup.SetupBanner
 
 private enum class TeamTab(val label: Int, val vector: ImageVector? = null, val drawable: Int? = null) {
     ALERTS(R.string.team_tab_alerts, Icons.Filled.Notifications),
@@ -80,6 +82,9 @@ fun TeamHomeScreen(
     open: OpenRequest? = null,
     /** The tab on screen while the app is in front, null otherwise; notifications skip and clear its news. */
     onVisibleTab: (NoteTab?) -> Unit = {},
+    /** What the mesh still needs on this phone (setup guide); anything but READY is the first warning. */
+    setupStep: SetupStep = SetupStep.READY,
+    onFixSetup: () -> Unit = {},
 ) {
     var tab by rememberSaveable { mutableIntStateOf(TeamTab.ALERTS.ordinal) }
     LaunchedEffect(open) {
@@ -171,11 +176,12 @@ fun TeamHomeScreen(
     ) { padding ->
         // Warnings scroll with each tab's content, so however many there are and however large the
         // text, the calls and the team's buttons stay within reach. Most urgent first.
-        val warnings: (@Composable () -> Unit)? = if (deviceSecure && notificationsAllowed && !ui.olderCodeSeen) {
+        val warnings: (@Composable () -> Unit)? = if (setupStep == SetupStep.READY && deviceSecure && notificationsAllowed && !ui.olderCodeSeen) {
             null
         } else {
             {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    SetupBanner(setupStep, onFix = onFixSetup)
                     if (!notificationsAllowed) {
                         WarningBanner(
                             stringResource(R.string.team_notifications_off),

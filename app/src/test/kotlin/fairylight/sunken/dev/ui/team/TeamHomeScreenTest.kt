@@ -142,6 +142,26 @@ class TeamHomeScreenTest {
     }
 
     @Test
+    fun warns_first_when_the_phone_can_no_longer_hear_calls() {
+        var fixed = 0
+        rule.setContent {
+            FairylightTheme {
+                TeamHomeScreen(
+                    team = team, deviceSecure = false, ui = TeamUi.EMPTY.copy(monoNow = now), onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {},
+                    setupStep = fairylight.sunken.dev.setup.SetupStep.BLUETOOTH, onFixSetup = { fixed++ },
+                )
+            }
+        }
+
+        val bluetooth = rule.onNodeWithText("Bluetooth is off", substring = true).fetchSemanticsNode().boundsInRoot
+        val lock = rule.onNodeWithText("No screen lock", substring = true).fetchSemanticsNode().boundsInRoot
+        rule.onNodeWithText("Fix").performClick()
+
+        assertTrue("most urgent first", bluetooth.top < lock.top)
+        assertEquals(1, fixed)
+    }
+
+    @Test
     fun no_alerts_explains_that_the_phone_rings() {
         show()
         rule.onNodeWithText("Nothing yet", substring = true).assertIsDisplayed()

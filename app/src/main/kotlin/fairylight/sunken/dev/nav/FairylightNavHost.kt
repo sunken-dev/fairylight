@@ -307,6 +307,7 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                             charging = rememberCharging(),
                             onStop = home::stopBeacon,
                             beaconCode = current?.let { fairylight.core.event.BeaconCode.encode(it.beaconId) },
+                            banner = { SetupBanner(setup.step, onFix = { backStack.add(Route.Setup) }) },
                         )
                     } else if (current != null) {
                         val teamVm = viewModel(key = "team") {
@@ -353,6 +354,8 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                                 } catch (_: android.content.ActivityNotFoundException) {
                                 }
                             },
+                            setupStep = setup.step,
+                            onFixSetup = { backStack.add(Route.Setup) },
                             onShowCodes = { backStack.add(Route.Codes) },
                             onOpenSettings = { backStack.add(Route.Settings) },
                             onSetScreenLock = {
