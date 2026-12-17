@@ -43,7 +43,7 @@ Record device model, Android version and app version for every run.
 
 ## Event codes
 
-- [ ] Organizer: Settings › Organize an event › name, end time (dates from today up to a month ahead can be picked), zones › Create. **Silent alarms** on: team phones only vibrate; **Always the app's alarm sound** (greyed out while silent) on: team phones ring with Fairylight's sound whatever they chose. A phone without screen lock is refused with a way to set one.
+- [ ] Organizer: Settings › Organize an event › name, end time (dates from today up to a month ahead can be picked), zones › Create. **Silent alerts** on: team phones only vibrate; **Always the app's alarm sound** (greyed out while silent) on: team phones ring with Fairylight's sound whatever they chose. A phone without screen lock is refused with a way to set one.
 - [ ] New event: **Name** is ticked and on the left; ticking **Wristband number** too gives guests one field for either. **Messages to all guests** is off by default. Leave the form and come back: everything entered is still there. Adding zones never moves the input; **Create** stays at the bottom; at 20 zones adding stops; zone names stop at 20 characters.
 - [ ] Codes screen keeps the screen on and at full brightness; it returns to normal brightness when leaving it.
 - [ ] Guest code: Share as image works; a printed poster is read by the phone camera (opens the download link) and by the app scanner, also in a dark room.
@@ -84,7 +84,7 @@ Use the debug screen (Settings › tap "About" 7 times, on any phone) and export
 
 - [ ] Team phone: Settings › Switch to guest mode → confirm; it stops ringing at once, the other phones drop it from People and show "… is in guest mode"; the guest home appears without a scan. Back to team mode restores it; leaving the event afterwards wipes everything.
 - [ ] Guest: call, then "I'm okay now" › "I'm okay": the team sees "Cancelled by the guest", ringing stops. Call twice (after the 2 min hint), then "I'm okay now": both calls close. Kill the app right after it: the cancel still arrives after restart.
-- [ ] Nobody answers for 2 min: every team phone rings again at full volume, also busy members and phones on silent; with "Silent alarms" only vibration. A new call during an escalation still rings. Check with the screen off and the phone in a pocket.
+- [ ] Nobody answers for 2 min: every team phone rings again at full volume, also busy members and phones on silent; with "Silent alerts" only vibration. A new call during an escalation still rings. Check with the screen off and the phone in a pocket.
 - [ ] Battery: People and the network screen show "34% · charging"; under 20 % red. Settings › Share battery level off: after the next report (also right after a restart) the battery disappears on the other phones.
 - [ ] New event with "Network report every 1 min": phones report about every minute; a phone switched off shows as silent after about 4.5 min. An older build refuses this team code with "Update the app" but reads the guest code.
 - [ ] Tile: add "Call the team" in Quick Settings. Lock the phone, open Quick Settings, tap the tile: the call screen opens over the lock screen. Without a hold it closes after 3 s; a hold started in time calls after 2 s. Note per phone whether Android asks to unlock first, and whether the screen shows over the lock screen.
@@ -139,9 +139,9 @@ Needs two or three phones on the same build: one guest phone, one or two team ph
 - [ ] Change your name or pronouns in Settings: the other team phone shows the new ones within a few seconds.
 - [ ] **Chat**: send "Meet at the bar" – it shows on the right on this phone and on the left with name and pronouns on the other team phone, newest at the bottom, time small under the text; the input rises with the keyboard; guests never see it.
 - [ ] Report a missing person – red card on all team phones until **Found** is tapped on one of them.
-- [ ] **More › Public alert to all guests**: write, **Next**, read the evacuation reminder, **Send to all guests** – guest phones of the event show the red card "From the awareness team".
+- [ ] **More › Message to all guests**: write, **Next**, read the evacuation reminder, **Send to all guests** – guest phones of the event show the red card "From the awareness team".
 - [ ] Send three public alerts: the guest shows one card at a time, newest first, with page dots; swiping shows the older ones; a new one jumps back to the first card; nothing below the cards moves while swiping. Every card shows its whole message (no tapping), with a megaphone icon and the time.
-- [ ] The alert is listed under **Active alerts on guest phones** on every team phone; **Remove** › confirm on one of them takes it off all guest phones and all team lists.
+- [ ] The message is listed under **Showing on guest phones** on every team phone; **Remove** › confirm on one of them takes it off all guest phones and all team lists.
 - [ ] Organizer makes a **New team code version**; one team phone that had the old code scans it, the other doesn't: the updated phone shows "Someone still uses an old team code" while the old one keeps sending.
 - [ ] Change the phone clock by +1 hour on one team phone and report a sighting: the other team phones do not show it (times outside the event or far ahead are refused). Reset the clock afterwards.
 - [ ] Settings › **Practice** on a team phone: the simulated alert arrives after a few seconds; I'm coming → report a sighting → "You're ready". Nothing appears on the other phones.
@@ -160,7 +160,7 @@ Needs two or three phones on the same build: one guest phone, one or two team ph
 
 - [ ] Settings › About shows "Version … · Build … · <commit>"; seven taps on it open the debug screen with no event, as guest and as team.
 - [ ] New event: the name is "Party on <weekday>" ("Party am <Wochentag>" in German); "Wristband number" is selected under "What guests can tell the team".
-- [ ] New event: switching on "Loud alarms" switches "Silent alarms" off and the other way round. With loud alarms, a team phone on silent rings at full volume; Settings › Alerts names the organizer's rule.
+- [ ] New event: switching on "Loud alerts" switches "Silent alerts" off and the other way round. With loud alerts, a team phone on silent rings at full volume; Settings › Alerts names the organizer's rule.
 - [ ] A guest on v0.1.0 can still join with the guest code of a loud-alarms event.
 - [ ] Team: tap a person's report with earlier reports: the card opens smoothly with an arrow pointing up; the tap effect stays inside the rounded card. Tap again: it closes.
 - [ ] Leave event on a team phone: the app is back without the event at once; a teammate sees the member leave within seconds.

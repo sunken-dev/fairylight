@@ -316,14 +316,14 @@
     <string name="missing_found">Gefunden</string>
     <string name="missing_found_by">Gefunden von %1$s</string>
     <string name="team_old_code">Jemand nutzt noch einen alten Team-Code. Zeig ihnen den neuen.</string>
-    <string name="public_alert_open">Öffentliche Nachricht an alle Gäste</string>
-    <string name="public_alert_label">Nachricht an alle Gäste</string>
+    <string name="public_alert_open">Nachricht an alle Gäste</string>
+    <string name="public_alert_label">Deine Nachricht</string>
     <string name="public_alert_calm">Schreib ruhig. Nichts, was Panik auslösen kann, wie „Feuer“ oder „Lauft“. Im Notfall gilt das Räumungskonzept.</string>
     <string name="public_alert_confirm_title">An alle Gäste-Handys senden?</string>
     <string name="public_alert_confirm_text">„%1$s“ Erreicht nur Handys mit Fairylight und Bluetooth. Ersetzt nie das Räumungskonzept.</string>
     <string name="public_alert_send">An alle Gäste senden</string>
     <string name="public_alert_position">Nachricht %1$d von %2$d</string>
-    <string name="public_alert_showing">Aktive Hinweise auf Gäste-Handys</string>
+    <string name="public_alert_showing">Gerade auf Gäste-Handys</string>
     <string name="public_alert_none">Keine Nachricht auf Gäste-Handys.</string>
     <string name="public_alert_remove">Entfernen</string>
     <string name="public_alert_remove_title">Von allen Gäste-Handys entfernen?</string>
@@ -405,7 +405,7 @@
     <string name="sighting_where_by">%1$s · von %2$s</string>
     <string name="missing_reported_by">Gemeldet von %1$s</string>
     <string name="setup_step_of">Schritt %1$d von %2$d</string>
-    <string name="public_alert_showing_hint">Wird gerade auf allen Gäste-Handys dieser Veranstaltung gezeigt. Entferne einen, um ihn überall zu entfernen.</string>
+    <string name="public_alert_showing_hint">Wird gerade auf allen Gäste-Handys dieser Veranstaltung gezeigt. Entferne eine, um sie überall zu entfernen.</string>
     <string name="ringing_channel_vibrate">Rufe für das Team (nur Vibration)</string>
     <string name="settings_group_alerts">Rufe</string>
     <string name="settings_ring_silent">Auch im Lautlos-Modus klingeln</string>

@@ -317,14 +317,14 @@
     <string name="missing_found">Found</string>
     <string name="missing_found_by">Found by %1$s</string>
     <string name="team_old_code">Someone still uses an old team code. Show them the new one.</string>
-    <string name="public_alert_open">Public alert to all guests</string>
-    <string name="public_alert_label">Message to all guests</string>
+    <string name="public_alert_open">Message to all guests</string>
+    <string name="public_alert_label">Your message</string>
     <string name="public_alert_calm">Write calmly. Nothing that could cause panic, like “fire” or “run”. In an emergency, follow the evacuation plan.</string>
     <string name="public_alert_confirm_title">Send to all guest phones?</string>
     <string name="public_alert_confirm_text">"%1$s" Reaches only phones with Fairylight and Bluetooth on. Never replaces the evacuation procedure.</string>
     <string name="public_alert_send">Send to all guests</string>
     <string name="public_alert_position">Message %1$d of %2$d</string>
-    <string name="public_alert_showing">Active alerts on guest phones</string>
+    <string name="public_alert_showing">Showing on guest phones</string>
     <string name="public_alert_none">No message on guest phones.</string>
     <string name="public_alert_remove">Remove</string>
     <string name="public_alert_remove_title">Remove from all guest phones?</string>
@@ -445,9 +445,9 @@
         <item quantity="one">The code keeps working %1$d hour after the party ends.</item>
         <item quantity="other">The code keeps working %1$d hours after the party ends.</item>
     </plurals>
-    <string name="organizer_silent_alarms">Silent alarms</string>
+    <string name="organizer_silent_alarms">Silent alerts</string>
     <string name="organizer_silent_alarms_hint">Phones vibrate only on alerts.</string>
-    <string name="organizer_loud_alarms">Loud alarms</string>
+    <string name="organizer_loud_alarms">Loud alerts</string>
     <string name="organizer_loud_alarms_hint">Phones ring at full volume, even in silent mode.</string>
     <string name="organizer_default_alarm_sound">Use app alarm sound</string>
     <string name="organizer_default_alarm_sound_hint">Phones ring with Fairylight\'s own sound.</string>

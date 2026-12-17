@@ -44,6 +44,14 @@ class CopyTest {
         assertEquals(emptyMap<String, String>(), offenders)
     }
 
+    @Test
+    fun alert_means_only_a_guest_call_and_the_broadcast_is_a_message_to_all_guests() {
+        val offenders = english.filterValues { text -> listOf("alarms", "public alert", "alerts on guest").any { text.contains(it, ignoreCase = true) } } +
+            german.filterValues { text -> listOf("Öffentliche Nachricht", "Hinweis").any { text.contains(it) } }
+
+        assertEquals(emptyMap<String, String>(), offenders)
+    }
+
     /** Every translatable text of the app in one language, keyed by resource name (plurals and arrays per item). */
     private fun texts(folder: String): Map<String, String> {
         val document = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(File("src/main/res/$folder/strings.xml"))
