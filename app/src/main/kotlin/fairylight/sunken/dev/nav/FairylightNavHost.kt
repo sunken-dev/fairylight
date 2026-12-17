@@ -520,17 +520,17 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
             }
             entry<Route.EventHistory> {
                 val mode by container.events.mode.collectAsStateWithLifecycle()
-                // Refreshed whenever a message arrives, so the list is live.
-                val items by produceState(emptyList<fairylight.sunken.dev.ui.history.HistoryItem>()) {
-                    fun read() = fairylight.sunken.dev.ui.history.historyOf(
-                        container.realNode.held(),
-                        nowWall = System.currentTimeMillis(),
+                val history = viewModel {
+                    fairylight.sunken.dev.ui.history.HistoryViewModel(
+                        held = container.realNode::held,
+                        delivered = container.realNode.delivered,
+                        keys = container.team,
                         readTeam = { body -> container.team.value?.readTeam(body) },
                         readWrist = { body -> container.team.value?.readWrist(body) },
+                        wallClock = System::currentTimeMillis,
                     )
-                    value = read()
-                    container.realNode.delivered.collect { value = read() }
                 }
+                val items by history.items.collectAsStateWithLifecycle()
                 fairylight.sunken.dev.ui.history.EventHistoryScreen(items, zones = mode.event?.zones.orEmpty(), onBack = { backStack.removeLastOrNull() })
             }
             entry<Route.AlertSettings> {
