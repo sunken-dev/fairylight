@@ -70,7 +70,7 @@ import fairylight.sunken.dev.R
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ScanScreen(viewModel: ScanViewModel, onDone: () -> Unit, onBack: () -> Unit, importing: Boolean = false, onWristNumber: (String) -> Unit = {}) {
+fun ScanScreen(viewModel: ScanViewModel, onDone: () -> Unit, onBack: () -> Unit, importing: Boolean = false) {
     val context = LocalContext.current
     val view = LocalView.current
     val outcome by viewModel.outcome.collectAsStateWithLifecycle()
@@ -105,7 +105,7 @@ fun ScanScreen(viewModel: ScanViewModel, onDone: () -> Unit, onBack: () -> Unit,
                 onRetry = viewModel::retry,
                 onOpenSecuritySettings = { context.startSafely(Intent(Settings.ACTION_SECURITY_SETTINGS)) },
                 modifier = Modifier.padding(padding),
-                onWristNumber = onWristNumber,
+                onWristNumber = viewModel::onWristNumber,
             )
         } else if (importing) {
             fairylight.sunken.dev.ui.common.CenteredColumn(Modifier.padding(padding)) {

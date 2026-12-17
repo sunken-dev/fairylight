@@ -12,7 +12,9 @@ import fairylight.sunken.dev.event.EventRepository
 import fairylight.sunken.dev.event.EventStore
 import fairylight.sunken.dev.event.RefusalReason
 import fairylight.sunken.dev.event.ScanOutcome
+import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
 import kotlinx.serialization.descriptors.elementNames
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -36,7 +38,16 @@ class ScanViewModelTest {
     private val team = EventKeys.newEvent(EventInfo(EventId(1), "Party", now - 1_000, now + 3_600_000, 1, listOf("Bar")))
     private val repo = EventRepository(EventStore(null, aead), io = dispatcher) { now }
     private var secure = true
-    private val vm by lazy { ScanViewModel(repo, deviceSecure = { secure }) }
+    private val savedNumbers = mutableListOf<Pair<EventId, String>>()
+    private val writes = kotlinx.coroutines.CoroutineScope(dispatcher + kotlinx.coroutines.Job())
+    private val vm by lazy { newViewModel() }
+
+    private fun newViewModel() = ScanViewModel(
+        repo,
+        deviceSecure = { secure },
+        saveWristNumber = { event, number -> savedNumbers += event to number },
+        writes = writes,
+    )
 
     @Before
     fun setUp() = Dispatchers.setMain(dispatcher)
@@ -92,12 +103,24 @@ class ScanViewModelTest {
 
     @Test
     fun a_screen_knows_whether_it_was_given_a_code() = runTest(dispatcher) {
-        val untouched = ScanViewModel(repo, deviceSecure = { secure })
+        val untouched = newViewModel()
 
         vm.onScanned(CodeFormat.encodeEntrance(EventKeys.entranceFor(team)))
 
         assertEquals(false, untouched.hasCode)
         assertEquals(true, vm.hasCode)
+    }
+
+    @Test
+    fun a_wristband_number_given_after_joining_is_saved_for_that_event_even_when_the_screen_closes() = runTest(dispatcher) {
+        vm.onScanned(CodeFormat.encodeEntrance(EventKeys.entranceFor(team)))
+        runCurrent()
+
+        vm.onWristNumber("1234")
+        vm.viewModelScope.cancel()
+        runCurrent()
+
+        assertEquals(listOf(EventId(1) to "1234"), savedNumbers)
     }
 
     @Test

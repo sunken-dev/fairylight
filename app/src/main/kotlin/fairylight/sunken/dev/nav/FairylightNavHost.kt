@@ -44,9 +44,7 @@ import androidx.compose.foundation.verticalScroll
 import fairylight.sunken.dev.service.MeshService
 import fairylight.sunken.dev.ui.team.AssignBeaconScreen
 import fairylight.sunken.dev.ui.common.TallestOf
-import fairylight.sunken.dev.ui.common.everyWhileStarted
 import fairylight.sunken.dev.ui.team.NetworkScreen
-import androidx.compose.runtime.produceState
 import fairylight.sunken.dev.haptics.VibratorReplyHaptics
 import fairylight.sunken.dev.ui.guest.GuestHomeScreen
 import fairylight.sunken.dev.ui.guest.GuestHomeViewModel
@@ -55,7 +53,9 @@ import fairylight.sunken.dev.ui.practice.PracticeWristSealer
 import fairylight.sunken.dev.ui.practice.TutorialViewModel
 import fairylight.sunken.dev.event.EventMode
 import fairylight.sunken.dev.ui.organizer.CodesScreen
+import fairylight.sunken.dev.ui.organizer.CodesViewModel
 import fairylight.sunken.dev.ui.team.AssignBeaconViewModel
+import fairylight.sunken.dev.ui.team.NetworkViewModel
 import fairylight.sunken.dev.ui.organizer.NewEventScreen
 import fairylight.sunken.dev.ui.organizer.NewEventViewModel
 import fairylight.sunken.dev.ui.scan.ScanScreen
@@ -406,12 +406,12 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                 }
             }
             entry<Route.Scan> {
-                val vm = viewModel { ScanViewModel(container.events, deviceSecure = { isDeviceSecure(appContext) }) }
-                ScanScreen(viewModel = vm, onDone = { backStack.removeLastOrNull() }, onBack = { backStack.removeLastOrNull() }, onWristNumber = { number -> container.events.mode.value.event?.eventId?.let { id -> container.appScope.launch { container.settings.setWristNumber(id, number) } } })
+                val vm = viewModel { scanViewModel(container, appContext) }
+                ScanScreen(viewModel = vm, onDone = { backStack.removeLastOrNull() }, onBack = { backStack.removeLastOrNull() })
             }
             entry<Route.ImportCode> { key ->
                 val vm = viewModel {
-                    ScanViewModel(container.events, deviceSecure = { isDeviceSecure(appContext) }).also { vm ->
+                    scanViewModel(container, appContext).also { vm ->
                         pendingImports.remove(key.id)?.let(vm::onScanned)
                     }
                 }
@@ -420,7 +420,7 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                     LaunchedEffect(Unit) { backStack.remove(key) }
                     return@entry
                 }
-                ScanScreen(viewModel = vm, onDone = { backStack.removeLastOrNull() }, onBack = { backStack.removeLastOrNull() }, importing = true, onWristNumber = { number -> container.events.mode.value.event?.eventId?.let { id -> container.appScope.launch { container.settings.setWristNumber(id, number) } } })
+                ScanScreen(viewModel = vm, onDone = { backStack.removeLastOrNull() }, onBack = { backStack.removeLastOrNull() }, importing = true)
             }
             entry<Route.NewEvent> {
                 val nameTemplate = stringResource(R.string.organizer_default_name)
@@ -448,14 +448,15 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                 )
             }
             entry<Route.Codes> {
-                val mode by container.events.mode.collectAsStateWithLifecycle()
-                val team = (mode as? EventMode.Team)?.team
-                if (team == null) {
+                val vm = viewModel { CodesViewModel(container.events.mode, container.events::newTeamVersion, container.appScope) }
+                val team by vm.team.collectAsStateWithLifecycle()
+                val shown = team
+                if (shown == null) {
                     LaunchedEffect(Unit) { backStack.removeLastOrNull() }
                 } else {
                     CodesScreen(
-                        team = team,
-                        onNewVersion = { container.appScope.launch { container.events.newTeamVersion() } },
+                        team = shown,
+                        onNewVersion = vm::newVersion,
                         onBack = { backStack.removeLastOrNull() },
                         onGoToEvent = { backStack.replaceAll(Route.GuestHome) },
                     )
@@ -484,19 +485,13 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                 }
             }
             entry<Route.Network> {
-                val mode by container.events.mode.collectAsStateWithLifecycle()
-                val session by container.team.collectAsStateWithLifecycle()
-                val team = (mode as? EventMode.Team)?.team
-                val current = session
-                if (team == null || current == null) {
+                val vm = viewModel { NetworkViewModel(container.events.mode, container.team, wallClock = System::currentTimeMillis) }
+                val networkUi by vm.ui.collectAsStateWithLifecycle()
+                val shown = networkUi
+                if (shown == null) {
                     LaunchedEffect(Unit) { backStack.removeLastOrNull() }
                 } else {
-                    val devices by current.network.devices.collectAsStateWithLifecycle()
-                    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
-                    val now by produceState(System.currentTimeMillis(), lifecycle) {
-                        lifecycle.everyWhileStarted(30_000) { value = System.currentTimeMillis() }
-                    }
-                    NetworkScreen(team.event, devices, now, onBack = { backStack.removeLastOrNull() })
+                    NetworkScreen(shown.event, shown.devices, shown.wallNow, onBack = { backStack.removeLastOrNull() })
                 }
             }
             entry<Route.Debug> {
@@ -695,6 +690,13 @@ private fun rememberCharging(): Boolean {
     }
     return charging
 }
+
+private fun scanViewModel(container: AppContainer, appContext: android.content.Context) = ScanViewModel(
+    container.events,
+    deviceSecure = { isDeviceSecure(appContext) },
+    saveWristNumber = container.settings::setWristNumber,
+    writes = container.appScope,
+)
 
 /** Shares tonight's entrance code (never the team code) as picture and link. */
 private fun shareTonightsCode(context: android.content.Context, resources: android.content.res.Resources, entrance: fairylight.core.event.EntranceCode) {
