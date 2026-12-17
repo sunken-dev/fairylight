@@ -238,6 +238,16 @@ class TeamHomeScreenTest {
     }
 
     @Test
+    @Config(qualifiers = "de-w360dp-h640dp")
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun the_free_or_busy_choice_keeps_its_whole_label_with_large_text() {
+        showLargeText(TeamUi.EMPTY.copy(monoNow = now))
+        rule.onNode(hasText("Personen") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)).performClick()
+
+        assertNotCut("Beschäftigt")
+    }
+
+    @Test
     fun no_alerts_explains_that_the_phone_rings() {
         show()
         rule.onNodeWithText("Nothing yet", substring = true).assertIsDisplayed()
