@@ -8,6 +8,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import fairylight.sunken.dev.AppContainer
 import fairylight.sunken.dev.FairylightApp
 import fairylight.sunken.dev.haptics.SentHaptics
 import fairylight.sunken.dev.service.MeshService
@@ -48,35 +49,34 @@ class LockScreenCallActivity : ComponentActivity() {
                     radioRunning = radio.running,
                     keepOpen = timing.keepOpen,
                     holdStartMillis = timing.startMillis,
-                    onCall = { container.appScope.launch { call() } },
+                    onCall = { container.appScope.launch { callFromLockScreen(container, { MeshService.start(applicationContext) }, haptics::sent) } },
                     onClose = ::finish,
                 )
             }
         }
     }
-
-    /**
-     * The mesh only runs in its service, which a phone restart, the system or "Switch off" may have
-     * stopped: the call starts it, and only a running radio earns the "sent" vibration. Otherwise the
-     * screen says to open the app, which sends the stored call.
-     */
-    private suspend fun call() {
-        container.awaitReady()
-        container.settings.clearSwitchOff()
-        try {
-            MeshService.start(applicationContext)
-        } catch (_: IllegalStateException) {
-            // Android may refuse to start the service; the app sends the call when opened.
-        }
-        if (!container.guestCaller.call()) return
-        val running = withTimeoutOrNull(RADIO_WAIT_MILLIS) { container.radio.state.first { it.running } } != null
-        if (running) haptics.sent()
-    }
-
-    private companion object {
-        const val RADIO_WAIT_MILLIS = 3_000L
-    }
 }
+
+/**
+ * The call from the lock screen. The mesh only runs in its service, which a phone restart, the
+ * system or "Switch off" may have stopped: the call undoes the switch-off first (the service reads
+ * it when it starts), starts the mesh with [startMesh], and only a running radio earns [onSent],
+ * the "sent" vibration. Otherwise the screen says to open the app, which sends the stored call.
+ */
+internal suspend fun callFromLockScreen(container: AppContainer, startMesh: () -> Unit, onSent: () -> Unit) {
+    container.awaitReady()
+    container.settings.clearSwitchOff()
+    try {
+        startMesh()
+    } catch (_: IllegalStateException) {
+        // Android may refuse to start the service; the app sends the call when opened.
+    }
+    if (!container.guestCaller.call()) return
+    val running = withTimeoutOrNull(RADIO_WAIT_MILLIS) { container.radio.state.first { it.running } } != null
+    if (running) onSent()
+}
+
+private const val RADIO_WAIT_MILLIS = 3_000L
 
 /** Whether the call screen waits for a hold at all ([keepOpen]) and otherwise how long ([startMillis]). */
 internal data class HoldTiming(val keepOpen: Boolean, val startMillis: Long)
