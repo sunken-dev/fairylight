@@ -1060,6 +1060,48 @@ class TeamHomeScreenTest {
         assertTrue("$heard", silence * 50 >= 200 && heard.drop(silence).firstOrNull() == said)
     }
 
+    /** How often each composable of [names] ran (was not skipped) during [act]. */
+    @OptIn(androidx.compose.runtime.InternalComposeTracingApi::class)
+    private fun compositionsOf(vararg names: String, act: () -> Unit): Map<String, Int> {
+        val counts = names.associateWith { 0 }.toMutableMap()
+        androidx.compose.runtime.Composer.setTracer(object : androidx.compose.runtime.CompositionTracer {
+            override fun isTraceInProgress() = true
+            override fun traceEventStart(key: Int, dirty1: Int, dirty2: Int, info: String) {
+                val name = info.substringBefore(" (").substringAfterLast('.')
+                counts.computeIfPresent(name) { _, count -> count + 1 }
+            }
+            override fun traceEventEnd() {}
+        })
+        try {
+            act()
+        } finally {
+            androidx.compose.runtime.Composer.setTracer(object : androidx.compose.runtime.CompositionTracer {
+                override fun isTraceInProgress() = false
+                override fun traceEventStart(key: Int, dirty1: Int, dirty2: Int, info: String) {}
+                override fun traceEventEnd() {}
+            })
+        }
+        return counts
+    }
+
+    @Test
+    fun the_clock_tick_does_not_recompose_the_chat() {
+        val messages = listOf(samMessage(2, "On my way"), samMessage(1, "Meet at the bar"))
+        var ui by mutableStateOf(TeamUi.EMPTY.copy(monoNow = now, wallNow = now, myMember = 7, broadcasts = messages))
+        rule.setContent {
+            FairylightTheme { TeamHomeScreen(team = team, deviceSecure = true, ui = ui, actions = TeamActions(), onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {}) }
+        }
+        val opened = compositionsOf("ChatTab", "ChatBubble") { openChat(); rule.waitForIdle() }
+
+        val ticked = compositionsOf("ChatTab", "ChatBubble") {
+            ui = ui.copy(monoNow = now + 10_000, wallNow = now + 10_000)
+            rule.waitForIdle()
+        }
+
+        assertEquals("composed on opening the chat", mapOf("ChatTab" to 1, "ChatBubble" to 2), opened)
+        assertEquals(mapOf("ChatTab" to 0, "ChatBubble" to 0), ticked)
+    }
+
     @Test
     fun the_chat_list_and_its_input_are_no_live_region() {
         val message = fairylight.core.team.TeamMessage.Broadcast(MessageId(1), now - minute, "Meet at the bar", "Kim", member = 3)

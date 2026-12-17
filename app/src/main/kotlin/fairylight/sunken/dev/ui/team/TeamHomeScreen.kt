@@ -218,7 +218,9 @@ fun TeamHomeScreen(
         // text, the calls and the team's buttons stay within reach. Most urgent first.
         // Each tab shows them also while there are none: they are one live region, which has to be
         // there before the first warning comes up. [gap] parts them from the tab's content.
-        val anyWarning = setupBannerText(setupStep) != null || !notificationsAllowed || !deviceSecure || ui.olderCodeSeen
+        // Read here, not in [warnings], so the warnings stay the same while only the clock moves.
+        val olderCodeSeen = ui.olderCodeSeen
+        val anyWarning = setupBannerText(setupStep) != null || !notificationsAllowed || !deviceSecure || olderCodeSeen
         val warnings: @Composable (gap: Modifier) -> Unit = { gap ->
             Column(Modifier.fillMaxWidth().then(if (anyWarning) gap else Modifier).liveArea(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 SetupBanner(setupStep, onFix = onFixSetup, inLiveArea = true)
@@ -238,7 +240,7 @@ fun TeamHomeScreen(
                         inLiveArea = true,
                     )
                 }
-                if (ui.olderCodeSeen) {
+                if (olderCodeSeen) {
                     WarningBanner(
                         stringResource(R.string.team_old_code),
                         actionLabel = stringResource(R.string.team_show_codes),
@@ -268,7 +270,7 @@ fun TeamHomeScreen(
                 val shown = ui.copy(held = held)
                 when (TeamTab.entries.getOrElse(tab) { TeamTab.ALERTS }) {
                     TeamTab.ALERTS -> AlertsTab(team, shown, actions, warnings, snackbar)
-                    TeamTab.CHAT -> ChatTab(shown, actions, warnings, snackbar)
+                    TeamTab.CHAT -> ChatTab(ui.broadcasts, ui.myMember, actions, warnings, snackbar)
                     TeamTab.TEAM -> TeamToolsTab(team, shown, actions, warnings)
                     TeamTab.MORE -> MoreTab(team, shown, actions, onShowCodes, warnings)
                 }

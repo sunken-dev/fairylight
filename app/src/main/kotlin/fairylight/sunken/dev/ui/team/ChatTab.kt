@@ -50,10 +50,17 @@ import fairylight.sunken.dev.R
 /**
  * The team chat, laid out like a messenger: newest at the bottom, own messages on the right,
  * others on the left with the sender's name, the time small under each text. The input sits at
- * the bottom and rises with the keyboard, taking the list with it.
+ * the bottom and rises with the keyboard, taking the list with it. It takes only what it shows, not
+ * the whole [TeamUi], so the team home's clock tick passes it by.
  */
 @Composable
-internal fun ChatTab(ui: TeamUi, actions: TeamActions, top: @Composable (gap: Modifier) -> Unit = {}, snackbar: @Composable () -> Unit = {}) {
+internal fun ChatTab(
+    broadcasts: List<TeamMessage.Broadcast>,
+    myMember: Long?,
+    actions: TeamActions,
+    top: @Composable (gap: Modifier) -> Unit = {},
+    snackbar: @Composable () -> Unit = {},
+) {
     var message by rememberSaveable { mutableStateOf("") }
     val send = {
         if (message.isNotBlank()) {
@@ -74,8 +81,8 @@ internal fun ChatTab(ui: TeamUi, actions: TeamActions, top: @Composable (gap: Mo
         // notification stays quiet then (TeamNotes); the newest one is said. The line falls silent
         // before each message, so the same words again are said again, and after it, so it leaves
         // no stop for screen readers behind.
-        val atOpen = remember { ui.broadcasts.map { it.id }.toSet() }
-        val arrived = ui.broadcasts.firstOrNull { it.id !in atOpen && it.member != ui.myMember }
+        val atOpen = remember { broadcasts.map { it.id }.toSet() }
+        val arrived = broadcasts.firstOrNull { it.id !in atOpen && it.member != myMember }
         val announcement = arrived?.let { stringResource(R.string.chat_announce, it.from, it.text) }.orEmpty()
         var said by remember { mutableStateOf("") }
         LaunchedEffect(arrived?.id) {
@@ -87,7 +94,7 @@ internal fun ChatTab(ui: TeamUi, actions: TeamActions, top: @Composable (gap: Mo
             said = ""
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            if (ui.broadcasts.isEmpty()) {
+            if (broadcasts.isEmpty()) {
                 // Centred in the room below the warnings while it fits; with large text it scrolls.
                 BoxWithConstraints(Modifier.fillMaxSize()) {
                     val room = maxHeight
@@ -103,9 +110,9 @@ internal fun ChatTab(ui: TeamUi, actions: TeamActions, top: @Composable (gap: Mo
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                itemsIndexed(ui.broadcasts, key = { _, it -> it.id.value }) { index, broadcast ->
-                    val mine = ui.myMember != null && broadcast.member == ui.myMember
-                    val older = ui.broadcasts.getOrNull(index + 1)
+                itemsIndexed(broadcasts, key = { _, it -> it.id.value }) { index, broadcast ->
+                    val mine = myMember != null && broadcast.member == myMember
+                    val older = broadcasts.getOrNull(index + 1)
                     val firstOfRun = older == null || older.member != broadcast.member || older.from != broadcast.from
                     ChatBubble(broadcast, mine, showName = !mine && firstOfRun, modifier = Modifier.padding(top = if (firstOfRun) 6.dp else 0.dp))
                 }
