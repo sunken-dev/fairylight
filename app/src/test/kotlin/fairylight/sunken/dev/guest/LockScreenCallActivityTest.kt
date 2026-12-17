@@ -22,10 +22,17 @@ class LockScreenCallActivityTest {
     }
 
     @Test
-    fun it_stays_out_of_recents_and_history_and_keeps_portrait() {
+    fun it_stays_out_of_recents_and_history_and_turns_with_the_phone() {
         assertTrue(info.flags and ActivityInfo.FLAG_EXCLUDE_FROM_RECENTS != 0)
         assertTrue(info.flags and ActivityInfo.FLAG_NO_HISTORY != 0)
-        assertEquals(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT, info.screenOrientation)
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED, info.screenOrientation)
         assertEquals(false, info.exported)
+    }
+
+    @Test
+    fun the_main_screens_turn_with_the_phone() {
+        val main = app.packageManager.getActivityInfo(ComponentName(app, fairylight.sunken.dev.MainActivity::class.java), 0)
+
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED, main.screenOrientation)
     }
 }

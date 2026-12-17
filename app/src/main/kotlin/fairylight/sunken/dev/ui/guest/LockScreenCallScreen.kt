@@ -2,6 +2,8 @@ package fairylight.sunken.dev.ui.guest
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -66,11 +68,7 @@ fun LockScreenCallScreen(
             IconButton(onClick = onClose, modifier = Modifier.align(Alignment.TopStart).padding(8.dp)) {
                 Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.lock_close))
             }
-            Column(
-                Modifier.fillMaxSize().padding(24.dp),
-                verticalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterVertically),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
+            val firefly = @Composable {
                 BulbButton(onTriggered = onCall, enabled = canCall, onHoldingChange = { holding = it }, caption = {
                     Text(
                         stringResource(R.string.bulb_label),
@@ -79,8 +77,32 @@ fun LockScreenCallScreen(
                         modifier = Modifier.fillMaxWidth().clearAndSetSemantics {},
                     )
                 })
+            }
+            val status = @Composable {
                 if (call.phase != GuestPhase.IDLE) {
                     GuestStatusCard(stringResource(CallTile.subtitle(TileMode.READY, call, radioRunning)), StatusTone.PROGRESS)
+                }
+            }
+            BoxWithConstraints(Modifier.fillMaxSize().padding(24.dp)) {
+                if (maxWidth > maxHeight) {
+                    // Held sideways: the call's progress beside the firefly, which keeps its full size.
+                    Row(
+                        Modifier.fillMaxSize(),
+                        horizontalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterHorizontally),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { firefly() }
+                        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { status() }
+                    }
+                } else {
+                    Column(
+                        Modifier.fillMaxSize(),
+                        verticalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterVertically),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        firefly()
+                        status()
+                    }
                 }
             }
         }

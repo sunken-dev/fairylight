@@ -151,6 +151,7 @@ Everything event-scoped is wiped at expiry; an open alert or missing person dela
 - Contrast ≥ WCAG AA on the dark theme; status never by color alone (icon + text).
 - Respects "remove animations"; haptics have text equivalents.
 - Edge-to-edge with correct insets; predictive back; rotation and process-death survive (SavedStateHandle).
+- Every screen turns with the phone; nothing is locked to portrait (user decision 2026-12-17, WCAG 1.3.4 Orientation). Held sideways with little height, the team tabs move from the bottom bar to a rail at the side, and the lock-screen call shows the call's progress beside the firefly.
 - Plain language, one action per screen in the setup guide.
 - Languages: English (default) and German. *Builder/assistant call — plan lists languages as open; easy to change.*
 

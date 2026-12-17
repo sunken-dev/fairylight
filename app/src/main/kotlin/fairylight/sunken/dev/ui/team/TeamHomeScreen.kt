@@ -9,6 +9,9 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.runtime.remember
 import androidx.compose.ui.layout.onSizeChanged
@@ -34,6 +37,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -126,6 +131,19 @@ fun TeamHomeScreen(
         TeamTab.TEAM to (current != TeamTab.TEAM && hasNews(content.team, seenTeam.toSet())),
     )
     val newLabel = stringResource(R.string.tab_new)
+    val shownTabs = TeamTab.entries.filter { it != TeamTab.CHAT || team.event.teamChat }
+    // The dot is drawn in the icon; TalkBack hears it as the tab's state.
+    val tabState = { entry: TeamTab -> if (news[entry] == true) Modifier.semantics { stateDescription = newLabel } else Modifier }
+    val tabIcon: @Composable (TeamTab) -> Unit = { entry ->
+        when {
+            entry == TeamTab.ALERTS && openAlerts > 0 -> BadgedBox(badge = { Badge { Text(openAlerts.toString()) } }) { TabIcon(entry) }
+            news[entry] == true -> BadgedBox(badge = { Badge(containerColor = MaterialTheme.colorScheme.primary) }) { TabIcon(entry) }
+            else -> TabIcon(entry)
+        }
+    }
+    BoxWithConstraints {
+    // Held sideways the phone has little height: the tabs move to a rail at the side.
+    val sideways = maxWidth > maxHeight && maxHeight < SIDEWAYS_MAX_HEIGHT
     Scaffold(
         containerColor = Color.Transparent,
         topBar = {
@@ -152,25 +170,18 @@ fun TeamHomeScreen(
             }
         },
         bottomBar = {
-            Column {
-            NavigationBar(containerColor = Color.Transparent) {
-                TeamTab.entries.filter { it != TeamTab.CHAT || team.event.teamChat }.forEach { entry ->
-                    NavigationBarItem(
-                        // The dot is drawn in the icon; TalkBack hears it as the tab's state.
-                        modifier = if (news[entry] == true) Modifier.semantics { stateDescription = newLabel } else Modifier,
-                        selected = tab == entry.ordinal,
-                        onClick = { tab = entry.ordinal },
-                        icon = {
-                            when {
-                                entry == TeamTab.ALERTS && openAlerts > 0 -> BadgedBox(badge = { Badge { Text(openAlerts.toString()) } }) { TabIcon(entry) }
-                                news[entry] == true -> BadgedBox(badge = { Badge(containerColor = MaterialTheme.colorScheme.primary) }) { TabIcon(entry) }
-                                else -> TabIcon(entry)
-                            }
-                        },
-                        label = { Text(stringResource(entry.label)) },
-                    )
+            if (!sideways) {
+                NavigationBar(containerColor = Color.Transparent) {
+                    shownTabs.forEach { entry ->
+                        NavigationBarItem(
+                            modifier = tabState(entry),
+                            selected = tab == entry.ordinal,
+                            onClick = { tab = entry.ordinal },
+                            icon = { tabIcon(entry) },
+                            label = { Text(stringResource(entry.label)) },
+                        )
+                    }
                 }
-            }
             }
         },
     ) { padding ->
@@ -206,16 +217,35 @@ fun TeamHomeScreen(
                 }
             }
         }
-        Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
-            when (TeamTab.entries.getOrElse(tab) { TeamTab.ALERTS }) {
-                TeamTab.ALERTS -> AlertsTab(team, ui, actions, warnings)
-                TeamTab.CHAT -> ChatTab(ui, actions, warnings)
-                TeamTab.TEAM -> TeamToolsTab(team, ui, actions, warnings)
-                TeamTab.MORE -> MoreTab(team, ui, actions, onShowCodes, warnings)
+        Row(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
+            if (sideways) {
+                NavigationRail(containerColor = Color.Transparent) {
+                    shownTabs.forEach { entry ->
+                        NavigationRailItem(
+                            modifier = tabState(entry),
+                            selected = tab == entry.ordinal,
+                            onClick = { tab = entry.ordinal },
+                            icon = { tabIcon(entry) },
+                            label = { Text(stringResource(entry.label)) },
+                        )
+                    }
+                }
+            }
+            Box(Modifier.weight(1f).fillMaxHeight()) {
+                when (TeamTab.entries.getOrElse(tab) { TeamTab.ALERTS }) {
+                    TeamTab.ALERTS -> AlertsTab(team, ui, actions, warnings)
+                    TeamTab.CHAT -> ChatTab(ui, actions, warnings)
+                    TeamTab.TEAM -> TeamToolsTab(team, ui, actions, warnings)
+                    TeamTab.MORE -> MoreTab(team, ui, actions, onShowCodes, warnings)
+                }
             }
         }
     }
+    }
 }
+
+/** Below this height a phone held sideways shows the tabs as a rail (Material: compact height). */
+private val SIDEWAYS_MAX_HEIGHT = 480.dp
 
 @Composable
 private fun TabIcon(tab: TeamTab) {
