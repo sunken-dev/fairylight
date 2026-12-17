@@ -104,9 +104,9 @@
     <string name="organizer_name">Name der Veranstaltung</string>
     <string name="organizer_default_name">Party am %1$s</string>
     <string name="organizer_end">Party endet</string>
-    <string name="organizer_zones">Bereiche</string>
-    <string name="organizer_remove_zone">Bereich %1$s entfernen</string>
-    <string name="organizer_add_zone">Neuer Bereich</string>
+    <string name="organizer_zones">Zonen</string>
+    <string name="organizer_remove_zone">Zone %1$s entfernen</string>
+    <string name="organizer_add_zone">Neue Zone</string>
     <string name="organizer_add">Hinzufügen</string>
     <string name="organizer_create">Veranstaltung erstellen</string>
     <string name="organizer_ok">OK</string>
@@ -117,16 +117,16 @@
     </plurals>
     <string name="organizer_error_past">Das Ende muss in der Zukunft liegen.</string>
     <string name="organizer_error_too_long">Die Party kann höchstens einen Monat ab heute enden.</string>
-    <string name="organizer_error_zones">Füge mindestens einen Bereich hinzu.</string>
-    <string name="organizer_zone_blank">Gib einen Bereichsnamen ein.</string>
-    <string name="organizer_zone_duplicate">Diesen Bereich gibt es schon.</string>
+    <string name="organizer_error_zones">Füge mindestens eine Zone hinzu.</string>
+    <string name="organizer_zone_blank">Gib einen Zonennamen ein.</string>
+    <string name="organizer_zone_duplicate">Diese Zone gibt es schon.</string>
     <plurals name="organizer_zone_long">
-        <item quantity="one">Bereichsnamen dürfen höchstens %1$d Zeichen haben.</item>
-        <item quantity="other">Bereichsnamen dürfen höchstens %1$d Zeichen haben.</item>
+        <item quantity="one">Zonennamen dürfen höchstens %1$d Zeichen haben.</item>
+        <item quantity="other">Zonennamen dürfen höchstens %1$d Zeichen haben.</item>
     </plurals>
     <plurals name="organizer_zone_many">
-        <item quantity="one">Höchstens %1$d Bereich.</item>
-        <item quantity="other">Höchstens %1$d Bereiche.</item>
+        <item quantity="one">Höchstens %1$d Zone.</item>
+        <item quantity="other">Höchstens %1$d Zonen.</item>
     </plurals>
     <string name="codes_title">Codes der Veranstaltung</string>
     <string name="codes_entrance">Gäste-Code</string>

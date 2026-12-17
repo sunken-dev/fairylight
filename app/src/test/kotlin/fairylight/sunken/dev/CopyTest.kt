@@ -18,6 +18,13 @@ class CopyTest {
         assertEquals(emptyMap<String, String>(), offenders)
     }
 
+    @Test
+    fun german_calls_a_zone_a_zone() {
+        val offenders = german.filterValues { it.contains("Bereich") }
+
+        assertEquals(emptyMap<String, String>(), offenders)
+    }
+
     /** Every translatable text of the app in one language, keyed by resource name (plurals and arrays per item). */
     private fun texts(folder: String): Map<String, String> {
         val document = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(File("src/main/res/$folder/strings.xml"))
