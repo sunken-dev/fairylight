@@ -44,6 +44,7 @@ import fairylight.sunken.dev.ui.common.controlsInLiveRegions
 import fairylight.sunken.dev.ui.common.liveAreaSaying
 import fairylight.sunken.dev.ui.common.announcement
 import fairylight.sunken.dev.ui.common.hasClickLabel
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
@@ -1006,9 +1007,57 @@ class TeamHomeScreenTest {
 
         ui = ui.copy(broadcasts = listOf(fairylight.core.team.TeamMessage.Broadcast(MessageId(2), now, "On my way", "Sam", member = 4), first))
         rule.waitForIdle()
+        rule.mainClock.advanceTimeBy(1_000)
 
         val region = rule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion) and hasContentDescription("Message from Sam: On my way")).fetchSemanticsNode()
         assertTrue("${region.id} in $regions", region.id in regions)
+    }
+
+    /** What the chat's announcer line says now; null: nothing, so screen readers do not stop at it. */
+    private fun chatAnnouncer(): String? =
+        rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion), useUnmergedTree = true).fetchSemanticsNodes()
+            .single { !it.config.isMergingSemanticsOfDescendants }
+            .config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString(" ")
+
+    private fun samMessage(id: Long, text: String) = fairylight.core.team.TeamMessage.Broadcast(MessageId(id), now, text, "Sam", member = 4)
+
+    @Test
+    fun an_announced_chat_message_leaves_no_extra_stop_behind() {
+        var ui by mutableStateOf(TeamUi.EMPTY.copy(monoNow = now, wallNow = now, myMember = 7))
+        rule.setContent {
+            FairylightTheme { TeamHomeScreen(team = team, deviceSecure = true, ui = ui, actions = TeamActions(), onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {}) }
+        }
+        openChat()
+        rule.waitForIdle()
+
+        ui = ui.copy(broadcasts = listOf(samMessage(2, "On my way")))
+        rule.waitForIdle()
+        rule.mainClock.advanceTimeBy(10_000)
+
+        assertEquals(null, chatAnnouncer())
+    }
+
+    @Test
+    fun the_same_words_again_from_the_same_teammate_are_announced_again() {
+        var ui by mutableStateOf(TeamUi.EMPTY.copy(monoNow = now, wallNow = now, myMember = 7))
+        rule.setContent {
+            FairylightTheme { TeamHomeScreen(team = team, deviceSecure = true, ui = ui, actions = TeamActions(), onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {}) }
+        }
+        openChat()
+        rule.waitForIdle()
+        ui = ui.copy(broadcasts = listOf(samMessage(2, "Ok")))
+        rule.waitForIdle()
+        rule.mainClock.advanceTimeBy(1_000)
+        val said = "Message from Sam: Ok"
+        assertEquals(said, chatAnnouncer())
+
+        ui = ui.copy(broadcasts = listOf(samMessage(3, "Ok")) + ui.broadcasts)
+        rule.waitForIdle()
+        val heard = (1..30).map { rule.mainClock.advanceTimeBy(50); chatAnnouncer() }
+
+        // Screen readers learn of a change only if it lasts: Compose gathers semantics changes over 100 ms.
+        val silence = heard.takeWhile { it == null }.size
+        assertTrue("$heard", silence * 50 >= 200 && heard.drop(silence).firstOrNull() == said)
     }
 
     @Test
@@ -1032,6 +1081,7 @@ class TeamHomeScreenTest {
 
         ui = ui.copy(broadcasts = listOf(fairylight.core.team.TeamMessage.Broadcast(MessageId(2), now, "On my way", "Me", member = 7)))
         rule.waitForIdle()
+        rule.mainClock.advanceTimeBy(1_000)
 
         rule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion) and hasContentDescription("On my way", substring = true)).assertDoesNotExist()
     }

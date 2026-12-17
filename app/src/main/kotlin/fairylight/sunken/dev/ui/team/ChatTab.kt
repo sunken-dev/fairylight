@@ -29,7 +29,9 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import fairylight.sunken.dev.ui.common.announces
@@ -69,10 +71,21 @@ internal fun ChatTab(ui: TeamUi, actions: TeamActions, top: @Composable (gap: Mo
             top(Modifier.padding(top = 8.dp))
         }
         // Messages from teammates that arrive while the chat is open are announced here, as their
-        // notification stays quiet then (TeamNotes); the newest one is said.
+        // notification stays quiet then (TeamNotes); the newest one is said. The line falls silent
+        // before each message, so the same words again are said again, and after it, so it leaves
+        // no stop for screen readers behind.
         val atOpen = remember { ui.broadcasts.map { it.id }.toSet() }
         val arrived = ui.broadcasts.firstOrNull { it.id !in atOpen && it.member != ui.myMember }
         val announcement = arrived?.let { stringResource(R.string.chat_announce, it.from, it.text) }.orEmpty()
+        var said by remember { mutableStateOf("") }
+        LaunchedEffect(arrived?.id) {
+            said = ""
+            if (announcement.isEmpty()) return@LaunchedEffect
+            delay(ANNOUNCE_SILENCE_MILLIS)
+            said = announcement
+            delay(ANNOUNCE_HOLD_MILLIS)
+            said = ""
+        }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             if (ui.broadcasts.isEmpty()) {
                 // Centred in the room below the warnings while it fits; with large text it scrolls.
@@ -98,7 +111,7 @@ internal fun ChatTab(ui: TeamUi, actions: TeamActions, top: @Composable (gap: Mo
                 }
             }
             // Says the arrived message; a line at the list's bottom edge, so the list itself is no live region.
-            Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(1.dp).announces(announcement))
+            Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(1.dp).announces(said))
             // The undo offer sits over the list's bottom, above the input, never over it.
             Box(Modifier.align(Alignment.BottomCenter)) { snackbar() }
         }
@@ -125,6 +138,15 @@ internal fun ChatTab(ui: TeamUi, actions: TeamActions, top: @Composable (gap: Mo
     }
     }
 }
+
+/**
+ * How long the announcer line stays silent before a message: well beyond the 100 ms over which
+ * Compose gathers semantics changes into one, so screen readers notice the silence.
+ */
+private const val ANNOUNCE_SILENCE_MILLIS = 500L
+
+/** How long the announcer line holds a message: long enough for screen readers to pick it up. */
+private const val ANNOUNCE_HOLD_MILLIS = 2_000L
 
 /** At most this share of the chat's height goes to warnings. */
 private const val WARNINGS_MAX_SHARE = 0.4f
