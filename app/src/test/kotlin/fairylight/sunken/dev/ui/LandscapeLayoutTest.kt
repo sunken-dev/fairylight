@@ -117,6 +117,36 @@ class LandscapeLayoutTest {
         assertTrue("$text: $node within $root", node.top >= Dp(-0.5f) && node.bottom <= root.bottom + Dp(0.5f))
     }
 
+    private val sentUi = GuestUi(GuestAlertState(phase = GuestPhase.SENT, alertId = MessageId(1), hasEventCode = true), wristNumberSent = false, canAddWristNumber = true)
+
+    @Test
+    @Config(qualifiers = "w800dp-h360dp-land")
+    fun the_guest_sees_the_firefly_beside_how_the_call_goes_without_scrolling() {
+        rule.setContent {
+            FairylightTheme { GuestHomeScreen(sentUi, practiceBanner = false, onBulbTriggered = {}, onWristNumberSubmitted = {}, onOpenSettings = {}, eventName = "Kellerparty") }
+        }
+
+        assertFullyOnScreen("Call the awareness team")
+        assertWhollyOnScreen("Sent. Waiting for the team.")
+        val firefly = rule.onNodeWithContentDescription("Call the awareness team").getBoundsInRoot()
+        val status = rule.onNodeWithText("Sent. Waiting for the team.").getBoundsInRoot()
+        assertTrue("$firefly beside $status", firefly.right <= status.left)
+    }
+
+    @Test
+    @Config(qualifiers = "w800dp-h360dp-land")
+    fun the_guest_with_large_text_reaches_the_whole_firefly_and_every_status() {
+        rule.setContent {
+            val density = androidx.compose.ui.platform.LocalDensity.current
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(density.density, 2f)) {
+                FairylightTheme { GuestHomeScreen(sentUi, practiceBanner = false, onBulbTriggered = {}, onWristNumberSubmitted = {}, onOpenSettings = {}, eventName = "Kellerparty") }
+            }
+        }
+
+        assertFullyOnScreen("Call the awareness team")
+        rule.onNodeWithText("Wristband number (optional)").performScrollTo().assertIsDisplayed()
+    }
+
     @Test
     @Config(qualifiers = "w800dp-h360dp-land")
     fun joining_shows_the_scan_button_without_scrolling() {

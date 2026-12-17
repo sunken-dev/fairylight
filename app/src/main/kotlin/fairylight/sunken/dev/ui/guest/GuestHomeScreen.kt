@@ -19,6 +19,7 @@ import fairylight.sunken.dev.ui.theme.LocalReducedMotion
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -128,55 +129,45 @@ fun GuestHomeScreen(
         var statusHeight by remember { mutableIntStateOf(0) }
         val reducedMotion = LocalReducedMotion.current
         val setupText = setupBannerText(setupStep)?.let { stringResource(it) }.orEmpty()
-        BoxWithConstraints(Modifier.fillMaxSize().padding(padding).announces(setupText)) {
-        // The firefly keeps one place: centred in the space above a status area that is reserved
-        // from the start. Status cards fade in and out inside that area, so nothing ever slides.
-        val density = LocalDensity.current
-        // Only when more status shows than the reserved room does the firefly's space shrink, smoothly.
-        val status = maxOf(STATUS_SPACE, with(density) { statusHeight.toDp() })
-        val target = (maxHeight - with(density) { bannerHeight.toDp() } - status - 48.dp).coerceAtLeast(0.dp)
-        val free by animateDpAsState(target, if (reducedMotion) snap() else tween(300), label = "firefly space")
-        Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Box(Modifier.fillMaxWidth().onSizeChanged { bannerHeight = it.height }) {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    if (eventName != null) {
-                        Column(Modifier.semantics(mergeDescendants = true) { heading() }, horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(stringResource(R.string.guest_welcome_to), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(eventName, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
-                        }
+        val header = @Composable {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                if (eventName != null) {
+                    Column(Modifier.semantics(mergeDescendants = true) { heading() }, horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(stringResource(R.string.guest_welcome_to), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(eventName, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
                     }
-                    SetupBanner(setupStep, onFix = onFixSetup, readByRegion = true)
-                    PublicAlertCarousel(publicAlerts)
                 }
+                SetupBanner(setupStep, onFix = onFixSetup, readByRegion = true)
+                PublicAlertCarousel(publicAlerts)
             }
-            Box(Modifier.fillMaxWidth().heightIn(min = free), contentAlignment = Alignment.Center) {
-                BulbButton(onTriggered = onBulbTriggered, enabled = canCall, caption = {
-                    Text(
-                        stringResource(R.string.bulb_label),
-                        style = MaterialTheme.typography.headlineSmall,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth().clearAndSetSemantics {},
-                    )
-                })
-            }
-            val phaseText = stateText(alert.phase)?.let { (text, tone) -> stringResource(text) to tone }
-            val takenBack = (alert.phase == GuestPhase.IDLE && alert.cancelledAtMillis != null).thenText(R.string.guest_okay_sent)
-            val noCode = (open && !alert.hasEventCode).thenText(R.string.guest_no_code)
-            val fallback = alert.showFallback.thenText(R.string.guest_fallback)
-            val noPeers = alert.noPeersNearby.thenText(R.string.guest_no_peers)
-            val wristInfo = when {
-                alert.phase == GuestPhase.IDLE -> null
-                ui.wristNumberSent -> stringResource(sentText(ui.identity))
-                !ui.canAddWristNumber -> stringResource(R.string.wrist_needs_code)
-                else -> null
-            }
-            val said = listOfNotNull(phaseText?.first, takenBack, noCode, fallback, noPeers, wristInfo)
+        }
+        val firefly = @Composable {
+            BulbButton(onTriggered = onBulbTriggered, enabled = canCall, caption = {
+                Text(
+                    stringResource(R.string.bulb_label),
+                    style = MaterialTheme.typography.headlineSmall,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().clearAndSetSemantics {},
+                )
+            })
+        }
+        val phaseText = stateText(alert.phase)?.let { (text, tone) -> stringResource(text) to tone }
+        val takenBack = (alert.phase == GuestPhase.IDLE && alert.cancelledAtMillis != null).thenText(R.string.guest_okay_sent)
+        val noCode = (open && !alert.hasEventCode).thenText(R.string.guest_no_code)
+        val fallback = alert.showFallback.thenText(R.string.guest_fallback)
+        val noPeers = alert.noPeersNearby.thenText(R.string.guest_no_peers)
+        val wristInfo = when {
+            alert.phase == GuestPhase.IDLE -> null
+            ui.wristNumberSent -> stringResource(sentText(ui.identity))
+            !ui.canAddWristNumber -> stringResource(R.string.wrist_needs_code)
+            else -> null
+        }
+        val said = listOfNotNull(phaseText?.first, takenBack, noCode, fallback, noPeers, wristInfo)
+        // The status area is reserved from the start ([modifier] gives it its room), so it is the
+        // live region that announces each status, also the first.
+        val status = @Composable { modifier: Modifier ->
             Column(
-                Modifier.fillMaxWidth().heightIn(min = STATUS_SPACE).onSizeChanged { statusHeight = it.height }.announces(
+                modifier.fillMaxWidth().announces(
                     if (said.isEmpty()) "" else prefix.orEmpty() + said.joinToString(" "),
                     if (alert.phase == GuestPhase.COMING || alert.showFallback) LiveRegionMode.Assertive else LiveRegionMode.Polite,
                 ),
@@ -204,6 +195,42 @@ fun GuestHomeScreen(
                 }
             }
         }
+        BoxWithConstraints(Modifier.fillMaxSize().padding(padding).announces(setupText)) {
+        val room = maxHeight
+        if (maxWidth > maxHeight) {
+            // Held sideways: the firefly keeps its full size on one side, everything else beside it.
+            Row(Modifier.fillMaxSize().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                Column(
+                    Modifier.weight(1f).verticalScroll(rememberScrollState()).heightIn(min = room),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) { firefly() }
+                Column(
+                    Modifier.weight(1f).verticalScroll(rememberScrollState()).heightIn(min = room).padding(vertical = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+                ) {
+                    header()
+                    status(Modifier.heightIn(min = STATUS_MIN_HEIGHT))
+                }
+            }
+        } else {
+        // The firefly keeps one place: centred in the space above a status area that is reserved
+        // from the start. Status cards fade in and out inside that area, so nothing ever slides.
+        val density = LocalDensity.current
+        // Only when more status shows than the reserved room does the firefly's space shrink, smoothly.
+        val statusRoom = maxOf(STATUS_SPACE, with(density) { statusHeight.toDp() })
+        val target = (room - with(density) { bannerHeight.toDp() } - statusRoom - 48.dp).coerceAtLeast(0.dp)
+        val free by animateDpAsState(target, if (reducedMotion) snap() else tween(300), label = "firefly space")
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Box(Modifier.fillMaxWidth().onSizeChanged { bannerHeight = it.height }) { header() }
+            Box(Modifier.fillMaxWidth().heightIn(min = free), contentAlignment = Alignment.Center) { firefly() }
+            status(Modifier.heightIn(min = STATUS_SPACE).onSizeChanged { statusHeight = it.height })
+        }
+        }
         }
     }
     if (confirmOkay && onImOkay != null) {
@@ -224,6 +251,9 @@ fun GuestHomeScreen(
 
 @Composable
 private fun Boolean.thenText(text: Int): String? = if (this) stringResource(text) else null
+
+/** Room for one status card beside the firefly, reserved even while nothing is open. */
+private val STATUS_MIN_HEIGHT = 56.dp
 
 /** Room for the status cards below the firefly, reserved even while nothing is open. */
 private val STATUS_SPACE = 200.dp
