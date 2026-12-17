@@ -10,6 +10,8 @@ import kotlinx.coroutines.job
 import kotlinx.coroutines.flow.first
 import androidx.datastore.preferences.core.edit
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceTimeBy
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import fairylight.core.EventId
@@ -234,13 +236,33 @@ class SettingsRepositoryTest {
         }
         val repo = SettingsRepository(unreadable)
 
-        val prefs = runBlocking { repo.alertPrefs.first() }
-        val profile = runBlocking { repo.userProfile.first() }
-        val service = runBlocking { repo.service.first() }
+        var read: Triple<fairylight.sunken.dev.team.AlertPrefs, UserProfile?, ServicePrefs>? = null
+        kotlinx.coroutines.test.runTest { read = Triple(repo.alertPrefs.first(), repo.userProfile.first(), repo.service.first()) }
+        val (prefs, profile, service) = read!!
 
         assertEquals(fairylight.sunken.dev.team.AlertPrefs(), prefs)
         assertEquals(null, profile)
         assertEquals(null, service.switchedOffUntil)
+    }
+
+    @Test
+    fun a_read_that_fails_once_is_retried_before_the_defaults_are_shown() = kotlinx.coroutines.test.runTest {
+        val repo = SettingsRepository(storeFailingFirst(reads = 1, stored = shareBatteryOff))
+
+        val shareBattery = repo.shareBattery.first()
+
+        assertFalse(shareBattery)
+    }
+
+    @Test
+    fun settings_shown_as_defaults_after_failed_reads_follow_the_stored_ones_once_reading_works() = kotlinx.coroutines.test.runTest {
+        val repo = SettingsRepository(storeFailingFirst(reads = 10, stored = shareBatteryOff))
+        val seen = mutableListOf<Boolean>()
+        backgroundScope.launch { repo.shareBattery.collect { seen += it } }
+
+        advanceTimeBy(10 * 60_000L)
+
+        assertEquals(listOf(true, false), seen)
     }
 
     @Test
@@ -256,4 +278,21 @@ class SettingsRepositoryTest {
             scope.cancel()
         }
     }
+
+    private val shareBatteryOff = androidx.datastore.preferences.core.mutablePreferencesOf(
+        androidx.datastore.preferences.core.booleanPreferencesKey("share_battery") to false,
+    )
+
+    /** A store whose first [reads] reads fail with an IOException; later reads see [stored]. */
+    private fun storeFailingFirst(reads: Int, stored: androidx.datastore.preferences.core.Preferences) =
+        object : androidx.datastore.core.DataStore<androidx.datastore.preferences.core.Preferences> {
+            private var failuresLeft = reads
+            override val data = kotlinx.coroutines.flow.flow {
+                if (failuresLeft-- > 0) throw java.io.IOException("disk busy")
+                emit(stored)
+            }
+            override suspend fun updateData(
+                transform: suspend (t: androidx.datastore.preferences.core.Preferences) -> androidx.datastore.preferences.core.Preferences,
+            ) = throw java.io.IOException("disk")
+        }
 }

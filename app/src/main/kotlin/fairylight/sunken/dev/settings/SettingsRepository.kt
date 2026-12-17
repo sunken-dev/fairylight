@@ -15,7 +15,8 @@ import fairylight.sunken.dev.profile.UserProfile
 import fairylight.sunken.dev.team.AlertPrefs
 import fairylight.sunken.dev.team.AlertSound
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.flow.map
 import java.io.IOException
 
@@ -23,8 +24,21 @@ import java.io.IOException
 val settingsCorruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() }
 
 class SettingsRepository(private val dataStore: DataStore<Preferences>) {
-    /** What is stored; a file that cannot be read counts as the defaults rather than crashing every reader. */
-    private val stored: Flow<Preferences> = dataStore.data.catch { e -> if (e is IOException) emit(emptyPreferences()) else throw e }
+    /**
+     * What is stored. A read that fails is tried again a few times; after that the defaults stand
+     * in, so no reader crashes or waits for long, and reading goes on being tried, so the stored
+     * settings come back once the file can be read again.
+     */
+    private val stored: Flow<Preferences> = dataStore.data.retryWhen { cause, attempt ->
+        if (cause !is IOException) return@retryWhen false
+        if (attempt < QUICK_RETRIES) {
+            delay(QUICK_RETRY_MILLIS * (attempt + 1))
+        } else {
+            if (attempt == QUICK_RETRIES) emit(emptyPreferences())
+            delay(SLOW_RETRY_MILLIS)
+        }
+        true
+    }
 
     val setupDone: Flow<Boolean> = flag(SETUP_DONE)
     val vendorStepConfirmed: Flow<Boolean> = flag(VENDOR_STEP_CONFIRMED)
@@ -194,6 +208,9 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
     }
 
     private companion object {
+        const val QUICK_RETRIES = 3L
+        const val QUICK_RETRY_MILLIS = 100L
+        const val SLOW_RETRY_MILLIS = 30_000L
         val SETUP_DONE = booleanPreferencesKey("setup_done")
         /** Set by earlier versions when the practice was finished; only read to skip the first tour offer. */
         val TUTORIAL_DONE = booleanPreferencesKey("tutorial_done")
