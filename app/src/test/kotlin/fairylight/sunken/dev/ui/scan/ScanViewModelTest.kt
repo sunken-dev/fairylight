@@ -33,9 +33,9 @@ class ScanViewModelTest {
     private val aead: Aead = KeysetHandle.generateNew(PredefinedAeadParameters.AES256_GCM, EventKeys.config)
         .getPrimitive(EventKeys.config, Aead::class.java)
     private val team = EventKeys.newEvent(EventInfo(EventId(1), "Party", now - 1_000, now + 3_600_000, 1, listOf("Bar")))
-    private val repo = EventRepository(EventStore(null, aead)) { now }
+    private val repo = EventRepository(EventStore(null, aead), io = dispatcher) { now }
     private var secure = true
-    private val vm by lazy { ScanViewModel(repo, deviceSecure = { secure }, work = dispatcher) }
+    private val vm by lazy { ScanViewModel(repo, deviceSecure = { secure }) }
 
     @Before
     fun setUp() = Dispatchers.setMain(dispatcher)

@@ -55,6 +55,7 @@ import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -82,6 +83,8 @@ import java.time.format.FormatStyle
 @Composable
 fun NewEventScreen(viewModel: NewEventViewModel, deviceSecure: () -> Boolean, onCreated: () -> Unit, onBack: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val created by viewModel.created.collectAsStateWithLifecycle()
+    LaunchedEffect(created) { if (created) onCreated() }
     var zoneInput by rememberSaveable { mutableStateOf("") }
     var zoneProblem by rememberSaveable { mutableStateOf<ZoneProblem?>(null) }
     var pickDate by rememberSaveable { mutableStateOf(false) }
@@ -109,7 +112,7 @@ fun NewEventScreen(viewModel: NewEventViewModel, deviceSecure: () -> Boolean, on
                 Button(
                     onClick = {
                         triedToCreate = true
-                        if (viewModel.create(deviceSecure())) onCreated()
+                        viewModel.create(deviceSecure())
                     },
                     modifier = Modifier.fillMaxWidth(),
                 ) { Text(stringResource(R.string.organizer_create)) }

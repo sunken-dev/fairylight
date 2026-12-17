@@ -459,7 +459,7 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                 } else {
                     CodesScreen(
                         team = team,
-                        onNewVersion = { container.events.newTeamVersion() },
+                        onNewVersion = { container.appScope.launch { container.events.newTeamVersion() } },
                         onBack = { backStack.removeLastOrNull() },
                         onGoToEvent = { backStack.replaceAll(Route.GuestHome) },
                     )
@@ -642,7 +642,11 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                         null
                     },
                     onSwitchToTeam = if ((mode as? EventMode.Guest)?.keptTeam != null) {
-                        { if (!container.events.switchToTeam()) android.widget.Toast.makeText(appContext, R.string.settings_switch_failed, android.widget.Toast.LENGTH_LONG).show() }
+                        {
+                            settingsScope.launch {
+                                if (!container.events.switchToTeam()) android.widget.Toast.makeText(appContext, R.string.settings_switch_failed, android.widget.Toast.LENGTH_LONG).show()
+                            }
+                        }
                     } else {
                         null
                     },

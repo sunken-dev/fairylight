@@ -112,6 +112,7 @@ class AppContainer(
 
     val events = EventRepository(
         EventStore(storageAead?.let { File(context.filesDir, "event.bin") }, storageAead),
+        io,
         wallClock,
     )
 
@@ -416,7 +417,7 @@ class AppContainer(
      * Leaves tonight's event once it has expired (an open alert delays this by at most an hour),
      * and tells the user; without an event the background mesh stops (ServiceLifetime).
      */
-    fun wipeIfExpired(): Boolean {
+    suspend fun wipeIfExpired(): Boolean {
         val phase = realTracker.state.value.phase
         val name = events.mode.value.event?.name ?: return false
         if (!events.wipeIfExpired(somethingOpen = phase == GuestPhase.SENT || phase == GuestPhase.RECEIVED)) return false
