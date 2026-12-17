@@ -24,6 +24,9 @@ object TeamCodec {
     private const val KIND_COMING: Byte = 9
     private const val KIND_NEIGHBORS: Byte = 10
     private const val KIND_BEACON_ZONE: Byte = 11
+
+    /** A chat message answering another: a kind of its own, so a cut-off reply never reads as a plain message. */
+    private const val KIND_REPLY: Byte = 12
     private const val NO_ZONE = 0xFF
     private const val NO_WHO: Byte = 0
     private const val HAS_WHO: Byte = 1
@@ -45,8 +48,14 @@ object TeamCodec {
                 buffer.putText(message.note.orEmpty())
             }
             is TeamMessage.AlertResolved -> buffer.put(KIND_RESOLVED).putLong(message.atWall).putLong(message.alertId.value).putName(message.by)
-            is TeamMessage.Broadcast -> buffer.put(KIND_BROADCAST).putLong(message.atWall).putLong(message.id.value)
-                .putLongText(message.text, TeamMessage.MAX_BROADCAST_LENGTH).putName(message.from).putLong(message.member)
+            is TeamMessage.Broadcast -> {
+                if (message.replyTo == null) {
+                    buffer.put(KIND_BROADCAST).putLong(message.atWall).putLong(message.id.value)
+                } else {
+                    buffer.put(KIND_REPLY).putLong(message.atWall).putLong(message.id.value).putLong(message.replyTo.value)
+                }
+                buffer.putLongText(message.text, TeamMessage.MAX_BROADCAST_LENGTH).putName(message.from).putLong(message.member)
+            }
             is TeamMessage.Status -> buffer.put(KIND_STATUS).putLong(message.atWall).putLong(message.member)
                 .put(statusByte(message)).putName(message.name).putPronouns(message.pronouns)
             is TeamMessage.Missing -> buffer.put(KIND_MISSING).putLong(message.atWall).putLong(message.id.value)
@@ -92,11 +101,12 @@ object TeamCodec {
                     TeamMessage.Sighting(id, at, who, zone, reporter, note.ifEmpty { null })
                 }
                 KIND_RESOLVED -> TeamMessage.AlertResolved(MessageId(buffer.getLong()), at, buffer.getName() ?: return null)
-                KIND_BROADCAST -> {
+                KIND_BROADCAST, KIND_REPLY -> {
                     val id = MessageId(buffer.getLong())
+                    val replyTo = if (kind == KIND_REPLY) MessageId(buffer.getLong()) else null
                     val text = buffer.getLongText(TeamMessage.MAX_BROADCAST_LENGTH) ?: return null
                     val from = buffer.getName() ?: return null
-                    TeamMessage.Broadcast(id, at, text, from, member = buffer.getLong())
+                    TeamMessage.Broadcast(id, at, text, from, member = buffer.getLong(), replyTo = replyTo)
                 }
                 KIND_STATUS -> {
                     val member = buffer.getLong()

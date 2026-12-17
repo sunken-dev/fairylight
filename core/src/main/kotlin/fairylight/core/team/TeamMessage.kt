@@ -17,9 +17,18 @@ sealed interface TeamMessage {
     /** A team member closed a guest alert. */
     data class AlertResolved(val alertId: MessageId, override val atWall: Long, val by: String) : TeamMessage
 
-    /** A short text to every team phone. */
-    /** A chat message to the team; [member] is the sender phone's member id (as in [Status]), so a phone recognises its own messages. */
-    data class Broadcast(val id: MessageId, override val atWall: Long, val text: String, val from: String, val member: Long = 0) : TeamMessage
+    /**
+     * A chat message to the team; [member] is the sender phone's member id (as in [Status]), so a
+     * phone recognises its own messages. [replyTo] names the chat message it answers, if any.
+     */
+    data class Broadcast(
+        val id: MessageId,
+        override val atWall: Long,
+        val text: String,
+        val from: String,
+        val member: Long = 0,
+        val replyTo: MessageId? = null,
+    ) : TeamMessage
 
     /** Free or busy, with the member's name and optional pronouns; [member] is a random id per phone and event, so equal names do not collide. */
     data class Status(val member: Long, override val atWall: Long, val name: String, val busy: Boolean, val pronouns: String? = null, val left: Boolean = false, val offDuty: Boolean = false) : TeamMessage
