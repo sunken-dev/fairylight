@@ -979,6 +979,17 @@ class TeamHomeScreenTest {
     }
 
     @Test
+    fun the_chat_list_and_its_input_are_no_live_region() {
+        val message = fairylight.core.team.TeamMessage.Broadcast(MessageId(1), now - minute, "Meet at the bar", "Kim", member = 3)
+        show(TeamUi.EMPTY.copy(monoNow = now, wallNow = now, myMember = 7, broadcasts = listOf(message)))
+        openChat()
+
+        rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion) and androidx.compose.ui.test.hasAnyDescendant(hasText("Meet at the bar")), useUnmergedTree = true)
+            .assertCountEquals(0)
+        assertEquals(emptyList<String>(), rule.controlsInLiveRegions())
+    }
+
+    @Test
     fun my_own_chat_message_is_not_announced() {
         var ui by mutableStateOf(TeamUi.EMPTY.copy(monoNow = now, wallNow = now, myMember = 7))
         rule.setContent {

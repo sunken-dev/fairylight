@@ -5,6 +5,7 @@ import fairylight.sunken.dev.ui.common.EmptyState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -72,7 +73,7 @@ internal fun ChatTab(ui: TeamUi, actions: TeamActions, top: @Composable (gap: Mo
         val atOpen = remember { ui.broadcasts.map { it.id }.toSet() }
         val arrived = ui.broadcasts.firstOrNull { it.id !in atOpen && it.member != ui.myMember }
         val announcement = arrived?.let { stringResource(R.string.chat_announce, it.from, it.text) }.orEmpty()
-        Box(Modifier.weight(1f).fillMaxWidth().announces(announcement)) {
+        Box(Modifier.weight(1f).fillMaxWidth()) {
             if (ui.broadcasts.isEmpty()) {
                 // Centred in the room below the warnings while it fits; with large text it scrolls.
                 BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -96,6 +97,8 @@ internal fun ChatTab(ui: TeamUi, actions: TeamActions, top: @Composable (gap: Mo
                     ChatBubble(broadcast, mine, showName = !mine && firstOfRun, modifier = Modifier.padding(top = if (firstOfRun) 6.dp else 0.dp))
                 }
             }
+            // Says the arrived message; a line at the list's bottom edge, so the list itself is no live region.
+            Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(1.dp).announces(announcement))
             // The undo offer sits over the list's bottom, above the input, never over it.
             Box(Modifier.align(Alignment.BottomCenter)) { snackbar() }
         }
