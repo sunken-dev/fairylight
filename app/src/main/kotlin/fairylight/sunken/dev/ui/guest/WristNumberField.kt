@@ -54,7 +54,7 @@ fun WristNumberField(
             keyboardOptions = if (byName) {
                 KeyboardOptions(keyboardType = KeyboardType.Text, capitalization = KeyboardCapitalization.Words, autoCorrectEnabled = false, imeAction = ImeAction.Send)
             } else {
-                KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Send)
+                KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Send)
             },
             keyboardActions = KeyboardActions(onSend = { submit() }),
             // Sending right next to the input stays visible while the keyboard covers the screen below.
@@ -93,7 +93,7 @@ fun SavedWristNumberInput(identity: GuestIdentity, value: String, onValueChange:
         keyboardOptions = if (identity.allowsName) {
             KeyboardOptions(keyboardType = KeyboardType.Text, capitalization = KeyboardCapitalization.Words, autoCorrectEnabled = false)
         } else {
-            KeyboardOptions(keyboardType = KeyboardType.NumberPassword)
+            KeyboardOptions(keyboardType = KeyboardType.Number)
         },
         modifier = modifier.fillMaxWidth(),
     )
