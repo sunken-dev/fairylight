@@ -29,6 +29,7 @@ import org.junit.Assert.assertTrue
 import fairylight.core.event.GuestIdentity
 import org.junit.Assert.assertEquals
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import fairylight.core.GuestAlertState
 import fairylight.core.GuestPhase
@@ -133,6 +134,130 @@ class GuestHomeScreenTest {
         assertTrue("both are above the firefly", name.bottom <= firefly.top)
     }
 
+    private class Scene(
+        val name: String,
+        val ui: GuestUi,
+        val step: fairylight.sunken.dev.setup.SetupStep = fairylight.sunken.dev.setup.SetupStep.READY,
+        val alerts: List<fairylight.core.ShownPublicAlert> = emptyList(),
+    )
+
+    private val longMessage = "Please use the side exit next to the bar because the main stairs are being cleaned right now. ".repeat(2).trim()
+
+    private fun scenes() = listOf(
+        Scene("idle", state(GuestPhase.IDLE)),
+        Scene("sent with the wristband field", state(GuestPhase.SENT)),
+        Scene("received", state(GuestPhase.RECEIVED)),
+        Scene("coming", state(GuestPhase.COMING)),
+        Scene("wristband number sent", state(GuestPhase.RECEIVED).copy(wristNumberSent = true)),
+        Scene("not reachable", state(GuestPhase.IDLE, noPeers = true)),
+        Scene("every warning", state(GuestPhase.SENT, noPeers = true, fallback = true), fairylight.sunken.dev.setup.SetupStep.BLUETOOTH),
+        Scene("battery hint", state(GuestPhase.IDLE), fairylight.sunken.dev.setup.SetupStep.BATTERY),
+        Scene("public message", state(GuestPhase.IDLE), alerts = listOf(fairylight.core.ShownPublicAlert(MessageId(1), 10, longMessage))),
+        Scene(
+            "everything at once",
+            state(GuestPhase.SENT, noPeers = true, fallback = true),
+            fairylight.sunken.dev.setup.SetupStep.LOCATION,
+            listOf(fairylight.core.ShownPublicAlert(MessageId(2), 20, "Exit B is closed"), fairylight.core.ShownPublicAlert(MessageId(1), 10, longMessage)),
+        ),
+        Scene("call taken back", state(GuestPhase.IDLE).let { it.copy(alert = it.alert.copy(cancelledAtMillis = 5)) }),
+    )
+
+    /** The firefly's bounds in every scene, shown one after the other on one screen. */
+    private fun fireflyInEveryScene(fontScale: Float = 1f): Map<String, androidx.compose.ui.unit.DpRect> {
+        val all = scenes()
+        var scene by androidx.compose.runtime.mutableStateOf(all.first())
+        rule.setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
+                FairylightTheme {
+                    GuestHomeScreen(
+                        ui = scene.ui, practiceBanner = false, onBulbTriggered = {}, onWristNumberSubmitted = {}, onOpenSettings = {},
+                        eventName = "Kellerparty", setupStep = scene.step, publicAlerts = scene.alerts, onImOkay = {},
+                    )
+                }
+            }
+        }
+        return all.associate { next ->
+            scene = next
+            rule.waitForIdle()
+            rule.mainClock.advanceTimeBy(1_000)
+            next.name to rule.onNodeWithContentDescription("Call the awareness team").getBoundsInRoot()
+        }
+    }
+
+    private fun assertFireflyNeverMoves(fontScale: Float = 1f) {
+        val bounds = fireflyInEveryScene(fontScale)
+        val first = bounds.values.first()
+
+        val moved = bounds.filterValues { b ->
+            listOf(b.left - first.left, b.top - first.top, b.right - first.right, b.bottom - first.bottom).any { kotlin.math.abs(it.value) > 0.5f }
+        }
+
+        assertEquals("idle at $first", emptyMap<String, androidx.compose.ui.unit.DpRect>(), moved)
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h740dp")
+    fun the_firefly_never_moves_whatever_shows_below_it() {
+        assertFireflyNeverMoves()
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h740dp")
+    fun the_firefly_never_moves_with_large_text() {
+        assertFireflyNeverMoves(fontScale = 2f)
+    }
+
+    @Test
+    @Config(qualifiers = "w800dp-h360dp-land")
+    fun the_firefly_never_moves_held_sideways() {
+        assertFireflyNeverMoves()
+    }
+
+    @Test
+    @Config(qualifiers = "w800dp-h360dp-land")
+    fun the_firefly_never_moves_held_sideways_with_large_text() {
+        assertFireflyNeverMoves(fontScale = 2f)
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h740dp")
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE) // Real text measurement: texts have their widths.
+    fun the_welcome_is_a_left_aligned_title_at_the_top_and_status_and_warnings_follow_the_firefly() {
+        showWithSetup(state(GuestPhase.SENT, fallback = true), fairylight.sunken.dev.setup.SetupStep.BLUETOOTH, eventName = "Kellerparty")
+
+        val root = rule.onRoot().getBoundsInRoot()
+        val welcome = rule.onNodeWithText("Welcome to", useUnmergedTree = true).assertIsDisplayed().getBoundsInRoot()
+        val name = rule.onNodeWithText("Kellerparty", useUnmergedTree = true).assertIsDisplayed().getBoundsInRoot()
+        val firefly = rule.onNodeWithContentDescription("Call the awareness team").getBoundsInRoot()
+        val status = rule.onNodeWithText("Sent. Waiting for the team.", useUnmergedTree = true).getBoundsInRoot()
+        val warning = rule.onNodeWithText("Bluetooth is off", substring = true, useUnmergedTree = true).getBoundsInRoot()
+
+        assertEquals("welcome at the page's left edge", 16f, welcome.left.value, 0.5f)
+        assertEquals("name at the page's left edge", 16f, name.left.value, 0.5f)
+        assertTrue("the name is not centred: $name in $root", name.right < (root.left + root.right) / 2)
+        assertTrue("the title is above the firefly", name.bottom <= firefly.top)
+        assertTrue("the status is below the firefly", status.top >= firefly.bottom)
+        assertTrue("the warning is below the firefly", warning.top >= firefly.bottom)
+        assertTrue("status and warning start at the left: $status, $warning", status.left < firefly.left + (firefly.right - firefly.left) / 2 && warning.left < status.left + Dp(1f))
+    }
+
+    @Test
+    @Config(qualifiers = "w800dp-h360dp-land")
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE) // Real text measurement: texts have their widths.
+    fun held_sideways_the_welcome_is_a_left_aligned_title_beside_the_firefly() {
+        showWithSetup(state(GuestPhase.SENT), fairylight.sunken.dev.setup.SetupStep.READY, eventName = "Kellerparty")
+
+        val welcome = rule.onNodeWithText("Welcome to", useUnmergedTree = true).assertIsDisplayed().getBoundsInRoot()
+        val name = rule.onNodeWithText("Kellerparty", useUnmergedTree = true).assertIsDisplayed().getBoundsInRoot()
+        val firefly = rule.onNodeWithContentDescription("Call the awareness team").getBoundsInRoot()
+        val status = rule.onNodeWithText("Sent. Waiting for the team.", useUnmergedTree = true).getBoundsInRoot()
+
+        assertTrue("$welcome beside $firefly", welcome.left >= firefly.right)
+        assertEquals("welcome and name start at one edge", welcome.left.value, name.left.value, 0.5f)
+        assertTrue("the title is above the status", name.bottom <= status.top)
+    }
+
     @Test
     fun several_public_alerts_are_swiped_through_newest_first_and_show_in_full() {
         val alerts = listOf(
@@ -154,6 +279,7 @@ class GuestHomeScreenTest {
     }
 
     @Test
+    @Config(qualifiers = "w411dp-h1600dp") // Tall enough that the messages below the firefly are measured whole, not cut by the screen edge.
     fun a_long_public_alert_is_shown_whole_and_short_ones_take_the_same_room() {
         val long = "Please use the side exit next to the bar because the main stairs are being cleaned right now. ".repeat(2).trim()
         val alerts = listOf(
@@ -174,6 +300,7 @@ class GuestHomeScreenTest {
     }
 
     @Test
+    @Config(qualifiers = "w411dp-h1600dp") // Tall enough that the messages below the firefly are measured whole, not cut by the screen edge.
     @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE) // Real text measurement: long text wraps.
     fun a_new_longer_public_alert_makes_the_row_taller() {
         val short = fairylight.core.ShownPublicAlert(MessageId(1), 10, "Short")
@@ -201,7 +328,7 @@ class GuestHomeScreenTest {
                 GuestHomeScreen(ui = state(GuestPhase.IDLE), practiceBanner = false, onBulbTriggered = {}, onWristNumberSubmitted = {}, onOpenSettings = {}, publicAlerts = alerts)
             }
         }
-        rule.onNodeWithText("1 / 10").assertIsDisplayed()
+        rule.onNodeWithText("1 / 10").performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -305,10 +432,10 @@ class GuestHomeScreenTest {
         rule.onNode(hasText("Fix") and fairylight.sunken.dev.ui.common.hasClickLabel("Fix. Bluetooth is off")).assertExists()
     }
 
-    private fun showWithSetup(ui: GuestUi, step: fairylight.sunken.dev.setup.SetupStep) {
+    private fun showWithSetup(ui: GuestUi, step: fairylight.sunken.dev.setup.SetupStep, eventName: String? = null) {
         rule.setContent {
             FairylightTheme {
-                GuestHomeScreen(ui = ui, practiceBanner = false, onBulbTriggered = {}, onWristNumberSubmitted = {}, onOpenSettings = {}, setupStep = step)
+                GuestHomeScreen(ui = ui, practiceBanner = false, onBulbTriggered = {}, onWristNumberSubmitted = {}, onOpenSettings = {}, setupStep = step, eventName = eventName)
             }
         }
     }
