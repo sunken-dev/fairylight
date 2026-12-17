@@ -33,16 +33,19 @@ class EventRepositoryTest {
     private val entranceText = CodeFormat.encodeEntrance(EventKeys.entranceFor(team))
     private val teamText = CodeFormat.encodeTeam(team)
 
-    @Test
-    fun team_event_stored_by_an_older_app_version_is_still_loaded() = runBlocking<Unit> {
-        // The format-1 text of the same code: version byte 1, no guest identity and no flags byte after the zones.
-        val v2 = java.util.Base64.getUrlDecoder().decode(teamText.removePrefix("FLT1:"))
-        val event = team.event
-        val identityAt = 2 + 4 + 2 + event.name.encodeToByteArray().size + 8 + 8 + 4 + 1 + event.zones.sumOf { 2 + it.encodeToByteArray().size }
-        val v1 = (v2.copyOfRange(0, identityAt) + v2.copyOfRange(identityAt + 2, v2.size)).also { it[0] = 1 }
-        EventStore(file(), aead).write("FLT1:" + java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(v1))
+    /** A team code with real keys and its entrance code, as written by v0.1.0. */
+    private val v010Codes: Map<String, String> = requireNotNull(javaClass.getResource("/fixtures/v0.1.0/keyed-codes.txt")).readText()
+        .lines().filter { it.isNotBlank() && !it.startsWith("#") }.associate { it.substringBefore(' ') to it.substringAfter(' ') }
 
-        assertEquals(EventMode.Team(team), repo().mode.value)
+    @Test
+    fun team_event_stored_by_v0_1_0_is_still_loaded_with_its_keys() = runBlocking<Unit> {
+        EventStore(file(), aead).write(v010Codes.getValue("team"))
+
+        val mode = repo().mode.value as EventMode.Team
+
+        assertEquals(EventInfo(EventId(123_456), "Kellerparty ✨", 1_765_000_000_000, 1_765_050_000_000, 1, listOf("Bar", "Garden", "Dance floor")), mode.team.event)
+        assertTrue(EventKeys.isUsable(mode.team))
+        assertEquals(v010Codes.getValue("entrance"), CodeFormat.encodeEntrance(mode.entrance))
         assertTrue("stored event is kept", file().exists())
     }
 
