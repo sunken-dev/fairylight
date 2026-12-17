@@ -89,6 +89,7 @@ import fairylight.sunken.dev.ui.join.homeFor
 import fairylight.sunken.dev.ui.theme.LocalReducedMotion
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 @Composable
@@ -548,14 +549,17 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                 fairylight.sunken.dev.ui.history.EventHistoryScreen(items, zones = mode.event?.zones.orEmpty(), onBack = { backStack.removeLastOrNull() })
             }
             entry<Route.AlertSettings> {
-                val prefs by container.alertPrefs.collectAsStateWithLifecycle()
-                val mode by container.events.mode.collectAsStateWithLifecycle()
-                val scope = rememberCoroutineScope()
-                val custom = prefs.soundUri?.takeUnless { it == fairylight.sunken.dev.team.AlertPrefs.PHONE_ALARM }
-                val customName = remember(custom) {
-                    custom?.let { uri -> runCatching { android.media.RingtoneManager.getRingtone(appContext, uri.toUri())?.getTitle(appContext) }.getOrNull() }
+                val vm = viewModel {
+                    fairylight.sunken.dev.ui.settings.AlertSettingsViewModel(
+                        settings = container.settings,
+                        event = container.events.mode.map { it.event },
+                        soundName = { uri -> android.media.RingtoneManager.getRingtone(appContext, uri.toUri())?.getTitle(appContext) },
+                        writes = container.appScope,
+                    )
                 }
-                val event = mode.event
+                val alertUi by vm.ui.collectAsStateWithLifecycle()
+                val prefs = alertUi.prefs
+                val event = alertUi.event
                 // Silent alarms override the rest; loud alarms and the app's sound can both apply.
                 val ruleNote = if (event?.silentAlarms == true) {
                     stringResource(R.string.alert_rule_silent)
@@ -566,17 +570,17 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                     ).joinToString(" ").ifEmpty { null }
                 }
                 val picker = rememberLauncherForActivityResult(PickAlertSound()) { picked ->
-                    if (picked != null) scope.launch { container.settings.setAlertSoundUri(picked.value) }
+                    if (picked != null) vm.pickedSound(picked.value)
                 }
                 val preview = remember { fairylight.sunken.dev.team.AlarmPreview(appContext) }
                 DisposableEffect(Unit) { onDispose { preview.stop() } }
                 AlertSettingsScreen(
                     prefs = prefs,
-                    customSoundName = customName,
-                    onRingWhenSilent = { scope.launch { container.settings.setRingWhenSilent(it) } },
-                    onAlertSound = { scope.launch { container.settings.setAlertSound(it) } },
-                    onUseAppSound = { scope.launch { container.settings.setAlertSoundUri(null) } },
-                    onUsePhoneSound = { scope.launch { container.settings.setAlertSoundUri(fairylight.sunken.dev.team.AlertPrefs.PHONE_ALARM) } },
+                    customSoundName = alertUi.customSoundName,
+                    onRingWhenSilent = vm::setRingWhenSilent,
+                    onAlertSound = vm::setAlertSound,
+                    onUseAppSound = vm::useAppSound,
+                    onUsePhoneSound = vm::usePhoneSound,
                     onPickSound = { picker.launch(prefs.soundUri) },
                     onPreviewAppSound = { preview.play() },
                     onBack = { backStack.removeLastOrNull() },
