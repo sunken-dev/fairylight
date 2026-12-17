@@ -13,6 +13,7 @@ import fairylight.sunken.dev.haptics.TileHaptics
 import fairylight.sunken.dev.service.MeshService
 import fairylight.sunken.dev.ui.guest.LockScreenCallScreen
 import fairylight.sunken.dev.ui.theme.FairylightTheme
+import fairylight.sunken.dev.ui.theme.enableDarkEdgeToEdge
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -26,6 +27,7 @@ class LockScreenCallActivity : ComponentActivity() {
     private val haptics by lazy { TileHaptics(applicationContext) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        enableDarkEdgeToEdge()
         super.onCreate(savedInstanceState)
         // The manifest covers Android 8.1+; Android 8.0 has only the window flag.
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O_MR1) {

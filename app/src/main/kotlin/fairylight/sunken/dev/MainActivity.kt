@@ -12,7 +12,7 @@ import fairylight.sunken.dev.service.MeshService
 import fairylight.sunken.dev.setup.meshPermissions
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
+import fairylight.sunken.dev.ui.theme.enableDarkEdgeToEdge
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.getValue
@@ -88,7 +88,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val splash = installSplashScreen()
-        enableEdgeToEdge()
+        enableDarkEdgeToEdge()
         super.onCreate(savedInstanceState)
         splash.setKeepOnScreenCondition { start == null }
         val container = (application as FairylightApp).container
