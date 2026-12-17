@@ -365,6 +365,7 @@
     <string name="find_not_heard">Not heard</string>
     <string name="find_closeness">Closeness: %1$d%%</string>
     <string name="network_title">Network</string>
+    <string name="network_empty">No phone has reported yet.</string>
     <string name="network_graph">Network graph: %1$s, %2$s</string>
     <plurals name="network_graph_devices">
         <item quantity="one">%1$d device</item>

@@ -4,6 +4,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -31,6 +32,13 @@ class NetworkScreenTest {
 
     private fun device(member: Long, role: DeviceRole, zone: Int? = null, name: String? = null, at: Long = now, others: Int = 0, vararg heard: Pair<Long?, Int>) =
         NetworkDevice(member, member.toInt(), role, zone?.let(::ZoneId), name, others, at, heard.map { HeardLink(it.first?.toInt() ?: 999, it.second, it.first) })
+
+    @Test
+    fun without_any_report_it_says_so() {
+        rule.setContent { FairylightTheme { NetworkScreen(event, emptyList(), now, onBack = {}) } }
+
+        rule.onNodeWithText("No phone has reported yet.").assertIsDisplayed()
+    }
 
     @Test
     @Config(qualifiers = "w411dp-h2400dp")

@@ -1,6 +1,9 @@
 package fairylight.sunken.dev.ui.team
 
 import androidx.compose.foundation.layout.Arrangement
+import fairylight.sunken.dev.ui.common.EmptyState
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.material.icons.filled.Place
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -77,6 +80,9 @@ fun NetworkScreen(event: EventInfo, devices: List<NetworkDevice>, wallNow: Long,
                     if (isolated > 0) GuestStatusCard(pluralStringResource(R.plurals.network_isolated, isolated, isolated), StatusTone.WARNING)
                     if (silent > 0) GuestStatusCard(pluralStringResource(R.plurals.network_silent, silent, silent), StatusTone.WARNING)
                 }
+            }
+            if (devices.isEmpty()) {
+                item(key = "empty") { EmptyState(rememberVectorPainter(Icons.Filled.Place), stringResource(R.string.network_empty)) }
             }
             items(sorted, key = { it.member }) { device -> DeviceCard(event, device, devices, wallNow) }
             if (devices.isNotEmpty()) item(key = "graph") { NetworkGraph(event, devices, wallNow) }

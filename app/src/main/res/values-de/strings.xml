@@ -363,6 +363,7 @@
     <string name="find_steady">Gleich weit</string>
     <string name="find_not_heard">Nicht gehört</string>
     <string name="find_closeness">Nähe: %1$d %%</string>
+    <string name="network_empty">Noch kein Handy hat sich gemeldet.</string>
     <string name="network_title">Netzwerk</string>
     <string name="network_graph">Netzwerkgrafik: %1$s, %2$s</string>
     <plurals name="network_graph_devices">
