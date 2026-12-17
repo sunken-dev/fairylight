@@ -52,6 +52,15 @@ class NetworkScreenTest {
     }
 
     @Test
+    fun the_graph_counts_devices_and_links_each_in_its_own_number() {
+        val devices = listOf(device(1, DeviceRole.ANCHOR, zone = 0))
+
+        rule.setContent { FairylightTheme { NetworkScreen(event, devices, now, onBack = {}) } }
+
+        rule.onNodeWithContentDescription("Network graph: 1 device, 0 links").assertExists()
+    }
+
+    @Test
     fun each_pair_of_devices_is_one_link_with_the_better_signal() {
         val devices = listOf(
             device(1, DeviceRole.ANCHOR, zone = 0, heard = arrayOf(2L to -85, null to -50)),

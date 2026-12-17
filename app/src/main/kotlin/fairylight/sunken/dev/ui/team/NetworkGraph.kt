@@ -78,7 +78,11 @@ fun NetworkGraph(event: EventInfo, devices: List<NetworkDevice>, wallNow: Long, 
     val scheme = MaterialTheme.colorScheme
     val labelStyle = MaterialTheme.typography.labelSmall.copy(color = scheme.onSurface)
     val edges = remember(devices) { graphEdges(devices) }
-    val description = pluralStringResource(R.plurals.network_graph, edges.size, devices.size, edges.size)
+    val description = stringResource(
+        R.string.network_graph,
+        pluralStringResource(R.plurals.network_graph_devices, devices.size, devices.size),
+        pluralStringResource(R.plurals.network_graph_links, edges.size, edges.size),
+    )
     val ordered = remember(devices) { devices.sortedWith(compareBy<NetworkDevice> { it.role != TeamMessage.DeviceRole.ANCHOR }.thenBy { it.member }) }
     val resources = androidx.compose.ui.platform.LocalResources.current
     val labels = ordered.associate { it.member to graphLabel(event, it) { percent -> resources.getString(R.string.battery_percent, percent) } }
