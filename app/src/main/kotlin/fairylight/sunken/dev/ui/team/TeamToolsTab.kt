@@ -92,8 +92,9 @@ private fun TeammateRow(status: MemberStatus, wallNow: Long, battery: BatteryLev
             else -> R.string.team_status_free
         },
     )
+    // Red stays for what needs action now (calls, missing persons); busy is just a state.
     val (pill, onPill) = if (status.busy) {
-        MaterialTheme.colorScheme.errorContainer to MaterialTheme.colorScheme.onErrorContainer
+        MaterialTheme.colorScheme.secondaryContainer to MaterialTheme.colorScheme.onSecondaryContainer
     } else {
         MaterialTheme.colorScheme.tertiaryContainer to MaterialTheme.colorScheme.onTertiaryContainer
     }
@@ -121,8 +122,8 @@ private fun TeammateRow(status: MemberStatus, wallNow: Long, battery: BatteryLev
                 }
             }
             if (status.left) {
-                // Left: an empty pill with a dotted red outline, so it reads as "no longer here".
-                val outline = MaterialTheme.colorScheme.error
+                // Left: an empty pill with a dotted outline, so it reads as "no longer here".
+                val outline = MaterialTheme.colorScheme.outline
                 Text(
                     state,
                     style = MaterialTheme.typography.labelLarge,

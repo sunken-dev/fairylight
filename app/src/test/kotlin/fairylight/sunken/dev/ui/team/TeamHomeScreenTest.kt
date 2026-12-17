@@ -247,6 +247,33 @@ class TeamHomeScreenTest {
         assertNotCut("Beschäftigt")
     }
 
+    /** The colour of the last text [text] on screen (lists come after the controls above them). */
+    private fun textColorOf(text: String): androidx.compose.ui.graphics.Color {
+        val results = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+        rule.onAllNodesWithText(text, useUnmergedTree = true).fetchSemanticsNodes().last { it.layoutInfo.isPlaced }
+            .config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action!!.invoke(results)
+        return results.single().layoutInput.style.color
+    }
+
+    @Test
+    fun busy_and_left_teammates_are_not_shown_in_the_alarm_colour() {
+        var scheme: androidx.compose.material3.ColorScheme? = null
+        val statuses = listOf(
+            fairylight.core.team.MemberStatus(1, "Kim", busy = true, lastHeardWall = now),
+            fairylight.core.team.MemberStatus(2, "Sam", busy = false, lastHeardWall = now, left = true),
+        )
+        rule.setContent {
+            FairylightTheme {
+                scheme = androidx.compose.material3.MaterialTheme.colorScheme
+                TeamHomeScreen(team = team, deviceSecure = true, ui = TeamUi.EMPTY.copy(monoNow = now, wallNow = now, statuses = statuses), onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {})
+            }
+        }
+        rule.onNode(hasText("People") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)).performClick()
+
+        assertEquals(scheme!!.onSecondaryContainer, textColorOf("Busy"))
+        assertEquals(scheme!!.outline, textColorOf("Has left"))
+    }
+
     @Test
     fun no_alerts_explains_that_the_phone_rings() {
         show()
