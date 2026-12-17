@@ -196,6 +196,48 @@ class BulbButtonTest {
     }
 
     @Test
+    fun a_held_finger_may_drift_a_little_even_on_a_scrolling_screen() {
+        val scroll = androidx.compose.foundation.ScrollState(0)
+        rule.mainClock.autoAdvance = false
+        rule.setContent {
+            FairylightTheme {
+                Box(Modifier.height(400.dp)) {
+                    Column(Modifier.verticalScroll(scroll)) {
+                        Spacer(Modifier.height(100.dp))
+                        BulbButton(onTriggered = { triggered++ }, enabled = true)
+                        Spacer(Modifier.height(1_000.dp))
+                    }
+                }
+            }
+        }
+        val step = with(rule.density) { 10.dp.toPx() }
+        bulb().performTouchInput { down(center) }
+        rule.mainClock.advanceTimeBy(300)
+        repeat(3) {
+            bulb().performTouchInput { moveBy(androidx.compose.ui.geometry.Offset(0f, step)) }
+            rule.mainClock.advanceTimeBy(100)
+        }
+        rule.mainClock.advanceTimeBy(1_600)
+        bulb().performTouchInput { up() }
+        rule.mainClock.advanceTimeBy(100)
+
+        assertEquals(1, triggered)
+        assertEquals(0, scroll.value)
+    }
+
+    @Test
+    fun drifting_far_from_where_the_hold_started_cancels() {
+        show()
+        val far = with(rule.density) { 60.dp.toPx() }
+        bulb().performTouchInput { down(center) }
+        rule.mainClock.advanceTimeBy(300)
+        bulb().performTouchInput { moveBy(androidx.compose.ui.geometry.Offset(far, 0f)) }
+        rule.mainClock.advanceTimeBy(3_000)
+
+        assertEquals(0, triggered)
+    }
+
+    @Test
     fun keyboard_enter_asks_for_confirmation() {
         show()
         bulb().requestFocus()

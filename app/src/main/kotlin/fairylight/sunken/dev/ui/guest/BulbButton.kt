@@ -85,7 +85,8 @@ import kotlinx.coroutines.launch
 
 /**
  * The guest's help button. Holding it for [holdMillis] calls [onTriggered] once; releasing
- * early, sliding off, a parent scrolling, or the bulb becoming disabled cancels.
+ * early, sliding off or drifting more than 48 dp, a parent scrolling before the finger came to
+ * rest, or the bulb becoming disabled cancels.
  * Accessibility services and keyboards (Enter, Space, D-pad centre) get the same function
  * behind a confirmation dialog, because holding is not possible for everyone.
  */
@@ -219,7 +220,9 @@ fun BulbButton(
                 // gesture (e.g. the bulb becoming disabled) also stops the timer.
                 coroutineScope {
                     awaitEachGesture {
-                        awaitFirstDown()
+                        val down = awaitFirstDown()
+                        val maxDrift = MAX_DRIFT.toPx()
+                        var grabbed = false
                         pressed = true
                         reportInUse()
                         val holdJob = launch {
@@ -233,9 +236,15 @@ fun BulbButton(
                         }
                         try {
                             while (true) {
-                                // Final pass: a scrolling parent has had its chance to consume the move.
+                                // A finger that stays a moment is a hold: from then on the firefly keeps the
+                                // touch, so a scrolling parent never takes it and a small drift is fine.
+                                val main = awaitPointerEvent(PointerEventPass.Main).changes.first()
+                                if (main.pressed && main.uptimeMillis - down.uptimeMillis >= GRAB_AFTER_MILLIS) grabbed = true
+                                if (grabbed) main.consume()
+                                // Final pass: before the grab, a scrolling parent has had its chance to take the move.
                                 val change = awaitPointerEvent(PointerEventPass.Final).changes.first()
-                                val cancelled = !change.pressed || change.isConsumed || !change.position.isInside(size)
+                                val drift = (change.position - down.position).getDistance()
+                                val cancelled = !change.pressed || (!grabbed && change.isConsumed) || drift > maxDrift || !change.position.isInside(size)
                                 if (cancelled) break
                             }
                         } finally {
@@ -323,6 +332,12 @@ fun wingFlapDegrees(progress: Float): Float {
     // The wings beat clearly from the first touch and widen from there.
     return if (p == 0f) 0f else 8f + 8f * p
 }
+
+/** How long a finger has to rest before the firefly keeps the touch from a scrolling parent. */
+private const val GRAB_AFTER_MILLIS = 200L
+
+/** How far a held finger may drift (a tremor, a nudge in the crowd) before the hold is cancelled. */
+private val MAX_DRIFT = 48.dp
 
 private val TOUCH_WIDTH = 420.dp
 private val TOUCH_HEIGHT = 300.dp
