@@ -63,8 +63,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.semantics.error
+import fairylight.sunken.dev.ui.common.announces
+import fairylight.sunken.dev.ui.common.readByLiveRegion
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -99,20 +103,27 @@ fun NewEventScreen(viewModel: NewEventViewModel, deviceSecure: () -> Boolean, on
     val nameArea = remember { BringIntoViewRequester() }
     val endArea = remember { BringIntoViewRequester() }
     val zonesArea = remember { BringIntoViewRequester() }
+    val nameFocus = remember { FocusRequester() }
+    val endFocus = remember { FocusRequester() }
+    val zonesFocus = remember { FocusRequester() }
     fun shown(vararg errors: NewEventError) = if (triedToCreate) state.errors.firstOrNull { it in errors } else null
     val nameError = shown(NewEventError.NAME_MISSING, NewEventError.NAME_TOO_LONG)
     val endError = shown(NewEventError.END_IN_PAST, NewEventError.TOO_LONG)
     val zonesError = shown(NewEventError.NO_ZONES)
     val createError = shown(NewEventError.NO_SCREEN_LOCK, NewEventError.NOT_SAVED)
-    // A tap on Create that fails brings the first problem into view; the bar itself names the rest.
+    // A tap on Create that fails brings the first problem into view and moves the focus there, so a
+    // screen reader says it; the bar itself names the rest.
     LaunchedEffect(createTaps) {
         if (createTaps == 0) return@LaunchedEffect
         val errors = viewModel.state.value.errors
-        when {
-            errors.any { it == NewEventError.NAME_MISSING || it == NewEventError.NAME_TOO_LONG } -> nameArea.bringIntoView()
-            errors.any { it == NewEventError.END_IN_PAST || it == NewEventError.TOO_LONG } -> endArea.bringIntoView()
-            NewEventError.NO_ZONES in errors -> zonesArea.bringIntoView()
+        val (area, focus) = when {
+            errors.any { it == NewEventError.NAME_MISSING || it == NewEventError.NAME_TOO_LONG } -> nameArea to nameFocus
+            errors.any { it == NewEventError.END_IN_PAST || it == NewEventError.TOO_LONG } -> endArea to endFocus
+            NewEventError.NO_ZONES in errors -> zonesArea to zonesFocus
+            else -> return@LaunchedEffect
         }
+        area.bringIntoView()
+        focus.requestFocus()
     }
     val zone = ZoneId.systemDefault()
     val end = Instant.ofEpochMilli(state.endMillis).atZone(zone)
@@ -133,13 +144,14 @@ fun NewEventScreen(viewModel: NewEventViewModel, deviceSecure: () -> Boolean, on
         },
         // Always in reach, however many zones the list holds.
         bottomBar = {
-            StickyBar {
-                if (createError != null) {
+            val createErrorText = createError?.let { errorText(it) }
+            StickyBar(Modifier.announces(createErrorText.orEmpty())) {
+                if (createErrorText != null) {
                     Text(
-                        errorText(createError),
+                        createErrorText,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+                        modifier = Modifier.fillMaxWidth().readByLiveRegion(),
                     )
                 }
                 Button(
@@ -164,20 +176,25 @@ fun NewEventScreen(viewModel: NewEventViewModel, deviceSecure: () -> Boolean, on
                 isError = nameError != null,
                 supportingText = nameError?.let { { Text(errorText(it)) } },
                 singleLine = true,
-                modifier = Modifier.fillMaxWidth().bringIntoViewRequester(nameArea),
+                modifier = Modifier.fillMaxWidth().bringIntoViewRequester(nameArea).focusRequester(nameFocus),
             )
             Column(Modifier.bringIntoViewRequester(endArea), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 SectionHeader(stringResource(R.string.organizer_end))
+                val endErrorText = endError?.let { errorText(it) }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { pickDate = true }) {
+                    OutlinedButton(
+                        onClick = { pickDate = true },
+                        // Focusable also by touch, so a failed Create can move the focus here.
+                        modifier = Modifier.focusRequester(endFocus).focusProperties { canFocus = true }.semantics { if (endErrorText != null) error(endErrorText) },
+                    ) {
                         Text(end.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)))
                     }
                     OutlinedButton(onClick = { pickTime = true }) {
                         Text(end.format(fairylight.sunken.dev.ui.team.CLOCK_24H))
                     }
                 }
-                if (endError != null) {
-                    Text(errorText(endError), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+                if (endErrorText != null) {
+                    Text(endErrorText, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
                 }
             }
             Text(
@@ -317,7 +334,7 @@ fun NewEventScreen(viewModel: NewEventViewModel, deviceSecure: () -> Boolean, on
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { add() }),
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).focusRequester(zonesFocus),
                 )
                 Button(onClick = add, enabled = state.zones.size < EventInfo.MAX_NEW_ZONES, modifier = Modifier.padding(top = 8.dp)) { Text(stringResource(R.string.organizer_add)) }
             }

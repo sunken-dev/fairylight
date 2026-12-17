@@ -16,6 +16,12 @@ import fairylight.sunken.dev.event.EventRepository
 import fairylight.sunken.dev.event.EventStore
 import fairylight.sunken.dev.ui.theme.FairylightTheme
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.isFocused
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.semantics.SemanticsProperties
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -74,6 +80,54 @@ class NewEventScreenTest {
         rule.onNodeWithText("Create event").performClick()
 
         rule.onNodeWithText("Team mode needs a screen lock", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    @org.robolectric.annotation.Config(qualifiers = "w360dp-h640dp")
+    fun a_failed_create_moves_the_focus_to_the_missing_name() {
+        val vm = newViewModel()
+        vm.setName("")
+        rule.setContent { FairylightTheme { NewEventScreen(vm, deviceSecure = { true }, onCreated = {}, onBack = {}) } }
+
+        rule.onNodeWithText("Create event").performClick()
+
+        rule.onNode(isFocused()).assert(hasText("Event name"))
+    }
+
+    @Test
+    @org.robolectric.annotation.Config(qualifiers = "w360dp-h640dp")
+    fun a_failed_create_moves_the_focus_to_the_end_in_the_past_and_names_the_problem_there() {
+        val vm = newViewModel(now = 10 * 3_600_000L, end = 3_600_000L)
+        rule.setContent { FairylightTheme { NewEventScreen(vm, deviceSecure = { true }, onCreated = {}, onBack = {}) } }
+
+        rule.onNodeWithText("Create event").performClick()
+
+        rule.onNode(isFocused()).assert(SemanticsMatcher.expectValue(SemanticsProperties.Error, "The end must be in the future."))
+    }
+
+    @Test
+    @org.robolectric.annotation.Config(qualifiers = "w360dp-h640dp")
+    fun a_failed_create_moves_the_focus_to_the_zones_when_there_are_none() {
+        val vm = newViewModel(zones = emptyList())
+        rule.setContent { FairylightTheme { NewEventScreen(vm, deviceSecure = { true }, onCreated = {}, onBack = {}) } }
+
+        rule.onNodeWithText("Create event").performClick()
+
+        rule.onNode(isFocused()).assert(hasText("New zone"))
+    }
+
+    @Test
+    fun the_problem_next_to_the_button_is_announced_by_the_live_region_that_was_already_there() {
+        val vm = newViewModel()
+        rule.setContent { FairylightTheme { NewEventScreen(vm, deviceSecure = { false }, onCreated = {}, onBack = {}) } }
+        val regions = rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion)).fetchSemanticsNodes().map { it.id }
+
+        rule.onNodeWithText("Create event").performClick()
+
+        val region = rule.onNode(
+            SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion) and hasContentDescription("Team mode needs a screen lock", substring = true),
+        ).fetchSemanticsNode()
+        org.junit.Assert.assertTrue("${region.id} in $regions", region.id in regions)
     }
 
     private fun colorOf(text: String): androidx.compose.ui.graphics.Color {
