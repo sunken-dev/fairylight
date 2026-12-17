@@ -10,7 +10,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -45,7 +48,8 @@ class AlertSettingsViewModelTest {
 
     private fun TestScope.viewModel(settings: SettingsRepository, writes: CoroutineScope) = AlertSettingsViewModel(
         settings = settings,
-        event = kotlinx.coroutines.flow.flowOf(null),
+        prefs = settings.alertPrefs.stateIn(backgroundScope, SharingStarted.Eagerly, AlertPrefs()),
+        event = MutableStateFlow(null),
         soundName = { uri -> lookedUp += uri; "Chimes" },
         writes = writes,
         io = StandardTestDispatcher(testScheduler),
@@ -83,6 +87,22 @@ class AlertSettingsViewModelTest {
         assertEquals(emptyList<String>(), lookedUp)
         vm.viewModelScope.cancel()
         job.cancel()
+    }
+
+    @Test
+    fun the_screen_starts_with_the_choice_already_read() = runTest(dispatcher) {
+        val vm = AlertSettingsViewModel(
+            settings = settings(Job()),
+            prefs = MutableStateFlow(AlertPrefs(sound = AlertSound.VIBRATE_ONLY)),
+            event = MutableStateFlow(null),
+            soundName = { null },
+            writes = backgroundScope,
+        )
+
+        val first = vm.ui.value
+
+        assertEquals(AlertSound.VIBRATE_ONLY, first.prefs.sound)
+        vm.viewModelScope.cancel()
     }
 
     @Test

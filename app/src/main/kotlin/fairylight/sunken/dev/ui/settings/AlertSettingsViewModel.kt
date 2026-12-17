@@ -9,7 +9,6 @@ import fairylight.sunken.dev.team.AlertSound
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -33,19 +32,21 @@ data class AlertSettingsUi(
  */
 class AlertSettingsViewModel(
     private val settings: SettingsRepository,
-    event: Flow<EventInfo?>,
+    /** The stored choice, already read, so the first frame shows it. */
+    prefs: StateFlow<AlertPrefs>,
+    event: StateFlow<EventInfo?>,
     private val soundName: (uri: String) -> String?,
     private val writes: CoroutineScope,
     private val io: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
-    private val customSoundName = settings.alertPrefs
+    private val customSoundName = prefs
         .map { it.soundUri?.takeUnless { uri -> uri == AlertPrefs.PHONE_ALARM } }
         .distinctUntilChanged()
         .map { uri -> uri?.let { withContext(io) { runCatching { soundName(it) }.getOrNull() } } }
 
-    val ui: StateFlow<AlertSettingsUi> = combine(settings.alertPrefs, customSoundName, event) { prefs, name, info ->
-        AlertSettingsUi(prefs, name, info)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AlertSettingsUi())
+    val ui: StateFlow<AlertSettingsUi> = combine(prefs, customSoundName, event) { current, name, info ->
+        AlertSettingsUi(current, name, info)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AlertSettingsUi(prefs.value, event = event.value))
 
     fun setRingWhenSilent(ring: Boolean) = save { setRingWhenSilent(ring) }
 

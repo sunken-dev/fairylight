@@ -157,6 +157,10 @@ class AppContainer(
         currentEventId.flatMapLatest { id -> id?.let(settings::wristNumber) ?: flowOf(null) }.stateIn(appScope, SharingStarted.Eagerly, null)
     }
 
+    /** Tonight's event; null without one. */
+    val currentEvent: StateFlow<fairylight.core.event.EventInfo?> =
+        events.mode.map { it.event }.stateIn(appScope, SharingStarted.Eagerly, events.mode.value.event)
+
     val currentEventId: StateFlow<EventId?> =
         events.mode.map { it.event?.eventId }.stateIn(appScope, SharingStarted.Eagerly, events.mode.value.event?.eventId)
 

@@ -89,7 +89,6 @@ import fairylight.sunken.dev.ui.join.homeFor
 import fairylight.sunken.dev.ui.theme.LocalReducedMotion
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 @Composable
@@ -552,7 +551,8 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                 val vm = viewModel {
                     fairylight.sunken.dev.ui.settings.AlertSettingsViewModel(
                         settings = container.settings,
-                        event = container.events.mode.map { it.event },
+                        prefs = container.alertPrefs,
+                        event = container.currentEvent,
                         soundName = { uri -> android.media.RingtoneManager.getRingtone(appContext, uri.toUri())?.getTitle(appContext) },
                         writes = container.appScope,
                     )
