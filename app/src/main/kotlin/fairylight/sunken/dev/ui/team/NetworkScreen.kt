@@ -83,9 +83,11 @@ fun NetworkScreen(event: EventInfo, devices: List<NetworkDevice>, wallNow: Long,
             }
             if (devices.isEmpty()) {
                 item(key = "empty") { EmptyState(rememberVectorPainter(Icons.Filled.Place), stringResource(R.string.network_empty)) }
+            } else {
+                // The overview first, the details of each device below it.
+                item(key = "graph") { NetworkGraph(event, devices, wallNow) }
             }
             items(sorted, key = { it.member }) { device -> DeviceCard(event, device, devices, wallNow) }
-            if (devices.isNotEmpty()) item(key = "graph") { NetworkGraph(event, devices, wallNow) }
         }
     }
 }

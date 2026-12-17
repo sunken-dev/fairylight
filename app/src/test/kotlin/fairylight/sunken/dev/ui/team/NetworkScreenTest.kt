@@ -42,6 +42,18 @@ class NetworkScreenTest {
 
     @Test
     @Config(qualifiers = "w411dp-h2400dp")
+    fun the_overview_graph_comes_before_the_list_of_devices() {
+        val devices = listOf(device(1, DeviceRole.ANCHOR, zone = 0, heard = arrayOf(2L to -60)), device(2, DeviceRole.TEAM, name = "Kim", heard = arrayOf(1L to -60)))
+        rule.setContent { FairylightTheme { NetworkScreen(event, devices, now, onBack = {}) } }
+
+        val graph = rule.onNodeWithContentDescription("Network graph", substring = true).fetchSemanticsNode().boundsInRoot
+        val lowestKim = rule.onAllNodesWithText("Kim", substring = true, useUnmergedTree = true).fetchSemanticsNodes().maxOf { it.boundsInRoot.top }
+
+        org.junit.Assert.assertTrue("graph $graph above Kim's card at $lowestKim", graph.bottom <= lowestKim)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h2400dp")
     fun shows_who_hears_whom_and_flags_cut_off_and_silent_devices() {
         val devices = listOf(
             device(1, DeviceRole.ANCHOR, zone = 0, others = 12, heard = arrayOf(2L to -60)),
