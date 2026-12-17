@@ -1,6 +1,7 @@
 package fairylight.sunken.dev.ui.team
 
 import fairylight.sunken.dev.ui.theme.FireflyLight
+import fairylight.sunken.dev.ui.theme.card
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -87,7 +88,7 @@ fun NetworkGraph(event: EventInfo, devices: List<NetworkDevice>, wallNow: Long, 
     val resources = androidx.compose.ui.platform.LocalResources.current
     val labels = ordered.associate { it.member to graphLabel(event, it) { percent -> resources.getString(R.string.battery_percent, percent) } }
     val silent = silentMembers(devices, wallNow, event)
-    Surface(shape = MaterialTheme.shapes.extraLarge, color = scheme.surfaceContainerLow, modifier = modifier.fillMaxWidth()) {
+    Surface(shape = MaterialTheme.shapes.card, color = scheme.surfaceContainerLow, modifier = modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Canvas(Modifier.fillMaxWidth().height(320.dp).semantics { contentDescription = description }) {
                 if (ordered.isEmpty()) return@Canvas

@@ -37,6 +37,7 @@ import fairylight.sunken.dev.R
 import fairylight.sunken.dev.ui.common.AppTopBar
 import fairylight.sunken.dev.ui.guest.GuestStatusCard
 import fairylight.sunken.dev.ui.guest.StatusTone
+import fairylight.sunken.dev.ui.theme.card
 
 /**
  * A device that missed three heartbeats is shown as silent, and its links as broken. Team phones
@@ -109,7 +110,7 @@ private fun DeviceCard(event: EventInfo, device: NetworkDevice, all: List<Networ
     val warn = silent || cutOff
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.extraLarge,
+        shape = MaterialTheme.shapes.card,
         colors = CardDefaults.cardColors(
             containerColor = if (warn) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceContainer,
             contentColor = if (warn) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSurface,
