@@ -15,6 +15,7 @@ import fairylight.sunken.dev.crypto.EventKeys
 import fairylight.sunken.dev.event.EventRepository
 import fairylight.sunken.dev.event.EventStore
 import fairylight.sunken.dev.ui.theme.FairylightTheme
+import androidx.compose.ui.test.assertIsDisplayed
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -23,6 +24,57 @@ import org.junit.runner.RunWith
 class NewEventScreenTest {
     @get:Rule
     val rule = createComposeRule()
+
+    private fun newViewModel(zones: List<String> = listOf("Meeting point", "Bar"), now: Long = 0L, end: Long = 3_600_000L): NewEventViewModel {
+        val aead = KeysetHandle.generateNew(PredefinedAeadParameters.AES256_GCM, EventKeys.config).getPrimitive(EventKeys.config, Aead::class.java)
+        return NewEventViewModel(EventRepository(EventStore(null, aead)) { now }, wallClock = { now }, defaultZones = zones, defaultEnd = end)
+    }
+
+    @Test
+    @org.robolectric.annotation.Config(qualifiers = "w360dp-h640dp")
+    fun create_without_zones_shows_the_problem_at_the_zones() {
+        val vm = newViewModel(zones = emptyList())
+        rule.setContent { FairylightTheme { NewEventScreen(vm, deviceSecure = { true }, onCreated = {}, onBack = {}) } }
+
+        rule.onNodeWithText("Create event").performClick()
+
+        rule.onNodeWithText("Add at least one zone.").assertIsDisplayed()
+    }
+
+    @Test
+    @org.robolectric.annotation.Config(qualifiers = "w360dp-h640dp")
+    fun create_with_an_end_in_the_past_shows_the_problem_at_the_end_and_scrolls_back_to_it() {
+        val vm = newViewModel(now = 10 * 3_600_000L, end = 3_600_000L)
+        rule.setContent { FairylightTheme { NewEventScreen(vm, deviceSecure = { true }, onCreated = {}, onBack = {}) } }
+        rule.onNodeWithText("New zone").performScrollTo()
+
+        rule.onNodeWithText("Create event").performClick()
+
+        rule.onNodeWithText("The end must be in the future.").assertIsDisplayed()
+    }
+
+    @Test
+    @org.robolectric.annotation.Config(qualifiers = "w360dp-h640dp")
+    fun create_without_a_name_marks_the_name() {
+        val vm = newViewModel()
+        vm.setName("")
+        rule.setContent { FairylightTheme { NewEventScreen(vm, deviceSecure = { true }, onCreated = {}, onBack = {}) } }
+
+        rule.onNodeWithText("Create event").performClick()
+
+        rule.onNodeWithText("Give the event a name.").assertIsDisplayed()
+    }
+
+    @Test
+    @org.robolectric.annotation.Config(qualifiers = "w360dp-h640dp")
+    fun create_without_a_screen_lock_says_so_next_to_the_button() {
+        val vm = newViewModel()
+        rule.setContent { FairylightTheme { NewEventScreen(vm, deviceSecure = { false }, onCreated = {}, onBack = {}) } }
+
+        rule.onNodeWithText("Create event").performClick()
+
+        rule.onNodeWithText("Team mode needs a screen lock", substring = true).assertIsDisplayed()
+    }
 
     @Test
     fun says_that_the_codes_last_beyond_the_party_end_and_why() {

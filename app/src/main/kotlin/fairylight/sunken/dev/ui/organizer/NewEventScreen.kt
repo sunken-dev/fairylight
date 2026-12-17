@@ -58,6 +58,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -70,8 +75,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fairylight.sunken.dev.R
-import fairylight.sunken.dev.ui.guest.GuestStatusCard
-import fairylight.sunken.dev.ui.guest.StatusTone
 import java.time.Instant
 import java.time.LocalTime
 import java.time.ZoneId
@@ -90,6 +93,25 @@ fun NewEventScreen(viewModel: NewEventViewModel, deviceSecure: () -> Boolean, on
     var pickDate by rememberSaveable { mutableStateOf(false) }
     var pickTime by rememberSaveable { mutableStateOf(false) }
     var triedToCreate by rememberSaveable { mutableStateOf(false) }
+    var createTaps by rememberSaveable { mutableIntStateOf(0) }
+    val nameArea = remember { BringIntoViewRequester() }
+    val endArea = remember { BringIntoViewRequester() }
+    val zonesArea = remember { BringIntoViewRequester() }
+    fun shown(vararg errors: NewEventError) = if (triedToCreate) state.errors.firstOrNull { it in errors } else null
+    val nameError = shown(NewEventError.NAME_MISSING, NewEventError.NAME_TOO_LONG)
+    val endError = shown(NewEventError.END_IN_PAST, NewEventError.TOO_LONG)
+    val zonesError = shown(NewEventError.NO_ZONES)
+    val createError = shown(NewEventError.NO_SCREEN_LOCK, NewEventError.NOT_SAVED)
+    // A tap on Create that fails brings the first problem into view; the bar itself names the rest.
+    LaunchedEffect(createTaps) {
+        if (createTaps == 0) return@LaunchedEffect
+        val errors = viewModel.state.value.errors
+        when {
+            errors.any { it == NewEventError.NAME_MISSING || it == NewEventError.NAME_TOO_LONG } -> nameArea.bringIntoView()
+            errors.any { it == NewEventError.END_IN_PAST || it == NewEventError.TOO_LONG } -> endArea.bringIntoView()
+            NewEventError.NO_ZONES in errors -> zonesArea.bringIntoView()
+        }
+    }
     val zone = ZoneId.systemDefault()
     val end = Instant.ofEpochMilli(state.endMillis).atZone(zone)
 
@@ -109,10 +131,19 @@ fun NewEventScreen(viewModel: NewEventViewModel, deviceSecure: () -> Boolean, on
         // Always in reach, however many zones the list holds.
         bottomBar = {
             StickyBar {
+                if (createError != null) {
+                    Text(
+                        errorText(createError),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+                    )
+                }
                 Button(
                     onClick = {
                         triedToCreate = true
                         viewModel.create(deviceSecure())
+                        createTaps++
                     },
                     modifier = Modifier.fillMaxWidth(),
                 ) { Text(stringResource(R.string.organizer_create)) }
@@ -127,17 +158,23 @@ fun NewEventScreen(viewModel: NewEventViewModel, deviceSecure: () -> Boolean, on
                 value = state.name,
                 onValueChange = viewModel::setName,
                 label = { Text(stringResource(R.string.organizer_name)) },
-                isError = triedToCreate && state.errors.any { it == NewEventError.NAME_MISSING || it == NewEventError.NAME_TOO_LONG },
+                isError = nameError != null,
+                supportingText = nameError?.let { { Text(errorText(it)) } },
                 singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().bringIntoViewRequester(nameArea),
             )
-            Text(stringResource(R.string.organizer_end), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { pickDate = true }) {
-                    Text(end.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)))
+            Column(Modifier.bringIntoViewRequester(endArea), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Text(stringResource(R.string.organizer_end), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { pickDate = true }) {
+                        Text(end.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)))
+                    }
+                    OutlinedButton(onClick = { pickTime = true }) {
+                        Text(end.format(fairylight.sunken.dev.ui.team.CLOCK_24H))
+                    }
                 }
-                OutlinedButton(onClick = { pickTime = true }) {
-                    Text(end.format(fairylight.sunken.dev.ui.team.CLOCK_24H))
+                if (endError != null) {
+                    Text(errorText(endError), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
                 }
             }
             Text(
@@ -253,7 +290,7 @@ fun NewEventScreen(viewModel: NewEventViewModel, deviceSecure: () -> Boolean, on
             }
             Text(stringResource(R.string.organizer_zones), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
             // The input sits above the list, so adding zones never moves it.
-            Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.bringIntoViewRequester(zonesArea), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 val add = {
                     zoneProblem = viewModel.addZone(zoneInput)
                     if (zoneProblem == null) zoneInput = ""
@@ -265,9 +302,13 @@ fun NewEventScreen(viewModel: NewEventViewModel, deviceSecure: () -> Boolean, on
                         zoneProblem = null
                     },
                     label = { Text(stringResource(R.string.organizer_add_zone)) },
-                    isError = zoneProblem != null,
+                    isError = zoneProblem != null || zonesError != null,
                     supportingText = {
-                        Text(zoneProblem?.let { zoneProblemText(it) } ?: pluralStringResource(R.plurals.organizer_zone_count, EventInfo.MAX_NEW_ZONE_LENGTH, state.zones.size, EventInfo.MAX_NEW_ZONES, EventInfo.MAX_NEW_ZONE_LENGTH))
+                        Text(
+                            zoneProblem?.let { zoneProblemText(it) }
+                                ?: zonesError?.let { errorText(it) }
+                                ?: pluralStringResource(R.plurals.organizer_zone_count, EventInfo.MAX_NEW_ZONE_LENGTH, state.zones.size, EventInfo.MAX_NEW_ZONES, EventInfo.MAX_NEW_ZONE_LENGTH),
+                        )
                     },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
@@ -287,9 +328,6 @@ fun NewEventScreen(viewModel: NewEventViewModel, deviceSecure: () -> Boolean, on
                         },
                     )
                 }
-            }
-            if (triedToCreate) {
-                state.errors.forEach { GuestStatusCard(errorText(it), StatusTone.WARNING) }
             }
         }
     }
