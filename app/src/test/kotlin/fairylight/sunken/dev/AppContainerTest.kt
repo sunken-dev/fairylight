@@ -65,7 +65,7 @@ class AppContainerTest {
     private fun entranceText(team: TeamCode) = CodeFormat.encodeEntrance(EventKeys.entranceFor(team))
 
     private fun storeEvent(aead: Aead, text: String) {
-        EventStore(File(context.filesDir, "event.bin"), aead).write(text)
+        EventStore(File(tmp.root, "event.bin"), aead).write(text)
     }
 
     private fun withContainer(
@@ -114,6 +114,14 @@ class AppContainerTest {
     }
 
     @Test
+    fun the_event_is_stored_in_the_files_folder_the_container_is_given() = withContainer { container ->
+        container.events.createEvent(info(20))
+        runCurrent()
+
+        assertTrue(File(tmp.root, "event.bin").isFile)
+    }
+
+    @Test
     fun scanning_an_entrance_code_lets_the_real_tracker_verify_replies() = withContainer { container ->
         container.events.applyScanned(entranceText(EventKeys.newEvent(info(3))), deviceSecure = false)
         runCurrent()
@@ -135,7 +143,7 @@ class AppContainerTest {
 
     @Test
     fun alert_without_event_is_not_restored_at_start() {
-        OpenAlertStore(File(context.filesDir, "open-alert"))
+        OpenAlertStore(File(tmp.root, "open-alert"))
             .save(OpenAlert(MessageId(42), GuestPhase.SENT, sentAt = 1, receivedAt = null, boot = 0, eventId = null))
 
         withContainer(aead = null) { container ->
@@ -150,7 +158,7 @@ class AppContainerTest {
         val aead = newAead()
         val expired = EventKeys.newEvent(info(9, createdAt = wall - 10 * hour, expiresAt = wall - 10 * 60_000L))
         storeEvent(aead, entranceText(expired))
-        OpenAlertStore(File(context.filesDir, "open-alert"))
+        OpenAlertStore(File(tmp.root, "open-alert"))
             .save(OpenAlert(MessageId(43), GuestPhase.SENT, sentAt = 1, receivedAt = null, boot = 0, eventId = EventId(9)))
         return aead
     }
@@ -196,7 +204,7 @@ class AppContainerTest {
         val aead = newAead()
         storeEvent(aead, entranceText(EventKeys.newEvent(info(15))))
         val cancel = GuestCancel(MessageId(77), ByteArray(16) { 3 })
-        SentCancelStore(File(context.filesDir, "sent-cancels")).save(EventId(15), listOf(cancel))
+        SentCancelStore(File(tmp.root, "sent-cancels")).save(EventId(15), listOf(cancel))
 
         withContainer(aead) { container ->
             runCurrent()
@@ -365,7 +373,7 @@ class AppContainerTest {
     fun a_switch_that_cannot_be_saved_keeps_the_team_phone() = withContainer { container ->
         container.events.createEvent(info(14))
         runCurrent()
-        val stored = File(context.filesDir, "event.bin")
+        val stored = File(tmp.root, "event.bin")
         // A directory where the event file belongs: saving the guest-mode choice fails.
         stored.delete()
         File(stored, "blocker").apply { parentFile!!.mkdirs(); writeText("x") }
@@ -432,7 +440,7 @@ class AppContainerTest {
 
     @Test
     fun leaving_the_event_clears_the_open_alert() = withContainer { container ->
-        val openAlert = File(context.filesDir, "open-alert")
+        val openAlert = File(tmp.root, "open-alert")
         container.events.applyScanned(entranceText(EventKeys.newEvent(info(4))), deviceSecure = false)
         container.realTracker.onSent(Envelope(MessageId(77), EventId(4), PeerId(1), 0, 0, GuestAlert(null)))
         runCurrent()

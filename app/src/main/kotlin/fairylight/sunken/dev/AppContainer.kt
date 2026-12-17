@@ -91,6 +91,8 @@ class AppContainer(
     /** Wall-clock epoch milliseconds, for event times. */
     val wallClock: () -> Long = System::currentTimeMillis,
     settingsStore: DataStore<Preferences> = context.applicationContext.settingsDataStore,
+    /** Where the event, the open call and the taken-back calls are kept. */
+    filesDir: File = context.filesDir,
 ) {
     private val announceEventEnded: (String) -> Unit = onEventEnded ?: EventEndedNotifier(context.applicationContext)::show
     val techLog = TechLog(File(context.noBackupFilesDir, "tech"), writer = io.limitedParallelism(1))
@@ -113,7 +115,7 @@ class AppContainer(
     private val selfId = PeerId(random.nextInt())
 
     val events = EventRepository(
-        EventStore(File(context.filesDir, "event.bin"), lazy(storageAead)),
+        EventStore(File(filesDir, "event.bin"), lazy(storageAead)),
         io,
         wallClock,
     )
@@ -174,8 +176,8 @@ class AppContainer(
     val wristSealer: StateFlow<WristNumberSealer?> =
         events.mode.map(::sealerFor).stateIn(appScope, SharingStarted.Eagerly, sealerFor(events.mode.value))
 
-    private val openAlerts = OpenAlertStore(File(context.filesDir, "open-alert"))
-    private val sentCancels = fairylight.sunken.dev.guest.SentCancelStore(File(context.filesDir, "sent-cancels"))
+    private val openAlerts = OpenAlertStore(File(filesDir, "open-alert"))
+    private val sentCancels = fairylight.sunken.dev.guest.SentCancelStore(File(filesDir, "sent-cancels"))
 
     /** Name and pronouns from Settings; Loading until storage has been read. */
     val userProfileState: StateFlow<ProfileState> = settings.userProfile
