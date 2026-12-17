@@ -86,6 +86,8 @@ class TeamSession(
     private val beaconZoneSince: () -> Long = { 0L },
     /** Public alerts and withdrawals this phone sent; the node never hands them back, but the team list shows them too. */
     private val onOwnMessage: (Envelope) -> Unit = {},
+    /** The team resolved a call, here or on another phone; nobody needs to hear it any more. */
+    private val onResolved: (MessageId) -> Unit = {},
 ) : AutoCloseable {
     private val job = SupervisorJob(parent.coroutineContext[Job])
     private val scope = CoroutineScope(parent.coroutineContext + job)
@@ -350,7 +352,11 @@ class TeamSession(
 
     private fun apply(message: TeamMessage) {
         when (message) {
-            is TeamMessage.AlertResolved, is TeamMessage.AlertZone, is TeamMessage.Coming -> inbox.onTeamMessage(message)
+            is TeamMessage.AlertResolved -> {
+                inbox.onTeamMessage(message)
+                onResolved(message.alertId)
+            }
+            is TeamMessage.AlertZone, is TeamMessage.Coming -> inbox.onTeamMessage(message)
             is TeamMessage.BeaconZone -> onBeaconZoneMessage(message)
             // Network reports only count as heartbeats (onHeartbeat); calls are handled with their envelope.
             is TeamMessage.TeamCall, is TeamMessage.Neighbors -> Unit

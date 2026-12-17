@@ -276,6 +276,7 @@ class AppContainer(context: Context, storageAead: Aead?, onEventEnded: ((String)
                                 zoneForAlerts = { anchorZone.value ?: teamZone.value },
                                 anchor = { anchorSetting.value?.let { it.zone != null } },
                                 onOwnMessage = { env -> publicLog?.onDelivered(env) },
+                                onResolved = radio::stopRelaying,
                                 neighbours = { radio.peers.value.associateWith { peer -> radio.rssi(peer) ?: NO_SIGNAL_DBM } },
                                 onBeaconZone = { zone, at -> appScope.launch { settings.setAnchorZone(it.event.eventId, zone, atWall = at) } },
                                 beaconZoneSince = { anchorZoneChangedAt.value },

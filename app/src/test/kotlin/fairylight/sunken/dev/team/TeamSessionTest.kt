@@ -653,6 +653,27 @@ class TeamSessionTest {
     }
 
     @Test
+    fun a_resolved_call_is_reported_on_every_team_phone() = runTest {
+        val world = World(this)
+        val a = world.node(2)
+        val b = world.node(3)
+        world.air.link(PeerId(2), PeerId(3))
+        val resolvedAtKim = mutableListOf<fairylight.core.MessageId>()
+        val resolvedAtSam = mutableListOf<fairylight.core.MessageId>()
+        val kim = TeamSession(team, a, backgroundScope, world.clock, reporterName = { "Kim" }, fallbackName = { "Team" }, random = Random(1), memberId = 1,
+            wallClock = { wallStart + testScheduler.currentTime }, onResolved = { resolvedAtKim += it })
+        TeamSession(team, b, backgroundScope, world.clock, reporterName = { "Sam" }, fallbackName = { "Team" }, random = Random(2), memberId = 2,
+            wallClock = { wallStart + testScheduler.currentTime }, onResolved = { resolvedAtSam += it })
+        runCurrent()
+
+        kim.resolve(fairylight.core.MessageId(5))
+        runCurrent()
+
+        assertEquals(listOf(fairylight.core.MessageId(5)), resolvedAtKim)
+        assertEquals(listOf(fairylight.core.MessageId(5)), resolvedAtSam)
+    }
+
+    @Test
     fun status_is_kept_for_good_only_when_it_changes() = runTest {
         val world = World(this)
         val a = world.node(2)
