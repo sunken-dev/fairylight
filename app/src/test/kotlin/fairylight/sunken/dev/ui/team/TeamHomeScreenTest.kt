@@ -1,6 +1,8 @@
 package fairylight.sunken.dev.ui.team
 
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasText
@@ -91,8 +93,36 @@ class TeamHomeScreenTest {
     fun each_warning_carries_its_fix_inside_it() {
         show(deviceSecure = false)
 
-        rule.onNode(hasText("Set a screen lock") and androidx.compose.ui.test.hasAnyAncestor(hasText("No screen lock", substring = true)))
-            .assertIsDisplayed()
+        val card = rule.onAllNodes(
+            SemanticsMatcher.keyIsDefined(SemanticsProperties.Shape) and androidx.compose.ui.test.hasAnyDescendant(hasText("No screen lock", substring = true)),
+            useUnmergedTree = true,
+        ).onLast().getUnclippedBoundsInRoot()
+        val fix = rule.onNodeWithText("Set a screen lock").assertIsDisplayed().getUnclippedBoundsInRoot()
+        assertTrue("$fix inside $card", fix.left >= card.left && fix.right <= card.right && fix.top >= card.top && fix.bottom <= card.bottom)
+    }
+
+    @Test
+    fun each_fix_names_its_warning() {
+        show(deviceSecure = false)
+
+        rule.onNode(hasClickAction() and hasContentDescription("Set a screen lock. No screen lock", substring = true)).assertExists()
+    }
+
+    @Test
+    fun a_warning_that_appears_is_announced_by_the_live_region_that_was_already_there() {
+        var secure by mutableStateOf(true)
+        rule.setContent {
+            FairylightTheme {
+                TeamHomeScreen(team = team, deviceSecure = secure, ui = TeamUi.EMPTY.copy(monoNow = now), onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {})
+            }
+        }
+        val regions = rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion)).fetchSemanticsNodes().map { it.id }
+
+        secure = false
+        rule.waitForIdle()
+
+        val region = rule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion) and hasContentDescription("No screen lock", substring = true)).fetchSemanticsNode()
+        assertTrue("${region.id} in $regions", region.id in regions)
     }
 
     @Test
@@ -100,7 +130,7 @@ class TeamHomeScreenTest {
         var codes = 0
         show(TeamUi.EMPTY.copy(monoNow = now, olderCodeSeen = true), onShowCodes = { codes++ })
 
-        rule.onNode(hasText("Show codes") and androidx.compose.ui.test.hasAnyAncestor(hasText("old team code", substring = true))).performClick()
+        rule.onNode(hasText("Show codes") and hasContentDescription("old team code", substring = true)).performClick()
 
         assertEquals(1, codes)
     }

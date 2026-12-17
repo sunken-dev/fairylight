@@ -68,7 +68,7 @@ class AccessibilityChecksTest {
     @Test
     fun guest_home_with_open_alert() = check {
         GuestHomeScreen(sent, practiceBanner = false, onBulbTriggered = {}, onWristNumberSubmitted = {}, onOpenSettings = {},
-            banner = { SetupBanner(SetupStep.BLUETOOTH, onFix = {}) })
+            setupStep = SetupStep.BLUETOOTH)
     }
 
     @Test

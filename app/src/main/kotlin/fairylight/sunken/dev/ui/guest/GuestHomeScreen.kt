@@ -64,6 +64,9 @@ import fairylight.sunken.dev.R
 import fairylight.sunken.dev.ui.theme.card
 import fairylight.sunken.dev.ui.common.WarningBanner
 import fairylight.sunken.dev.ui.common.announces
+import fairylight.sunken.dev.setup.SetupStep
+import fairylight.sunken.dev.ui.setup.SetupBanner
+import fairylight.sunken.dev.ui.setup.setupBannerText
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -75,7 +78,9 @@ fun GuestHomeScreen(
     onOpenSettings: (() -> Unit)?,
     onClose: (() -> Unit)? = null,
     onScanCode: (() -> Unit)? = null,
-    banner: @Composable () -> Unit = {},
+    /** What the mesh still needs; anything but READY shows the setup banner, whose fix calls [onFixSetup]. */
+    setupStep: SetupStep = SetupStep.READY,
+    onFixSetup: () -> Unit = {},
     /** The practice guide, at the top under the title; give it a steady height (TallestOf) so nothing moves. */
     guide: (@Composable () -> Unit)? = null,
     /** Name and pronouns from Settings, offered as the name after calling. */
@@ -122,7 +127,8 @@ fun GuestHomeScreen(
         var bannerHeight by remember { mutableIntStateOf(0) }
         var statusHeight by remember { mutableIntStateOf(0) }
         val reducedMotion = LocalReducedMotion.current
-        BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
+        val setupText = setupBannerText(setupStep)?.let { stringResource(it) }.orEmpty()
+        BoxWithConstraints(Modifier.fillMaxSize().padding(padding).announces(setupText)) {
         // The firefly keeps one place: centred in the space above a status area that is reserved
         // from the start. Status cards fade in and out inside that area, so nothing ever slides.
         val density = LocalDensity.current
@@ -143,7 +149,7 @@ fun GuestHomeScreen(
                             Text(eventName, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
                         }
                     }
-                    banner()
+                    SetupBanner(setupStep, onFix = onFixSetup, readByRegion = true)
                     PublicAlertCarousel(publicAlerts)
                 }
             }

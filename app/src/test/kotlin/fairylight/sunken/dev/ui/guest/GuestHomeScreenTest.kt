@@ -19,6 +19,7 @@ import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.onRoot
@@ -230,7 +231,8 @@ class GuestHomeScreenTest {
         canAddWristNumber = canAddWrist,
     )
 
-    private fun liveRegion() = rule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion))
+    /** The status area's live region, after the one around the whole screen. */
+    private fun liveRegion() = rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion)).onLast()
 
     private fun showChanging(initial: GuestUi, practice: Boolean = false): androidx.compose.runtime.MutableState<GuestUi> {
         val ui = androidx.compose.runtime.mutableStateOf(initial)
@@ -269,6 +271,23 @@ class GuestHomeScreenTest {
             listOf("Sent. Waiting for the team. No answer yet. Go to the bar or the meeting point."),
             region.config[SemanticsProperties.ContentDescription],
         )
+    }
+
+    @Test
+    fun a_setup_problem_that_appears_is_announced_by_the_live_region_that_was_already_there() {
+        var step by androidx.compose.runtime.mutableStateOf(fairylight.sunken.dev.setup.SetupStep.READY)
+        rule.setContent {
+            FairylightTheme {
+                GuestHomeScreen(ui = state(GuestPhase.IDLE), practiceBanner = false, onBulbTriggered = {}, onWristNumberSubmitted = {}, onOpenSettings = {}, setupStep = step)
+            }
+        }
+        val regions = rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion)).fetchSemanticsNodes().map { it.id }
+
+        step = fairylight.sunken.dev.setup.SetupStep.BLUETOOTH
+        rule.waitForIdle()
+
+        val region = rule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion) and androidx.compose.ui.test.hasContentDescription("Bluetooth is off", substring = true)).fetchSemanticsNode()
+        assertTrue("${region.id} in $regions", region.id in regions)
     }
 
     @Test
@@ -424,7 +443,7 @@ class GuestHomeScreenTest {
                     onWristNumberSubmitted = {},
                     onOpenSettings = {},
                     publicAlerts = listOf(fairylight.core.ShownPublicAlert(MessageId(5), 0L, "Exit B is closed")),
-                    banner = { fairylight.sunken.dev.ui.setup.SetupBanner(fairylight.sunken.dev.setup.SetupStep.BLUETOOTH, onFix = {}) },
+                    setupStep = fairylight.sunken.dev.setup.SetupStep.BLUETOOTH,
                 )
                 }
             }

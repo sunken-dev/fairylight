@@ -373,7 +373,8 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                         onWristNumberSubmitted = vm::onWristNumberSubmitted,
                         onImOkay = vm::onImOkay,
                         onOpenSettings = { backStack.add(Route.Settings) },
-                        banner = { SetupBanner(setup.step, onFix = { backStack.add(Route.Setup) }) },
+                        setupStep = setup.step,
+                        onFixSetup = { backStack.add(Route.Setup) },
                     )
                 }
                 if (homeUi.offerGuestTour) {

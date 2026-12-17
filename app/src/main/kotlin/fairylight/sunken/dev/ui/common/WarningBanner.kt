@@ -17,8 +17,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import fairylight.sunken.dev.ui.theme.card
@@ -26,15 +25,14 @@ import fairylight.sunken.dev.ui.theme.card
 /**
  * The one look of a problem the user should fix: warning colours, icon and text, and the fix as a
  * text button inside the card, below the text so it never squeezes it. Without [actionLabel] the
- * card only informs. Inside an [announces] area the banner is [readByRegion]: its text is read there.
+ * card only informs. Inside an [announces] area the banner is [readByRegion]: its text is read
+ * there, and its fix names the warning, as it is no longer read beside it.
  */
 @Composable
 fun WarningBanner(text: String, modifier: Modifier = Modifier, actionLabel: String? = null, onAction: () -> Unit = {}, readByRegion: Boolean = false) {
     val colors = MaterialTheme.colorScheme
     Card(
-        modifier = modifier.fillMaxWidth().then(
-            if (readByRegion) Modifier else Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
-        ),
+        modifier = modifier.fillMaxWidth().then(if (readByRegion) Modifier else Modifier.semantics(mergeDescendants = true) {}),
         shape = MaterialTheme.shapes.card,
         colors = CardDefaults.cardColors(containerColor = colors.errorContainer, contentColor = colors.onErrorContainer),
     ) {
@@ -50,7 +48,9 @@ fun WarningBanner(text: String, modifier: Modifier = Modifier, actionLabel: Stri
                 TextButton(
                     onClick = onAction,
                     colors = ButtonDefaults.textButtonColors(contentColor = colors.onErrorContainer),
-                    modifier = Modifier.align(Alignment.End),
+                    modifier = Modifier.align(Alignment.End).then(
+                        if (readByRegion) Modifier.semantics { contentDescription = "$actionLabel. $text" } else Modifier,
+                    ),
                 ) { Text(actionLabel) }
             }
         }
