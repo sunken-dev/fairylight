@@ -189,16 +189,14 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                         currentPeer = { alertOf()?.origin ?: fairylight.core.PeerId(0) },
                     )
                 }
-                val trend by vm.trend.collectAsStateWithLifecycle()
-                val signal by vm.signal.collectAsStateWithLifecycle()
+                val find by vm.ui.collectAsStateWithLifecycle()
                 val session by container.team.collectAsStateWithLifecycle()
                 val alerts = session?.inbox?.alerts?.collectAsStateWithLifecycle()?.value.orEmpty()
                 val findMode by container.events.mode.collectAsStateWithLifecycle()
                 val zone = alerts.firstOrNull { it.id.value == key.alertId }?.zone?.value?.let { z ->
                     (findMode as? EventMode.Team)?.team?.event?.zones?.getOrNull(z)
                 }
-                val guessing by vm.guessing.collectAsStateWithLifecycle()
-                FindScreen(trend, signal, zone, onBack = { backStack.removeLastOrNull() }, guessing = guessing)
+                FindScreen(find.trend, find.signal, zone, onBack = { backStack.removeLastOrNull() }, guessing = find.guessing)
             }
             entry<Route.TeamPractice> {
                 val eventName = stringResource(R.string.team_tour_event_name)

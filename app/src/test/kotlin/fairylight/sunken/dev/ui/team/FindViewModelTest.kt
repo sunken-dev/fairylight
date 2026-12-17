@@ -8,6 +8,7 @@ import kotlinx.coroutines.cancel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
@@ -37,13 +38,16 @@ class FindViewModelTest {
             samples, rssi = { rssi[it] }, peer = PeerId(0), clock = MonotonicClock { testScheduler.currentTime },
             openCallers = { setOf(PeerId(5), PeerId(6)) },
         )
+        backgroundScope.launch { vm.ui.collect {} }
         runCurrent()
+
         repeat(6) { samples.emit(PeerId(5) to -80); samples.emit(PeerId(6) to -50); advanceTimeBy(500) }
         repeat(6) { samples.emit(PeerId(5) to -60); samples.emit(PeerId(6) to -90); advanceTimeBy(500) }
         runCurrent()
-        assertEquals(PeerId(5), vm.following.value)
-        assertEquals(true, vm.guessing.value)
-        assertEquals(Trend.WARMER, vm.trend.value)
+
+        assertEquals(PeerId(5), vm.ui.value.following)
+        assertEquals(true, vm.ui.value.guessing)
+        assertEquals(Trend.WARMER, vm.ui.value.trend)
         vm.viewModelScope.cancel()
     }
 
@@ -51,16 +55,35 @@ class FindViewModelTest {
     fun getting_closer_reads_warmer_and_silence_reads_lost() = runTest(dispatcher) {
         val samples = MutableSharedFlow<Pair<PeerId, Int>>(extraBufferCapacity = 64)
         val vm = FindViewModel(samples, rssi = { -60 }, peer = PeerId(5), clock = MonotonicClock { testScheduler.currentTime })
+        backgroundScope.launch { vm.ui.collect {} }
         runCurrent()
-        assertEquals(Trend.LOST, vm.trend.value)
+        assertEquals(Trend.LOST, vm.ui.value.trend)
+
         repeat(6) { samples.emit(PeerId(5) to -80); samples.emit(PeerId(9) to -30); advanceTimeBy(500) }
         repeat(6) { samples.emit(PeerId(5) to -60); advanceTimeBy(500) }
         runCurrent()
-        assertEquals(Trend.WARMER, vm.trend.value)
+        assertEquals(Trend.WARMER, vm.ui.value.trend)
+
         advanceTimeBy(6_000)
         runCurrent()
-        assertEquals(Trend.LOST, vm.trend.value)
-        // The refresh loop runs as long as the screen; end it as closing the screen would.
+        assertEquals(Trend.LOST, vm.ui.value.trend)
+        vm.viewModelScope.cancel()
+    }
+
+    @Test
+    fun nothing_is_measured_while_the_screen_is_not_watched() = runTest(dispatcher) {
+        var reads = 0
+        val vm = FindViewModel(MutableSharedFlow(), rssi = { reads++; -60 }, peer = PeerId(5), clock = MonotonicClock { testScheduler.currentTime })
+        val watching = backgroundScope.launch { vm.ui.collect {} }
+        runCurrent()
+        watching.cancel()
+        runCurrent()
+        val readsWhileWatched = reads
+
+        advanceTimeBy(60_000)
+        runCurrent()
+
+        assertEquals(readsWhileWatched, reads)
         vm.viewModelScope.cancel()
     }
 }
