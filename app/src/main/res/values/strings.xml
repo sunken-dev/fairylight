@@ -292,8 +292,8 @@
     <string name="my_zone_change">Change</string>
     <string name="my_zone_title">Where are you now?</string>
     <string name="sighting_where_fixed">%1$s (your last zone)</string>
-    <string name="organizer_reporter_zone">Reporters can override the zone</string>
-    <string name="organizer_reporter_zone_hint">The fallback is the last known zone.</string>
+    <string name="organizer_reporter_zone">Reporters can change the zone</string>
+    <string name="organizer_reporter_zone_hint">Otherwise a report gets the reporter\'s last zone.</string>
     <string name="organizer_public_alerts">Messages to all guests</string>
     <string name="organizer_public_alerts_hint">The team can show a message on every guest phone.</string>
     <plurals name="organizer_zone_count">

@@ -93,4 +93,15 @@ class NewEventScreenTest {
 
         rule.onNodeWithText("Optional. Only the team can read it.").performScrollTo()
     }
+
+    @Test
+    fun the_zone_switch_says_which_zone_a_report_gets_otherwise() {
+        val aead = KeysetHandle.generateNew(PredefinedAeadParameters.AES256_GCM, EventKeys.config).getPrimitive(EventKeys.config, Aead::class.java)
+        val vm = NewEventViewModel(EventRepository(EventStore(null, aead)) { 0L }, wallClock = { 0L }, defaultZones = listOf("Bar"), defaultEnd = 3_600_000L)
+
+        rule.setContent { FairylightTheme { NewEventScreen(vm, deviceSecure = { true }, onCreated = {}, onBack = {}) } }
+
+        rule.onNodeWithText("Reporters can change the zone").performScrollTo()
+        rule.onNodeWithText("Otherwise a report gets the reporter's last zone.").performScrollTo()
+    }
 }

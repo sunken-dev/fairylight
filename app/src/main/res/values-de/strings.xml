@@ -292,7 +292,7 @@
     <string name="my_zone_title">Wo bist du gerade?</string>
     <string name="sighting_where_fixed">%1$s (deine letzte Zone)</string>
     <string name="organizer_reporter_zone">Meldende können die Zone ändern</string>
-    <string name="organizer_reporter_zone_hint">Ohne Auswahl gilt die zuletzt bekannte Zone.</string>
+    <string name="organizer_reporter_zone_hint">Sonst bekommt eine Meldung die letzte Zone der meldenden Person.</string>
     <string name="organizer_public_alerts">Nachrichten an alle Gäste</string>
     <string name="organizer_public_alerts_hint">Das Team kann auf allen Gäste-Handys eine Nachricht zeigen.</string>
     <plurals name="organizer_zone_count">
