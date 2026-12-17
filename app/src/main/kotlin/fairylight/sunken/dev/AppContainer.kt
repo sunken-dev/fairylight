@@ -46,6 +46,7 @@ import fairylight.sunken.dev.settings.settingsCorruptionHandler
 import fairylight.sunken.dev.setup.SetupChecker
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
@@ -330,14 +331,32 @@ class AppContainer(
 
     /**
      * Reads what the last run left (event, open call, taken-back calls) on [io], restores it and
-     * then keeps it saved; [ready] turns true at the end.
+     * then keeps it saved; [ready] turns true at the end, also when that failed. What cannot be
+     * read counts as nothing stored, so the splash screen, the tile and the lock-screen call never
+     * wait forever.
      */
     private suspend fun start(context: Context, io: CoroutineDispatcher) {
+        try {
+            restoreAndKeepSaved(context, io)
+        } finally {
+            _ready.value = true
+        }
+    }
+
+    private suspend fun restoreAndKeepSaved(context: Context, io: CoroutineDispatcher) {
         val boot = MeshService.bootCount(context)
-        val (saved, cancels) = withContext(io) {
-            events.load()
-            val event = events.mode.value.event?.eventId
-            openAlerts.load() to event?.let(sentCancels::load).orEmpty()
+        val (saved, cancels) = try {
+            withContext(io) {
+                events.load()
+                val event = events.mode.value.event?.eventId
+                openAlerts.load() to event?.let(sentCancels::load).orEmpty()
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e(LOG_TAG, "start", e)
+            techLog.log("app", "stored state unreadable ${e.javaClass.simpleName}")
+            null to emptyList()
         }
         val currentEvent = events.mode.value.event?.eventId
         if (saved != null) {
@@ -371,7 +390,6 @@ class AppContainer(
         }
         // Event-scoped settings of an event that ended while the app was not running.
         if (currentEvent == null) appScope.launch { settings.clearTeamZone() }
-        _ready.value = true
     }
 
     /** Suspends until [ready]. */

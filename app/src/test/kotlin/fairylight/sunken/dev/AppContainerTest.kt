@@ -117,6 +117,18 @@ class AppContainerTest {
     }
 
     @Test
+    fun a_key_that_cannot_be_read_at_start_still_ends_the_wait_without_an_event() {
+        storeEvent(newAead(), entranceText(EventKeys.newEvent(info(19))))
+
+        withContainer(storageAead = { throw IllegalStateException("Keystore unavailable") }) { container ->
+            runCurrent()
+
+            assertTrue(container.ready.value)
+            assertEquals(EventMode.None, container.events.mode.value)
+        }
+    }
+
+    @Test
     fun scanning_entrance_code_lets_the_real_tracker_verify_replies() = withContainer { container ->
         container.events.applyScanned(entranceText(EventKeys.newEvent(info(3))), deviceSecure = false)
         runCurrent()
