@@ -6,6 +6,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertCountEquals
+import fairylight.sunken.dev.ui.common.hasClickLabel
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.Role
@@ -260,5 +264,67 @@ class ChatTabTest {
         }
         val field = searchField.getBoundsInRoot()
         assertTrue("room to type: $field", field.right - field.left >= 100.dp)
+    }
+
+    private val highlighted = SemanticsMatcher("is highlighted") { node ->
+        node.config.getOrElseNullable(SemanticsProperties.StateDescription) { null }?.contains("Highlighted") == true
+    }
+
+    private fun SemanticsNodeInteraction.performCustomAction(label: String) {
+        val action = fetchSemanticsNode().config[SemanticsActions.CustomActions].single { it.label == label }
+        rule.runOnIdle { action.action() }
+    }
+
+    private fun bubble(text: String) = rule.onNode(hasText(text, substring = true) and hasSetTextAction().not())
+
+    @Test
+    fun tapping_a_message_highlights_every_message_of_its_sender() {
+        showChat(message(3, "Thanks", ago = minute), message(2, "On my way", from = "Sam", member = 4, ago = 2 * minute), message(1, "Meet at the bar", ago = 3 * minute))
+
+        bubble("Meet at the bar").performClick()
+
+        bubble("Meet at the bar").assert(highlighted)
+        bubble("Thanks").assert(highlighted)
+        bubble("On my way").assert(highlighted.not())
+    }
+
+    @Test
+    fun tapping_a_message_of_the_highlighted_sender_again_removes_the_highlighting() {
+        showChat(message(3, "Thanks", ago = minute), message(1, "Meet at the bar", ago = 3 * minute))
+        bubble("Meet at the bar").performClick()
+
+        bubble("Thanks").performClick()
+
+        rule.onAllNodes(highlighted).assertCountEquals(0)
+    }
+
+    @Test
+    fun tapping_another_senders_message_moves_the_highlighting_to_them() {
+        showChat(message(2, "On my way", from = "Sam", member = 4, ago = 2 * minute), message(1, "Meet at the bar", ago = 3 * minute))
+        bubble("Meet at the bar").performClick()
+
+        bubble("On my way").performClick()
+
+        bubble("On my way").assert(highlighted)
+        bubble("Meet at the bar").assert(highlighted.not())
+    }
+
+    @Test
+    fun the_tap_says_what_it_does_to_screen_readers() {
+        showChat(message(2, "On my way", from = "Me", member = me, ago = 2 * minute), message(1, "Meet at the bar", ago = 3 * minute))
+
+        bubble("Meet at the bar").assert(hasClickLabel("Highlight messages from Kim"))
+        bubble("On my way").assert(hasClickLabel("Highlight your messages"))
+        bubble("Meet at the bar").performClick()
+        bubble("Meet at the bar").assert(hasClickLabel("Stop highlighting"))
+    }
+
+    @Test
+    fun highlighting_a_sender_is_also_a_custom_action() {
+        showChat(message(1, "Meet at the bar"))
+
+        bubble("Meet at the bar").performCustomAction("Highlight messages from Kim")
+
+        bubble("Meet at the bar").assert(highlighted)
     }
 }

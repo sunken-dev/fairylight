@@ -46,6 +46,10 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.foundation.lazy.rememberLazyListState
 import fairylight.core.MessageId
 import fairylight.sunken.dev.ui.theme.LocalReducedMotion
@@ -73,6 +77,8 @@ internal fun ChatTab(
     currentMatch: MessageId? = null,
 ) {
     val listState = rememberLazyListState()
+    // The sender (member id) whose messages are set apart; a tap on one of theirs ends it.
+    var highlightedMember by rememberSaveable { mutableStateOf<Long?>(null) }
     val reducedMotion = LocalReducedMotion.current
     LaunchedEffect(currentMatch) {
         val index = broadcasts.indexOfFirst { it.id == currentMatch }
@@ -136,6 +142,8 @@ internal fun ChatTab(
                     ChatBubble(
                         broadcast, mine, showName = !mine && firstOfRun,
                         searchQuery = searchQuery, currentMatch = broadcast.id == currentMatch,
+                        highlighted = broadcast.member == highlightedMember,
+                        onTap = { highlightedMember = if (highlightedMember == broadcast.member) null else broadcast.member },
                         modifier = Modifier.padding(top = if (firstOfRun) 6.dp else 0.dp),
                     )
                 }
@@ -188,21 +196,47 @@ private fun ChatBubble(
     showName: Boolean,
     searchQuery: String?,
     currentMatch: Boolean,
+    highlighted: Boolean,
+    onTap: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
-    val currentLabel = stringResource(R.string.chat_search_current)
+    val states = listOfNotNull(
+        stringResource(R.string.chat_search_current).takeIf { currentMatch },
+        stringResource(R.string.chat_highlighted).takeIf { highlighted },
+    ).joinToString(", ")
+    val tapLabel = when {
+        highlighted -> stringResource(R.string.chat_highlight_stop)
+        mine -> stringResource(R.string.chat_highlight_mine)
+        else -> stringResource(R.string.chat_highlight, broadcast.from)
+    }
     // The corner nearest the sender's side stays sharp, like a speech bubble's tail.
     val shape = if (mine) RoundedCornerShape(18.dp, 18.dp, 4.dp, 18.dp) else RoundedCornerShape(18.dp, 18.dp, 18.dp, 4.dp)
     Box(modifier.fillMaxWidth(), contentAlignment = if (mine) Alignment.CenterEnd else Alignment.CenterStart) {
         Surface(
             shape = shape,
-            color = if (mine) colors.primaryContainer else colors.surfaceContainerHigh,
-            contentColor = if (mine) colors.onPrimaryContainer else colors.onSurface,
-            border = if (currentMatch) BorderStroke(2.dp, colors.primary) else null,
-            modifier = Modifier.widthIn(max = 300.dp).semantics(mergeDescendants = true) {
-                if (currentMatch) stateDescription = currentLabel
+            color = when {
+                highlighted -> colors.secondaryContainer
+                mine -> colors.primaryContainer
+                else -> colors.surfaceContainerHigh
             },
+            contentColor = when {
+                highlighted -> colors.onSecondaryContainer
+                mine -> colors.onPrimaryContainer
+                else -> colors.onSurface
+            },
+            border = when {
+                currentMatch -> BorderStroke(2.dp, colors.primary)
+                highlighted -> BorderStroke(2.dp, colors.secondary)
+                else -> null
+            },
+            modifier = Modifier.widthIn(max = 300.dp)
+                .clip(shape)
+                .combinedClickable(onClickLabel = tapLabel, onClick = onTap)
+                .semantics(mergeDescendants = true) {
+                    if (states.isNotEmpty()) stateDescription = states
+                    customActions = listOf(CustomAccessibilityAction(tapLabel) { onTap(); true })
+                },
         ) {
             Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 6.dp)) {
                 if (showName) Text(broadcast.from, style = MaterialTheme.typography.labelLarge, color = colors.primary)

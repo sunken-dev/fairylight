@@ -442,6 +442,10 @@
     <string name="chat_search_count">%1$d of %2$d</string>
     <string name="chat_search_none">No results</string>
     <string name="chat_search_current">Current match</string>
+    <string name="chat_highlight">Highlight messages from %1$s</string>
+    <string name="chat_highlight_mine">Highlight your messages</string>
+    <string name="chat_highlight_stop">Stop highlighting</string>
+    <string name="chat_highlighted">Highlighted</string>
     <string name="chat_deleted">This message was deleted</string>
     <string name="sighting_where_by">%1$s · by %2$s</string>
     <string name="missing_reported_by">Reported by %1$s</string>
