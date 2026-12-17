@@ -28,25 +28,21 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import fairylight.sunken.dev.ui.theme.PracticeBannerContainer
 import fairylight.sunken.dev.ui.theme.card
-import fairylight.sunken.dev.ui.common.announces
 import fairylight.sunken.dev.ui.common.liveArea
-import fairylight.sunken.dev.ui.common.readByLiveRegion
 import fairylight.sunken.dev.ui.theme.PracticeBannerContent
 
 enum class StatusTone { PROGRESS, GOOD, WARNING, INFO, PRACTICE }
 
 /**
- * One status line: icon plus text, never color alone, announced when it changes. Inside an
- * [announces] area the card is [readByRegion]: its text is read there, its action stays its own.
- * Inside a [liveArea] the card is [inLiveArea]: its text is merged into that area's stop and
- * announced by it, its action stays its own.
+ * One status line: icon plus text, never color alone, announced when it changes. Inside a
+ * [liveArea] the card is [inLiveArea]: its text is merged into that area's stop and announced by
+ * it, its action stays its own.
  */
 @Composable
 fun GuestStatusCard(
     text: String,
     tone: StatusTone,
     modifier: Modifier = Modifier,
-    readByRegion: Boolean = false,
     inLiveArea: Boolean = false,
     /** A small action at the end of the card, e.g. "I'm okay now"; it never adds a card of its own. */
     action: (@Composable () -> Unit)? = null,
@@ -56,7 +52,7 @@ fun GuestStatusCard(
     Card(
         // A new text of another length grows or shrinks the card smoothly instead of snapping.
         modifier = modifier.fillMaxWidth().then(if (reducedMotion) Modifier else Modifier.animateContentSize()).then(
-            if (readByRegion || inLiveArea) {
+            if (inLiveArea) {
                 Modifier
             } else {
                 Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }
@@ -75,7 +71,7 @@ fun GuestStatusCard(
             Text(
                 text,
                 style = MaterialTheme.typography.titleMedium,
-                modifier = (if (action != null) Modifier.weight(1f) else Modifier).then(if (readByRegion) Modifier.readByLiveRegion() else Modifier),
+                modifier = if (action != null) Modifier.weight(1f) else Modifier,
             )
             action?.invoke()
         }

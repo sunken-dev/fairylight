@@ -25,10 +25,8 @@ import fairylight.sunken.dev.ui.theme.card
 /**
  * The one look of a problem the user should fix: warning colours, icon and text, and the fix as a
  * text button inside the card, below the text so it never squeezes it. Without [actionLabel] the
- * card only informs. Inside an [announces] area the banner is [readByRegion]: its text is read
- * there, and its fix names the warning, as it is no longer read beside it. Inside a [liveArea] the
- * banner is [inLiveArea]: its text is merged into that area's stop, and its fix, a stop of its
- * own, names the warning.
+ * card only informs. Inside a [liveArea] the banner is [inLiveArea]: its text is merged into that
+ * area's stop, and its fix, a stop of its own, names the warning.
  */
 @Composable
 fun WarningBanner(
@@ -36,12 +34,11 @@ fun WarningBanner(
     modifier: Modifier = Modifier,
     actionLabel: String? = null,
     onAction: () -> Unit = {},
-    readByRegion: Boolean = false,
     inLiveArea: Boolean = false,
 ) {
     val colors = MaterialTheme.colorScheme
     Card(
-        modifier = modifier.fillMaxWidth().then(if (readByRegion || inLiveArea) Modifier else Modifier.semantics(mergeDescendants = true) {}),
+        modifier = modifier.fillMaxWidth().then(if (inLiveArea) Modifier else Modifier.semantics(mergeDescendants = true) {}),
         shape = MaterialTheme.shapes.card,
         colors = CardDefaults.cardColors(containerColor = colors.errorContainer, contentColor = colors.onErrorContainer),
     ) {
@@ -51,14 +48,14 @@ fun WarningBanner(
         ) {
             Row(Modifier.padding(end = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Filled.Warning, contentDescription = null)
-                Text(text, style = MaterialTheme.typography.bodyLarge, modifier = if (readByRegion) Modifier.readByLiveRegion() else Modifier)
+                Text(text, style = MaterialTheme.typography.bodyLarge)
             }
             if (actionLabel != null) {
                 TextButton(
                     onClick = onAction,
                     colors = ButtonDefaults.textButtonColors(contentColor = colors.onErrorContainer),
                     modifier = Modifier.align(Alignment.End).then(
-                        if (readByRegion || inLiveArea) Modifier.semantics { contentDescription = "$actionLabel. $text" } else Modifier,
+                        if (inLiveArea) Modifier.semantics { contentDescription = "$actionLabel. $text" } else Modifier,
                     ),
                 ) { Text(actionLabel) }
             }
