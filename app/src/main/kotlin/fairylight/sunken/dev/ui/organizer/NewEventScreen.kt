@@ -5,6 +5,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.material3.Slider
 import kotlin.math.roundToInt
 import fairylight.sunken.dev.ui.common.StickyBar
+import fairylight.sunken.dev.ui.common.SectionHeader
 import androidx.compose.ui.draw.alpha
 import androidx.compose.runtime.remember
 import androidx.compose.material3.SelectableDates
@@ -164,7 +165,7 @@ fun NewEventScreen(viewModel: NewEventViewModel, deviceSecure: () -> Boolean, on
                 modifier = Modifier.fillMaxWidth().bringIntoViewRequester(nameArea),
             )
             Column(Modifier.bringIntoViewRequester(endArea), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text(stringResource(R.string.organizer_end), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+                SectionHeader(stringResource(R.string.organizer_end))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { pickDate = true }) {
                         Text(end.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)))
@@ -180,8 +181,9 @@ fun NewEventScreen(viewModel: NewEventViewModel, deviceSecure: () -> Boolean, on
             Text(
                 pluralStringResource(R.plurals.organizer_expiry, EXPIRY_HOURS, EXPIRY_HOURS),
                 style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Text(stringResource(R.string.organizer_identity), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+            SectionHeader(stringResource(R.string.organizer_identity))
             // Name first; both can be on. At least one stays on.
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(
@@ -199,14 +201,14 @@ fun NewEventScreen(viewModel: NewEventViewModel, deviceSecure: () -> Boolean, on
                     leadingIcon = if (state.identity.allowsNumber) ({ Icon(Icons.Filled.Check, contentDescription = null) }) else null,
                 )
             }
-            Text(stringResource(R.string.organizer_identity_hint), style = MaterialTheme.typography.bodyMedium)
+            Text(stringResource(R.string.organizer_identity_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(
                 Modifier.fillMaxWidth().toggleable(value = state.reporterPicksZone, role = Role.Switch, onValueChange = viewModel::setReporterPicksZone),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {
                     Text(stringResource(R.string.organizer_reporter_zone), style = MaterialTheme.typography.titleMedium)
-                    Text(stringResource(R.string.organizer_reporter_zone_hint), style = MaterialTheme.typography.bodyMedium)
+                    Text(stringResource(R.string.organizer_reporter_zone_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Switch(checked = state.reporterPicksZone, onCheckedChange = null)
             }
@@ -216,7 +218,7 @@ fun NewEventScreen(viewModel: NewEventViewModel, deviceSecure: () -> Boolean, on
             ) {
                 Column(Modifier.weight(1f)) {
                     Text(stringResource(R.string.organizer_public_alerts), style = MaterialTheme.typography.titleMedium)
-                    Text(stringResource(R.string.organizer_public_alerts_hint), style = MaterialTheme.typography.bodyMedium)
+                    Text(stringResource(R.string.organizer_public_alerts_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Switch(checked = state.publicAlerts, onCheckedChange = null)
             }
@@ -226,7 +228,7 @@ fun NewEventScreen(viewModel: NewEventViewModel, deviceSecure: () -> Boolean, on
             ) {
                 Column(Modifier.weight(1f)) {
                     Text(stringResource(R.string.organizer_team_chat), style = MaterialTheme.typography.titleMedium)
-                    Text(stringResource(R.string.organizer_team_chat_hint), style = MaterialTheme.typography.bodyMedium)
+                    Text(stringResource(R.string.organizer_team_chat_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Switch(checked = state.teamChat, onCheckedChange = null)
             }
@@ -236,7 +238,7 @@ fun NewEventScreen(viewModel: NewEventViewModel, deviceSecure: () -> Boolean, on
             ) {
                 Column(Modifier.weight(1f)) {
                     Text(stringResource(R.string.organizer_silent_alarms), style = MaterialTheme.typography.titleMedium)
-                    Text(stringResource(R.string.organizer_silent_alarms_hint), style = MaterialTheme.typography.bodyMedium)
+                    Text(stringResource(R.string.organizer_silent_alarms_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Switch(checked = state.silentAlarms, onCheckedChange = null)
             }
@@ -247,7 +249,7 @@ fun NewEventScreen(viewModel: NewEventViewModel, deviceSecure: () -> Boolean, on
             ) {
                 Column(Modifier.weight(1f)) {
                     Text(stringResource(R.string.organizer_loud_alarms), style = MaterialTheme.typography.titleMedium)
-                    Text(stringResource(R.string.organizer_loud_alarms_hint), style = MaterialTheme.typography.bodyMedium)
+                    Text(stringResource(R.string.organizer_loud_alarms_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Switch(checked = state.loudAlarms, onCheckedChange = null)
             }
@@ -264,7 +266,7 @@ fun NewEventScreen(viewModel: NewEventViewModel, deviceSecure: () -> Boolean, on
                 val dim = if (state.silentAlarms) 0.38f else 1f
                 Column(Modifier.weight(1f).alpha(dim)) {
                     Text(stringResource(R.string.organizer_default_alarm_sound), style = MaterialTheme.typography.titleMedium)
-                    Text(stringResource(R.string.organizer_default_alarm_sound_hint), style = MaterialTheme.typography.bodyMedium)
+                    Text(stringResource(R.string.organizer_default_alarm_sound_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Switch(checked = state.defaultAlarmSound && !state.silentAlarms, enabled = !state.silentAlarms, onCheckedChange = null)
             }
@@ -273,7 +275,7 @@ fun NewEventScreen(viewModel: NewEventViewModel, deviceSecure: () -> Boolean, on
                     pluralStringResource(R.plurals.organizer_heartbeat, state.heartbeatMinutes, state.heartbeatMinutes),
                     style = MaterialTheme.typography.titleMedium,
                 )
-                Text(stringResource(R.string.organizer_heartbeat_hint), style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(R.string.organizer_heartbeat_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 val range = EventInfo.HEARTBEAT_MINUTES
                 val name = stringResource(R.string.history_network)
                 val value = pluralStringResource(R.plurals.organizer_heartbeat_value, state.heartbeatMinutes, state.heartbeatMinutes)
@@ -288,7 +290,7 @@ fun NewEventScreen(viewModel: NewEventViewModel, deviceSecure: () -> Boolean, on
                     steps = range.last - range.first - 1,
                 )
             }
-            Text(stringResource(R.string.organizer_zones), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+            SectionHeader(stringResource(R.string.organizer_zones))
             // The input sits above the list, so adding zones never moves it.
             Row(Modifier.bringIntoViewRequester(zonesArea), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 val add = {

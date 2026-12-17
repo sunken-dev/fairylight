@@ -50,6 +50,7 @@ import fairylight.core.event.TeamCode
 import fairylight.core.team.TeamMessage
 import fairylight.sunken.dev.R
 import fairylight.sunken.dev.ui.common.focusOnShow
+import fairylight.sunken.dev.ui.common.SectionHeader
 
 /** Team tab: own status, the teammates with their status, and missing persons. */
 @Composable
@@ -161,7 +162,7 @@ private fun StatusChoice(label: String, selected: Boolean, onClick: () -> Unit, 
 
 @Composable
 private fun SectionTitle(text: String) {
-    Text(text, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 8.dp).semantics { heading() })
+    SectionHeader(text, Modifier.padding(top = 8.dp))
 }
 
 

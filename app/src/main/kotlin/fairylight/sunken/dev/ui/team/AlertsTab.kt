@@ -1,6 +1,7 @@
 package fairylight.sunken.dev.ui.team
 
 import fairylight.sunken.dev.ui.common.StickyBar
+import fairylight.sunken.dev.ui.common.SectionHeader
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
@@ -150,7 +151,7 @@ internal fun AlertsTab(team: TeamCode, ui: TeamUi, actions: TeamActions, top: (@
                 MyZoneRow(team, ui.myZone, onChange = { changingZone = true })
                 open.forEach { item -> key(item.key) { card(item) } }
                 if (allEarlier.isNotEmpty()) {
-                    SectionHeading(stringResource(R.string.feed_earlier))
+                    SectionHeader(stringResource(R.string.feed_earlier), Modifier.padding(top = 8.dp))
                     FeedFilterRow(filter, onChange = { filter = it })
                 }
             },
@@ -270,16 +271,6 @@ private fun FeedFilterRow(filter: FeedFilter, onChange: (FeedFilter) -> Unit) {
 /** Items slide to their new place instead of jumping; with reduced motion they move at once. */
 private fun Modifier.feedPlacement(scope: LazyItemScope, reducedMotion: Boolean): Modifier =
     if (reducedMotion) this else with(scope) { this@feedPlacement.animateItem() }
-
-@Composable
-private fun SectionHeading(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(top = 8.dp).semantics { heading() },
-    )
-}
 
 @Composable
 private fun MyZoneRow(team: TeamCode, zone: ZoneId?, onChange: () -> Unit) {

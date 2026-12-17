@@ -1,6 +1,7 @@
 package fairylight.sunken.dev.ui.team
 
 import androidx.compose.foundation.layout.Arrangement
+import fairylight.sunken.dev.ui.common.SectionHeader
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -94,12 +95,7 @@ internal fun MoreTab(team: TeamCode, ui: TeamUi, actions: TeamActions, onShowCod
         }
         if (event.publicAlerts) {
             HorizontalDivider(Modifier.padding(top = 12.dp), color = MaterialTheme.colorScheme.outlineVariant)
-            Text(
-                stringResource(R.string.public_alert_showing),
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.fillMaxWidth().semantics { heading() },
-            )
+            SectionHeader(stringResource(R.string.public_alert_showing), Modifier.fillMaxWidth())
             Text(
                 stringResource(R.string.public_alert_showing_hint),
                 style = MaterialTheme.typography.bodySmall,

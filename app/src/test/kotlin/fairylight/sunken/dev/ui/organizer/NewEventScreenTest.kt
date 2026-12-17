@@ -76,6 +76,29 @@ class NewEventScreenTest {
         rule.onNodeWithText("Team mode needs a screen lock", substring = true).assertIsDisplayed()
     }
 
+    private fun colorOf(text: String): androidx.compose.ui.graphics.Color {
+        val results = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+        rule.onNodeWithText(text, useUnmergedTree = true).performScrollTo()
+            .fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action!!.invoke(results)
+        return results.single().layoutInput.style.color
+    }
+
+    @Test
+    fun sections_stand_out_from_settings_and_hints_step_back() {
+        var scheme: androidx.compose.material3.ColorScheme? = null
+        rule.setContent {
+            FairylightTheme {
+                scheme = androidx.compose.material3.MaterialTheme.colorScheme
+                NewEventScreen(newViewModel(), deviceSecure = { true }, onCreated = {}, onBack = {})
+            }
+        }
+
+        org.junit.Assert.assertEquals(scheme!!.primary, colorOf("Event ends"))
+        org.junit.Assert.assertEquals(scheme!!.primary, colorOf("Zones"))
+        org.junit.Assert.assertEquals(scheme!!.onSurfaceVariant, colorOf("Otherwise a report gets the reporter's last zone."))
+        org.junit.Assert.assertEquals(scheme!!.onSurfaceVariant, colorOf("Optional. Only the team can read it."))
+    }
+
     @Test
     fun says_that_the_codes_last_beyond_the_party_end_and_why() {
         val aead = KeysetHandle.generateNew(PredefinedAeadParameters.AES256_GCM, EventKeys.config).getPrimitive(EventKeys.config, Aead::class.java)
