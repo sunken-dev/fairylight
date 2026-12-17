@@ -44,6 +44,7 @@ import fairylight.sunken.dev.service.MeshService
 import fairylight.sunken.dev.service.TechLog
 import fairylight.sunken.dev.ui.debug.MessageRow
 import fairylight.sunken.dev.settings.SettingsRepository
+import fairylight.sunken.dev.settings.settingsCorruptionHandler
 import fairylight.sunken.dev.setup.SetupChecker
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -68,7 +69,7 @@ import kotlinx.coroutines.launch
 import java.io.File
 import java.security.SecureRandom
 
-private val Context.settingsDataStore by preferencesDataStore(name = "settings")
+private val Context.settingsDataStore by preferencesDataStore(name = "settings", corruptionHandler = settingsCorruptionHandler)
 
 /** Process-wide objects, created once in [FairylightApp]. */
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)

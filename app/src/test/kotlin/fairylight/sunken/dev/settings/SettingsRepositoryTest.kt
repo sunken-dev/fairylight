@@ -207,6 +207,43 @@ class SettingsRepositoryTest {
     }
 
     @Test
+    fun a_damaged_settings_file_reads_as_the_defaults() {
+        val file = tmp.root.resolve("damaged.preferences_pb").apply { writeBytes(byteArrayOf(-1, -1, -1, -1)) }
+        val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+        val store = PreferenceDataStoreFactory.create(corruptionHandler = settingsCorruptionHandler, scope = scope) { file }
+        try {
+            val repo = SettingsRepository(store)
+
+            val setupDone = runBlocking { repo.setupDone.first() }
+            val shareBattery = runBlocking { repo.shareBattery.first() }
+
+            assertFalse(setupDone)
+            assertTrue(shareBattery)
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun settings_that_cannot_be_read_fall_back_to_the_defaults() {
+        val unreadable = object : androidx.datastore.core.DataStore<androidx.datastore.preferences.core.Preferences> {
+            override val data = kotlinx.coroutines.flow.flow<androidx.datastore.preferences.core.Preferences> { throw java.io.IOException("disk") }
+            override suspend fun updateData(
+                transform: suspend (t: androidx.datastore.preferences.core.Preferences) -> androidx.datastore.preferences.core.Preferences,
+            ) = throw java.io.IOException("disk")
+        }
+        val repo = SettingsRepository(unreadable)
+
+        val prefs = runBlocking { repo.alertPrefs.first() }
+        val profile = runBlocking { repo.userProfile.first() }
+        val service = runBlocking { repo.service.first() }
+
+        assertEquals(fairylight.sunken.dev.team.AlertPrefs(), prefs)
+        assertEquals(null, profile)
+        assertEquals(null, service.switchedOffUntil)
+    }
+
+    @Test
     fun phones_that_finished_the_old_practice_are_not_asked_again() {
         val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
         val store = PreferenceDataStoreFactory.create(scope = scope) { tmp.root.resolve("old.preferences_pb") }
