@@ -10,7 +10,9 @@ tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
 # Without dates in the PNG files the output is identical on every run, so git shows only real changes.
+# The in-app images are lossless WebP: the same pixels as PNG in about half the bytes.
 magick() { nix run nixpkgs#imagemagick -- "$@" ; }
+lossless=(-define webp:lossless=true -define webp:exact=true -define webp:method=6)
 strip_dates() { for f in "$@"; do nix run nixpkgs#imagemagick -- "$f" -define png:exclude-chunks=date,time +set date:create +set date:modify "$f"; done; }
 rsvg() { nix run nixpkgs#librsvg -- "$@"; }
 
@@ -24,7 +26,7 @@ h="${dims#* }"
 
 # In-app logo (welcome screen).
 mkdir -p "$res/drawable-nodpi"
-magick "$tmp/art.png" -resize 768x768 "$res/drawable-nodpi/ic_logo.png"
+magick "$tmp/art.png" -resize 768x768 "${lossless[@]}" "$res/drawable-nodpi/ic_logo.webp"
 
 # Notification icon: one colour, the logo's shape only, inside the 66 dp safe area of a 108 dp canvas.
 for density in mdpi:1 hdpi:1.5 xhdpi:2 xxhdpi:3 xxxhdpi:4; do
@@ -51,9 +53,9 @@ magick "$tmp/wl.png" "$tmp/wr.png" -compose lighten -composite "$tmp/rays.png" -
   "$tmp/body.png" -compose lighten -composite -negate "$tmp/base.png"
 for layer in wl wr rays body base; do
   magick "$src" \( +clone -alpha extract "$tmp/$layer.png" -compose multiply -composite \) -alpha off -compose CopyOpacity -composite \
-    -crop 940x780+157+240 +repage -resize 75% "$res/drawable-nodpi/firefly_$layer.png"
+    -crop 940x780+157+240 +repage -resize 75% "${lossless[@]}" "$res/drawable-nodpi/firefly_$layer.webp"
 done
 
-strip_dates "$res"/drawable-nodpi/*.png "$res"/drawable-*dpi/ic_launcher_monochrome.png
+strip_dates "$res"/drawable-*dpi/ic_launcher_monochrome.png
 
 echo "Icons exported from logo.svg"
