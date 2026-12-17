@@ -50,6 +50,7 @@ import fairylight.sunken.dev.R
 import fairylight.sunken.dev.ui.common.focusOnShow
 import fairylight.sunken.dev.ui.common.SectionHeader
 import fairylight.sunken.dev.ui.common.ChoiceChips
+import fairylight.sunken.dev.ui.theme.card
 import fairylight.sunken.dev.ui.common.EmptyState
 import androidx.compose.material.icons.Icons
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
@@ -101,7 +102,7 @@ private fun TeammateRow(status: MemberStatus, wallNow: Long, battery: BatteryLev
         MaterialTheme.colorScheme.tertiaryContainer to MaterialTheme.colorScheme.onTertiaryContainer
     }
     Surface(
-        shape = MaterialTheme.shapes.large,
+        shape = MaterialTheme.shapes.card,
         color = MaterialTheme.colorScheme.surfaceContainer,
         modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
     ) {

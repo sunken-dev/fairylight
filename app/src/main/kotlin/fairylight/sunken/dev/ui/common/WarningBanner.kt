@@ -21,6 +21,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import fairylight.sunken.dev.ui.theme.card
 
 /**
  * The one look of a problem the user should fix: warning colours, icon and text, and the fix as a
@@ -32,6 +33,7 @@ fun WarningBanner(text: String, modifier: Modifier = Modifier, actionLabel: Stri
     val colors = MaterialTheme.colorScheme
     Card(
         modifier = modifier.fillMaxWidth().semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+        shape = MaterialTheme.shapes.card,
         colors = CardDefaults.cardColors(containerColor = colors.errorContainer, contentColor = colors.onErrorContainer),
     ) {
         Column(

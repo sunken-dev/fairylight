@@ -341,6 +341,33 @@ class GuestHomeScreenTest {
         rule.onNodeWithText("Call taken back.").performScrollTo().assertIsDisplayed()
     }
 
+    @Test
+    @Config(qualifiers = "w411dp-h2400dp")
+    fun cards_stacked_on_the_home_screen_share_one_shape() {
+        rule.setContent {
+            FairylightTheme {
+                // Without the size animation, whose clip would stand in for the card's own shape.
+                androidx.compose.runtime.CompositionLocalProvider(fairylight.sunken.dev.ui.theme.LocalReducedMotion provides true) {
+                GuestHomeScreen(
+                    ui = state(GuestPhase.SENT),
+                    practiceBanner = false,
+                    onBulbTriggered = {},
+                    onWristNumberSubmitted = {},
+                    onOpenSettings = {},
+                    publicAlerts = listOf(fairylight.core.ShownPublicAlert(MessageId(5), 0L, "Exit B is closed")),
+                    banner = { fairylight.sunken.dev.ui.setup.SetupBanner(fairylight.sunken.dev.setup.SetupStep.BLUETOOTH, onFix = {}) },
+                )
+                }
+            }
+        }
+        fun shapeOf(text: String) = rule.onNode(androidx.compose.ui.test.hasText(text, substring = true) and androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.Shape))
+            .fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.Shape]
+
+        val shapes = listOf(shapeOf("Exit B is closed"), shapeOf("Bluetooth is off"), shapeOf("Sent. Waiting for the team."))
+
+        assertEquals(shapes.toString(), 1, shapes.toSet().size)
+    }
+
     private fun fireflyTop(fontScale: Float, withOkay: Boolean): Float {
         val offered = androidx.compose.runtime.mutableStateOf(false)
         rule.setContent {

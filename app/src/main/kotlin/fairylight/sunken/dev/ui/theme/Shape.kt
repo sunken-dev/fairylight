@@ -11,3 +11,6 @@ val FairylightShapes = Shapes(
     large = RoundedCornerShape(28.dp),
     extraLarge = RoundedCornerShape(36.dp),
 )
+
+/** Every card and card-like row has this shape, so cards stacked in one column always match. */
+val Shapes.card: androidx.compose.ui.graphics.Shape get() = large

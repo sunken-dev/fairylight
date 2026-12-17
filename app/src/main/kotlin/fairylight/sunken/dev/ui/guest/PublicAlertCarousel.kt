@@ -1,6 +1,7 @@
 package fairylight.sunken.dev.ui.guest
 
 import fairylight.sunken.dev.ui.theme.inactiveIndicator
+import fairylight.sunken.dev.ui.theme.card
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -124,7 +125,7 @@ private fun PublicAlertCard(alert: ShownPublicAlert, index: Int, count: Int, liv
             // The position is extra state: the text itself stays what TalkBack reads.
             if (count > 1) stateDescription = position
         },
-        shape = MaterialTheme.shapes.extraLarge,
+        shape = MaterialTheme.shapes.card,
         border = feedCardBorder(urgent = true),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer, contentColor = MaterialTheme.colorScheme.onErrorContainer),
     ) {

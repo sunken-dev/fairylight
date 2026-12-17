@@ -61,6 +61,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import fairylight.core.event.GuestIdentity
 import fairylight.sunken.dev.R
+import fairylight.sunken.dev.ui.theme.card
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -222,6 +223,7 @@ private fun stateText(phase: GuestPhase): Pair<Int, StatusTone>? = when (phase) 
 private fun ScanCodeCard(onScan: () -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.card,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {

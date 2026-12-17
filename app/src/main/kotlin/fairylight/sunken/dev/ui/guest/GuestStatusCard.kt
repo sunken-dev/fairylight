@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import fairylight.sunken.dev.ui.theme.PracticeBannerContainer
+import fairylight.sunken.dev.ui.theme.card
 import fairylight.sunken.dev.ui.theme.PracticeBannerContent
 
 enum class StatusTone { PROGRESS, GOOD, WARNING, INFO, PRACTICE }
@@ -51,6 +52,7 @@ fun GuestStatusCard(
             this.liveRegion = liveRegion
             if (announcementPrefix != null) contentDescription = announcementPrefix + text
         },
+        shape = MaterialTheme.shapes.card,
         colors = CardDefaults.cardColors(containerColor = container, contentColor = content),
     ) {
         Row(

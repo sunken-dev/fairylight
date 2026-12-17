@@ -1,6 +1,7 @@
 package fairylight.sunken.dev.ui.team
 
 import androidx.compose.animation.animateContentSize
+import fairylight.sunken.dev.ui.theme.card
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -89,7 +90,7 @@ internal fun FeedCardLayout(
     /** Non-null shows an arrow that points down when closed and up when [expanded]. */
     expanded: Boolean? = null,
 ) {
-    val shape = MaterialTheme.shapes.extraLarge
+    val shape = MaterialTheme.shapes.card
     val reducedMotion = LocalReducedMotion.current
     Card(
         modifier = modifier.fillMaxWidth().clip(shape).then(

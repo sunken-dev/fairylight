@@ -1,6 +1,7 @@
 package fairylight.sunken.dev.ui.settings
 
 import fairylight.sunken.dev.ui.common.SectionHeader
+import fairylight.sunken.dev.ui.theme.card
 import androidx.compose.material3.Switch
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.filled.DateRange
@@ -267,7 +268,7 @@ fun SettingsScreen(
 internal fun SettingsGroup(title: String, content: @Composable () -> Unit) {
     SectionHeader(title, Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp))
     Card(
-        shape = MaterialTheme.shapes.large,
+        shape = MaterialTheme.shapes.card,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
         modifier = Modifier.fillMaxWidth(),
     ) {
