@@ -106,9 +106,13 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
         backStack.replaceAll(Route.GuestHome)
         teamTabRequest = request
     }
+    // Codes waiting for their import screen; kept in memory only, never in the saved back stack.
+    val pendingImports = remember { mutableMapOf<Long, String>() }
     LaunchedEffect(incoming) {
         if (incoming != null) {
-            backStack.add(Route.ImportCode(incoming))
+            val request = Route.ImportCode(System.nanoTime())
+            pendingImports[request.id] = incoming
+            backStack.add(request)
             onIncomingHandled()
         }
     }
@@ -422,7 +426,14 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
             }
             entry<Route.ImportCode> { key ->
                 val vm = viewModel {
-                    ScanViewModel(container.events, deviceSecure = { isDeviceSecure(appContext) }).also { it.onScanned(key.text) }
+                    ScanViewModel(container.events, deviceSecure = { isDeviceSecure(appContext) }).also { vm ->
+                        pendingImports.remove(key.id)?.let(vm::onScanned)
+                    }
+                }
+                // Restored after Android ended the app: the code is gone, so there is nothing to show.
+                if (!vm.hasCode) {
+                    LaunchedEffect(Unit) { backStack.remove(key) }
+                    return@entry
                 }
                 ScanScreen(viewModel = vm, onDone = { backStack.removeLastOrNull() }, onBack = { backStack.removeLastOrNull() }, importing = true, onWristNumber = { number -> container.events.mode.value.event?.eventId?.let { id -> container.appScope.launch { container.settings.setWristNumber(id, number) } } })
             }

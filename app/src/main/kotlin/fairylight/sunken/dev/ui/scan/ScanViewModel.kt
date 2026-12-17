@@ -31,6 +31,9 @@ class ScanViewModel(
         }
     }
 
+    /** Whether a code reached this screen (it may still be checked); false for an import screen restored without its code. */
+    val hasCode: Boolean get() = _outcome.value != null || busy.get()
+
     fun retry() {
         _outcome.value = null
         feedbackGiven = false

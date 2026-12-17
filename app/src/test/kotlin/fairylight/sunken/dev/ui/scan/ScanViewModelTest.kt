@@ -13,6 +13,7 @@ import fairylight.sunken.dev.event.EventStore
 import fairylight.sunken.dev.event.RefusalReason
 import fairylight.sunken.dev.event.ScanOutcome
 import kotlinx.coroutines.Dispatchers
+import kotlinx.serialization.descriptors.elementNames
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -87,5 +88,22 @@ class ScanViewModelTest {
         vm.onScanned("FLT1:" + java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(hostile))
         runCurrent()
         assertEquals(ScanOutcome.Refused(RefusalReason.INVALID_CODE), vm.outcome.value)
+    }
+
+    @Test
+    fun a_screen_knows_whether_it_was_given_a_code() = runTest(dispatcher) {
+        val untouched = ScanViewModel(repo, deviceSecure = { secure })
+
+        vm.onScanned(CodeFormat.encodeEntrance(EventKeys.entranceFor(team)))
+
+        assertEquals(false, untouched.hasCode)
+        assertEquals(true, vm.hasCode)
+    }
+
+    @Test
+    fun the_import_route_keeps_no_code_in_the_saved_back_stack() {
+        val saved = fairylight.sunken.dev.nav.Route.ImportCode.serializer().descriptor.elementNames.toList()
+
+        assertEquals(listOf("id"), saved)
     }
 }
