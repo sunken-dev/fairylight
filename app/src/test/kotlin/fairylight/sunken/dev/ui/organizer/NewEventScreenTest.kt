@@ -83,4 +83,14 @@ class NewEventScreenTest {
 
         rule.onNodeWithText("The name can have at most ${EventInfo.MAX_NAME_LENGTH} characters.").performScrollTo()
     }
+
+    @Test
+    fun what_guests_can_tell_the_team_is_optional_and_private() {
+        val aead = KeysetHandle.generateNew(PredefinedAeadParameters.AES256_GCM, EventKeys.config).getPrimitive(EventKeys.config, Aead::class.java)
+        val vm = NewEventViewModel(EventRepository(EventStore(null, aead)) { 0L }, wallClock = { 0L }, defaultZones = listOf("Bar"), defaultEnd = 3_600_000L)
+
+        rule.setContent { FairylightTheme { NewEventScreen(vm, deviceSecure = { true }, onCreated = {}, onBack = {}) } }
+
+        rule.onNodeWithText("Optional. Only the team can read it.").performScrollTo()
+    }
 }

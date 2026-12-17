@@ -206,7 +206,7 @@
     <string name="settings_group_app">App</string>
     <string name="scan_camera_title">Kamera benötigt</string>
     <string name="organizer_identity">Was Gäste dem Team mitteilen können</string>
-    <string name="organizer_identity_hint">Freiwillig, nach dem Rufen. Nur das Team kann es lesen.</string>
+    <string name="organizer_identity_hint">Optional. Nur das Team kann es lesen.</string>
     <string name="identity_wrist_number">Armbandnummer</string>
     <string name="identity_name">Name</string>
     <string name="team_identity">Gäste können ergänzen: %1$s</string>
