@@ -15,6 +15,8 @@ import fairylight.sunken.dev.ui.theme.FairylightTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
+import fairylight.sunken.dev.ui.common.controlsInLiveRegions
+import fairylight.sunken.dev.ui.common.said
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
@@ -72,8 +74,7 @@ class LockScreenCallScreenTest {
     private fun liveRegion() = rule.onNode(androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.LiveRegion))
 
     private fun liveRegionOf(text: String) =
-        rule.onNode(androidx.compose.ui.test.hasContentDescription(text) and androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.LiveRegion))
-            .fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.LiveRegion]
+        rule.onNode(fairylight.sunken.dev.ui.common.liveAreaSaying(text)).fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.LiveRegion]
 
     @Test
     fun the_first_status_of_a_call_is_announced_by_the_live_region_that_was_already_there() {
@@ -83,9 +84,8 @@ class LockScreenCallScreenTest {
         call.value = GuestAlertState(phase = GuestPhase.SENT)
         rule.mainClock.advanceTimeBy(100)
 
-        val region = liveRegion().fetchSemanticsNode()
+        val region = rule.onNode(fairylight.sunken.dev.ui.common.liveAreaSaying("Sent")).fetchSemanticsNode()
         assertEquals(before, region.id)
-        assertEquals(listOf("Sent"), region.config[androidx.compose.ui.semantics.SemanticsProperties.ContentDescription])
     }
 
     @Test
@@ -96,9 +96,16 @@ class LockScreenCallScreenTest {
         call.value = GuestAlertState(phase = GuestPhase.COMING)
         rule.mainClock.advanceTimeBy(100)
 
-        val region = liveRegion().fetchSemanticsNode()
+        val region = rule.onNode(fairylight.sunken.dev.ui.common.liveAreaSaying("Someone is coming")).fetchSemanticsNode()
         assertEquals(before, region.id)
-        assertEquals(listOf("Someone is coming"), region.config[androidx.compose.ui.semantics.SemanticsProperties.ContentDescription])
+        assertEquals("Someone is coming", region.said())
+    }
+
+    @Test
+    fun the_call_status_holds_no_controls_of_the_screen() {
+        show(GuestAlertState(phase = GuestPhase.SENT, noPeersNearby = true))
+
+        assertEquals(emptyList<String>(), rule.controlsInLiveRegions())
     }
 
     @Test

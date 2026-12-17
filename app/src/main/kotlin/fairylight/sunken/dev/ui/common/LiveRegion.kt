@@ -8,6 +8,17 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 
 /**
+ * Makes this area of messages one live region that screen readers know as one stop: the texts
+ * shown inside are merged into it, read when focused and announced when they change ([mode]).
+ * Controls inside stay stops of their own and are not part of what is announced. Screen readers
+ * announce a change of a node they already know, not a node that just appeared, so compose the
+ * area also while it shows nothing. Keep it to the messages and their own actions: never around a
+ * screen's, tab's or list's content, which would be read out on every change.
+ */
+fun Modifier.liveArea(mode: LiveRegionMode = LiveRegionMode.Polite): Modifier =
+    semantics(mergeDescendants = true) { liveRegion = mode }
+
+/**
  * Makes this always-present node the one live region of an area whose messages come and go.
  * Screen readers announce a change of a node they already know, not a node that just appeared, so
  * the node carries all of the area's messages as its own [announcement] (empty: none). The
