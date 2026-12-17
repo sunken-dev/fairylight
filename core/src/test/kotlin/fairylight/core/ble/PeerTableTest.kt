@@ -37,6 +37,19 @@ class PeerTableTest {
     }
 
     @Test
+    fun new_and_silent_peers_change_the_published_set() {
+        table.heard(PeerId(1), rssi = -60, presence = null)
+        clock.advance(MeshTiming.PEER_TIMEOUT_MILLIS - 1)
+        table.heard(PeerId(2), rssi = -60, presence = null)
+        assertEquals(setOf(PeerId(1), PeerId(2)), table.peers.value)
+
+        clock.advance(1)
+        table.tick()
+
+        assertEquals(setOf(PeerId(2)), table.peers.value)
+    }
+
+    @Test
     fun anchors_not_heard_recently_do_not_count() {
         table.heard(PeerId(2), rssi = -55, presence = anchor(2, zone = 2))
         clock.advance(31_000)
