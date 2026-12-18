@@ -225,6 +225,13 @@ class TeamSession(
         return sendAndApply(TeamMessage.BroadcastReaction(id, wallClock(), memberId, myName(), emoji))
     }
 
+    /** Pins the chat message [id] for the whole team, replacing any earlier pin, or unpins it; false for a message not on this phone or deleted. */
+    suspend fun pin(id: MessageId, pinned: Boolean): Boolean {
+        val message = board.broadcasts.value.firstOrNull { it.id == id }
+        if (message == null || message.deleted) return false
+        return sendAndApply(TeamMessage.BroadcastPin(id, wallClock(), memberId, myName(), pinned))
+    }
+
     private fun ownChangeable(id: MessageId, at: Long): Boolean =
         board.broadcasts.value.firstOrNull { it.id == id }?.changeableBy(memberId, at) == true
 
@@ -395,7 +402,7 @@ class TeamSession(
                 val note = message.note?.let { fairylight.core.event.cleanFreeText(it, TeamMessage.MAX_SIGHTING_NOTE_LENGTH) }?.takeIf { it.isNotEmpty() }
                 sightings.add(SightingEntry(message.id, who, message.zone, message.reporter, message.atWall, note))
             }
-            is TeamMessage.Broadcast, is TeamMessage.BroadcastEdit, is TeamMessage.BroadcastDelete, is TeamMessage.BroadcastReaction,
+            is TeamMessage.Broadcast, is TeamMessage.BroadcastEdit, is TeamMessage.BroadcastDelete, is TeamMessage.BroadcastReaction, is TeamMessage.BroadcastPin,
             is TeamMessage.Status, is TeamMessage.Missing, is TeamMessage.Found,
             -> board.onMessage(message)
         }

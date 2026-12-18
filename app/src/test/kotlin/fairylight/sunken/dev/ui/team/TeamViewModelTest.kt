@@ -295,6 +295,21 @@ class TeamViewModelTest {
     }
 
     @Test
+    fun a_pin_goes_out_through_the_session() = runTest {
+        val (session, node) = sessionWithNode(34)
+        val vm = holdingViewModel(session, backgroundScope)
+        vm.broadcast("Meeting point moved")
+        runCurrent()
+        val id = session.board.broadcasts.value.single().id
+
+        vm.pin(id, pinned = true)
+        runCurrent()
+
+        assertEquals(listOf(id to true), sent(session, node).filterIsInstance<fairylight.core.team.TeamMessage.BroadcastPin>().map { it.broadcastId to it.pinned })
+        vm.viewModelScope.cancel()
+    }
+
+    @Test
     fun the_session_s_answer_to_an_edit_or_delete_comes_back() = runTest {
         val (session, _) = sessionWithNode(32)
         val vm = holdingViewModel(session, backgroundScope)

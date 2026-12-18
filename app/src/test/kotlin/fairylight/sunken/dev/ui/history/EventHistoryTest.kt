@@ -136,6 +136,13 @@ class EventHistoryTest {
     }
 
     @Test
+    fun a_pin_is_no_row_of_its_own() {
+        val items = teamHistory(original, TeamMessage.BroadcastPin(MessageId(9), now - 2 * minute, member = 4, name = "Sam", pinned = true))
+
+        assertEquals(1, items.size)
+    }
+
+    @Test
     fun a_change_the_team_board_refuses_leaves_the_chat_message_as_it_was() {
         val items = teamHistory(original, TeamMessage.BroadcastDelete(MessageId(9), now - 2 * minute, member = 4))
 

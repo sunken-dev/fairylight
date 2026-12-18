@@ -264,6 +264,76 @@ class TeamBoardTest {
         assertEquals(mapOf(7L to 0, 9L to 1), reacted, "the reaction waiting longest was dropped")
     }
 
+    private fun pin(id: Long, at: Long, pinned: Boolean = true, member: Long = sam) = TeamMessage.BroadcastPin(MessageId(id), at, member, "Sam", pinned)
+
+    private fun message(id: Long, at: Long = 10 * minute) = TeamMessage.Broadcast(MessageId(id), at, "m$id", "Kim", member = kim)
+
+    @Test
+    fun a_pinned_message_is_pinned_for_everyone_with_who_pinned_it() {
+        board.onMessage(original)
+
+        board.onMessage(pin(1, 11 * minute))
+
+        assertEquals(PinnedMessage(MessageId(1), by = "Sam", atWall = 11 * minute), board.pinned.value)
+    }
+
+    @Test
+    fun a_new_pin_replaces_the_old_one_and_unpinning_it_brings_none_back() {
+        listOf(1L, 2L).forEach { board.onMessage(message(it)) }
+        board.onMessage(pin(1, 11 * minute))
+        board.onMessage(pin(2, 12 * minute))
+        val replaced = board.pinned.value?.id
+
+        board.onMessage(pin(2, 13 * minute, pinned = false))
+
+        assertEquals(MessageId(2), replaced)
+        assertNull(board.pinned.value)
+    }
+
+    @Test
+    fun an_unpin_counts_only_against_the_message_it_names() {
+        listOf(1L, 2L).forEach { board.onMessage(message(it)) }
+        board.onMessage(pin(1, 11 * minute))
+
+        board.onMessage(pin(2, 12 * minute, pinned = false))
+
+        assertEquals(MessageId(1), board.pinned.value?.id)
+    }
+
+    @Test
+    fun pins_end_the_same_whatever_the_arrival_order() {
+        val events = listOf(pin(1, 11 * minute), pin(2, 12 * minute), pin(2, 13 * minute, pinned = false), pin(1, 14 * minute))
+        val other = TeamBoard()
+        listOf(board, other).forEach { b -> listOf(1L, 2L).forEach { b.onMessage(message(it)) } }
+
+        events.forEach(board::onMessage)
+        events.reversed().forEach(other::onMessage)
+
+        assertEquals(MessageId(1), board.pinned.value?.id)
+        assertEquals(board.pinned.value, other.pinned.value)
+    }
+
+    @Test
+    fun a_pin_that_comes_before_its_message_shows_once_the_message_comes() {
+        board.onMessage(pin(1, 11 * minute))
+        val early = board.pinned.value
+
+        board.onMessage(original)
+
+        assertNull(early)
+        assertEquals(MessageId(1), board.pinned.value?.id)
+    }
+
+    @Test
+    fun a_deleted_message_is_no_longer_pinned() {
+        board.onMessage(original)
+        board.onMessage(pin(1, 11 * minute))
+
+        board.onMessage(TeamMessage.BroadcastDelete(MessageId(1), 12 * minute, member = kim))
+
+        assertNull(board.pinned.value)
+    }
+
     @Test
     fun newest_status_wins_per_member_even_with_the_same_name() {
         board.onMessage(TeamMessage.Status(member = 1, atWall = 20, name = "Kim", busy = true))

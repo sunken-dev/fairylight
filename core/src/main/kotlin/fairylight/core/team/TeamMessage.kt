@@ -46,6 +46,12 @@ sealed interface TeamMessage {
      */
     data class BroadcastReaction(val broadcastId: MessageId, override val atWall: Long, val member: Long, val name: String, val emoji: String?) : TeamMessage
 
+    /**
+     * [member] pins the chat message [broadcastId] for the whole team, replacing any earlier pin, or
+     * unpins it ([pinned] false). [name] as in [BroadcastReaction]. The newest pin counts (TeamBoard).
+     */
+    data class BroadcastPin(val broadcastId: MessageId, override val atWall: Long, val member: Long, val name: String, val pinned: Boolean) : TeamMessage
+
     /** Free or busy, with the member's name and optional pronouns; [member] is a random id per phone and event, so equal names do not collide. */
     data class Status(val member: Long, override val atWall: Long, val name: String, val busy: Boolean, val pronouns: String? = null, val left: Boolean = false, val offDuty: Boolean = false) : TeamMessage
 

@@ -59,7 +59,8 @@ class TeamViewModel(
         },
         publicAlerts,
         session.network.devices,
-    ) { part, public, devices -> part.copy(publicAlerts = public, batteries = batteriesOf(devices)) }
+        session.board.pinned,
+    ) { part, public, devices, pinned -> part.copy(publicAlerts = public, batteries = batteriesOf(devices), pinned = pinned) }
 
     private val empty = TeamUi.EMPTY.copy(monoNow = clock.nowMillis(), wallNow = wallClock())
 
@@ -84,6 +85,7 @@ class TeamViewModel(
             publicAlerts = part.publicAlerts,
             batteries = part.batteries,
             myMember = session.memberId,
+            pinned = part.pinned,
         )
     }
 
@@ -100,6 +102,11 @@ class TeamViewModel(
 
     /** Like [editBroadcast]. */
     suspend fun deleteBroadcast(id: MessageId): Boolean = answerFromSession { session -> session.deleteBroadcast(id) }
+
+    /** Pins the chat message [id] for the whole team, or unpins it. */
+    fun pin(id: MessageId, pinned: Boolean) {
+        withSession { session -> session.pin(id, pinned) }
+    }
 
     /** This phone's reaction to the chat message [id]; [emoji] null takes it back. */
     fun react(id: MessageId, emoji: String?) {
@@ -141,6 +148,7 @@ class TeamViewModel(
         val olderAt: Long?,
         val publicAlerts: List<ShownPublicAlert> = emptyList(),
         val batteries: Map<Long, fairylight.sunken.dev.team.BatteryLevel> = emptyMap(),
+        val pinned: fairylight.core.team.PinnedMessage? = null,
     )
 
     companion object {

@@ -30,6 +30,9 @@ object TeamCodec {
     private const val KIND_BROADCAST_EDIT: Byte = 13
     private const val KIND_BROADCAST_DELETE: Byte = 14
     private const val KIND_BROADCAST_REACTION: Byte = 15
+    private const val KIND_BROADCAST_PIN: Byte = 16
+    private const val UNPINNED: Byte = 0
+    private const val PINNED: Byte = 1
     private const val NO_ZONE = 0xFF
     private const val NO_WHO: Byte = 0
     private const val HAS_WHO: Byte = 1
@@ -83,6 +86,8 @@ object TeamCodec {
             is TeamMessage.BroadcastDelete -> buffer.put(KIND_BROADCAST_DELETE).putLong(message.atWall).putLong(message.broadcastId.value).putLong(message.member)
             is TeamMessage.BroadcastReaction -> buffer.put(KIND_BROADCAST_REACTION).putLong(message.atWall).putLong(message.broadcastId.value).putLong(message.member)
                 .putName(message.name).putReaction(message.emoji)
+            is TeamMessage.BroadcastPin -> buffer.put(KIND_BROADCAST_PIN).putLong(message.atWall).putLong(message.broadcastId.value).putLong(message.member)
+                .putName(message.name).put(if (message.pinned) PINNED else UNPINNED)
             is TeamMessage.BeaconZone -> buffer.put(KIND_BEACON_ZONE).putLong(message.atWall).putLong(message.beaconId).putZone(message.zone).putName(message.by)
         }
         require(buffer.position() <= MAX_PLAIN_BYTES) { "Message too large" }
@@ -129,6 +134,17 @@ object TeamCodec {
                     val emoji = buffer.getText()
                     if (emoji.isNotEmpty() && !validReaction(emoji)) return null
                     TeamMessage.BroadcastReaction(id, at, member, name, emoji.ifEmpty { null })
+                }
+                KIND_BROADCAST_PIN -> {
+                    val id = MessageId(buffer.getLong())
+                    val member = buffer.getLong()
+                    val name = buffer.getName() ?: return null
+                    val pinned = when (buffer.get()) {
+                        PINNED -> true
+                        UNPINNED -> false
+                        else -> return null
+                    }
+                    TeamMessage.BroadcastPin(id, at, member, name, pinned)
                 }
                 KIND_STATUS -> {
                     val member = buffer.getLong()

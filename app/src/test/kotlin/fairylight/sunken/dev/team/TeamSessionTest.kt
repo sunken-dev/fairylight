@@ -352,6 +352,42 @@ class TeamSessionTest {
     }
 
     @Test
+    fun a_pin_and_an_unpin_reach_the_other_phone() = runTest {
+        val world = World(this)
+        world.air.link(PeerId(2), PeerId(3))
+        val kim = session(world, world.node(2), "Kim", seed = 1)
+        val sam = session(world, world.node(3), "Sam", seed = 2)
+        runCurrent()
+        kim.broadcast("Meeting point moved to the garden")
+        runCurrent()
+        val id = sam.board.broadcasts.value.single().id
+
+        val pinned = sam.pin(id, pinned = true)
+        runCurrent()
+        val seen = kim.board.pinned.value
+        advanceTimeBy(1_000)
+        val unpinned = kim.pin(id, pinned = false)
+        runCurrent()
+
+        assertTrue(pinned && unpinned)
+        assertEquals(id to "Sam", seen?.let { it.id to it.by })
+        listOf(kim, sam).forEach { assertEquals(null, it.board.pinned.value) }
+    }
+
+    @Test
+    fun only_a_message_on_this_phone_and_not_deleted_is_pinned() = runTest {
+        val world = World(this)
+        val kim = session(world, world.node(2), "Kim", seed = 1)
+        runCurrent()
+        kim.broadcast("Wrong chat")
+        runCurrent()
+        val id = kim.board.broadcasts.value.single().id
+        kim.deleteBroadcast(id)
+
+        assertEquals(listOf(false, false), listOf(kim.pin(id, pinned = true), kim.pin(fairylight.core.MessageId(404), pinned = true)))
+    }
+
+    @Test
     fun no_reaction_goes_to_a_deleted_or_unknown_message_or_with_more_than_an_emoji() = runTest {
         val world = World(this)
         val kim = session(world, world.node(2), "Kim", seed = 1)

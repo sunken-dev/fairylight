@@ -10,8 +10,11 @@ class TeamMessageFixturesTest {
     private val current = Fixtures.load("current/team-messages.txt")
     private val v010 = Fixtures.load("v0.1.0/team-messages.txt")
 
-    /** Kinds v0.1.0 did not know at all: the off-duty status and chat replies, edits, deletes and reactions. */
-    private val unknownToV010 = setOf("status-off-duty", "broadcast-reply", "broadcast-edit", "broadcast-delete", "broadcast-reaction", "broadcast-reaction-taken-back")
+    /** Kinds v0.1.0 did not know at all: the off-duty status and chat replies, edits, deletes, reactions and pins. */
+    private val unknownToV010 = setOf(
+        "status-off-duty", "broadcast-reply", "broadcast-edit", "broadcast-delete",
+        "broadcast-reaction", "broadcast-reaction-taken-back", "broadcast-pin", "broadcast-unpin",
+    )
 
     /** Heartbeats carry the battery since v0.2.0; v0.1.0 wrote them without. */
     private val newerThanV010 = setOf("neighbors", "neighbors-without-battery") + unknownToV010

@@ -18,6 +18,8 @@ class TeamCodecTest {
         TeamMessage.BroadcastDelete(MessageId(5), at, member = -31L),
         TeamMessage.BroadcastReaction(MessageId(5), at, member = 4L, name = "Sam (he/him)", emoji = "👍🏽"),
         TeamMessage.BroadcastReaction(MessageId(5), at, member = 4L, name = "Sam", emoji = null),
+        TeamMessage.BroadcastPin(MessageId(5), at, member = 4L, name = "Sam (he/him)", pinned = true),
+        TeamMessage.BroadcastPin(MessageId(5), at, member = 4L, name = "Sam", pinned = false),
         TeamMessage.Status(member = 123_456_789L, atWall = at, name = "Kim", busy = true),
         TeamMessage.Status(member = 5L, atWall = at, name = "Robin", busy = false, pronouns = "they/them"),
         TeamMessage.Status(member = 6L, atWall = at, name = "Alex", busy = false, left = true),

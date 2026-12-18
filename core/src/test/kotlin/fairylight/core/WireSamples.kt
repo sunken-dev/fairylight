@@ -55,7 +55,7 @@ object WireSamples {
         "guest-cancel" to Envelope(MessageId(17), eventId, origin, hops = 1, ageMillis = 2_000, GuestCancel(MessageId(0x0102_0304_0506_0708), bytes(16, 7))),
     )
 
-    /** One team message of every kind; v0.1.0 knew all but off duty and chat replies, edits, deletes and reactions, and sent heartbeats without battery. */
+    /** One team message of every kind; v0.1.0 knew all but off duty and chat replies, edits, deletes, reactions and pins, and sent heartbeats without battery. */
     val teamMessages: Map<String, TeamMessage> = mapOf(
         "sighting" to TeamMessage.Sighting(MessageId(21), AT, who = "Alex", zone = ZoneId(2), reporter = "Kim", note = "Red jacket"),
         "sighting-of-someone-unknown" to TeamMessage.Sighting(MessageId(22), AT, who = null, zone = ZoneId(0), reporter = "Kim"),
@@ -66,6 +66,8 @@ object WireSamples {
         "broadcast-delete" to TeamMessage.BroadcastDelete(MessageId(23), AT, member = 0x0A0B_0C0D_0E0F_1011),
         "broadcast-reaction" to TeamMessage.BroadcastReaction(MessageId(23), AT, member = 0x1213_1415_1617_1819, name = "Sam", emoji = "👍"),
         "broadcast-reaction-taken-back" to TeamMessage.BroadcastReaction(MessageId(23), AT, member = 0x1213_1415_1617_1819, name = "Sam", emoji = null),
+        "broadcast-pin" to TeamMessage.BroadcastPin(MessageId(23), AT, member = 0x1213_1415_1617_1819, name = "Sam", pinned = true),
+        "broadcast-unpin" to TeamMessage.BroadcastPin(MessageId(23), AT, member = 0x1213_1415_1617_1819, name = "Sam", pinned = false),
         "status" to TeamMessage.Status(0x0A0B_0C0D_0E0F_1011, AT, name = "Kim", busy = true, pronouns = "she/her"),
         "status-left" to TeamMessage.Status(0x0A0B_0C0D_0E0F_1011, AT, name = "Kim", busy = false, left = true),
         "status-off-duty" to TeamMessage.Status(0x0A0B_0C0D_0E0F_1011, AT, name = "Kim", busy = false, offDuty = true),
