@@ -1,6 +1,7 @@
 package fairylight.sunken.dev.ui.emoji
 
 import android.content.Context
+import androidx.compose.runtime.key
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.runtime.LaunchedEffect
@@ -164,8 +165,9 @@ fun emojiSize(size: Dp): TextUnit = with(LocalDensity.current) { size.toSp() }
 @Composable
 fun EmojiPickerSheet(title: String, onPick: (String) -> Unit, onDismiss: () -> Unit, catalog: EmojiCatalog? = rememberEmojiCatalog()) {
     // Half of a short screen (a phone held sideways) leaves no room for a single row of emojis.
-    val windowHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
-    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = windowHeight < SHORT_SCREEN)
+    val short = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() } < SHORT_SCREEN
+    // A new state when the phone turns across that line: the half height saved upright is not allowed sideways.
+    val sheet = key(short) { rememberModalBottomSheetState(skipPartiallyExpanded = short) }
     val scope = rememberCoroutineScope()
     var picked by remember { mutableStateOf(false) }
     val currentOnPick by rememberUpdatedState(onPick)

@@ -23,6 +23,15 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import fairylight.sunken.dev.ui.theme.FairylightTheme
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.WindowInfo
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import androidx.compose.ui.test.getBoundsInRoot
@@ -128,6 +137,30 @@ class EmojiPickerSheetTest {
         search.performTextInput("smiley")
 
         emoji("smiley 1").assertIsDisplayed()
+    }
+
+    @Test
+    fun turning_the_phone_while_the_picker_is_half_open_keeps_it_open() {
+        val restore = StateRestorationTester(rule)
+        // Not state: like a turn of the phone, the new size only counts once the screen is rebuilt.
+        var height = 891
+        restore.setContent {
+            val real = LocalWindowInfo.current
+            val density = LocalDensity.current
+            val window = object : WindowInfo {
+                override val isWindowFocused get() = real.isWindowFocused
+                override val containerSize get() = with(density) { IntSize(real.containerSize.width, height.dp.roundToPx()) }
+            }
+            CompositionLocalProvider(LocalWindowInfo provides window) {
+                FairylightTheme { EmojiPickerSheet(title = "Choose a reaction", onPick = { picked += it }, onDismiss = { dismissed++ }, catalog = catalog) }
+            }
+        }
+        rule.waitForIdle()
+
+        height = 360
+        restore.emulateSavedInstanceStateRestore()
+
+        rule.onNodeWithText("Choose a reaction").assertExists()
     }
 
     @Test
