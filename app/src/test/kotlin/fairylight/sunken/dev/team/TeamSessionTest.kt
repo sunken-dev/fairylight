@@ -327,6 +327,48 @@ class TeamSessionTest {
     }
 
     @Test
+    fun a_reaction_and_taking_it_back_reach_the_other_phone() = runTest {
+        val world = World(this)
+        val a = world.node(2)
+        val b = world.node(3)
+        world.air.link(PeerId(2), PeerId(3))
+        val kim = session(world, a, "Kim", seed = 1)
+        val sam = session(world, b, "Sam", seed = 2)
+        runCurrent()
+        kim.broadcast("Meet at the bar")
+        runCurrent()
+        val id = sam.board.broadcasts.value.single().id
+
+        val reacted = sam.react(id, "👍")
+        runCurrent()
+        val seen = kim.board.broadcasts.value.single().reactions.map { it.name to it.emoji }
+        advanceTimeBy(1_000)
+        val takenBack = sam.react(id, null)
+        runCurrent()
+
+        assertTrue(reacted && takenBack)
+        assertEquals(listOf("Sam" to "👍"), seen)
+        listOf(kim, sam).forEach { assertEquals(emptyList<fairylight.core.team.Reaction>(), it.board.broadcasts.value.single().reactions) }
+    }
+
+    @Test
+    fun no_reaction_goes_to_a_deleted_or_unknown_message_or_with_more_than_an_emoji() = runTest {
+        val world = World(this)
+        val kim = session(world, world.node(2), "Kim", seed = 1)
+        runCurrent()
+        kim.broadcast("Wrong chat")
+        runCurrent()
+        val id = kim.board.broadcasts.value.single().id
+
+        val tooLong = kim.react(id, "x".repeat(fairylight.core.team.TeamMessage.MAX_REACTION_LENGTH + 1))
+        kim.deleteBroadcast(id)
+        val toDeleted = kim.react(id, "👍")
+        val toUnknown = kim.react(fairylight.core.MessageId(404), "👍")
+
+        assertEquals(listOf(false, false, false), listOf(tooLong, toDeleted, toUnknown))
+    }
+
+    @Test
     fun only_the_sender_edits_or_deletes_and_only_within_five_minutes() = runTest {
         val world = World(this)
         val a = world.node(2)

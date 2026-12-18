@@ -214,6 +214,17 @@ class TeamSession(
         return sendAndApply(TeamMessage.BroadcastDelete(id, at, memberId))
     }
 
+    /**
+     * This phone's reaction to the chat message [id], for every team phone; [emoji] null takes it
+     * back. False for a message not on this phone, a deleted one, or more than an emoji's length.
+     */
+    suspend fun react(id: MessageId, emoji: String?): Boolean {
+        if (emoji != null && (emoji.isBlank() || emoji.length > TeamMessage.MAX_REACTION_LENGTH)) return false
+        val message = board.broadcasts.value.firstOrNull { it.id == id }
+        if (message == null || message.deleted) return false
+        return sendAndApply(TeamMessage.BroadcastReaction(id, wallClock(), memberId, myName(), emoji))
+    }
+
     private fun ownChangeable(id: MessageId, at: Long): Boolean =
         board.broadcasts.value.firstOrNull { it.id == id }?.changeableBy(memberId, at) == true
 
