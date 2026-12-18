@@ -293,7 +293,7 @@ class ChatTabTest {
 
         search("stage")
 
-        rule.onNodeWithText("No results").assertIsDisplayed()
+        rule.onNodeWithText("No matches").assertIsDisplayed()
         rule.onNodeWithContentDescription("Older match").assertIsNotEnabled()
     }
 
@@ -303,7 +303,7 @@ class ChatTabTest {
 
         search("deleted")
 
-        rule.onNodeWithText("No results").assertIsDisplayed()
+        rule.onNodeWithText("No matches").assertIsDisplayed()
     }
 
     @Test
