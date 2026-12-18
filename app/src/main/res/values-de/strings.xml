@@ -465,6 +465,11 @@
     <string name="chat_copy">Kopieren</string>
     <string name="chat_copy_label">Nachricht aus dem Team-Chat</string>
     <string name="chat_copied">Kopiert</string>
+    <string name="chat_pin">Anheften</string>
+    <string name="chat_unpin">Loslösen</string>
+    <string name="chat_pinned">Angeheftete Nachricht</string>
+    <string name="chat_pinned_show">Angeheftete Nachricht zeigen</string>
+    <string name="chat_announce_pinned">Angeheftete Nachricht, %1$s: %2$s</string>
     <string name="chat_react_with">Mit %1$s reagieren</string>
     <string name="chat_react_take_back">%1$s zurücknehmen</string>
     <string name="chat_react_more">Weitere Reaktionen</string>

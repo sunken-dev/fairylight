@@ -55,6 +55,7 @@ import fairylight.core.MessageId
 import fairylight.core.event.EventInfo
 import fairylight.core.team.ChatMessage
 import fairylight.core.team.Reaction
+import fairylight.core.team.PinnedMessage
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertHasClickAction
 import fairylight.sunken.dev.crypto.EventKeys
@@ -420,7 +421,7 @@ class ChatTabTest {
         rule.runOnIdle { action.action() }
     }
 
-    private fun bubble(text: String) = rule.onNode(hasText(text, substring = true) and hasSetTextAction().not())
+    private fun bubble(text: String) = rule.onNode(hasText(text, substring = true) and hasSetTextAction().not() and hasText("Pinned message", substring = true).not())
 
     @Test
     fun tapping_a_message_highlights_every_message_of_its_sender() {
@@ -1021,7 +1022,7 @@ class ChatTabTest {
         bubble("On my way").performTouchInput { longClick() }
 
         val message = bubble("On my way").assertIsSelected().getBoundsInRoot()
-        val buttons = listOf("Reply", "Copy", "Edit", "Delete", "React with 👌", "React with ❤️", "React with 🦄", "More reactions").map { action(it).getBoundsInRoot() }
+        val buttons = listOf("Reply", "Copy", "Pin", "Edit", "Delete", "React with 👌", "React with ❤️", "React with 🦄", "More reactions").map { action(it).getBoundsInRoot() }
         assertEquals("one row", 1, buttons.map { (it.top + it.bottom) / 2 }.distinct().size)
         assertTrue("above the message", buttons.first().bottom <= message.top)
         assertTrue("actions first", buttons.zipWithNext().all { (a, b) -> a.right <= b.left })
@@ -1050,6 +1051,43 @@ class ChatTabTest {
         action("Copy").performClick()
 
         field.assert(isFocused().not())
+    }
+
+    @Test
+    fun the_popup_pins_a_message_for_the_team() {
+        val pins = mutableListOf<Pair<MessageId, Boolean>>()
+        showChat(message(1, "Meet at the bar"), actions = TeamActions(pin = { id, pinned -> pins += id to pinned }))
+
+        bubble("Meet at the bar").performTouchInput { longClick() }
+        action("Pin").performClick()
+
+        assertEquals(listOf(MessageId(1) to true), pins)
+    }
+
+    @Test
+    fun the_pinned_message_offers_unpin_instead() {
+        val pins = mutableListOf<Pair<MessageId, Boolean>>()
+        ui = ui.copy(pinned = PinnedMessage(MessageId(1), by = "Sam", atWall = now))
+        showChat(message(1, "Meet at the bar"), actions = TeamActions(pin = { id, pinned -> pins += id to pinned }))
+
+        bubble("Meet at the bar").performTouchInput { longClick() }
+        action("Pin").assertDoesNotExist()
+        action("Unpin").performClick()
+
+        assertEquals(listOf(MessageId(1) to false), pins)
+    }
+
+    @Test
+    fun the_pinned_message_shows_above_the_chat_and_a_tap_leads_to_it() {
+        ui = ui.copy(pinned = PinnedMessage(MessageId(1), by = "Sam", atWall = now))
+        showChat(message(2, "On my way", from = "Sam", member = 4), message(1, "Meet at the bar", ago = 2 * minute))
+
+        val bar = rule.onNode(hasText("Pinned message", substring = true) and hasClickAction()).assertIsDisplayed()
+        bar.assert(hasText("Kim: Meet at the bar", substring = true))
+        assertTrue(bar.getBoundsInRoot().bottom <= bubble("On my way").getBoundsInRoot().top)
+        bar.performClick()
+
+        bubble("Meet at the bar").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Pinned message"))
     }
 
     @Test

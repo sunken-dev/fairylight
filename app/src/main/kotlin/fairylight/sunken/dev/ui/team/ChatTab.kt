@@ -67,6 +67,9 @@ import fairylight.sunken.dev.ui.theme.LocalReducedMotion
 import androidx.compose.ui.unit.dp
 import fairylight.core.team.ChatMessage
 import fairylight.core.team.TeamMessage
+import fairylight.core.team.PinnedMessage
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.size
 import fairylight.sunken.dev.R
 
 /**
@@ -92,6 +95,8 @@ internal fun ChatTab(
     say: suspend (String) -> Unit = {},
     /** This phone's last-used reactions, newest first, offered in the long-press popup. */
     recentReactions: List<String> = emptyList(),
+    /** The message pinned for the team, shown in a bar above the messages. */
+    pinned: PinnedMessage? = null,
 ) {
     val listState = rememberLazyListState()
     val chat = rememberChatState()
@@ -101,8 +106,9 @@ internal fun ChatTab(
         if (index < 0) return@LaunchedEffect
         if (reducedMotion) listState.scrollToItem(index) else listState.animateScrollToItem(index)
     }
-    // The message a tapped quote led to, set apart for a moment.
+    // The message a tapped quote or the pinned bar led to, set apart for a moment, and what it is then.
     var flashed by remember { mutableStateOf<MessageId?>(null) }
+    var flashedAs by remember { mutableStateOf("") }
     LaunchedEffect(flashed) {
         if (flashed == null) return@LaunchedEffect
         delay(FLASH_MILLIS)
@@ -131,15 +137,21 @@ internal fun ChatTab(
     LaunchedEffect(arrived?.id) { if (arrival.isNotEmpty()) announce(arrival) }
     val you = stringResource(R.string.note_chat_me)
     val originalSaid = stringResource(R.string.chat_announce_original)
-    val showOriginal = { id: MessageId ->
+    val originalState = stringResource(R.string.chat_original)
+    val pinnedSaid = stringResource(R.string.chat_announce_pinned)
+    val pinnedState = stringResource(R.string.chat_pinned)
+    /** Scrolls to the message [id] and sets it apart as [state], saying it with [said]. */
+    val showMessage = { id: MessageId, state: String, said: String ->
         val index = broadcasts.indexOfFirst { it.id == id }
         if (index >= 0) {
             flashed = id
-            val original = broadcasts[index]
-            if (!original.deleted) announce(originalSaid.format(if (myMember != null && original.member == myMember) you else original.from, original.text))
+            flashedAs = state
+            val shown = broadcasts[index]
+            if (!shown.deleted) announce(said.format(if (myMember != null && shown.member == myMember) you else shown.from, shown.text))
             scope.launch { if (reducedMotion) listState.scrollToItem(index) else listState.animateScrollToItem(index) }
         }
     }
+    val showOriginal = { id: MessageId -> showMessage(id, originalState, originalSaid) }
     val input = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
     LaunchedEffect(chat.replyTo) { if (chat.replyTo != null) input.requestFocus() }
@@ -187,6 +199,7 @@ internal fun ChatTab(
             ChatMessagePopup(
                 alignEnd = mine,
                 changeable = changeable(message),
+                pinned = pinned?.id == message.id,
                 recent = recentReactions,
                 myReaction = myReaction(message),
                 onReply = { chat.startReply(message.id) },
@@ -197,6 +210,7 @@ internal fun ChatTab(
                         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) say(copied)
                     }
                 },
+                onPin = { actions.pin(message.id, pinned?.id != message.id) },
                 onEdit = { startEdit(message) },
                 onDelete = { askDelete(message) },
                 onReact = { actions.react(message.id, it) },
@@ -228,6 +242,9 @@ internal fun ChatTab(
         // on their own, so the messages keep most of the room.
         Box(Modifier.fillMaxWidth().heightIn(max = warningsMax).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
             top(Modifier.padding(top = 8.dp))
+        }
+        pinned?.let { byId[it.id] }?.takeUnless { it.deleted }?.let { message ->
+            PinnedBar(message, mine = myMember != null && message.member == myMember, onShow = { showMessage(message.id, pinnedState, pinnedSaid) })
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             if (broadcasts.isEmpty()) {
@@ -263,7 +280,7 @@ internal fun ChatTab(
                         quote = quote,
                         searchQuery = searchQuery, currentMatch = broadcast.id == currentMatch,
                         highlighted = broadcast.member == chat.highlightedMember,
-                        flashed = broadcast.id == flashed,
+                        flashed = flashedAs.takeIf { broadcast.id == flashed },
                         onTap = { chat.toggleHighlight(broadcast.member) },
                         onReply = { chat.startReply(broadcast.id) },
                         onShowOriginal = { broadcast.replyTo?.let(showOriginal) },
@@ -335,6 +352,34 @@ private const val WARNINGS_MAX_SHARE = 0.4f
 
 /** How long the message a tapped quote leads to stays set apart. */
 private const val FLASH_MILLIS = 1_500L
+
+/** Above the messages: the one pinned for the team, its sender and start; a tap leads to it. */
+@Composable
+private fun PinnedBar(message: ChatMessage, mine: Boolean, onShow: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        Modifier.fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 4.dp)
+            .height(IntrinsicSize.Min)
+            .clip(RoundedCornerShape(12.dp))
+            .background(colors.surfaceContainerHigh)
+            .clickable(onClickLabel = stringResource(R.string.chat_pinned_show), onClick = onShow)
+            .semantics(mergeDescendants = true) {},
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.width(4.dp).fillMaxHeight().background(colors.primary))
+        Icon(painterResource(R.drawable.ic_pin_filled), contentDescription = null, tint = colors.primary, modifier = Modifier.padding(start = 12.dp).size(18.dp))
+        Column(Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 6.dp)) {
+            Text(stringResource(R.string.chat_pinned), style = MaterialTheme.typography.labelMedium, color = colors.primary)
+            Text(
+                (if (mine) stringResource(R.string.note_chat_me) else message.from) + ": " + message.text,
+                style = MaterialTheme.typography.bodySmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
 
 /** Above the input while editing an own message: what it said, and a way to keep it as it was. */
 @Composable

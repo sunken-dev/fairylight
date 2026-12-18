@@ -87,8 +87,8 @@ internal fun ChatBubble(
     searchQuery: String?,
     currentMatch: Boolean,
     highlighted: Boolean,
-    /** Set apart for a moment as the message a tapped quote leads to. */
-    flashed: Boolean,
+    /** Set apart for a moment as the message a tapped quote or the pinned bar leads to, saying this to screen readers; null otherwise. */
+    flashed: String?,
     onTap: () -> Unit,
     onReply: () -> Unit,
     onShowOriginal: () -> Unit,
@@ -110,7 +110,7 @@ internal fun ChatBubble(
     val states = listOfNotNull(
         stringResource(R.string.chat_search_current).takeIf { currentMatch },
         stringResource(R.string.chat_highlighted).takeIf { highlighted },
-        stringResource(R.string.chat_original).takeIf { flashed },
+        flashed,
     ).joinToString(", ")
     val tapLabel = when {
         highlighted -> stringResource(R.string.chat_highlight_stop)
@@ -176,12 +176,12 @@ internal fun ChatBubble(
         Surface(
             shape = shape,
             color = when {
-                flashed -> colors.tertiaryContainer
+                flashed != null -> colors.tertiaryContainer
                 mine -> colors.primaryContainer
                 else -> colors.surfaceContainerHigh
             },
             contentColor = when {
-                flashed -> colors.onTertiaryContainer
+                flashed != null -> colors.onTertiaryContainer
                 mine -> colors.onPrimaryContainer
                 else -> colors.onSurface
             },

@@ -325,6 +325,7 @@ fun TeamHomeScreen(
                         wallNow = wallClock,
                         say = sayInChat,
                         recentReactions = recentReactions,
+                        pinned = ui.pinned,
                     )
                     TeamTab.TEAM -> TeamToolsTab(team, shown, actions, warnings)
                     TeamTab.MORE -> MoreTab(team, shown, actions, onShowCodes, warnings)

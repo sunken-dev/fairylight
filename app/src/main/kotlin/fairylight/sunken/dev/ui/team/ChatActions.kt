@@ -81,7 +81,7 @@ internal fun popupPosition(anchor: IntRect, popup: IntSize, window: IntSize, gap
 }
 
 /**
- * The long-press popup over a chat message: one row with Reply and Copy, Edit and Delete while the
+ * The long-press popup over a chat message: one row with Reply, Copy and Pin, Edit and Delete while the
  * message is [changeable] (ChatMessage.changeableBy), then this phone's [recent] reactions and a
  * way to every emoji. A phone too narrow for one row gets the emojis in a second. [myReaction]
  * chosen again takes it back. Each choice closes the popup, as do a tap outside and Back. Placed
@@ -91,10 +91,14 @@ internal fun popupPosition(anchor: IntRect, popup: IntSize, window: IntSize, gap
 internal fun ChatMessagePopup(
     alignEnd: Boolean,
     changeable: Boolean,
+    /** The message is the one pinned for the team: offers Unpin instead of Pin. */
+    pinned: Boolean,
     recent: List<String>,
     myReaction: String?,
     onReply: () -> Unit,
     onCopy: () -> Unit,
+    /** Pins the message for the team, or unpins it when [pinned]. */
+    onPin: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
     /** The emoji to react with, or null to take [myReaction] back. */
@@ -122,6 +126,11 @@ internal fun ChatMessagePopup(
                 Row {
                     PopupAction(painterResource(R.drawable.ic_reply), stringResource(R.string.chat_reply)) { choose(onReply) }
                     PopupAction(painterResource(R.drawable.ic_copy), stringResource(R.string.chat_copy)) { choose(onCopy) }
+                    if (pinned) {
+                        PopupAction(painterResource(R.drawable.ic_pin_filled), stringResource(R.string.chat_unpin)) { choose(onPin) }
+                    } else {
+                        PopupAction(painterResource(R.drawable.ic_pin), stringResource(R.string.chat_pin)) { choose(onPin) }
+                    }
                     if (changeable) {
                         PopupAction(rememberVectorPainter(Icons.Filled.Edit), stringResource(R.string.chat_edit)) { choose(onEdit) }
                         PopupAction(rememberVectorPainter(Icons.Filled.Delete), stringResource(R.string.chat_delete)) { choose(onDelete) }
