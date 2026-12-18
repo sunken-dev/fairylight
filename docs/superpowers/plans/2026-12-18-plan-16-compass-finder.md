@@ -86,7 +86,7 @@
 
 **Interfaces:**
 - Consumes: Task 1 `DirectionSweep`, Task 2 `DistanceWords`.
-- Produces: `FindUi` gains `distance: Distance?`, `sweep: SweepState` (`Idle | Sweeping(progress: Float) | Done(result: SweepResult, atMillis: Long)`), `arrowDegrees: Float?` (relative to the phone's heading), `calibrate: Boolean`, `uwb: UwbUi?` (Task 7); `fun startSweep()`; constructor gains `headings: Flow<Heading>` and `uwb: Flow<UwbReading?> = flowOf(null)`.
+- Produces: `FindUi` gains `distance: Distance?`, `sweep: SweepState` (`Idle | Sweeping(progress: Float) | Done(result: SweepResult, atMillis: Long)`), `arrowDegrees: Float?` (relative to the phone's heading), `calibrate: Boolean`, `uwb: UwbState?` (Task 7); `fun startSweep()`; constructor gains `headings: Flow<Heading>` and `uwb: Flow<UwbState?> = flowOf(null)` (wired in Task 7).
 
 - [ ] **Step 1: Failing tests (fake headings and samples, virtual time):** `a_sweep_turning_once_ends_with_an_arrow_relative_to_the_current_heading`; `an_unreliable_compass_asks_to_calibrate_and_gives_no_arrow`; `a_sweep_that_does_not_finish_a_turn_within_20_seconds_ends_too_few`; `the_distance_words_follow_the_signal`; `a_sweep_older_than_60_seconds_suggests_a_new_one`; the existing tests keep passing.
 - [ ] **Step 2: Run** `./gradlew :app:testDebugUnitTest --tests '*FindViewModelTest'` — Expected: FAIL.
@@ -112,7 +112,7 @@
 ### Task 6: UWB on the guest phone (app)
 
 **Files:**
-- Create: `app/src/main/kotlin/fairylight/sunken/dev/find/UwbResponder.kt`, `app/src/main/kotlin/fairylight/sunken/dev/find/UwbPort.kt` (interface over `androidx.core.uwb`: `suspend fun controlee(): UwbControlee?` where `UwbControlee` has `address: ByteArray` and `fun range(params: UwbRangingParams): Flow<UwbReading?>`; real implementation `AndroidUwbPort`)
+- Create: `app/src/main/kotlin/fairylight/sunken/dev/find/UwbResponder.kt`, `app/src/main/kotlin/fairylight/sunken/dev/find/UwbPort.kt` (interface over `androidx.core.uwb`: `suspend fun controlee(): UwbControlee?` where `UwbControlee` has `address: ByteArray` and `fun range(params: UwbRangingParams): Flow<UwbReading>`; `data class UwbReading(val metres: Float?, val azimuthDegrees: Float?)`; `UwbRangingParams(sessionId, sessionKey, channel, preambleIndex, peerAddress)`; real implementation `AndroidUwbPort`)
 - Modify: `SyncServerSessions.kt`/`GattSyncServer.kt` (`answer` becomes `suspend`), `BleRadio.kt` (dispatch by first byte), `AppContainer.kt`, `GuestAlertTracker.kt` (`beingFound: Boolean`)
 - Test: `app/src/test/kotlin/fairylight/sunken/dev/find/UwbResponderTest.kt`, `SyncServerSessionsTest` (suspend answer)
 
@@ -135,7 +135,7 @@
 
 **Interfaces:**
 - Consumes: Task 3, Task 6 (answers), Task 4 (`uwb` flow).
-- Produces: `class UwbFinder(port: UwbPort?, exchange: suspend (PeerId, ByteArray) -> ByteArray?, sign: (ByteArray) -> ByteArray, eventId, random) { fun find(peer: PeerId, alertId: MessageId): Flow<UwbState> }`; `sealed interface UwbState { Unavailable; Busy; Ranging(metres: Float?, azimuthDegrees: Float?) }`.
+- Produces: `class UwbFinder(port: UwbPort?, exchange: suspend (PeerId, ByteArray) -> ByteArray?, sign: (ByteArray) -> ByteArray, eventId, random) { fun find(peer: PeerId, alertId: MessageId): Flow<UwbState> }`; `sealed interface UwbState { data object Unavailable; data object Busy; data class Ranging(val metres: Float?, val azimuthDegrees: Float?) }` (in `find/UwbState.kt`, created in Task 4 so `FindViewModel` can consume it before Task 7 fills it).
 
 - [ ] **Step 1: Failing tests:** `an_accepted_handshake_ranges_and_reports_metres_and_angle`; `busy_retries_every_5_seconds_and_takes_over_once_accepted`; `refused_or_no_answer_is_unavailable`; `without_uwb_on_this_phone_nothing_is_sent`; `the_angle_is_used_only_when_this_phone_measures_it`; Find: `uwb_metres_replace_the_distance_words`, `a_uwb_angle_replaces_the_sweep_arrow`, `busy_says_another_team_member_is_finding_precisely`.
 - [ ] **Step 2: Run** — Expected: FAIL.
