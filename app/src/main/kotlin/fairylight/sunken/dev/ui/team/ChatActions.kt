@@ -34,6 +34,11 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -171,11 +176,14 @@ private fun EmojiButton(emoji: String, mine: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** Who reacted to a message with what, oldest first; this phone's own reaction can be taken back here. */
+/** Who reacted to a message with what, oldest first; this phone's own reaction can be taken back here, which slides the list away. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ReactionsSheet(reactions: List<Reaction>, myMember: Long?, onTakeBack: () -> Unit, onDismiss: () -> Unit) {
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = rememberCoroutineScope()
+    var takenBack by remember { mutableStateOf(false) }
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet) {
         Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 8.dp)) {
             Text(
                 stringResource(R.string.chat_reactions_title),
@@ -190,8 +198,12 @@ internal fun ReactionsSheet(reactions: List<Reaction>, myMember: Long?, onTakeBa
                     trailingContent = if (mine) {
                         {
                             TextButton(onClick = {
-                                onDismiss()
-                                onTakeBack()
+                                // Taken back at once; the list slides away like when swiped down.
+                                if (!takenBack) {
+                                    takenBack = true
+                                    onTakeBack()
+                                    scope.launch { sheet.hide() }.invokeOnCompletion { onDismiss() }
+                                }
                             }) { Text(stringResource(R.string.chat_reaction_take_back)) }
                         }
                     } else {

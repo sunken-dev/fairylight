@@ -473,6 +473,11 @@
     <string name="chat_announce_pinned">Angeheftete Nachricht, %1$s: %2$s</string>
     <string name="emoji_search">Emojis suchen</string>
     <string name="emoji_none">Keine Emojis gefunden</string>
+    <string name="emoji_search_clear">Suche löschen</string>
+    <plurals name="emoji_found">
+        <item quantity="one">%d Emoji</item>
+        <item quantity="other">%d Emojis</item>
+    </plurals>
     <string name="emoji_skin_tones">Hautfarbe wählen</string>
     <string name="emoji_with_tone">%1$s: %2$s</string>
     <string-array name="emoji_groups">

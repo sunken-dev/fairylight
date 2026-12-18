@@ -1,6 +1,10 @@
 package fairylight.sunken.dev.ui.emoji
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
@@ -37,7 +41,11 @@ class EmojiPickerSheetTest {
         ),
     )
 
-    private fun show() = rule.setContent { FairylightTheme { EmojiPickerSheet(title = "Choose a reaction", onPick = { picked += it }, onDismiss = {}, catalog = catalog) } }
+    private var dismissed = 0
+
+    private fun show() = rule.setContent { FairylightTheme { EmojiPickerSheet(title = "Choose a reaction", onPick = { picked += it }, onDismiss = { dismissed++ }, catalog = catalog) } }
+
+    private val announced = SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion)
 
     private fun emoji(name: String) = rule.onNode(hasContentDescription(name) and hasClickAction())
 
@@ -50,6 +58,74 @@ class EmojiPickerSheetTest {
         val title = rule.onNodeWithText("Choose a reaction").getBoundsInRoot()
 
         assertTrue("title at ${title.top} of 891 dp", title.top > 891.dp * 0.4f)
+    }
+
+    @Test
+    fun picking_reacts_at_once_and_slides_the_sheet_away_before_closing_it() {
+        show()
+        rule.waitForIdle()
+        rule.mainClock.autoAdvance = false
+
+        emoji("smiley 1").performClick()
+        val atOnce = picked.toList() to dismissed
+        rule.mainClock.advanceTimeBy(2_000)
+
+        assertEquals(listOf("s1") to 0, atOnce)
+        assertEquals(listOf("s1") to 1, picked.toList() to dismissed)
+    }
+
+    @Test
+    fun a_second_tap_while_the_sheet_slides_away_picks_nothing() {
+        show()
+        rule.waitForIdle()
+        rule.mainClock.autoAdvance = false
+
+        emoji("smiley 1").performClick()
+        emoji("smiley 2").performClick()
+
+        assertEquals(listOf("s1"), picked)
+    }
+
+    @Test
+    fun searching_makes_room_for_the_results() {
+        show()
+
+        search.performClick()
+        rule.waitForIdle()
+
+        val title = rule.onNodeWithText("Choose a reaction").getBoundsInRoot()
+        assertTrue("title at ${title.top} of 891 dp", title.top < 891.dp * 0.25f)
+    }
+
+    @Test
+    fun each_search_starts_at_its_best_match_wherever_the_grid_was() {
+        show()
+        rule.onNode(hasContentDescription("Animals & nature") and hasClickAction()).performClick()
+
+        search.performTextInput("smiley")
+
+        emoji("smiley 1").assertIsDisplayed()
+    }
+
+    @Test
+    fun the_search_is_cleared_with_one_tap() {
+        show()
+        search.performTextInput("einh")
+
+        rule.onNode(hasContentDescription("Clear search") and hasClickAction()).performClick()
+
+        search.assert(hasText("einh").not())
+        rule.onNode(hasContentDescription("Animals & nature") and hasClickAction()).assertIsDisplayed()
+    }
+
+    @Test
+    fun the_number_of_matches_is_announced() {
+        show()
+
+        search.performTextInput("einh")
+        rule.onNode(hasContentDescription("1 emoji") and announced).assertExists()
+        search.performTextInput("zzz")
+        rule.onNode(hasContentDescription("No emojis found") and announced).assertExists()
     }
 
     @Test

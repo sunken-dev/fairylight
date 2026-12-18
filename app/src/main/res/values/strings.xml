@@ -474,6 +474,11 @@
     <string name="chat_announce_pinned">Pinned message, %1$s: %2$s</string>
     <string name="emoji_search">Search emojis</string>
     <string name="emoji_none">No emojis found</string>
+    <string name="emoji_search_clear">Clear search</string>
+    <plurals name="emoji_found">
+        <item quantity="one">%d emoji</item>
+        <item quantity="other">%d emojis</item>
+    </plurals>
     <string name="emoji_skin_tones">Choose a skin tone</string>
     <string name="emoji_with_tone">%1$s: %2$s</string>
     <string-array name="emoji_groups">

@@ -1156,6 +1156,23 @@ class ChatTabTest {
     }
 
     @Test
+    fun taking_back_from_the_reactions_list_reacts_at_once_and_slides_the_list_away() {
+        val sent = mutableListOf<Pair<MessageId, String?>>()
+        showReacted(Reaction(me, "Me", "👍", now - 1), react = { id, emoji -> sent += id to emoji })
+        rule.onNode(hasContentDescription("Reactions: 👍 1")).performClick()
+        rule.waitForIdle()
+        rule.mainClock.autoAdvance = false
+
+        rule.onNodeWithText("Take back").performClick()
+        val sliding = rule.onAllNodes(hasText("Reactions")).fetchSemanticsNodes().isNotEmpty()
+        rule.mainClock.advanceTimeBy(2_000)
+
+        assertEquals(listOf<Pair<MessageId, String?>>(MessageId(1) to null), sent)
+        assertTrue("still sliding away", sliding)
+        rule.onNodeWithText("Reactions").assertDoesNotExist()
+    }
+
+    @Test
     fun the_plus_opens_every_emoji_to_choose_from() {
         showReacted()
 

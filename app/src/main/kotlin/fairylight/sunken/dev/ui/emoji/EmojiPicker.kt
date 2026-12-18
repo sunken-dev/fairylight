@@ -11,10 +11,12 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.height
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.res.pluralStringResource
+import fairylight.sunken.dev.ui.common.announces
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -130,38 +132,71 @@ fun emojiSize(size: Dp): TextUnit = with(LocalDensity.current) { size.toSp() }
 
 /**
  * Every emoji to choose from, by group with a row to jump between groups, or as found by the search
- * field (English and German keywords, EmojiCatalog.search). A long press offers the skin tones.
- * Picking one hands it to [onPick]; the caller closes the sheet. [catalog] null: still being read.
+ * field (English and German keywords, EmojiCatalog.search). A long press offers the skin tones. It
+ * opens at half the screen and grows when dragged up or when the search starts. Picking one hands
+ * it to [onPick] at once, then slides the sheet away and calls [onDismiss], as every other way of
+ * closing it does. [catalog] null: still being read.
  */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EmojiPickerSheet(title: String, onPick: (String) -> Unit, onDismiss: () -> Unit, catalog: EmojiCatalog? = rememberEmojiCatalog()) {
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    val sheet = rememberModalBottomSheetState()
+    val scope = rememberCoroutineScope()
+    var picked by remember { mutableStateOf(false) }
+    // Once only: picking the same emoji again would take the reaction back.
+    val pick = { emoji: String ->
+        if (!picked) {
+            picked = true
+            onPick(emoji)
+            scope.launch { sheet.hide() }.invokeOnCompletion { onDismiss() }
+        }
+    }
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet) {
         val german = LocalConfiguration.current.locales[0].language == "de"
         val groups = stringArrayResource(R.array.emoji_groups)
         var query by rememberSaveable { mutableStateOf("") }
-        val grid = rememberLazyGridState()
-        val scope = rememberCoroutineScope()
+        val browsing = rememberLazyGridState()
+        // Search results have their own scroll position, so each search starts at its best match.
+        val searching = rememberLazyGridState()
         val focusManager = LocalFocusManager.current
-        // About half the screen; while the keyboard is open for a search, most of it, so the results show above the keyboard.
-        Column(Modifier.fillMaxHeight(if (WindowInsets.isImeVisible) SEARCHING_HEIGHT else SHEET_HEIGHT).imePadding()) {
+        Column(Modifier.fillMaxHeight()) {
             Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp).semantics { heading() })
             OutlinedTextField(
                 value = query,
-                onValueChange = { query = it },
+                onValueChange = {
+                    query = it
+                    searching.requestScrollToItem(0)
+                },
                 placeholder = { Text(stringResource(R.string.emoji_search)) },
                 leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                trailingIcon = {
+                    if (query.isNotEmpty()) {
+                        IconButton(onClick = { query = "" }) { Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.emoji_search_clear)) }
+                    }
+                },
                 singleLine = true,
                 shape = RoundedCornerShape(24.dp),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                modifier = Modifier.fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .onFocusChanged { if (it.isFocused) scope.launch { sheet.expand() } },
+            )
+            val found = remember(catalog, query) { if (catalog == null || query.isBlank()) null else catalog.search(query) }
+            // Always there, so screen readers also hear the first count.
+            Box(
+                Modifier.fillMaxWidth().height(1.dp).announces(
+                    when {
+                        found == null -> ""
+                        found.isEmpty() -> stringResource(R.string.emoji_none)
+                        else -> pluralStringResource(R.plurals.emoji_found, found.size, found.size)
+                    },
+                ),
             )
             if (catalog == null) {
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                 return@Column
             }
-            val found = remember(catalog, query) { if (query.isBlank()) null else catalog.search(query) }
             val byGroup = remember(catalog) { catalog.entries.groupBy { it.group }.toSortedMap() }
             // Where each group's heading is in the grid: one heading item before its emojis.
             val headingAt = remember(byGroup) {
@@ -171,7 +206,11 @@ fun EmojiPickerSheet(title: String, onPick: (String) -> Unit, onDismiss: () -> U
             if (found == null) {
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 4.dp)) {
                     byGroup.keys.forEach { group ->
-                        GroupButton(GROUP_ICONS[group], groups[group]) { scope.launch { grid.scrollToItem(headingAt.getValue(group)) } }
+                        GroupButton(GROUP_ICONS[group], groups[group]) {
+                            // Grown too: half open, a group near the end would sit below the screen's edge.
+                            scope.launch { sheet.expand() }
+                            scope.launch { browsing.scrollToItem(headingAt.getValue(group)) }
+                        }
                     }
                 }
             } else if (found.isEmpty()) {
@@ -184,12 +223,12 @@ fun EmojiPickerSheet(title: String, onPick: (String) -> Unit, onDismiss: () -> U
             }
             LazyVerticalGrid(
                 columns = GridCells.Adaptive(CELL),
-                state = grid,
+                state = if (found == null) browsing else searching,
                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
                 modifier = Modifier.weight(1f).fillMaxWidth(),
             ) {
                 if (found != null) {
-                    items(found, key = { it.emoji }) { EmojiCell(it, german, onPick) }
+                    items(found, key = { it.emoji }) { EmojiCell(it, german, pick) }
                 } else {
                     byGroup.forEach { (group, entries) ->
                         item(key = "group-$group", span = { GridItemSpan(maxLineSpan) }) {
@@ -200,7 +239,7 @@ fun EmojiPickerSheet(title: String, onPick: (String) -> Unit, onDismiss: () -> U
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp).semantics { heading() },
                             )
                         }
-                        items(entries, key = { it.emoji }) { EmojiCell(it, german, onPick) }
+                        items(entries, key = { it.emoji }) { EmojiCell(it, german, pick) }
                     }
                 }
             }
@@ -280,11 +319,6 @@ private fun SkinTones(entry: EmojiEntry, german: Boolean, onPick: (String) -> Un
 
 private val CELL = 44.dp
 
-/** Of the screen: about half, leaving the chat in sight. */
-private const val SHEET_HEIGHT = 0.5f
-
-/** Of the screen while the keyboard is open, so a row or two of results show above it. */
-private const val SEARCHING_HEIGHT = 0.9f
 
 /** One emoji standing for each group, in the order of the groups. */
 private val GROUP_ICONS = listOf("😀", "👋", "🐻", "🍔", "✈️", "⚽", "💡", "🔣", "🏁")
