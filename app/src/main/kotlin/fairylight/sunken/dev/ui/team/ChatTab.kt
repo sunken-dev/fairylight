@@ -299,6 +299,7 @@ internal fun ChatTab(
                         selected = acting,
                         popup = popupFor(broadcast, mine).takeIf { acting },
                         onShowReactions = { chat.showReactions(broadcast.id) },
+                        pinned = pinned?.id == broadcast.id,
                     )
                 }
             }

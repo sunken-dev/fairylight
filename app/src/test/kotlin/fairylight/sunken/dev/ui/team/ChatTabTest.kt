@@ -32,6 +32,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextInput
@@ -1078,6 +1079,16 @@ class ChatTabTest {
     }
 
     @Test
+    fun the_pinned_message_itself_carries_a_little_pin() {
+        ui = ui.copy(pinned = PinnedMessage(MessageId(1), by = "Sam", atWall = now))
+        showChat(message(2, "On my way", from = "Sam", member = 4), message(1, "Meet at the bar", ago = 2 * minute))
+
+        bubble("Meet at the bar").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Pinned"))
+        bubble("On my way").assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.StateDescription))
+        rule.onNodeWithTag("pinned-mark", useUnmergedTree = true).assertIsDisplayed()
+    }
+
+    @Test
     fun the_pinned_message_shows_above_the_chat_and_a_tap_leads_to_it() {
         ui = ui.copy(pinned = PinnedMessage(MessageId(1), by = "Sam", atWall = now))
         showChat(message(2, "On my way", from = "Sam", member = 4), message(1, "Meet at the bar", ago = 2 * minute))
@@ -1087,7 +1098,7 @@ class ChatTabTest {
         assertTrue(bar.getBoundsInRoot().bottom <= bubble("On my way").getBoundsInRoot().top)
         bar.performClick()
 
-        bubble("Meet at the bar").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Pinned message"))
+        bubble("Meet at the bar").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Pinned, Pinned message"))
     }
 
     @Test

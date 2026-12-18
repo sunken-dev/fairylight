@@ -35,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -105,10 +106,13 @@ internal fun ChatBubble(
     popup: (@Composable () -> Unit)? = null,
     /** Lists who reacted ([ChatMessage.reactions]). */
     onShowReactions: () -> Unit = {},
+    /** The message pinned for the team: a little pin by its time. */
+    pinned: Boolean = false,
 ) {
     val colors = MaterialTheme.colorScheme
     val sender = if (mine) stringResource(R.string.note_chat_me) else broadcast.from
     val states = listOfNotNull(
+        stringResource(R.string.chat_pinned_state).takeIf { pinned },
         stringResource(R.string.chat_search_current).takeIf { currentMatch },
         stringResource(R.string.chat_highlighted).takeIf { highlighted },
         flashed,
@@ -228,12 +232,21 @@ internal fun ChatBubble(
                         Text(marked(broadcast.text, searchQuery, mark), style = MaterialTheme.typography.bodyLarge)
                     }
                     val time = clockTime(broadcast.atWall)
-                    Text(
-                        if (broadcast.edited && !broadcast.deleted) stringResource(R.string.chat_edited) + " · " + time else time,
-                        style = MaterialTheme.typography.labelSmall.merge(TabularNumbers),
-                        color = quiet,
-                        modifier = Modifier.align(Alignment.End),
-                    )
+                    Row(Modifier.align(Alignment.End), verticalAlignment = Alignment.CenterVertically) {
+                        if (pinned) {
+                            Icon(
+                                painterResource(R.drawable.ic_pin_filled),
+                                contentDescription = null,
+                                tint = quiet,
+                                modifier = Modifier.padding(end = 4.dp).size(12.dp).testTag(PINNED_MARK),
+                            )
+                        }
+                        Text(
+                            if (broadcast.edited && !broadcast.deleted) stringResource(R.string.chat_edited) + " · " + time else time,
+                            style = MaterialTheme.typography.labelSmall.merge(TabularNumbers),
+                            color = quiet,
+                        )
+                    }
                 }
             }
             popup?.invoke()
@@ -328,6 +341,9 @@ internal fun QuoteLines(quote: Quote, modifier: Modifier = Modifier) {
         )
     }
 }
+
+/** Tags the pin by the time of the pinned message. */
+internal const val PINNED_MARK = "pinned-mark"
 
 /** Laid over a message while its popup is open. */
 private const val HELD_TINT = 0.16f
