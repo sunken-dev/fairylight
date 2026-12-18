@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.mutableStateOf
@@ -100,7 +101,7 @@ private fun PublicAlertLine(alerts: List<ShownPublicAlert>, onOpen: () -> Unit, 
 /**
  * Messages from the team, newest first, as a swipeable row of cards. Every card shows its whole
  * message; the row is as tall as the longest card, so swiping never moves the screen. [onClose]:
- * a tap on a card closes them.
+ * a tap on a card closes them, and each card ends in an up arrow to say so.
  */
 @Composable
 fun PublicAlertCarousel(alerts: List<ShownPublicAlert>, modifier: Modifier = Modifier, onClose: (() -> Unit)? = null) {
@@ -120,7 +121,7 @@ fun PublicAlertCarousel(alerts: List<ShownPublicAlert>, modifier: Modifier = Mod
             val tallest = tallestCard.height(constraints.maxWidth, density, fontScale) {
                 alerts.indices.maxOf { i ->
                     subcompose("measure-${alerts[i].id.value}") {
-                        Box(Modifier.clearAndSetSemantics {}) { PublicAlertCard(alerts[i], i, alerts.size, live = false) }
+                        Box(Modifier.clearAndSetSemantics {}) { PublicAlertCard(alerts[i], i, alerts.size, live = false, onClose = onClose) }
                     }.maxOf { it.measure(loose).height }
                 }
             }
@@ -186,6 +187,7 @@ private fun PublicAlertCard(alert: ShownPublicAlert, index: Int, count: Int, liv
             KindBadge(painterResource(R.drawable.ic_kind_public), urgent = true)
             Text(alert.text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f).padding(start = 12.dp))
             Text(clockTime(alert.atWall), style = MaterialTheme.typography.labelMedium.merge(TabularNumbers), modifier = Modifier.padding(start = 8.dp, top = 2.dp))
+            if (onClose != null) Icon(Icons.Filled.KeyboardArrowUp, contentDescription = null, modifier = Modifier.padding(start = 4.dp))
         }
     }
 }

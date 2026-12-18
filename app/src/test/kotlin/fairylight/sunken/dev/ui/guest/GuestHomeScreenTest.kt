@@ -301,6 +301,25 @@ class GuestHomeScreenTest {
     }
 
     @Test
+    fun an_open_message_to_all_guests_ends_in_an_arrow_like_the_one_line_does() {
+        showMessages(state(GuestPhase.IDLE), listOf(fairylight.core.ShownPublicAlert(MessageId(1), 10, "Exit B is closed")))
+        val line = arrowRoom(hasClickLabel("Show the whole message"))
+
+        openMessages()
+        val open = arrowRoom(hasClickLabel("Show less"))
+
+        assertTrue("$open room after the time, $line after the one line's text", open >= line)
+    }
+
+    /** The room, in dp, between the right end of the card's last text and the card's right edge. */
+    private fun arrowRoom(card: SemanticsMatcher): Float {
+        val bounds = rule.onNode(card).performScrollTo().getBoundsInRoot()
+        val texts = rule.onAllNodes(androidx.compose.ui.test.hasAnyAncestor(card) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Text), useUnmergedTree = true).fetchSemanticsNodes()
+        val textEnd = with(rule.density) { texts.maxOf { it.boundsInRoot.right }.toDp() }
+        return (bounds.right - textEnd).value
+    }
+
+    @Test
     fun several_public_alerts_are_swiped_through_newest_first_and_show_in_full() {
         val alerts = listOf(
             fairylight.core.ShownPublicAlert(MessageId(2), 20, "Newest message"),
