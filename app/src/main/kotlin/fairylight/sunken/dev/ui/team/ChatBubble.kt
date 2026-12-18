@@ -64,7 +64,8 @@ internal data class Quote(val message: ChatMessage?, val mine: Boolean)
 /**
  * One chat message. A tap sets apart all messages of its sender ([onTap]); a swipe towards the
  * middle answers it ([onReply]), with a tick once far enough; a reply shows the message it
- * answers above its own text, and a tap on that quote leads to it ([onShowOriginal]).
+ * answers above its own text, and a tap on that quote leads to it ([onShowOriginal]). A long press
+ * opens its actions ([onLongPress]); screen readers get each action on its own.
  */
 @Composable
 internal fun ChatBubble(
@@ -80,6 +81,11 @@ internal fun ChatBubble(
     onTap: () -> Unit,
     onReply: () -> Unit,
     onShowOriginal: () -> Unit,
+    /** Opens the message's actions; null when it has none (a deleted message). */
+    onLongPress: (() -> Unit)?,
+    /** Null unless this phone may still change the message (ChatMessage.changeableBy). */
+    onEdit: (() -> Unit)?,
+    onDelete: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -95,6 +101,9 @@ internal fun ChatBubble(
     }
     val replyLabel = stringResource(R.string.chat_reply)
     val originalLabel = stringResource(R.string.chat_show_original)
+    val actionsLabel = stringResource(R.string.chat_show_actions)
+    val editLabel = stringResource(R.string.chat_edit)
+    val deleteLabel = stringResource(R.string.chat_delete)
     val currentOnReply by rememberUpdatedState(onReply)
     val reducedMotion by rememberUpdatedState(LocalReducedMotion.current)
     val haptics = LocalHapticFeedback.current
@@ -163,12 +172,14 @@ internal fun ChatBubble(
             modifier = Modifier.offset { IntOffset((pull * towardsMiddle).roundToInt(), 0) }
                 .widthIn(max = 300.dp)
                 .clip(shape)
-                .combinedClickable(onClickLabel = tapLabel, onClick = onTap)
+                .combinedClickable(onClickLabel = tapLabel, onClick = onTap, onLongClickLabel = actionsLabel.takeIf { onLongPress != null }, onLongClick = onLongPress)
                 .semantics(mergeDescendants = true) {
                     if (states.isNotEmpty()) stateDescription = states
                     customActions = listOfNotNull(
                         CustomAccessibilityAction(replyLabel) { onReply(); true }.takeUnless { broadcast.deleted },
                         CustomAccessibilityAction(originalLabel) { onShowOriginal(); true }.takeIf { quote?.message != null },
+                        onEdit?.let { CustomAccessibilityAction(editLabel) { it(); true } },
+                        onDelete?.let { CustomAccessibilityAction(deleteLabel) { it(); true } },
                         CustomAccessibilityAction(tapLabel) { onTap(); true },
                     )
                 },

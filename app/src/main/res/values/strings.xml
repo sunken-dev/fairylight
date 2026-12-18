@@ -454,6 +454,16 @@
     <string name="chat_quote_missing">Earlier message</string>
     <string name="chat_show_original">Show the original message</string>
     <string name="chat_original">Original message</string>
+    <string name="chat_show_actions">Show actions</string>
+    <string name="chat_copy">Copy</string>
+    <string name="chat_copy_label">Team chat message</string>
+    <string name="chat_edit">Edit</string>
+    <string name="chat_editing">Edit message</string>
+    <string name="chat_edit_cancel">Cancel editing</string>
+    <string name="chat_edit_save">Save changes</string>
+    <string name="chat_delete">Delete</string>
+    <string name="chat_delete_title">Delete this message?</string>
+    <string name="chat_delete_text">It is deleted for the whole team. Replies to it stay.</string>
     <string name="chat_deleted">This message was deleted</string>
     <string name="sighting_where_by">%1$s · by %2$s</string>
     <string name="missing_reported_by">Reported by %1$s</string>

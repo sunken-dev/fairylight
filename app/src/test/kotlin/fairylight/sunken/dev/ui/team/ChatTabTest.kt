@@ -6,6 +6,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -496,4 +499,152 @@ class ChatTabTest {
         bubble("Message 40").assertIsDisplayed()
     }
 
+
+    private fun mine(id: Long, text: String, ago: Long = minute) = message(id, text, from = "Me", member = me, ago = ago)
+
+    private fun actionsOf(text: String) =
+        bubble(text).fetchSemanticsNode().config.getOrElse(SemanticsActions.CustomActions) { emptyList() }.map { it.label }
+
+    @Test
+    fun long_pressing_a_teammates_message_offers_reply_and_copy() {
+        showChat(message(1, "Meet at the bar"))
+
+        bubble("Meet at the bar").performTouchInput { longClick() }
+
+        rule.onNodeWithText("Reply").assertIsDisplayed()
+        rule.onNodeWithText("Copy").assertIsDisplayed()
+        rule.onNodeWithText("Edit").assertDoesNotExist()
+        rule.onNodeWithText("Delete").assertDoesNotExist()
+    }
+
+    @Test
+    fun long_pressing_an_own_message_within_five_minutes_offers_edit_and_delete_too() {
+        showChat(mine(1, "On my way", ago = 5 * minute))
+
+        bubble("On my way").performTouchInput { longClick() }
+
+        listOf("Reply", "Copy", "Edit", "Delete").forEach { rule.onNodeWithText(it).assertIsDisplayed() }
+    }
+
+    @Test
+    fun an_own_message_older_than_five_minutes_can_no_longer_be_edited_or_deleted() {
+        showChat(mine(1, "On my way", ago = 5 * minute + 1))
+
+        bubble("On my way").performTouchInput { longClick() }
+
+        rule.onNodeWithText("Copy").assertIsDisplayed()
+        rule.onNodeWithText("Edit").assertDoesNotExist()
+        rule.onNodeWithText("Delete").assertDoesNotExist()
+    }
+
+    @Test
+    fun a_deleted_message_offers_no_actions() {
+        showChat(message(1, "", ago = minute).copy(deleted = true))
+
+        bubble("This message was deleted").performTouchInput { longClick() }
+
+        rule.onNodeWithText("Copy").assertDoesNotExist()
+        rule.onNodeWithText("Reply").assertDoesNotExist()
+    }
+
+    @Test
+    fun reply_in_the_actions_starts_a_reply() {
+        showChat(message(1, "Meet at the bar"))
+
+        bubble("Meet at the bar").performTouchInput { longClick() }
+        rule.onNodeWithText("Reply").performClick()
+
+        rule.onNode(hasContentDescription("Reply to Kim: Meet at the bar")).assertIsDisplayed()
+    }
+
+    @Test
+    fun copy_puts_the_text_on_the_clipboard() {
+        showChat(message(1, "Meet at the bar"))
+
+        bubble("Meet at the bar").performTouchInput { longClick() }
+        rule.onNodeWithText("Copy").performClick()
+        rule.waitForIdle()
+
+        val clipboard = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+            .getSystemService(android.content.ClipboardManager::class.java)
+        assertEquals("Meet at the bar", clipboard.primaryClip?.getItemAt(0)?.text?.toString())
+    }
+
+    @Test
+    fun edit_puts_the_text_into_the_input_and_saves_it_for_the_team() {
+        val edits = mutableListOf<Pair<MessageId, String>>()
+        val plain = mutableListOf<String>()
+        showChat(mine(1, "Meet at the bar"), actions = TeamActions(broadcast = { plain += it }, editBroadcast = { id, text -> edits += id to text }))
+        rule.onNodeWithText("Message to the team").performTextInput("half written")
+
+        bubble("Meet at the bar").performTouchInput { longClick() }
+        rule.onNodeWithText("Edit").performClick()
+        val field = rule.onNode(hasSetTextAction() and hasText("Message to the team"))
+        field.assert(hasText("Meet at the bar"))
+        field.performTextReplacement("Meet at the stage")
+        rule.onNodeWithContentDescription("Save changes").performClick()
+
+        assertEquals(listOf(MessageId(1) to "Meet at the stage"), edits)
+        assertEquals(emptyList<String>(), plain)
+        field.assert(hasText("half written"))
+    }
+
+    @Test
+    fun an_edit_can_be_called_off() {
+        val edits = mutableListOf<Pair<MessageId, String>>()
+        showChat(mine(1, "Meet at the bar"), actions = TeamActions(editBroadcast = { id, text -> edits += id to text }))
+        bubble("Meet at the bar").performTouchInput { longClick() }
+        rule.onNodeWithText("Edit").performClick()
+
+        rule.onNodeWithContentDescription("Cancel editing").performClick()
+
+        rule.onNode(hasSetTextAction() and hasText("Message to the team")).assert(hasText("Meet at the bar").not())
+        rule.onNodeWithContentDescription("Save changes").assertDoesNotExist()
+        assertEquals(emptyList<Pair<MessageId, String>>(), edits)
+    }
+
+    @Test
+    fun delete_asks_first_and_then_deletes_for_the_whole_team() {
+        val deleted = mutableListOf<MessageId>()
+        showChat(mine(1, "Wrong chat"), actions = TeamActions(deleteBroadcast = { deleted += it }))
+
+        bubble("Wrong chat").performTouchInput { longClick() }
+        rule.onNodeWithText("Delete").performClick()
+        rule.onNodeWithText("Delete this message?").assertIsDisplayed()
+        rule.onNodeWithText("Cancel").performClick()
+        val afterCancel = deleted.toList()
+        bubble("Wrong chat").performTouchInput { longClick() }
+        rule.onNodeWithText("Delete").performClick()
+        rule.onNodeWithText("Delete").performClick()
+
+        assertEquals(emptyList<MessageId>(), afterCancel)
+        assertEquals(listOf(MessageId(1)), deleted)
+    }
+
+    @Test
+    fun edit_and_delete_are_custom_actions_only_for_own_recent_messages() {
+        showChat(mine(3, "On my way", ago = minute), mine(2, "Earlier", ago = 6 * minute), message(1, "Meet at the bar", ago = 7 * minute))
+
+        assertTrue(actionsOf("On my way").containsAll(listOf("Reply", "Edit", "Delete")))
+        assertEquals(listOf(false, false), listOf("Edit", "Delete").map { it in actionsOf("Earlier") })
+        assertEquals(listOf(false, false), listOf("Edit", "Delete").map { it in actionsOf("Meet at the bar") })
+    }
+
+    @Test
+    fun the_delete_custom_action_asks_first_too() {
+        val deleted = mutableListOf<MessageId>()
+        showChat(mine(1, "Wrong chat"), actions = TeamActions(deleteBroadcast = { deleted += it }))
+
+        bubble("Wrong chat").performCustomAction("Delete")
+
+        rule.onNodeWithText("Delete this message?").assertIsDisplayed()
+        assertEquals(emptyList<MessageId>(), deleted)
+    }
+
+    @Test
+    fun the_long_press_says_what_it_does_to_screen_readers() {
+        showChat(message(1, "Meet at the bar"))
+
+        bubble("Meet at the bar").assert(SemanticsMatcher("long press shows actions") { it.config.getOrNull(SemanticsActions.OnLongClick)?.label == "Show actions" })
+    }
 }

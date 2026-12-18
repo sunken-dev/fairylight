@@ -52,6 +52,12 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import kotlinx.coroutines.launch
+import android.content.ClipData
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.lazy.rememberLazyListState
 import fairylight.core.MessageId
 import fairylight.sunken.dev.ui.theme.LocalReducedMotion
@@ -77,6 +83,8 @@ internal fun ChatTab(
     searchQuery: String? = null,
     /** The search match on show: scrolled to and set apart. */
     currentMatch: MessageId? = null,
+    /** The wall clock, for how long own messages can still be changed. */
+    wallNow: () -> Long = System::currentTimeMillis,
 ) {
     val listState = rememberLazyListState()
     // The sender (member id) whose messages are set apart; a tap on one of theirs ends it.
@@ -107,15 +115,65 @@ internal fun ChatTab(
     val input = remember { FocusRequester() }
     LaunchedEffect(replyTo) { if (replyTo != null) input.requestFocus() }
     var draft by rememberSaveable { mutableStateOf("") }
-    val send = {
-        if (draft.isNotBlank()) {
-            val answered = replyTo
-            if (answered == null) actions.broadcast(draft) else actions.reply(draft, MessageId(answered))
-            draft = ""
-            replyTo = null
+    // The own message being edited in the input, and what was typed before, back once the edit ends.
+    var editing by rememberSaveable { mutableStateOf<Long?>(null) }
+    var draftAside by rememberSaveable { mutableStateOf("") }
+    val byId = remember(broadcasts) { broadcasts.associateBy { it.id } }
+    val endEdit = {
+        if (editing != null) {
+            editing = null
+            draft = draftAside
+            draftAside = ""
         }
     }
-    val byId = remember(broadcasts) { broadcasts.associateBy { it.id } }
+    val startReply = { id: MessageId ->
+        endEdit()
+        replyTo = id.value
+    }
+    val startEdit = { message: ChatMessage ->
+        if (message.changeableBy(myMember, wallNow())) {
+            if (editing == null) draftAside = draft
+            replyTo = null
+            editing = message.id.value
+            draft = message.text
+        }
+    }
+    LaunchedEffect(editing) { if (editing != null) input.requestFocus() }
+    val send = {
+        val edited = editing?.let { byId[MessageId(it)] }
+        when {
+            edited != null -> {
+                if (draft.isNotBlank() && draft.trim() != edited.text) actions.editBroadcast(edited.id, draft)
+                endEdit()
+            }
+            draft.isNotBlank() -> {
+                val answered = replyTo
+                if (answered == null) actions.broadcast(draft) else actions.reply(draft, MessageId(answered))
+                draft = ""
+                replyTo = null
+            }
+        }
+    }
+    // The long-pressed message whose actions are open, and the one waiting for its delete to be confirmed.
+    var acting by rememberSaveable { mutableStateOf<Long?>(null) }
+    var deleting by rememberSaveable { mutableStateOf<Long?>(null) }
+    val askDelete = { message: ChatMessage -> if (message.changeableBy(myMember, wallNow())) deleting = message.id.value }
+    val clipboard = LocalClipboard.current
+    val copyLabel = stringResource(R.string.chat_copy_label)
+    acting?.let { byId[MessageId(it)] }?.takeUnless { it.deleted }?.let { message ->
+        ChatActionsSheet(
+            message,
+            changeable = message.changeableBy(myMember, wallNow()),
+            onReply = { startReply(message.id) },
+            onCopy = { scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(copyLabel, message.text))) } },
+            onEdit = { startEdit(message) },
+            onDelete = { askDelete(message) },
+            onDismiss = { acting = null },
+        )
+    }
+    deleting?.let { id ->
+        ChatDeleteDialog(onDelete = { actions.deleteBroadcast(MessageId(id)) }, onDismiss = { deleting = null })
+    }
     // The keyboard inset is applied during layout, frame by frame with the keyboard animation, without recomposing the chat.
     BoxWithConstraints(Modifier.fillMaxSize().imePadding()) {
     val warningsMax = maxHeight * WARNINGS_MAX_SHARE
@@ -163,6 +221,7 @@ internal fun ChatTab(
                     val mine = myMember != null && broadcast.member == myMember
                     val older = broadcasts.getOrNull(index + 1)
                     val firstOfRun = older == null || older.member != broadcast.member || older.from != broadcast.from
+                    val changeable = broadcast.changeableBy(myMember, wallNow())
                     val quote = broadcast.replyTo?.let { id ->
                         val quoted = byId[id]
                         Quote(quoted, mine = quoted != null && myMember != null && quoted.member == myMember)
@@ -174,8 +233,11 @@ internal fun ChatTab(
                         highlighted = broadcast.member == highlightedMember,
                         flashed = broadcast.id == flashed,
                         onTap = { highlightedMember = if (highlightedMember == broadcast.member) null else broadcast.member },
-                        onReply = { replyTo = broadcast.id.value },
+                        onReply = { startReply(broadcast.id) },
                         onShowOriginal = { broadcast.replyTo?.let(showOriginal) },
+                        onLongPress = { acting = broadcast.id.value }.takeUnless { broadcast.deleted },
+                        onEdit = { startEdit(broadcast) }.takeIf { changeable },
+                        onDelete = { askDelete(broadcast) }.takeIf { changeable },
                         modifier = Modifier.padding(top = if (firstOfRun) 6.dp else 0.dp),
                     )
                 }
@@ -191,6 +253,7 @@ internal fun ChatTab(
             val quoted = byId[MessageId(answered)]
             ReplyBar(Quote(quoted, mine = quoted != null && myMember != null && quoted.member == myMember), onCancel = { replyTo = null })
         }
+        editing?.let { byId[MessageId(it)] }?.let { edited -> EditBar(edited, onCancel = endEdit) }
         Row(
             Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -206,7 +269,11 @@ internal fun ChatTab(
                 modifier = Modifier.weight(1f).focusRequester(input),
             )
             FilledIconButton(onClick = send, enabled = draft.isNotBlank()) {
-                Icon(Icons.AutoMirrored.Filled.Send, contentDescription = stringResource(R.string.team_broadcast_send))
+                if (editing != null) {
+                    Icon(Icons.Filled.Check, contentDescription = stringResource(R.string.chat_edit_save))
+                } else {
+                    Icon(Icons.AutoMirrored.Filled.Send, contentDescription = stringResource(R.string.team_broadcast_send))
+                }
             }
         }
         }
@@ -229,6 +296,25 @@ private const val WARNINGS_MAX_SHARE = 0.4f
 
 /** How long the message a tapped quote leads to stays set apart. */
 private const val FLASH_MILLIS = 1_500L
+
+/** Above the input while editing an own message: what it said, and a way to keep it as it was. */
+@Composable
+private fun EditBar(message: ChatMessage, onCancel: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        Modifier.fillMaxWidth().padding(bottom = 8.dp).height(IntrinsicSize.Min).clip(RoundedCornerShape(12.dp)).background(colors.surfaceContainerHighest),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.width(4.dp).fillMaxHeight().background(colors.primary))
+        Column(Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 6.dp).semantics(mergeDescendants = true) {}) {
+            Text(stringResource(R.string.chat_editing), style = MaterialTheme.typography.labelMedium, color = colors.primary)
+            Text(message.text, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        IconButton(onClick = onCancel) {
+            Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.chat_edit_cancel))
+        }
+    }
+}
 
 /** Above the input while answering a message: whom and what, and a way to call the reply off. */
 @Composable

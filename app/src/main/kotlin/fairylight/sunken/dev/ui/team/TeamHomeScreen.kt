@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.Column
@@ -167,6 +168,9 @@ fun TeamHomeScreen(
     val chatMatches = remember(ui.broadcasts, chatQuery) { chatMatches(ui.broadcasts, chatQuery.orEmpty()) }
     val matchPosition = chatPosition.coerceIn(0, maxOf(0, chatMatches.size - 1))
     BackHandler(enabled = chatQuery != null) { chatQuery = null }
+    // The chat reads the clock only when it needs it, so the clock tick passes it by.
+    val latestUi by rememberUpdatedState(ui)
+    val wallNow = remember { { latestUi.wallNow } }
     val snackbars = remember { SnackbarHostState() }
     val heldText = held?.let { stringResource(if (it.kind == HeldKind.RESOLVED) R.string.team_held_resolved else R.string.team_held_found) }
     val undoLabel = stringResource(R.string.team_undo)
@@ -303,6 +307,7 @@ fun TeamHomeScreen(
                         ui.broadcasts, ui.myMember, actions, warnings, snackbar,
                         searchQuery = chatQuery?.takeIf { it.isNotBlank() },
                         currentMatch = chatMatches.getOrNull(matchPosition),
+                        wallNow = wallNow,
                     )
                     TeamTab.TEAM -> TeamToolsTab(team, shown, actions, warnings)
                     TeamTab.MORE -> MoreTab(team, shown, actions, onShowCodes, warnings)
