@@ -23,6 +23,9 @@ import java.io.IOException
 /** A damaged settings file is replaced by the defaults instead of failing every read. */
 val settingsCorruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() }
 
+/** The reactions offered before this phone has reacted with any. */
+val DEFAULT_REACTIONS = listOf("👌", "❤️", "🦄")
+
 class SettingsRepository(private val dataStore: DataStore<Preferences>) {
     /**
      * What is stored. A read that fails is tried again a few times; after that the defaults stand
@@ -251,7 +254,6 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         val SHARE_BATTERY = booleanPreferencesKey("share_battery")
         val RECENT_REACTIONS_KEY = stringPreferencesKey("recent_reactions")
         const val RECENT_REACTIONS = 3
-        val DEFAULT_REACTIONS = listOf("👍", "❤️", "😂")
 
         /** Never part of an emoji. */
         const val REACTION_SEPARATOR = "\n"
