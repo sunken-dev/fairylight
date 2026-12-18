@@ -56,6 +56,16 @@ class SettingsRepositoryTest {
     }
 
     @Test
+    fun the_last_three_reactions_are_kept_newest_first_starting_with_the_defaults() {
+        withRepository { repo ->
+            assertEquals(listOf("👍", "❤️", "😂"), repo.recentReactions.first())
+            repo.useReaction("🦄")
+            repo.useReaction("❤️")
+        }
+        withRepository { repo -> assertEquals(listOf("❤️", "🦄", "👍"), repo.recentReactions.first()) }
+    }
+
+    @Test
     fun the_wristband_number_is_kept_per_event_and_wiped_with_it() {
         withRepository { repo ->
             assertEquals(null, repo.wristNumber(EventId(1)).first())

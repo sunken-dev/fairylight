@@ -93,6 +93,16 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
 
     suspend fun setShareBattery(share: Boolean) = dataStore.edit { it[SHARE_BATTERY] = share }
 
+    /** The emojis this phone reacted with last, newest first: [RECENT_REACTIONS] of them, the defaults until then. */
+    val recentReactions: Flow<List<String>> = stored.map { recentOf(it) }
+
+    suspend fun useReaction(emoji: String) = dataStore.edit {
+        it[RECENT_REACTIONS_KEY] = (listOf(emoji) + recentOf(it).filter { used -> used != emoji }).take(RECENT_REACTIONS).joinToString(REACTION_SEPARATOR)
+    }
+
+    private fun recentOf(prefs: Preferences): List<String> =
+        prefs[RECENT_REACTIONS_KEY]?.split(REACTION_SEPARATOR)?.filter { it.isNotEmpty() }?.takeIf { it.size == RECENT_REACTIONS } ?: DEFAULT_REACTIONS
+
     /** How alerts ring on this phone (Settings › Alerts). */
     val alertPrefs: Flow<AlertPrefs> = stored.map {
         AlertPrefs(
@@ -239,6 +249,12 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         val TEAM_BUSY_EVENT = intPreferencesKey("team_busy_event")
         val TEAM_BUSY = booleanPreferencesKey("team_busy")
         val SHARE_BATTERY = booleanPreferencesKey("share_battery")
+        val RECENT_REACTIONS_KEY = stringPreferencesKey("recent_reactions")
+        const val RECENT_REACTIONS = 3
+        val DEFAULT_REACTIONS = listOf("👍", "❤️", "😂")
+
+        /** Never part of an emoji. */
+        const val REACTION_SEPARATOR = "\n"
     }
 }
 
