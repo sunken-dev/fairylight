@@ -29,6 +29,7 @@ object TeamCodec {
     private const val KIND_REPLY: Byte = 12
     private const val KIND_BROADCAST_EDIT: Byte = 13
     private const val KIND_BROADCAST_DELETE: Byte = 14
+    private const val KIND_BROADCAST_REACTION: Byte = 15
     private const val NO_ZONE = 0xFF
     private const val NO_WHO: Byte = 0
     private const val HAS_WHO: Byte = 1
@@ -80,6 +81,8 @@ object TeamCodec {
             is TeamMessage.BroadcastEdit -> buffer.put(KIND_BROADCAST_EDIT).putLong(message.atWall).putLong(message.broadcastId.value).putLong(message.member)
                 .putLongText(message.text, TeamMessage.MAX_BROADCAST_LENGTH)
             is TeamMessage.BroadcastDelete -> buffer.put(KIND_BROADCAST_DELETE).putLong(message.atWall).putLong(message.broadcastId.value).putLong(message.member)
+            is TeamMessage.BroadcastReaction -> buffer.put(KIND_BROADCAST_REACTION).putLong(message.atWall).putLong(message.broadcastId.value).putLong(message.member)
+                .putName(message.name).putReaction(message.emoji)
             is TeamMessage.BeaconZone -> buffer.put(KIND_BEACON_ZONE).putLong(message.atWall).putLong(message.beaconId).putZone(message.zone).putName(message.by)
         }
         require(buffer.position() <= MAX_PLAIN_BYTES) { "Message too large" }
@@ -119,6 +122,14 @@ object TeamCodec {
                     TeamMessage.BroadcastEdit(id, at, buffer.getLongText(TeamMessage.MAX_BROADCAST_LENGTH) ?: return null, member)
                 }
                 KIND_BROADCAST_DELETE -> TeamMessage.BroadcastDelete(MessageId(buffer.getLong()), at, member = buffer.getLong())
+                KIND_BROADCAST_REACTION -> {
+                    val id = MessageId(buffer.getLong())
+                    val member = buffer.getLong()
+                    val name = buffer.getName() ?: return null
+                    val emoji = buffer.getText()
+                    if (emoji.isNotEmpty() && !validReaction(emoji)) return null
+                    TeamMessage.BroadcastReaction(id, at, member, name, emoji.ifEmpty { null })
+                }
                 KIND_STATUS -> {
                     val member = buffer.getLong()
                     val state = buffer.get()
@@ -202,6 +213,14 @@ object TeamCodec {
     }
 
     private fun ByteBuffer.getName(): String? = getText().takeIf { it.isNotBlank() && it.length <= TeamMessage.MAX_NAME_LENGTH }
+
+    private fun validReaction(emoji: String): Boolean = emoji.isNotBlank() && emoji.length <= TeamMessage.MAX_REACTION_LENGTH
+
+    /** Empty means taken back. */
+    private fun ByteBuffer.putReaction(emoji: String?): ByteBuffer {
+        require(emoji == null || validReaction(emoji)) { "Bad reaction" }
+        return putText(emoji.orEmpty())
+    }
 
     /** Empty means none. */
     private fun ByteBuffer.putPronouns(pronouns: String?): ByteBuffer {

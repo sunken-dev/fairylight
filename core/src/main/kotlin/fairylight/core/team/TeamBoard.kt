@@ -28,6 +28,9 @@ data class MissingPerson(
     val open: Boolean get() = foundBy == null
 }
 
+/** [member]'s reaction to a chat message, with the [name] they had when reacting. */
+data class Reaction(val member: Long, val name: String, val emoji: String, val atWall: Long)
+
 /**
  * A team chat message as the team sees it: [text] after its sender's latest edit ([edited]). A
  * [deleted] one keeps its place without its text, so replies to it still make sense.
@@ -41,6 +44,8 @@ data class ChatMessage(
     val replyTo: MessageId? = null,
     val edited: Boolean = false,
     val deleted: Boolean = false,
+    /** One per member who reacted, oldest first; none once deleted. */
+    val reactions: List<Reaction> = emptyList(),
 ) {
     /** Whether [member] may still edit or delete this message at [nowWall]: only its sender, within [TeamMessage.EDIT_WINDOW_MILLIS], never once deleted. */
     fun changeableBy(member: Long?, nowWall: Long): Boolean =
@@ -63,6 +68,13 @@ class TeamBoard(private val capacity: Int = MAX_ENTRIES) {
     /** Edits and deletes that arrived before their message, applied once it comes. */
     private val earlyChanges = object : LinkedHashMap<MessageId, MutableList<TeamMessage>>() {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<MessageId, MutableList<TeamMessage>>): Boolean = size > capacity
+    }
+    /** Each member's newest reaction (emoji null: taken back) per chat message here. */
+    private val reactionsById = HashMap<MessageId, HashMap<Long, TeamMessage.BroadcastReaction>>()
+
+    /** The same for messages not here yet, handed over once they come. */
+    private val waitingReactions = object : LinkedHashMap<MessageId, HashMap<Long, TeamMessage.BroadcastReaction>>() {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<MessageId, HashMap<Long, TeamMessage.BroadcastReaction>>): Boolean = size > capacity
     }
     private val statusByMember = HashMap<Long, MemberStatus>()
     private val missingById = LinkedHashMap<MessageId, MissingPerson>()
@@ -89,16 +101,25 @@ class TeamBoard(private val capacity: Int = MAX_ENTRIES) {
             is TeamMessage.Broadcast -> if (message.id !in broadcastById) {
                 broadcastById[message.id] = ChatMessage(message.id, message.atWall, message.text, message.from, message.member, message.replyTo)
                 earlyChanges.remove(message.id)?.forEach(::change)
+                waitingReactions.remove(message.id)?.let { reactions ->
+                    val shown = broadcastById.getValue(message.id)
+                    if (!shown.deleted) {
+                        reactionsById[message.id] = reactions
+                        broadcastById[message.id] = shown.copy(reactions = shownReactions(reactions))
+                    }
+                }
                 if (broadcastById.size > capacity) {
                     broadcastById.values.minByOrNull { it.atWall }?.let {
                         broadcastById.remove(it.id)
                         editedAt.remove(it.id)
+                        reactionsById.remove(it.id)
                     }
                 }
                 publishChat()
             }
             is TeamMessage.BroadcastEdit -> if (change(message)) publishChat()
             is TeamMessage.BroadcastDelete -> if (change(message)) publishChat()
+            is TeamMessage.BroadcastReaction -> if (react(message)) publishChat()
             is TeamMessage.Status -> {
                 val known = statusByMember[message.member]
                 if (known == null || message.atWall >= known.lastHeardWall) {
@@ -156,10 +177,37 @@ class TeamBoard(private val capacity: Int = MAX_ENTRIES) {
                 editedAt[id] = message.atWall
                 shown.copy(text = message.text, edited = true)
             }
-            else -> shown.copy(text = "", deleted = true)
+            else -> {
+                reactionsById.remove(id)
+                shown.copy(text = "", deleted = true, reactions = emptyList())
+            }
         }
         return true
     }
+
+    /**
+     * Keeps a member's newest reaction to a message, also one that comes before the message; of two
+     * with the same time the greater emoji wins, so every phone ends the same. True when the chat
+     * changed. A deleted message takes none.
+     */
+    private fun react(message: TeamMessage.BroadcastReaction): Boolean {
+        val id = message.broadcastId
+        val shown = broadcastById[id]
+        if (shown?.deleted == true) return false
+        val byMember = if (shown == null) waitingReactions.getOrPut(id) { HashMap() } else reactionsById.getOrPut(id) { HashMap() }
+        val known = byMember[message.member]
+        if (known == null && byMember.size >= capacity) return false
+        if (known != null && (message.atWall < known.atWall || message.atWall == known.atWall && message.emoji.orEmpty() <= known.emoji.orEmpty())) return false
+        byMember[message.member] = message
+        if (shown == null) return false
+        broadcastById[id] = shown.copy(reactions = shownReactions(byMember))
+        return true
+    }
+
+    private fun shownReactions(byMember: Map<Long, TeamMessage.BroadcastReaction>): List<Reaction> =
+        byMember.values
+            .mapNotNull { reaction -> reaction.emoji?.let { Reaction(reaction.member, reaction.name, it, reaction.atWall) } }
+            .sortedWith(compareBy<Reaction> { it.atWall }.thenBy { it.member })
 
     private fun publishChat() {
         _broadcasts.value = broadcastById.values.sortedByDescending { it.atWall }

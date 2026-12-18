@@ -39,6 +39,13 @@ sealed interface TeamMessage {
     /** Takes the chat message [broadcastId] back for everyone; the same rules as [BroadcastEdit]. */
     data class BroadcastDelete(val broadcastId: MessageId, override val atWall: Long, val member: Long) : TeamMessage
 
+    /**
+     * [member]'s reaction to the chat message [broadcastId]: one [emoji], or null once taken back.
+     * [name] is the member's name as the others see it. Each member has one reaction per message;
+     * their newest counts (TeamBoard).
+     */
+    data class BroadcastReaction(val broadcastId: MessageId, override val atWall: Long, val member: Long, val name: String, val emoji: String?) : TeamMessage
+
     /** Free or busy, with the member's name and optional pronouns; [member] is a random id per phone and event, so equal names do not collide. */
     data class Status(val member: Long, override val atWall: Long, val name: String, val busy: Boolean, val pronouns: String? = null, val left: Boolean = false, val offDuty: Boolean = false) : TeamMessage
 
@@ -96,6 +103,9 @@ sealed interface TeamMessage {
 
         /** How long after sending a chat message its sender may still edit or delete it. */
         const val EDIT_WINDOW_MILLIS = 5 * 60_000L
+
+        /** UTF-16 units of a reaction: room for the longest emoji sequences, such as a family or a flag. */
+        const val MAX_REACTION_LENGTH = 16
         const val MAX_NOTE_LENGTH = 120
         const val MAX_PRONOUNS_LENGTH = 16
         const val MAX_HEARD = 40

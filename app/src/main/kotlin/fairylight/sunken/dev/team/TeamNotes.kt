@@ -106,10 +106,10 @@ class TeamNotes(private val myMember: Long?, private val isOwn: (MessageId) -> B
             changes += NoteChange.Show(note)
         }
         val chatBefore = before.broadcasts.map { it.id }.toSet()
-        val newChat = state.broadcasts.filter { it.id !in chatBefore && it.member != myMember && !it.deleted }.sortedBy { it.atWall }
-        // The note follows edits and deletes: it never shows words their sender took back.
+        val newChat = state.broadcasts.filter { it.id !in chatBefore && it.member != myMember && !it.deleted }.sortedBy { it.atWall }.map(::withoutReactions)
+        // The note follows edits and deletes: it never shows words their sender took back. Reactions leave it alone.
         val chatNow = state.broadcasts.associateBy { it.id }
-        val unseenNow = unseenChat.mapNotNull { (chatNow[it.id] ?: it).takeUnless(ChatMessage::deleted) }
+        val unseenNow = unseenChat.mapNotNull { (chatNow[it.id] ?: it).takeUnless(ChatMessage::deleted)?.let(::withoutReactions) }
         val unseenChanged = unseenNow != unseenChat
         if (unseenChanged) {
             unseenChat.clear()
@@ -212,3 +212,5 @@ class PublicNotes {
             before.filter { it.id !in nowIds }.map { NoteChange.Cancel(PublicNote(it).tag) }
     }
 }
+
+private fun withoutReactions(message: ChatMessage): ChatMessage = if (message.reactions.isEmpty()) message else message.copy(reactions = emptyList())

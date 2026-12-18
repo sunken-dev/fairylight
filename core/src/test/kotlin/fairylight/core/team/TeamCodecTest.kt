@@ -16,6 +16,8 @@ class TeamCodecTest {
         TeamMessage.Broadcast(MessageId(6), at, text = "On my way", from = "Sam", member = 4L, replyTo = MessageId(5)),
         TeamMessage.BroadcastEdit(MessageId(5), at, text = "Bar is closing in 15 min.", member = -31L),
         TeamMessage.BroadcastDelete(MessageId(5), at, member = -31L),
+        TeamMessage.BroadcastReaction(MessageId(5), at, member = 4L, name = "Sam (he/him)", emoji = "👍🏽"),
+        TeamMessage.BroadcastReaction(MessageId(5), at, member = 4L, name = "Sam", emoji = null),
         TeamMessage.Status(member = 123_456_789L, atWall = at, name = "Kim", busy = true),
         TeamMessage.Status(member = 5L, atWall = at, name = "Robin", busy = false, pronouns = "they/them"),
         TeamMessage.Status(member = 6L, atWall = at, name = "Alex", busy = false, left = true),
@@ -107,6 +109,16 @@ class TeamCodecTest {
         val replyKind = TeamCodec.encode(reply)[0]
 
         kotlin.test.assertNotEquals(plainKind, replyKind)
+    }
+
+    @Test
+    fun a_reaction_is_one_short_emoji_or_none() {
+        val reaction = TeamMessage.BroadcastReaction(MessageId(5), at, member = 4L, name = "Sam", emoji = "👍")
+
+        kotlin.test.assertFailsWith<IllegalArgumentException> { TeamCodec.encode(reaction.copy(emoji = "x".repeat(TeamMessage.MAX_REACTION_LENGTH + 1))) }
+        kotlin.test.assertFailsWith<IllegalArgumentException> { TeamCodec.encode(reaction.copy(emoji = " ")) }
+        val family = "👨‍👩‍👧‍👦"
+        assertEquals(reaction.copy(emoji = family), TeamCodec.decode(TeamCodec.encode(reaction.copy(emoji = family))))
     }
 
     @Test

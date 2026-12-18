@@ -78,6 +78,17 @@ class TeamNotesTest {
     }
 
     @Test
+    fun a_reaction_to_an_unseen_chat_message_leaves_the_note_alone() {
+        notes.update(empty)
+        val first = ChatMessage(MessageId(1), 10, "Meet at the bar", "Kim", member = 3)
+        notes.update(TeamState(broadcasts = listOf(first)))
+
+        val changes = notes.update(TeamState(broadcasts = listOf(first.copy(reactions = listOf(fairylight.core.team.Reaction(4, "Sam", "👍", 11))))))
+
+        assertEquals(listOf<Any>(), changes)
+    }
+
+    @Test
     fun an_unseen_chat_message_that_is_deleted_leaves_the_note() {
         notes.update(empty)
         val first = ChatMessage(MessageId(1), 10, "Meet at the bar", "Kim", member = 3)

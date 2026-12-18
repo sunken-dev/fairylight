@@ -96,17 +96,19 @@ fun historyItemOf(env: Envelope, nowWall: Long, readTeam: (Body) -> TeamMessage?
 
 /**
  * Chat messages as the team's chat shows them (TeamBoard): a message's row has its latest text or
- * says it was deleted, never the deleted text, and edits and deletes are no rows of their own.
+ * says it was deleted, never the deleted text, and edits, deletes and reactions are no rows of their own.
  */
 fun withChatState(items: List<HistoryItem>): List<HistoryItem> {
-    val changes = items.filter { it.team is TeamMessage.Broadcast || it.team is TeamMessage.BroadcastEdit || it.team is TeamMessage.BroadcastDelete }
+    val changes = items.filter {
+        it.team is TeamMessage.Broadcast || it.team is TeamMessage.BroadcastEdit || it.team is TeamMessage.BroadcastDelete || it.team is TeamMessage.BroadcastReaction
+    }
     if (changes.isEmpty()) return items
     val board = TeamBoard(capacity = changes.size)
     changes.forEach { board.onMessage(it.team!!) }
     val chat = board.broadcasts.value.associateBy { it.id }
     return items.mapNotNull { item ->
         when (val message = item.team) {
-            is TeamMessage.BroadcastEdit, is TeamMessage.BroadcastDelete -> null
+            is TeamMessage.BroadcastEdit, is TeamMessage.BroadcastDelete, is TeamMessage.BroadcastReaction -> null
             is TeamMessage.Broadcast -> item.copy(chat = chat[message.id])
             else -> item
         }
@@ -194,8 +196,8 @@ private fun detail(item: HistoryItem, zones: List<String>): String? {
                     else -> stringResource(R.string.history_team_chat, m.from, m.text)
                 }
             }
-            // Shown through the message they change (withChatState).
-            is TeamMessage.BroadcastEdit, is TeamMessage.BroadcastDelete -> null
+            // Shown through the message they change (withChatState), or not at all (reactions).
+            is TeamMessage.BroadcastEdit, is TeamMessage.BroadcastDelete, is TeamMessage.BroadcastReaction -> null
             is TeamMessage.Status -> stringResource(
                 when {
                     m.left -> R.string.note_status_left
