@@ -130,6 +130,24 @@ class EmojiPickerSheetTest {
     }
 
     @Test
+    fun the_search_still_grows_the_sheet_after_a_growth_was_interrupted() {
+        show()
+        rule.waitForIdle()
+        rule.mainClock.autoAdvance = false
+        search.performClick()
+        rule.mainClock.advanceTimeByFrame()
+        // Interrupted by dragging the sheet back down while it grows.
+        rule.onNodeWithText("Choose a reaction").performTouchInput { swipeDown(startY = centerY, endY = centerY + 891.dp.toPx() * 0.4f) }
+        rule.mainClock.autoAdvance = true
+        rule.waitForIdle()
+
+        search.performClick()
+        rule.waitForIdle()
+
+        assertTrue(rule.onNodeWithText("Choose a reaction").getBoundsInRoot().top < 891.dp * 0.25f)
+    }
+
+    @Test
     fun each_search_starts_at_its_best_match_wherever_the_grid_was() {
         show()
         rule.onNode(hasContentDescription("Animals & nature") and hasClickAction()).performClick()
