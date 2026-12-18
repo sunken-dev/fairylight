@@ -266,6 +266,35 @@ class TeamViewModelTest {
     }
 
     @Test
+    fun a_reaction_goes_out_through_the_session_and_counts_as_used_unless_taken_back() = runTest {
+        val (session, node) = sessionWithNode(33)
+        val used = mutableListOf<String>()
+        val vm = TeamViewModel(
+            sessions = MutableStateFlow(session),
+            myZone = MutableStateFlow(null),
+            onZoneUsed = {},
+            clock = MonotonicClock { testScheduler.currentTime },
+            wallClock = { 0L },
+            sends = backgroundScope,
+            onReactionUsed = { used += it },
+        )
+        vm.broadcast("Meet at the bar")
+        runCurrent()
+        val id = session.board.broadcasts.value.single().id
+
+        vm.react(id, "🦄")
+        runCurrent()
+        advanceTimeBy(1_000)
+        vm.react(id, null)
+        runCurrent()
+
+        val out = sent(session, node).filterIsInstance<fairylight.core.team.TeamMessage.BroadcastReaction>()
+        assertEquals(listOf("🦄", null), out.sortedBy { it.atWall }.map { it.emoji })
+        assertEquals(listOf("🦄"), used)
+        vm.viewModelScope.cancel()
+    }
+
+    @Test
     fun the_session_s_answer_to_an_edit_or_delete_comes_back() = runTest {
         val (session, _) = sessionWithNode(32)
         val vm = holdingViewModel(session, backgroundScope)

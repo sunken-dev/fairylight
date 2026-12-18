@@ -43,6 +43,8 @@ class TeamViewModel(
     private val sends: CoroutineScope? = null,
     /** How long [resolve] and [markFound] wait for an undo; the phone's time to take action ([undoWindowMillis]). */
     private val undoMillis: Long = UNDO_MILLIS,
+    /** Told each emoji this phone reacts with, for its last-used reactions. */
+    private val onReactionUsed: (String) -> Unit = {},
 ) : ViewModel() {
     private val ticks = flow {
         while (true) {
@@ -98,6 +100,12 @@ class TeamViewModel(
 
     /** Like [editBroadcast]. */
     suspend fun deleteBroadcast(id: MessageId): Boolean = answerFromSession { session -> session.deleteBroadcast(id) }
+
+    /** This phone's reaction to the chat message [id]; [emoji] null takes it back. */
+    fun react(id: MessageId, emoji: String?) {
+        if (emoji != null) onReactionUsed(emoji)
+        withSession { session -> session.react(id, emoji) }
+    }
 
     private suspend fun answerFromSession(action: suspend (TeamSession) -> Boolean): Boolean {
         val session = sessions.value ?: return false
