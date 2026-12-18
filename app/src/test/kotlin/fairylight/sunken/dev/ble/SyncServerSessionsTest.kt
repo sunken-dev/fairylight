@@ -5,6 +5,7 @@ import fairylight.core.ble.Framing
 import fairylight.core.ble.MeshTiming
 import fairylight.core.ble.SyncProtocol
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -37,13 +38,13 @@ class SyncServerSessionsTest {
         fun framesTo(peer: String): List<ByteArray> = notified.filter { it.first == peer }.map { it.second }
     }
 
-    private class World(scope: TestScope, answer: (ByteArray) -> ByteArray) {
+    private class World(scope: TestScope, answer: suspend (ByteArray) -> ByteArray) {
         val link = FakeLink()
         val logged = mutableListOf<String>()
         val sessions = SyncServerSessions(scope.backgroundScope, answer, link, logged::add)
     }
 
-    private fun TestScope.world(answer: (ByteArray) -> ByteArray = { this@SyncServerSessionsTest.answer }) = World(this, answer)
+    private fun TestScope.world(answer: suspend (ByteArray) -> ByteArray = { this@SyncServerSessionsTest.answer }) = World(this, answer)
 
     private fun World.sendRequest(peer: String, bytes: ByteArray = request) {
         sessions.connected(peer)
@@ -73,6 +74,23 @@ class SyncServerSessionsTest {
 
         confirmAll(world)
 
+        assertArrayEquals(answer, reassembled(world.link.framesTo("A")))
+    }
+
+    @Test
+    fun an_answer_that_takes_a_while_goes_out_once_it_is_ready() = runTest {
+        val world = world {
+            delay(1_000)
+            answer
+        }
+        world.sendRequest("A")
+        runCurrent()
+        val sentEarly = world.link.notified.isNotEmpty()
+
+        advanceTimeBy(1_000)
+        confirmAll(world)
+
+        assertFalse(sentEarly)
         assertArrayEquals(answer, reassembled(world.link.framesTo("A")))
     }
 

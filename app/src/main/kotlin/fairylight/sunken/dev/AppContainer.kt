@@ -32,6 +32,9 @@ import fairylight.sunken.dev.event.EventRepository
 import fairylight.sunken.dev.event.EventStore
 import fairylight.sunken.dev.event.event
 import fairylight.sunken.dev.event.EventEndedNotifier
+import fairylight.sunken.dev.find.UwbResponder
+import fairylight.sunken.dev.find.androidUwbPort
+import fairylight.sunken.dev.find.openCallsOf
 import fairylight.sunken.dev.guest.OpenAlertStore
 import fairylight.sunken.dev.guest.ReplyFeedback
 import fairylight.sunken.dev.guest.ReplyNotifier
@@ -133,6 +136,7 @@ class AppContainer(
         ownAlertOpen = { advertisesOpenCall(realTracker.state.value, clock.nowMillis()) },
         anchorZone = { anchorZone.value },
         replyVerifier = { lifecycle.replyVerifier },
+        answerUwb = { uwbResponder.answer(it) },
     )
 
     val realNode = MeshNode(selfId, radio, MeshStore(clock), appScope, random).also(radio::attach)
@@ -289,6 +293,18 @@ class AppContainer(
             leaveReason = null
             appScope.launch { settings.clearEventData() }
         },
+    )
+
+    /** The guest phone's side of finding by UWB; [UwbResponder.beingFound] tells the guest a team phone is finding them. */
+    val uwbResponder = UwbResponder(
+        port = androidUwbPort(context.applicationContext) {
+            Log.i(LOG_TAG, it)
+            techLog.log("uwb", it)
+        },
+        eventId = { events.mode.value.event?.eventId },
+        verify = { signed, signature -> lifecycle.replyVerifier?.verifies(signed, signature) == true },
+        ownOpenCalls = realTracker.state.map(::openCallsOf),
+        scope = appScope,
     )
 
     private val _ready = MutableStateFlow(false)

@@ -29,6 +29,8 @@ import fairylight.core.ble.PresenceAdvert
 import fairylight.core.ble.ScanThrottle
 import fairylight.core.ble.SyncScheduler
 import fairylight.core.ble.eventTag
+import fairylight.core.find.UwbAnswer
+import fairylight.core.find.UwbHandshake
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -70,6 +72,8 @@ class BleRadio(
     private val anchorZone: () -> ZoneId? = { null },
     /** Checks "someone is coming" replies, so a call nobody needs to hear any more is no longer repeated; null without an event code. */
     replyVerifier: () -> ReplyVerifier? = { null },
+    /** Answers a team phone's UWB handshake sent over the sync exchange; refuses without one. */
+    private val answerUwb: suspend (ByteArray) -> ByteArray = { UwbHandshake.answer(UwbAnswer.Refused) },
 ) : Radio {
     private val peerTable = PeerTable(clock)
     private val scheduler = SyncScheduler(clock)
@@ -121,6 +125,10 @@ class BleRadio(
         fastPath.relay(envelope)
     }
 
+    /** The sync server's answer: the request's first byte tells a UWB handshake from a pull. */
+    internal suspend fun answer(request: ByteArray): ByteArray =
+        if (request.firstOrNull() == UwbHandshake.FORMAT) answerUwb(request) else node.answerSync(request)
+
     /** Stops repeating the call [alertId] in advertisements, e.g. once the team resolved it. */
     fun stopRelaying(alertId: MessageId) = fastPath.settle(alertId)
 
@@ -137,7 +145,7 @@ class BleRadio(
         }
         advertiser = BleAdvertiser(bluetooth, clock::nowMillis, log) { _transmitFailures.update { it + 1 } }
         scanner = BleScanner(bluetooth, ScanThrottle(clock), clock::nowMillis, log, ::onScanResult)
-        server = GattSyncServer(context, scope, { node.answerSync(it) }, log).also { it.start() }
+        server = GattSyncServer(context, scope, ::answer, log).also { it.start() }
         client = GattSyncClient(context, log)
         _state.update { RadioState(running = true, bluetoothOn = true, canAdvertise = advertiser?.canAdvertise == true) }
         loops = scope.launch {

@@ -1,9 +1,13 @@
 package fairylight.sunken.dev.crypto
 
+import com.google.crypto.tink.PublicKeySign
 import fairylight.core.AlertReply
 import fairylight.core.EventId
 import fairylight.core.MessageId
 import fairylight.core.ReplyKind
+import fairylight.core.event.TeamCode
+import fairylight.core.find.UwbHandshake
+import fairylight.core.find.UwbRequest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -48,6 +52,17 @@ class ReplySignatureTest {
         assertFalse(verifier.verify(AlertReply(alert, ReplyKind.COMING, tampered), null))
         assertFalse(verifier.verify(AlertReply(alert, ReplyKind.COMING, sig.copyOf(10)), null))
         assertFalse(verifier.verify(AlertReply(alert, ReplyKind.COMING, ByteArray(0)), null))
+    }
+
+    @Test
+    fun a_uwb_request_signed_with_the_event_key_verifies_and_one_of_another_event_does_not() {
+        val request = UwbRequest(alert, byteArrayOf(1, 2), 9, 11, 5, ByteArray(8), signature = ByteArray(0))
+        val signed = UwbHandshake.signingBytes(team.event.eventId, request)
+        fun signedBy(code: TeamCode) = EventKeys.secret(code.signingKey).getPrimitive(EventKeys.config, PublicKeySign::class.java).sign(signed)
+
+        assertTrue(verifier.verifies(signed, signedBy(team)))
+        assertFalse(verifier.verifies(signed, signedBy(EventKeys.newEvent(eventInfo(id = 8)))))
+        assertFalse(verifier.verifies(signed, ByteArray(0)))
     }
 
     @Test
