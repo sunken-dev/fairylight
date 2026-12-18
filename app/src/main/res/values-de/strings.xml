@@ -468,10 +468,10 @@
     <string name="chat_edit">Bearbeiten</string>
     <string name="chat_editing">Nachricht bearbeiten</string>
     <string name="chat_edit_cancel">Bearbeiten abbrechen</string>
-    <string name="chat_edit_save">Änderung speichern</string>
+    <string name="chat_edit_save">Änderungen speichern</string>
     <string name="chat_delete">Löschen</string>
     <string name="chat_delete_title">Diese Nachricht löschen?</string>
-    <string name="chat_delete_text">Sie wird beim ganzen Team gelöscht. Antworten darauf bleiben.</string>
+    <string name="chat_delete_text">Sie wird für das ganze Team gelöscht. Antworten darauf bleiben.</string>
     <string name="chat_deleted">Diese Nachricht wurde gelöscht</string>
     <string name="chat_change_too_late">Zu spät zum Ändern. Nachrichten lassen sich nur 5 Minuten lang ändern.</string>
     <string name="sighting_where_by">%1$s · von %2$s</string>

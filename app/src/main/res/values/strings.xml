@@ -472,7 +472,7 @@
     <string name="chat_edit_save">Save changes</string>
     <string name="chat_delete">Delete</string>
     <string name="chat_delete_title">Delete this message?</string>
-    <string name="chat_delete_text">It is deleted for the whole team. Replies to it stay.</string>
+    <string name="chat_delete_text">It\'s deleted for the whole team. Replies to it stay.</string>
     <string name="chat_deleted">This message was deleted</string>
     <string name="chat_change_too_late">Too late to change this. Messages can only be changed for 5 minutes.</string>
     <string name="sighting_where_by">%1$s · by %2$s</string>
