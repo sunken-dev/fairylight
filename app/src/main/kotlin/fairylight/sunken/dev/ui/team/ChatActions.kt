@@ -34,6 +34,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -183,6 +184,13 @@ internal fun ReactionsSheet(reactions: List<Reaction>, myMember: Long?, onTakeBa
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
     var takenBack by remember { mutableStateOf(false) }
+    // Emptied by a teammate taking back the last reaction: the list slides away by itself.
+    LaunchedEffect(reactions.isEmpty()) {
+        if (reactions.isEmpty() && !takenBack) {
+            sheet.hide()
+            onDismiss()
+        }
+    }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet) {
         Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 8.dp)) {
             Text(

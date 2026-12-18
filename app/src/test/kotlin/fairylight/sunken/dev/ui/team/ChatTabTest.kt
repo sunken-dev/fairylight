@@ -1200,6 +1200,18 @@ class ChatTabTest {
     }
 
     @Test
+    fun the_reactions_list_slides_away_by_itself_once_its_last_reaction_is_gone() {
+        showReacted(Reaction(4, "Sam", "❤️", now - 1))
+        rule.onNode(hasContentDescription("Reactions: ❤️ 1")).performClick()
+        rule.onNodeWithText("Sam").assertIsDisplayed()
+
+        ui = ui.copy(broadcasts = ui.broadcasts.map { it.copy(reactions = emptyList()) })
+        rule.waitForIdle()
+
+        rule.onNodeWithText("Reactions").assertDoesNotExist()
+    }
+
+    @Test
     fun taking_back_from_the_reactions_list_reacts_at_once_and_slides_the_list_away() {
         val sent = mutableListOf<Pair<MessageId, String?>>()
         showReacted(Reaction(me, "Me", "👍", now - 1), react = { id, emoji -> sent += id to emoji })
