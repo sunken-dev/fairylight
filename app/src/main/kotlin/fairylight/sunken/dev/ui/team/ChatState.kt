@@ -52,6 +52,14 @@ internal class ChatState {
     var highlightedMember by mutableStateOf<Long?>(null)
         private set
 
+    /** The message whose reactions are listed. */
+    var showingReactions by mutableStateOf<MessageId?>(null)
+        private set
+
+    /** The message every emoji is offered for. */
+    var pickingReaction by mutableStateOf<MessageId?>(null)
+        private set
+
     fun type(text: String) {
         draft = text.take(TeamMessage.MAX_BROADCAST_LENGTH)
         if (draft.isEmpty() && editing == null) draft = draftsLater.removeLastOrNull().orEmpty()
@@ -140,6 +148,22 @@ internal class ChatState {
         acting = null
     }
 
+    fun showReactions(id: MessageId) {
+        showingReactions = id
+    }
+
+    fun hideReactions() {
+        showingReactions = null
+    }
+
+    fun pickReaction(id: MessageId) {
+        pickingReaction = id
+    }
+
+    fun endPicking() {
+        pickingReaction = null
+    }
+
     fun askDelete(message: ChatMessage, myMember: Long?, nowWall: Long) {
         if (message.changeableBy(myMember, nowWall)) deleting = message.id
     }
@@ -158,7 +182,7 @@ internal class ChatState {
 
     companion object {
         fun save(state: ChatState): List<Any?> = with(state) {
-            listOf(draft, replyTo?.value, editing?.value, draftAside, acting?.value, deleting?.value, highlightedMember, ArrayList(draftsLater))
+            listOf(draft, replyTo?.value, editing?.value, draftAside, acting?.value, deleting?.value, highlightedMember, ArrayList(draftsLater), showingReactions?.value, pickingReaction?.value)
         }
 
         fun restore(saved: List<Any?>): ChatState = ChatState().apply {
@@ -170,6 +194,8 @@ internal class ChatState {
             deleting = (saved[5] as Long?)?.let(::MessageId)
             highlightedMember = saved[6] as Long?
             (saved[7] as List<*>).mapTo(draftsLater) { it as String }
+            showingReactions = (saved[8] as Long?)?.let(::MessageId)
+            pickingReaction = (saved[9] as Long?)?.let(::MessageId)
         }
 
         val Saver = listSaver<ChatState, Any?>(save = { save(it) }, restore = { restore(it) })

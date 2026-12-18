@@ -56,6 +56,8 @@ data class TeamActions(
     val editBroadcast: suspend (MessageId, String) -> Boolean = TAKEN_EDIT,
     /** Deletes this phone's own chat message; false when the team phones would not take it (too late). */
     val deleteBroadcast: suspend (MessageId) -> Boolean = TAKEN_DELETE,
+    /** This phone's reaction to a chat message; null takes it back. */
+    val react: (MessageId, String?) -> Unit = { _, _ -> },
     val setBusy: (Boolean) -> Unit = {},
     val reportMissing: (who: String, note: String) -> Unit = { _, _ -> },
     val markFound: (MessageId) -> Unit = {},

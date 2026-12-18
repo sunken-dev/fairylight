@@ -466,6 +466,14 @@
     <string name="chat_copy">Copy</string>
     <string name="chat_copy_label">Team chat message</string>
     <string name="chat_copied">Copied</string>
+    <string name="chat_react_with">React with %1$s</string>
+    <string name="chat_react_take_back">Take back %1$s</string>
+    <string name="chat_react_more">More reactions</string>
+    <string name="chat_react_pick">Choose a reaction</string>
+    <string name="chat_reactions">Reactions: %1$s</string>
+    <string name="chat_reactions_title">Reactions</string>
+    <string name="chat_reactions_show">Show who reacted</string>
+    <string name="chat_reaction_take_back">Take back</string>
     <string name="chat_edit">Edit</string>
     <string name="chat_editing">Edit message</string>
     <string name="chat_edit_cancel">Cancel editing</string>

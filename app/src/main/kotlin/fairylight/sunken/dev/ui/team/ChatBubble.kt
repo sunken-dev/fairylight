@@ -3,6 +3,7 @@ package fairylight.sunken.dev.ui.team
 import androidx.compose.animation.core.animate
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -33,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -42,6 +44,12 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -54,6 +62,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import fairylight.core.team.ChatMessage
+import fairylight.core.team.Reaction
 import fairylight.sunken.dev.R
 import fairylight.sunken.dev.ui.theme.LocalReducedMotion
 import kotlinx.coroutines.Job
@@ -89,6 +98,12 @@ internal fun ChatBubble(
     onEdit: (() -> Unit)?,
     onDelete: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    /** Set apart while its long-press popup is open. */
+    selected: Boolean = false,
+    /** The long-press popup, placed inside the message so it sits over it. */
+    popup: (@Composable () -> Unit)? = null,
+    /** Lists who reacted ([ChatMessage.reactions]). */
+    onShowReactions: () -> Unit = {},
 ) {
     val colors = MaterialTheme.colorScheme
     val sender = if (mine) stringResource(R.string.note_chat_me) else broadcast.from
@@ -145,6 +160,7 @@ internal fun ChatBubble(
     }
     // The corner nearest the sender's side stays sharp, like a speech bubble's tail.
     val shape = if (mine) RoundedCornerShape(18.dp, 18.dp, 4.dp, 18.dp) else RoundedCornerShape(18.dp, 18.dp, 18.dp, 4.dp)
+    val heldTint = colors.onSurface.copy(alpha = HELD_TINT)
     Box(modifier.fillMaxWidth().then(swipe), contentAlignment = if (mine) Alignment.CenterEnd else Alignment.CenterStart) {
         // Comes out from under the bubble as it is pulled.
         Icon(
@@ -153,6 +169,10 @@ internal fun ChatBubble(
             tint = colors.primary,
             modifier = Modifier.padding(horizontal = 8.dp).size(24.dp).graphicsLayer { alpha = (pull / threshold).coerceIn(0f, 1f) },
         )
+        Column(
+            Modifier.offset { IntOffset((pull * towardsMiddle).roundToInt(), 0) },
+            horizontalAlignment = if (mine) Alignment.End else Alignment.Start,
+        ) {
         Surface(
             shape = shape,
             color = when {
@@ -167,11 +187,16 @@ internal fun ChatBubble(
             },
             // The border is the current search match's alone; a highlighted sender gets an accent edge instead.
             border = if (currentMatch) BorderStroke(2.dp, colors.primary) else null,
-            modifier = Modifier.offset { IntOffset((pull * towardsMiddle).roundToInt(), 0) }
+            modifier = Modifier
                 .widthIn(max = 300.dp)
                 .clip(shape)
+                .drawWithContent {
+                    drawContent()
+                    if (selected) drawRect(heldTint)
+                }
                 .combinedClickable(onClickLabel = tapLabel, onClick = onTap, onLongClickLabel = actionsLabel.takeIf { onLongPress != null }, onLongClick = onLongPress)
                 .semantics(mergeDescendants = true) {
+                    if (selected) this.selected = true
                     if (states.isNotEmpty()) stateDescription = states
                     customActions = listOfNotNull(
                         CustomAccessibilityAction(replyLabel) { onReply(); true }.takeUnless { broadcast.deleted },
@@ -210,7 +235,49 @@ internal fun ChatBubble(
                     )
                 }
             }
+            popup?.invoke()
         }
+        if (!broadcast.deleted && broadcast.reactions.isNotEmpty()) {
+            ReactionsPill(broadcast.reactions, onShowReactions, Modifier.padding(horizontal = 8.dp).offset(y = (-4).dp))
+        }
+        }
+    }
+}
+
+/**
+ * The reactions under a message: each emoji once, the most chosen first, with its count when more
+ * than one chose it. A tap lists who reacted.
+ */
+@Composable
+private fun ReactionsPill(reactions: List<Reaction>, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    val counted = reactions.groupBy { it.emoji }.map { (emoji, each) -> emoji to each.size }.sortedByDescending { it.second }
+    val shown = counted.joinToString("  ") { (emoji, count) -> if (count > 1) "$emoji $count" else emoji }
+    val description = stringResource(R.string.chat_reactions, counted.joinToString(", ") { (emoji, count) -> "$emoji $count" })
+    val showLabel = stringResource(R.string.chat_reactions_show)
+    val pillShape = RoundedCornerShape(12.dp)
+    Surface(
+        shape = pillShape,
+        color = colors.surfaceContainerHighest,
+        border = BorderStroke(1.dp, colors.surface),
+        modifier = modifier
+            .clip(pillShape)
+            .clickable(onClick = onClick)
+            .clearAndSetSemantics {
+                contentDescription = description
+                role = Role.Button
+                onClick(label = showLabel) {
+                    onClick()
+                    true
+                }
+            },
+    ) {
+        Text(
+            shown,
+            style = MaterialTheme.typography.labelLarge.merge(TabularNumbers),
+            fontSize = emojiSize(14.dp),
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+        )
     }
 }
 
@@ -260,6 +327,9 @@ internal fun QuoteLines(quote: Quote, modifier: Modifier = Modifier) {
         )
     }
 }
+
+/** Laid over a message while its popup is open. */
+private const val HELD_TINT = 0.16f
 
 /** The accent edge at the start of a highlighted sender's messages. */
 private val HIGHLIGHT_EDGE = 4.dp

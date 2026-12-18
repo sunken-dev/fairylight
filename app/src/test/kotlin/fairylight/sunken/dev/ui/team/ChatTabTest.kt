@@ -54,6 +54,9 @@ import fairylight.core.EventId
 import fairylight.core.MessageId
 import fairylight.core.event.EventInfo
 import fairylight.core.team.ChatMessage
+import fairylight.core.team.Reaction
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertHasClickAction
 import fairylight.sunken.dev.crypto.EventKeys
 import fairylight.sunken.dev.ui.theme.FairylightTheme
 import org.junit.Rule
@@ -94,6 +97,7 @@ class ChatTabTest {
         haptics: HapticFeedback? = null,
         reducedMotion: Boolean = false,
         held: Held? = null,
+        recentReactions: List<String> = fairylight.sunken.dev.settings.DEFAULT_REACTIONS,
     ) {
         ui = ui.copy(broadcasts = messages.toList())
         rule.setContent {
@@ -103,7 +107,7 @@ class ChatTabTest {
                     colors = androidx.compose.material3.MaterialTheme.colorScheme
                     CompositionLocalProvider(LocalHapticFeedback provides (haptics ?: LocalHapticFeedback.current), LocalReducedMotion provides reducedMotion) {
                         back = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
-                        TeamHomeScreen(team = team, deviceSecure = true, ui = ui, actions = actions, onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {}, wallClock = { clock }, held = held)
+                        TeamHomeScreen(team = team, deviceSecure = true, ui = ui, actions = actions, onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {}, wallClock = { clock }, held = held, recentReactions = recentReactions)
                     }
                 }
             }
@@ -656,6 +660,9 @@ class ChatTabTest {
 
     private fun mine(id: Long, text: String, ago: Long = minute) = message(id, text, from = "Me", member = me, ago = ago)
 
+    /** A button in the long-press popup, named by its icon. */
+    private fun action(label: String) = rule.onNode(hasContentDescription(label) and hasClickAction())
+
     private fun actionsOf(text: String) =
         bubble(text).fetchSemanticsNode().config.getOrElse(SemanticsActions.CustomActions) { emptyList() }.map { it.label }
 
@@ -665,10 +672,10 @@ class ChatTabTest {
 
         bubble("Meet at the bar").performTouchInput { longClick() }
 
-        rule.onNodeWithText("Reply").assertIsDisplayed()
-        rule.onNodeWithText("Copy").assertIsDisplayed()
-        rule.onNodeWithText("Edit").assertDoesNotExist()
-        rule.onNodeWithText("Delete").assertDoesNotExist()
+        action("Reply").assertIsDisplayed()
+        action("Copy").assertIsDisplayed()
+        action("Edit").assertDoesNotExist()
+        action("Delete").assertDoesNotExist()
     }
 
     @Test
@@ -677,7 +684,7 @@ class ChatTabTest {
 
         bubble("On my way").performTouchInput { longClick() }
 
-        listOf("Reply", "Copy", "Edit", "Delete").forEach { rule.onNodeWithText(it).assertIsDisplayed() }
+        listOf("Reply", "Copy", "Edit", "Delete").forEach { action(it).assertIsDisplayed() }
     }
 
     @Test
@@ -686,9 +693,9 @@ class ChatTabTest {
 
         bubble("On my way").performTouchInput { longClick() }
 
-        rule.onNodeWithText("Copy").assertIsDisplayed()
-        rule.onNodeWithText("Edit").assertDoesNotExist()
-        rule.onNodeWithText("Delete").assertDoesNotExist()
+        action("Copy").assertIsDisplayed()
+        action("Edit").assertDoesNotExist()
+        action("Delete").assertDoesNotExist()
     }
 
     @Test
@@ -697,8 +704,8 @@ class ChatTabTest {
 
         bubble("This message was deleted").performTouchInput { longClick() }
 
-        rule.onNodeWithText("Copy").assertDoesNotExist()
-        rule.onNodeWithText("Reply").assertDoesNotExist()
+        action("Copy").assertDoesNotExist()
+        action("Reply").assertDoesNotExist()
     }
 
     @Test
@@ -706,7 +713,7 @@ class ChatTabTest {
         showChat(message(1, "Meet at the bar"))
 
         bubble("Meet at the bar").performTouchInput { longClick() }
-        rule.onNodeWithText("Reply").performClick()
+        action("Reply").performClick()
 
         rule.onNode(hasContentDescription("Reply to Kim: Meet at the bar")).assertIsDisplayed()
     }
@@ -716,7 +723,7 @@ class ChatTabTest {
         showChat(message(1, "Meet at the bar"))
 
         bubble("Meet at the bar").performTouchInput { longClick() }
-        rule.onNodeWithText("Copy").performClick()
+        action("Copy").performClick()
         rule.waitForIdle()
 
         val clipboard = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
@@ -732,7 +739,7 @@ class ChatTabTest {
             showChat(message(1, "Meet at the bar"))
 
             bubble("Meet at the bar").performTouchInput { longClick() }
-            rule.onNodeWithText("Copy").performClick()
+            action("Copy").performClick()
 
             rule.onNode(hasText("Copied") and (announced or androidx.compose.ui.test.hasAnyAncestor(announced)), useUnmergedTree = true).assertExists()
         } finally {
@@ -745,7 +752,7 @@ class ChatTabTest {
         showChat(message(1, "Meet at the bar"))
 
         bubble("Meet at the bar").performTouchInput { longClick() }
-        rule.onNodeWithText("Copy").performClick()
+        action("Copy").performClick()
 
         rule.onNodeWithText("Copied").assertDoesNotExist()
     }
@@ -758,7 +765,7 @@ class ChatTabTest {
         rule.onNodeWithText("Message to the team").performTextInput("half written")
 
         bubble("Meet at the bar").performTouchInput { longClick() }
-        rule.onNodeWithText("Edit").performClick()
+        action("Edit").performClick()
         val field = rule.onNode(hasSetTextAction() and hasText("Message to the team"))
         field.assert(hasText("Meet at the bar"))
         field.performTextReplacement("Meet at the stage")
@@ -774,7 +781,7 @@ class ChatTabTest {
         val edits = mutableListOf<Pair<MessageId, String>>()
         showChat(mine(1, "Meet at the bar"), actions = TeamActions(editBroadcast = { id, text -> edits += id to text; true }))
         bubble("Meet at the bar").performTouchInput { longClick() }
-        rule.onNodeWithText("Edit").performClick()
+        action("Edit").performClick()
 
         rule.onNodeWithContentDescription("Cancel editing").performClick()
 
@@ -789,7 +796,7 @@ class ChatTabTest {
         val plain = mutableListOf<String>()
         showChat(mine(1, "Meet at the bar"), actions = TeamActions(broadcast = { plain += it }, editBroadcast = { id, text -> edits += id to text; true }))
         bubble("Meet at the bar").performTouchInput { longClick() }
-        rule.onNodeWithText("Edit").performClick()
+        action("Edit").performClick()
         rule.onNode(hasSetTextAction() and hasText("Message to the team")).performTextReplacement("Meet at the stage")
 
         ui = ui.copy(broadcasts = emptyList())
@@ -806,12 +813,12 @@ class ChatTabTest {
         showChat(mine(1, "Wrong chat"), actions = TeamActions(deleteBroadcast = { deleted += it; true }))
 
         bubble("Wrong chat").performTouchInput { longClick() }
-        rule.onNodeWithText("Delete").performClick()
+        action("Delete").performClick()
         rule.onNodeWithText("Delete this message?").assertIsDisplayed()
         rule.onNodeWithText("Cancel").performClick()
         val afterCancel = deleted.toList()
         bubble("Wrong chat").performTouchInput { longClick() }
-        rule.onNodeWithText("Delete").performClick()
+        action("Delete").performClick()
         rule.onNodeWithText("Delete").performClick()
 
         assertEquals(emptyList<MessageId>(), afterCancel)
@@ -827,7 +834,7 @@ class ChatTabTest {
         val edits = mutableListOf<Pair<MessageId, String>>()
         showChat(mine(1, "Meet at the bar", ago = 4 * minute), actions = TeamActions(editBroadcast = { id, text -> edits += id to text; true }))
         bubble("Meet at the bar").performTouchInput { longClick() }
-        rule.onNodeWithText("Edit").performClick()
+        action("Edit").performClick()
         val field = rule.onNode(hasSetTextAction() and hasText("Message to the team"))
         field.performTextReplacement("Meet at the stage")
 
@@ -844,7 +851,7 @@ class ChatTabTest {
     fun an_edit_the_team_refuses_comes_back_into_the_input_and_says_it_is_too_late() {
         showChat(mine(1, "Meet at the bar"), actions = TeamActions(editBroadcast = { _, _ -> false }))
         bubble("Meet at the bar").performTouchInput { longClick() }
-        rule.onNodeWithText("Edit").performClick()
+        action("Edit").performClick()
         val field = rule.onNode(hasSetTextAction() and hasText("Message to the team"))
         field.performTextReplacement("Meet at the stage")
 
@@ -859,7 +866,7 @@ class ChatTabTest {
         var undone = 0
         showChat(mine(1, "Meet at the bar", ago = 4 * minute), actions = TeamActions(undo = { undone++ }), held = Held(HeldKind.FOUND, MessageId(9)))
         bubble("Meet at the bar").performTouchInput { longClick() }
-        rule.onNodeWithText("Edit").performClick()
+        action("Edit").performClick()
         val field = rule.onNode(hasSetTextAction() and hasText("Message to the team"))
         field.performTextReplacement("Meet at the stage")
 
@@ -878,7 +885,7 @@ class ChatTabTest {
         val deleted = mutableListOf<MessageId>()
         showChat(mine(1, "Wrong chat", ago = 4 * minute), actions = TeamActions(deleteBroadcast = { deleted += it; true }))
         bubble("Wrong chat").performTouchInput { longClick() }
-        rule.onNodeWithText("Delete").performClick()
+        action("Delete").performClick()
 
         clock += 2 * minute
         rule.onNodeWithText("Delete").performClick()
@@ -903,14 +910,14 @@ class ChatTabTest {
     fun open_actions_lose_edit_and_delete_when_the_five_minutes_end() {
         showChat(mine(1, "On my way", ago = 5 * minute - 1_000))
         bubble("On my way").performTouchInput { longClick() }
-        rule.onNodeWithText("Edit").assertIsDisplayed()
+        action("Edit").assertIsDisplayed()
 
         clock += 2_000
         rule.mainClock.advanceTimeBy(2_000)
 
-        rule.onNodeWithText("Copy").assertIsDisplayed()
-        rule.onNodeWithText("Edit").assertDoesNotExist()
-        rule.onNodeWithText("Delete").assertDoesNotExist()
+        action("Copy").assertIsDisplayed()
+        action("Edit").assertDoesNotExist()
+        action("Delete").assertDoesNotExist()
     }
 
     @Test
@@ -968,8 +975,8 @@ class ChatTabTest {
         showChat(mine(1, "Meet at the bar"), fontScale = 2f)
 
         bubble("Meet at the bar").performTouchInput { longClick() }
-        listOf("Reply", "Copy", "Edit", "Delete").forEach { rule.onNodeWithText(it).performScrollTo().assertIsDisplayed() }
-        rule.onNodeWithText("Edit").performClick()
+        listOf("Reply", "Copy", "Edit", "Delete", "More reactions").forEach { assertOnScreen(action(it)) }
+        action("Edit").performClick()
 
         rule.onNodeWithContentDescription("Cancel editing").assertIsDisplayed()
         rule.onNodeWithContentDescription("Save changes").assertIsDisplayed()
@@ -982,6 +989,125 @@ class ChatTabTest {
 
         bubble("Meet at the bar").performTouchInput { longClick() }
 
-        listOf("Reply", "Copy", "Edit", "Delete").forEach { rule.onNodeWithText(it).performScrollTo().assertIsDisplayed() }
+        listOf("Reply", "Copy", "Edit", "Delete", "React with 👌", "More reactions").forEach { assertOnScreen(action(it)) }
+    }
+
+    private fun assertOnScreen(node: SemanticsNodeInteraction) {
+        val bounds = node.assertIsDisplayed().getUnclippedBoundsInRoot()
+        val screen = rule.onAllNodes(SemanticsMatcher("root") { it.parent == null }).fetchSemanticsNodes().maxBy { it.size.height }
+        val (width, height) = with(rule.density) { screen.size.width.toDp() to screen.size.height.toDp() }
+        assertTrue("$bounds on a $width x $height screen", bounds.left >= 0.dp && bounds.top >= 0.dp && bounds.right <= width && bounds.bottom <= height)
+    }
+
+    private fun showReacted(vararg reactions: Reaction, recent: List<String> = fairylight.sunken.dev.settings.DEFAULT_REACTIONS, react: (MessageId, String?) -> Unit = { _, _ -> }) =
+        showChat(message(1, "Meet at the bar").copy(reactions = reactions.toList()), actions = TeamActions(react = react), recentReactions = recent)
+
+    @Test
+    fun the_popup_sits_over_the_held_message_in_one_row_and_sets_the_message_apart() {
+        showChat(mine(1, "On my way"))
+
+        bubble("On my way").performTouchInput { longClick() }
+
+        val message = bubble("On my way").assertIsSelected().getBoundsInRoot()
+        val buttons = listOf("Reply", "Copy", "Edit", "Delete", "React with 👌", "React with ❤️", "React with 🦄", "More reactions").map { action(it).getBoundsInRoot() }
+        assertEquals("one row", 1, buttons.map { (it.top + it.bottom) / 2 }.distinct().size)
+        assertTrue("above the message", buttons.first().bottom <= message.top)
+        assertTrue("actions first", buttons.zipWithNext().all { (a, b) -> a.right <= b.left })
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h740dp")
+    fun on_a_narrow_phone_the_emojis_wrap_into_a_second_row() {
+        showChat(mine(1, "On my way"))
+
+        bubble("On my way").performTouchInput { longClick() }
+
+        val delete = action("Delete").getBoundsInRoot()
+        val thumbs = action("React with 👌").getBoundsInRoot()
+        assertTrue("$thumbs below $delete", thumbs.top >= delete.bottom)
+        assertOnScreen(action("More reactions"))
+    }
+
+    @Test
+    fun holding_a_message_ends_typing_so_the_keyboard_stays_closed_after_the_popup() {
+        showChat(message(1, "Meet at the bar"))
+        val field = rule.onNode(hasSetTextAction() and hasText("Message to the team"))
+        field.performClick()
+
+        bubble("Meet at the bar").performTouchInput { longClick() }
+        action("Copy").performClick()
+
+        field.assert(isFocused().not())
+    }
+
+    @Test
+    fun the_popup_offers_this_phones_last_used_emojis() {
+        showReacted(recent = listOf("👍", "🎉", "❤️"))
+
+        bubble("Meet at the bar").performTouchInput { longClick() }
+
+        listOf("React with 👍", "React with 🎉", "React with ❤️", "More reactions").forEach { action(it).assertIsDisplayed() }
+    }
+
+    @Test
+    fun an_emoji_in_the_popup_reacts_and_closes_it() {
+        val sent = mutableListOf<Pair<MessageId, String?>>()
+        showReacted(react = { id, emoji -> sent += id to emoji })
+
+        bubble("Meet at the bar").performTouchInput { longClick() }
+        action("React with ❤️").performClick()
+
+        assertEquals(listOf(MessageId(1) to "❤️"), sent)
+        action("Reply").assertDoesNotExist()
+    }
+
+    @Test
+    fun choosing_my_current_reaction_again_takes_it_back() {
+        val sent = mutableListOf<Pair<MessageId, String?>>()
+        showReacted(Reaction(me, "Me", "🦄", now), react = { id, emoji -> sent += id to emoji })
+
+        bubble("Meet at the bar").performTouchInput { longClick() }
+        action("Take back 🦄").performClick()
+
+        assertEquals(listOf<Pair<MessageId, String?>>(MessageId(1) to null), sent)
+    }
+
+    @Test
+    fun reactions_show_under_the_message_each_emoji_with_its_count() {
+        showReacted(Reaction(kim, "Kim", "👍", now - 3), Reaction(4, "Sam", "❤️", now - 2), Reaction(me, "Me", "👍", now - 1))
+
+        val pill = rule.onNode(hasContentDescription("Reactions: 👍 2, ❤️ 1")).assertIsDisplayed().getBoundsInRoot()
+
+        assertTrue("under the message", pill.top >= bubble("Meet at the bar").getBoundsInRoot().top)
+    }
+
+    @Test
+    fun tapping_the_reactions_lists_who_reacted_and_takes_back_my_own() {
+        val sent = mutableListOf<Pair<MessageId, String?>>()
+        showReacted(Reaction(4, "Sam", "❤️", now - 2), Reaction(me, "Me", "👍", now - 1), react = { id, emoji -> sent += id to emoji })
+
+        rule.onNode(hasContentDescription("Reactions: ❤️ 1, 👍 1")).assertHasClickAction().performClick()
+
+        rule.onNodeWithText("Sam").assertIsDisplayed()
+        rule.onNodeWithText("You").assertIsDisplayed()
+        rule.onNodeWithText("Take back").performClick()
+        assertEquals(listOf<Pair<MessageId, String?>>(MessageId(1) to null), sent)
+    }
+
+    @Test
+    fun the_plus_opens_every_emoji_to_choose_from() {
+        showReacted()
+
+        bubble("Meet at the bar").performTouchInput { longClick() }
+        action("More reactions").performClick()
+
+        rule.onNodeWithText("Choose a reaction").assertIsDisplayed()
+    }
+
+    @Test
+    fun a_deleted_message_shows_no_reactions() {
+        showChat(message(1, "", ago = minute).copy(deleted = true, reactions = listOf(Reaction(4, "Sam", "❤️", now))))
+
+        rule.onNode(hasContentDescription("Reactions", substring = true)).assertDoesNotExist()
     }
 }

@@ -86,6 +86,7 @@ import fairylight.sunken.dev.ui.theme.LocalReducedMotion
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import fairylight.sunken.dev.settings.DEFAULT_REACTIONS
 
 @Composable
 fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? = null, onIncomingHandled: () -> Unit = {}, opening: OpenRequest? = null) {
@@ -211,9 +212,11 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                         clock = container.clock,
                         wallClock = System::currentTimeMillis,
                         undoMillis = undoWindowMillis(context.getSystemService(android.view.accessibility.AccessibilityManager::class.java)),
+                        onReactionUsed = { emoji -> container.appScope.launch { container.settings.useReaction(emoji) } },
                     )
                 }
                 val ui by practiceVm.ui.collectAsStateWithLifecycle()
+                val recentReactions by container.settings.recentReactions.collectAsStateWithLifecycle(DEFAULT_REACTIONS)
                 val practiceHeld by practiceVm.held.collectAsStateWithLifecycle()
                 val step by holder.practice.step.collectAsStateWithLifecycle()
                 TeamHomeScreen(
@@ -230,12 +233,14 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                         reply = practiceVm::reply,
                         editBroadcast = practiceVm::editBroadcast,
                         deleteBroadcast = practiceVm::deleteBroadcast,
+                        react = practiceVm::react,
                         setBusy = practiceVm::setBusy,
                         reportMissing = practiceVm::reportMissing,
                         markFound = practiceVm::markFound,
                         undo = practiceVm::undo,
                     ),
                     held = practiceHeld,
+                    recentReactions = recentReactions,
                     onShowCodes = {},
                     onOpenSettings = {},
                     onSetScreenLock = {},
@@ -310,9 +315,11 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                                 publicAlerts = container.publicAlerts,
                                 sends = container.appScope,
                                 undoMillis = undoWindowMillis(context.getSystemService(android.view.accessibility.AccessibilityManager::class.java)),
+                                onReactionUsed = { emoji -> container.appScope.launch { container.settings.useReaction(emoji) } },
                             )
                         }
                         val ui by teamVm.ui.collectAsStateWithLifecycle()
+                        val recentReactions by container.settings.recentReactions.collectAsStateWithLifecycle(DEFAULT_REACTIONS)
                         val held by teamVm.held.collectAsStateWithLifecycle()
                         TeamHomeScreen(
                             team = currentMode.team,
@@ -329,6 +336,7 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                                 reply = teamVm::reply,
                                 editBroadcast = teamVm::editBroadcast,
                                 deleteBroadcast = teamVm::deleteBroadcast,
+                                react = teamVm::react,
                                 setBusy = teamVm::setBusy,
                                 reportMissing = teamVm::reportMissing,
                                 markFound = teamVm::markFound,
@@ -341,6 +349,7 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                                 undo = teamVm::undo,
                             ),
                             held = held,
+                            recentReactions = recentReactions,
                             notificationsAllowed = notificationsOn,
                             onOpenAppSettings = {
                                 try {

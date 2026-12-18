@@ -63,6 +63,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import fairylight.core.event.TeamCode
 import fairylight.sunken.dev.R
+import fairylight.sunken.dev.settings.DEFAULT_REACTIONS
 import fairylight.sunken.dev.ui.common.AppTopBar
 import fairylight.sunken.dev.ui.common.WarningBanner
 import fairylight.sunken.dev.setup.SetupStep
@@ -104,6 +105,8 @@ fun TeamHomeScreen(
     held: Held? = null,
     /** The phone's wall clock, read by the chat when it checks how long own messages can still be changed. */
     wallClock: () -> Long = SystemWallClock,
+    /** This phone's last-used chat reactions, newest first. */
+    recentReactions: List<String> = DEFAULT_REACTIONS,
 ) {
     var tab by rememberSaveable { mutableIntStateOf(TeamTab.ALERTS.ordinal) }
     LaunchedEffect(open) {
@@ -321,6 +324,7 @@ fun TeamHomeScreen(
                         currentMatch = chatMatches.getOrNull(matchPosition),
                         wallNow = wallClock,
                         say = sayInChat,
+                        recentReactions = recentReactions,
                     )
                     TeamTab.TEAM -> TeamToolsTab(team, shown, actions, warnings)
                     TeamTab.MORE -> MoreTab(team, shown, actions, onShowCodes, warnings)

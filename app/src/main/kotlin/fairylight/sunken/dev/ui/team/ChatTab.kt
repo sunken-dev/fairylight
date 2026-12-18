@@ -49,6 +49,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import kotlinx.coroutines.Job
@@ -89,6 +90,8 @@ internal fun ChatTab(
     wallNow: () -> Long = System::currentTimeMillis,
     /** Shows a short message over the list's bottom (a snackbar, which screen readers announce). */
     say: suspend (String) -> Unit = {},
+    /** This phone's last-used reactions, newest first, offered in the long-press popup. */
+    recentReactions: List<String> = emptyList(),
 ) {
     val listState = rememberLazyListState()
     val chat = rememberChatState()
@@ -138,6 +141,7 @@ internal fun ChatTab(
         }
     }
     val input = remember { FocusRequester() }
+    val focusManager = LocalFocusManager.current
     LaunchedEffect(chat.replyTo) { if (chat.replyTo != null) input.requestFocus() }
     LaunchedEffect(chat.editing) { if (chat.editing != null) input.requestFocus() }
     val byId = remember(broadcasts) { broadcasts.associateBy { it.id } }
@@ -177,21 +181,40 @@ internal fun ChatTab(
     val clipboard = LocalClipboard.current
     val copyLabel = stringResource(R.string.chat_copy_label)
     val copied = stringResource(R.string.chat_copied)
-    chat.acting?.let { byId[it] }?.takeUnless { it.deleted }?.let { message ->
-        ChatActionsSheet(
-            message,
-            changeable = changeable(message),
-            onReply = { chat.startReply(message.id) },
-            onCopy = {
-                scope.launch {
-                    clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(copyLabel, message.text)))
-                    // From Android 13 the system shows what was copied itself.
-                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) say(copied)
-                }
+    val myReaction = { message: ChatMessage -> message.reactions.firstOrNull { myMember != null && it.member == myMember }?.emoji }
+    val popupFor = { message: ChatMessage, mine: Boolean ->
+        @Composable {
+            ChatMessagePopup(
+                alignEnd = mine,
+                changeable = changeable(message),
+                recent = recentReactions,
+                myReaction = myReaction(message),
+                onReply = { chat.startReply(message.id) },
+                onCopy = {
+                    scope.launch {
+                        clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(copyLabel, message.text)))
+                        // From Android 13 the system shows what was copied itself.
+                        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) say(copied)
+                    }
+                },
+                onEdit = { startEdit(message) },
+                onDelete = { askDelete(message) },
+                onReact = { actions.react(message.id, it) },
+                onMoreReactions = { chat.pickReaction(message.id) },
+                onDismiss = chat::closeActions,
+            )
+        }
+    }
+    chat.showingReactions?.let { byId[it] }?.takeUnless { it.deleted || it.reactions.isEmpty() }?.let { message ->
+        ReactionsSheet(message.reactions, myMember, onTakeBack = { actions.react(message.id, null) }, onDismiss = chat::hideReactions)
+    }
+    chat.pickingReaction?.let { byId[it] }?.takeUnless { it.deleted }?.let { message ->
+        EmojiPickerSheet(
+            onPick = { emoji ->
+                chat.endPicking()
+                actions.react(message.id, emoji.takeUnless { it == myReaction(message) })
             },
-            onEdit = { startEdit(message) },
-            onDelete = { askDelete(message) },
-            onDismiss = chat::closeActions,
+            onDismiss = chat::endPicking,
         )
     }
     if (chat.deleting != null) {
@@ -229,6 +252,7 @@ internal fun ChatTab(
                     val older = broadcasts.getOrNull(index + 1)
                     val firstOfRun = older == null || older.member != broadcast.member || older.from != broadcast.from
                     val canChange = changeable(broadcast)
+                    val acting = chat.acting == broadcast.id && !broadcast.deleted
                     val quote = broadcast.replyTo?.let { id ->
                         val quoted = byId[id]
                         Quote(quoted, mine = quoted != null && myMember != null && quoted.member == myMember)
@@ -242,10 +266,17 @@ internal fun ChatTab(
                         onTap = { chat.toggleHighlight(broadcast.member) },
                         onReply = { chat.startReply(broadcast.id) },
                         onShowOriginal = { broadcast.replyTo?.let(showOriginal) },
-                        onLongPress = { chat.openActions(broadcast.id) }.takeUnless { broadcast.deleted },
+                        onLongPress = {
+                            // Holding a message ends typing, so the keyboard stays closed once the popup goes.
+                            focusManager.clearFocus()
+                            chat.openActions(broadcast.id)
+                        }.takeUnless { broadcast.deleted },
                         onEdit = { startEdit(broadcast) }.takeIf { canChange },
                         onDelete = { askDelete(broadcast) }.takeIf { canChange },
                         modifier = Modifier.padding(top = if (firstOfRun) 6.dp else 0.dp),
+                        selected = acting,
+                        popup = popupFor(broadcast, mine).takeIf { acting },
+                        onShowReactions = { chat.showReactions(broadcast.id) },
                     )
                 }
             }
