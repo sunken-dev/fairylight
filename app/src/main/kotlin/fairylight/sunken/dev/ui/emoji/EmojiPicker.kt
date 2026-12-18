@@ -1,6 +1,17 @@
 package fairylight.sunken.dev.ui.emoji
 
 import android.content.Context
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.text.EmojiSupportMatch
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.material3.ripple
+import androidx.compose.material3.BottomSheetDefaults
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import android.graphics.Paint
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
@@ -203,15 +214,26 @@ fun EmojiPickerSheet(title: String, onPick: (String) -> Unit, onDismiss: () -> U
                 var index = 0
                 byGroup.mapValues { (_, entries) -> index.also { index += 1 + entries.size } }
             }
+            // The group of the first emoji fully in sight (pinned headings aside), marked in the row while scrolling.
+            val shownGroup by remember(headingAt) {
+                derivedStateOf {
+                    val first = browsing.layoutInfo.visibleItemsInfo.firstOrNull { it.contentType == EMOJI && it.offset.y >= 0 }?.index ?: 0
+                    headingAt.entries.lastOrNull { it.value <= first }?.key
+                }
+            }
             if (found == null) {
-                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 4.dp)) {
+                // Spread over the width while they fit; on narrow screens the row scrolls.
+                BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)) {
+                val spread = maxWidth >= GROUP_BUTTON * byGroup.size
+                Row(if (spread) Modifier.fillMaxWidth() else Modifier.horizontalScroll(rememberScrollState())) {
                     byGroup.keys.forEach { group ->
-                        GroupButton(GROUP_ICONS[group], groups[group]) {
+                        GroupButton(GROUP_ICONS[group], groups[group], selected = group == shownGroup, modifier = if (spread) Modifier.weight(1f) else Modifier) {
                             // Grown too: half open, a group near the end would sit below the screen's edge.
                             scope.launch { sheet.expand() }
                             scope.launch { browsing.scrollToItem(headingAt.getValue(group)) }
                         }
                     }
+                }
                 }
             } else if (found.isEmpty()) {
                 Text(
@@ -228,18 +250,22 @@ fun EmojiPickerSheet(title: String, onPick: (String) -> Unit, onDismiss: () -> U
                 modifier = Modifier.weight(1f).fillMaxWidth(),
             ) {
                 if (found != null) {
-                    items(found, key = { it.emoji }) { EmojiCell(it, german, pick) }
+                    items(found, key = { it.emoji }, contentType = { EMOJI }) { EmojiCell(it, german, pick) }
                 } else {
                     byGroup.forEach { (group, entries) ->
-                        item(key = "group-$group", span = { GridItemSpan(maxLineSpan) }) {
+                        // Stays on top while its emojis scroll, on the sheet's colour so they pass under it.
+                        stickyHeader(key = "group-$group", contentType = HEADING) {
                             Text(
                                 groups[group],
                                 style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp).semantics { heading() },
+                                modifier = Modifier.fillMaxWidth()
+                                    .background(BottomSheetDefaults.ContainerColor)
+                                    .padding(horizontal = 8.dp, vertical = 8.dp)
+                                    .semantics { heading() },
                             )
                         }
-                        items(entries, key = { it.emoji }) { EmojiCell(it, german, pick) }
+                        items(entries, key = { it.emoji }, contentType = { EMOJI }) { EmojiCell(it, german, pick) }
                     }
                 }
             }
@@ -248,12 +274,19 @@ fun EmojiPickerSheet(title: String, onPick: (String) -> Unit, onDismiss: () -> U
 }
 
 @Composable
-private fun GroupButton(icon: String, name: String, onClick: () -> Unit) {
+private fun GroupButton(icon: String, name: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Box(
-        Modifier.size(40.dp).clip(CircleShape).combinedClickable(role = Role.Button, onClick = onClick).semantics { contentDescription = name },
+        modifier.height(GROUP_BUTTON).widthIn(min = GROUP_BUTTON)
+            .clip(RoundedCornerShape(GROUP_BUTTON / 2))
+            .then(if (selected) Modifier.background(MaterialTheme.colorScheme.secondaryContainer) else Modifier)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics {
+                contentDescription = name
+                this.selected = selected
+            },
         contentAlignment = Alignment.Center,
     ) {
-        Text(icon, fontSize = emojiSize(20.dp), modifier = Modifier.clearAndSetSemantics {})
+        Text(icon, style = PickerEmoji, fontSize = emojiSize(20.dp), modifier = Modifier.clearAndSetSemantics {})
     }
 }
 
@@ -262,9 +295,11 @@ private fun EmojiCell(entry: EmojiEntry, german: Boolean, onPick: (String) -> Un
     var choosingTone by remember { mutableStateOf(false) }
     val toned = entry.variants.isNotEmpty()
     Box(
-        Modifier.size(CELL)
-            .clip(CircleShape)
+        Modifier.fillMaxWidth().height(CELL)
+            // A round ripple of its own, so no clipping layer per cell is needed.
             .combinedClickable(
+                interactionSource = null,
+                indication = ripple(bounded = false, radius = CELL / 2),
                 onLongClickLabel = stringResource(R.string.emoji_skin_tones).takeIf { toned },
                 onLongClick = { choosingTone = true }.takeIf { toned },
                 onClick = { onPick(entry.emoji) },
@@ -275,7 +310,7 @@ private fun EmojiCell(entry: EmojiEntry, german: Boolean, onPick: (String) -> Un
             },
         contentAlignment = Alignment.Center,
     ) {
-        Text(entry.emoji, fontSize = emojiSize(28.dp), modifier = Modifier.clearAndSetSemantics {})
+        Text(entry.emoji, style = PickerEmoji, fontSize = emojiSize(28.dp), modifier = Modifier.clearAndSetSemantics {})
         if (choosingTone) {
             SkinTones(entry, german, onPick = {
                 choosingTone = false
@@ -309,7 +344,7 @@ private fun SkinTones(entry: EmojiEntry, german: Boolean, onPick: (String) -> Un
                         Modifier.size(CELL).clip(CircleShape).combinedClickable(role = Role.Button, onClick = { onPick(emoji) }).semantics { contentDescription = label },
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text(emoji, fontSize = emojiSize(28.dp), modifier = Modifier.clearAndSetSemantics {})
+                        Text(emoji, style = PickerEmoji, fontSize = emojiSize(28.dp), modifier = Modifier.clearAndSetSemantics {})
                     }
                 }
             }
@@ -318,6 +353,15 @@ private fun SkinTones(entry: EmojiEntry, german: Boolean, onPick: (String) -> Un
 }
 
 private val CELL = 44.dp
+private val GROUP_BUTTON = 40.dp
+private const val EMOJI = 0
+private const val HEADING = 1
+
+/**
+ * For the picker's emojis: the catalog only holds what this phone draws itself, so EmojiCompat has
+ * nothing to replace and is skipped for each of the many cells.
+ */
+private val PickerEmoji = TextStyle(platformStyle = PlatformTextStyle(emojiSupportMatch = EmojiSupportMatch.None))
 
 
 /** One emoji standing for each group, in the order of the groups. */

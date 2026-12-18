@@ -1,10 +1,15 @@
 package fairylight.sunken.dev.ui.emoji
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
@@ -33,12 +38,12 @@ class EmojiPickerSheetTest {
 
     private val picked = mutableListOf<String>()
 
-    /** Many smileys first, so the animals start far below. */
+    /** Many smileys first, so the animals start far below, and enough animals to fill a screen. */
     private val catalog = EmojiCatalog(
         (1..300).map { EmojiEntry(0, "s$it", emptyList(), "smiley $it", "Smiley $it", listOf("smiley $it")) } + listOf(
             EmojiEntry(1, "👍", listOf("👍🏻", "👍🏽"), "thumbs up", "Daumen hoch", listOf("thumbs up", "daumen hoch")),
             EmojiEntry(2, "🦄", emptyList(), "unicorn", "Einhorn", listOf("unicorn", "einhorn")),
-        ),
+        ) + (1..100).map { EmojiEntry(2, "a$it", emptyList(), "animal $it", "Tier $it", listOf("animal $it")) },
     )
 
     private var dismissed = 0
@@ -166,6 +171,27 @@ class EmojiPickerSheetTest {
         rule.onNode(hasContentDescription("Animals & nature") and hasClickAction()).performClick()
 
         emoji("unicorn").assertIsDisplayed()
+    }
+
+    @Test
+    fun the_group_row_marks_where_the_grid_is() {
+        show()
+        val group = { name: String -> rule.onNode(hasContentDescription(name) and hasClickAction()) }
+        group("Smileys & emotions").assertIsSelected()
+
+        group("Animals & nature").performClick()
+
+        group("Animals & nature").assertIsSelected()
+        group("Smileys & emotions").assertIsNotSelected()
+    }
+
+    @Test
+    fun the_group_heading_stays_on_top_while_its_emojis_scroll() {
+        show()
+
+        rule.onNode(hasScrollToIndexAction()).performScrollToIndex(150)
+
+        rule.onNodeWithText("Smileys & emotions").assertIsDisplayed()
     }
 
     @Test
