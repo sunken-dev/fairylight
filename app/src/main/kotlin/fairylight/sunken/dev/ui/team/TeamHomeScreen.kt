@@ -1,6 +1,7 @@
 package fairylight.sunken.dev.ui.team
 
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.activity.compose.BackHandler
 import fairylight.sunken.dev.team.NoteTab
 import fairylight.sunken.dev.OpenTarget
 import fairylight.sunken.dev.OpenRequest
@@ -62,6 +63,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import fairylight.core.event.TeamCode
 import fairylight.sunken.dev.R
+import fairylight.sunken.dev.settings.DEFAULT_REACTIONS
 import fairylight.sunken.dev.ui.common.AppTopBar
 import fairylight.sunken.dev.ui.common.WarningBanner
 import fairylight.sunken.dev.setup.SetupStep
@@ -101,6 +103,10 @@ fun TeamHomeScreen(
     onFixSetup: () -> Unit = {},
     /** A message waiting for its undo window; offered for undo in a snackbar while it waits. */
     held: Held? = null,
+    /** The phone's wall clock, read by the chat when it checks how long own messages can still be changed. */
+    wallClock: () -> Long = SystemWallClock,
+    /** This phone's last-used chat reactions, newest first. */
+    recentReactions: List<String> = DEFAULT_REACTIONS,
 ) {
     var tab by rememberSaveable { mutableIntStateOf(TeamTab.ALERTS.ordinal) }
     LaunchedEffect(open) {
@@ -159,7 +165,20 @@ fun TeamHomeScreen(
             else -> TabIcon(entry)
         }
     }
+    // Chat search: null while not searching; the position counts from the newest match.
+    var chatQuery by rememberSaveable { mutableStateOf<String?>(null) }
+    var chatPosition by rememberSaveable { mutableIntStateOf(0) }
+    LaunchedEffect(current) { if (current != TeamTab.CHAT) chatQuery = null }
+    val chatMatches = remember(ui.broadcasts, chatQuery) { chatMatches(ui.broadcasts, chatQuery.orEmpty()) }
+    val matchPosition = chatPosition.coerceIn(0, maxOf(0, chatMatches.size - 1))
+    val shownMatch = chatMatches.getOrNull(matchPosition)?.let { id -> ui.broadcasts.firstOrNull { it.id == id } }
+    val you = stringResource(R.string.note_chat_me)
+    BackHandler(enabled = chatQuery != null) { chatQuery = null }
     val snackbars = remember { SnackbarHostState() }
+    // Short notices from the chat have a host of their own, so they show at once, also while the undo offer waits.
+    val notices = remember { SnackbarHostState() }
+    // Stable for the chat, so the clock tick and other changes of the home pass it by.
+    val sayInChat: suspend (String) -> Unit = remember(notices) { { notices.showSnackbar(it) } }
     val heldText = held?.let { stringResource(if (it.kind == HeldKind.RESOLVED) R.string.team_held_resolved else R.string.team_held_found) }
     val undoLabel = stringResource(R.string.team_undo)
     // Shown as long as the message is held; the view model ends the wait, an undo ends it early.
@@ -177,7 +196,24 @@ fun TeamHomeScreen(
         containerColor = Color.Transparent,
         topBar = {
             Column {
-                AppTopBar(
+                val query = chatQuery
+                if (query != null && current == TeamTab.CHAT) {
+                    ChatSearchBar(
+                        title = stringResource(if (practice) R.string.settings_practice else R.string.team_title),
+                        query = query,
+                        onQuery = {
+                            chatQuery = it
+                            chatPosition = 0
+                        },
+                        position = matchPosition,
+                        count = chatMatches.size,
+                        onOlder = { chatPosition = matchPosition + 1 },
+                        onNewer = { chatPosition = matchPosition - 1 },
+                        onClose = { chatQuery = null },
+                        currentSender = shownMatch?.let { if (ui.myMember != null && it.member == ui.myMember) you else it.from },
+                        currentText = shownMatch?.text,
+                    )
+                } else AppTopBar(
                     title = stringResource(if (practice) R.string.settings_practice else R.string.team_title),
                     titleContent = { if (practice) PracticeTitle() else Text(stringResource(R.string.team_title), style = MaterialTheme.typography.titleLarge) },
                     navigationIcon = {
@@ -188,6 +224,13 @@ fun TeamHomeScreen(
                         }
                     },
                     actions = {
+                        // The chat menu goes before Settings, so Settings stays at the edge on every tab.
+                        if (current == TeamTab.CHAT) {
+                            ChatMenu(onSearch = {
+                                chatQuery = ""
+                                chatPosition = 0
+                            })
+                        }
                         if (!practice) {
                             IconButton(onClick = onOpenSettings) {
                                 Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.settings_title))
@@ -265,12 +308,25 @@ fun TeamHomeScreen(
                 }
             }
             Box(Modifier.weight(1f).fillMaxHeight()) {
-                // Tabs with a bar of their own show the undo offer above it.
-                val snackbar = @Composable { SnackbarHost(snackbars) }
+                // Tabs with a bar of their own show the undo offer above it, and notices above that.
+                val snackbar = @Composable {
+                    Column {
+                        SnackbarHost(notices)
+                        SnackbarHost(snackbars)
+                    }
+                }
                 val shown = ui.copy(held = held)
                 when (TeamTab.entries.getOrElse(tab) { TeamTab.ALERTS }) {
                     TeamTab.ALERTS -> AlertsTab(team, shown, actions, warnings, snackbar)
-                    TeamTab.CHAT -> ChatTab(ui.broadcasts, ui.myMember, actions, warnings, snackbar)
+                    TeamTab.CHAT -> ChatTab(
+                        ui.broadcasts, ui.myMember, actions, warnings, snackbar,
+                        searchQuery = chatQuery?.takeIf { it.isNotBlank() },
+                        currentMatch = chatMatches.getOrNull(matchPosition),
+                        wallNow = wallClock,
+                        say = sayInChat,
+                        recentReactions = recentReactions,
+                        pinned = ui.pinned,
+                    )
                     TeamTab.TEAM -> TeamToolsTab(team, shown, actions, warnings)
                     TeamTab.MORE -> MoreTab(team, shown, actions, onShowCodes, warnings)
                 }
@@ -287,6 +343,9 @@ fun TeamHomeScreen(
     }
     }
 }
+
+/** One instance for every call, so the chat sees the same clock each time and is skipped. */
+private val SystemWallClock: () -> Long = { System.currentTimeMillis() }
 
 /** The guide's width beside the tab, as a share of the tab's own. */
 private const val GUIDE_SHARE = 0.6f

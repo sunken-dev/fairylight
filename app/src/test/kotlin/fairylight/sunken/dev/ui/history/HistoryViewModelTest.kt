@@ -122,4 +122,28 @@ class HistoryViewModelTest {
         assertEquals(0, holdReads)
         vm.viewModelScope.cancel()
     }
+
+    @Test
+    fun chat_edits_and_deletes_show_through_the_message_they_change() = runTest(dispatcher) {
+        val delete = TeamMessage.BroadcastDelete(chat.id, now, member = 3)
+        held += env(3, TeamPayload(1, byteArrayOf(1)))
+        held += env(4, TeamPayload(1, byteArrayOf(2)))
+        val vm = HistoryViewModel(
+            held = { held.toList() },
+            delivered = delivered,
+            keys = keys,
+            readTeam = { body -> if ((body as TeamPayload).ciphertext.single() == 1.toByte()) chat else delete },
+            readWrist = { null },
+            wallClock = { now },
+            work = StandardTestDispatcher(testScheduler),
+        )
+        backgroundScope.launch { vm.items.collect {} }
+        runCurrent()
+
+        val team = vm.items.value.filter { it.team != null }
+
+        assertEquals(listOf<TeamMessage>(chat), team.map { it.team })
+        assertEquals(true, team.single().chat?.deleted)
+        vm.viewModelScope.cancel()
+    }
 }

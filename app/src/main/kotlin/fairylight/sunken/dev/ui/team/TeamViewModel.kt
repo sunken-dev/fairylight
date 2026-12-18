@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -42,6 +43,8 @@ class TeamViewModel(
     private val sends: CoroutineScope? = null,
     /** How long [resolve] and [markFound] wait for an undo; the phone's time to take action ([undoWindowMillis]). */
     private val undoMillis: Long = UNDO_MILLIS,
+    /** Told each emoji this phone reacts with, for its last-used reactions. */
+    private val onReactionUsed: (String) -> Unit = {},
 ) : ViewModel() {
     private val ticks = flow {
         while (true) {
@@ -56,7 +59,8 @@ class TeamViewModel(
         },
         publicAlerts,
         session.network.devices,
-    ) { part, public, devices -> part.copy(publicAlerts = public, batteries = batteriesOf(devices)) }
+        session.board.pinned,
+    ) { part, public, devices, pinned -> part.copy(publicAlerts = public, batteries = batteriesOf(devices), pinned = pinned) }
 
     private val empty = TeamUi.EMPTY.copy(monoNow = clock.nowMillis(), wallNow = wallClock())
 
@@ -81,11 +85,38 @@ class TeamViewModel(
             publicAlerts = part.publicAlerts,
             batteries = part.batteries,
             myMember = session.memberId,
+            pinned = part.pinned,
         )
     }
 
     fun broadcast(text: String) {
         withSession { session -> session.broadcast(text) }
+    }
+
+    fun reply(text: String, to: MessageId) {
+        withSession { session -> session.broadcast(text, replyTo = to) }
+    }
+
+    /** The session's answer (false: too late or not this phone's message); sent on even when the caller stops waiting. */
+    suspend fun editBroadcast(id: MessageId, text: String): Boolean = answerFromSession { session -> session.editBroadcast(id, text) }
+
+    /** Like [editBroadcast]. */
+    suspend fun deleteBroadcast(id: MessageId): Boolean = answerFromSession { session -> session.deleteBroadcast(id) }
+
+    /** Pins the chat message [id] for the whole team, or unpins it. */
+    fun pin(id: MessageId, pinned: Boolean) {
+        withSession { session -> session.pin(id, pinned) }
+    }
+
+    /** This phone's reaction to the chat message [id]; [emoji] null takes it back. */
+    fun react(id: MessageId, emoji: String?) {
+        if (emoji != null) onReactionUsed(emoji)
+        withSession { session -> session.react(id, emoji) }
+    }
+
+    private suspend fun answerFromSession(action: suspend (TeamSession) -> Boolean): Boolean {
+        val session = sessions.value ?: return false
+        return viewModelScope.async { action(session) }.await()
     }
 
     fun setBusy(busy: Boolean) {
@@ -110,13 +141,14 @@ class TeamViewModel(
     }
 
     private data class BoardPart(
-        val broadcasts: List<fairylight.core.team.TeamMessage.Broadcast>,
+        val broadcasts: List<fairylight.core.team.ChatMessage>,
         val statuses: List<fairylight.core.team.MemberStatus>,
         val missing: List<fairylight.core.team.MissingPerson>,
         val busy: Boolean,
         val olderAt: Long?,
         val publicAlerts: List<ShownPublicAlert> = emptyList(),
         val batteries: Map<Long, fairylight.sunken.dev.team.BatteryLevel> = emptyMap(),
+        val pinned: List<fairylight.core.team.PinnedMessage> = emptyList(),
     )
 
     companion object {

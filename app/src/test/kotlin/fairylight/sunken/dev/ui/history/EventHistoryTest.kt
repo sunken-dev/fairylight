@@ -87,6 +87,70 @@ class EventHistoryTest {
         rule.onNodeWithText("Bar closes at 2").assertIsDisplayed()
     }
 
+    private val minute = 60_000L
+    private val original = TeamMessage.Broadcast(MessageId(9), now - 3 * minute, "Meet at the bar", "Kim", member = 3)
+
+    /** [messages] as team payloads held by this phone, each [minute] newer than the one before. */
+    private fun teamHistory(vararg messages: TeamMessage): List<HistoryItem> {
+        val held = messages.mapIndexed { i, _ -> env(10L + i, (messages.size - i) * minute, TeamPayload(1, byteArrayOf(i.toByte()))) }
+        return historyOf(held, nowWall = now, readTeam = { body -> messages[(body as TeamPayload).ciphertext.single().toInt()] }, readWrist = { null })
+    }
+
+    private fun show(items: List<HistoryItem>) = rule.setContent { FairylightTheme { EventHistoryScreen(items, zones = listOf("Bar"), onBack = {}) } }
+
+    @Test
+    fun a_deleted_chat_message_shows_as_deleted_and_never_with_its_text() {
+        val items = teamHistory(original, TeamMessage.BroadcastDelete(MessageId(9), now - 2 * minute, member = 3))
+
+        show(items)
+
+        rule.onNodeWithText("Chat · Kim: message deleted").assertIsDisplayed()
+        rule.onNodeWithText("Meet at the bar", substring = true).assertDoesNotExist()
+        assertEquals("the delete is no row of its own", 1, items.size)
+    }
+
+    @Test
+    fun an_edited_chat_message_shows_its_latest_text_marked_as_edited() {
+        val items = teamHistory(
+            original,
+            TeamMessage.BroadcastEdit(MessageId(9), now - 2 * minute, "Meet at the gate", member = 3),
+            TeamMessage.BroadcastEdit(MessageId(9), now - minute, "Meet at the stage", member = 3),
+        )
+
+        show(items)
+
+        rule.onNodeWithText("Chat · Kim: Meet at the stage (edited)").assertIsDisplayed()
+        rule.onNodeWithText("Meet at the gate", substring = true).assertDoesNotExist()
+        rule.onNodeWithText("Meet at the bar", substring = true).assertDoesNotExist()
+        assertEquals("edits are no rows of their own", 1, items.size)
+    }
+
+    @Test
+    fun a_reaction_is_no_row_of_its_own() {
+        val items = teamHistory(original, TeamMessage.BroadcastReaction(MessageId(9), now - 2 * minute, member = 4, name = "Sam", emoji = "👍"))
+
+        show(items)
+
+        rule.onNodeWithText("Chat · Kim: Meet at the bar").assertIsDisplayed()
+        assertEquals(1, items.size)
+    }
+
+    @Test
+    fun a_pin_is_no_row_of_its_own() {
+        val items = teamHistory(original, TeamMessage.BroadcastPin(MessageId(9), now - 2 * minute, member = 4, name = "Sam", pinned = true))
+
+        assertEquals(1, items.size)
+    }
+
+    @Test
+    fun a_change_the_team_board_refuses_leaves_the_chat_message_as_it_was() {
+        val items = teamHistory(original, TeamMessage.BroadcastDelete(MessageId(9), now - 2 * minute, member = 4))
+
+        show(items)
+
+        rule.onNodeWithText("Chat · Kim: Meet at the bar").assertIsDisplayed()
+    }
+
     @Test
     fun an_empty_history_says_so() {
         rule.setContent { FairylightTheme { EventHistoryScreen(emptyList(), zones = emptyList(), onBack = {}) } }

@@ -74,6 +74,47 @@ class TeamSessionTest {
     }
 
     @Test
+    fun each_resolution_is_handed_on_to_be_kept() = runTest {
+        val world = World(this)
+        val guestNode = world.node(1)
+        val teamNode = world.node(2)
+        world.air.link(PeerId(1), PeerId(2))
+        val kept = mutableListOf<fairylight.core.team.TeamMessage.AlertResolved>()
+        val session = TeamSession(team, teamNode, backgroundScope, world.clock, reporterName = { "Kim" }, fallbackName = { "Team" }, random = Random(1), memberId = 1,
+            wallClock = { wallStart + testScheduler.currentTime }, onResolved = { kept += it })
+        runCurrent()
+        val alert = guestNode.send(GuestAlert(ZoneId(1)), eventId)
+        runCurrent()
+
+        session.resolve(alert.id)
+        runCurrent()
+
+        assertEquals(listOf(alert.id to "Kim"), kept.map { it.alertId to it.by })
+    }
+
+    @Test
+    fun a_call_resolved_before_a_restart_never_rings_again_when_it_comes_back() = runTest {
+        val world = World(this)
+        val guestNode = world.node(1)
+        val teamNode = world.node(2)
+        world.air.link(PeerId(1), PeerId(2))
+        runCurrent()
+        // The guest's phone still offers its call; this phone's store is new after the restart.
+        val alert = guestNode.send(GuestAlert(ZoneId(1)), eventId)
+        runCurrent()
+        val kept = fairylight.core.team.TeamMessage.AlertResolved(alert.id, wallStart, by = "Kim")
+        val relayStopped = mutableListOf<fairylight.core.MessageId>()
+
+        val session = TeamSession(team, teamNode, backgroundScope, world.clock, reporterName = { "Kim" }, fallbackName = { "Team" }, random = Random(1), memberId = 1,
+            wallClock = { wallStart + testScheduler.currentTime }, resolvedBefore = listOf(kept), onResolved = { relayStopped += it.alertId })
+        runCurrent()
+
+        assertEquals(TeamAlertPhase.RESOLVED, session.inbox.alerts.value.single().phase)
+        assertEquals(false, session.inbox.ringing.value)
+        assertEquals(listOf(alert.id), relayStopped)
+    }
+
+    @Test
     fun a_team_phone_that_already_saw_received_does_not_send_another() = runTest {
         val world = World(this)
         val guestNode = world.node(1)
@@ -293,6 +334,159 @@ class TeamSessionTest {
         sam.markFound(missing.id)
         runCurrent()
         assertEquals("Sam", kim.board.missing.value.single().foundBy)
+    }
+
+    @Test
+    fun a_reply_an_edit_and_a_delete_reach_the_other_phone() = runTest {
+        val world = World(this)
+        val a = world.node(2)
+        val b = world.node(3)
+        world.air.link(PeerId(2), PeerId(3))
+        val kim = session(world, a, "Kim", seed = 1)
+        val sam = session(world, b, "Sam", seed = 2)
+        runCurrent()
+        kim.broadcast("Meet at the bar")
+        kim.broadcast("Wrong chat")
+        runCurrent()
+        val idOf = { text: String -> sam.board.broadcasts.value.single { it.text == text }.id }
+        val meet = idOf("Meet at the bar")
+        val wrong = idOf("Wrong chat")
+
+        sam.broadcast("On my way", replyTo = meet)
+        val edited = kim.editBroadcast(meet, "Meet at the stage")
+        val deleted = kim.deleteBroadcast(wrong)
+        runCurrent()
+
+        assertTrue(edited && deleted)
+        listOf(kim, sam).forEach { phone ->
+            val chat = phone.board.broadcasts.value.associateBy { it.id }
+            assertEquals("Meet at the stage", chat.getValue(meet).text)
+            assertTrue(chat.getValue(meet).edited)
+            assertTrue(chat.getValue(wrong).deleted)
+            assertEquals(meet, chat.values.single { it.text == "On my way" }.replyTo)
+        }
+    }
+
+    @Test
+    fun a_reaction_and_taking_it_back_reach_the_other_phone() = runTest {
+        val world = World(this)
+        val a = world.node(2)
+        val b = world.node(3)
+        world.air.link(PeerId(2), PeerId(3))
+        val kim = session(world, a, "Kim", seed = 1)
+        val sam = session(world, b, "Sam", seed = 2)
+        runCurrent()
+        kim.broadcast("Meet at the bar")
+        runCurrent()
+        val id = sam.board.broadcasts.value.single().id
+
+        val reacted = sam.react(id, "👍")
+        runCurrent()
+        val seen = kim.board.broadcasts.value.single().reactions.map { it.name to it.emoji }
+        advanceTimeBy(1_000)
+        val takenBack = sam.react(id, null)
+        runCurrent()
+
+        assertTrue(reacted && takenBack)
+        assertEquals(listOf("Sam" to "👍"), seen)
+        listOf(kim, sam).forEach { assertEquals(emptyList<fairylight.core.team.Reaction>(), it.board.broadcasts.value.single().reactions) }
+    }
+
+    @Test
+    fun a_pin_and_an_unpin_reach_the_other_phone() = runTest {
+        val world = World(this)
+        world.air.link(PeerId(2), PeerId(3))
+        val kim = session(world, world.node(2), "Kim", seed = 1)
+        val sam = session(world, world.node(3), "Sam", seed = 2)
+        runCurrent()
+        kim.broadcast("Meeting point moved to the garden")
+        runCurrent()
+        val id = sam.board.broadcasts.value.single().id
+
+        val pinned = sam.pin(id, pinned = true)
+        runCurrent()
+        val seen = kim.board.pinned.value
+        advanceTimeBy(1_000)
+        val unpinned = kim.pin(id, pinned = false)
+        runCurrent()
+
+        assertTrue(pinned && unpinned)
+        assertEquals(listOf(id to "Sam"), seen.map { it.id to it.by })
+        listOf(kim, sam).forEach { assertEquals(emptyList<fairylight.core.team.PinnedMessage>(), it.board.pinned.value) }
+    }
+
+    @Test
+    fun pinning_a_fourth_message_replaces_the_oldest_pin_for_good() = runTest {
+        val world = World(this)
+        world.air.link(PeerId(2), PeerId(3))
+        val kim = session(world, world.node(2), "Kim", seed = 1)
+        val sam = session(world, world.node(3), "Sam", seed = 2)
+        runCurrent()
+        listOf("one", "two", "three", "four").forEach { kim.broadcast(it); advanceTimeBy(1_000) }
+        runCurrent()
+        val idOf = { text: String -> kim.board.broadcasts.value.single { it.text == text }.id }
+
+        listOf("one", "two", "three", "four").forEach { kim.pin(idOf(it), pinned = true); advanceTimeBy(1_000) }
+        runCurrent()
+        val pinned = sam.board.pinned.value.map { it.id }
+        kim.pin(idOf("four"), pinned = false)
+        runCurrent()
+
+        assertEquals(listOf("four", "three", "two").map(idOf), pinned)
+        listOf(kim, sam).forEach { assertEquals(listOf("three", "two").map(idOf), it.board.pinned.value.map { p -> p.id }) }
+    }
+
+    @Test
+    fun only_a_message_on_this_phone_and_not_deleted_is_pinned() = runTest {
+        val world = World(this)
+        val kim = session(world, world.node(2), "Kim", seed = 1)
+        runCurrent()
+        kim.broadcast("Wrong chat")
+        runCurrent()
+        val id = kim.board.broadcasts.value.single().id
+        kim.deleteBroadcast(id)
+
+        assertEquals(listOf(false, false), listOf(kim.pin(id, pinned = true), kim.pin(fairylight.core.MessageId(404), pinned = true)))
+    }
+
+    @Test
+    fun no_reaction_goes_to_a_deleted_or_unknown_message_or_with_more_than_an_emoji() = runTest {
+        val world = World(this)
+        val kim = session(world, world.node(2), "Kim", seed = 1)
+        runCurrent()
+        kim.broadcast("Wrong chat")
+        runCurrent()
+        val id = kim.board.broadcasts.value.single().id
+
+        val tooLong = kim.react(id, "x".repeat(fairylight.core.team.TeamMessage.MAX_REACTION_LENGTH + 1))
+        kim.deleteBroadcast(id)
+        val toDeleted = kim.react(id, "👍")
+        val toUnknown = kim.react(fairylight.core.MessageId(404), "👍")
+
+        assertEquals(listOf(false, false, false), listOf(tooLong, toDeleted, toUnknown))
+    }
+
+    @Test
+    fun only_the_sender_edits_or_deletes_and_only_within_five_minutes() = runTest {
+        val world = World(this)
+        val a = world.node(2)
+        val b = world.node(3)
+        world.air.link(PeerId(2), PeerId(3))
+        val kim = session(world, a, "Kim", seed = 1)
+        val sam = session(world, b, "Sam", seed = 2)
+        runCurrent()
+        kim.broadcast("Meet at the bar")
+        runCurrent()
+        val id = sam.board.broadcasts.value.single().id
+
+        val byOther = sam.editBroadcast(id, "Meet at the stage") || sam.deleteBroadcast(id)
+        advanceTimeBy(fairylight.core.team.TeamMessage.EDIT_WINDOW_MILLIS + 1)
+        val tooLate = kim.editBroadcast(id, "Meet at the stage") || kim.deleteBroadcast(id)
+        runCurrent()
+
+        assertEquals(false, byOther)
+        assertEquals(false, tooLate)
+        listOf(kim, sam).forEach { assertEquals("Meet at the bar", it.board.broadcasts.value.single().text) }
     }
 
     @Test
@@ -661,9 +855,9 @@ class TeamSessionTest {
         val resolvedAtKim = mutableListOf<fairylight.core.MessageId>()
         val resolvedAtSam = mutableListOf<fairylight.core.MessageId>()
         val kim = TeamSession(team, a, backgroundScope, world.clock, reporterName = { "Kim" }, fallbackName = { "Team" }, random = Random(1), memberId = 1,
-            wallClock = { wallStart + testScheduler.currentTime }, onResolved = { resolvedAtKim += it })
+            wallClock = { wallStart + testScheduler.currentTime }, onResolved = { resolvedAtKim += it.alertId })
         TeamSession(team, b, backgroundScope, world.clock, reporterName = { "Sam" }, fallbackName = { "Team" }, random = Random(2), memberId = 2,
-            wallClock = { wallStart + testScheduler.currentTime }, onResolved = { resolvedAtSam += it })
+            wallClock = { wallStart + testScheduler.currentTime }, onResolved = { resolvedAtSam += it.alertId })
         runCurrent()
 
         kim.resolve(fairylight.core.MessageId(5))

@@ -13,6 +13,13 @@ class TeamCodecTest {
         TeamMessage.Sighting(MessageId(78), at, who = null, zone = ZoneId(0), reporter = "Sam"),
         TeamMessage.AlertResolved(MessageId(-42), at, by = "Kim"),
         TeamMessage.Broadcast(MessageId(5), at, text = "Bar is closing in 10 min. Everyone to the meeting point after.", from = "Lee (they/them)", member = -31L),
+        TeamMessage.Broadcast(MessageId(6), at, text = "On my way", from = "Sam", member = 4L, replyTo = MessageId(5)),
+        TeamMessage.BroadcastEdit(MessageId(5), at, text = "Bar is closing in 15 min.", member = -31L),
+        TeamMessage.BroadcastDelete(MessageId(5), at, member = -31L),
+        TeamMessage.BroadcastReaction(MessageId(5), at, member = 4L, name = "Sam (he/him)", emoji = "👍🏽"),
+        TeamMessage.BroadcastReaction(MessageId(5), at, member = 4L, name = "Sam", emoji = null),
+        TeamMessage.BroadcastPin(MessageId(5), at, member = 4L, name = "Sam (he/him)", pinned = true),
+        TeamMessage.BroadcastPin(MessageId(5), at, member = 4L, name = "Sam", pinned = false),
         TeamMessage.Status(member = 123_456_789L, atWall = at, name = "Kim", busy = true),
         TeamMessage.Status(member = 5L, atWall = at, name = "Robin", busy = false, pronouns = "they/them"),
         TeamMessage.Status(member = 6L, atWall = at, name = "Alex", busy = false, left = true),
@@ -90,12 +97,35 @@ class TeamCodecTest {
         assertNull(TeamCodec.encodeOrNull(TeamMessage.Sighting(MessageId(1), at, "12", ZoneId(1), "y".repeat(41))))
         assertNull(TeamCodec.encodeOrNull(TeamMessage.Broadcast(MessageId(1), at, "b".repeat(201), "Sam")))
         assertNull(TeamCodec.encodeOrNull(TeamMessage.Broadcast(MessageId(1), at, " ", "Sam")))
+        assertNull(TeamCodec.encodeOrNull(TeamMessage.BroadcastEdit(MessageId(1), at, "b".repeat(201), member = 4L)))
+        assertNull(TeamCodec.encodeOrNull(TeamMessage.BroadcastEdit(MessageId(1), at, " ", member = 4L)))
         assertNull(TeamCodec.encodeOrNull(TeamMessage.Missing(MessageId(1), at, "17", "n".repeat(121), "Sam")))
     }
 
     @Test
+    fun a_reply_is_its_own_kind_so_a_plain_message_never_reads_as_one() {
+        val plain = TeamMessage.Broadcast(MessageId(6), at, "On my way", "Sam", member = 4L)
+        val reply = plain.copy(replyTo = MessageId(5))
+
+        val plainKind = TeamCodec.encode(plain)[0]
+        val replyKind = TeamCodec.encode(reply)[0]
+
+        kotlin.test.assertNotEquals(plainKind, replyKind)
+    }
+
+    @Test
+    fun a_reaction_is_one_short_emoji_or_none() {
+        val reaction = TeamMessage.BroadcastReaction(MessageId(5), at, member = 4L, name = "Sam", emoji = "👍")
+
+        kotlin.test.assertFailsWith<IllegalArgumentException> { TeamCodec.encode(reaction.copy(emoji = "x".repeat(TeamMessage.MAX_REACTION_LENGTH + 1))) }
+        kotlin.test.assertFailsWith<IllegalArgumentException> { TeamCodec.encode(reaction.copy(emoji = " ")) }
+        val family = "👨‍👩‍👧‍👦"
+        assertEquals(reaction.copy(emoji = family), TeamCodec.decode(TeamCodec.encode(reaction.copy(emoji = family))))
+    }
+
+    @Test
     fun the_longest_messages_still_fit_into_one_envelope() {
-        val longest = TeamMessage.Broadcast(MessageId(1), at, "😀".repeat(100), "😀".repeat(20))
+        val longest = TeamMessage.Broadcast(MessageId(1), at, "😀".repeat(100), "😀".repeat(20), replyTo = MessageId(2))
         val bytes = TeamCodec.encodeOrNull(longest)
         kotlin.test.assertTrue(bytes == null || bytes.size <= TeamCodec.MAX_PLAIN_BYTES)
     }

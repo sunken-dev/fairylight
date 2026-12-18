@@ -244,4 +244,83 @@ class TeamViewModelTest {
     fun the_old_team_code_banner_goes_after_ten_minutes() {
         assertFalse(showsOldCodeBanner(olderCodeSeenAt = hour, wallNow = hour + 10 * 60_000L))
     }
+
+    @Test
+    fun replies_edits_and_deletes_go_out_through_the_session() = runTest {
+        val (session, node) = sessionWithNode(31)
+        val vm = holdingViewModel(session, backgroundScope)
+        vm.broadcast("Meet at the bar")
+        runCurrent()
+        val id = session.board.broadcasts.value.single().id
+
+        vm.reply("On my way", id)
+        vm.editBroadcast(id, "Meet at the stage")
+        vm.deleteBroadcast(id)
+        runCurrent()
+
+        val out = sent(session, node)
+        assertEquals(id, out.filterIsInstance<fairylight.core.team.TeamMessage.Broadcast>().single { it.text == "On my way" }.replyTo)
+        assertEquals("Meet at the stage", out.filterIsInstance<fairylight.core.team.TeamMessage.BroadcastEdit>().single().text)
+        assertEquals(id, out.filterIsInstance<fairylight.core.team.TeamMessage.BroadcastDelete>().single().broadcastId)
+        vm.viewModelScope.cancel()
+    }
+
+    @Test
+    fun a_reaction_goes_out_through_the_session_and_counts_as_used_unless_taken_back() = runTest {
+        val (session, node) = sessionWithNode(33)
+        val used = mutableListOf<String>()
+        val vm = TeamViewModel(
+            sessions = MutableStateFlow(session),
+            myZone = MutableStateFlow(null),
+            onZoneUsed = {},
+            clock = MonotonicClock { testScheduler.currentTime },
+            wallClock = { 0L },
+            sends = backgroundScope,
+            onReactionUsed = { used += it },
+        )
+        vm.broadcast("Meet at the bar")
+        runCurrent()
+        val id = session.board.broadcasts.value.single().id
+
+        vm.react(id, "🦄")
+        runCurrent()
+        advanceTimeBy(1_000)
+        vm.react(id, null)
+        runCurrent()
+
+        val out = sent(session, node).filterIsInstance<fairylight.core.team.TeamMessage.BroadcastReaction>()
+        assertEquals(listOf("🦄", null), out.sortedBy { it.atWall }.map { it.emoji })
+        assertEquals(listOf("🦄"), used)
+        vm.viewModelScope.cancel()
+    }
+
+    @Test
+    fun a_pin_goes_out_through_the_session() = runTest {
+        val (session, node) = sessionWithNode(34)
+        val vm = holdingViewModel(session, backgroundScope)
+        vm.broadcast("Meeting point moved")
+        runCurrent()
+        val id = session.board.broadcasts.value.single().id
+
+        vm.pin(id, pinned = true)
+        runCurrent()
+
+        assertEquals(listOf(id to true), sent(session, node).filterIsInstance<fairylight.core.team.TeamMessage.BroadcastPin>().map { it.broadcastId to it.pinned })
+        vm.viewModelScope.cancel()
+    }
+
+    @Test
+    fun the_session_s_answer_to_an_edit_or_delete_comes_back() = runTest {
+        val (session, _) = sessionWithNode(32)
+        val vm = holdingViewModel(session, backgroundScope)
+        vm.broadcast("Meet at the bar")
+        runCurrent()
+        val id = session.board.broadcasts.value.single().id
+        val unknown = fairylight.core.MessageId(id.value + 1)
+
+        val answers = listOf(vm.editBroadcast(id, "Meet at the stage"), vm.editBroadcast(unknown, "Meet at the stage"), vm.deleteBroadcast(unknown), vm.deleteBroadcast(id))
+
+        assertEquals(listOf(true, false, false, true), answers)
+        vm.viewModelScope.cancel()
+    }
 }

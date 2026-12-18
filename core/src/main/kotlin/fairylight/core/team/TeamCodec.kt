@@ -24,6 +24,15 @@ object TeamCodec {
     private const val KIND_COMING: Byte = 9
     private const val KIND_NEIGHBORS: Byte = 10
     private const val KIND_BEACON_ZONE: Byte = 11
+
+    /** A chat message answering another: a kind of its own, so a cut-off reply never reads as a plain message. */
+    private const val KIND_REPLY: Byte = 12
+    private const val KIND_BROADCAST_EDIT: Byte = 13
+    private const val KIND_BROADCAST_DELETE: Byte = 14
+    private const val KIND_BROADCAST_REACTION: Byte = 15
+    private const val KIND_BROADCAST_PIN: Byte = 16
+    private const val UNPINNED: Byte = 0
+    private const val PINNED: Byte = 1
     private const val NO_ZONE = 0xFF
     private const val NO_WHO: Byte = 0
     private const val HAS_WHO: Byte = 1
@@ -45,8 +54,14 @@ object TeamCodec {
                 buffer.putText(message.note.orEmpty())
             }
             is TeamMessage.AlertResolved -> buffer.put(KIND_RESOLVED).putLong(message.atWall).putLong(message.alertId.value).putName(message.by)
-            is TeamMessage.Broadcast -> buffer.put(KIND_BROADCAST).putLong(message.atWall).putLong(message.id.value)
-                .putLongText(message.text, TeamMessage.MAX_BROADCAST_LENGTH).putName(message.from).putLong(message.member)
+            is TeamMessage.Broadcast -> {
+                if (message.replyTo == null) {
+                    buffer.put(KIND_BROADCAST).putLong(message.atWall).putLong(message.id.value)
+                } else {
+                    buffer.put(KIND_REPLY).putLong(message.atWall).putLong(message.id.value).putLong(message.replyTo.value)
+                }
+                buffer.putLongText(message.text, TeamMessage.MAX_BROADCAST_LENGTH).putName(message.from).putLong(message.member)
+            }
             is TeamMessage.Status -> buffer.put(KIND_STATUS).putLong(message.atWall).putLong(message.member)
                 .put(statusByte(message)).putName(message.name).putPronouns(message.pronouns)
             is TeamMessage.Missing -> buffer.put(KIND_MISSING).putLong(message.atWall).putLong(message.id.value)
@@ -66,6 +81,13 @@ object TeamCodec {
                 require(message.battery == null || message.battery in 0..100) { "Battery out of range" }
                 buffer.put((message.battery ?: UNKNOWN_BATTERY).toByte()).put(if (message.charging) 1 else 0)
             }
+            is TeamMessage.BroadcastEdit -> buffer.put(KIND_BROADCAST_EDIT).putLong(message.atWall).putLong(message.broadcastId.value).putLong(message.member)
+                .putLongText(message.text, TeamMessage.MAX_BROADCAST_LENGTH)
+            is TeamMessage.BroadcastDelete -> buffer.put(KIND_BROADCAST_DELETE).putLong(message.atWall).putLong(message.broadcastId.value).putLong(message.member)
+            is TeamMessage.BroadcastReaction -> buffer.put(KIND_BROADCAST_REACTION).putLong(message.atWall).putLong(message.broadcastId.value).putLong(message.member)
+                .putName(message.name).putReaction(message.emoji)
+            is TeamMessage.BroadcastPin -> buffer.put(KIND_BROADCAST_PIN).putLong(message.atWall).putLong(message.broadcastId.value).putLong(message.member)
+                .putName(message.name).put(if (message.pinned) PINNED else UNPINNED)
             is TeamMessage.BeaconZone -> buffer.put(KIND_BEACON_ZONE).putLong(message.atWall).putLong(message.beaconId).putZone(message.zone).putName(message.by)
         }
         require(buffer.position() <= MAX_PLAIN_BYTES) { "Message too large" }
@@ -92,11 +114,37 @@ object TeamCodec {
                     TeamMessage.Sighting(id, at, who, zone, reporter, note.ifEmpty { null })
                 }
                 KIND_RESOLVED -> TeamMessage.AlertResolved(MessageId(buffer.getLong()), at, buffer.getName() ?: return null)
-                KIND_BROADCAST -> {
+                KIND_BROADCAST, KIND_REPLY -> {
                     val id = MessageId(buffer.getLong())
+                    val replyTo = if (kind == KIND_REPLY) MessageId(buffer.getLong()) else null
                     val text = buffer.getLongText(TeamMessage.MAX_BROADCAST_LENGTH) ?: return null
                     val from = buffer.getName() ?: return null
-                    TeamMessage.Broadcast(id, at, text, from, member = buffer.getLong())
+                    TeamMessage.Broadcast(id, at, text, from, member = buffer.getLong(), replyTo = replyTo)
+                }
+                KIND_BROADCAST_EDIT -> {
+                    val id = MessageId(buffer.getLong())
+                    val member = buffer.getLong()
+                    TeamMessage.BroadcastEdit(id, at, buffer.getLongText(TeamMessage.MAX_BROADCAST_LENGTH) ?: return null, member)
+                }
+                KIND_BROADCAST_DELETE -> TeamMessage.BroadcastDelete(MessageId(buffer.getLong()), at, member = buffer.getLong())
+                KIND_BROADCAST_REACTION -> {
+                    val id = MessageId(buffer.getLong())
+                    val member = buffer.getLong()
+                    val name = buffer.getName() ?: return null
+                    val emoji = buffer.getText()
+                    if (emoji.isNotEmpty() && !validReaction(emoji)) return null
+                    TeamMessage.BroadcastReaction(id, at, member, name, emoji.ifEmpty { null })
+                }
+                KIND_BROADCAST_PIN -> {
+                    val id = MessageId(buffer.getLong())
+                    val member = buffer.getLong()
+                    val name = buffer.getName() ?: return null
+                    val pinned = when (buffer.get()) {
+                        PINNED -> true
+                        UNPINNED -> false
+                        else -> return null
+                    }
+                    TeamMessage.BroadcastPin(id, at, member, name, pinned)
                 }
                 KIND_STATUS -> {
                     val member = buffer.getLong()
@@ -181,6 +229,14 @@ object TeamCodec {
     }
 
     private fun ByteBuffer.getName(): String? = getText().takeIf { it.isNotBlank() && it.length <= TeamMessage.MAX_NAME_LENGTH }
+
+    private fun validReaction(emoji: String): Boolean = emoji.isNotBlank() && emoji.length <= TeamMessage.MAX_REACTION_LENGTH
+
+    /** Empty means taken back. */
+    private fun ByteBuffer.putReaction(emoji: String?): ByteBuffer {
+        require(emoji == null || validReaction(emoji)) { "Bad reaction" }
+        return putText(emoji.orEmpty())
+    }
 
     /** Empty means none. */
     private fun ByteBuffer.putPronouns(pronouns: String?): ByteBuffer {

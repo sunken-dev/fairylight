@@ -16,6 +16,7 @@ import fairylight.core.event.CodeFormat
 import fairylight.core.event.EventInfo
 import fairylight.sunken.dev.FairylightApp
 import fairylight.sunken.dev.MainActivity
+import fairylight.sunken.dev.OpenTarget
 import fairylight.sunken.dev.R
 import fairylight.sunken.dev.crypto.EventKeys
 import fairylight.sunken.dev.virtualTimeContainer
@@ -28,6 +29,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -36,7 +38,7 @@ import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 
-/** The home and lock screen widget: a tap arms the call like the tile, the hold happens on the call screen. */
+/** The home and lock screen widget: a tap arms the call like the tile, the hold happens on the call screen; without an event it joins one. */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(AndroidJUnit4::class)
 class CallWidgetTest {
@@ -60,14 +62,34 @@ class CallWidgetTest {
         return id
     }
 
-    private fun widgetStatus(id: Int) = shadowOf(manager).getViewFor(id)?.text(R.id.call_widget_status)
+    private fun widgetLabel(id: Int) = shadowOf(manager).getViewFor(id)?.text(R.id.call_widget_label)
 
     @Test
-    fun the_widget_names_the_call_and_says_what_a_tap_does_on_each_phone() {
-        val statuses = listOf(TileMode.READY, TileMode.NO_CODE, TileMode.TEAM).map { mode -> shown(mode).text(R.id.call_widget_status) }
+    fun the_widget_names_the_call_and_says_what_a_tap_does_on_guest_and_team_phones() {
+        val statuses = listOf(TileMode.READY, TileMode.TEAM).map { mode -> shown(mode).text(R.id.call_widget_status) }
 
-        assertEquals(listOf("Tap, then hold the firefly", "Scan the guest code first", "Only on guest phones"), statuses)
+        assertEquals(listOf("Tap, then hold the firefly", "Only on guest phones"), statuses)
         assertEquals("Call the team", shown(TileMode.READY).text(R.id.call_widget_label))
+        assertEquals("Call the team", shown(TileMode.TEAM).text(R.id.call_widget_label))
+    }
+
+    @Test
+    fun without_an_event_the_widget_offers_to_join_one_with_a_scan_icon_instead_of_the_firefly() {
+        val view = shown(TileMode.NO_CODE)
+
+        assertEquals("Join an event", view.text(R.id.call_widget_label))
+        assertEquals("Scan the code", view.text(R.id.call_widget_status))
+        assertEquals("Join an event. Scan the code", view.findViewById<View>(R.id.call_widget).contentDescription)
+        assertNotNull(view.findViewById<View>(R.id.call_widget_scan))
+        assertNull(view.findViewById<View>(R.id.call_widget_firefly))
+    }
+
+    @Test
+    fun in_an_event_the_widget_shows_the_firefly_and_no_scan_icon() {
+        val view = shown(TileMode.READY)
+
+        assertNotNull(view.findViewById<View>(R.id.call_widget_firefly))
+        assertNull(view.findViewById<View>(R.id.call_widget_scan))
     }
 
     @Test
@@ -95,11 +117,13 @@ class CallWidgetTest {
     }
 
     @Test
-    fun without_an_event_a_tap_opens_the_app_to_join_one() {
+    fun without_an_event_a_tap_opens_the_code_scanner_in_the_app() {
         val tap = CallWidget.tapIntent(app, TileMode.NO_CODE)!!
 
         assertEquals(MainActivity::class.java.name, shadowOf(tap).savedIntent.component?.className)
+        assertEquals(OpenTarget.SCAN, OpenTarget.from(shadowOf(tap).savedIntent))
         assertTrue(tap.isImmutable)
+        assertTrue(shown(TileMode.NO_CODE).findViewById<View>(R.id.call_widget).hasOnClickListeners())
     }
 
     @Test
@@ -118,19 +142,19 @@ class CallWidgetTest {
             val widget = newWidget()
             CallWidget.keepUpdated(app, container)
             runCurrent()
-            val withoutEvent = widgetStatus(widget)
+            val withoutEvent = widgetLabel(widget)
 
             container.events.applyScanned(CodeFormat.encodeEntrance(EventKeys.entranceFor(EventKeys.newEvent(event))), deviceSecure = false)
             runCurrent()
-            val asGuest = widgetStatus(widget)
+            val asGuest = widgetLabel(widget)
 
             container.events.leave()
             runCurrent()
-            val afterLeaving = widgetStatus(widget)
+            val afterLeaving = widgetLabel(widget)
 
-            assertEquals("Scan the guest code first", withoutEvent)
-            assertEquals("Tap, then hold the firefly", asGuest)
-            assertEquals("Scan the guest code first", afterLeaving)
+            assertEquals("Join an event", withoutEvent)
+            assertEquals("Call the team", asGuest)
+            assertEquals("Join an event", afterLeaving)
         } finally {
             job.cancel()
         }
@@ -143,7 +167,7 @@ class CallWidgetTest {
 
         CallWidgetProvider().onUpdate(app, manager, intArrayOf(widget))
 
-        assertEquals("Scan the guest code first", widgetStatus(widget))
+        assertEquals("Join an event", widgetLabel(widget))
     }
 
     @Test

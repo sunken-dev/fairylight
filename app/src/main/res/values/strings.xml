@@ -27,6 +27,7 @@
     <string name="guest_state_coming">Someone is coming.</string>
     <string name="guest_no_peers">Can\'t reach the team from here right now. A call goes out by itself once there\'s a connection. Need help now? Go to the bar or the meeting point.</string>
     <string name="guest_fallback">No answer yet. Go to the bar or the meeting point.</string>
+    <string name="guest_no_peers_no_answer">No answer yet, and the team can\'t be reached from here right now. Go to the bar or the meeting point.</string>
     <string name="guest_no_code">Scan the guest code to see when the team has your call.</string>
     <string name="wrist_label">Wristband number (optional)</string>
     <string name="wrist_hint">Only the team can read it.</string>
@@ -146,6 +147,11 @@
     <string name="codes_go_to_event">Go to event</string>
     <string name="codes_team_warning">Anyone with the code acts as the team.</string>
     <string name="codes_team_share">Share or print the team code</string>
+    <string name="codes_team_nfc">Share by NFC</string>
+    <string name="codes_team_nfc_stop">Stop sharing by NFC</string>
+    <string name="codes_team_nfc_title">Share the team code by NFC?</string>
+    <string name="codes_team_nfc_warning">Anyone with this code acts as your awareness team: they read all team messages and can send messages to guests.\n\nYou can\'t take it back. Hold your phone only to the phone of someone you trust.</string>
+    <string name="codes_team_nfc_active">Hold both phones back to back now. The team code goes to the other phone.</string>
     <string name="team_share_title">Share the team code?</string>
     <string name="team_share_slide">Slide or hold to share</string>
     <string name="team_share_warning">Anyone with this code acts as your awareness team: they read all team messages and can send messages to guests.\n\nYou can\'t take it back. Share it only with people you trust, in a private chat, and destroy printouts after the event.</string>
@@ -344,6 +350,12 @@
     <string name="public_alert_confirm_text">“%1$s”\n\nOnly phones with Fairylight and Bluetooth on get this. It never replaces the evacuation plan.</string>
     <string name="public_alert_send">Send to all guests</string>
     <string name="public_alert_position">Message %1$d of %2$d</string>
+    <string name="public_alerts_more">+%1$d</string>
+    <string name="public_alerts_close">Show less</string>
+    <plurals name="public_alerts_open">
+        <item quantity="one">Show the whole message</item>
+        <item quantity="other">Show all %1$d messages</item>
+    </plurals>
     <string name="public_alert_showing">Showing on guest phones</string>
     <string name="public_alert_none">No message on guest phones.</string>
     <string name="public_alert_remove">Remove</string>
@@ -430,7 +442,87 @@
     <string name="anchor_explain">Leave this phone plugged in at one spot. It tells the team where calls come from. It never rings.</string>
     <string name="team_tab_chat">Chat</string>
     <string name="chat_announce">Message from %1$s: %2$s</string>
+    <string name="chat_announce_original">Original message, %1$s: %2$s</string>
     <string name="chat_empty">No messages yet. What you write here goes to the whole team.</string>
+    <string name="chat_edited">edited</string>
+    <string name="chat_more_options">More options</string>
+    <string name="chat_search">Search</string>
+    <string name="chat_search_label">Search messages</string>
+    <string name="chat_search_close">Close search</string>
+    <string name="chat_search_older">Older match</string>
+    <string name="chat_search_newer">Newer match</string>
+    <string name="chat_search_count">%1$d of %2$d</string>
+    <string name="chat_search_count_said">%1$d of %2$d, %3$s: %4$s</string>
+    <string name="chat_search_none">No matches</string>
+    <string name="chat_search_current">Current match</string>
+    <string name="chat_highlight">Highlight messages from %1$s</string>
+    <string name="chat_highlight_mine">Highlight your messages</string>
+    <string name="chat_highlight_stop">Stop highlighting</string>
+    <string name="chat_highlighted">Highlighted</string>
+    <string name="chat_reply">Reply</string>
+    <string name="chat_reply_cancel">Cancel reply</string>
+    <string name="chat_replying">Reply to %1$s: %2$s</string>
+    <string name="chat_replying_mine">Reply to your message: %1$s</string>
+    <string name="chat_quote_deleted">Message deleted</string>
+    <string name="chat_quote_missing">Earlier message</string>
+    <string name="chat_show_original">Show the original message</string>
+    <string name="chat_original">Original message</string>
+    <string name="chat_show_actions">Show actions</string>
+    <string name="chat_copy">Copy</string>
+    <string name="chat_copy_label">Team chat message</string>
+    <string name="chat_copied">Copied</string>
+    <string name="chat_pin">Pin</string>
+    <string name="chat_unpin">Unpin</string>
+    <string name="chat_pinned">Pinned message</string>
+    <string name="chat_pinned_state">Pinned</string>
+    <string name="chat_pinned_count">Pinned message %1$d of %2$d</string>
+    <string name="chat_pinned_next">Next pinned message</string>
+    <string name="chat_pinned_show">Show the pinned message</string>
+    <string name="chat_announce_pinned">Pinned message, %1$s: %2$s</string>
+    <string name="emoji_search">Search emojis</string>
+    <string name="emoji_none">No emojis found</string>
+    <string name="emoji_search_clear">Clear search</string>
+    <plurals name="emoji_found">
+        <item quantity="one">%d emoji</item>
+        <item quantity="other">%d emojis</item>
+    </plurals>
+    <string name="emoji_skin_tones">Choose a skin tone</string>
+    <string name="emoji_with_tone">%1$s: %2$s</string>
+    <string-array name="emoji_groups">
+        <item>Smileys &amp; emotions</item>
+        <item>People &amp; body</item>
+        <item>Animals &amp; nature</item>
+        <item>Food &amp; drink</item>
+        <item>Travel &amp; places</item>
+        <item>Activities</item>
+        <item>Objects</item>
+        <item>Symbols</item>
+        <item>Flags</item>
+    </string-array>
+    <string-array name="emoji_tones">
+        <item>light skin tone</item>
+        <item>medium-light skin tone</item>
+        <item>medium skin tone</item>
+        <item>medium-dark skin tone</item>
+        <item>dark skin tone</item>
+    </string-array>
+    <string name="chat_react_with">React with %1$s</string>
+    <string name="chat_react_take_back">Take back %1$s</string>
+    <string name="chat_react_more">More reactions</string>
+    <string name="chat_react_pick">Choose a reaction</string>
+    <string name="chat_reactions">Reactions: %1$s</string>
+    <string name="chat_reactions_title">Reactions</string>
+    <string name="chat_reactions_show">Show who reacted</string>
+    <string name="chat_reaction_take_back">Take back</string>
+    <string name="chat_edit">Edit</string>
+    <string name="chat_editing">Edit message</string>
+    <string name="chat_edit_cancel">Cancel editing</string>
+    <string name="chat_edit_save">Save changes</string>
+    <string name="chat_delete">Delete</string>
+    <string name="chat_delete_title">Delete this message?</string>
+    <string name="chat_delete_text">It\'s deleted for the whole team. Replies to it stay.</string>
+    <string name="chat_deleted">This message was deleted</string>
+    <string name="chat_change_too_late">Too late to change this. Messages can only be changed for 5 minutes.</string>
     <string name="sighting_where_by">%1$s · by %2$s</string>
     <string name="missing_reported_by">Reported by %1$s</string>
     <string name="setup_step_of">Step %1$d of %2$d</string>
@@ -474,7 +566,7 @@
         <item quantity="other">The code keeps working %1$d hours after the event ends.</item>
     </plurals>
     <string name="organizer_silent_alarms">Silent alerts</string>
-    <string name="organizer_silent_alarms_hint">Phones vibrate only on alerts.</string>
+    <string name="organizer_silent_alarms_hint">Phones vibrate instead of ringing.</string>
     <string name="organizer_loud_alarms">Loud alerts</string>
     <string name="organizer_loud_alarms_hint">Phones ring at full volume, even in silent mode.</string>
     <string name="organizer_default_alarm_sound">Use app alarm sound</string>
@@ -511,6 +603,8 @@
     <string name="history_public_removed">Message to all guests removed</string>
     <string name="history_team_report">Report: %1$s · %2$s · by %3$s</string>
     <string name="history_team_chat">Chat · %1$s: %2$s</string>
+    <string name="history_team_chat_edited">Chat · %1$s: %2$s (edited)</string>
+    <string name="history_team_chat_deleted">Chat · %1$s: message deleted</string>
     <string name="history_team_beacon">Beacon moved to %1$s</string>
     <string name="history_encrypted_lock">Encrypted</string>
     <string name="sighting_show_all">show all reports of this person</string>
@@ -566,7 +660,14 @@
     <string name="tile_coming">Someone is coming</string>
     <string name="tile_no_answer">No answer yet</string>
     <string name="tile_no_connection">Team not reachable yet</string>
+    <string name="tile_no_connection_no_answer">Team not reachable, no answer yet</string>
+    <string name="widget_join">Join an event</string>
     <string name="widget_description">Tap, then hold the firefly to call the awareness team, also from the lock screen.</string>
-    <string name="tile_open_app">Open Fairylight to send</string>
+    <string name="tile_open_app">Not sent yet. Open Fairylight.</string>
+    <string name="lock_not_sent">Not sent yet</string>
+    <string name="lock_permissions">A permission is missing. Open Fairylight to allow it.</string>
+    <string name="lock_location">Location is off. Turn it on in Quick Settings.</string>
+    <string name="lock_bluetooth">Bluetooth is off. Turn it on in Quick Settings.</string>
+    <string name="lock_status_and_fix">%1$s. %2$s</string>
     <string name="lock_close">Close</string>
 </resources>

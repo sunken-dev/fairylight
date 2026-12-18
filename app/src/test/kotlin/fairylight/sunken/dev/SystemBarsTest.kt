@@ -29,6 +29,18 @@ class SystemBarsTest {
     fun the_main_screens_keep_light_bar_icons_in_light_mode() = assertLightIcons(MainActivity::class.java)
 
     @Test
+    fun the_keyboard_only_resizes_the_main_screens_so_they_lift_their_own_input_above_it() {
+        // Panning would slide the whole window up, top bar included, on top of the input's own lift.
+        val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>()
+        val main = app.packageManager.getActivityInfo(android.content.ComponentName(app, MainActivity::class.java), 0)
+
+        assertEquals(
+            android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE,
+            main.softInputMode and android.view.WindowManager.LayoutParams.SOFT_INPUT_MASK_ADJUST,
+        )
+    }
+
+    @Test
     fun the_lock_screen_call_draws_behind_the_bars_with_light_icons_in_light_mode() {
         // Only created: once shown, the glowing firefly never lets the test looper rest.
         val activity = org.robolectric.Robolectric.buildActivity(LockScreenCallActivity::class.java).create().get()

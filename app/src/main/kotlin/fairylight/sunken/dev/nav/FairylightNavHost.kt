@@ -1,6 +1,7 @@
 package fairylight.sunken.dev.nav
 
 import fairylight.sunken.dev.OpenRequest
+import fairylight.sunken.dev.OpenTarget
 import androidx.compose.runtime.DisposableEffect
 import androidx.core.net.toUri
 import fairylight.sunken.dev.ui.settings.AlertSettingsScreen
@@ -85,6 +86,7 @@ import fairylight.sunken.dev.ui.theme.LocalReducedMotion
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import fairylight.sunken.dev.settings.DEFAULT_REACTIONS
 
 @Composable
 fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? = null, onIncomingHandled: () -> Unit = {}, opening: OpenRequest? = null) {
@@ -92,12 +94,12 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
     val resources = LocalResources.current
     val appContext = context.applicationContext
     val backStack = rememberNavBackStack(start)
-    // A tapped notification leads to its screen: the home of the phone's mode, for a ringing
-    // alert the team's Alerts tab. During first setup the setup flow stays in front.
+    // A tapped notification or widget leads to its screen: the home of the phone's mode, for a
+    // ringing alert the team's Alerts tab, to join an event the scanner. During first setup the setup flow stays in front.
     var teamTabRequest by remember { mutableStateOf<OpenRequest?>(null) }
     LaunchedEffect(opening) {
         val request = opening ?: return@LaunchedEffect
-        if (backStack.openFromNotification()) teamTabRequest = request
+        if (backStack.openTarget(request.target)) teamTabRequest = request
     }
     // Codes waiting for their import screen; kept in memory only, never in the saved back stack.
     val pendingImports = remember { mutableMapOf<Long, String>() }
@@ -210,9 +212,11 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                         clock = container.clock,
                         wallClock = System::currentTimeMillis,
                         undoMillis = undoWindowMillis(context.getSystemService(android.view.accessibility.AccessibilityManager::class.java)),
+                        onReactionUsed = { emoji -> container.appScope.launch { container.settings.useReaction(emoji) } },
                     )
                 }
                 val ui by practiceVm.ui.collectAsStateWithLifecycle()
+                val recentReactions by container.settings.recentReactions.collectAsStateWithLifecycle(DEFAULT_REACTIONS)
                 val practiceHeld by practiceVm.held.collectAsStateWithLifecycle()
                 val step by holder.practice.step.collectAsStateWithLifecycle()
                 TeamHomeScreen(
@@ -226,12 +230,18 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                         callTeam = practiceVm::callTeam,
                         setMyZone = { holder.zone.value = it },
                         broadcast = practiceVm::broadcast,
+                        reply = practiceVm::reply,
+                        editBroadcast = practiceVm::editBroadcast,
+                        deleteBroadcast = practiceVm::deleteBroadcast,
+                        react = practiceVm::react,
+                        pin = practiceVm::pin,
                         setBusy = practiceVm::setBusy,
                         reportMissing = practiceVm::reportMissing,
                         markFound = practiceVm::markFound,
                         undo = practiceVm::undo,
                     ),
                     held = practiceHeld,
+                    recentReactions = recentReactions,
                     onShowCodes = {},
                     onOpenSettings = {},
                     onSetScreenLock = {},
@@ -306,9 +316,11 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                                 publicAlerts = container.publicAlerts,
                                 sends = container.appScope,
                                 undoMillis = undoWindowMillis(context.getSystemService(android.view.accessibility.AccessibilityManager::class.java)),
+                                onReactionUsed = { emoji -> container.appScope.launch { container.settings.useReaction(emoji) } },
                             )
                         }
                         val ui by teamVm.ui.collectAsStateWithLifecycle()
+                        val recentReactions by container.settings.recentReactions.collectAsStateWithLifecycle(DEFAULT_REACTIONS)
                         val held by teamVm.held.collectAsStateWithLifecycle()
                         TeamHomeScreen(
                             team = currentMode.team,
@@ -322,6 +334,11 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                                 report = teamVm::report,
                                 setMyZone = home::setMyZone,
                                 broadcast = teamVm::broadcast,
+                                reply = teamVm::reply,
+                                editBroadcast = teamVm::editBroadcast,
+                                deleteBroadcast = teamVm::deleteBroadcast,
+                                react = teamVm::react,
+                                pin = teamVm::pin,
                                 setBusy = teamVm::setBusy,
                                 reportMissing = teamVm::reportMissing,
                                 markFound = teamVm::markFound,
@@ -334,6 +351,7 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                                 undo = teamVm::undo,
                             ),
                             held = held,
+                            recentReactions = recentReactions,
                             notificationsAllowed = notificationsOn,
                             onOpenAppSettings = {
                                 try {
@@ -705,13 +723,15 @@ private fun shareTonightsCode(context: android.content.Context, resources: andro
 }
 
 /**
- * A tapped notification leads to the home of the phone's mode; during the first setup the setup
- * flow stays in front. False when the back stack stayed as it was.
+ * A tapped notification or widget leads to the home of the phone's mode, for [OpenTarget.SCAN]
+ * with the code scanner over it; during the first setup the setup flow stays in front. False when
+ * the back stack stayed as it was.
  */
-internal fun MutableList<NavKey>.openFromNotification(): Boolean {
+internal fun MutableList<NavKey>.openTarget(target: OpenTarget): Boolean {
     if (firstOrNull() == Route.Welcome) return false
     clear()
     add(Route.GuestHome)
+    if (target == OpenTarget.SCAN) add(Route.Scan)
     return true
 }
 

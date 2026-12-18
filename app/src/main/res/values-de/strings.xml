@@ -26,6 +26,7 @@
     <string name="guest_state_coming">Jemand kommt.</string>
     <string name="guest_no_peers">Das Team ist von hier gerade nicht erreichbar. Ein Ruf geht von selbst raus, sobald es eine Verbindung gibt. Brauchst du jetzt Hilfe? Geh zur Bar oder zum Treffpunkt.</string>
     <string name="guest_fallback">Noch keine Antwort. Geh zur Bar oder zum Treffpunkt.</string>
+    <string name="guest_no_peers_no_answer">Noch keine Antwort, und das Team ist von hier gerade nicht erreichbar. Geh zur Bar oder zum Treffpunkt.</string>
     <string name="guest_no_code">Scanne den Gäste-Code, um zu sehen, wann das Team deinen Ruf hat.</string>
     <string name="wrist_label">Armbandnummer (optional)</string>
     <string name="wrist_hint">Nur das Team kann sie lesen.</string>
@@ -145,6 +146,11 @@
     <string name="codes_go_to_event">Zur Veranstaltung</string>
     <string name="codes_team_warning">Wer den Code hat, tritt als Team auf.</string>
     <string name="codes_team_share">Team-Code teilen oder drucken</string>
+    <string name="codes_team_nfc">Per NFC teilen</string>
+    <string name="codes_team_nfc_stop">Teilen per NFC beenden</string>
+    <string name="codes_team_nfc_title">Team-Code per NFC teilen?</string>
+    <string name="codes_team_nfc_warning">Wer diesen Code hat, tritt als dein Awareness-Team auf: liest alle Team-Nachrichten und kann Gästen Nachrichten schicken.\n\nDu kannst ihn nicht zurückholen. Halte dein Handy nur an das Handy von Menschen, denen du vertraust.</string>
+    <string name="codes_team_nfc_active">Halte jetzt beide Handys Rücken an Rücken. Der Team-Code geht an das andere Handy.</string>
     <string name="team_share_title">Team-Code teilen?</string>
     <string name="team_share_slide">Zum Teilen schieben oder halten</string>
     <string name="team_share_warning">Wer diesen Code hat, tritt als dein Awareness-Team auf: liest alle Team-Nachrichten und kann Gästen Nachrichten schicken.\n\nDu kannst ihn nicht zurückholen. Teile ihn nur mit Menschen, denen du vertraust, in einem privaten Chat, und vernichte Ausdrucke nach der Veranstaltung.</string>
@@ -343,6 +349,12 @@
     <string name="public_alert_confirm_text">„%1$s“\n\nNur Handys mit Fairylight und eingeschaltetem Bluetooth bekommen das. Es ersetzt nie das Räumungskonzept.</string>
     <string name="public_alert_send">An alle Gäste senden</string>
     <string name="public_alert_position">Nachricht %1$d von %2$d</string>
+    <string name="public_alerts_more">+%1$d</string>
+    <string name="public_alerts_close">Weniger zeigen</string>
+    <plurals name="public_alerts_open">
+        <item quantity="one">Ganze Nachricht zeigen</item>
+        <item quantity="other">Alle %1$d Nachrichten zeigen</item>
+    </plurals>
     <string name="public_alert_showing">Gerade auf Gäste-Handys</string>
     <string name="public_alert_none">Keine Nachricht auf Gäste-Handys.</string>
     <string name="public_alert_remove">Entfernen</string>
@@ -429,7 +441,87 @@
     <string name="anchor_explain">Lass dieses Handy an einem Ort am Strom. Es zeigt dem Team, von wo Rufe kommen. Es klingelt nie.</string>
     <string name="team_tab_chat">Chat</string>
     <string name="chat_announce">Nachricht von %1$s: %2$s</string>
+    <string name="chat_announce_original">Ursprüngliche Nachricht, %1$s: %2$s</string>
     <string name="chat_empty">Noch keine Nachrichten. Was du hier schreibst, geht ans ganze Team.</string>
+    <string name="chat_edited">bearbeitet</string>
+    <string name="chat_more_options">Weitere Optionen</string>
+    <string name="chat_search">Suchen</string>
+    <string name="chat_search_label">Nachrichten durchsuchen</string>
+    <string name="chat_search_close">Suche schließen</string>
+    <string name="chat_search_older">Älterer Treffer</string>
+    <string name="chat_search_newer">Neuerer Treffer</string>
+    <string name="chat_search_count">%1$d von %2$d</string>
+    <string name="chat_search_count_said">%1$d von %2$d, %3$s: %4$s</string>
+    <string name="chat_search_none">Keine Treffer</string>
+    <string name="chat_search_current">Aktueller Treffer</string>
+    <string name="chat_highlight">Nachrichten von %1$s hervorheben</string>
+    <string name="chat_highlight_mine">Deine Nachrichten hervorheben</string>
+    <string name="chat_highlight_stop">Hervorhebung beenden</string>
+    <string name="chat_highlighted">Hervorgehoben</string>
+    <string name="chat_reply">Antworten</string>
+    <string name="chat_reply_cancel">Antwort abbrechen</string>
+    <string name="chat_replying">Antwort an %1$s: %2$s</string>
+    <string name="chat_replying_mine">Antwort auf deine Nachricht: %1$s</string>
+    <string name="chat_quote_deleted">Nachricht gelöscht</string>
+    <string name="chat_quote_missing">Frühere Nachricht</string>
+    <string name="chat_show_original">Ursprüngliche Nachricht zeigen</string>
+    <string name="chat_original">Ursprüngliche Nachricht</string>
+    <string name="chat_show_actions">Aktionen zeigen</string>
+    <string name="chat_copy">Kopieren</string>
+    <string name="chat_copy_label">Nachricht aus dem Team-Chat</string>
+    <string name="chat_copied">Kopiert</string>
+    <string name="chat_pin">Anheften</string>
+    <string name="chat_unpin">Loslösen</string>
+    <string name="chat_pinned">Angeheftete Nachricht</string>
+    <string name="chat_pinned_state">Angeheftet</string>
+    <string name="chat_pinned_count">Angeheftete Nachricht %1$d von %2$d</string>
+    <string name="chat_pinned_next">Nächste angeheftete Nachricht</string>
+    <string name="chat_pinned_show">Angeheftete Nachricht zeigen</string>
+    <string name="chat_announce_pinned">Angeheftete Nachricht, %1$s: %2$s</string>
+    <string name="emoji_search">Emojis suchen</string>
+    <string name="emoji_none">Keine Emojis gefunden</string>
+    <string name="emoji_search_clear">Suche löschen</string>
+    <plurals name="emoji_found">
+        <item quantity="one">%d Emoji</item>
+        <item quantity="other">%d Emojis</item>
+    </plurals>
+    <string name="emoji_skin_tones">Hautfarbe wählen</string>
+    <string name="emoji_with_tone">%1$s: %2$s</string>
+    <string-array name="emoji_groups">
+        <item>Smileys &amp; Gefühle</item>
+        <item>Menschen &amp; Körper</item>
+        <item>Tiere &amp; Natur</item>
+        <item>Essen &amp; Trinken</item>
+        <item>Reisen &amp; Orte</item>
+        <item>Aktivitäten</item>
+        <item>Objekte</item>
+        <item>Symbole</item>
+        <item>Flaggen</item>
+    </string-array>
+    <string-array name="emoji_tones">
+        <item>helle Hautfarbe</item>
+        <item>mittelhelle Hautfarbe</item>
+        <item>mittlere Hautfarbe</item>
+        <item>mitteldunkle Hautfarbe</item>
+        <item>dunkle Hautfarbe</item>
+    </string-array>
+    <string name="chat_react_with">Mit %1$s reagieren</string>
+    <string name="chat_react_take_back">%1$s zurücknehmen</string>
+    <string name="chat_react_more">Weitere Reaktionen</string>
+    <string name="chat_react_pick">Reaktion auswählen</string>
+    <string name="chat_reactions">Reaktionen: %1$s</string>
+    <string name="chat_reactions_title">Reaktionen</string>
+    <string name="chat_reactions_show">Zeigen, wer reagiert hat</string>
+    <string name="chat_reaction_take_back">Zurücknehmen</string>
+    <string name="chat_edit">Bearbeiten</string>
+    <string name="chat_editing">Nachricht bearbeiten</string>
+    <string name="chat_edit_cancel">Bearbeiten abbrechen</string>
+    <string name="chat_edit_save">Änderungen speichern</string>
+    <string name="chat_delete">Löschen</string>
+    <string name="chat_delete_title">Diese Nachricht löschen?</string>
+    <string name="chat_delete_text">Sie wird für das ganze Team gelöscht. Antworten darauf bleiben.</string>
+    <string name="chat_deleted">Diese Nachricht wurde gelöscht</string>
+    <string name="chat_change_too_late">Zu spät zum Ändern. Nachrichten lassen sich nur 5 Minuten lang ändern.</string>
     <string name="sighting_where_by">%1$s · von %2$s</string>
     <string name="missing_reported_by">Gemeldet von %1$s</string>
     <string name="setup_step_of">Schritt %1$d von %2$d</string>
@@ -473,7 +565,7 @@
         <item quantity="other">Der Code gilt noch %1$d Stunden nach dem Ende der Veranstaltung.</item>
     </plurals>
     <string name="organizer_silent_alarms">Stumme Rufe</string>
-    <string name="organizer_silent_alarms_hint">Handys vibrieren bei Rufen nur.</string>
+    <string name="organizer_silent_alarms_hint">Handys vibrieren nur, statt zu klingeln.</string>
     <string name="organizer_loud_alarms">Laute Rufe</string>
     <string name="organizer_loud_alarms_hint">Handys klingeln mit voller Lautstärke, auch im Lautlos-Modus.</string>
     <string name="organizer_default_alarm_sound">App-Alarmton verwenden</string>
@@ -510,6 +602,8 @@
     <string name="history_public_removed">Nachricht an alle Gäste entfernt</string>
     <string name="history_team_report">Meldung: %1$s · %2$s · von %3$s</string>
     <string name="history_team_chat">Chat · %1$s: %2$s</string>
+    <string name="history_team_chat_edited">Chat · %1$s: %2$s (bearbeitet)</string>
+    <string name="history_team_chat_deleted">Chat · %1$s: Nachricht gelöscht</string>
     <string name="history_team_beacon">Beacon verschoben nach %1$s</string>
     <string name="history_encrypted_lock">Verschlüsselt</string>
     <string name="sighting_show_all">alle Meldungen zu dieser Person zeigen</string>
@@ -565,7 +659,14 @@
     <string name="tile_coming">Jemand kommt</string>
     <string name="tile_no_answer">Noch keine Antwort</string>
     <string name="tile_no_connection">Team noch nicht erreichbar</string>
+    <string name="tile_no_connection_no_answer">Team nicht erreichbar, noch keine Antwort</string>
+    <string name="widget_join">Einer Veranstaltung beitreten</string>
     <string name="widget_description">Tippen, dann das Glühwürmchen halten, um das Awareness-Team zu rufen, auch vom Sperrbildschirm.</string>
-    <string name="tile_open_app">Fairylight öffnen zum Senden</string>
+    <string name="tile_open_app">Noch nicht gesendet. Fairylight öffnen.</string>
+    <string name="lock_not_sent">Noch nicht gesendet</string>
+    <string name="lock_permissions">Eine Berechtigung fehlt. Öffne Fairylight, um sie zu erlauben.</string>
+    <string name="lock_location">Der Standort ist aus. Schalte ihn in den Schnelleinstellungen ein.</string>
+    <string name="lock_bluetooth">Bluetooth ist aus. Schalte es in den Schnelleinstellungen ein.</string>
+    <string name="lock_status_and_fix">%1$s. %2$s</string>
     <string name="lock_close">Schließen</string>
 </resources>

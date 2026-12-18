@@ -11,7 +11,7 @@ import androidx.annotation.StringRes
 import fairylight.core.GuestAlertState
 import fairylight.sunken.dev.AppContainer
 import fairylight.sunken.dev.FairylightApp
-import fairylight.sunken.dev.MainActivity
+import fairylight.sunken.dev.OpenTarget
 import fairylight.sunken.dev.R
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
@@ -20,17 +20,20 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
-/** What the call widget shows: what a tap does ([mode]) and the tile's status line ([status]). */
-data class CallWidgetLook(val mode: TileMode, @param:StringRes val status: Int)
+/** What the call widget shows: what a tap does ([mode]), its [label] and its status line ([status]). */
+data class CallWidgetLook(val mode: TileMode, @param:StringRes val label: Int, @param:StringRes val status: Int)
 
 /**
  * The "Call the team" widget for the home and the lock screen. A widget sees taps but no holds, so a
  * tap only arms the call like the tile: it opens the call screen over the lock screen, where the
- * firefly has to be held (LockScreenCallActivity). Without an event a tap opens the app to join one;
- * on a team phone it does nothing, as the tile.
+ * firefly has to be held (LockScreenCallActivity). Without an event it looks different: "Join an
+ * event" with a scan icon, and a tap opens the code scanner. On a team phone a tap does nothing, as the tile.
  */
 object CallWidget {
-    fun look(mode: TileMode, call: GuestAlertState, radioRunning: Boolean) = CallWidgetLook(mode, CallTile.subtitle(mode, call, radioRunning))
+    fun look(mode: TileMode, call: GuestAlertState, radioRunning: Boolean) = when (mode) {
+        TileMode.NO_CODE -> CallWidgetLook(mode, R.string.widget_join, R.string.join_scan)
+        else -> CallWidgetLook(mode, R.string.tile_label, CallTile.subtitle(mode, call, radioRunning))
+    }
 
     fun current(container: AppContainer): CallWidgetLook =
         look(CallTile.modeOf(container.events.mode.value), container.realTracker.state.value, container.radio.state.value.running)
@@ -55,9 +58,10 @@ object CallWidget {
     }
 
     fun views(context: Context, look: CallWidgetLook): RemoteViews {
-        val label = context.getString(R.string.tile_label)
+        val label = context.getString(look.label)
         val status = context.getString(look.status)
-        return RemoteViews(context.packageName, R.layout.call_widget).apply {
+        val layout = if (look.mode == TileMode.NO_CODE) R.layout.call_widget_join else R.layout.call_widget
+        return RemoteViews(context.packageName, layout).apply {
             setTextViewText(R.id.call_widget_label, label)
             setTextViewText(R.id.call_widget_status, status)
             setContentDescription(R.id.call_widget, "$label. $status")
@@ -65,15 +69,16 @@ object CallWidget {
         }
     }
 
-    /** What a tap opens: the call screen on a guest phone, the app without an event, nothing on a team phone. */
-    fun tapIntent(context: Context, mode: TileMode): PendingIntent? {
-        val screen = when (mode) {
-            TileMode.READY -> LockScreenCallActivity::class.java
-            TileMode.NO_CODE -> MainActivity::class.java
-            TileMode.TEAM -> return null
-        }
-        val intent = Intent(context, screen).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        return PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_IMMUTABLE)
+    /** What a tap opens: the call screen on a guest phone, the code scanner without an event, nothing on a team phone. */
+    fun tapIntent(context: Context, mode: TileMode): PendingIntent? = when (mode) {
+        TileMode.READY -> PendingIntent.getActivity(
+            context,
+            0,
+            Intent(context, LockScreenCallActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            PendingIntent.FLAG_IMMUTABLE,
+        )
+        TileMode.NO_CODE -> OpenTarget.SCAN.pendingIntent(context)
+        TileMode.TEAM -> null
     }
 }
 

@@ -47,6 +47,16 @@ class LockScreenCallActivityTest {
         assertTrue(timing.keepOpen)
     }
 
+    @get:org.junit.Rule
+    val compose = androidx.compose.ui.test.junit4.createEmptyComposeRule()
+
+    @Test
+    fun the_call_screen_names_what_the_setup_still_needs_to_pass_calls_on() {
+        androidx.test.core.app.ActivityScenario.launch(LockScreenCallActivity::class.java).use {
+            compose.onNode(androidx.compose.ui.test.hasText("A permission is missing", substring = true)).assertExists()
+        }
+    }
+
     @Test
     fun the_main_screens_turn_with_the_phone() {
         val main = app.packageManager.getActivityInfo(ComponentName(app, fairylight.sunken.dev.MainActivity::class.java), 0)

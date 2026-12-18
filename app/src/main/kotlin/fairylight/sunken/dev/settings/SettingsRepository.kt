@@ -23,6 +23,9 @@ import java.io.IOException
 /** A damaged settings file is replaced by the defaults instead of failing every read. */
 val settingsCorruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() }
 
+/** The reactions offered before this phone has reacted with any. */
+val DEFAULT_REACTIONS = listOf("👌", "❤️", "🦄")
+
 class SettingsRepository(private val dataStore: DataStore<Preferences>) {
     /**
      * What is stored. A read that fails is tried again a few times; after that the defaults stand
@@ -92,6 +95,16 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
     val shareBattery: Flow<Boolean> = stored.map { it[SHARE_BATTERY] ?: true }
 
     suspend fun setShareBattery(share: Boolean) = dataStore.edit { it[SHARE_BATTERY] = share }
+
+    /** The emojis this phone reacted with last, newest first: [RECENT_REACTIONS] of them, the defaults until then. */
+    val recentReactions: Flow<List<String>> = stored.map { recentOf(it) }
+
+    suspend fun useReaction(emoji: String) = dataStore.edit {
+        it[RECENT_REACTIONS_KEY] = (listOf(emoji) + recentOf(it).filter { used -> used != emoji }).take(RECENT_REACTIONS).joinToString(REACTION_SEPARATOR)
+    }
+
+    private fun recentOf(prefs: Preferences): List<String> =
+        prefs[RECENT_REACTIONS_KEY]?.split(REACTION_SEPARATOR)?.filter { it.isNotEmpty() }?.takeIf { it.size == RECENT_REACTIONS } ?: DEFAULT_REACTIONS
 
     /** How alerts ring on this phone (Settings › Alerts). */
     val alertPrefs: Flow<AlertPrefs> = stored.map {
@@ -239,6 +252,11 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         val TEAM_BUSY_EVENT = intPreferencesKey("team_busy_event")
         val TEAM_BUSY = booleanPreferencesKey("team_busy")
         val SHARE_BATTERY = booleanPreferencesKey("share_battery")
+        val RECENT_REACTIONS_KEY = stringPreferencesKey("recent_reactions")
+        const val RECENT_REACTIONS = 3
+
+        /** Never part of an emoji. */
+        const val REACTION_SEPARATOR = "\n"
     }
 }
 

@@ -43,6 +43,8 @@ import fairylight.core.TeamHeartbeat
 import fairylight.core.TeamPayload
 import fairylight.core.WristNumber
 import fairylight.core.ZoneId
+import fairylight.core.team.ChatMessage
+import fairylight.core.team.TeamBoard
 import fairylight.core.team.TeamMessage
 import fairylight.sunken.dev.R
 import fairylight.sunken.dev.ui.common.AppTopBar
@@ -61,6 +63,8 @@ data class HistoryItem(
     val zone: ZoneId? = null,
     val text: String? = null,
     val team: TeamMessage? = null,
+    /** For a chat message: how the team's chat shows it now, after its sender's edits or delete. */
+    val chat: ChatMessage? = null,
 )
 
 /**
@@ -68,24 +72,49 @@ data class HistoryItem(
  * with [readTeam] / [readWrist] (a team phone's keys); what they cannot open stays encrypted.
  */
 fun historyOf(held: List<Envelope>, nowWall: Long, readTeam: (Body) -> TeamMessage?, readWrist: (WristNumber) -> String?): List<HistoryItem> =
-    held.map { env ->
-        val at = nowWall - env.ageMillis
-        val id = env.id.value
-        when (val body = env.body) {
-            is GuestAlert -> HistoryItem(id, at, HistoryKind.HELP_CALL, encrypted = false, zone = body.zone)
-            is AlertReply -> HistoryItem(id, at, if (body.kind == ReplyKind.COMING) HistoryKind.COMING else HistoryKind.RECEIVED, encrypted = false)
-            is WristNumber -> readWrist(body).let { HistoryItem(id, at, HistoryKind.IDENTITY, encrypted = true, readable = it != null, text = it) }
-            is TeamPayload -> readTeam(body).let { HistoryItem(id, at, HistoryKind.TEAM, encrypted = true, readable = it != null, team = it) }
-            is TeamHeartbeat -> readTeam(body).let {
-                // Heartbeats also repeat a member's status; that reads as the team message it is.
-                val kind = if (it is TeamMessage.Status) HistoryKind.TEAM else HistoryKind.NETWORK
-                HistoryItem(id, at, kind, encrypted = true, readable = it != null, team = it)
-            }
-            is PublicAlert -> HistoryItem(id, at, HistoryKind.PUBLIC, encrypted = false, text = body.text)
-            is PublicAlertWithdrawal -> HistoryItem(id, at, HistoryKind.PUBLIC_REMOVED, encrypted = false)
-            is GuestCancel -> HistoryItem(id, at, HistoryKind.CANCELLED, encrypted = false)
+    held.map { historyItemOf(it, nowWall, readTeam, readWrist) }.sortedByDescending { it.atWall }.let(::withChatState)
+
+/** One held message as the history shows it, read like in [historyOf], before [withChatState]. */
+fun historyItemOf(env: Envelope, nowWall: Long, readTeam: (Body) -> TeamMessage?, readWrist: (WristNumber) -> String?): HistoryItem {
+    val at = nowWall - env.ageMillis
+    val id = env.id.value
+    return when (val body = env.body) {
+        is GuestAlert -> HistoryItem(id, at, HistoryKind.HELP_CALL, encrypted = false, zone = body.zone)
+        is AlertReply -> HistoryItem(id, at, if (body.kind == ReplyKind.COMING) HistoryKind.COMING else HistoryKind.RECEIVED, encrypted = false)
+        is WristNumber -> readWrist(body).let { HistoryItem(id, at, HistoryKind.IDENTITY, encrypted = true, readable = it != null, text = it) }
+        is TeamPayload -> readTeam(body).let { HistoryItem(id, at, HistoryKind.TEAM, encrypted = true, readable = it != null, team = it) }
+        is TeamHeartbeat -> readTeam(body).let {
+            // Heartbeats also repeat a member's status; that reads as the team message it is.
+            val kind = if (it is TeamMessage.Status) HistoryKind.TEAM else HistoryKind.NETWORK
+            HistoryItem(id, at, kind, encrypted = true, readable = it != null, team = it)
         }
-    }.sortedByDescending { it.atWall }
+        is PublicAlert -> HistoryItem(id, at, HistoryKind.PUBLIC, encrypted = false, text = body.text)
+        is PublicAlertWithdrawal -> HistoryItem(id, at, HistoryKind.PUBLIC_REMOVED, encrypted = false)
+        is GuestCancel -> HistoryItem(id, at, HistoryKind.CANCELLED, encrypted = false)
+    }
+}
+
+/**
+ * Chat messages as the team's chat shows them (TeamBoard): a message's row has its latest text or
+ * says it was deleted, never the deleted text, and edits, deletes, reactions and pins are no rows of their own.
+ */
+fun withChatState(items: List<HistoryItem>): List<HistoryItem> {
+    val changes = items.filter {
+        it.team is TeamMessage.Broadcast || it.team is TeamMessage.BroadcastEdit || it.team is TeamMessage.BroadcastDelete ||
+            it.team is TeamMessage.BroadcastReaction || it.team is TeamMessage.BroadcastPin
+    }
+    if (changes.isEmpty()) return items
+    val board = TeamBoard(capacity = changes.size)
+    changes.forEach { board.onMessage(it.team!!) }
+    val chat = board.broadcasts.value.associateBy { it.id }
+    return items.mapNotNull { item ->
+        when (val message = item.team) {
+            is TeamMessage.BroadcastEdit, is TeamMessage.BroadcastDelete, is TeamMessage.BroadcastReaction, is TeamMessage.BroadcastPin -> null
+            is TeamMessage.Broadcast -> item.copy(chat = chat[message.id])
+            else -> item
+        }
+    }
+}
 
 /** Settings › Event history: every message received tonight, readable ones with their content. */
 @Composable
@@ -160,7 +189,16 @@ private fun detail(item: HistoryItem, zones: List<String>): String? {
         HistoryKind.IDENTITY, HistoryKind.PUBLIC -> item.text
         HistoryKind.TEAM -> when (val m = item.team) {
             is TeamMessage.Sighting -> stringResource(R.string.history_team_report, m.who ?: "?", zone(m.zone), m.reporter)
-            is TeamMessage.Broadcast -> stringResource(R.string.history_team_chat, m.from, m.text)
+            is TeamMessage.Broadcast -> {
+                val shown = item.chat
+                when {
+                    shown?.deleted == true -> stringResource(R.string.history_team_chat_deleted, m.from)
+                    shown?.edited == true -> stringResource(R.string.history_team_chat_edited, m.from, shown.text)
+                    else -> stringResource(R.string.history_team_chat, m.from, m.text)
+                }
+            }
+            // Shown through the message they change (withChatState), or not at all (reactions, pins).
+            is TeamMessage.BroadcastEdit, is TeamMessage.BroadcastDelete, is TeamMessage.BroadcastReaction, is TeamMessage.BroadcastPin -> null
             is TeamMessage.Status -> stringResource(
                 when {
                     m.left -> R.string.note_status_left

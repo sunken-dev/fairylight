@@ -86,8 +86,10 @@ class TeamSession(
     private val beaconZoneSince: () -> Long = { 0L },
     /** Public alerts and withdrawals this phone sent; the node never hands them back, but the team list shows them too. */
     private val onOwnMessage: (Envelope) -> Unit = {},
-    /** The team resolved a call, here or on another phone; nobody needs to hear it any more. */
-    private val onResolved: (MessageId) -> Unit = {},
+    /** The team resolved a call, here or on another phone; nobody needs to hear it any more, also after a restart. */
+    private val onResolved: (TeamMessage.AlertResolved) -> Unit = {},
+    /** Resolutions of tonight's event kept from before a restart (ResolvedAlertStore). */
+    resolvedBefore: List<TeamMessage.AlertResolved> = emptyList(),
 ) : AutoCloseable {
     private val job = SupervisorJob(parent.coroutineContext[Job])
     private val scope = CoroutineScope(parent.coroutineContext + job)
@@ -126,6 +128,9 @@ class TeamSession(
     val olderCodeSeenAt: StateFlow<Long?> = _olderCodeSeenAt.asStateFlow()
 
     init {
+        // Before any message is read: a call this phone saw resolved before a restart may come back
+        // (its guest never learns it was resolved) and must not ring again.
+        resolvedBefore.forEach(::apply)
         scope.launch(start = CoroutineStart.UNDISPATCHED) { node.delivered.collect(::onDelivered) }
         // Messages that arrived before this session existed (e.g. while the phone was a guest, or
         // before a rejoin) are never delivered again: read them once. Readers ignore repeats by id.
@@ -192,11 +197,57 @@ class TeamSession(
         return sendAndApply(TeamMessage.Sighting(MessageId(random.nextLong()), wallClock(), cleaned, zone, plainName(), shortNote))
     }
 
-    suspend fun broadcast(text: String): Boolean {
+    /** A chat message to the team; [replyTo] names the message it answers. */
+    suspend fun broadcast(text: String, replyTo: MessageId? = null): Boolean {
         val trimmed = text.trim().take(TeamMessage.MAX_BROADCAST_LENGTH)
         if (trimmed.isEmpty()) return false
-        return sendAndApply(TeamMessage.Broadcast(MessageId(random.nextLong()), wallClock(), trimmed, myName(), memberId))
+        return sendAndApply(TeamMessage.Broadcast(MessageId(random.nextLong()), wallClock(), trimmed, myName(), memberId, replyTo))
     }
+
+    /** Changes this phone's own chat message [id] for everyone; false once it is no longer allowed (ChatMessage.changeableBy). */
+    suspend fun editBroadcast(id: MessageId, text: String): Boolean {
+        val trimmed = text.trim().take(TeamMessage.MAX_BROADCAST_LENGTH)
+        val at = wallClock()
+        if (trimmed.isEmpty() || !ownChangeable(id, at)) return false
+        return sendAndApply(TeamMessage.BroadcastEdit(id, at, trimmed, memberId))
+    }
+
+    /** Takes this phone's own chat message [id] back for everyone; the same rules as [editBroadcast]. */
+    suspend fun deleteBroadcast(id: MessageId): Boolean {
+        val at = wallClock()
+        if (!ownChangeable(id, at)) return false
+        return sendAndApply(TeamMessage.BroadcastDelete(id, at, memberId))
+    }
+
+    /**
+     * This phone's reaction to the chat message [id], for every team phone; [emoji] null takes it
+     * back. False for a message not on this phone, a deleted one, or more than an emoji's length.
+     */
+    suspend fun react(id: MessageId, emoji: String?): Boolean {
+        if (emoji != null && (emoji.isBlank() || emoji.length > TeamMessage.MAX_REACTION_LENGTH)) return false
+        val message = board.broadcasts.value.firstOrNull { it.id == id }
+        if (message == null || message.deleted) return false
+        return sendAndApply(TeamMessage.BroadcastReaction(id, wallClock(), memberId, myName(), emoji))
+    }
+
+    /**
+     * Pins the chat message [id] for the whole team, or unpins it; false for a message not on this
+     * phone or deleted. With [TeamBoard.MAX_PINNED] pinned already, the oldest pin is taken back first,
+     * so it never comes back when a newer one is unpinned.
+     */
+    suspend fun pin(id: MessageId, pinned: Boolean): Boolean {
+        val message = board.broadcasts.value.firstOrNull { it.id == id }
+        if (message == null || message.deleted) return false
+        val at = wallClock()
+        val shown = board.pinned.value
+        if (pinned && shown.none { it.id == id } && shown.size >= TeamBoard.MAX_PINNED) {
+            sendAndApply(TeamMessage.BroadcastPin(shown.last().id, at, memberId, myName(), pinned = false))
+        }
+        return sendAndApply(TeamMessage.BroadcastPin(id, at, memberId, myName(), pinned))
+    }
+
+    private fun ownChangeable(id: MessageId, at: Long): Boolean =
+        board.broadcasts.value.firstOrNull { it.id == id }?.changeableBy(memberId, at) == true
 
     /** Sends the status again, e.g. after the name or pronouns changed. */
     suspend fun refreshStatus() {
@@ -354,7 +405,7 @@ class TeamSession(
         when (message) {
             is TeamMessage.AlertResolved -> {
                 inbox.onTeamMessage(message)
-                onResolved(message.alertId)
+                onResolved(message)
             }
             is TeamMessage.AlertZone, is TeamMessage.Coming -> inbox.onTeamMessage(message)
             is TeamMessage.BeaconZone -> onBeaconZoneMessage(message)
@@ -365,7 +416,9 @@ class TeamSession(
                 val note = message.note?.let { fairylight.core.event.cleanFreeText(it, TeamMessage.MAX_SIGHTING_NOTE_LENGTH) }?.takeIf { it.isNotEmpty() }
                 sightings.add(SightingEntry(message.id, who, message.zone, message.reporter, message.atWall, note))
             }
-            is TeamMessage.Broadcast, is TeamMessage.Status, is TeamMessage.Missing, is TeamMessage.Found -> board.onMessage(message)
+            is TeamMessage.Broadcast, is TeamMessage.BroadcastEdit, is TeamMessage.BroadcastDelete, is TeamMessage.BroadcastReaction, is TeamMessage.BroadcastPin,
+            is TeamMessage.Status, is TeamMessage.Missing, is TeamMessage.Found,
+            -> board.onMessage(message)
         }
     }
 

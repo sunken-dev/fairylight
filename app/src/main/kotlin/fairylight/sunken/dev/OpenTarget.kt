@@ -4,7 +4,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 
-/** Where tapping a notification leads inside the app. */
+/** Where tapping a notification or the widget leads inside the app. */
 enum class OpenTarget {
     /** The home screen of the phone's mode: start, guest or team home. */
     HOME,
@@ -16,10 +16,13 @@ enum class OpenTarget {
     TEAM_CHAT,
 
     /** The team home on its Team tab (teammates and their status). */
-    TEAM_STATUS;
+    TEAM_STATUS,
+
+    /** The code scanner over the home, to join an event. */
+    SCAN;
 
     /**
-     * The tap action of a notification: brings the running app forward (MainActivity is
+     * The tap action of a notification or the widget: brings the running app forward (MainActivity is
      * single-task) and tells it where to go. Each target has its own request code, so taps of
      * different notifications never replace each other.
      */
@@ -36,7 +39,7 @@ enum class OpenTarget {
         private const val EXTRA = "fairylight.open"
         private const val REQUEST_CODE_BASE = 100
 
-        /** The target a notification tap asked for; null for any other way of opening the app. */
+        /** The target a tap asked for; null for any other way of opening the app. */
         fun from(intent: Intent?): OpenTarget? = intent?.getStringExtra(EXTRA)?.let { name -> entries.firstOrNull { it.name == name } }
     }
 }

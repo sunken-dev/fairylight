@@ -9,7 +9,7 @@ import fairylight.core.team.SightingEntry
 import fairylight.core.team.TeamAlert
 import fairylight.core.team.MemberStatus
 import fairylight.core.team.MissingPerson
-import fairylight.core.team.TeamMessage
+import fairylight.core.team.ChatMessage
 
 /** A sighting with the earlier sightings of the same person, newest first. */
 data class SightingRow(val entry: SightingEntry, val earlier: List<SightingEntry>)
@@ -22,7 +22,7 @@ data class TeamUi(
     val myZone: ZoneId?,
     val monoNow: Long,
     val wallNow: Long,
-    val broadcasts: List<TeamMessage.Broadcast> = emptyList(),
+    val broadcasts: List<ChatMessage> = emptyList(),
     val statuses: List<MemberStatus> = emptyList(),
     val missing: List<MissingPerson> = emptyList(),
     val busy: Boolean = false,
@@ -32,6 +32,8 @@ data class TeamUi(
     val publicAlerts: List<ShownPublicAlert> = emptyList(),
     /** This phone's member id, to tell its own chat messages from others'. */
     val myMember: Long? = null,
+    /** The chat messages pinned for the whole team, the newest pin first. */
+    val pinned: List<fairylight.core.team.PinnedMessage> = emptyList(),
     /** Battery of teammates and beacons by member id, from their newest heartbeat. */
     val batteries: Map<Long, BatteryLevel> = emptyMap(),
     /** The message waiting for its undo window: its card shows it as pending. */
@@ -50,6 +52,16 @@ data class TeamActions(
     val report: (who: String?, zone: ZoneId, note: String?) -> Unit = { _, _, _ -> },
     val setMyZone: (ZoneId) -> Unit = {},
     val broadcast: (String) -> Unit = {},
+    /** A chat message answering the message [to]. */
+    val reply: (text: String, to: MessageId) -> Unit = { _, _ -> },
+    /** New text for this phone's own chat message; false when the team phones would not take it (too late). */
+    val editBroadcast: suspend (MessageId, String) -> Boolean = TAKEN_EDIT,
+    /** Deletes this phone's own chat message; false when the team phones would not take it (too late). */
+    val deleteBroadcast: suspend (MessageId) -> Boolean = TAKEN_DELETE,
+    /** Pins a chat message for the whole team, or unpins it. */
+    val pin: (MessageId, Boolean) -> Unit = { _, _ -> },
+    /** This phone's reaction to a chat message; null takes it back. */
+    val react: (MessageId, String?) -> Unit = { _, _ -> },
     val setBusy: (Boolean) -> Unit = {},
     val reportMissing: (who: String, note: String) -> Unit = { _, _ -> },
     val markFound: (MessageId) -> Unit = {},
@@ -62,6 +74,10 @@ data class TeamActions(
     /** Keeps a held-back message (resolved, found) from going out. */
     val undo: () -> Unit = {},
 )
+
+// One instance each, so TeamActions() equals TeamActions() (a suspend lambda is a new object each time).
+private val TAKEN_EDIT: suspend (MessageId, String) -> Boolean = { _, _ -> true }
+private val TAKEN_DELETE: suspend (MessageId) -> Boolean = { true }
 
 /** The batteries the newest heartbeats report, by member id; devices without one are left out. */
 fun batteriesOf(devices: List<NetworkDevice>): Map<Long, BatteryLevel> =

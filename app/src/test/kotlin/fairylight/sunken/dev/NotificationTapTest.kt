@@ -62,7 +62,7 @@ class NotificationTapTest {
         val event = fairylight.core.event.EventInfo(fairylight.core.EventId(1), "Party", 0, 3_600_000, 1, listOf("Bar"))
         val poster = fairylight.sunken.dev.team.NotePoster(app) { event }
         val person = fairylight.core.team.MissingPerson(MessageId(9), "Alex", "", "Sam", 10)
-        val chat = fairylight.core.team.TeamMessage.Broadcast(MessageId(3), 10, "Meet at the bar", "Kim", member = 3)
+        val chat = fairylight.core.team.ChatMessage(MessageId(3), 10, "Meet at the bar", "Kim", member = 3)
         poster.apply(listOf(
             fairylight.sunken.dev.team.NoteChange.Show(fairylight.sunken.dev.team.MissingNote(person)),
             fairylight.sunken.dev.team.NoteChange.Show(fairylight.sunken.dev.team.ChatNote(listOf(chat))),

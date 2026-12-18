@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The widget without an event: an outlined, open slot instead of the call widget's filled card. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="@color/night" />
+    <stroke
+        android:width="2dp"
+        android:color="@color/lavender"
+        android:dashWidth="8dp"
+        android:dashGap="6dp" />
+    <corners android:radius="24dp" />
+</shape>

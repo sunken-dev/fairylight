@@ -17,9 +17,40 @@ sealed interface TeamMessage {
     /** A team member closed a guest alert. */
     data class AlertResolved(val alertId: MessageId, override val atWall: Long, val by: String) : TeamMessage
 
-    /** A short text to every team phone. */
-    /** A chat message to the team; [member] is the sender phone's member id (as in [Status]), so a phone recognises its own messages. */
-    data class Broadcast(val id: MessageId, override val atWall: Long, val text: String, val from: String, val member: Long = 0) : TeamMessage
+    /**
+     * A chat message to the team; [member] is the sender phone's member id (as in [Status]), so a
+     * phone recognises its own messages. [replyTo] names the chat message it answers, if any.
+     */
+    data class Broadcast(
+        val id: MessageId,
+        override val atWall: Long,
+        val text: String,
+        val from: String,
+        val member: Long = 0,
+        val replyTo: MessageId? = null,
+    ) : TeamMessage
+
+    /**
+     * New [text] for the chat message [broadcastId]. Only the sending phone ([member] as in the
+     * original) may edit, and only within [EDIT_WINDOW_MILLIS] of the original (TeamBoard).
+     */
+    data class BroadcastEdit(val broadcastId: MessageId, override val atWall: Long, val text: String, val member: Long) : TeamMessage
+
+    /** Takes the chat message [broadcastId] back for everyone; the same rules as [BroadcastEdit]. */
+    data class BroadcastDelete(val broadcastId: MessageId, override val atWall: Long, val member: Long) : TeamMessage
+
+    /**
+     * [member]'s reaction to the chat message [broadcastId]: one [emoji], or null once taken back.
+     * [name] is the member's name as the others see it. Each member has one reaction per message;
+     * their newest counts (TeamBoard).
+     */
+    data class BroadcastReaction(val broadcastId: MessageId, override val atWall: Long, val member: Long, val name: String, val emoji: String?) : TeamMessage
+
+    /**
+     * [member] pins the chat message [broadcastId] for the whole team, replacing any earlier pin, or
+     * unpins it ([pinned] false). [name] as in [BroadcastReaction]. The newest pin counts (TeamBoard).
+     */
+    data class BroadcastPin(val broadcastId: MessageId, override val atWall: Long, val member: Long, val name: String, val pinned: Boolean) : TeamMessage
 
     /** Free or busy, with the member's name and optional pronouns; [member] is a random id per phone and event, so equal names do not collide. */
     data class Status(val member: Long, override val atWall: Long, val name: String, val busy: Boolean, val pronouns: String? = null, val left: Boolean = false, val offDuty: Boolean = false) : TeamMessage
@@ -75,6 +106,12 @@ sealed interface TeamMessage {
         /** A team member as shown to the others: name, optionally with pronouns. */
         const val MAX_NAME_LENGTH = 40
         const val MAX_BROADCAST_LENGTH = 200
+
+        /** How long after sending a chat message its sender may still edit or delete it. */
+        const val EDIT_WINDOW_MILLIS = 5 * 60_000L
+
+        /** UTF-16 units of a reaction: room for the longest emoji sequences, such as a family or a flag. */
+        const val MAX_REACTION_LENGTH = 16
         const val MAX_NOTE_LENGTH = 120
         const val MAX_PRONOUNS_LENGTH = 16
         const val MAX_HEARD = 40

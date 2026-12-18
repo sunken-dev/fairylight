@@ -69,12 +69,62 @@ class CodesScreenTest {
         assertEquals(null, fairylight.sunken.dev.nfc.NfcInvite.offered)
         rule.runOnIdle { owner.registry.currentState = androidx.lifecycle.Lifecycle.State.RESUMED }
         rule.waitForIdle()
+        // The team code is never offered just by being on screen.
         rule.onNodeWithText("Team code").performClick()
         rule.waitForIdle()
-        assertTrue(fairylight.sunken.dev.nfc.NfcInvite.offered!!.startsWith("FLT1:"))
+        assertEquals(null, fairylight.sunken.dev.nfc.NfcInvite.offered)
+        rule.onNodeWithText("Guest code").performClick()
+        rule.waitForIdle()
         shown = false
         rule.waitForIdle()
         assertEquals(null, fairylight.sunken.dev.nfc.NfcInvite.offered)
+    }
+
+    private fun showWithNfc() {
+        rule.setContent { FairylightTheme { CodesContent(team = team, onShareEntrance = {}, onNewVersion = {}, offerByNfc = true) } }
+    }
+
+    private fun slideToTheEnd(label: String) {
+        val slider = rule.onNodeWithContentDescription(label)
+        slider.performTouchInput { swipe(centerLeft + Offset(40f, 0f), center, durationMillis = 400) }
+        rule.waitForIdle()
+        assertEquals("sliding halfway hands out nothing", null, fairylight.sunken.dev.nfc.NfcInvite.offered)
+        slider.performTouchInput { swipe(centerLeft + Offset(40f, 0f), centerRight + Offset(40f, 0f), durationMillis = 400) }
+        rule.waitForIdle()
+    }
+
+    @Test
+    fun the_team_code_goes_by_nfc_only_after_the_warning_and_a_full_slide_until_stopped() {
+        showWithNfc()
+        rule.onNodeWithText("Team code").performClick()
+
+        rule.onNodeWithText("Share by NFC").performScrollTo().performClick()
+        rule.onNodeWithText("Hold your phone only to the phone of someone you trust", substring = true).assertIsDisplayed()
+        slideToTheEnd("Slide or hold to share")
+
+        assertTrue(fairylight.sunken.dev.nfc.NfcInvite.offered!!.startsWith("FLT1:"))
+        rule.onNodeWithText("Hold both phones back to back now.", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("Stop sharing by NFC").performScrollTo().performClick()
+        rule.waitForIdle()
+        assertEquals(null, fairylight.sunken.dev.nfc.NfcInvite.offered)
+    }
+
+    @Test
+    fun leaving_the_team_tab_ends_sharing_the_team_code_by_nfc() {
+        showWithNfc()
+        rule.onNodeWithText("Team code").performClick()
+        rule.onNodeWithText("Share by NFC").performScrollTo().performClick()
+        slideToTheEnd("Slide or hold to share")
+
+        rule.onNodeWithText("Guest code").performScrollTo().performClick()
+        rule.waitForIdle()
+        val offered = fairylight.sunken.dev.nfc.NfcInvite.offered
+        rule.onNodeWithText("Team code").performScrollTo().performClick()
+        rule.waitForIdle()
+
+        assertTrue("the guest code instead: ${offered}", offered!!.startsWith("https://fairylight.sunken.dev/e#"))
+        assertEquals(null, fairylight.sunken.dev.nfc.NfcInvite.offered)
+        rule.onNodeWithText("Share by NFC").assertExists()
     }
 
     @Test

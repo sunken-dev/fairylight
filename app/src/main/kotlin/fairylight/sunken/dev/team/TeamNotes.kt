@@ -7,14 +7,14 @@ import fairylight.core.team.MissingPerson
 import fairylight.core.team.SightingEntry
 import fairylight.core.team.TeamAlert
 import fairylight.core.team.TeamAlertPhase
-import fairylight.core.team.TeamMessage
+import fairylight.core.team.ChatMessage
 
 /** What a team phone knows right now, as far as notifications care. */
 data class TeamState(
     val alerts: List<TeamAlert> = emptyList(),
     val sightings: List<SightingEntry> = emptyList(),
     val missing: List<MissingPerson> = emptyList(),
-    val broadcasts: List<TeamMessage.Broadcast> = emptyList(),
+    val broadcasts: List<ChatMessage> = emptyList(),
     val statuses: List<MemberStatus> = emptyList(),
 )
 
@@ -37,7 +37,7 @@ data class ReportNote(val entry: SightingEntry) : Note {
 }
 
 /** The chat messages from others not seen yet, oldest first. */
-data class ChatNote(val messages: List<TeamMessage.Broadcast>) : Note {
+data class ChatNote(val messages: List<ChatMessage>) : Note {
     override val tag get() = CHAT_TAG
 }
 
@@ -82,7 +82,7 @@ class TeamNotes(private val myMember: Long?, private val isOwn: (MessageId) -> B
 
     /** Members announced as in guest mode: no longer listed, but their note still goes when People is looked at. */
     private val guestModeShown = LinkedHashSet<Long>()
-    private val unseenChat = ArrayList<TeamMessage.Broadcast>()
+    private val unseenChat = ArrayList<ChatMessage>()
 
     @Synchronized
     fun update(state: TeamState): List<NoteChange> {
@@ -106,10 +106,20 @@ class TeamNotes(private val myMember: Long?, private val isOwn: (MessageId) -> B
             changes += NoteChange.Show(note)
         }
         val chatBefore = before.broadcasts.map { it.id }.toSet()
-        val newChat = state.broadcasts.filter { it.id !in chatBefore && it.member != myMember }.sortedBy { it.atWall }
+        val newChat = state.broadcasts.filter { it.id !in chatBefore && it.member != myMember && !it.deleted }.sortedBy { it.atWall }.map(::withoutReactions)
+        // The note follows edits and deletes: it never shows words their sender took back. Reactions leave it alone.
+        val chatNow = state.broadcasts.associateBy { it.id }
+        val unseenNow = unseenChat.mapNotNull { (chatNow[it.id] ?: it).takeUnless(ChatMessage::deleted)?.let(::withoutReactions) }
+        val unseenChanged = unseenNow != unseenChat
+        if (unseenChanged) {
+            unseenChat.clear()
+            unseenChat += unseenNow
+        }
         if (newChat.isNotEmpty() && visibleTab != NoteTab.CHAT) {
             unseenChat += newChat
             changes += NoteChange.Show(ChatNote(unseenChat.toList()))
+        } else if (unseenChanged) {
+            changes += if (unseenChat.isEmpty()) NoteChange.Cancel(CHAT_TAG) else NoteChange.Show(ChatNote(unseenChat.toList()))
         }
         val statusBefore = before.statuses.associateBy { it.member }
         if (visibleTab != NoteTab.TEAM) {
@@ -202,3 +212,5 @@ class PublicNotes {
             before.filter { it.id !in nowIds }.map { NoteChange.Cancel(PublicNote(it).tag) }
     }
 }
+
+private fun withoutReactions(message: ChatMessage): ChatMessage = if (message.reactions.isEmpty()) message else message.copy(reactions = emptyList())

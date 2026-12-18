@@ -10,8 +10,14 @@ class TeamMessageFixturesTest {
     private val current = Fixtures.load("current/team-messages.txt")
     private val v010 = Fixtures.load("v0.1.0/team-messages.txt")
 
-    /** Heartbeats carry the battery since v0.2.0, and the off-duty status is newer too; v0.1.0 drops both. */
-    private val newerThanV010 = setOf("neighbors", "neighbors-without-battery", "status-off-duty")
+    /** Kinds v0.1.0 did not know at all: the off-duty status and chat replies, edits, deletes, reactions and pins. */
+    private val unknownToV010 = setOf(
+        "status-off-duty", "broadcast-reply", "broadcast-edit", "broadcast-delete",
+        "broadcast-reaction", "broadcast-reaction-taken-back", "broadcast-pin", "broadcast-unpin",
+    )
+
+    /** Heartbeats carry the battery since v0.2.0; v0.1.0 wrote them without. */
+    private val newerThanV010 = setOf("neighbors", "neighbors-without-battery") + unknownToV010
 
     @Test
     fun every_current_team_message_decodes_to_its_content() {
@@ -32,7 +38,7 @@ class TeamMessageFixturesTest {
         val decoded = v010.mapValues { (_, hex) -> TeamCodec.decode(Fixtures.hex(hex)) }
 
         val withoutBattery = (WireSamples.teamMessages.getValue("neighbors") as TeamMessage.Neighbors).copy(battery = null, charging = false)
-        assertEquals(WireSamples.teamMessages - "status-off-duty" + ("neighbors" to withoutBattery), decoded)
+        assertEquals(WireSamples.teamMessages - unknownToV010 + ("neighbors" to withoutBattery), decoded)
     }
 
     @Test

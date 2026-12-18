@@ -17,7 +17,18 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -47,11 +58,53 @@ import androidx.compose.ui.res.painterResource
 import fairylight.sunken.dev.ui.theme.LocalReducedMotion
 
 /**
- * Messages from the team, newest first, as a swipeable row of cards. Every card shows its whole
- * message; the row is as tall as the longest card, so swiping never moves the screen.
+ * Messages from the team on the guest home: the newest in one line, so it stays in view under the
+ * firefly on small phones, also during a call; a tap opens every message in full
+ * ([PublicAlertCarousel]) and a tap on a card closes them again.
  */
 @Composable
-fun PublicAlertCarousel(alerts: List<ShownPublicAlert>, modifier: Modifier = Modifier) {
+fun PublicAlerts(alerts: List<ShownPublicAlert>, modifier: Modifier = Modifier) {
+    if (alerts.isEmpty()) return
+    var open by rememberSaveable { mutableStateOf(false) }
+    if (open) PublicAlertCarousel(alerts, modifier, onClose = { open = false }) else PublicAlertLine(alerts, onOpen = { open = true }, modifier)
+}
+
+/** The newest message in one line, how many more there are, and a tap to see them all. */
+@Composable
+private fun PublicAlertLine(alerts: List<ShownPublicAlert>, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+    val openLabel = pluralStringResource(R.plurals.public_alerts_open, alerts.size, alerts.size)
+    val position = stringResource(R.string.public_alert_position, 1, alerts.size)
+    Card(
+        modifier = modifier.fillMaxWidth()
+            .semantics(mergeDescendants = true) {
+                liveRegion = LiveRegionMode.Polite
+                if (alerts.size > 1) stateDescription = position
+            }
+            .clip(MaterialTheme.shapes.card)
+            .clickable(onClickLabel = openLabel, onClick = onOpen),
+        shape = MaterialTheme.shapes.card,
+        border = feedCardBorder(urgent = true),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer, contentColor = MaterialTheme.colorScheme.onErrorContainer),
+    ) {
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(painterResource(R.drawable.ic_kind_public), contentDescription = null)
+            // Screen readers get the whole message.
+            Text(alerts.first().text, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 12.dp))
+            if (alerts.size > 1) {
+                Text(stringResource(R.string.public_alerts_more, alerts.size - 1), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(start = 8.dp).clearAndSetSemantics {})
+            }
+            Icon(Icons.Filled.KeyboardArrowDown, contentDescription = null, modifier = Modifier.padding(start = 4.dp))
+        }
+    }
+}
+
+/**
+ * Messages from the team, newest first, as a swipeable row of cards. Every card shows its whole
+ * message; the row is as tall as the longest card, so swiping never moves the screen. [onClose]:
+ * a tap on a card closes them, and each card ends in an up arrow to say so.
+ */
+@Composable
+fun PublicAlertCarousel(alerts: List<ShownPublicAlert>, modifier: Modifier = Modifier, onClose: (() -> Unit)? = null) {
     if (alerts.isEmpty()) return
     val pager = rememberPagerState { alerts.size }
     val reducedMotion = LocalReducedMotion.current
@@ -68,7 +121,7 @@ fun PublicAlertCarousel(alerts: List<ShownPublicAlert>, modifier: Modifier = Mod
             val tallest = tallestCard.height(constraints.maxWidth, density, fontScale) {
                 alerts.indices.maxOf { i ->
                     subcompose("measure-${alerts[i].id.value}") {
-                        Box(Modifier.clearAndSetSemantics {}) { PublicAlertCard(alerts[i], i, alerts.size, live = false) }
+                        Box(Modifier.clearAndSetSemantics {}) { PublicAlertCard(alerts[i], i, alerts.size, live = false, onClose = onClose) }
                     }.maxOf { it.measure(loose).height }
                 }
             }
@@ -78,7 +131,7 @@ fun PublicAlertCarousel(alerts: List<ShownPublicAlert>, modifier: Modifier = Mod
                     key = { shown[it].id.value },
                     pageSpacing = 12.dp,
                     modifier = Modifier.fillMaxWidth().height(tallest.toDp()),
-                ) { page -> PublicAlertCard(shown[page], page, shown.size, live = page == 0, modifier = Modifier.fillMaxSize()) }
+                ) { page -> PublicAlertCard(shown[page], page, shown.size, live = page == 0, modifier = Modifier.fillMaxSize(), onClose = onClose) }
             }.map { it.measure(loose) }
             layout(constraints.maxWidth, row.maxOf { it.height }) { row.forEach { it.place(0, 0) } }
         }
@@ -117,14 +170,15 @@ private fun PagePosition(pager: PagerState, count: Int) {
 
 /** Styled like an urgent card in the team's alert list: icon, the whole message with the time at its end. */
 @Composable
-private fun PublicAlertCard(alert: ShownPublicAlert, index: Int, count: Int, live: Boolean, modifier: Modifier = Modifier) {
+private fun PublicAlertCard(alert: ShownPublicAlert, index: Int, count: Int, live: Boolean, modifier: Modifier = Modifier, onClose: (() -> Unit)? = null) {
     val position = stringResource(R.string.public_alert_position, index + 1, count)
+    val closeLabel = stringResource(R.string.public_alerts_close)
     Card(
         modifier = modifier.semantics(mergeDescendants = true) {
             if (live) liveRegion = LiveRegionMode.Polite
             // The position is extra state: the text itself stays what TalkBack reads.
             if (count > 1) stateDescription = position
-        },
+        }.then(if (onClose != null) Modifier.clip(MaterialTheme.shapes.card).clickable(onClickLabel = closeLabel, onClick = onClose) else Modifier),
         shape = MaterialTheme.shapes.card,
         border = feedCardBorder(urgent = true),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer, contentColor = MaterialTheme.colorScheme.onErrorContainer),
@@ -133,6 +187,7 @@ private fun PublicAlertCard(alert: ShownPublicAlert, index: Int, count: Int, liv
             KindBadge(painterResource(R.drawable.ic_kind_public), urgent = true)
             Text(alert.text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f).padding(start = 12.dp))
             Text(clockTime(alert.atWall), style = MaterialTheme.typography.labelMedium.merge(TabularNumbers), modifier = Modifier.padding(start = 8.dp, top = 2.dp))
+            if (onClose != null) Icon(Icons.Filled.KeyboardArrowUp, contentDescription = null, modifier = Modifier.padding(start = 4.dp))
         }
     }
 }
