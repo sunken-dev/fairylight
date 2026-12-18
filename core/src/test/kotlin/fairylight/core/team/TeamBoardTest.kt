@@ -106,6 +106,15 @@ class TeamBoardTest {
     }
 
     @Test
+    fun at_most_eight_changes_wait_for_a_message_that_has_not_arrived() {
+        (1..9).forEach { board.onMessage(TeamMessage.BroadcastEdit(MessageId(1), 10 * minute + it, "Edit $it", member = kim)) }
+
+        board.onMessage(original)
+
+        assertEquals("Edit 8", board.broadcasts.value.single().text, "the ninth waiting edit was not kept")
+    }
+
+    @Test
     fun a_deleted_message_stays_as_a_placeholder_without_its_text() {
         board.onMessage(original)
 
