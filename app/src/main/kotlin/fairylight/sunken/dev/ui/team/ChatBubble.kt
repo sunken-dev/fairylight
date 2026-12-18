@@ -154,21 +154,16 @@ internal fun ChatBubble(
             shape = shape,
             color = when {
                 flashed -> colors.tertiaryContainer
-                highlighted -> colors.secondaryContainer
                 mine -> colors.primaryContainer
                 else -> colors.surfaceContainerHigh
             },
             contentColor = when {
                 flashed -> colors.onTertiaryContainer
-                highlighted -> colors.onSecondaryContainer
                 mine -> colors.onPrimaryContainer
                 else -> colors.onSurface
             },
-            border = when {
-                currentMatch -> BorderStroke(2.dp, colors.primary)
-                highlighted -> BorderStroke(2.dp, colors.secondary)
-                else -> null
-            },
+            // The border is the current search match's alone; a highlighted sender gets an accent edge instead.
+            border = if (currentMatch) BorderStroke(2.dp, colors.primary) else null,
             modifier = Modifier.offset { IntOffset((pull * towardsMiddle).roundToInt(), 0) }
                 .widthIn(max = 300.dp)
                 .clip(shape)
@@ -184,24 +179,28 @@ internal fun ChatBubble(
                     )
                 },
         ) {
-            Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 6.dp)) {
-                if (showName) Text(broadcast.from, style = MaterialTheme.typography.labelLarge, color = colors.primary)
-                if (quote != null) QuoteInBubble(quote, mine, onShowOriginal)
-                val quiet = (if (mine) colors.onPrimaryContainer else colors.onSurfaceVariant).copy(alpha = 0.8f)
-                if (broadcast.deleted) {
-                    Text(stringResource(R.string.chat_deleted), style = MaterialTheme.typography.bodyLarge, fontStyle = FontStyle.Italic, color = quiet)
-                } else {
-                    // Light with dark text, so a match stands out on every bubble colour.
-                    val mark = SpanStyle(background = colors.primary, color = colors.onPrimary)
-                    Text(marked(broadcast.text, searchQuery, mark), style = MaterialTheme.typography.bodyLarge)
+            Row(Modifier.height(IntrinsicSize.Min)) {
+                if (highlighted) Box(Modifier.width(HIGHLIGHT_EDGE).fillMaxHeight().background(colors.tertiary))
+                // The edge takes the place of some padding, so the text stays where it was.
+                Column(Modifier.padding(start = if (highlighted) 12.dp - HIGHLIGHT_EDGE else 12.dp, end = 12.dp, top = 8.dp, bottom = 6.dp)) {
+                    if (showName) Text(broadcast.from, style = MaterialTheme.typography.labelLarge, color = colors.primary)
+                    if (quote != null) QuoteInBubble(quote, mine, onShowOriginal)
+                    val quiet = (if (mine) colors.onPrimaryContainer else colors.onSurfaceVariant).copy(alpha = 0.8f)
+                    if (broadcast.deleted) {
+                        Text(stringResource(R.string.chat_deleted), style = MaterialTheme.typography.bodyLarge, fontStyle = FontStyle.Italic, color = quiet)
+                    } else {
+                        // Light with dark text, so a match stands out on every bubble colour.
+                        val mark = SpanStyle(background = colors.primary, color = colors.onPrimary)
+                        Text(marked(broadcast.text, searchQuery, mark), style = MaterialTheme.typography.bodyLarge)
+                    }
+                    val time = clockTime(broadcast.atWall)
+                    Text(
+                        if (broadcast.edited && !broadcast.deleted) stringResource(R.string.chat_edited) + " · " + time else time,
+                        style = MaterialTheme.typography.labelSmall.merge(TabularNumbers),
+                        color = quiet,
+                        modifier = Modifier.align(Alignment.End),
+                    )
                 }
-                val time = clockTime(broadcast.atWall)
-                Text(
-                    if (broadcast.edited && !broadcast.deleted) stringResource(R.string.chat_edited) + " · " + time else time,
-                    style = MaterialTheme.typography.labelSmall.merge(TabularNumbers),
-                    color = quiet,
-                    modifier = Modifier.align(Alignment.End),
-                )
             }
         }
     }
@@ -253,6 +252,9 @@ internal fun QuoteLines(quote: Quote, modifier: Modifier = Modifier) {
         )
     }
 }
+
+/** The accent edge at the start of a highlighted sender's messages. */
+private val HIGHLIGHT_EDGE = 4.dp
 
 /** How far a message is pulled before letting go answers it. */
 private val REPLY_SWIPE = 64.dp

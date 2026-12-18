@@ -341,6 +341,26 @@ class ChatTabTest {
         bubble("On my way").assert(highlighted.not())
     }
 
+    private fun SemanticsNodeInteraction.pixel(x: androidx.compose.ui.unit.Dp, fromRight: Boolean = false): androidx.compose.ui.graphics.Color {
+        val image = captureToImage().toPixelMap()
+        val px = with(rule.density) { x.roundToPx() }
+        return image[if (fromRight) image.width - 1 - px else px, image.height / 2]
+    }
+
+    @Test
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun a_highlighted_sender_keeps_their_bubble_colour_and_gets_an_accent_edge() {
+        showChat(mine(2, "On my way"), message(1, "Meet at the bar", ago = 3 * minute))
+        val scheme = colors!!
+
+        bubble("Meet at the bar").performClick()
+        val bubble = rule.onNode(hasClickLabel("Stop highlighting"))
+
+        assertEquals("the teammate's colour stays", scheme.surfaceContainerHigh, bubble.pixel(4.dp, fromRight = true))
+        assertEquals("a leading edge in the accent colour", scheme.tertiary, bubble.pixel(2.dp))
+        assertEquals("own messages keep their edge", scheme.primaryContainer, bubble("On my way").pixel(2.dp))
+    }
+
     @Test
     fun tapping_a_message_of_the_highlighted_sender_again_removes_the_highlighting() {
         showChat(message(3, "Thanks", ago = minute), message(1, "Meet at the bar", ago = 3 * minute))
