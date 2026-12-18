@@ -490,7 +490,7 @@ class GuestHomeScreenTest {
     fun not_reachable_and_no_answer_show_as_one_message() {
         show(state(GuestPhase.SENT, noPeers = true, fallback = true))
 
-        rule.onNodeWithText("No answer yet, and the team can't be reached from here right now. A call goes out by itself once there's a connection. Go to the bar or the meeting point.")
+        rule.onNodeWithText("No answer yet, and the team can't be reached from here right now. Go to the bar or the meeting point.")
             .performScrollTo().assertIsDisplayed()
         rule.onNodeWithText("No answer yet. Go to the bar or the meeting point.").assertDoesNotExist()
         rule.onNodeWithText("Can't reach the team", substring = true).assertDoesNotExist()

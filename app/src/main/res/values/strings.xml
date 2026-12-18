@@ -27,7 +27,7 @@
     <string name="guest_state_coming">Someone is coming.</string>
     <string name="guest_no_peers">Can\'t reach the team from here right now. A call goes out by itself once there\'s a connection. Need help now? Go to the bar or the meeting point.</string>
     <string name="guest_fallback">No answer yet. Go to the bar or the meeting point.</string>
-    <string name="guest_no_peers_no_answer">No answer yet, and the team can\'t be reached from here right now. A call goes out by itself once there\'s a connection. Go to the bar or the meeting point.</string>
+    <string name="guest_no_peers_no_answer">No answer yet, and the team can\'t be reached from here right now. Go to the bar or the meeting point.</string>
     <string name="guest_no_code">Scan the guest code to see when the team has your call.</string>
     <string name="wrist_label">Wristband number (optional)</string>
     <string name="wrist_hint">Only the team can read it.</string>
