@@ -45,7 +45,7 @@ class SentHaptics(context: Context) {
     }
 }
 
-/** Warmer and colder on the Find screen, each felt in its own way, also with touch feedback off. */
+/** Warmer, colder and on target on the Find screen, each felt in its own way, also with touch feedback off. */
 class TrendHaptics(context: Context) {
     private val vibrator = systemVibrator(context)
 
@@ -53,12 +53,17 @@ class TrendHaptics(context: Context) {
 
     fun colder() = vibrator.play(COLDER)
 
+    fun onTarget() = vibrator.play(ON_TARGET)
+
     companion object {
         /** Three quick ticks. */
         val WARMER = longArrayOf(0, 30, 60, 30, 60, 30)
 
         /** One longer, dull buzz. */
         val COLDER = longArrayOf(0, 220)
+
+        /** One short tick: the arrow points straight at the phone. */
+        val ON_TARGET = longArrayOf(0, 25)
     }
 }
 

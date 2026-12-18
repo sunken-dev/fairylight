@@ -198,7 +198,17 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                 val zone = alerts.firstOrNull { it.id.value == key.alertId }?.zone?.value?.let { z ->
                     (findMode as? EventMode.Team)?.team?.event?.zones?.getOrNull(z)
                 }
-                FindScreen(find.trend, find.signal, zone, onBack = { backStack.removeLastOrNull() }, guessing = find.guessing)
+                FindScreen(
+                    find.trend, find.signal, zone,
+                    onBack = { backStack.removeLastOrNull() },
+                    guessing = find.guessing,
+                    distance = find.distance,
+                    sweep = find.sweep,
+                    sweepStale = find.sweepStale,
+                    arrowDegrees = find.arrowDegrees,
+                    calibrate = find.calibrate,
+                    onFindDirection = vm::startSweep,
+                )
             }
             entry<Route.TeamPractice> {
                 val eventName = stringResource(R.string.team_tour_event_name)

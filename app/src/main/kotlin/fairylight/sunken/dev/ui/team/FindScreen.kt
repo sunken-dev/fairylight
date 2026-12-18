@@ -16,6 +16,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.Button
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.State
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.graphics.drawscope.rotate
+import fairylight.core.find.Distance
+import fairylight.core.find.SweepResult
+import fairylight.core.find.relativeBearing
+import kotlin.math.abs
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -60,11 +71,25 @@ import fairylight.sunken.dev.ui.theme.LocalReducedMotion
 
 /**
  * Warmer/colder towards the phone that called (spec: Finding the person): a ring that fills as
- * the signal gets stronger, the trend in large words, and the zone as the fallback. A trend,
- * never a distance. Every part keeps its place, so nothing moves while the values change.
+ * the signal gets stronger, the trend in large words, the distance in words and the zone as the
+ * fallback. After one slow turn on the spot ([sweep]) an arrow inside the ring points the way,
+ * [arrowDegrees] relative to where this phone points; without a clear, fresh result there is no
+ * arrow. Every part keeps its place, so nothing moves while the values change.
  */
 @Composable
-fun FindScreen(trend: Trend, signal: Int?, zone: String?, onBack: () -> Unit, guessing: Boolean = false) {
+fun FindScreen(
+    trend: Trend,
+    signal: Int?,
+    zone: String?,
+    onBack: () -> Unit,
+    guessing: Boolean = false,
+    distance: Distance? = null,
+    sweep: SweepState = SweepState.Idle,
+    sweepStale: Boolean = false,
+    arrowDegrees: Float? = null,
+    calibrate: Boolean = false,
+    onFindDirection: () -> Unit = {},
+) {
     val context = LocalContext.current
     val haptics = remember(context) { TrendHaptics(context.applicationContext) }
     LaunchedEffect(trend) {
@@ -74,6 +99,8 @@ fun FindScreen(trend: Trend, signal: Int?, zone: String?, onBack: () -> Unit, gu
             else -> Unit
         }
     }
+    val onTarget = arrowDegrees != null && abs(arrowDegrees) <= ON_TARGET_DEGREES
+    LaunchedEffect(onTarget) { if (onTarget) haptics.onTarget() }
     Scaffold(
         containerColor = Color.Transparent,
         topBar = {
@@ -88,12 +115,12 @@ fun FindScreen(trend: Trend, signal: Int?, zone: String?, onBack: () -> Unit, gu
         Column(
             Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterVertically),
+            verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
         ) {
-            ProximityRing(trend, signal, Modifier.widthIn(max = 320.dp).fillMaxWidth())
+            ProximityRing(trend, signal, arrowDegrees, Modifier.widthIn(max = 260.dp).fillMaxWidth())
             ZoneChip(zone)
             // Reserved lines: the hint changes with the trend, the layout does not.
-            Column(Modifier.fillMaxWidth().heightIn(min = 96.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.fillMaxWidth().heightIn(min = 72.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     if (trend == Trend.LOST) {
                         if (zone != null) stringResource(R.string.find_lost_zone, zone) else stringResource(R.string.find_lost)
@@ -107,6 +134,109 @@ fun FindScreen(trend: Trend, signal: Int?, zone: String?, onBack: () -> Unit, gu
                     Text(stringResource(R.string.find_guessing), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
                 }
             }
+            DistanceWord(distance)
+            DirectionPanel(sweep, sweepStale, arrowDegrees, calibrate, onFindDirection)
+        }
+    }
+}
+
+private const val ON_TARGET_DEGREES = 15f
+
+/** Where the phone is, relative to where this phone points; the borders are the edges of each word. */
+internal enum class WayInWords(val text: Int) {
+    AHEAD(R.string.find_way_ahead),
+    SLIGHT_LEFT(R.string.find_way_slight_left),
+    SLIGHT_RIGHT(R.string.find_way_slight_right),
+    LEFT(R.string.find_way_left),
+    RIGHT(R.string.find_way_right),
+    BEHIND(R.string.find_way_behind),
+}
+
+internal fun wayInWords(relativeDegrees: Float): WayInWords {
+    val side = abs(relativeDegrees)
+    val right = relativeDegrees > 0
+    return when {
+        side <= 20f -> WayInWords.AHEAD
+        side <= 60f -> if (right) WayInWords.SLIGHT_RIGHT else WayInWords.SLIGHT_LEFT
+        side <= 135f -> if (right) WayInWords.RIGHT else WayInWords.LEFT
+        else -> WayInWords.BEHIND
+    }
+}
+
+/** The calibration prompt only while turning, or after a result that did not give a clear direction. */
+internal fun asksToCalibrate(calibrate: Boolean, sweep: SweepState): Boolean = calibrate && when (sweep) {
+    SweepState.Idle -> false
+    is SweepState.Sweeping -> true
+    is SweepState.Done -> !(sweep.result is SweepResult.Direction && sweep.result.clear)
+}
+
+/**
+ * The turned angle of the arrow, animated. It is continued past 180 degrees instead of wrapping,
+ * so crossing north never spins the arrow the long way round; the last angle is kept while there
+ * is no [target].
+ */
+@Composable
+internal fun rememberArrowAngle(target: Float?): State<Float> {
+    val reducedMotion = LocalReducedMotion.current
+    val last = remember { floatArrayOf(target ?: 0f) }
+    val unwrapped = if (target == null) last[0] else last[0] + relativeBearing(target, last[0])
+    SideEffect { last[0] = unwrapped }
+    return animateFloatAsState(unwrapped, if (reducedMotion) tween(0) else tween(250), label = "arrow angle")
+}
+
+@Composable
+private fun DistanceWord(distance: Distance?) {
+    // Always laid out, so the screen does not shift when the first word appears.
+    Box(Modifier.fillMaxWidth().heightIn(min = 32.dp), contentAlignment = Alignment.Center) {
+        if (distance != null) {
+            Text(
+                stringResource(
+                    when (distance) {
+                        Distance.NEAR -> R.string.find_distance_near
+                        Distance.NEARBY -> R.string.find_distance_nearby
+                        Distance.FAR -> R.string.find_distance_far
+                    },
+                ),
+                style = MaterialTheme.typography.titleLarge,
+                textAlign = TextAlign.Center,
+            )
+        }
+    }
+}
+
+@Composable
+private fun DirectionPanel(sweep: SweepState, sweepStale: Boolean, arrowDegrees: Float?, calibrate: Boolean, onFindDirection: () -> Unit) {
+    val body = MaterialTheme.typography.bodyLarge
+    Column(Modifier.fillMaxWidth().widthIn(max = 320.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        // Reserved lines: the words change with the sweep, the layout does not.
+        Column(Modifier.fillMaxWidth().heightIn(min = 88.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            when (sweep) {
+                SweepState.Idle -> Unit
+                is SweepState.Sweeping -> {
+                    Text(stringResource(R.string.find_sweep_turn), style = body, textAlign = TextAlign.Center)
+                    LinearProgressIndicator(progress = { sweep.progress }, modifier = Modifier.fillMaxWidth(0.6f))
+                }
+                is SweepState.Done -> {
+                    val result = sweep.result
+                    when {
+                        arrowDegrees != null && !sweepStale -> Text(
+                            stringResource(wayInWords(arrowDegrees).text),
+                            style = MaterialTheme.typography.headlineSmall,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        )
+                        result is SweepResult.Direction && result.clear -> Text(stringResource(R.string.find_again_hint), style = body, textAlign = TextAlign.Center)
+                        result is SweepResult.Direction -> Text(stringResource(R.string.find_sweep_rough), style = body, textAlign = TextAlign.Center)
+                        else -> Text(stringResource(R.string.find_sweep_unclear), style = body, textAlign = TextAlign.Center)
+                    }
+                }
+            }
+            if (asksToCalibrate(calibrate, sweep)) {
+                Text(stringResource(R.string.find_calibrate), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+            }
+        }
+        Button(onClick = onFindDirection, enabled = sweep !is SweepState.Sweeping, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(if (sweep is SweepState.Done) R.string.find_again else R.string.find_direction))
         }
     }
 }
@@ -118,7 +248,7 @@ private const val WEAK_DBM = -100
 private const val STRONG_DBM = -45
 
 @Composable
-private fun ProximityRing(trend: Trend, signal: Int?, modifier: Modifier) {
+private fun ProximityRing(trend: Trend, signal: Int?, arrowDegrees: Float?, modifier: Modifier) {
     val reducedMotion = LocalReducedMotion.current
     val scheme = MaterialTheme.colorScheme
     val target = when (trend) {
@@ -130,6 +260,8 @@ private fun ProximityRing(trend: Trend, signal: Int?, modifier: Modifier) {
     val color by animateColorAsState(target, if (reducedMotion) tween(0) else tween(400), label = "ring colour")
     val fill by animateFloatAsState(closeness(signal), if (reducedMotion) tween(0) else tween(600), label = "ring fill")
     val track = scheme.inactiveIndicator
+    val arrowAngle = rememberArrowAngle(arrowDegrees)
+    val arrowColor = scheme.onSurface
     val (icon, word) = when (trend) {
         Trend.WARMER -> Icons.Filled.KeyboardArrowUp to R.string.find_warmer
         Trend.COLDER -> Icons.Filled.KeyboardArrowDown to R.string.find_colder
@@ -139,6 +271,7 @@ private fun ProximityRing(trend: Trend, signal: Int?, modifier: Modifier) {
     val percent = (closeness(signal) * 100).toInt()
     val ringDescription = stringResource(R.string.find_closeness, percent)
     Box(modifier.aspectRatio(1f), contentAlignment = Alignment.Center) {
+        if (arrowDegrees != null) Box(Modifier.fillMaxSize().testTag("find-arrow"))
         Canvas(Modifier.fillMaxSize().clearAndSetSemantics { if (signal != null) contentDescription = ringDescription }) {
             val stroke = size.minDimension * 0.08f
             val inset = stroke / 2
@@ -147,6 +280,16 @@ private fun ProximityRing(trend: Trend, signal: Int?, modifier: Modifier) {
             drawCircle(color.copy(alpha = 0.10f + 0.20f * fill), radius = size.minDimension / 2 * (0.55f + 0.25f * fill))
             drawArc(track, startAngle = 135f, sweepAngle = 270f, useCenter = false, topLeft = Offset(inset, inset), size = arcSize, style = Stroke(stroke, cap = StrokeCap.Round))
             drawArc(color, startAngle = 135f, sweepAngle = 270f * fill, useCenter = false, topLeft = Offset(inset, inset), size = arcSize, style = Stroke(stroke, cap = StrokeCap.Round))
+            if (arrowDegrees != null) {
+                val radius = size.minDimension / 2
+                val arrow = Path().apply {
+                    moveTo(center.x, center.y - radius * 0.76f)
+                    lineTo(center.x + radius * 0.11f, center.y - radius * 0.56f)
+                    lineTo(center.x - radius * 0.11f, center.y - radius * 0.56f)
+                    close()
+                }
+                rotate(arrowAngle.value, center) { drawPath(arrow, arrowColor) }
+            }
         }
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
