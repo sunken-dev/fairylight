@@ -8,6 +8,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -646,5 +647,15 @@ class ChatTabTest {
         showChat(message(1, "Meet at the bar"))
 
         bubble("Meet at the bar").assert(SemanticsMatcher("long press shows actions") { it.config.getOrNull(SemanticsActions.OnLongClick)?.label == "Show actions" })
+    }
+
+    @Test
+    @Config(qualifiers = "w800dp-h360dp-land")
+    fun held_sideways_the_actions_stay_reachable() {
+        showChat(mine(1, "Meet at the bar"))
+
+        bubble("Meet at the bar").performTouchInput { longClick() }
+
+        listOf("Reply", "Copy", "Edit", "Delete").forEach { rule.onNodeWithText(it).performScrollTo().assertIsDisplayed() }
     }
 }
