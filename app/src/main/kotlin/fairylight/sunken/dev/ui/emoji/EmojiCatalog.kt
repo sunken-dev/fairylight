@@ -84,7 +84,10 @@ class EmojiCatalog(val entries: List<EmojiEntry>) {
     }
 }
 
-/** Splits names and keywords into words: at spaces and punctuation, keeping letters, digits and "+" (as in "+1"). */
-private val WORD_BREAK = Regex("[^\\p{L}\\p{N}+]+")
+/**
+ * Splits names and keywords into words: at spaces and punctuation, keeping letters, digits, "+" (as
+ * in "+1") and apostrophes, so the end of "woman’s" never matches alone.
+ */
+private val WORD_BREAK = Regex("[^\\p{L}\\p{N}+'’]+")
 
 private fun wordsOf(text: String): List<String> = text.split(WORD_BREAK).filter { it.isNotEmpty() }

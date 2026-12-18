@@ -44,6 +44,14 @@ class EmojiCatalogTest {
     }
 
     @Test
+    fun an_apostrophe_keeps_a_word_whole_so_its_end_never_matches_alone() {
+        val hats = EmojiCatalog.parse(sequenceOf(listOf("7", "👒", "", "woman’s hat", "Damenhut", "woman’s hat|damenhut").joinToString("\t")))
+
+        assertEquals(listOf("👒"), hats.search("woman").map { it.emoji })
+        assertEquals(emptyList<String>(), hats.search("s").map { it.emoji })
+    }
+
+    @Test
     fun a_blank_search_finds_nothing() {
         assertEquals(emptyList<String>(), found("  "))
     }
