@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.Column
@@ -103,6 +102,8 @@ fun TeamHomeScreen(
     onFixSetup: () -> Unit = {},
     /** A message waiting for its undo window; offered for undo in a snackbar while it waits. */
     held: Held? = null,
+    /** The phone's wall clock, read by the chat when it checks how long own messages can still be changed. */
+    wallClock: () -> Long = SystemWallClock,
 ) {
     var tab by rememberSaveable { mutableIntStateOf(TeamTab.ALERTS.ordinal) }
     LaunchedEffect(open) {
@@ -168,10 +169,9 @@ fun TeamHomeScreen(
     val chatMatches = remember(ui.broadcasts, chatQuery) { chatMatches(ui.broadcasts, chatQuery.orEmpty()) }
     val matchPosition = chatPosition.coerceIn(0, maxOf(0, chatMatches.size - 1))
     BackHandler(enabled = chatQuery != null) { chatQuery = null }
-    // The chat reads the clock only when it needs it, so the clock tick passes it by.
-    val latestUi by rememberUpdatedState(ui)
-    val wallNow = remember { { latestUi.wallNow } }
     val snackbars = remember { SnackbarHostState() }
+    // Stable for the chat, so the clock tick and other changes of the home pass it by.
+    val sayInChat: suspend (String) -> Unit = remember(snackbars) { { snackbars.showSnackbar(it) } }
     val heldText = held?.let { stringResource(if (it.kind == HeldKind.RESOLVED) R.string.team_held_resolved else R.string.team_held_found) }
     val undoLabel = stringResource(R.string.team_undo)
     // Shown as long as the message is held; the view model ends the wait, an undo ends it early.
@@ -307,7 +307,8 @@ fun TeamHomeScreen(
                         ui.broadcasts, ui.myMember, actions, warnings, snackbar,
                         searchQuery = chatQuery?.takeIf { it.isNotBlank() },
                         currentMatch = chatMatches.getOrNull(matchPosition),
-                        wallNow = wallNow,
+                        wallNow = wallClock,
+                        say = sayInChat,
                     )
                     TeamTab.TEAM -> TeamToolsTab(team, shown, actions, warnings)
                     TeamTab.MORE -> MoreTab(team, shown, actions, onShowCodes, warnings)
@@ -325,6 +326,9 @@ fun TeamHomeScreen(
     }
     }
 }
+
+/** One instance for every call, so the chat sees the same clock each time and is skipped. */
+private val SystemWallClock: () -> Long = { System.currentTimeMillis() }
 
 /** The guide's width beside the tab, as a share of the tab's own. */
 private const val GUIDE_SHARE = 0.6f

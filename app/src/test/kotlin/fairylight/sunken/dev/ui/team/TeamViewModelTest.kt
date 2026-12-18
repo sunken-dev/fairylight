@@ -264,4 +264,19 @@ class TeamViewModelTest {
         assertEquals(id, out.filterIsInstance<fairylight.core.team.TeamMessage.BroadcastDelete>().single().broadcastId)
         vm.viewModelScope.cancel()
     }
+
+    @Test
+    fun the_session_s_answer_to_an_edit_or_delete_comes_back() = runTest {
+        val (session, _) = sessionWithNode(32)
+        val vm = holdingViewModel(session, backgroundScope)
+        vm.broadcast("Meet at the bar")
+        runCurrent()
+        val id = session.board.broadcasts.value.single().id
+        val unknown = fairylight.core.MessageId(id.value + 1)
+
+        val answers = listOf(vm.editBroadcast(id, "Meet at the stage"), vm.editBroadcast(unknown, "Meet at the stage"), vm.deleteBroadcast(unknown), vm.deleteBroadcast(id))
+
+        assertEquals(listOf(true, false, false, true), answers)
+        vm.viewModelScope.cancel()
+    }
 }

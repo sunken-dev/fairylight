@@ -22,7 +22,7 @@ class ChatStateTest {
     fun a_draft_goes_out_as_a_message_and_the_input_empties() {
         state.type("All good")
 
-        val sent = state.send(messages)
+        val sent = state.send(messages, me, now)
 
         assertEquals(ChatOutgoing.Message("All good", replyTo = null), sent)
         assertEquals("", state.draft)
@@ -32,7 +32,7 @@ class ChatStateTest {
     fun a_blank_draft_sends_nothing() {
         state.type("   ")
 
-        assertNull(state.send(messages))
+        assertNull(state.send(messages, me, now))
     }
 
     @Test
@@ -47,7 +47,7 @@ class ChatStateTest {
         state.startReply(kims.id)
         state.type("Thanks")
 
-        val sent = state.send(messages)
+        val sent = state.send(messages, me, now)
 
         assertEquals(ChatOutgoing.Message("Thanks", replyTo = kims.id), sent)
         assertNull(state.replyTo)
@@ -60,7 +60,7 @@ class ChatStateTest {
         val inInput = state.draft
         state.type("Meet at the stage")
 
-        val sent = state.send(messages)
+        val sent = state.send(messages, me, now)
 
         assertEquals("Meet at the bar", inInput)
         assertEquals(ChatOutgoing.Edit(mine.id, "Meet at the stage"), sent)
@@ -72,7 +72,7 @@ class ChatStateTest {
     fun an_unchanged_edit_sends_nothing() {
         state.startEdit(mine, me, now)
 
-        assertNull(state.send(messages))
+        assertNull(state.send(messages, me, now))
         assertNull(state.editing)
     }
 
@@ -81,7 +81,7 @@ class ChatStateTest {
         state.startEdit(mine, me, now)
         state.type("Meet at the stage")
 
-        assertNull(state.send(emptyMap()))
+        assertNull(state.send(emptyMap(), me, now))
     }
 
     @Test
@@ -113,10 +113,46 @@ class ChatStateTest {
     fun a_confirmed_delete_names_the_message_once() {
         state.askDelete(mine, me, now)
 
-        val first = state.confirmDelete()
+        val first = state.confirmDelete(messages, me, now)
 
-        assertEquals(mine.id, first)
-        assertNull(state.confirmDelete())
+        assertEquals(ChatOutgoing.Delete(mine.id), first)
+        assertNull(state.confirmDelete(messages, me, now))
+    }
+
+    @Test
+    fun a_save_after_five_minutes_is_too_late_and_keeps_the_new_text_to_send_as_a_message() {
+        state.type("half written")
+        state.startEdit(mine, me, now)
+        state.type("Meet at the stage")
+
+        val sent = state.send(messages, me, mine.atWall + TeamMessage.EDIT_WINDOW_MILLIS + 1)
+
+        assertEquals(ChatOutgoing.TooLate, sent)
+        assertNull(state.editing)
+        assertEquals("Meet at the stage", state.draft)
+        assertEquals(ChatOutgoing.Message("Meet at the stage", replyTo = null), state.send(messages, me, now))
+    }
+
+    @Test
+    fun a_delete_confirmed_after_five_minutes_is_too_late() {
+        state.askDelete(mine, me, now)
+
+        val confirmed = state.confirmDelete(messages, me, mine.atWall + TeamMessage.EDIT_WINDOW_MILLIS + 1)
+
+        assertEquals(ChatOutgoing.TooLate, confirmed)
+        assertNull(state.deleting)
+    }
+
+    @Test
+    fun an_edit_the_team_refused_comes_back_into_the_input() {
+        state.startEdit(mine, me, now)
+        state.type("Meet at the stage")
+        state.send(messages, me, now)
+
+        state.refused("Meet at the stage")
+
+        assertEquals("Meet at the stage", state.draft)
+        assertNull(state.editing)
     }
 
     @Test

@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -92,12 +93,15 @@ class TeamViewModel(
         withSession { session -> session.broadcast(text, replyTo = to) }
     }
 
-    fun editBroadcast(id: MessageId, text: String) {
-        withSession { session -> session.editBroadcast(id, text) }
-    }
+    /** The session's answer (false: too late or not this phone's message); sent on even when the caller stops waiting. */
+    suspend fun editBroadcast(id: MessageId, text: String): Boolean = answerFromSession { session -> session.editBroadcast(id, text) }
 
-    fun deleteBroadcast(id: MessageId) {
-        withSession { session -> session.deleteBroadcast(id) }
+    /** Like [editBroadcast]. */
+    suspend fun deleteBroadcast(id: MessageId): Boolean = answerFromSession { session -> session.deleteBroadcast(id) }
+
+    private suspend fun answerFromSession(action: suspend (TeamSession) -> Boolean): Boolean {
+        val session = sessions.value ?: return false
+        return viewModelScope.async { action(session) }.await()
     }
 
     fun setBusy(busy: Boolean) {

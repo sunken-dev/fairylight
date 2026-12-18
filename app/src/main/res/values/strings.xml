@@ -465,6 +465,7 @@
     <string name="chat_delete_title">Delete this message?</string>
     <string name="chat_delete_text">It is deleted for the whole team. Replies to it stay.</string>
     <string name="chat_deleted">This message was deleted</string>
+    <string name="chat_change_too_late">Too late to change this. Messages can only be changed for 5 minutes.</string>
     <string name="sighting_where_by">%1$s · by %2$s</string>
     <string name="missing_reported_by">Reported by %1$s</string>
     <string name="setup_step_of">Step %1$d of %2$d</string>

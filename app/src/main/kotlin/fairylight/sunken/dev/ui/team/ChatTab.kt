@@ -30,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import kotlinx.coroutines.delay
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import fairylight.sunken.dev.ui.common.announces
@@ -62,6 +63,7 @@ import fairylight.core.MessageId
 import fairylight.sunken.dev.ui.theme.LocalReducedMotion
 import androidx.compose.ui.unit.dp
 import fairylight.core.team.ChatMessage
+import fairylight.core.team.TeamMessage
 import fairylight.sunken.dev.R
 
 /**
@@ -83,6 +85,8 @@ internal fun ChatTab(
     currentMatch: MessageId? = null,
     /** The wall clock, for how long own messages can still be changed. */
     wallNow: () -> Long = System::currentTimeMillis,
+    /** Shows a short message over the list's bottom (a snackbar, which screen readers announce). */
+    say: suspend (String) -> Unit = {},
 ) {
     val listState = rememberLazyListState()
     val chat = rememberChatState()
@@ -111,21 +115,45 @@ internal fun ChatTab(
     LaunchedEffect(chat.replyTo) { if (chat.replyTo != null) input.requestFocus() }
     LaunchedEffect(chat.editing) { if (chat.editing != null) input.requestFocus() }
     val byId = remember(broadcasts) { broadcasts.associateBy { it.id } }
+    // Read wherever Edit and Delete are offered: it moves on once when the next own message's
+    // 5 minutes end, so they go away then, also for screen readers.
+    var windowTick by remember { mutableIntStateOf(0) }
+    val changeable = { message: ChatMessage ->
+        windowTick
+        message.changeableBy(myMember, wallNow())
+    }
+    val nextWindowEnd = remember(broadcasts, myMember, windowTick) {
+        broadcasts.filter { it.changeableBy(myMember, wallNow()) }.minOfOrNull { it.atWall + TeamMessage.EDIT_WINDOW_MILLIS }
+    }
+    LaunchedEffect(nextWindowEnd) {
+        val end = nextWindowEnd ?: return@LaunchedEffect
+        while (wallNow() <= end) delay(end - wallNow() + 1)
+        windowTick++
+    }
     val startEdit = { message: ChatMessage -> chat.startEdit(message, myMember, wallNow()) }
     val askDelete = { message: ChatMessage -> chat.askDelete(message, myMember, wallNow()) }
-    val send = {
-        when (val outgoing = chat.send(byId)) {
-            is ChatOutgoing.Edit -> actions.editBroadcast(outgoing.id, outgoing.text)
+    val tooLate = stringResource(R.string.chat_change_too_late)
+    val handOver: (ChatOutgoing?) -> Unit = { outgoing ->
+        when (outgoing) {
             is ChatOutgoing.Message -> if (outgoing.replyTo == null) actions.broadcast(outgoing.text) else actions.reply(outgoing.text, outgoing.replyTo)
+            is ChatOutgoing.Edit -> scope.launch {
+                if (!actions.editBroadcast(outgoing.id, outgoing.text)) {
+                    chat.refused(outgoing.text)
+                    say(tooLate)
+                }
+            }
+            is ChatOutgoing.Delete -> scope.launch { if (!actions.deleteBroadcast(outgoing.id)) say(tooLate) }
+            ChatOutgoing.TooLate -> scope.launch { say(tooLate) }
             null -> {}
         }
     }
+    val send: () -> Unit = { handOver(chat.send(byId, myMember, wallNow())) }
     val clipboard = LocalClipboard.current
     val copyLabel = stringResource(R.string.chat_copy_label)
     chat.acting?.let { byId[it] }?.takeUnless { it.deleted }?.let { message ->
         ChatActionsSheet(
             message,
-            changeable = message.changeableBy(myMember, wallNow()),
+            changeable = changeable(message),
             onReply = { chat.startReply(message.id) },
             onCopy = { scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(copyLabel, message.text))) } },
             onEdit = { startEdit(message) },
@@ -134,7 +162,7 @@ internal fun ChatTab(
         )
     }
     if (chat.deleting != null) {
-        ChatDeleteDialog(onDelete = { chat.confirmDelete()?.let(actions.deleteBroadcast) }, onDismiss = chat::cancelDelete)
+        ChatDeleteDialog(onDelete = { handOver(chat.confirmDelete(byId, myMember, wallNow())) }, onDismiss = chat::cancelDelete)
     }
     // The keyboard inset is applied during layout, frame by frame with the keyboard animation, without recomposing the chat.
     BoxWithConstraints(Modifier.fillMaxSize().imePadding()) {
@@ -183,7 +211,7 @@ internal fun ChatTab(
                     val mine = myMember != null && broadcast.member == myMember
                     val older = broadcasts.getOrNull(index + 1)
                     val firstOfRun = older == null || older.member != broadcast.member || older.from != broadcast.from
-                    val changeable = broadcast.changeableBy(myMember, wallNow())
+                    val canChange = changeable(broadcast)
                     val quote = broadcast.replyTo?.let { id ->
                         val quoted = byId[id]
                         Quote(quoted, mine = quoted != null && myMember != null && quoted.member == myMember)
@@ -198,8 +226,8 @@ internal fun ChatTab(
                         onReply = { chat.startReply(broadcast.id) },
                         onShowOriginal = { broadcast.replyTo?.let(showOriginal) },
                         onLongPress = { chat.openActions(broadcast.id) }.takeUnless { broadcast.deleted },
-                        onEdit = { startEdit(broadcast) }.takeIf { changeable },
-                        onDelete = { askDelete(broadcast) }.takeIf { changeable },
+                        onEdit = { startEdit(broadcast) }.takeIf { canChange },
+                        onDelete = { askDelete(broadcast) }.takeIf { canChange },
                         modifier = Modifier.padding(top = if (firstOfRun) 6.dp else 0.dp),
                     )
                 }

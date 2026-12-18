@@ -75,6 +75,9 @@ class ChatTabTest {
 
     private var back: androidx.activity.OnBackPressedDispatcher? = null
 
+    /** The phone's wall clock as the chat reads it. */
+    private var clock = now
+
     private var ui by mutableStateOf(TeamUi.EMPTY.copy(monoNow = now, wallNow = now, myMember = me))
 
     /** Opens the chat showing [messages], newest first. */
@@ -92,7 +95,7 @@ class ChatTabTest {
                 FairylightTheme {
                     CompositionLocalProvider(LocalHapticFeedback provides (haptics ?: LocalHapticFeedback.current), LocalReducedMotion provides reducedMotion) {
                         back = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
-                        TeamHomeScreen(team = team, deviceSecure = true, ui = ui, actions = actions, onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {})
+                        TeamHomeScreen(team = team, deviceSecure = true, ui = ui, actions = actions, onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {}, wallClock = { clock })
                     }
                 }
             }
@@ -578,7 +581,7 @@ class ChatTabTest {
     fun edit_puts_the_text_into_the_input_and_saves_it_for_the_team() {
         val edits = mutableListOf<Pair<MessageId, String>>()
         val plain = mutableListOf<String>()
-        showChat(mine(1, "Meet at the bar"), actions = TeamActions(broadcast = { plain += it }, editBroadcast = { id, text -> edits += id to text }))
+        showChat(mine(1, "Meet at the bar"), actions = TeamActions(broadcast = { plain += it }, editBroadcast = { id, text -> edits += id to text; true }))
         rule.onNodeWithText("Message to the team").performTextInput("half written")
 
         bubble("Meet at the bar").performTouchInput { longClick() }
@@ -596,7 +599,7 @@ class ChatTabTest {
     @Test
     fun an_edit_can_be_called_off() {
         val edits = mutableListOf<Pair<MessageId, String>>()
-        showChat(mine(1, "Meet at the bar"), actions = TeamActions(editBroadcast = { id, text -> edits += id to text }))
+        showChat(mine(1, "Meet at the bar"), actions = TeamActions(editBroadcast = { id, text -> edits += id to text; true }))
         bubble("Meet at the bar").performTouchInput { longClick() }
         rule.onNodeWithText("Edit").performClick()
 
@@ -611,7 +614,7 @@ class ChatTabTest {
     fun an_edit_whose_message_is_gone_sends_nothing() {
         val edits = mutableListOf<Pair<MessageId, String>>()
         val plain = mutableListOf<String>()
-        showChat(mine(1, "Meet at the bar"), actions = TeamActions(broadcast = { plain += it }, editBroadcast = { id, text -> edits += id to text }))
+        showChat(mine(1, "Meet at the bar"), actions = TeamActions(broadcast = { plain += it }, editBroadcast = { id, text -> edits += id to text; true }))
         bubble("Meet at the bar").performTouchInput { longClick() }
         rule.onNodeWithText("Edit").performClick()
         rule.onNode(hasSetTextAction() and hasText("Message to the team")).performTextReplacement("Meet at the stage")
@@ -627,7 +630,7 @@ class ChatTabTest {
     @Test
     fun delete_asks_first_and_then_deletes_for_the_whole_team() {
         val deleted = mutableListOf<MessageId>()
-        showChat(mine(1, "Wrong chat"), actions = TeamActions(deleteBroadcast = { deleted += it }))
+        showChat(mine(1, "Wrong chat"), actions = TeamActions(deleteBroadcast = { deleted += it; true }))
 
         bubble("Wrong chat").performTouchInput { longClick() }
         rule.onNodeWithText("Delete").performClick()
@@ -642,6 +645,82 @@ class ChatTabTest {
         assertEquals(listOf(MessageId(1)), deleted)
     }
 
+    private val tooLate = "Too late to change this. Messages can only be changed for 5 minutes."
+
+    private val announced = SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion)
+
+    @Test
+    fun a_save_after_five_minutes_keeps_the_new_text_and_says_it_is_too_late() {
+        val edits = mutableListOf<Pair<MessageId, String>>()
+        showChat(mine(1, "Meet at the bar", ago = 4 * minute), actions = TeamActions(editBroadcast = { id, text -> edits += id to text; true }))
+        bubble("Meet at the bar").performTouchInput { longClick() }
+        rule.onNodeWithText("Edit").performClick()
+        val field = rule.onNode(hasSetTextAction() and hasText("Message to the team"))
+        field.performTextReplacement("Meet at the stage")
+
+        clock += 2 * minute
+        rule.onNodeWithContentDescription("Save changes").performClick()
+
+        assertEquals(emptyList<Pair<MessageId, String>>(), edits)
+        field.assert(hasText("Meet at the stage"))
+        rule.onNodeWithContentDescription("Send to the team").assertIsEnabled()
+        rule.onNode(hasText(tooLate) and (announced or androidx.compose.ui.test.hasAnyAncestor(announced)), useUnmergedTree = true).assertExists()
+    }
+
+    @Test
+    fun an_edit_the_team_refuses_comes_back_into_the_input_and_says_it_is_too_late() {
+        showChat(mine(1, "Meet at the bar"), actions = TeamActions(editBroadcast = { _, _ -> false }))
+        bubble("Meet at the bar").performTouchInput { longClick() }
+        rule.onNodeWithText("Edit").performClick()
+        val field = rule.onNode(hasSetTextAction() and hasText("Message to the team"))
+        field.performTextReplacement("Meet at the stage")
+
+        rule.onNodeWithContentDescription("Save changes").performClick()
+
+        field.assert(hasText("Meet at the stage"))
+        rule.onNode(hasText(tooLate) and (announced or androidx.compose.ui.test.hasAnyAncestor(announced)), useUnmergedTree = true).assertExists()
+    }
+
+    @Test
+    fun a_delete_confirmed_after_five_minutes_says_it_is_too_late() {
+        val deleted = mutableListOf<MessageId>()
+        showChat(mine(1, "Wrong chat", ago = 4 * minute), actions = TeamActions(deleteBroadcast = { deleted += it; true }))
+        bubble("Wrong chat").performTouchInput { longClick() }
+        rule.onNodeWithText("Delete").performClick()
+
+        clock += 2 * minute
+        rule.onNodeWithText("Delete").performClick()
+
+        assertEquals(emptyList<MessageId>(), deleted)
+        rule.onNode(hasText(tooLate) and (announced or androidx.compose.ui.test.hasAnyAncestor(announced)), useUnmergedTree = true).assertExists()
+    }
+
+    @Test
+    fun edit_and_delete_go_away_when_the_five_minutes_end() {
+        showChat(mine(1, "On my way", ago = 5 * minute - 1_000))
+        val before = actionsOf("On my way")
+
+        clock += 2_000
+        rule.mainClock.advanceTimeBy(2_000)
+
+        assertTrue(before.containsAll(listOf("Edit", "Delete")))
+        assertEquals(listOf(false, false), listOf("Edit", "Delete").map { it in actionsOf("On my way") })
+    }
+
+    @Test
+    fun open_actions_lose_edit_and_delete_when_the_five_minutes_end() {
+        showChat(mine(1, "On my way", ago = 5 * minute - 1_000))
+        bubble("On my way").performTouchInput { longClick() }
+        rule.onNodeWithText("Edit").assertIsDisplayed()
+
+        clock += 2_000
+        rule.mainClock.advanceTimeBy(2_000)
+
+        rule.onNodeWithText("Copy").assertIsDisplayed()
+        rule.onNodeWithText("Edit").assertDoesNotExist()
+        rule.onNodeWithText("Delete").assertDoesNotExist()
+    }
+
     @Test
     fun edit_and_delete_are_custom_actions_only_for_own_recent_messages() {
         showChat(mine(3, "On my way", ago = minute), mine(2, "Earlier", ago = 6 * minute), message(1, "Meet at the bar", ago = 7 * minute))
@@ -654,7 +733,7 @@ class ChatTabTest {
     @Test
     fun the_delete_custom_action_asks_first_too() {
         val deleted = mutableListOf<MessageId>()
-        showChat(mine(1, "Wrong chat"), actions = TeamActions(deleteBroadcast = { deleted += it }))
+        showChat(mine(1, "Wrong chat"), actions = TeamActions(deleteBroadcast = { deleted += it; true }))
 
         bubble("Wrong chat").performCustomAction("Delete")
 

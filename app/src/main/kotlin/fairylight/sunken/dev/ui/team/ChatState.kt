@@ -11,11 +11,15 @@ import fairylight.core.MessageId
 import fairylight.core.team.ChatMessage
 import fairylight.core.team.TeamMessage
 
-/** What a press of Send hands to the team. */
+/** What a press of Send or a confirmed delete hands to the team; [TooLate] when the message's 5 minutes are over. */
 internal sealed interface ChatOutgoing {
     data class Message(val text: String, val replyTo: MessageId?) : ChatOutgoing
 
     data class Edit(val id: MessageId, val text: String) : ChatOutgoing
+
+    data class Delete(val id: MessageId) : ChatOutgoing
+
+    data object TooLate : ChatOutgoing
 }
 
 /**
@@ -23,7 +27,9 @@ internal sealed interface ChatOutgoing {
  * own message it edits, the long-pressed message whose actions are open, the one waiting for its
  * delete to be confirmed, and the sender whose messages are highlighted. Starting a reply ends an
  * edit; an edit puts the draft aside and gives it back once it ends; only own messages within
- * [TeamMessage.EDIT_WINDOW_MILLIS] are edited or deleted (ChatMessage.changeableBy).
+ * [TeamMessage.EDIT_WINDOW_MILLIS] are edited or deleted (ChatMessage.changeableBy), checked again
+ * when the edit is saved or the delete confirmed. A new text that comes too late stays in the input,
+ * to go out as a new message.
  */
 @Stable
 internal class ChatState {
@@ -70,22 +76,37 @@ internal class ChatState {
     }
 
     /**
-     * What Send hands to the team, if anything, and the input after it. An edit of a message no
-     * longer on this phone sends nothing, and its new text never goes out as a new message.
+     * What Send hands to the team at [nowWall], if anything, and the input after it. An edit of a
+     * message no longer on this phone sends nothing, and its new text never goes out as a new message.
      */
-    fun send(messages: Map<MessageId, ChatMessage>): ChatOutgoing? {
+    fun send(messages: Map<MessageId, ChatMessage>, myMember: Long?, nowWall: Long): ChatOutgoing? {
         val id = editing
         if (id != null) {
             val edited = messages[id]
             val text = draft
+            if (edited == null || text.isBlank() || text.trim() == edited.text) {
+                endEdit()
+                return null
+            }
+            if (!edited.changeableBy(myMember, nowWall)) {
+                refused(text)
+                return ChatOutgoing.TooLate
+            }
             endEdit()
-            return if (edited != null && text.isNotBlank() && text.trim() != edited.text) ChatOutgoing.Edit(id, text) else null
+            return ChatOutgoing.Edit(id, text)
         }
         if (draft.isBlank()) return null
         val outgoing = ChatOutgoing.Message(draft, replyTo)
         draft = ""
         replyTo = null
         return outgoing
+    }
+
+    /** The team did not take the edit with [text]: the text goes back into the input, as a new message to send. */
+    fun refused(text: String) {
+        editing = null
+        draftAside = ""
+        draft = text
     }
 
     fun toggleHighlight(member: Long) {
@@ -108,8 +129,13 @@ internal class ChatState {
         deleting = null
     }
 
-    /** The message to delete, once. */
-    fun confirmDelete(): MessageId? = deleting.also { deleting = null }
+    /** The delete to hand to the team at [nowWall], once; [ChatOutgoing.TooLate] once the 5 minutes are over. */
+    fun confirmDelete(messages: Map<MessageId, ChatMessage>, myMember: Long?, nowWall: Long): ChatOutgoing? {
+        val id = deleting ?: return null
+        deleting = null
+        val message = messages[id]?.takeUnless { it.deleted } ?: return null
+        return if (message.changeableBy(myMember, nowWall)) ChatOutgoing.Delete(id) else ChatOutgoing.TooLate
+    }
 
     companion object {
         fun save(state: ChatState): List<Any?> = with(state) {

@@ -52,9 +52,10 @@ data class TeamActions(
     val broadcast: (String) -> Unit = {},
     /** A chat message answering the message [to]. */
     val reply: (text: String, to: MessageId) -> Unit = { _, _ -> },
-    /** New text for this phone's own chat message. */
-    val editBroadcast: (MessageId, String) -> Unit = { _, _ -> },
-    val deleteBroadcast: (MessageId) -> Unit = {},
+    /** New text for this phone's own chat message; false when the team phones would not take it (too late). */
+    val editBroadcast: suspend (MessageId, String) -> Boolean = TAKEN_EDIT,
+    /** Deletes this phone's own chat message; false when the team phones would not take it (too late). */
+    val deleteBroadcast: suspend (MessageId) -> Boolean = TAKEN_DELETE,
     val setBusy: (Boolean) -> Unit = {},
     val reportMissing: (who: String, note: String) -> Unit = { _, _ -> },
     val markFound: (MessageId) -> Unit = {},
@@ -67,6 +68,10 @@ data class TeamActions(
     /** Keeps a held-back message (resolved, found) from going out. */
     val undo: () -> Unit = {},
 )
+
+// One instance each, so TeamActions() equals TeamActions() (a suspend lambda is a new object each time).
+private val TAKEN_EDIT: suspend (MessageId, String) -> Boolean = { _, _ -> true }
+private val TAKEN_DELETE: suspend (MessageId) -> Boolean = { true }
 
 /** The batteries the newest heartbeats report, by member id; devices without one are left out. */
 fun batteriesOf(devices: List<NetworkDevice>): Map<Long, BatteryLevel> =
