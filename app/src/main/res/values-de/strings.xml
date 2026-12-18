@@ -445,6 +445,14 @@
     <string name="chat_highlight_mine">Deine Nachrichten hervorheben</string>
     <string name="chat_highlight_stop">Hervorhebung beenden</string>
     <string name="chat_highlighted">Hervorgehoben</string>
+    <string name="chat_reply">Antworten</string>
+    <string name="chat_reply_cancel">Antwort abbrechen</string>
+    <string name="chat_replying">Antwort an %1$s: %2$s</string>
+    <string name="chat_replying_mine">Antwort auf deine Nachricht: %1$s</string>
+    <string name="chat_quote_deleted">Nachricht gelöscht</string>
+    <string name="chat_quote_missing">Frühere Nachricht</string>
+    <string name="chat_show_original">Ursprüngliche Nachricht zeigen</string>
+    <string name="chat_original">Ursprüngliche Nachricht</string>
     <string name="chat_deleted">Diese Nachricht wurde gelöscht</string>
     <string name="sighting_where_by">%1$s · von %2$s</string>
     <string name="missing_reported_by">Gemeldet von %1$s</string>

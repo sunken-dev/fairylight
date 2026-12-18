@@ -446,6 +446,14 @@
     <string name="chat_highlight_mine">Highlight your messages</string>
     <string name="chat_highlight_stop">Stop highlighting</string>
     <string name="chat_highlighted">Highlighted</string>
+    <string name="chat_reply">Reply</string>
+    <string name="chat_reply_cancel">Cancel reply</string>
+    <string name="chat_replying">Reply to %1$s: %2$s</string>
+    <string name="chat_replying_mine">Reply to your message: %1$s</string>
+    <string name="chat_quote_deleted">Message deleted</string>
+    <string name="chat_quote_missing">Earlier message</string>
+    <string name="chat_show_original">Show the original message</string>
+    <string name="chat_original">Original message</string>
     <string name="chat_deleted">This message was deleted</string>
     <string name="sighting_where_by">%1$s · by %2$s</string>
     <string name="missing_reported_by">Reported by %1$s</string>

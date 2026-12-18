@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -26,7 +25,6 @@ import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -41,15 +39,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontStyle
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.IconButton
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.semantics.CustomAccessibilityAction
-import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.lazy.rememberLazyListState
 import fairylight.core.MessageId
 import fairylight.sunken.dev.ui.theme.LocalReducedMotion
@@ -85,13 +87,35 @@ internal fun ChatTab(
         if (index < 0) return@LaunchedEffect
         if (reducedMotion) listState.scrollToItem(index) else listState.animateScrollToItem(index)
     }
-    var message by rememberSaveable { mutableStateOf("") }
-    val send = {
-        if (message.isNotBlank()) {
-            actions.broadcast(message)
-            message = ""
+    // The message being answered: shown above the input, named when the reply goes out.
+    var replyTo by rememberSaveable { mutableStateOf<Long?>(null) }
+    // The message a tapped quote led to, set apart for a moment.
+    var flashed by remember { mutableStateOf<MessageId?>(null) }
+    LaunchedEffect(flashed) {
+        if (flashed == null) return@LaunchedEffect
+        delay(FLASH_MILLIS)
+        flashed = null
+    }
+    val scope = rememberCoroutineScope()
+    val showOriginal = { id: MessageId ->
+        val index = broadcasts.indexOfFirst { it.id == id }
+        if (index >= 0) {
+            flashed = id
+            scope.launch { if (reducedMotion) listState.scrollToItem(index) else listState.animateScrollToItem(index) }
         }
     }
+    val input = remember { FocusRequester() }
+    LaunchedEffect(replyTo) { if (replyTo != null) input.requestFocus() }
+    var draft by rememberSaveable { mutableStateOf("") }
+    val send = {
+        if (draft.isNotBlank()) {
+            val answered = replyTo
+            if (answered == null) actions.broadcast(draft) else actions.reply(draft, MessageId(answered))
+            draft = ""
+            replyTo = null
+        }
+    }
+    val byId = remember(broadcasts) { broadcasts.associateBy { it.id } }
     // The keyboard inset is applied during layout, frame by frame with the keyboard animation, without recomposing the chat.
     BoxWithConstraints(Modifier.fillMaxSize().imePadding()) {
     val warningsMax = maxHeight * WARNINGS_MAX_SHARE
@@ -139,11 +163,19 @@ internal fun ChatTab(
                     val mine = myMember != null && broadcast.member == myMember
                     val older = broadcasts.getOrNull(index + 1)
                     val firstOfRun = older == null || older.member != broadcast.member || older.from != broadcast.from
+                    val quote = broadcast.replyTo?.let { id ->
+                        val quoted = byId[id]
+                        Quote(quoted, mine = quoted != null && myMember != null && quoted.member == myMember)
+                    }
                     ChatBubble(
                         broadcast, mine, showName = !mine && firstOfRun,
+                        quote = quote,
                         searchQuery = searchQuery, currentMatch = broadcast.id == currentMatch,
                         highlighted = broadcast.member == highlightedMember,
+                        flashed = broadcast.id == flashed,
                         onTap = { highlightedMember = if (highlightedMember == broadcast.member) null else broadcast.member },
+                        onReply = { replyTo = broadcast.id.value },
+                        onShowOriginal = { broadcast.replyTo?.let(showOriginal) },
                         modifier = Modifier.padding(top = if (firstOfRun) 6.dp else 0.dp),
                     )
                 }
@@ -154,23 +186,29 @@ internal fun ChatTab(
             Box(Modifier.align(Alignment.BottomCenter)) { snackbar() }
         }
         StickyBar(atScreenBottom = false) {
+        Column {
+        replyTo?.let { answered ->
+            val quoted = byId[MessageId(answered)]
+            ReplyBar(Quote(quoted, mine = quoted != null && myMember != null && quoted.member == myMember), onCancel = { replyTo = null })
+        }
         Row(
             Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             OutlinedTextField(
-                value = message,
-                onValueChange = { message = it.take(TeamMessage.MAX_BROADCAST_LENGTH) },
+                value = draft,
+                onValueChange = { draft = it.take(TeamMessage.MAX_BROADCAST_LENGTH) },
                 // A label, not a placeholder: it stays once text is typed.
                 label = { Text(stringResource(R.string.team_broadcast_label)) },
                 shape = RoundedCornerShape(24.dp),
                 maxLines = 4,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).focusRequester(input),
             )
-            FilledIconButton(onClick = send, enabled = message.isNotBlank()) {
+            FilledIconButton(onClick = send, enabled = draft.isNotBlank()) {
                 Icon(Icons.AutoMirrored.Filled.Send, contentDescription = stringResource(R.string.team_broadcast_send))
             }
+        }
         }
         }
     }
@@ -189,72 +227,29 @@ private const val ANNOUNCE_HOLD_MILLIS = 2_000L
 /** At most this share of the chat's height goes to warnings. */
 private const val WARNINGS_MAX_SHARE = 0.4f
 
+/** How long the message a tapped quote leads to stays set apart. */
+private const val FLASH_MILLIS = 1_500L
+
+/** Above the input while answering a message: whom and what, and a way to call the reply off. */
 @Composable
-private fun ChatBubble(
-    broadcast: ChatMessage,
-    mine: Boolean,
-    showName: Boolean,
-    searchQuery: String?,
-    currentMatch: Boolean,
-    highlighted: Boolean,
-    onTap: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
+private fun ReplyBar(quote: Quote, onCancel: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    val states = listOfNotNull(
-        stringResource(R.string.chat_search_current).takeIf { currentMatch },
-        stringResource(R.string.chat_highlighted).takeIf { highlighted },
-    ).joinToString(", ")
-    val tapLabel = when {
-        highlighted -> stringResource(R.string.chat_highlight_stop)
-        mine -> stringResource(R.string.chat_highlight_mine)
-        else -> stringResource(R.string.chat_highlight, broadcast.from)
+    val message = quote.message
+    val said = when {
+        message == null -> stringResource(R.string.chat_quote_missing)
+        message.deleted -> stringResource(R.string.chat_quote_deleted)
+        else -> message.text
     }
-    // The corner nearest the sender's side stays sharp, like a speech bubble's tail.
-    val shape = if (mine) RoundedCornerShape(18.dp, 18.dp, 4.dp, 18.dp) else RoundedCornerShape(18.dp, 18.dp, 18.dp, 4.dp)
-    Box(modifier.fillMaxWidth(), contentAlignment = if (mine) Alignment.CenterEnd else Alignment.CenterStart) {
-        Surface(
-            shape = shape,
-            color = when {
-                highlighted -> colors.secondaryContainer
-                mine -> colors.primaryContainer
-                else -> colors.surfaceContainerHigh
-            },
-            contentColor = when {
-                highlighted -> colors.onSecondaryContainer
-                mine -> colors.onPrimaryContainer
-                else -> colors.onSurface
-            },
-            border = when {
-                currentMatch -> BorderStroke(2.dp, colors.primary)
-                highlighted -> BorderStroke(2.dp, colors.secondary)
-                else -> null
-            },
-            modifier = Modifier.widthIn(max = 300.dp)
-                .clip(shape)
-                .combinedClickable(onClickLabel = tapLabel, onClick = onTap)
-                .semantics(mergeDescendants = true) {
-                    if (states.isNotEmpty()) stateDescription = states
-                    customActions = listOf(CustomAccessibilityAction(tapLabel) { onTap(); true })
-                },
-        ) {
-            Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 6.dp)) {
-                if (showName) Text(broadcast.from, style = MaterialTheme.typography.labelLarge, color = colors.primary)
-                val quiet = (if (mine) colors.onPrimaryContainer else colors.onSurfaceVariant).copy(alpha = 0.8f)
-                if (broadcast.deleted) {
-                    Text(stringResource(R.string.chat_deleted), style = MaterialTheme.typography.bodyLarge, fontStyle = FontStyle.Italic, color = quiet)
-                } else {
-                    val mark = SpanStyle(background = colors.tertiaryContainer, color = colors.onTertiaryContainer)
-                    Text(marked(broadcast.text, searchQuery, mark), style = MaterialTheme.typography.bodyLarge)
-                }
-                val time = clockTime(broadcast.atWall)
-                Text(
-                    if (broadcast.edited && !broadcast.deleted) stringResource(R.string.chat_edited) + " · " + time else time,
-                    style = MaterialTheme.typography.labelSmall.merge(TabularNumbers),
-                    color = quiet,
-                    modifier = Modifier.align(Alignment.End),
-                )
-            }
+    val description = if (quote.mine) stringResource(R.string.chat_replying_mine, said) else stringResource(R.string.chat_replying, message?.from.orEmpty(), said)
+    Row(
+        Modifier.fillMaxWidth().padding(bottom = 8.dp).height(IntrinsicSize.Min).clip(RoundedCornerShape(12.dp)).background(colors.surfaceContainerHighest),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.width(4.dp).fillMaxHeight().background(colors.primary))
+        QuoteLines(quote, Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 6.dp).clearAndSetSemantics { contentDescription = description })
+        IconButton(onClick = onCancel) {
+            Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.chat_reply_cancel))
         }
     }
 }
+

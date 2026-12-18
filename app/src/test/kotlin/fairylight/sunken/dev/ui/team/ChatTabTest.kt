@@ -6,6 +6,14 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.test.hasClickAction
+import fairylight.sunken.dev.ui.theme.LocalReducedMotion
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
@@ -64,13 +72,21 @@ class ChatTabTest {
     private var ui by mutableStateOf(TeamUi.EMPTY.copy(monoNow = now, wallNow = now, myMember = me))
 
     /** Opens the chat showing [messages], newest first. */
-    private fun showChat(vararg messages: ChatMessage, actions: TeamActions = TeamActions(), fontScale: Float = 1f) {
+    private fun showChat(
+        vararg messages: ChatMessage,
+        actions: TeamActions = TeamActions(),
+        fontScale: Float = 1f,
+        haptics: HapticFeedback? = null,
+        reducedMotion: Boolean = false,
+    ) {
         ui = ui.copy(broadcasts = messages.toList())
         rule.setContent {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
                 FairylightTheme {
-                    TeamHomeScreen(team = team, deviceSecure = true, ui = ui, actions = actions, onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {})
+                    CompositionLocalProvider(LocalHapticFeedback provides (haptics ?: LocalHapticFeedback.current), LocalReducedMotion provides reducedMotion) {
+                        TeamHomeScreen(team = team, deviceSecure = true, ui = ui, actions = actions, onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {})
+                    }
                 }
             }
         }
@@ -327,4 +343,157 @@ class ChatTabTest {
 
         bubble("Meet at the bar").assert(highlighted)
     }
+
+    private val replyBar = rule.onNodeWithContentDescription("Cancel reply")
+
+    @Test
+    fun swiping_a_teammates_message_towards_the_middle_replies_to_it() {
+        showChat(message(1, "Meet at the bar"))
+
+        bubble("Meet at the bar").performTouchInput { swipeRight(startX = left + 1f, endX = left + 150.dp.toPx()) }
+
+        replyBar.assertIsDisplayed()
+        rule.onNode(hasContentDescription("Reply to Kim: Meet at the bar")).assertIsDisplayed()
+    }
+
+    @Test
+    fun swiping_an_own_message_towards_the_middle_replies_to_it() {
+        showChat(message(1, "On my way", from = "Me", member = me))
+
+        bubble("On my way").performTouchInput { swipeLeft(startX = right - 1f, endX = right - 150.dp.toPx()) }
+
+        rule.onNode(hasContentDescription("Reply to your message: On my way")).assertIsDisplayed()
+    }
+
+    @Test
+    fun swiping_away_from_the_middle_does_not_reply() {
+        showChat(message(1, "Meet at the bar"))
+
+        bubble("Meet at the bar").performTouchInput { swipeLeft(startX = right - 1f, endX = right - 150.dp.toPx()) }
+
+        replyBar.assertDoesNotExist()
+    }
+
+    @Test
+    fun a_short_swipe_does_not_reply() {
+        showChat(message(1, "Meet at the bar"))
+
+        bubble("Meet at the bar").performTouchInput { swipeRight(startX = left + 1f, endX = left + 20.dp.toPx()) }
+
+        replyBar.assertDoesNotExist()
+    }
+
+    @Test
+    fun the_phone_ticks_once_when_the_swipe_is_far_enough_to_reply() {
+        val ticks = mutableListOf<HapticFeedbackType>()
+        val haptics = object : HapticFeedback {
+            override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) {
+                ticks += hapticFeedbackType
+            }
+        }
+        showChat(message(1, "Meet at the bar"), haptics = haptics)
+
+        bubble("Meet at the bar").performTouchInput { swipeRight(startX = left + 1f, endX = left + 150.dp.toPx()) }
+
+        assertEquals(1, ticks.size)
+    }
+
+    @Test
+    fun with_reduced_motion_a_swiped_message_is_back_in_place_at_once() {
+        showChat(message(1, "Meet at the bar"), reducedMotion = true)
+        val before = bubble("Meet at the bar").getBoundsInRoot()
+        rule.mainClock.autoAdvance = false
+
+        bubble("Meet at the bar").performTouchInput { swipeRight(startX = left + 1f, endX = left + 150.dp.toPx()) }
+        rule.mainClock.advanceTimeByFrame()
+        rule.mainClock.advanceTimeByFrame()
+
+        assertEquals(before, bubble("Meet at the bar").getBoundsInRoot())
+    }
+
+    @Test
+    fun a_reply_goes_out_naming_the_message_it_answers() {
+        val replies = mutableListOf<Pair<String, MessageId>>()
+        val plain = mutableListOf<String>()
+        showChat(message(1, "Meet at the bar"), actions = TeamActions(broadcast = { plain += it }, reply = { text, to -> replies += text to to }))
+        bubble("Meet at the bar").performTouchInput { swipeRight(startX = left + 1f, endX = left + 150.dp.toPx()) }
+
+        rule.onNodeWithText("Message to the team").performTextInput("On my way")
+        rule.onNodeWithContentDescription("Send to the team").performClick()
+
+        assertEquals(listOf("On my way" to MessageId(1)), replies)
+        assertEquals(emptyList<String>(), plain)
+        replyBar.assertDoesNotExist()
+    }
+
+    @Test
+    fun a_reply_can_be_called_off() {
+        val replies = mutableListOf<Pair<String, MessageId>>()
+        val plain = mutableListOf<String>()
+        showChat(message(1, "Meet at the bar"), actions = TeamActions(broadcast = { plain += it }, reply = { text, to -> replies += text to to }))
+        bubble("Meet at the bar").performTouchInput { swipeRight(startX = left + 1f, endX = left + 150.dp.toPx()) }
+
+        replyBar.performClick()
+        rule.onNodeWithText("Message to the team").performTextInput("All good")
+        rule.onNodeWithContentDescription("Send to the team").performClick()
+
+        assertEquals(listOf("All good"), plain)
+        assertEquals(emptyList<Pair<String, MessageId>>(), replies)
+    }
+
+    @Test
+    fun replying_is_also_a_custom_action() {
+        showChat(message(1, "Meet at the bar"))
+
+        bubble("Meet at the bar").performCustomAction("Reply")
+
+        replyBar.assertIsDisplayed()
+    }
+
+    @Test
+    fun a_reply_shows_the_message_it_answers_above_its_own_text() {
+        showChat(message(2, "On my way", from = "Sam", member = 4).copy(replyTo = MessageId(1)), message(1, "Meet at the bar", ago = 2 * minute))
+
+        val reply = bubble("On my way").fetchSemanticsNode().config[SemanticsProperties.Text].map { it.text }
+
+        assertEquals(listOf("Sam", "Kim", "Meet at the bar", "On my way"), reply.take(4))
+    }
+
+    @Test
+    fun a_reply_to_a_deleted_message_quotes_it_as_deleted() {
+        showChat(message(2, "On my way", from = "Sam", member = 4).copy(replyTo = MessageId(1)), message(1, "", ago = 2 * minute).copy(deleted = true))
+
+        bubble("On my way").assert(hasText("Message deleted"))
+    }
+
+    @Test
+    fun a_reply_to_a_message_this_phone_does_not_have_says_so() {
+        showChat(message(2, "On my way", from = "Sam", member = 4).copy(replyTo = MessageId(99)))
+
+        bubble("On my way").assert(hasText("Earlier message"))
+    }
+
+    @Test
+    fun tapping_a_quote_scrolls_to_the_original_and_sets_it_apart_for_a_moment() {
+        val many = (1..40).map { message(it.toLong() + 1, "Message $it", ago = (it + 1) * minute) }
+        showChat(message(1, "On my way", from = "Sam", member = 4).copy(replyTo = MessageId(41)), *many.toTypedArray())
+        val original = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Original message")
+
+        rule.onNode(hasText("Message 40") and hasText("On my way").not(), useUnmergedTree = true).performClick()
+
+        bubble("Message 40").assertIsDisplayed().assert(original)
+        rule.mainClock.advanceTimeBy(3_000)
+        bubble("Message 40").assert(original.not())
+    }
+
+    @Test
+    fun the_original_message_is_also_reached_by_a_custom_action() {
+        val many = (1..40).map { message(it.toLong() + 1, "Message $it", ago = (it + 1) * minute) }
+        showChat(message(1, "On my way", from = "Sam", member = 4).copy(replyTo = MessageId(41)), *many.toTypedArray())
+
+        bubble("On my way").performCustomAction("Show the original message")
+
+        bubble("Message 40").assertIsDisplayed()
+    }
+
 }

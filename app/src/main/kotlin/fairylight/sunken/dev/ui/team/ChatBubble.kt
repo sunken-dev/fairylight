@@ -1,0 +1,249 @@
+package fairylight.sunken.dev.ui.team
+
+import androidx.compose.animation.core.animate
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import fairylight.core.team.ChatMessage
+import fairylight.sunken.dev.R
+import fairylight.sunken.dev.ui.theme.LocalReducedMotion
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
+
+/** The message a reply answers, as its bubble quotes it; [message] null: not on this phone. */
+internal data class Quote(val message: ChatMessage?, val mine: Boolean)
+
+/**
+ * One chat message. A tap sets apart all messages of its sender ([onTap]); a swipe towards the
+ * middle answers it ([onReply]), with a tick once far enough; a reply shows the message it
+ * answers above its own text, and a tap on that quote leads to it ([onShowOriginal]).
+ */
+@Composable
+internal fun ChatBubble(
+    broadcast: ChatMessage,
+    mine: Boolean,
+    showName: Boolean,
+    quote: Quote?,
+    searchQuery: String?,
+    currentMatch: Boolean,
+    highlighted: Boolean,
+    /** Set apart for a moment as the message a tapped quote leads to. */
+    flashed: Boolean,
+    onTap: () -> Unit,
+    onReply: () -> Unit,
+    onShowOriginal: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    val states = listOfNotNull(
+        stringResource(R.string.chat_search_current).takeIf { currentMatch },
+        stringResource(R.string.chat_highlighted).takeIf { highlighted },
+        stringResource(R.string.chat_original).takeIf { flashed },
+    ).joinToString(", ")
+    val tapLabel = when {
+        highlighted -> stringResource(R.string.chat_highlight_stop)
+        mine -> stringResource(R.string.chat_highlight_mine)
+        else -> stringResource(R.string.chat_highlight, broadcast.from)
+    }
+    val replyLabel = stringResource(R.string.chat_reply)
+    val originalLabel = stringResource(R.string.chat_show_original)
+    val currentOnReply by rememberUpdatedState(onReply)
+    val reducedMotion by rememberUpdatedState(LocalReducedMotion.current)
+    val haptics = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
+    // How far the bubble is pulled towards the middle, in px; a reply once past the threshold.
+    var pull by remember { mutableFloatStateOf(0f) }
+    val threshold = with(LocalDensity.current) { REPLY_SWIPE.toPx() }
+    val towardsMiddle = if (mine != (LocalLayoutDirection.current == LayoutDirection.Rtl)) -1f else 1f
+    val swipe = if (broadcast.deleted) Modifier else Modifier.pointerInput(towardsMiddle, threshold) {
+        var armed = false
+        var settling: Job? = null
+        val settle = {
+            settling = scope.launch { if (reducedMotion) pull = 0f else animate(pull, 0f) { value, _ -> pull = value } }
+        }
+        detectHorizontalDragGestures(
+            onDragStart = {
+                settling?.cancel()
+                armed = false
+            },
+            onDragEnd = {
+                if (armed) currentOnReply()
+                settle()
+            },
+            onDragCancel = { settle() },
+        ) { change, amount ->
+            val next = (pull + amount * towardsMiddle).coerceIn(0f, threshold * MAX_PULL)
+            if (next != pull) change.consume()
+            pull = next
+            if (!armed && pull >= threshold) {
+                armed = true
+                haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
+            } else if (pull < threshold) {
+                armed = false
+            }
+        }
+    }
+    // The corner nearest the sender's side stays sharp, like a speech bubble's tail.
+    val shape = if (mine) RoundedCornerShape(18.dp, 18.dp, 4.dp, 18.dp) else RoundedCornerShape(18.dp, 18.dp, 18.dp, 4.dp)
+    Box(modifier.fillMaxWidth().then(swipe), contentAlignment = if (mine) Alignment.CenterEnd else Alignment.CenterStart) {
+        // Comes out from under the bubble as it is pulled.
+        Icon(
+            painterResource(R.drawable.ic_reply),
+            contentDescription = null,
+            tint = colors.primary,
+            modifier = Modifier.padding(horizontal = 8.dp).size(24.dp).graphicsLayer { alpha = (pull / threshold).coerceIn(0f, 1f) },
+        )
+        Surface(
+            shape = shape,
+            color = when {
+                flashed -> colors.tertiaryContainer
+                highlighted -> colors.secondaryContainer
+                mine -> colors.primaryContainer
+                else -> colors.surfaceContainerHigh
+            },
+            contentColor = when {
+                flashed -> colors.onTertiaryContainer
+                highlighted -> colors.onSecondaryContainer
+                mine -> colors.onPrimaryContainer
+                else -> colors.onSurface
+            },
+            border = when {
+                currentMatch -> BorderStroke(2.dp, colors.primary)
+                highlighted -> BorderStroke(2.dp, colors.secondary)
+                else -> null
+            },
+            modifier = Modifier.offset { IntOffset((pull * towardsMiddle).roundToInt(), 0) }
+                .widthIn(max = 300.dp)
+                .clip(shape)
+                .combinedClickable(onClickLabel = tapLabel, onClick = onTap)
+                .semantics(mergeDescendants = true) {
+                    if (states.isNotEmpty()) stateDescription = states
+                    customActions = listOfNotNull(
+                        CustomAccessibilityAction(replyLabel) { onReply(); true }.takeUnless { broadcast.deleted },
+                        CustomAccessibilityAction(originalLabel) { onShowOriginal(); true }.takeIf { quote?.message != null },
+                        CustomAccessibilityAction(tapLabel) { onTap(); true },
+                    )
+                },
+        ) {
+            Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 6.dp)) {
+                if (showName) Text(broadcast.from, style = MaterialTheme.typography.labelLarge, color = colors.primary)
+                if (quote != null) QuoteInBubble(quote, mine, onShowOriginal)
+                val quiet = (if (mine) colors.onPrimaryContainer else colors.onSurfaceVariant).copy(alpha = 0.8f)
+                if (broadcast.deleted) {
+                    Text(stringResource(R.string.chat_deleted), style = MaterialTheme.typography.bodyLarge, fontStyle = FontStyle.Italic, color = quiet)
+                } else {
+                    val mark = SpanStyle(background = colors.tertiaryContainer, color = colors.onTertiaryContainer)
+                    Text(marked(broadcast.text, searchQuery, mark), style = MaterialTheme.typography.bodyLarge)
+                }
+                val time = clockTime(broadcast.atWall)
+                Text(
+                    if (broadcast.edited && !broadcast.deleted) stringResource(R.string.chat_edited) + " · " + time else time,
+                    style = MaterialTheme.typography.labelSmall.merge(TabularNumbers),
+                    color = quiet,
+                    modifier = Modifier.align(Alignment.End),
+                )
+            }
+        }
+    }
+}
+
+/** The answered message above a reply's text: a coloured edge, its sender and the start of its text. */
+@Composable
+private fun QuoteInBubble(quote: Quote, inOwnBubble: Boolean, onShowOriginal: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val tint = if (inOwnBubble) colors.onPrimaryContainer else colors.onSurface
+    Row(
+        Modifier.padding(top = 2.dp, bottom = 4.dp)
+            .height(IntrinsicSize.Min)
+            .clip(RoundedCornerShape(8.dp))
+            .background(tint.copy(alpha = 0.08f))
+            // The tap is the bubble's custom action for screen readers, so the quote stays part of the bubble's text.
+            .pointerInput(quote.message != null) { if (quote.message != null) detectTapGestures(onTap = { onShowOriginal() }) },
+    ) {
+        Box(Modifier.width(4.dp).fillMaxHeight().background(colors.primary))
+        QuoteLines(quote, Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
+    }
+}
+
+/** Who wrote the quoted message and how it starts; "deleted" or "earlier message" when its text is gone. */
+@Composable
+internal fun QuoteLines(quote: Quote, modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    val message = quote.message
+    Column(modifier) {
+        if (message != null) {
+            Text(
+                if (quote.mine) stringResource(R.string.note_chat_me) else message.from,
+                style = MaterialTheme.typography.labelMedium,
+                color = colors.primary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Text(
+            when {
+                message == null -> stringResource(R.string.chat_quote_missing)
+                message.deleted -> stringResource(R.string.chat_quote_deleted)
+                else -> message.text
+            },
+            style = MaterialTheme.typography.bodySmall,
+            fontStyle = if (message == null || message.deleted) FontStyle.Italic else FontStyle.Normal,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/** How far a message is pulled before letting go answers it. */
+private val REPLY_SWIPE = 64.dp
+
+/** How far past [REPLY_SWIPE] a message follows the finger. */
+private const val MAX_PULL = 1.4f
