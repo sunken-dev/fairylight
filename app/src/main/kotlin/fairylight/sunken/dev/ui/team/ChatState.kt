@@ -29,7 +29,8 @@ internal sealed interface ChatOutgoing {
  * edit; an edit puts the draft aside and gives it back once it ends; only own messages within
  * [TeamMessage.EDIT_WINDOW_MILLIS] are edited or deleted (ChatMessage.changeableBy), checked again
  * when the edit is saved or the delete confirmed. A new text that comes too late stays in the input,
- * to go out as a new message.
+ * to go out as a new message; the draft the edit put aside comes back once that text is sent or
+ * cleared.
  */
 @Stable
 internal class ChatState {
@@ -40,6 +41,8 @@ internal class ChatState {
     var editing by mutableStateOf<MessageId?>(null)
         private set
     private var draftAside = ""
+    /** Drafts that come back into the input, last first, once the text in it is sent or cleared. */
+    private val draftsLater = ArrayList<String>()
     var acting by mutableStateOf<MessageId?>(null)
         private set
     var deleting by mutableStateOf<MessageId?>(null)
@@ -49,6 +52,7 @@ internal class ChatState {
 
     fun type(text: String) {
         draft = text.take(TeamMessage.MAX_BROADCAST_LENGTH)
+        if (draft.isEmpty() && editing == null) draft = draftsLater.removeLastOrNull().orEmpty()
     }
 
     fun startReply(id: MessageId) {
@@ -89,7 +93,10 @@ internal class ChatState {
                 return null
             }
             if (!edited.changeableBy(myMember, nowWall)) {
-                refused(text)
+                if (draftAside.isNotEmpty()) draftsLater += draftAside
+                editing = null
+                draftAside = ""
+                draft = text
                 return ChatOutgoing.TooLate
             }
             endEdit()
@@ -97,7 +104,7 @@ internal class ChatState {
         }
         if (draft.isBlank()) return null
         val outgoing = ChatOutgoing.Message(draft, replyTo)
-        draft = ""
+        draft = draftsLater.removeLastOrNull().orEmpty()
         replyTo = null
         return outgoing
     }
@@ -139,7 +146,7 @@ internal class ChatState {
 
     companion object {
         fun save(state: ChatState): List<Any?> = with(state) {
-            listOf(draft, replyTo?.value, editing?.value, draftAside, acting?.value, deleting?.value, highlightedMember)
+            listOf(draft, replyTo?.value, editing?.value, draftAside, acting?.value, deleting?.value, highlightedMember, ArrayList(draftsLater))
         }
 
         fun restore(saved: List<Any?>): ChatState = ChatState().apply {
@@ -150,6 +157,7 @@ internal class ChatState {
             acting = (saved[4] as Long?)?.let(::MessageId)
             deleting = (saved[5] as Long?)?.let(::MessageId)
             highlightedMember = saved[6] as Long?
+            (saved[7] as List<*>).mapTo(draftsLater) { it as String }
         }
 
         val Saver = listSaver<ChatState, Any?>(save = { save(it) }, restore = { restore(it) })

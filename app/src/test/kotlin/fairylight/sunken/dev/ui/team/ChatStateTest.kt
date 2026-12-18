@@ -133,6 +133,61 @@ class ChatStateTest {
         assertEquals(ChatOutgoing.Message("Meet at the stage", replyTo = null), state.send(messages, me, now))
     }
 
+    private val tooLate = mine.atWall + TeamMessage.EDIT_WINDOW_MILLIS + 1
+
+    @Test
+    fun the_draft_put_aside_by_a_too_late_edit_comes_back_once_the_new_text_is_sent() {
+        state.type("half written")
+        state.startEdit(mine, me, now)
+        state.type("Meet at the stage")
+        state.send(messages, me, tooLate)
+
+        val sent = state.send(messages, me, tooLate)
+
+        assertEquals(ChatOutgoing.Message("Meet at the stage", replyTo = null), sent)
+        assertEquals("half written", state.draft)
+    }
+
+    @Test
+    fun the_draft_put_aside_by_a_too_late_edit_comes_back_once_the_new_text_is_cleared() {
+        state.type("half written")
+        state.startEdit(mine, me, now)
+        state.type("Meet at the stage")
+        state.send(messages, me, tooLate)
+
+        state.type("")
+
+        assertEquals("half written", state.draft)
+    }
+
+    @Test
+    fun clearing_the_input_during_an_edit_keeps_it_empty() {
+        state.type("half written")
+        state.startEdit(mine, me, now)
+        state.type("Meet at the stage")
+        state.send(messages, me, tooLate)
+        state.startEdit(mine, me, now)
+
+        state.type("")
+
+        assertEquals("", state.draft)
+        state.endEdit()
+        assertEquals("Meet at the stage", state.draft)
+    }
+
+    @Test
+    fun the_draft_put_aside_by_a_too_late_edit_survives_saving_and_restoring() {
+        state.type("half written")
+        state.startEdit(mine, me, now)
+        state.type("Meet at the stage")
+        state.send(messages, me, tooLate)
+
+        val restored = ChatState.restore(ChatState.save(state))
+        restored.send(messages, me, tooLate)
+
+        assertEquals("half written", restored.draft)
+    }
+
     @Test
     fun a_delete_confirmed_after_five_minutes_is_too_late() {
         state.askDelete(mine, me, now)
