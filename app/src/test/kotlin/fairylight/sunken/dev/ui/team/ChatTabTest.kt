@@ -276,14 +276,41 @@ class ChatTabTest {
     }
 
     @Test
+    fun while_typing_only_the_count_is_said() {
+        showChat(mine(3, "Bar closes soon", ago = minute), message(1, "Meet at the bar", ago = 3 * minute))
+
+        search("bar")
+
+        rule.onNode(hasText("1 of 2") and announced).assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.ContentDescription))
+    }
+
+    @Test
+    fun a_pause_in_typing_says_the_match_with_its_sender_and_text() {
+        showChat(mine(3, "Bar closes soon", ago = minute), message(1, "Meet at the bar", ago = 3 * minute))
+        search("bar")
+
+        rule.mainClock.advanceTimeBy(1_500)
+
+        rule.onNode(hasText("1 of 2") and announced).assert(hasContentDescription("1 of 2, You: Bar closes soon"))
+    }
+
+    @Test
     fun each_match_stepped_to_is_said_with_its_sender_and_text() {
         showChat(mine(3, "Bar closes soon", ago = minute), message(1, "Meet at the bar", ago = 3 * minute))
         search("bar")
-        val first = rule.onNode(hasText("1 of 2") and announced).fetchSemanticsNode().config[SemanticsProperties.ContentDescription]
 
         rule.onNodeWithContentDescription("Older match").performClick()
 
-        assertEquals(listOf("1 of 2, You: Bar closes soon"), first)
+        rule.onNode(hasText("2 of 2") and announced).assert(hasContentDescription("2 of 2, Kim: Meet at the bar"))
+    }
+
+    @Test
+    fun the_match_the_keyboard_search_key_steps_to_is_said_with_its_sender_and_text() {
+        showChat(mine(3, "Bar closes soon", ago = minute), message(1, "Meet at the bar", ago = 3 * minute))
+        search("bar")
+
+        searchField.performImeAction()
+
         rule.onNode(hasText("2 of 2") and announced).assert(hasContentDescription("2 of 2, Kim: Meet at the bar"))
     }
 

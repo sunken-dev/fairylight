@@ -21,6 +21,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -43,6 +44,7 @@ import fairylight.sunken.dev.R
 import fairylight.sunken.dev.ui.common.focusOnShow
 import fairylight.sunken.dev.ui.common.screenTitle
 import fairylight.sunken.dev.ui.common.transparentBarColors
+import kotlinx.coroutines.delay
 
 /** The chat messages that contain [query], newest first; deleted ones never match, and a blank query matches nothing. */
 internal fun chatMatches(messages: List<ChatMessage>, query: String): List<MessageId> {
@@ -88,8 +90,9 @@ internal fun ChatMenu(onSearch: () -> Unit) {
 
 /**
  * The top bar while searching the chat, in place of the title: the field, "n of m" (announced as
- * it changes, with [currentSender] and [currentText] of the match on show), arrows to older and
- * newer matches, and a way back. [position] counts from the newest match (0).
+ * it changes; with [currentSender] and [currentText] of the match on show once the arrows or the
+ * keyboard's Search key step to it, or typing pauses), arrows to older and newer matches, and a way
+ * back. [position] counts from the newest match (0).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -106,6 +109,20 @@ internal fun ChatSearchBar(
     currentText: String? = null,
 ) {
     val colors = MaterialTheme.colorScheme
+    // The query whose match on show is said with its sender and text; while typing, only the count is.
+    var describedFor by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(query) {
+        delay(SEARCH_PAUSE_MILLIS)
+        describedFor = query
+    }
+    val older = {
+        describedFor = query
+        onOlder()
+    }
+    val newer = {
+        describedFor = query
+        onNewer()
+    }
     TopAppBar(
         navigationIcon = {
             IconButton(onClick = onClose) {
@@ -122,7 +139,7 @@ internal fun ChatSearchBar(
                 textStyle = style,
                 cursorBrush = SolidColor(colors.primary),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { if (position < count - 1) onOlder() }),
+                keyboardActions = KeyboardActions(onSearch = { if (position < count - 1) older() }),
                 decorationBox = { field ->
                     Box {
                         // Merged into the field, so screen readers read it while nothing is typed.
@@ -140,7 +157,7 @@ internal fun ChatSearchBar(
                 count == 0 -> stringResource(R.string.chat_search_none)
                 else -> stringResource(R.string.chat_search_count, position + 1, count)
             }
-            val said = if (shown.isNotEmpty() && count > 0 && currentSender != null && currentText != null) {
+            val said = if (describedFor == query && shown.isNotEmpty() && count > 0 && currentSender != null && currentText != null) {
                 stringResource(R.string.chat_search_count_said, position + 1, count, currentSender, currentText)
             } else {
                 null
@@ -154,10 +171,10 @@ internal fun ChatSearchBar(
                     if (said != null) contentDescription = said
                 },
             )
-            IconButton(onClick = onOlder, enabled = position < count - 1) {
+            IconButton(onClick = older, enabled = position < count - 1) {
                 Icon(Icons.Filled.KeyboardArrowUp, contentDescription = stringResource(R.string.chat_search_older))
             }
-            IconButton(onClick = onNewer, enabled = position > 0) {
+            IconButton(onClick = newer, enabled = position > 0) {
                 Icon(Icons.Filled.KeyboardArrowDown, contentDescription = stringResource(R.string.chat_search_newer))
             }
         },
@@ -165,3 +182,6 @@ internal fun ChatSearchBar(
         modifier = Modifier.screenTitle(title),
     )
 }
+
+/** How long typing has to pause before the match on show is said with its sender and text. */
+private const val SEARCH_PAUSE_MILLIS = 1_000L
