@@ -383,8 +383,11 @@ private fun SkinTones(entry: EmojiEntry, german: Boolean, onPick: (String) -> Un
 
 private val CELL = 44.dp
 
-/** Windows less tall than this open the picker at full height. */
-private val SHORT_SCREEN = 480.dp
+/**
+ * Windows less tall than this open the picker at full height: half of them leaves room for one row
+ * of emojis at most, as on a phone held sideways, also with a small display size (about 485 dp).
+ */
+private val SHORT_SCREEN = 600.dp
 private val GROUP_BUTTON = 40.dp
 private const val EMOJI = 0
 private const val HEADING = 1

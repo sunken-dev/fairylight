@@ -179,6 +179,14 @@ class EmojiPickerSheetTest {
     }
 
     @Test
+    @Config(qualifiers = "w1052dp-h485dp-land")
+    fun held_sideways_with_a_small_display_size_the_picker_still_opens_tall_enough() {
+        show()
+
+        emoji("smiley 20").assertIsDisplayed()
+    }
+
+    @Test
     @Config(qualifiers = "w800dp-h360dp-land")
     fun held_sideways_the_picker_opens_tall_enough_to_show_emojis() {
         show()
