@@ -378,7 +378,7 @@ private const val FLASH_MILLIS = 1_500L
 
 /**
  * Above the messages: the ones pinned for the team, one at a time with its sender and start, a
- * carousel swiped left and right. They take turns every [PIN_TURN_MILLIS] when [rotates], never while
+ * carousel swiped left and right in a loop. They take turns every [PIN_TURN_MILLIS] when [rotates], never while
  * one is being swiped; screen readers step on with an action. A tap leads to the one on show.
  */
 @Composable
@@ -386,19 +386,20 @@ private fun PinnedBar(messages: List<ChatMessage>, myMember: Long?, rotates: Boo
     val colors = MaterialTheme.colorScheme
     val reducedMotion = LocalReducedMotion.current
     val count = messages.size
-    val pager = rememberPagerState { count }
+    // A loop: many laps of the pins, starting in the middle, so swiping past either end goes on.
+    val pager = rememberPagerState(initialPage = PIN_LAPS / 2 * count) { if (count > 1) count * PIN_LAPS else 1 }
     val scope = rememberCoroutineScope()
-    val index = pager.currentPage.coerceAtMost(count - 1)
+    val index = pager.currentPage % count
     val next = {
-        val target = (index + 1) % count
+        val target = pager.currentPage + 1
         scope.launch { if (reducedMotion) pager.scrollToPage(target) else pager.animateScrollToPage(target) }
     }
-    LaunchedEffect(count, rotates, index) {
+    LaunchedEffect(count, rotates, pager.currentPage) {
         if (rotates && count > 1) {
             delay(PIN_TURN_MILLIS)
             // Never while one is being swiped; the swipe's own page restarts the wait.
             while (pager.isScrollInProgress) delay(PIN_SWIPE_CHECK_MILLIS)
-            pager.animateScrollToPage((index + 1) % count)
+            pager.animateScrollToPage(pager.currentPage + 1)
         }
     }
     val you = stringResource(R.string.note_chat_me)
@@ -420,15 +421,15 @@ private fun PinnedBar(messages: List<ChatMessage>, myMember: Long?, rotates: Boo
         Icon(painterResource(R.drawable.ic_pin_filled), contentDescription = null, tint = colors.primary, modifier = Modifier.padding(start = ACCENT_EDGE + 12.dp).size(18.dp))
         Column(Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 6.dp)) {
             Text(label, style = MaterialTheme.typography.labelMedium, color = colors.primary)
-            HorizontalPager(pager, key = { messages[it].id.value }) { page ->
-                val message = messages[page]
+            HorizontalPager(pager) { page ->
+                val message = messages[page % count]
                 Text(
                     (if (myMember != null && message.member == myMember) you else message.from) + ": " + message.text,
                     style = MaterialTheme.typography.bodySmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     // Only the one on show is read: the bar is one stop for screen readers.
-                    modifier = Modifier.fillMaxWidth().then(if (page == index) Modifier else Modifier.clearAndSetSemantics {}),
+                    modifier = Modifier.fillMaxWidth().then(if (page == pager.currentPage) Modifier else Modifier.clearAndSetSemantics {}),
                 )
             }
         }
@@ -440,6 +441,9 @@ private val ACCENT_EDGE = 4.dp
 
 /** How long each pinned message stays on show before the next takes its turn. */
 private const val PIN_TURN_MILLIS = 4_000L
+
+/** Laps of the pinned carousel: far more than anyone swipes through, so it never reaches an end. */
+private const val PIN_LAPS = 1_000
 
 /** How often a turn that came during a swipe looks again whether the swipe is over. */
 private const val PIN_SWIPE_CHECK_MILLIS = 250L
