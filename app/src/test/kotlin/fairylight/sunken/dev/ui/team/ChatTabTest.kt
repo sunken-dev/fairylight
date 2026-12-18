@@ -1028,7 +1028,7 @@ class ChatTabTest {
     }
 
     @Test
-    @Config(qualifiers = "w360dp-h740dp")
+    @Config(qualifiers = "w320dp-h640dp")
     fun on_a_narrow_phone_the_emojis_wrap_into_a_second_row() {
         showChat(mine(1, "On my way"))
 

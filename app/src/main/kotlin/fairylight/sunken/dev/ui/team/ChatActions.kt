@@ -246,11 +246,11 @@ internal fun ChatDeleteDialog(onDelete: () -> Unit, onDismiss: () -> Unit) {
 private val POPUP_GAP = 8.dp
 
 /**
- * The popup's buttons: a little smaller than Material's 48 dp so the row stays compact, still
- * above the 24 dp minimum target of WCAG 2.2 (2.5.8).
+ * The popup's buttons: smaller than Material's 48 dp so the row stays compact, still well above
+ * the 24 dp minimum target of WCAG 2.2 (2.5.8).
  */
-private val POPUP_BUTTON = 44.dp
-private val POPUP_ICON = 22.dp
+private val POPUP_BUTTON = 40.dp
+private val POPUP_ICON = 20.dp
 private val POPUP_PADDING = 3.dp
 private val POPUP_CORNER = 25.dp
 
