@@ -73,6 +73,8 @@ class ChatTabTest {
     private fun message(id: Long, text: String, from: String = "Kim", member: Long = kim, ago: Long = minute) =
         ChatMessage(MessageId(id), now - ago, text, from, member = member)
 
+    private var back: androidx.activity.OnBackPressedDispatcher? = null
+
     private var ui by mutableStateOf(TeamUi.EMPTY.copy(monoNow = now, wallNow = now, myMember = me))
 
     /** Opens the chat showing [messages], newest first. */
@@ -89,6 +91,7 @@ class ChatTabTest {
             CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
                 FairylightTheme {
                     CompositionLocalProvider(LocalHapticFeedback provides (haptics ?: LocalHapticFeedback.current), LocalReducedMotion provides reducedMotion) {
+                        back = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
                         TeamHomeScreen(team = team, deviceSecure = true, ui = ui, actions = actions, onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {})
                     }
                 }
@@ -647,6 +650,41 @@ class ChatTabTest {
         showChat(message(1, "Meet at the bar"))
 
         bubble("Meet at the bar").assert(SemanticsMatcher("long press shows actions") { it.config.getOrNull(SemanticsActions.OnLongClick)?.label == "Show actions" })
+    }
+
+    @Test
+    fun back_ends_the_search() {
+        showChat(message(1, "Meet at the bar"))
+        search("bar")
+
+        rule.runOnIdle { back!!.onBackPressed() }
+
+        searchField.assertDoesNotExist()
+        rule.onNodeWithText("Team").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w800dp-h360dp-land")
+    fun held_sideways_a_reply_shows_the_quote_the_input_and_the_newest_message() {
+        showChat(message(2, "On my way", from = "Sam", member = 4), message(1, "Meet at the bar", ago = 2 * minute))
+
+        bubble("Meet at the bar").performTouchInput { swipeRight(startX = left + 1f, endX = left + 150.dp.toPx()) }
+
+        rule.onNode(hasContentDescription("Reply to Kim: Meet at the bar")).assertIsDisplayed()
+        rule.onNode(hasSetTextAction() and hasText("Message to the team")).assertIsDisplayed()
+        bubble("On my way").assertIsDisplayed()
+    }
+
+    @Test
+    fun with_large_text_the_actions_and_the_edit_bar_stay_reachable() {
+        showChat(mine(1, "Meet at the bar"), fontScale = 2f)
+
+        bubble("Meet at the bar").performTouchInput { longClick() }
+        listOf("Reply", "Copy", "Edit", "Delete").forEach { rule.onNodeWithText(it).performScrollTo().assertIsDisplayed() }
+        rule.onNodeWithText("Edit").performClick()
+
+        rule.onNodeWithContentDescription("Cancel editing").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Save changes").assertIsDisplayed()
     }
 
     @Test
