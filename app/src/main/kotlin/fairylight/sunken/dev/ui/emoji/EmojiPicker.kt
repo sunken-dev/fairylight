@@ -1,6 +1,7 @@
 package fairylight.sunken.dev.ui.emoji
 
 import android.content.Context
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.interaction.PressInteraction
@@ -167,12 +168,17 @@ fun EmojiPickerSheet(title: String, onPick: (String) -> Unit, onDismiss: () -> U
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = windowHeight < SHORT_SCREEN)
     val scope = rememberCoroutineScope()
     var picked by remember { mutableStateOf(false) }
-    // Once only: picking the same emoji again would take the reaction back.
-    val pick = { emoji: String ->
-        if (!picked) {
-            picked = true
-            onPick(emoji)
-            scope.launch { sheet.hide() }.invokeOnCompletion { onDismiss() }
+    val currentOnPick by rememberUpdatedState(onPick)
+    val currentOnDismiss by rememberUpdatedState(onDismiss)
+    // Once only: picking the same emoji again would take the reaction back. One lambda for the
+    // sheet's life, so the cells need not recompose when the caller's lambdas change.
+    val pick: (String) -> Unit = remember(sheet, scope) {
+        { emoji ->
+            if (!picked) {
+                picked = true
+                currentOnPick(emoji)
+                scope.launch { sheet.hide() }.invokeOnCompletion { currentOnDismiss() }
+            }
         }
     }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet) {
@@ -259,7 +265,8 @@ fun EmojiPickerSheet(title: String, onPick: (String) -> Unit, onDismiss: () -> U
                     stringResource(R.string.emoji_none),
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(24.dp),
+                    // Said by the announcer above, not a second time.
+                    modifier = Modifier.padding(24.dp).clearAndSetSemantics {},
                 )
             }
             LazyVerticalGrid(

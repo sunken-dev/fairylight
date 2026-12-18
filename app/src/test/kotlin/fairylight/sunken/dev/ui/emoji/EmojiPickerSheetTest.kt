@@ -1,6 +1,7 @@
 package fairylight.sunken.dev.ui.emoji
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.hasScrollToIndexAction
@@ -156,6 +157,8 @@ class EmojiPickerSheetTest {
         rule.onNode(hasContentDescription("1 emoji") and announced).assertExists()
         search.performTextInput("zzz")
         rule.onNode(hasContentDescription("No emojis found") and announced).assertExists()
+        // Said once: the text on show is not read a second time.
+        rule.onAllNodes(hasText("No emojis found")).assertCountEquals(0)
     }
 
     @Test
@@ -175,7 +178,8 @@ class EmojiPickerSheetTest {
 
         search.performTextInput("zebra")
 
-        rule.onNodeWithText("No emojis found").assertIsDisplayed()
+        rule.onNode(hasContentDescription("No emojis found") and announced).assertExists()
+        emoji("smiley 1").assertDoesNotExist()
     }
 
     @Test
