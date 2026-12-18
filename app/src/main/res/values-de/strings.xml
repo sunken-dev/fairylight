@@ -344,6 +344,12 @@
     <string name="public_alert_confirm_text">„%1$s“\n\nNur Handys mit Fairylight und eingeschaltetem Bluetooth bekommen das. Es ersetzt nie das Räumungskonzept.</string>
     <string name="public_alert_send">An alle Gäste senden</string>
     <string name="public_alert_position">Nachricht %1$d von %2$d</string>
+    <string name="public_alerts_more">+%1$d</string>
+    <string name="public_alerts_close">Weniger zeigen</string>
+    <plurals name="public_alerts_open">
+        <item quantity="one">Ganze Nachricht zeigen</item>
+        <item quantity="other">Alle %1$d Nachrichten zeigen</item>
+    </plurals>
     <string name="public_alert_showing">Gerade auf Gäste-Handys</string>
     <string name="public_alert_none">Keine Nachricht auf Gäste-Handys.</string>
     <string name="public_alert_remove">Entfernen</string>

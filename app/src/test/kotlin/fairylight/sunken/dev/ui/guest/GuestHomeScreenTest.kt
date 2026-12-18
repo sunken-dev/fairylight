@@ -39,6 +39,8 @@ import org.junit.Rule
 import fairylight.sunken.dev.ui.common.controlsInLiveRegions
 import fairylight.sunken.dev.ui.common.liveAreaSaying
 import fairylight.sunken.dev.ui.common.said
+import fairylight.sunken.dev.ui.common.hasClickLabel
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.height
 import org.robolectric.annotation.Config
 import org.junit.Test
@@ -258,6 +260,46 @@ class GuestHomeScreenTest {
         assertTrue("the title is above the status", name.bottom <= status.top)
     }
 
+    private fun showMessages(ui: GuestUi, alerts: List<fairylight.core.ShownPublicAlert>) = rule.setContent {
+        FairylightTheme {
+            GuestHomeScreen(ui = ui, practiceBanner = false, onBulbTriggered = {}, onWristNumberSubmitted = {}, onOpenSettings = {}, eventName = "Kellerparty", publicAlerts = alerts)
+        }
+    }
+
+    /** Opens the messages to all guests in full: the one-line message under the firefly says it does that. */
+    private fun openMessages() {
+        rule.onNode(androidx.compose.ui.test.hasClickAction() and SemanticsMatcher("shows messages in full") { it.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.OnClick)?.label?.startsWith("Show") == true })
+            .performScrollTo().performClick()
+        rule.waitForIdle()
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp")
+    fun on_a_small_phone_a_message_to_all_guests_is_in_view_during_a_call_without_scrolling() {
+        showMessages(state(GuestPhase.SENT), listOf(fairylight.core.ShownPublicAlert(MessageId(1), 10, longMessage)))
+
+        val root = rule.onRoot().getBoundsInRoot()
+        val firefly = rule.onNodeWithContentDescription("Call the awareness team").getBoundsInRoot()
+        val message = rule.onNode(hasText(longMessage) and androidx.compose.ui.test.hasClickAction()).assertIsDisplayed().getBoundsInRoot()
+
+        assertTrue("$message below $firefly", message.top >= firefly.bottom)
+        assertTrue("$message on the screen $root", message.bottom <= root.bottom)
+    }
+
+    @Test
+    fun a_message_to_all_guests_opens_in_full_on_a_tap_and_closes_again() {
+        showMessages(state(GuestPhase.IDLE), listOf(fairylight.core.ShownPublicAlert(MessageId(1), 10, longMessage)))
+        val oneLine = rule.onNode(hasText(longMessage) and androidx.compose.ui.test.hasClickAction()).getBoundsInRoot().height
+
+        openMessages()
+        val whole = rule.onNode(hasText(longMessage) and hasClickLabel("Show less")).assertIsDisplayed()
+        val wholeHeight = whole.getBoundsInRoot().height
+        whole.performClick()
+
+        assertTrue("$oneLine one line, $wholeHeight whole", wholeHeight > oneLine)
+        rule.onNode(hasText(longMessage) and hasClickLabel("Show the whole message")).assertIsDisplayed()
+    }
+
     @Test
     fun several_public_alerts_are_swiped_through_newest_first_and_show_in_full() {
         val alerts = listOf(
@@ -269,6 +311,7 @@ class GuestHomeScreenTest {
                 GuestHomeScreen(ui = state(GuestPhase.IDLE), practiceBanner = false, onBulbTriggered = {}, onWristNumberSubmitted = {}, onOpenSettings = {}, publicAlerts = alerts)
             }
         }
+        openMessages()
         rule.onNodeWithText("Newest message", substring = true).assertIsDisplayed()
         rule.onNode(hasText("Newest message", substring = true) and SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Message 1 of 2")).assertExists()
         rule.onNodeWithText("Newest message", substring = true).performTouchInput { swipeLeft() }
@@ -291,6 +334,7 @@ class GuestHomeScreenTest {
                 GuestHomeScreen(ui = state(GuestPhase.IDLE), practiceBanner = false, onBulbTriggered = {}, onWristNumberSubmitted = {}, onOpenSettings = {}, publicAlerts = alerts)
             }
         }
+        openMessages()
         val shortHeight = rule.onNode(hasText("Short") and SemanticsMatcher.keyIsDefined(SemanticsProperties.StateDescription)).getBoundsInRoot().height
         rule.onNodeWithText("Short").performTouchInput { swipeLeft() }
         rule.waitForIdle()
@@ -311,6 +355,7 @@ class GuestHomeScreenTest {
                 GuestHomeScreen(ui = state(GuestPhase.IDLE), practiceBanner = false, onBulbTriggered = {}, onWristNumberSubmitted = {}, onOpenSettings = {}, publicAlerts = alerts)
             }
         }
+        openMessages()
         val before = rule.onNodeWithText("Short").getBoundsInRoot().height
 
         alerts = listOf(long, short)
@@ -328,6 +373,7 @@ class GuestHomeScreenTest {
                 GuestHomeScreen(ui = state(GuestPhase.IDLE), practiceBanner = false, onBulbTriggered = {}, onWristNumberSubmitted = {}, onOpenSettings = {}, publicAlerts = alerts)
             }
         }
+        openMessages()
         rule.onNodeWithText("1 / 10").performScrollTo().assertIsDisplayed()
     }
 

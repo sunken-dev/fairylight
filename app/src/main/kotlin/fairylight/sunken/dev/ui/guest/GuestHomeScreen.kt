@@ -149,15 +149,18 @@ fun GuestHomeScreen(
         val hasStatus = listOfNotNull(phaseText, takenBack, noCode, warningText, wristInfo).isNotEmpty()
         val asksForWrist = alert.phase != GuestPhase.IDLE && wristInfo == null
         // Everything but the title and the firefly, left-aligned under the firefly (beside it when
-        // held sideways). Its messages, the warning too, are the page's one live region, always
-        // there, so each status is announced, also the first; the scan card, the wristband field
-        // and the team's messages (announced by their own cards) are not part of it.
+        // held sideways), the team's messages first, so they stay in view also during a call. Its
+        // messages, the warning too, are the page's one live region, always there, so each status
+        // is announced, also the first; the team's messages (announced by their own card), the
+        // scan card and the wristband field are not part of it.
         val below = @Composable {
+            val hasAlerts = publicAlerts.isNotEmpty()
             Column(Modifier.fillMaxWidth()) {
-                if (onScanCode != null) ScanCodeCard(onScanCode)
+                PublicAlerts(publicAlerts)
+                if (onScanCode != null) Box(if (hasAlerts) Modifier.padding(top = STATUS_GAP) else Modifier) { ScanCodeCard(onScanCode) }
                 Column(
                     Modifier.fillMaxWidth()
-                        .then(if (onScanCode != null && hasStatus) Modifier.padding(top = STATUS_GAP) else Modifier)
+                        .then(if ((onScanCode != null || hasAlerts) && hasStatus) Modifier.padding(top = STATUS_GAP) else Modifier)
                         .liveArea(
                             if (alert.phase == GuestPhase.COMING || alert.showFallback) LiveRegionMode.Assertive else LiveRegionMode.Polite,
                             prefix = prefix.takeIf { hasStatus },
@@ -186,13 +189,11 @@ fun GuestHomeScreen(
                 if (asksForWrist) {
                     WristNumberField(
                         onSubmit = onWristNumberSubmitted,
-                        modifier = Modifier.fillMaxWidth().then(if (onScanCode != null || hasStatus) Modifier.padding(top = STATUS_GAP) else Modifier),
+                        modifier = Modifier.fillMaxWidth().then(if (onScanCode != null || hasStatus || hasAlerts) Modifier.padding(top = STATUS_GAP) else Modifier),
                         identity = ui.identity,
                         initial = myName,
                     )
                 }
-                val above = onScanCode != null || hasStatus || asksForWrist
-                PublicAlertCarousel(publicAlerts, if (above) Modifier.padding(top = STATUS_GAP) else Modifier)
             }
         }
         BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {

@@ -345,6 +345,12 @@
     <string name="public_alert_confirm_text">“%1$s”\n\nOnly phones with Fairylight and Bluetooth on get this. It never replaces the evacuation plan.</string>
     <string name="public_alert_send">Send to all guests</string>
     <string name="public_alert_position">Message %1$d of %2$d</string>
+    <string name="public_alerts_more">+%1$d</string>
+    <string name="public_alerts_close">Show less</string>
+    <plurals name="public_alerts_open">
+        <item quantity="one">Show the whole message</item>
+        <item quantity="other">Show all %1$d messages</item>
+    </plurals>
     <string name="public_alert_showing">Showing on guest phones</string>
     <string name="public_alert_none">No message on guest phones.</string>
     <string name="public_alert_remove">Remove</string>
