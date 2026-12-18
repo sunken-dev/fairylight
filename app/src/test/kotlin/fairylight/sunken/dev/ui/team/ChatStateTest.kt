@@ -1,0 +1,146 @@
+package fairylight.sunken.dev.ui.team
+
+import fairylight.core.MessageId
+import fairylight.core.team.ChatMessage
+import fairylight.core.team.TeamMessage
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+/** The chat's reply, edit, delete and highlight rules, without a screen. */
+class ChatStateTest {
+    private val minute = 60_000L
+    private val now = 100 * minute
+    private val me = 7L
+    private val kim = 3L
+    private val mine = ChatMessage(MessageId(1), now - minute, "Meet at the bar", "Me", member = me)
+    private val kims = ChatMessage(MessageId(2), now - minute, "On my way", "Kim", member = kim)
+    private val messages = listOf(mine, kims).associateBy { it.id }
+    private val state = ChatState()
+
+    @Test
+    fun a_draft_goes_out_as_a_message_and_the_input_empties() {
+        state.type("All good")
+
+        val sent = state.send(messages)
+
+        assertEquals(ChatOutgoing.Message("All good", replyTo = null), sent)
+        assertEquals("", state.draft)
+    }
+
+    @Test
+    fun a_blank_draft_sends_nothing() {
+        state.type("   ")
+
+        assertNull(state.send(messages))
+    }
+
+    @Test
+    fun the_draft_is_cut_at_the_longest_message() {
+        state.type("x".repeat(TeamMessage.MAX_BROADCAST_LENGTH + 5))
+
+        assertEquals(TeamMessage.MAX_BROADCAST_LENGTH, state.draft.length)
+    }
+
+    @Test
+    fun a_reply_names_the_answered_message_and_ends_with_sending() {
+        state.startReply(kims.id)
+        state.type("Thanks")
+
+        val sent = state.send(messages)
+
+        assertEquals(ChatOutgoing.Message("Thanks", replyTo = kims.id), sent)
+        assertNull(state.replyTo)
+    }
+
+    @Test
+    fun an_edit_puts_the_draft_aside_and_back_once_saved() {
+        state.type("half written")
+        state.startEdit(mine, me, now)
+        val inInput = state.draft
+        state.type("Meet at the stage")
+
+        val sent = state.send(messages)
+
+        assertEquals("Meet at the bar", inInput)
+        assertEquals(ChatOutgoing.Edit(mine.id, "Meet at the stage"), sent)
+        assertEquals("half written", state.draft)
+        assertNull(state.editing)
+    }
+
+    @Test
+    fun an_unchanged_edit_sends_nothing() {
+        state.startEdit(mine, me, now)
+
+        assertNull(state.send(messages))
+        assertNull(state.editing)
+    }
+
+    @Test
+    fun an_edit_whose_message_is_gone_sends_nothing() {
+        state.startEdit(mine, me, now)
+        state.type("Meet at the stage")
+
+        assertNull(state.send(emptyMap()))
+    }
+
+    @Test
+    fun starting_a_reply_ends_an_edit_and_starting_an_edit_ends_a_reply() {
+        state.type("half written")
+        state.startEdit(mine, me, now)
+        state.startReply(kims.id)
+        val afterReply = Triple(state.editing, state.replyTo, state.draft)
+
+        state.startEdit(mine, me, now)
+
+        assertEquals(Triple(null, kims.id, "half written"), afterReply)
+        assertNull(state.replyTo)
+        assertEquals(mine.id, state.editing)
+    }
+
+    @Test
+    fun only_own_messages_within_five_minutes_can_be_edited_or_deleted() {
+        state.startEdit(kims, me, now)
+        state.askDelete(kims, me, now)
+        state.startEdit(mine, me, mine.atWall + TeamMessage.EDIT_WINDOW_MILLIS + 1)
+        state.askDelete(mine, me, mine.atWall + TeamMessage.EDIT_WINDOW_MILLIS + 1)
+
+        assertNull(state.editing)
+        assertNull(state.deleting)
+    }
+
+    @Test
+    fun a_confirmed_delete_names_the_message_once() {
+        state.askDelete(mine, me, now)
+
+        val first = state.confirmDelete()
+
+        assertEquals(mine.id, first)
+        assertNull(state.confirmDelete())
+    }
+
+    @Test
+    fun a_tap_highlights_a_sender_and_a_second_tap_ends_it() {
+        state.toggleHighlight(kim)
+        val highlighted = state.highlightedMember
+
+        state.toggleHighlight(kim)
+
+        assertEquals(kim, highlighted)
+        assertNull(state.highlightedMember)
+    }
+
+    @Test
+    fun everything_survives_saving_and_restoring() {
+        state.type("half written")
+        state.startEdit(mine, me, now)
+        state.toggleHighlight(kim)
+        state.openActions(kims.id)
+
+        val restored = ChatState.restore(ChatState.save(state))
+
+        assertEquals(listOf(state.draft, state.editing, state.highlightedMember, state.acting), listOf(restored.draft, restored.editing, restored.highlightedMember, restored.acting))
+        restored.endEdit()
+        assertEquals("half written", restored.draft)
+    }
+}

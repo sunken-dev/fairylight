@@ -97,8 +97,8 @@ internal fun ChatDeleteDialog(onDelete: () -> Unit, onDismiss: () -> Unit) {
         text = { Text(stringResource(R.string.chat_delete_text)) },
         confirmButton = {
             TextButton(onClick = {
-                onDismiss()
                 onDelete()
+                onDismiss()
             }) { Text(stringResource(R.string.chat_delete)) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.bulb_confirm_cancel)) } },

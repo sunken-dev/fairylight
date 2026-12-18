@@ -1,0 +1,134 @@
+package fairylight.sunken.dev.ui.team
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import fairylight.core.MessageId
+import fairylight.core.team.ChatMessage
+import fairylight.core.team.TeamMessage
+
+/** What a press of Send hands to the team. */
+internal sealed interface ChatOutgoing {
+    data class Message(val text: String, val replyTo: MessageId?) : ChatOutgoing
+
+    data class Edit(val id: MessageId, val text: String) : ChatOutgoing
+}
+
+/**
+ * The chat's own state beside its messages: the draft in the input, the message it answers or the
+ * own message it edits, the long-pressed message whose actions are open, the one waiting for its
+ * delete to be confirmed, and the sender whose messages are highlighted. Starting a reply ends an
+ * edit; an edit puts the draft aside and gives it back once it ends; only own messages within
+ * [TeamMessage.EDIT_WINDOW_MILLIS] are edited or deleted (ChatMessage.changeableBy).
+ */
+@Stable
+internal class ChatState {
+    var draft by mutableStateOf("")
+        private set
+    var replyTo by mutableStateOf<MessageId?>(null)
+        private set
+    var editing by mutableStateOf<MessageId?>(null)
+        private set
+    private var draftAside = ""
+    var acting by mutableStateOf<MessageId?>(null)
+        private set
+    var deleting by mutableStateOf<MessageId?>(null)
+        private set
+    var highlightedMember by mutableStateOf<Long?>(null)
+        private set
+
+    fun type(text: String) {
+        draft = text.take(TeamMessage.MAX_BROADCAST_LENGTH)
+    }
+
+    fun startReply(id: MessageId) {
+        endEdit()
+        replyTo = id
+    }
+
+    fun cancelReply() {
+        replyTo = null
+    }
+
+    fun startEdit(message: ChatMessage, myMember: Long?, nowWall: Long) {
+        if (!message.changeableBy(myMember, nowWall)) return
+        if (editing == null) draftAside = draft
+        replyTo = null
+        editing = message.id
+        draft = message.text
+    }
+
+    fun endEdit() {
+        if (editing == null) return
+        editing = null
+        draft = draftAside
+        draftAside = ""
+    }
+
+    /**
+     * What Send hands to the team, if anything, and the input after it. An edit of a message no
+     * longer on this phone sends nothing, and its new text never goes out as a new message.
+     */
+    fun send(messages: Map<MessageId, ChatMessage>): ChatOutgoing? {
+        val id = editing
+        if (id != null) {
+            val edited = messages[id]
+            val text = draft
+            endEdit()
+            return if (edited != null && text.isNotBlank() && text.trim() != edited.text) ChatOutgoing.Edit(id, text) else null
+        }
+        if (draft.isBlank()) return null
+        val outgoing = ChatOutgoing.Message(draft, replyTo)
+        draft = ""
+        replyTo = null
+        return outgoing
+    }
+
+    fun toggleHighlight(member: Long) {
+        highlightedMember = if (highlightedMember == member) null else member
+    }
+
+    fun openActions(id: MessageId) {
+        acting = id
+    }
+
+    fun closeActions() {
+        acting = null
+    }
+
+    fun askDelete(message: ChatMessage, myMember: Long?, nowWall: Long) {
+        if (message.changeableBy(myMember, nowWall)) deleting = message.id
+    }
+
+    fun cancelDelete() {
+        deleting = null
+    }
+
+    /** The message to delete, once. */
+    fun confirmDelete(): MessageId? = deleting.also { deleting = null }
+
+    companion object {
+        fun save(state: ChatState): List<Any?> = with(state) {
+            listOf(draft, replyTo?.value, editing?.value, draftAside, acting?.value, deleting?.value, highlightedMember)
+        }
+
+        fun restore(saved: List<Any?>): ChatState = ChatState().apply {
+            draft = saved[0] as String
+            replyTo = (saved[1] as Long?)?.let(::MessageId)
+            editing = (saved[2] as Long?)?.let(::MessageId)
+            draftAside = saved[3] as String
+            acting = (saved[4] as Long?)?.let(::MessageId)
+            deleting = (saved[5] as Long?)?.let(::MessageId)
+            highlightedMember = saved[6] as Long?
+        }
+
+        val Saver = listSaver<ChatState, Any?>(save = { save(it) }, restore = { restore(it) })
+    }
+}
+
+@Composable
+internal fun rememberChatState(): ChatState = rememberSaveable(saver = ChatState.Saver) { ChatState() }

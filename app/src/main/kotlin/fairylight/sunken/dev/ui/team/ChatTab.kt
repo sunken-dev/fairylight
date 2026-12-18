@@ -33,7 +33,6 @@ import kotlinx.coroutines.delay
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import fairylight.sunken.dev.ui.common.announces
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -63,7 +62,6 @@ import fairylight.core.MessageId
 import fairylight.sunken.dev.ui.theme.LocalReducedMotion
 import androidx.compose.ui.unit.dp
 import fairylight.core.team.ChatMessage
-import fairylight.core.team.TeamMessage
 import fairylight.sunken.dev.R
 
 /**
@@ -87,16 +85,13 @@ internal fun ChatTab(
     wallNow: () -> Long = System::currentTimeMillis,
 ) {
     val listState = rememberLazyListState()
-    // The sender (member id) whose messages are set apart; a tap on one of theirs ends it.
-    var highlightedMember by rememberSaveable { mutableStateOf<Long?>(null) }
+    val chat = rememberChatState()
     val reducedMotion = LocalReducedMotion.current
     LaunchedEffect(currentMatch) {
         val index = broadcasts.indexOfFirst { it.id == currentMatch }
         if (index < 0) return@LaunchedEffect
         if (reducedMotion) listState.scrollToItem(index) else listState.animateScrollToItem(index)
     }
-    // The message being answered: shown above the input, named when the reply goes out.
-    var replyTo by rememberSaveable { mutableStateOf<Long?>(null) }
     // The message a tapped quote led to, set apart for a moment.
     var flashed by remember { mutableStateOf<MessageId?>(null) }
     LaunchedEffect(flashed) {
@@ -113,65 +108,33 @@ internal fun ChatTab(
         }
     }
     val input = remember { FocusRequester() }
-    LaunchedEffect(replyTo) { if (replyTo != null) input.requestFocus() }
-    var draft by rememberSaveable { mutableStateOf("") }
-    // The own message being edited in the input, and what was typed before, back once the edit ends.
-    var editing by rememberSaveable { mutableStateOf<Long?>(null) }
-    var draftAside by rememberSaveable { mutableStateOf("") }
+    LaunchedEffect(chat.replyTo) { if (chat.replyTo != null) input.requestFocus() }
+    LaunchedEffect(chat.editing) { if (chat.editing != null) input.requestFocus() }
     val byId = remember(broadcasts) { broadcasts.associateBy { it.id } }
-    val endEdit = {
-        if (editing != null) {
-            editing = null
-            draft = draftAside
-            draftAside = ""
-        }
-    }
-    val startReply = { id: MessageId ->
-        endEdit()
-        replyTo = id.value
-    }
-    val startEdit = { message: ChatMessage ->
-        if (message.changeableBy(myMember, wallNow())) {
-            if (editing == null) draftAside = draft
-            replyTo = null
-            editing = message.id.value
-            draft = message.text
-        }
-    }
-    LaunchedEffect(editing) { if (editing != null) input.requestFocus() }
+    val startEdit = { message: ChatMessage -> chat.startEdit(message, myMember, wallNow()) }
+    val askDelete = { message: ChatMessage -> chat.askDelete(message, myMember, wallNow()) }
     val send = {
-        val id = editing
-        if (id != null) {
-            // A message gone from this phone meanwhile is not edited, and its new text never goes out as a new message.
-            val edited = byId[MessageId(id)]
-            if (edited != null && draft.isNotBlank() && draft.trim() != edited.text) actions.editBroadcast(edited.id, draft)
-            endEdit()
-        } else if (draft.isNotBlank()) {
-            val answered = replyTo
-            if (answered == null) actions.broadcast(draft) else actions.reply(draft, MessageId(answered))
-            draft = ""
-            replyTo = null
+        when (val outgoing = chat.send(byId)) {
+            is ChatOutgoing.Edit -> actions.editBroadcast(outgoing.id, outgoing.text)
+            is ChatOutgoing.Message -> if (outgoing.replyTo == null) actions.broadcast(outgoing.text) else actions.reply(outgoing.text, outgoing.replyTo)
+            null -> {}
         }
     }
-    // The long-pressed message whose actions are open, and the one waiting for its delete to be confirmed.
-    var acting by rememberSaveable { mutableStateOf<Long?>(null) }
-    var deleting by rememberSaveable { mutableStateOf<Long?>(null) }
-    val askDelete = { message: ChatMessage -> if (message.changeableBy(myMember, wallNow())) deleting = message.id.value }
     val clipboard = LocalClipboard.current
     val copyLabel = stringResource(R.string.chat_copy_label)
-    acting?.let { byId[MessageId(it)] }?.takeUnless { it.deleted }?.let { message ->
+    chat.acting?.let { byId[it] }?.takeUnless { it.deleted }?.let { message ->
         ChatActionsSheet(
             message,
             changeable = message.changeableBy(myMember, wallNow()),
-            onReply = { startReply(message.id) },
+            onReply = { chat.startReply(message.id) },
             onCopy = { scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(copyLabel, message.text))) } },
             onEdit = { startEdit(message) },
             onDelete = { askDelete(message) },
-            onDismiss = { acting = null },
+            onDismiss = chat::closeActions,
         )
     }
-    deleting?.let { id ->
-        ChatDeleteDialog(onDelete = { actions.deleteBroadcast(MessageId(id)) }, onDismiss = { deleting = null })
+    if (chat.deleting != null) {
+        ChatDeleteDialog(onDelete = { chat.confirmDelete()?.let(actions.deleteBroadcast) }, onDismiss = chat::cancelDelete)
     }
     // The keyboard inset is applied during layout, frame by frame with the keyboard animation, without recomposing the chat.
     BoxWithConstraints(Modifier.fillMaxSize().imePadding()) {
@@ -229,12 +192,12 @@ internal fun ChatTab(
                         broadcast, mine, showName = !mine && firstOfRun,
                         quote = quote,
                         searchQuery = searchQuery, currentMatch = broadcast.id == currentMatch,
-                        highlighted = broadcast.member == highlightedMember,
+                        highlighted = broadcast.member == chat.highlightedMember,
                         flashed = broadcast.id == flashed,
-                        onTap = { highlightedMember = if (highlightedMember == broadcast.member) null else broadcast.member },
-                        onReply = { startReply(broadcast.id) },
+                        onTap = { chat.toggleHighlight(broadcast.member) },
+                        onReply = { chat.startReply(broadcast.id) },
                         onShowOriginal = { broadcast.replyTo?.let(showOriginal) },
-                        onLongPress = { acting = broadcast.id.value }.takeUnless { broadcast.deleted },
+                        onLongPress = { chat.openActions(broadcast.id) }.takeUnless { broadcast.deleted },
                         onEdit = { startEdit(broadcast) }.takeIf { changeable },
                         onDelete = { askDelete(broadcast) }.takeIf { changeable },
                         modifier = Modifier.padding(top = if (firstOfRun) 6.dp else 0.dp),
@@ -248,27 +211,27 @@ internal fun ChatTab(
         }
         StickyBar(atScreenBottom = false) {
         Column {
-        replyTo?.let { answered ->
-            val quoted = byId[MessageId(answered)]
-            ReplyBar(Quote(quoted, mine = quoted != null && myMember != null && quoted.member == myMember), onCancel = { replyTo = null })
+        chat.replyTo?.let { answered ->
+            val quoted = byId[answered]
+            ReplyBar(Quote(quoted, mine = quoted != null && myMember != null && quoted.member == myMember), onCancel = chat::cancelReply)
         }
-        editing?.let { byId[MessageId(it)] }?.let { edited -> EditBar(edited, onCancel = endEdit) }
+        chat.editing?.let { byId[it] }?.let { edited -> EditBar(edited, onCancel = chat::endEdit) }
         Row(
             Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             OutlinedTextField(
-                value = draft,
-                onValueChange = { draft = it.take(TeamMessage.MAX_BROADCAST_LENGTH) },
+                value = chat.draft,
+                onValueChange = chat::type,
                 // A label, not a placeholder: it stays once text is typed.
                 label = { Text(stringResource(R.string.team_broadcast_label)) },
                 shape = RoundedCornerShape(24.dp),
                 maxLines = 4,
                 modifier = Modifier.weight(1f).focusRequester(input),
             )
-            FilledIconButton(onClick = send, enabled = draft.isNotBlank()) {
-                if (editing != null) {
+            FilledIconButton(onClick = send, enabled = chat.draft.isNotBlank()) {
+                if (chat.editing != null) {
                     Icon(Icons.Filled.Check, contentDescription = stringResource(R.string.chat_edit_save))
                 } else {
                     Icon(Icons.AutoMirrored.Filled.Send, contentDescription = stringResource(R.string.team_broadcast_send))
