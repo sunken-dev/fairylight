@@ -117,6 +117,16 @@ class ChatTabTest {
     }
 
     @Test
+    fun a_short_chat_sits_right_above_the_input_like_in_a_messenger() {
+        showChat(message(1, "Meet at the bar"))
+
+        val bubble = bubble("Meet at the bar").getBoundsInRoot()
+        val input = rule.onNode(hasSetTextAction() and hasText("Message to the team")).getBoundsInRoot()
+
+        assertTrue("$bubble right above $input", input.top - bubble.bottom < 40.dp)
+    }
+
+    @Test
     fun an_edited_message_says_so() {
         showChat(message(1, "Meet at the stage").copy(edited = true))
 
@@ -547,7 +557,9 @@ class ChatTabTest {
         rule.mainClock.advanceTimeByFrame()
         rule.mainClock.advanceTimeByFrame()
 
-        assertEquals(before, bubble("Meet at the bar").getBoundsInRoot())
+        // Sideways only: the reply bar the swipe opens lifts the list.
+        val after = bubble("Meet at the bar").getBoundsInRoot()
+        assertEquals(before.left to before.right, after.left to after.right)
     }
 
     @Test
@@ -865,8 +877,8 @@ class ChatTabTest {
     fun too_late_shows_at_once_above_an_open_undo_offer_which_stays_usable() {
         var undone = 0
         showChat(mine(1, "Meet at the bar", ago = 4 * minute), actions = TeamActions(undo = { undone++ }), held = Held(HeldKind.FOUND, MessageId(9)))
-        bubble("Meet at the bar").performTouchInput { longClick() }
-        action("Edit").performClick()
+        // The undo offer lies over the newest message, so not a long press but its Edit action.
+        bubble("Meet at the bar").performCustomAction("Edit")
         val field = rule.onNode(hasSetTextAction() and hasText("Message to the team"))
         field.performTextReplacement("Meet at the stage")
 

@@ -245,7 +245,8 @@ internal fun ChatTab(
                 state = listState,
                 reverseLayout = true,
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                // Bottom: a short chat sits on the input, as the newest message always does.
+                verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.Bottom),
             ) {
                 itemsIndexed(broadcasts, key = { _, it -> it.id.value }) { index, broadcast ->
                     val mine = myMember != null && broadcast.member == myMember
