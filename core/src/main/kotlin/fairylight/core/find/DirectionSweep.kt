@@ -17,7 +17,7 @@ class DirectionSweep {
     private val sums = DoubleArray(SECTORS)
     private val counts = IntArray(SECTORS)
 
-    val coveredSectors: Int get() = counts.count { it > 0 }
+    val coveredSectors: Int get() = counts.count { it >= MIN_SAMPLES_PER_SECTOR }
 
     fun sample(headingDegrees: Float, rssi: Int) {
         val heading = ((headingDegrees % 360f) + 360f) % 360f
@@ -28,15 +28,15 @@ class DirectionSweep {
 
     fun result(): SweepResult {
         if (coveredSectors < MIN_COVERED_SECTORS) return SweepResult.TooFew
-        val means = DoubleArray(SECTORS) { if (counts[it] > 0) sums[it] / counts[it] else Double.NaN }
-        val covered = means.indices.filter { counts[it] > 0 }
+        val covered = counts.indices.filter { counts[it] >= MIN_SAMPLES_PER_SECTOR }
+        val means = DoubleArray(SECTORS) { if (it in covered) sums[it] / counts[it] else Double.NaN }
         val strongest = covered.maxBy { means[it] }
         val weakest = covered.minOf { means[it] }
         val margin = means[strongest] - weakest
         if (margin < ROUGH_MARGIN_DB) return SweepResult.Unclear
 
         val neighbour = listOf((strongest + 1) % SECTORS, (strongest + SECTORS - 1) % SECTORS)
-            .filter { counts[it] > 0 }
+            .filter { it in covered }
             .maxByOrNull { means[it] }
         val picks = listOfNotNull(strongest, neighbour)
         var x = 0.0
@@ -54,6 +54,7 @@ class DirectionSweep {
     private companion object {
         const val SECTORS = 12
         const val SECTOR_DEGREES = 30.0
+        const val MIN_SAMPLES_PER_SECTOR = 2
         const val MIN_COVERED_SECTORS = 9
         const val CLEAR_MARGIN_DB = 6.0
         const val ROUGH_MARGIN_DB = 4.0

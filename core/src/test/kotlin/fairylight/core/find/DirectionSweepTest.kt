@@ -77,6 +77,25 @@ class DirectionSweepTest {
     }
 
     @Test
+    fun one_sample_per_sector_is_too_few() {
+        val sweep = sweepOf(0 until 360 step 30, peakAt(90))
+
+        assertEquals(0, sweep.coveredSectors)
+        assertEquals(SweepResult.TooFew, sweep.result())
+    }
+
+    @Test
+    fun a_single_outlier_sample_does_not_decide_the_direction() {
+        val sweep = DirectionSweep()
+        for (sector in 0 until 12) {
+            sweep.sample(sector * 30f + 5f, -70)
+            sweep.sample(sector * 30f + 15f, if (sector == 3) -64 else -70)
+        }
+
+        assertEquals(SweepResult.Unclear, sweep.result())
+    }
+
+    @Test
     fun relative_bearing_is_minus_180_to_180() {
         assertEquals(20f, relativeBearing(10f, 350f))
         assertEquals(-20f, relativeBearing(350f, 10f))
