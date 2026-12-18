@@ -136,9 +136,9 @@ class LockScreenCallScreenTest {
     fun with_bluetooth_off_it_says_so_and_how_to_fix_it_from_the_lock_screen_not_to_open_the_app() {
         show(GuestAlertState(phase = GuestPhase.SENT), setupStep = fairylight.sunken.dev.setup.SetupStep.BLUETOOTH, radioRunning = false)
 
-        rule.onNodeWithText("Not sent yet. Bluetooth is off. Turn it on in quick settings.").assertExists()
+        rule.onNodeWithText("Not sent yet. Bluetooth is off. Turn it on in Quick Settings.").assertExists()
         rule.onNodeWithText("Open Fairylight", substring = true).assertDoesNotExist()
-        assertEquals(androidx.compose.ui.semantics.LiveRegionMode.Assertive, liveRegionOf("Not sent yet. Bluetooth is off. Turn it on in quick settings."))
+        assertEquals(androidx.compose.ui.semantics.LiveRegionMode.Assertive, liveRegionOf("Not sent yet. Bluetooth is off. Turn it on in Quick Settings."))
     }
 
     @Test
@@ -147,7 +147,7 @@ class LockScreenCallScreenTest {
 
         rule.mainClock.advanceTimeBy(10_000)
 
-        rule.onNodeWithText("Bluetooth is off. Turn it on in quick settings.").assertExists()
+        rule.onNodeWithText("Bluetooth is off. Turn it on in Quick Settings.").assertExists()
         assertEquals(0, closed)
     }
 

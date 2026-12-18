@@ -73,7 +73,7 @@ class LockScreenCallActivity : ComponentActivity() {
     }
 }
 
-/** Checks the setup again as soon as Bluetooth or location is switched, e.g. in quick settings over this screen. */
+/** Checks the setup again as soon as Bluetooth or location is switched, e.g. in Quick Settings over this screen. */
 @Composable
 private fun RecheckOnSwitches(setup: SetupStatusHolder) {
     val context = LocalContext.current

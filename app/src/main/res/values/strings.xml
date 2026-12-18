@@ -618,8 +618,8 @@
     <string name="tile_open_app">Not sent yet. Open Fairylight.</string>
     <string name="lock_not_sent">Not sent yet</string>
     <string name="lock_permissions">A permission is missing. Open Fairylight to allow it.</string>
-    <string name="lock_location">Location is off. Turn it on in quick settings.</string>
-    <string name="lock_bluetooth">Bluetooth is off. Turn it on in quick settings.</string>
+    <string name="lock_location">Location is off. Turn it on in Quick Settings.</string>
+    <string name="lock_bluetooth">Bluetooth is off. Turn it on in Quick Settings.</string>
     <string name="lock_status_and_fix">%1$s. %2$s</string>
     <string name="lock_close">Close</string>
 </resources>
