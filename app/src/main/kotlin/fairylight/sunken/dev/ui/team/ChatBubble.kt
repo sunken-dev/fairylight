@@ -45,6 +45,8 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextOverflow
@@ -89,6 +91,7 @@ internal fun ChatBubble(
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
+    val sender = if (mine) stringResource(R.string.note_chat_me) else broadcast.from
     val states = listOfNotNull(
         stringResource(R.string.chat_search_current).takeIf { currentMatch },
         stringResource(R.string.chat_highlighted).takeIf { highlighted },
@@ -183,7 +186,12 @@ internal fun ChatBubble(
                 if (highlighted) Box(Modifier.width(HIGHLIGHT_EDGE).fillMaxHeight().background(colors.tertiary))
                 // The edge takes the place of some padding, so the text stays where it was.
                 Column(Modifier.padding(start = if (highlighted) 12.dp - HIGHLIGHT_EDGE else 12.dp, end = 12.dp, top = 8.dp, bottom = 6.dp)) {
-                    if (showName) Text(broadcast.from, style = MaterialTheme.typography.labelLarge, color = colors.primary)
+                    if (showName) {
+                        Text(broadcast.from, style = MaterialTheme.typography.labelLarge, color = colors.primary)
+                    } else {
+                        // Not on show, but read: screen readers say who wrote each message.
+                        Box(Modifier.semantics { text = AnnotatedString(sender) })
+                    }
                     if (quote != null) QuoteInBubble(quote, mine, onShowOriginal)
                     val quiet = (if (mine) colors.onPrimaryContainer else colors.onSurfaceVariant).copy(alpha = 0.8f)
                     if (broadcast.deleted) {

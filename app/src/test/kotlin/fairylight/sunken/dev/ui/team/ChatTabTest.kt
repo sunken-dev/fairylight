@@ -556,6 +556,17 @@ class ChatTabTest {
     }
 
     @Test
+    fun every_message_says_who_wrote_it_to_screen_readers_also_without_a_name_on_show() {
+        showChat(message(3, "Thanks", ago = minute), message(2, "Meet at the bar", ago = 2 * minute), mine(1, "On my way", ago = 3 * minute))
+
+        val follow = bubble("Thanks").fetchSemanticsNode().config[SemanticsProperties.Text].map { it.text }
+        val own = bubble("On my way").fetchSemanticsNode().config[SemanticsProperties.Text].map { it.text }
+
+        assertEquals("Kim", follow.first())
+        assertEquals("You", own.first())
+    }
+
+    @Test
     fun a_reply_to_a_deleted_message_quotes_it_as_deleted() {
         showChat(message(2, "On my way", from = "Sam", member = 4).copy(replyTo = MessageId(1)), message(1, "", ago = 2 * minute).copy(deleted = true))
 
