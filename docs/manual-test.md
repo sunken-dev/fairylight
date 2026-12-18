@@ -86,7 +86,7 @@ Use the debug screen (Settings › tap "About" 7 times, on any phone) and export
 
 ## Event history
 
-- [ ] Settings › App › **Event history** lists every message the phone received, newest first with the time: calls for help with their zone, replies, messages to all guests. On a guest phone team messages say "Encrypted · team only"; on a team phone they show what they say (report, chat, status, …). The list updates while open.
+- [ ] Settings › App › **Event history** lists every message the phone received, newest first with the time: calls for help with their zone, replies, messages to all guests. On a guest phone team messages say "Encrypted · team only"; on a team phone they show what they say (report, chat, status, …). A chat message shows its latest text marked "(edited)", or "message deleted" once its sender deleted it, never the deleted text; edits and deletes have no rows of their own. The list updates while open.
 
 ## Guest mode, "I'm okay now", escalation, battery, interval, tile (plan 12)
 

@@ -548,6 +548,8 @@
     <string name="history_public_removed">Nachricht an alle Gäste entfernt</string>
     <string name="history_team_report">Meldung: %1$s · %2$s · von %3$s</string>
     <string name="history_team_chat">Chat · %1$s: %2$s</string>
+    <string name="history_team_chat_edited">Chat · %1$s: %2$s (bearbeitet)</string>
+    <string name="history_team_chat_deleted">Chat · %1$s: Nachricht gelöscht</string>
     <string name="history_team_beacon">Beacon verschoben nach %1$s</string>
     <string name="history_encrypted_lock">Verschlüsselt</string>
     <string name="sighting_show_all">alle Meldungen zu dieser Person zeigen</string>

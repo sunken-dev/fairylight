@@ -55,9 +55,9 @@ class HistoryViewModel(
         val current = held()
         opened.keys.retainAll(current.mapTo(HashSet()) { it.id.value })
         current.map { env ->
-            val item = opened.getOrPut(env.id.value) { historyOf(listOf(env), now, readTeam, readWrist).single() }
+            val item = opened.getOrPut(env.id.value) { historyItemOf(env, now, readTeam, readWrist) }
             item.copy(atWall = now - env.ageMillis)
-        }.sortedByDescending { it.atWall }
+        }.sortedByDescending { it.atWall }.let(::withChatState)
     }
 
     private companion object {

@@ -549,6 +549,8 @@
     <string name="history_public_removed">Message to all guests removed</string>
     <string name="history_team_report">Report: %1$s · %2$s · by %3$s</string>
     <string name="history_team_chat">Chat · %1$s: %2$s</string>
+    <string name="history_team_chat_edited">Chat · %1$s: %2$s (edited)</string>
+    <string name="history_team_chat_deleted">Chat · %1$s: message deleted</string>
     <string name="history_team_beacon">Beacon moved to %1$s</string>
     <string name="history_encrypted_lock">Encrypted</string>
     <string name="sighting_show_all">show all reports of this person</string>

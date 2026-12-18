@@ -47,8 +47,11 @@ data class ChatMessage(
         !deleted && member == this.member && nowWall - atWall in 0..TeamMessage.EDIT_WINDOW_MILLIS
 }
 
-/** Broadcasts, team members' status and missing persons, as every team phone sees them. Times are sender times (atWall). */
-class TeamBoard {
+/**
+ * Broadcasts, team members' status and missing persons, as every team phone sees them. Times are
+ * sender times (atWall). Each list keeps at most [capacity] entries.
+ */
+class TeamBoard(private val capacity: Int = MAX_ENTRIES) {
     private val broadcastById = LinkedHashMap<MessageId, ChatMessage>()
 
     /**
@@ -59,12 +62,12 @@ class TeamBoard {
 
     /** Edits and deletes that arrived before their message, applied once it comes. */
     private val earlyChanges = object : LinkedHashMap<MessageId, MutableList<TeamMessage>>() {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<MessageId, MutableList<TeamMessage>>): Boolean = size > MAX_ENTRIES
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<MessageId, MutableList<TeamMessage>>): Boolean = size > capacity
     }
     private val statusByMember = HashMap<Long, MemberStatus>()
     private val missingById = LinkedHashMap<MessageId, MissingPerson>()
     private val earlyFound = object : LinkedHashMap<MessageId, TeamMessage.Found>() {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<MessageId, TeamMessage.Found>): Boolean = size > MAX_ENTRIES
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<MessageId, TeamMessage.Found>): Boolean = size > capacity
     }
 
     private val _broadcasts = MutableStateFlow<List<ChatMessage>>(emptyList())
@@ -86,7 +89,7 @@ class TeamBoard {
             is TeamMessage.Broadcast -> if (message.id !in broadcastById) {
                 broadcastById[message.id] = ChatMessage(message.id, message.atWall, message.text, message.from, message.member, message.replyTo)
                 earlyChanges.remove(message.id)?.forEach(::change)
-                if (broadcastById.size > MAX_ENTRIES) {
+                if (broadcastById.size > capacity) {
                     broadcastById.values.minByOrNull { it.atWall }?.let {
                         broadcastById.remove(it.id)
                         editedAt.remove(it.id)
@@ -99,7 +102,7 @@ class TeamBoard {
             is TeamMessage.Status -> {
                 val known = statusByMember[message.member]
                 if (known == null || message.atWall >= known.lastHeardWall) {
-                    if (known == null && statusByMember.size >= MAX_ENTRIES) return
+                    if (known == null && statusByMember.size >= capacity) return
                     statusByMember[message.member] = MemberStatus(message.member, message.name, message.busy, message.atWall, message.pronouns, message.left, message.offDuty)
                     _statuses.value = statusByMember.values.filterNot { it.offDuty }.sortedWith(compareBy<MemberStatus> { it.left }.thenBy { it.busy }.thenBy { it.name.lowercase() })
                 }
@@ -108,7 +111,7 @@ class TeamBoard {
                 var person = MissingPerson(message.id, message.who, message.note, message.by, message.atWall)
                 earlyFound.remove(message.id)?.let { person = person.copy(foundBy = it.by, foundAtWall = it.atWall) }
                 missingById[message.id] = person
-                if (missingById.size > MAX_ENTRIES) {
+                if (missingById.size > capacity) {
                     // Found people go first; open ones only when nothing else is left.
                     val victim = missingById.values.filter { !it.open }.minByOrNull { it.atWall } ?: missingById.values.minBy { it.atWall }
                     missingById.remove(victim.id)
