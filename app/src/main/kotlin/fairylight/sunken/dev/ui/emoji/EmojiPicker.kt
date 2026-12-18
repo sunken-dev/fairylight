@@ -193,7 +193,7 @@ fun EmojiPickerSheet(title: String, onPick: (String) -> Unit, onDismiss: () -> U
         val focusManager = LocalFocusManager.current
         // Every tap on the search grows the sheet, also one on the field that has the cursor already.
         val searchTaps = remember { MutableInteractionSource() }
-        LaunchedEffect(searchTaps) {
+        LaunchedEffect(searchTaps, sheet) {
             // Each in its own coroutine: an expansion cut short by a drag must not end the listening.
             searchTaps.interactions.collect { if (it is PressInteraction.Release) launch { sheet.expand() } }
         }
