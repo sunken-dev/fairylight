@@ -94,6 +94,18 @@ class TeamBoardTest {
     }
 
     @Test
+    fun two_edits_with_the_same_time_end_the_same_on_every_phone_whatever_order_they_arrive_in() {
+        val stage = TeamMessage.BroadcastEdit(MessageId(1), 12 * minute, "Meet at the stage", member = kim)
+        val gate = TeamMessage.BroadcastEdit(MessageId(1), 12 * minute, "Meet at the gate", member = kim)
+        val otherPhone = TeamBoard()
+
+        listOf(original, stage, gate).forEach(board::onMessage)
+        listOf(original, gate, stage).forEach(otherPhone::onMessage)
+
+        assertEquals(board.broadcasts.value.single().text, otherPhone.broadcasts.value.single().text)
+    }
+
+    @Test
     fun a_deleted_message_stays_as_a_placeholder_without_its_text() {
         board.onMessage(original)
 

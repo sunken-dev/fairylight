@@ -51,7 +51,10 @@ data class ChatMessage(
 class TeamBoard {
     private val broadcastById = LinkedHashMap<MessageId, ChatMessage>()
 
-    /** When each chat message was last edited (sender time), so an older edit that arrives late never wins. */
+    /**
+     * When each chat message was last edited (sender time), so an older edit that arrives late never
+     * wins. Of two edits with the same time the greater text wins, so every phone ends the same.
+     */
     private val editedAt = HashMap<MessageId, Long>()
 
     /** Edits and deletes that arrived before their message, applied once it comes. */
@@ -145,7 +148,8 @@ class TeamBoard {
         if (!shown.changeableBy(member, message.atWall)) return false
         broadcastById[id] = when (message) {
             is TeamMessage.BroadcastEdit -> {
-                if (message.atWall < (editedAt[id] ?: Long.MIN_VALUE)) return false
+                val lastEdit = editedAt[id]
+                if (lastEdit != null && (message.atWall < lastEdit || message.atWall == lastEdit && message.text <= shown.text)) return false
                 editedAt[id] = message.atWall
                 shown.copy(text = message.text, edited = true)
             }
