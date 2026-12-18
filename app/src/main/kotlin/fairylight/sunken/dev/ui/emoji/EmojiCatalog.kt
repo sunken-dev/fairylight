@@ -84,10 +84,15 @@ class EmojiCatalog(val entries: List<EmojiEntry>) {
     }
 }
 
-/**
- * Splits names and keywords into words: at spaces and punctuation, keeping letters, digits, "+" (as
- * in "+1") and apostrophes, so the end of "woman’s" never matches alone.
- */
-private val WORD_BREAK = Regex("[^\\p{L}\\p{N}+'’]+")
+/** Splits names and keywords into words: at spaces and punctuation, keeping letters, digits, "+" (as in "+1") and apostrophes. */
+private val WORD_BREAK = Regex("[^\\p{L}\\p{N}+’]+")
 
-private fun wordsOf(text: String): List<String> = text.split(WORD_BREAK).filter { it.isNotEmpty() }
+/**
+ * The words of [text]. A typed straight apostrophe counts as the catalog's curly one. A word with an
+ * apostrophe also gives its parts of two letters or more ("d’ivoire": "ivoire"), never one letter
+ * alone, so the end of "woman’s" never matches by itself.
+ */
+private fun wordsOf(text: String): List<String> =
+    text.replace('\'', '’').split(WORD_BREAK).filter { it.isNotEmpty() }.flatMap { word ->
+        if ('’' !in word) listOf(word) else listOf(word) + word.split('’').filter { it.length >= 2 }
+    }

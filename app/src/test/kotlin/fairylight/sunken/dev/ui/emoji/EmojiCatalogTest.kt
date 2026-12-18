@@ -52,6 +52,18 @@ class EmojiCatalogTest {
     }
 
     @Test
+    fun a_typed_straight_apostrophe_finds_the_curly_one_and_the_parts_of_a_word_match_too() {
+        val lines = sequenceOf(
+            listOf("4", "🕐", "", "one o’clock", "ein Uhr", "one o’clock|clock").joinToString("\t"),
+            listOf("8", "🇨🇮", "", "flag: Côte d’Ivoire", "Flagge: Côte d’Ivoire", "flag: côte d’ivoire").joinToString("\t"),
+        )
+        val catalog = EmojiCatalog.parse(lines)
+
+        assertEquals(listOf("🕐"), catalog.search("o'clock").map { it.emoji })
+        assertEquals(listOf("🇨🇮"), catalog.search("ivoire").map { it.emoji })
+    }
+
+    @Test
     fun a_blank_search_finds_nothing() {
         assertEquals(emptyList<String>(), found("  "))
     }
