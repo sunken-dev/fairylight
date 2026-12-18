@@ -140,18 +140,17 @@ internal fun ChatTab(
     }
     LaunchedEffect(editing) { if (editing != null) input.requestFocus() }
     val send = {
-        val edited = editing?.let { byId[MessageId(it)] }
-        when {
-            edited != null -> {
-                if (draft.isNotBlank() && draft.trim() != edited.text) actions.editBroadcast(edited.id, draft)
-                endEdit()
-            }
-            draft.isNotBlank() -> {
-                val answered = replyTo
-                if (answered == null) actions.broadcast(draft) else actions.reply(draft, MessageId(answered))
-                draft = ""
-                replyTo = null
-            }
+        val id = editing
+        if (id != null) {
+            // A message gone from this phone meanwhile is not edited, and its new text never goes out as a new message.
+            val edited = byId[MessageId(id)]
+            if (edited != null && draft.isNotBlank() && draft.trim() != edited.text) actions.editBroadcast(edited.id, draft)
+            endEdit()
+        } else if (draft.isNotBlank()) {
+            val answered = replyTo
+            if (answered == null) actions.broadcast(draft) else actions.reply(draft, MessageId(answered))
+            draft = ""
+            replyTo = null
         }
     }
     // The long-pressed message whose actions are open, and the one waiting for its delete to be confirmed.

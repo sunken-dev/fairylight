@@ -608,6 +608,23 @@ class ChatTabTest {
     }
 
     @Test
+    fun an_edit_whose_message_is_gone_sends_nothing() {
+        val edits = mutableListOf<Pair<MessageId, String>>()
+        val plain = mutableListOf<String>()
+        showChat(mine(1, "Meet at the bar"), actions = TeamActions(broadcast = { plain += it }, editBroadcast = { id, text -> edits += id to text }))
+        bubble("Meet at the bar").performTouchInput { longClick() }
+        rule.onNodeWithText("Edit").performClick()
+        rule.onNode(hasSetTextAction() and hasText("Message to the team")).performTextReplacement("Meet at the stage")
+
+        ui = ui.copy(broadcasts = emptyList())
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("Save changes").performClick()
+
+        assertEquals(emptyList<String>(), plain)
+        assertEquals(emptyList<Pair<MessageId, String>>(), edits)
+    }
+
+    @Test
     fun delete_asks_first_and_then_deletes_for_the_whole_team() {
         val deleted = mutableListOf<MessageId>()
         showChat(mine(1, "Wrong chat"), actions = TeamActions(deleteBroadcast = { deleted += it }))
