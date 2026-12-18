@@ -221,16 +221,17 @@ fun TeamHomeScreen(
                         }
                     },
                     actions = {
-                        if (!practice) {
-                            IconButton(onClick = onOpenSettings) {
-                                Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.settings_title))
-                            }
-                        }
+                        // The chat menu goes before Settings, so Settings stays at the edge on every tab.
                         if (current == TeamTab.CHAT) {
                             ChatMenu(onSearch = {
                                 chatQuery = ""
                                 chatPosition = 0
                             })
+                        }
+                        if (!practice) {
+                            IconButton(onClick = onOpenSettings) {
+                                Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.settings_title))
+                            }
                         }
                     },
                 )

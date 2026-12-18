@@ -46,6 +46,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -159,6 +160,16 @@ class ChatTabTest {
         rule.onNodeWithContentDescription("More options").performClick()
 
         rule.onNodeWithText("Search").assertIsDisplayed()
+    }
+
+    @Test
+    fun the_settings_button_keeps_its_place_when_the_chat_menu_appears() {
+        showChat(message(1, "Meet at the bar"))
+        val inChat = rule.onNodeWithContentDescription("Settings").getUnclippedBoundsInRoot()
+
+        rule.onNode(hasText("Alerts") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)).performClick()
+
+        assertEquals(inChat, rule.onNodeWithContentDescription("Settings").getUnclippedBoundsInRoot())
     }
 
     @Test
