@@ -74,6 +74,47 @@ class TeamSessionTest {
     }
 
     @Test
+    fun each_resolution_is_handed_on_to_be_kept() = runTest {
+        val world = World(this)
+        val guestNode = world.node(1)
+        val teamNode = world.node(2)
+        world.air.link(PeerId(1), PeerId(2))
+        val kept = mutableListOf<fairylight.core.team.TeamMessage.AlertResolved>()
+        val session = TeamSession(team, teamNode, backgroundScope, world.clock, reporterName = { "Kim" }, fallbackName = { "Team" }, random = Random(1), memberId = 1,
+            wallClock = { wallStart + testScheduler.currentTime }, onResolved = { kept += it })
+        runCurrent()
+        val alert = guestNode.send(GuestAlert(ZoneId(1)), eventId)
+        runCurrent()
+
+        session.resolve(alert.id)
+        runCurrent()
+
+        assertEquals(listOf(alert.id to "Kim"), kept.map { it.alertId to it.by })
+    }
+
+    @Test
+    fun a_call_resolved_before_a_restart_never_rings_again_when_it_comes_back() = runTest {
+        val world = World(this)
+        val guestNode = world.node(1)
+        val teamNode = world.node(2)
+        world.air.link(PeerId(1), PeerId(2))
+        runCurrent()
+        // The guest's phone still offers its call; this phone's store is new after the restart.
+        val alert = guestNode.send(GuestAlert(ZoneId(1)), eventId)
+        runCurrent()
+        val kept = fairylight.core.team.TeamMessage.AlertResolved(alert.id, wallStart, by = "Kim")
+        val relayStopped = mutableListOf<fairylight.core.MessageId>()
+
+        val session = TeamSession(team, teamNode, backgroundScope, world.clock, reporterName = { "Kim" }, fallbackName = { "Team" }, random = Random(1), memberId = 1,
+            wallClock = { wallStart + testScheduler.currentTime }, resolvedBefore = listOf(kept), onResolved = { relayStopped += it.alertId })
+        runCurrent()
+
+        assertEquals(TeamAlertPhase.RESOLVED, session.inbox.alerts.value.single().phase)
+        assertEquals(false, session.inbox.ringing.value)
+        assertEquals(listOf(alert.id), relayStopped)
+    }
+
+    @Test
     fun a_team_phone_that_already_saw_received_does_not_send_another() = runTest {
         val world = World(this)
         val guestNode = world.node(1)
@@ -793,9 +834,9 @@ class TeamSessionTest {
         val resolvedAtKim = mutableListOf<fairylight.core.MessageId>()
         val resolvedAtSam = mutableListOf<fairylight.core.MessageId>()
         val kim = TeamSession(team, a, backgroundScope, world.clock, reporterName = { "Kim" }, fallbackName = { "Team" }, random = Random(1), memberId = 1,
-            wallClock = { wallStart + testScheduler.currentTime }, onResolved = { resolvedAtKim += it })
+            wallClock = { wallStart + testScheduler.currentTime }, onResolved = { resolvedAtKim += it.alertId })
         TeamSession(team, b, backgroundScope, world.clock, reporterName = { "Sam" }, fallbackName = { "Team" }, random = Random(2), memberId = 2,
-            wallClock = { wallStart + testScheduler.currentTime }, onResolved = { resolvedAtSam += it })
+            wallClock = { wallStart + testScheduler.currentTime }, onResolved = { resolvedAtSam += it.alertId })
         runCurrent()
 
         kim.resolve(fairylight.core.MessageId(5))

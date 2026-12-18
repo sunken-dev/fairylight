@@ -86,8 +86,10 @@ class TeamSession(
     private val beaconZoneSince: () -> Long = { 0L },
     /** Public alerts and withdrawals this phone sent; the node never hands them back, but the team list shows them too. */
     private val onOwnMessage: (Envelope) -> Unit = {},
-    /** The team resolved a call, here or on another phone; nobody needs to hear it any more. */
-    private val onResolved: (MessageId) -> Unit = {},
+    /** The team resolved a call, here or on another phone; nobody needs to hear it any more, also after a restart. */
+    private val onResolved: (TeamMessage.AlertResolved) -> Unit = {},
+    /** Resolutions of tonight's event kept from before a restart (ResolvedAlertStore). */
+    resolvedBefore: List<TeamMessage.AlertResolved> = emptyList(),
 ) : AutoCloseable {
     private val job = SupervisorJob(parent.coroutineContext[Job])
     private val scope = CoroutineScope(parent.coroutineContext + job)
@@ -126,6 +128,9 @@ class TeamSession(
     val olderCodeSeenAt: StateFlow<Long?> = _olderCodeSeenAt.asStateFlow()
 
     init {
+        // Before any message is read: a call this phone saw resolved before a restart may come back
+        // (its guest never learns it was resolved) and must not ring again.
+        resolvedBefore.forEach(::apply)
         scope.launch(start = CoroutineStart.UNDISPATCHED) { node.delivered.collect(::onDelivered) }
         // Messages that arrived before this session existed (e.g. while the phone was a guest, or
         // before a rejoin) are never delivered again: read them once. Readers ignore repeats by id.
@@ -391,7 +396,7 @@ class TeamSession(
         when (message) {
             is TeamMessage.AlertResolved -> {
                 inbox.onTeamMessage(message)
-                onResolved(message.alertId)
+                onResolved(message)
             }
             is TeamMessage.AlertZone, is TeamMessage.Coming -> inbox.onTeamMessage(message)
             is TeamMessage.BeaconZone -> onBeaconZoneMessage(message)

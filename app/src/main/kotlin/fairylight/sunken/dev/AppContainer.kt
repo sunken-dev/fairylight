@@ -177,6 +177,7 @@ class AppContainer(
         events.mode.map(::sealerFor).stateIn(appScope, SharingStarted.Eagerly, sealerFor(events.mode.value))
 
     private val openAlerts = OpenAlertStore(File(filesDir, "open-alert"))
+    private val resolvedAlerts = fairylight.sunken.dev.team.ResolvedAlertStore(File(filesDir, "resolved-alerts"))
     private val sentCancels = fairylight.sunken.dev.guest.SentCancelStore(File(filesDir, "sent-cancels"))
 
     /** Name and pronouns from Settings; Loading until storage has been read. */
@@ -266,7 +267,11 @@ class AppContainer(
                 zoneForAlerts = { anchorZone.value ?: teamZone.value },
                 anchor = { anchorSetting.value?.let { it.zone != null } },
                 onOwnMessage = { env -> publicLog?.onDelivered(env) },
-                onResolved = radio::stopRelaying,
+                onResolved = { resolved ->
+                    radio.stopRelaying(resolved.alertId)
+                    resolvedAlerts.add(code.event.eventId, resolved)
+                },
+                resolvedBefore = resolvedAlerts.load(code.event.eventId),
                 neighbours = { radio.peers.value.associateWith { peer -> radio.rssi(peer) ?: NO_SIGNAL_DBM } },
                 onBeaconZone = { zone, at -> appScope.launch { settings.setAnchorZone(code.event.eventId, zone, atWall = at) } },
                 beaconZoneSince = { anchorZoneChangedAt.value },
@@ -279,6 +284,7 @@ class AppContainer(
         onEventLeft = {
             // The technical log names messages and phones of the event, so it goes too.
             techLog.clear()
+            resolvedAlerts.clear()
             leaveReason?.let { techLog.log("event", it) }
             leaveReason = null
             appScope.launch { settings.clearEventData() }

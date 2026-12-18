@@ -454,6 +454,22 @@ class AppContainerTest {
     }
 
     @Test
+    fun a_resolved_call_is_kept_for_a_restart_until_the_event_is_left() = withContainer { container ->
+        val kept = File(tmp.root, "resolved-alerts")
+        container.events.createEvent(info(13))
+        runCurrent()
+
+        container.team.value!!.resolve(MessageId(77))
+        runCurrent()
+        val keptBeforeLeaving = kept.exists() && kept.readText().contains("77")
+        container.events.leave()
+        runCurrent()
+
+        assertTrue(keptBeforeLeaving)
+        assertFalse(kept.exists())
+    }
+
+    @Test
     fun leaving_the_event_deletes_the_tech_log() = withContainer { container ->
         container.events.applyScanned(entranceText(EventKeys.newEvent(info(21))), deviceSecure = false)
         runCurrent()
