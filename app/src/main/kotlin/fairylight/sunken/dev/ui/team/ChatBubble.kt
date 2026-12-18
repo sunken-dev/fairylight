@@ -210,7 +210,7 @@ internal fun ChatBubble(
             Row(Modifier.height(IntrinsicSize.Min)) {
                 if (highlighted) Box(Modifier.width(HIGHLIGHT_EDGE).fillMaxHeight().background(colors.tertiary))
                 // The edge takes the place of some padding, so the text stays where it was.
-                Column(Modifier.padding(start = if (highlighted) 12.dp - HIGHLIGHT_EDGE else 12.dp, end = 12.dp, top = 8.dp, bottom = 6.dp)) {
+                Column(Modifier.padding(start = if (highlighted) BUBBLE_PADDING - HIGHLIGHT_EDGE else BUBBLE_PADDING, end = BUBBLE_PADDING, top = 10.dp, bottom = 8.dp)) {
                     if (showName) {
                         Text(broadcast.from, style = MaterialTheme.typography.labelLarge, color = colors.primary)
                     } else {
@@ -330,6 +330,9 @@ internal fun QuoteLines(quote: Quote, modifier: Modifier = Modifier) {
 
 /** Laid over a message while its popup is open. */
 private const val HELD_TINT = 0.16f
+
+/** Between a message's edge and its text, at the sides. */
+private val BUBBLE_PADDING = 14.dp
 
 /** The accent edge at the start of a highlighted sender's messages. */
 private val HIGHLIGHT_EDGE = 4.dp
