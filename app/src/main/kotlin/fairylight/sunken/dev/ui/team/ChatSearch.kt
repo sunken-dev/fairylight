@@ -29,8 +29,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -124,11 +122,12 @@ internal fun ChatSearchBar(
                 keyboardActions = KeyboardActions(onSearch = { if (position < count - 1) onOlder() }),
                 decorationBox = { field ->
                     Box {
-                        if (query.isEmpty()) Text(label, style = style, color = colors.onSurfaceVariant, modifier = Modifier.clearAndSetSemantics {})
+                        // Merged into the field, so screen readers read it while nothing is typed.
+                        if (query.isEmpty()) Text(label, style = style, color = colors.onSurfaceVariant)
                         field()
                     }
                 },
-                modifier = Modifier.fillMaxWidth().focusOnShow().semantics { contentDescription = label },
+                modifier = Modifier.fillMaxWidth().focusOnShow(),
             )
         },
         actions = {

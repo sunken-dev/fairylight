@@ -135,7 +135,7 @@ class ChatTabTest {
         rule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion) and hasContentDescription("Message from Kim", substring = true)).assertDoesNotExist()
     }
 
-    private val searchField get() = rule.onNode(hasSetTextAction() and hasContentDescription("Search messages"))
+    private val searchField get() = rule.onNode(hasSetTextAction() and androidx.compose.ui.test.hasImeAction(androidx.compose.ui.text.input.ImeAction.Search))
 
     private fun search(query: String) {
         rule.onNodeWithContentDescription("More options").performClick()
@@ -178,6 +178,20 @@ class ChatTabTest {
 
         searchField.assert(isFocused())
         rule.onNodeWithText("Team").assertDoesNotExist()
+    }
+
+    @Test
+    fun screen_readers_hear_the_hint_while_the_search_is_empty_and_then_the_typed_query() {
+        showChat(message(1, "Meet at the bar"))
+        rule.onNodeWithContentDescription("More options").performClick()
+        rule.onNodeWithText("Search").performClick()
+        val empty = searchField.fetchSemanticsNode().config
+
+        searchField.performTextInput("bar")
+
+        assertEquals("Search messages", empty.getOrNull(SemanticsProperties.Text)?.joinToString { it.text })
+        searchField.assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.ContentDescription))
+        searchField.assert(hasText("bar"))
     }
 
     @Test
