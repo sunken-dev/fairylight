@@ -1,6 +1,10 @@
 package fairylight.sunken.dev.ui.emoji
 
 import android.content.Context
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.interaction.PressInteraction
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.EmojiSupportMatch
@@ -120,7 +124,9 @@ object EmojiCatalogs {
     private var loader: EmojiCatalogLoader? = null
 
     fun of(context: Context): EmojiCatalogLoader = loader ?: synchronized(this) {
-        loader ?: EmojiCatalogLoader(CoroutineScope(SupervisorJob() + Dispatchers.IO)) { readShipped(context.applicationContext) }.also { loader = it }
+        // The application, never a screen: the loader lives as long as the process.
+        val app = context.applicationContext
+        loader ?: EmojiCatalogLoader(CoroutineScope(SupervisorJob() + Dispatchers.IO)) { readShipped(app) }.also { loader = it }
     }
 
     private fun readShipped(context: Context): EmojiCatalog {
@@ -156,7 +162,9 @@ fun emojiSize(size: Dp): TextUnit = with(LocalDensity.current) { size.toSp() }
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EmojiPickerSheet(title: String, onPick: (String) -> Unit, onDismiss: () -> Unit, catalog: EmojiCatalog? = rememberEmojiCatalog()) {
-    val sheet = rememberModalBottomSheetState()
+    // Half of a short screen (a phone held sideways) leaves no room for a single row of emojis.
+    val windowHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
+    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = windowHeight < SHORT_SCREEN)
     val scope = rememberCoroutineScope()
     var picked by remember { mutableStateOf(false) }
     // Once only: picking the same emoji again would take the reaction back.
@@ -175,6 +183,11 @@ fun EmojiPickerSheet(title: String, onPick: (String) -> Unit, onDismiss: () -> U
         // Search results have their own scroll position, so each search starts at its best match.
         val searching = rememberLazyGridState()
         val focusManager = LocalFocusManager.current
+        // Every tap on the search grows the sheet, also one on the field that has the cursor already.
+        val searchTaps = remember { MutableInteractionSource() }
+        LaunchedEffect(searchTaps) {
+            searchTaps.interactions.collect { if (it is PressInteraction.Release) sheet.expand() }
+        }
         Column(Modifier.fillMaxHeight()) {
             Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp).semantics { heading() })
             OutlinedTextField(
@@ -194,6 +207,7 @@ fun EmojiPickerSheet(title: String, onPick: (String) -> Unit, onDismiss: () -> U
                 shape = RoundedCornerShape(24.dp),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
+                interactionSource = searchTaps,
                 modifier = Modifier.fillMaxWidth()
                     .padding(horizontal = 16.dp)
                     .onFocusChanged { if (it.isFocused) scope.launch { sheet.expand() } },
@@ -358,6 +372,9 @@ private fun SkinTones(entry: EmojiEntry, german: Boolean, onPick: (String) -> Un
 }
 
 private val CELL = 44.dp
+
+/** Windows less tall than this open the picker at full height. */
+private val SHORT_SCREEN = 480.dp
 private val GROUP_BUTTON = 40.dp
 private const val EMOJI = 0
 private const val HEADING = 1

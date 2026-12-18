@@ -104,11 +104,35 @@ class EmojiPickerSheetTest {
     }
 
     @Test
+    fun tapping_the_search_again_grows_a_sheet_dragged_back_to_half() {
+        show()
+        search.performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Choose a reaction").performTouchInput { swipeDown(startY = centerY, endY = centerY + 891.dp.toPx() * 0.4f) }
+        rule.waitForIdle()
+        val dragged = rule.onNodeWithText("Choose a reaction").getBoundsInRoot().top
+
+        search.performClick()
+        rule.waitForIdle()
+
+        assertTrue("dragged to ${dragged}", dragged > 891.dp * 0.3f)
+        assertTrue(rule.onNodeWithText("Choose a reaction").getBoundsInRoot().top < 891.dp * 0.25f)
+    }
+
+    @Test
     fun each_search_starts_at_its_best_match_wherever_the_grid_was() {
         show()
         rule.onNode(hasContentDescription("Animals & nature") and hasClickAction()).performClick()
 
         search.performTextInput("smiley")
+
+        emoji("smiley 1").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w800dp-h360dp-land")
+    fun held_sideways_the_picker_opens_tall_enough_to_show_emojis() {
+        show()
 
         emoji("smiley 1").assertIsDisplayed()
     }
