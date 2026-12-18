@@ -1127,6 +1127,23 @@ class ChatTabTest {
     }
 
     @Test
+    fun the_pins_are_swiped_left_to_the_next_and_right_back() {
+        pinBoth()
+        showChat(message(2, "On my way", from = "Sam", member = 4), message(1, "Meet at the bar", ago = 2 * minute), reducedMotion = true)
+
+        // Across the message's text, the part of the bar that moves.
+        pinnedBar.performTouchInput { swipeLeft(startX = centerX + width / 4f, endX = left + width / 8f) }
+        rule.waitForIdle()
+        val next = pinnedBar.fetchSemanticsNode().config[SemanticsProperties.Text].joinToString { it.text }
+        pinnedBar.performTouchInput { swipeRight(startX = left + width / 4f, endX = right - width / 8f) }
+        rule.waitForIdle()
+        val back = pinnedBar.fetchSemanticsNode().config[SemanticsProperties.Text].joinToString { it.text }
+
+        assertTrue(next, "Kim: Meet at the bar" in next && "2 of 2" in next)
+        assertTrue(back, "Sam: On my way" in back && "1 of 2" in back)
+    }
+
+    @Test
     fun with_reduced_motion_the_pins_stay_put() {
         pinBoth()
         showChat(message(2, "On my way", from = "Sam", member = 4), message(1, "Meet at the bar", ago = 2 * minute), reducedMotion = true)

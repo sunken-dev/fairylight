@@ -74,17 +74,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.size
 import fairylight.sunken.dev.R
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.pager.HorizontalPager
 import fairylight.sunken.dev.ui.common.rememberScreenReaderOn
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.CustomAccessibilityAction
-import androidx.compose.animation.togetherWith
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.AnimatedContent
 
 /**
  * The team chat, laid out like a messenger: newest at the bottom, own messages on the right,
@@ -381,21 +377,28 @@ private const val WARNINGS_MAX_SHARE = 0.4f
 private const val FLASH_MILLIS = 1_500L
 
 /**
- * Above the messages: the ones pinned for the team, one at a time with its sender and start, taking
- * turns every [PIN_TURN_MILLIS] when [rotates]; screen readers step on with an action. A tap leads to
- * the one on show.
+ * Above the messages: the ones pinned for the team, one at a time with its sender and start, a
+ * carousel swiped left and right. They take turns every [PIN_TURN_MILLIS] when [rotates], never while
+ * one is being swiped; screen readers step on with an action. A tap leads to the one on show.
  */
 @Composable
 private fun PinnedBar(messages: List<ChatMessage>, myMember: Long?, rotates: Boolean, onShow: (ChatMessage) -> Unit) {
     val colors = MaterialTheme.colorScheme
     val reducedMotion = LocalReducedMotion.current
-    var turn by remember { mutableIntStateOf(0) }
     val count = messages.size
-    val index = turn % count
+    val pager = rememberPagerState { count }
+    val scope = rememberCoroutineScope()
+    val index = pager.currentPage.coerceAtMost(count - 1)
+    val next = {
+        val target = (index + 1) % count
+        scope.launch { if (reducedMotion) pager.scrollToPage(target) else pager.animateScrollToPage(target) }
+    }
     LaunchedEffect(count, rotates, index) {
         if (rotates && count > 1) {
             delay(PIN_TURN_MILLIS)
-            turn = index + 1
+            // Never while one is being swiped; the swipe's own page restarts the wait.
+            while (pager.isScrollInProgress) delay(PIN_SWIPE_CHECK_MILLIS)
+            pager.animateScrollToPage((index + 1) % count)
         }
     }
     val you = stringResource(R.string.note_chat_me)
@@ -404,44 +407,42 @@ private fun PinnedBar(messages: List<ChatMessage>, myMember: Long?, rotates: Boo
     Row(
         Modifier.fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 4.dp)
-            .height(IntrinsicSize.Min)
             .clip(RoundedCornerShape(12.dp))
             .background(colors.surfaceContainerHigh)
+            // The accent edge, drawn: the carousel inside cannot be measured for an edge of its height.
+            .drawBehind { drawRect(colors.primary, size = Size(ACCENT_EDGE.toPx(), size.height)) }
             .clickable(onClickLabel = stringResource(R.string.chat_pinned_show)) { onShow(messages[index]) }
             .semantics(mergeDescendants = true) {
-                if (count > 1) customActions = listOf(CustomAccessibilityAction(nextLabel) { turn = index + 1; true })
+                if (count > 1) customActions = listOf(CustomAccessibilityAction(nextLabel) { next(); true })
             },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.width(4.dp).fillMaxHeight().background(colors.primary))
-        Icon(painterResource(R.drawable.ic_pin_filled), contentDescription = null, tint = colors.primary, modifier = Modifier.padding(start = 12.dp).size(18.dp))
+        Icon(painterResource(R.drawable.ic_pin_filled), contentDescription = null, tint = colors.primary, modifier = Modifier.padding(start = ACCENT_EDGE + 12.dp).size(18.dp))
         Column(Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 6.dp)) {
             Text(label, style = MaterialTheme.typography.labelMedium, color = colors.primary)
-            AnimatedContent(
-                targetState = index,
-                transitionSpec = {
-                    if (reducedMotion) {
-                        EnterTransition.None togetherWith ExitTransition.None
-                    } else {
-                        (slideInVertically { it } + fadeIn()) togetherWith (slideOutVertically { -it } + fadeOut())
-                    }
-                },
-                label = "pinned",
-            ) { shown ->
-                val message = messages[shown.coerceAtMost(count - 1)]
+            HorizontalPager(pager, key = { messages[it].id.value }) { page ->
+                val message = messages[page]
                 Text(
                     (if (myMember != null && message.member == myMember) you else message.from) + ": " + message.text,
                     style = MaterialTheme.typography.bodySmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                    // Only the one on show is read: the bar is one stop for screen readers.
+                    modifier = Modifier.fillMaxWidth().then(if (page == index) Modifier else Modifier.clearAndSetSemantics {}),
                 )
             }
         }
     }
 }
 
+/** The coloured edge at the start of the pinned bar, as on the reply and edit bars. */
+private val ACCENT_EDGE = 4.dp
+
 /** How long each pinned message stays on show before the next takes its turn. */
 private const val PIN_TURN_MILLIS = 4_000L
+
+/** How often a turn that came during a swipe looks again whether the swipe is over. */
+private const val PIN_SWIPE_CHECK_MILLIS = 250L
 
 /** Above the input while editing an own message: what it said, and a way to keep it as it was. */
 @Composable
