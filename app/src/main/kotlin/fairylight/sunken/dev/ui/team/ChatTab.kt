@@ -74,6 +74,17 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.size
 import fairylight.sunken.dev.R
+import fairylight.sunken.dev.ui.common.rememberScreenReaderOn
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.AnimatedContent
 
 /**
  * The team chat, laid out like a messenger: newest at the bottom, own messages on the right,
@@ -98,8 +109,8 @@ internal fun ChatTab(
     say: suspend (String) -> Unit = {},
     /** This phone's last-used reactions, newest first, offered in the long-press popup. */
     recentReactions: List<String> = emptyList(),
-    /** The message pinned for the team, shown in a bar above the messages. */
-    pinned: PinnedMessage? = null,
+    /** The messages pinned for the team, the newest pin first, taking turns in a bar above the messages. */
+    pinned: List<PinnedMessage> = emptyList(),
 ) {
     val listState = rememberLazyListState()
     val chat = rememberChatState()
@@ -205,7 +216,7 @@ internal fun ChatTab(
             ChatMessagePopup(
                 alignEnd = mine,
                 changeable = changeable(message),
-                pinned = pinned?.id == message.id,
+                pinned = pinned.any { it.id == message.id },
                 recent = recentReactions,
                 myReaction = myReaction(message),
                 onReply = { chat.startReply(message.id) },
@@ -216,7 +227,7 @@ internal fun ChatTab(
                         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) say(copied)
                     }
                 },
-                onPin = { actions.pin(message.id, pinned?.id != message.id) },
+                onPin = { actions.pin(message.id, pinned.none { it.id == message.id }) },
                 onEdit = { startEdit(message) },
                 onDelete = { askDelete(message) },
                 onReact = { actions.react(message.id, it) },
@@ -251,8 +262,15 @@ internal fun ChatTab(
         Box(Modifier.fillMaxWidth().heightIn(max = warningsMax).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
             top(Modifier.padding(top = 8.dp))
         }
-        pinned?.let { byId[it.id] }?.takeUnless { it.deleted }?.let { message ->
-            PinnedBar(message, mine = myMember != null && message.member == myMember, onShow = { showMessage(message.id, pinnedState, pinnedSaid) })
+        val pinnedMessages = pinned.mapNotNull { byId[it.id]?.takeUnless(ChatMessage::deleted) }
+        if (pinnedMessages.isNotEmpty()) {
+            PinnedBar(
+                pinnedMessages,
+                myMember,
+                // Moving text is hard to follow with reduced motion and cannot be read by touch with a screen reader.
+                rotates = !reducedMotion && !rememberScreenReaderOn(),
+                onShow = { message -> showMessage(message.id, pinnedState, pinnedSaid) },
+            )
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             if (broadcasts.isEmpty()) {
@@ -303,7 +321,7 @@ internal fun ChatTab(
                         selected = acting,
                         popup = popupFor(broadcast, mine).takeIf { acting },
                         onShowReactions = { chat.showReactions(broadcast.id) },
-                        pinned = pinned?.id == broadcast.id,
+                        pinned = pinned.any { it.id == broadcast.id },
                     )
                 }
             }
@@ -362,33 +380,68 @@ private const val WARNINGS_MAX_SHARE = 0.4f
 /** How long the message a tapped quote leads to stays set apart. */
 private const val FLASH_MILLIS = 1_500L
 
-/** Above the messages: the one pinned for the team, its sender and start; a tap leads to it. */
+/**
+ * Above the messages: the ones pinned for the team, one at a time with its sender and start, taking
+ * turns every [PIN_TURN_MILLIS] when [rotates]; screen readers step on with an action. A tap leads to
+ * the one on show.
+ */
 @Composable
-private fun PinnedBar(message: ChatMessage, mine: Boolean, onShow: () -> Unit) {
+private fun PinnedBar(messages: List<ChatMessage>, myMember: Long?, rotates: Boolean, onShow: (ChatMessage) -> Unit) {
     val colors = MaterialTheme.colorScheme
+    val reducedMotion = LocalReducedMotion.current
+    var turn by remember { mutableIntStateOf(0) }
+    val count = messages.size
+    val index = turn % count
+    LaunchedEffect(count, rotates, index) {
+        if (rotates && count > 1) {
+            delay(PIN_TURN_MILLIS)
+            turn = index + 1
+        }
+    }
+    val you = stringResource(R.string.note_chat_me)
+    val label = if (count > 1) stringResource(R.string.chat_pinned_count, index + 1, count) else stringResource(R.string.chat_pinned)
+    val nextLabel = stringResource(R.string.chat_pinned_next)
     Row(
         Modifier.fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 4.dp)
             .height(IntrinsicSize.Min)
             .clip(RoundedCornerShape(12.dp))
             .background(colors.surfaceContainerHigh)
-            .clickable(onClickLabel = stringResource(R.string.chat_pinned_show), onClick = onShow)
-            .semantics(mergeDescendants = true) {},
+            .clickable(onClickLabel = stringResource(R.string.chat_pinned_show)) { onShow(messages[index]) }
+            .semantics(mergeDescendants = true) {
+                if (count > 1) customActions = listOf(CustomAccessibilityAction(nextLabel) { turn = index + 1; true })
+            },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.width(4.dp).fillMaxHeight().background(colors.primary))
         Icon(painterResource(R.drawable.ic_pin_filled), contentDescription = null, tint = colors.primary, modifier = Modifier.padding(start = 12.dp).size(18.dp))
         Column(Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 6.dp)) {
-            Text(stringResource(R.string.chat_pinned), style = MaterialTheme.typography.labelMedium, color = colors.primary)
-            Text(
-                (if (mine) stringResource(R.string.note_chat_me) else message.from) + ": " + message.text,
-                style = MaterialTheme.typography.bodySmall,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Text(label, style = MaterialTheme.typography.labelMedium, color = colors.primary)
+            AnimatedContent(
+                targetState = index,
+                transitionSpec = {
+                    if (reducedMotion) {
+                        EnterTransition.None togetherWith ExitTransition.None
+                    } else {
+                        (slideInVertically { it } + fadeIn()) togetherWith (slideOutVertically { -it } + fadeOut())
+                    }
+                },
+                label = "pinned",
+            ) { shown ->
+                val message = messages[shown.coerceAtMost(count - 1)]
+                Text(
+                    (if (myMember != null && message.member == myMember) you else message.from) + ": " + message.text,
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }
+
+/** How long each pinned message stays on show before the next takes its turn. */
+private const val PIN_TURN_MILLIS = 4_000L
 
 /** Above the input while editing an own message: what it said, and a way to keep it as it was. */
 @Composable

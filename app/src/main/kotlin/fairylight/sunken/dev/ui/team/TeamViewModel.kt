@@ -148,7 +148,7 @@ class TeamViewModel(
         val olderAt: Long?,
         val publicAlerts: List<ShownPublicAlert> = emptyList(),
         val batteries: Map<Long, fairylight.sunken.dev.team.BatteryLevel> = emptyMap(),
-        val pinned: fairylight.core.team.PinnedMessage? = null,
+        val pinned: List<fairylight.core.team.PinnedMessage> = emptyList(),
     )
 
     companion object {

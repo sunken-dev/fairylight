@@ -470,6 +470,8 @@
     <string name="chat_unpin">Unpin</string>
     <string name="chat_pinned">Pinned message</string>
     <string name="chat_pinned_state">Pinned</string>
+    <string name="chat_pinned_count">Pinned message %1$d of %2$d</string>
+    <string name="chat_pinned_next">Next pinned message</string>
     <string name="chat_pinned_show">Show the pinned message</string>
     <string name="chat_announce_pinned">Pinned message, %1$s: %2$s</string>
     <string name="emoji_search">Search emojis</string>

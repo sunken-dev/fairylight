@@ -32,8 +32,8 @@ data class TeamUi(
     val publicAlerts: List<ShownPublicAlert> = emptyList(),
     /** This phone's member id, to tell its own chat messages from others'. */
     val myMember: Long? = null,
-    /** The chat message pinned for the whole team. */
-    val pinned: fairylight.core.team.PinnedMessage? = null,
+    /** The chat messages pinned for the whole team, the newest pin first. */
+    val pinned: List<fairylight.core.team.PinnedMessage> = emptyList(),
     /** Battery of teammates and beacons by member id, from their newest heartbeat. */
     val batteries: Map<Long, BatteryLevel> = emptyMap(),
     /** The message waiting for its undo window: its card shows it as pending. */

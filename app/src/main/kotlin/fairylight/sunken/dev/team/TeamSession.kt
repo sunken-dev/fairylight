@@ -230,11 +230,20 @@ class TeamSession(
         return sendAndApply(TeamMessage.BroadcastReaction(id, wallClock(), memberId, myName(), emoji))
     }
 
-    /** Pins the chat message [id] for the whole team, replacing any earlier pin, or unpins it; false for a message not on this phone or deleted. */
+    /**
+     * Pins the chat message [id] for the whole team, or unpins it; false for a message not on this
+     * phone or deleted. With [TeamBoard.MAX_PINNED] pinned already, the oldest pin is taken back first,
+     * so it never comes back when a newer one is unpinned.
+     */
     suspend fun pin(id: MessageId, pinned: Boolean): Boolean {
         val message = board.broadcasts.value.firstOrNull { it.id == id }
         if (message == null || message.deleted) return false
-        return sendAndApply(TeamMessage.BroadcastPin(id, wallClock(), memberId, myName(), pinned))
+        val at = wallClock()
+        val shown = board.pinned.value
+        if (pinned && shown.none { it.id == id } && shown.size >= TeamBoard.MAX_PINNED) {
+            sendAndApply(TeamMessage.BroadcastPin(shown.last().id, at, memberId, myName(), pinned = false))
+        }
+        return sendAndApply(TeamMessage.BroadcastPin(id, at, memberId, myName(), pinned))
     }
 
     private fun ownChangeable(id: MessageId, at: Long): Boolean =

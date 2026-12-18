@@ -469,6 +469,8 @@
     <string name="chat_unpin">Loslösen</string>
     <string name="chat_pinned">Angeheftete Nachricht</string>
     <string name="chat_pinned_state">Angeheftet</string>
+    <string name="chat_pinned_count">Angeheftete Nachricht %1$d von %2$d</string>
+    <string name="chat_pinned_next">Nächste angeheftete Nachricht</string>
     <string name="chat_pinned_show">Angeheftete Nachricht zeigen</string>
     <string name="chat_announce_pinned">Angeheftete Nachricht, %1$s: %2$s</string>
     <string name="emoji_search">Emojis suchen</string>

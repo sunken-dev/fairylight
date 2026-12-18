@@ -411,8 +411,29 @@ class TeamSessionTest {
         runCurrent()
 
         assertTrue(pinned && unpinned)
-        assertEquals(id to "Sam", seen?.let { it.id to it.by })
-        listOf(kim, sam).forEach { assertEquals(null, it.board.pinned.value) }
+        assertEquals(listOf(id to "Sam"), seen.map { it.id to it.by })
+        listOf(kim, sam).forEach { assertEquals(emptyList<fairylight.core.team.PinnedMessage>(), it.board.pinned.value) }
+    }
+
+    @Test
+    fun pinning_a_fourth_message_replaces_the_oldest_pin_for_good() = runTest {
+        val world = World(this)
+        world.air.link(PeerId(2), PeerId(3))
+        val kim = session(world, world.node(2), "Kim", seed = 1)
+        val sam = session(world, world.node(3), "Sam", seed = 2)
+        runCurrent()
+        listOf("one", "two", "three", "four").forEach { kim.broadcast(it); advanceTimeBy(1_000) }
+        runCurrent()
+        val idOf = { text: String -> kim.board.broadcasts.value.single { it.text == text }.id }
+
+        listOf("one", "two", "three", "four").forEach { kim.pin(idOf(it), pinned = true); advanceTimeBy(1_000) }
+        runCurrent()
+        val pinned = sam.board.pinned.value.map { it.id }
+        kim.pin(idOf("four"), pinned = false)
+        runCurrent()
+
+        assertEquals(listOf("four", "three", "two").map(idOf), pinned)
+        listOf(kim, sam).forEach { assertEquals(listOf("three", "two").map(idOf), it.board.pinned.value.map { p -> p.id }) }
     }
 
     @Test

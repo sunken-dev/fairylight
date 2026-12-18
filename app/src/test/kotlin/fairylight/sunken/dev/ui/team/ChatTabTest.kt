@@ -1073,7 +1073,7 @@ class ChatTabTest {
     @Test
     fun the_pinned_message_offers_unpin_instead() {
         val pins = mutableListOf<Pair<MessageId, Boolean>>()
-        ui = ui.copy(pinned = PinnedMessage(MessageId(1), by = "Sam", atWall = now))
+        ui = ui.copy(pinned = listOf(PinnedMessage(MessageId(1), by = "Sam", atWall = now)))
         showChat(message(1, "Meet at the bar"), actions = TeamActions(pin = { id, pinned -> pins += id to pinned }))
 
         bubble("Meet at the bar").performTouchInput { longClick() }
@@ -1085,7 +1085,7 @@ class ChatTabTest {
 
     @Test
     fun the_pinned_message_itself_carries_a_little_pin() {
-        ui = ui.copy(pinned = PinnedMessage(MessageId(1), by = "Sam", atWall = now))
+        ui = ui.copy(pinned = listOf(PinnedMessage(MessageId(1), by = "Sam", atWall = now)))
         showChat(message(2, "On my way", from = "Sam", member = 4), message(1, "Meet at the bar", ago = 2 * minute))
 
         bubble("Meet at the bar").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Pinned"))
@@ -1095,13 +1095,65 @@ class ChatTabTest {
 
     @Test
     fun the_pinned_message_shows_above_the_chat_and_a_tap_leads_to_it() {
-        ui = ui.copy(pinned = PinnedMessage(MessageId(1), by = "Sam", atWall = now))
+        ui = ui.copy(pinned = listOf(PinnedMessage(MessageId(1), by = "Sam", atWall = now)))
         showChat(message(2, "On my way", from = "Sam", member = 4), message(1, "Meet at the bar", ago = 2 * minute))
 
         val bar = rule.onNode(hasText("Pinned message", substring = true) and hasClickAction()).assertIsDisplayed()
         bar.assert(hasText("Kim: Meet at the bar", substring = true))
         assertTrue(bar.getBoundsInRoot().bottom <= bubble("On my way").getBoundsInRoot().top)
         bar.performClick()
+
+        bubble("Meet at the bar").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Pinned, Pinned message"))
+    }
+
+    private fun pinBoth() {
+        ui = ui.copy(pinned = listOf(PinnedMessage(MessageId(2), by = "Sam", atWall = now), PinnedMessage(MessageId(1), by = "Sam", atWall = now - 1)))
+    }
+
+    private val pinnedBar get() = rule.onNode(hasText("Pinned message", substring = true) and hasClickAction())
+
+    @Test
+    fun several_pins_take_turns_in_the_bar_every_few_seconds() {
+        pinBoth()
+        showChat(message(2, "On my way", from = "Sam", member = 4), message(1, "Meet at the bar", ago = 2 * minute))
+        rule.mainClock.autoAdvance = false
+        val first = pinnedBar.fetchSemanticsNode().config[SemanticsProperties.Text].joinToString { it.text }
+
+        rule.mainClock.advanceTimeBy(5_000)
+        val second = pinnedBar.fetchSemanticsNode().config[SemanticsProperties.Text].joinToString { it.text }
+
+        assertTrue(first, "Sam: On my way" in first && "1 of 2" in first)
+        assertTrue(second, "Kim: Meet at the bar" in second && "2 of 2" in second)
+    }
+
+    @Test
+    fun with_reduced_motion_the_pins_stay_put() {
+        pinBoth()
+        showChat(message(2, "On my way", from = "Sam", member = 4), message(1, "Meet at the bar", ago = 2 * minute), reducedMotion = true)
+        rule.mainClock.autoAdvance = false
+
+        rule.mainClock.advanceTimeBy(10_000)
+
+        pinnedBar.assert(hasText("Sam: On my way", substring = true))
+    }
+
+    @Test
+    fun screen_readers_step_to_the_next_pin_with_an_action() {
+        pinBoth()
+        showChat(message(2, "On my way", from = "Sam", member = 4), message(1, "Meet at the bar", ago = 2 * minute), reducedMotion = true)
+
+        pinnedBar.performCustomAction("Next pinned message")
+
+        pinnedBar.assert(hasText("Kim: Meet at the bar", substring = true))
+    }
+
+    @Test
+    fun a_tap_on_the_pins_leads_to_the_one_on_show() {
+        pinBoth()
+        showChat(message(2, "On my way", from = "Sam", member = 4), message(1, "Meet at the bar", ago = 2 * minute), reducedMotion = true)
+        pinnedBar.performCustomAction("Next pinned message")
+
+        pinnedBar.performClick()
 
         bubble("Meet at the bar").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Pinned, Pinned message"))
     }

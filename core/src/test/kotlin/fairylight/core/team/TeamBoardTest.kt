@@ -274,20 +274,16 @@ class TeamBoardTest {
 
         board.onMessage(pin(1, 11 * minute))
 
-        assertEquals(PinnedMessage(MessageId(1), by = "Sam", atWall = 11 * minute), board.pinned.value)
+        assertEquals(listOf(PinnedMessage(MessageId(1), by = "Sam", atWall = 11 * minute)), board.pinned.value)
     }
 
     @Test
-    fun a_new_pin_replaces_the_old_one_and_unpinning_it_brings_none_back() {
-        listOf(1L, 2L).forEach { board.onMessage(message(it)) }
-        board.onMessage(pin(1, 11 * minute))
-        board.onMessage(pin(2, 12 * minute))
-        val replaced = board.pinned.value?.id
+    fun up_to_three_messages_are_pinned_the_newest_pin_first() {
+        listOf(1L, 2L, 3L, 4L).forEach { board.onMessage(message(it)) }
 
-        board.onMessage(pin(2, 13 * minute, pinned = false))
+        listOf(1L, 2L, 3L, 4L).forEach { board.onMessage(pin(it, (10 + it) * minute)) }
 
-        assertEquals(MessageId(2), replaced)
-        assertNull(board.pinned.value)
+        assertEquals(listOf(4L, 3L, 2L), board.pinned.value.map { it.id.value })
     }
 
     @Test
@@ -297,19 +293,29 @@ class TeamBoardTest {
 
         board.onMessage(pin(2, 12 * minute, pinned = false))
 
-        assertEquals(MessageId(1), board.pinned.value?.id)
+        assertEquals(listOf(MessageId(1)), board.pinned.value.map { it.id })
+    }
+
+    @Test
+    fun an_older_pin_that_comes_after_its_unpin_stays_unpinned() {
+        board.onMessage(original)
+
+        board.onMessage(pin(1, 13 * minute, pinned = false))
+        board.onMessage(pin(1, 12 * minute))
+
+        assertEquals(emptyList<PinnedMessage>(), board.pinned.value)
     }
 
     @Test
     fun pins_end_the_same_whatever_the_arrival_order() {
-        val events = listOf(pin(1, 11 * minute), pin(2, 12 * minute), pin(2, 13 * minute, pinned = false), pin(1, 14 * minute))
+        val events = listOf(pin(1, 11 * minute), pin(2, 12 * minute), pin(2, 13 * minute, pinned = false), pin(1, 14 * minute), pin(3, 14 * minute))
         val other = TeamBoard()
-        listOf(board, other).forEach { b -> listOf(1L, 2L).forEach { b.onMessage(message(it)) } }
+        listOf(board, other).forEach { b -> listOf(1L, 2L, 3L).forEach { b.onMessage(message(it)) } }
 
         events.forEach(board::onMessage)
         events.reversed().forEach(other::onMessage)
 
-        assertEquals(MessageId(1), board.pinned.value?.id)
+        assertEquals(listOf(3L, 1L), board.pinned.value.map { it.id.value })
         assertEquals(board.pinned.value, other.pinned.value)
     }
 
@@ -320,8 +326,8 @@ class TeamBoardTest {
 
         board.onMessage(original)
 
-        assertNull(early)
-        assertEquals(MessageId(1), board.pinned.value?.id)
+        assertEquals(emptyList<PinnedMessage>(), early)
+        assertEquals(listOf(MessageId(1)), board.pinned.value.map { it.id })
     }
 
     @Test
@@ -331,7 +337,7 @@ class TeamBoardTest {
 
         board.onMessage(TeamMessage.BroadcastDelete(MessageId(1), 12 * minute, member = kim))
 
-        assertNull(board.pinned.value)
+        assertEquals(emptyList<PinnedMessage>(), board.pinned.value)
     }
 
     @Test

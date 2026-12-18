@@ -79,12 +79,9 @@ class TeamBoard(private val capacity: Int = MAX_ENTRIES) {
     private val waitingReactions = object : LinkedHashMap<MessageId, HashMap<Long, TeamMessage.BroadcastReaction>>() {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<MessageId, HashMap<Long, TeamMessage.BroadcastReaction>>): Boolean = size > capacity
     }
-    /** The newest pin; earlier ones are replaced by it for good. */
-    private var newestPin: TeamMessage.BroadcastPin? = null
-
-    /** When each message was last unpinned, so an unpin counts only against the pin it follows. */
-    private val unpinnedAt = object : LinkedHashMap<MessageId, Long>() {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<MessageId, Long>): Boolean = size > capacity
+    /** Each message's newest pin or unpin; the newer counts, of two at the same time the unpin. */
+    private val pinById = object : LinkedHashMap<MessageId, TeamMessage.BroadcastPin>() {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<MessageId, TeamMessage.BroadcastPin>): Boolean = size > capacity
     }
     private val statusByMember = HashMap<Long, MemberStatus>()
     private val missingById = LinkedHashMap<MessageId, MissingPerson>()
@@ -98,10 +95,10 @@ class TeamBoard(private val capacity: Int = MAX_ENTRIES) {
     val broadcasts: StateFlow<List<ChatMessage>> = _broadcasts.asStateFlow()
     private val _statuses = MutableStateFlow<List<MemberStatus>>(emptyList())
 
-    private val _pinned = MutableStateFlow<PinnedMessage?>(null)
+    private val _pinned = MutableStateFlow<List<PinnedMessage>>(emptyList())
 
-    /** The pinned chat message, while it is here and not deleted. */
-    val pinned: StateFlow<PinnedMessage?> = _pinned.asStateFlow()
+    /** The pinned chat messages that are here and not deleted, the newest pin first, at most [MAX_PINNED]. */
+    val pinned: StateFlow<List<PinnedMessage>> = _pinned.asStateFlow()
 
     /** Members in guest mode are not listed until they switch back. */
     val statuses: StateFlow<List<MemberStatus>> = _statuses.asStateFlow()
@@ -225,25 +222,19 @@ class TeamBoard(private val capacity: Int = MAX_ENTRIES) {
             .mapNotNull { reaction -> reaction.emoji?.let { Reaction(reaction.member, reaction.name, it, reaction.atWall) } }
             .sortedWith(compareBy<Reaction> { it.atWall }.thenBy { it.member })
 
-    /** Of two pins with the same time the one of the greater message id counts; an unpin at the same time as its pin wins. */
     private fun pin(message: TeamMessage.BroadcastPin) {
-        val id = message.broadcastId
-        if (message.pinned) {
-            val newest = newestPin
-            if (newest != null && (message.atWall < newest.atWall || message.atWall == newest.atWall && id.value <= newest.broadcastId.value)) return
-            newestPin = message
-        } else {
-            if ((unpinnedAt[id] ?: Long.MIN_VALUE) >= message.atWall) return
-            unpinnedAt[id] = message.atWall
-        }
+        val known = pinById[message.broadcastId]
+        if (known != null && (message.atWall < known.atWall || message.atWall == known.atWall && (message.pinned || !known.pinned))) return
+        pinById[message.broadcastId] = message
         publishPinned()
     }
 
     private fun publishPinned() {
-        val pin = newestPin
-        val shown = pin?.let { broadcastById[it.broadcastId] }
-        val unpinned = pin != null && (unpinnedAt[pin.broadcastId] ?: Long.MIN_VALUE) >= pin.atWall
-        _pinned.value = if (pin == null || shown == null || shown.deleted || unpinned) null else PinnedMessage(pin.broadcastId, pin.name, pin.atWall)
+        _pinned.value = pinById.values
+            .filter { it.pinned && broadcastById[it.broadcastId]?.deleted == false }
+            .sortedWith(compareByDescending<TeamMessage.BroadcastPin> { it.atWall }.thenByDescending { it.broadcastId.value })
+            .take(MAX_PINNED)
+            .map { PinnedMessage(it.broadcastId, it.name, it.atWall) }
     }
 
     private fun publishChat() {
@@ -255,10 +246,13 @@ class TeamBoard(private val capacity: Int = MAX_ENTRIES) {
         _missing.value = missingById.values.sortedWith(compareBy<MissingPerson> { !it.open }.thenByDescending { it.atWall })
     }
 
-    private companion object {
-        const val MAX_ENTRIES = 500
+    companion object {
+        /** Pinned messages shown at once; pinning one more replaces the oldest (TeamSession.pin). */
+        const val MAX_PINNED = 3
+
+        private const val MAX_ENTRIES = 500
 
         /** Edits and deletes kept per message that has not arrived yet. */
-        const val MAX_EARLY_CHANGES = 8
+        private const val MAX_EARLY_CHANGES = 8
     }
 }
