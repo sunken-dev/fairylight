@@ -172,8 +172,10 @@ fun TeamHomeScreen(
     val you = stringResource(R.string.note_chat_me)
     BackHandler(enabled = chatQuery != null) { chatQuery = null }
     val snackbars = remember { SnackbarHostState() }
+    // Short notices from the chat have a host of their own, so they show at once, also while the undo offer waits.
+    val notices = remember { SnackbarHostState() }
     // Stable for the chat, so the clock tick and other changes of the home pass it by.
-    val sayInChat: suspend (String) -> Unit = remember(snackbars) { { snackbars.showSnackbar(it) } }
+    val sayInChat: suspend (String) -> Unit = remember(notices) { { notices.showSnackbar(it) } }
     val heldText = held?.let { stringResource(if (it.kind == HeldKind.RESOLVED) R.string.team_held_resolved else R.string.team_held_found) }
     val undoLabel = stringResource(R.string.team_undo)
     // Shown as long as the message is held; the view model ends the wait, an undo ends it early.
@@ -302,8 +304,13 @@ fun TeamHomeScreen(
                 }
             }
             Box(Modifier.weight(1f).fillMaxHeight()) {
-                // Tabs with a bar of their own show the undo offer above it.
-                val snackbar = @Composable { SnackbarHost(snackbars) }
+                // Tabs with a bar of their own show the undo offer above it, and notices above that.
+                val snackbar = @Composable {
+                    Column {
+                        SnackbarHost(notices)
+                        SnackbarHost(snackbars)
+                    }
+                }
                 val shown = ui.copy(held = held)
                 when (TeamTab.entries.getOrElse(tab) { TeamTab.ALERTS }) {
                     TeamTab.ALERTS -> AlertsTab(team, shown, actions, warnings, snackbar)

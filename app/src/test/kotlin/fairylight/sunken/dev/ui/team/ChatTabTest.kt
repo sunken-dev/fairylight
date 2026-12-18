@@ -92,6 +92,7 @@ class ChatTabTest {
         fontScale: Float = 1f,
         haptics: HapticFeedback? = null,
         reducedMotion: Boolean = false,
+        held: Held? = null,
     ) {
         ui = ui.copy(broadcasts = messages.toList())
         rule.setContent {
@@ -101,7 +102,7 @@ class ChatTabTest {
                     colors = androidx.compose.material3.MaterialTheme.colorScheme
                     CompositionLocalProvider(LocalHapticFeedback provides (haptics ?: LocalHapticFeedback.current), LocalReducedMotion provides reducedMotion) {
                         back = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
-                        TeamHomeScreen(team = team, deviceSecure = true, ui = ui, actions = actions, onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {}, wallClock = { clock })
+                        TeamHomeScreen(team = team, deviceSecure = true, ui = ui, actions = actions, onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {}, wallClock = { clock }, held = held)
                     }
                 }
             }
@@ -840,6 +841,25 @@ class ChatTabTest {
 
         field.assert(hasText("Meet at the stage"))
         rule.onNode(hasText(tooLate) and (announced or androidx.compose.ui.test.hasAnyAncestor(announced)), useUnmergedTree = true).assertExists()
+    }
+
+    @Test
+    fun too_late_shows_at_once_above_an_open_undo_offer_which_stays_usable() {
+        var undone = 0
+        showChat(mine(1, "Meet at the bar", ago = 4 * minute), actions = TeamActions(undo = { undone++ }), held = Held(HeldKind.FOUND, MessageId(9)))
+        bubble("Meet at the bar").performTouchInput { longClick() }
+        rule.onNodeWithText("Edit").performClick()
+        val field = rule.onNode(hasSetTextAction() and hasText("Message to the team"))
+        field.performTextReplacement("Meet at the stage")
+
+        clock += 2 * minute
+        rule.onNodeWithContentDescription("Save changes").performClick()
+
+        val notice = rule.onNodeWithText(tooLate).assertIsDisplayed().getBoundsInRoot()
+        val undo = rule.onNodeWithText("Undo").assertIsDisplayed().getBoundsInRoot()
+        assertTrue("$notice above $undo above ${field.getBoundsInRoot()}", notice.bottom <= undo.top && undo.bottom <= field.getBoundsInRoot().top)
+        rule.onNodeWithText("Undo").performClick()
+        assertEquals(1, undone)
     }
 
     @Test
