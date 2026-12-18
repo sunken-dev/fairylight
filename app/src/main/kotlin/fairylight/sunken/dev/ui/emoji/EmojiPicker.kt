@@ -12,6 +12,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -104,7 +107,7 @@ fun emojiSize(size: Dp): TextUnit = with(LocalDensity.current) { size.toSp() }
  * field (English and German keywords, EmojiCatalog.search). A long press offers the skin tones.
  * Picking one hands it to [onPick]; the caller closes the sheet. [catalog] null: still being read.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun EmojiPickerSheet(catalog: EmojiCatalog?, title: String, onPick: (String) -> Unit, onDismiss: () -> Unit) {
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
@@ -114,7 +117,8 @@ fun EmojiPickerSheet(catalog: EmojiCatalog?, title: String, onPick: (String) -> 
         val grid = rememberLazyGridState()
         val scope = rememberCoroutineScope()
         val focusManager = LocalFocusManager.current
-        Column(Modifier.fillMaxHeight(SHEET_HEIGHT).imePadding()) {
+        // About half the screen; while the keyboard is open for a search, most of it, so the results show above the keyboard.
+        Column(Modifier.fillMaxHeight(if (WindowInsets.isImeVisible) SEARCHING_HEIGHT else SHEET_HEIGHT).imePadding()) {
             Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp).semantics { heading() })
             OutlinedTextField(
                 value = query,
@@ -250,8 +254,11 @@ private fun SkinTones(entry: EmojiEntry, german: Boolean, onPick: (String) -> Un
 
 private val CELL = 44.dp
 
-/** Most of the screen, so many emojis show at once, with room above to see what it is for. */
-private const val SHEET_HEIGHT = 0.85f
+/** Of the screen: about half, leaving the chat in sight. */
+private const val SHEET_HEIGHT = 0.5f
+
+/** Of the screen while the keyboard is open, so a row or two of results show above it. */
+private const val SEARCHING_HEIGHT = 0.9f
 
 /** One emoji standing for each group, in the order of the groups. */
 private val GROUP_ICONS = listOf("😀", "👋", "🐻", "🍔", "✈️", "⚽", "💡", "🔣", "🏁")

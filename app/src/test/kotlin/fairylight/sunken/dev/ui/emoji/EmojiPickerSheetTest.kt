@@ -13,6 +13,9 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import fairylight.sunken.dev.ui.theme.FairylightTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.unit.dp
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -39,6 +42,15 @@ class EmojiPickerSheetTest {
     private fun emoji(name: String) = rule.onNode(hasContentDescription(name) and hasClickAction())
 
     private val search get() = rule.onNode(hasSetTextAction())
+
+    @Test
+    fun the_picker_takes_about_half_the_screen() {
+        show()
+
+        val title = rule.onNodeWithText("Choose a reaction").getBoundsInRoot()
+
+        assertTrue("title at ${title.top} of 891 dp", title.top > 891.dp * 0.4f)
+    }
 
     @Test
     fun a_search_shows_the_matches_and_a_tap_picks_one() {
