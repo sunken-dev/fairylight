@@ -53,6 +53,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import kotlinx.coroutines.launch
 import android.content.ClipData
+import android.os.Build
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
@@ -150,12 +151,19 @@ internal fun ChatTab(
     val send: () -> Unit = { handOver(chat.send(byId, myMember, wallNow())) }
     val clipboard = LocalClipboard.current
     val copyLabel = stringResource(R.string.chat_copy_label)
+    val copied = stringResource(R.string.chat_copied)
     chat.acting?.let { byId[it] }?.takeUnless { it.deleted }?.let { message ->
         ChatActionsSheet(
             message,
             changeable = changeable(message),
             onReply = { chat.startReply(message.id) },
-            onCopy = { scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(copyLabel, message.text))) } },
+            onCopy = {
+                scope.launch {
+                    clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(copyLabel, message.text)))
+                    // From Android 13 the system shows what was copied itself.
+                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) say(copied)
+                }
+            },
             onEdit = { startEdit(message) },
             onDelete = { askDelete(message) },
             onDismiss = chat::closeActions,

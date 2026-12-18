@@ -578,6 +578,32 @@ class ChatTabTest {
     }
 
     @Test
+    fun on_android_12_and_older_copy_says_so() {
+        val sdk = android.os.Build.VERSION.SDK_INT
+        org.robolectric.util.ReflectionHelpers.setStaticField(android.os.Build.VERSION::class.java, "SDK_INT", 32)
+        try {
+            showChat(message(1, "Meet at the bar"))
+
+            bubble("Meet at the bar").performTouchInput { longClick() }
+            rule.onNodeWithText("Copy").performClick()
+
+            rule.onNode(hasText("Copied") and (announced or androidx.compose.ui.test.hasAnyAncestor(announced)), useUnmergedTree = true).assertExists()
+        } finally {
+            org.robolectric.util.ReflectionHelpers.setStaticField(android.os.Build.VERSION::class.java, "SDK_INT", sdk)
+        }
+    }
+
+    @Test
+    fun from_android_13_copy_leaves_the_confirmation_to_the_system() {
+        showChat(message(1, "Meet at the bar"))
+
+        bubble("Meet at the bar").performTouchInput { longClick() }
+        rule.onNodeWithText("Copy").performClick()
+
+        rule.onNodeWithText("Copied").assertDoesNotExist()
+    }
+
+    @Test
     fun edit_puts_the_text_into_the_input_and_saves_it_for_the_team() {
         val edits = mutableListOf<Pair<MessageId, String>>()
         val plain = mutableListOf<String>()

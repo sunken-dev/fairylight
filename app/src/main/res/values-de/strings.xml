@@ -456,6 +456,7 @@
     <string name="chat_show_actions">Aktionen zeigen</string>
     <string name="chat_copy">Kopieren</string>
     <string name="chat_copy_label">Nachricht aus dem Team-Chat</string>
+    <string name="chat_copied">Kopiert</string>
     <string name="chat_edit">Bearbeiten</string>
     <string name="chat_editing">Nachricht bearbeiten</string>
     <string name="chat_edit_cancel">Bearbeiten abbrechen</string>
