@@ -4,6 +4,7 @@ import fairylight.core.GuestAlertState
 import fairylight.core.GuestPhase
 import fairylight.sunken.dev.R
 import fairylight.sunken.dev.event.EventMode
+import fairylight.sunken.dev.setup.SetupStep
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -57,6 +58,25 @@ class CallTileTest {
         assertEquals("before a call the radio does not matter", R.string.tile_ready, says(radio = false))
         assertEquals("once the team has the call nothing needs sending", R.string.tile_received, says(phase = GuestPhase.RECEIVED, radio = false))
         assertEquals(R.string.tile_coming, says(phase = GuestPhase.COMING, radio = false))
+    }
+
+    private fun lockScreen(phase: GuestPhase = GuestPhase.IDLE, setup: SetupStep = SetupStep.READY, fallback: Boolean = false, noPeers: Boolean = false, radio: Boolean = true) =
+        CallTile.lockScreenStatus(GuestAlertState(phase = phase, showFallback = fallback, noPeersNearby = noPeers), radioRunning = radio, setup = setup)
+
+    @Test
+    fun the_lock_screen_shows_the_tiles_status_while_the_setup_is_fine() {
+        assertEquals(emptyList<Int>(), lockScreen())
+        assertEquals(listOf(R.string.tile_open_app), lockScreen(phase = GuestPhase.SENT, radio = false))
+        assertEquals(listOf(R.string.tile_no_connection_no_answer), lockScreen(phase = GuestPhase.SENT, noPeers = true, fallback = true))
+        assertEquals("a battery hint is for the app", listOf(R.string.tile_sent), lockScreen(phase = GuestPhase.SENT, setup = SetupStep.BATTERY))
+    }
+
+    @Test
+    fun a_setup_problem_that_stops_calls_is_named_with_what_to_do_from_the_lock_screen() {
+        assertEquals(listOf(R.string.lock_bluetooth), lockScreen(setup = SetupStep.BLUETOOTH))
+        assertEquals(listOf(R.string.lock_not_sent, R.string.lock_location), lockScreen(phase = GuestPhase.SENT, setup = SetupStep.LOCATION, radio = false, noPeers = true))
+        assertEquals(listOf(R.string.tile_no_answer, R.string.lock_permissions), lockScreen(phase = GuestPhase.SENT, setup = SetupStep.PERMISSIONS, fallback = true, noPeers = true))
+        assertEquals(listOf(R.string.tile_coming, R.string.lock_bluetooth), lockScreen(phase = GuestPhase.COMING, setup = SetupStep.BLUETOOTH))
     }
 
     @Test

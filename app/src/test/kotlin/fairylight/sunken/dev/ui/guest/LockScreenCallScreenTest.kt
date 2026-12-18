@@ -29,7 +29,14 @@ class LockScreenCallScreenTest {
 
     private val call = androidx.compose.runtime.mutableStateOf(GuestAlertState())
 
-    private fun show(start: GuestAlertState = GuestAlertState(), canCall: Boolean = true, keepOpen: Boolean = false, holdStartMillis: Long = HOLD_START_MILLIS) {
+    private fun show(
+        start: GuestAlertState = GuestAlertState(),
+        canCall: Boolean = true,
+        keepOpen: Boolean = false,
+        holdStartMillis: Long = HOLD_START_MILLIS,
+        setupStep: fairylight.sunken.dev.setup.SetupStep = fairylight.sunken.dev.setup.SetupStep.READY,
+        radioRunning: Boolean = true,
+    ) {
         call.value = start
         rule.mainClock.autoAdvance = false
         rule.setContent {
@@ -37,8 +44,9 @@ class LockScreenCallScreenTest {
                 LockScreenCallScreen(
                     call = call.value,
                     canCall = canCall,
-                    radioRunning = true,
+                    radioRunning = radioRunning,
                     keepOpen = keepOpen,
+                    setupStep = setupStep,
                     holdStartMillis = holdStartMillis,
                     onCall = {
                         calls++
@@ -122,6 +130,42 @@ class LockScreenCallScreenTest {
         rule.onNodeWithText("Team not reachable, no answer yet").assertExists()
         rule.onNodeWithText("No answer yet").assertDoesNotExist()
         assertEquals(androidx.compose.ui.semantics.LiveRegionMode.Assertive, liveRegionOf("Team not reachable, no answer yet"))
+    }
+
+    @Test
+    fun with_bluetooth_off_it_says_so_and_how_to_fix_it_from_the_lock_screen_not_to_open_the_app() {
+        show(GuestAlertState(phase = GuestPhase.SENT), setupStep = fairylight.sunken.dev.setup.SetupStep.BLUETOOTH, radioRunning = false)
+
+        rule.onNodeWithText("Not sent yet. Bluetooth is off. Turn it on in quick settings.").assertExists()
+        rule.onNodeWithText("Open Fairylight", substring = true).assertDoesNotExist()
+        assertEquals(androidx.compose.ui.semantics.LiveRegionMode.Assertive, liveRegionOf("Not sent yet. Bluetooth is off. Turn it on in quick settings."))
+    }
+
+    @Test
+    fun before_a_call_a_setup_problem_shows_and_keeps_the_screen_open() {
+        show(setupStep = fairylight.sunken.dev.setup.SetupStep.BLUETOOTH)
+
+        rule.mainClock.advanceTimeBy(10_000)
+
+        rule.onNodeWithText("Bluetooth is off. Turn it on in quick settings.").assertExists()
+        assertEquals(0, closed)
+    }
+
+    @Test
+    fun a_battery_hint_is_left_to_the_app() {
+        show(setupStep = fairylight.sunken.dev.setup.SetupStep.BATTERY)
+
+        rule.mainClock.advanceTimeBy(3_200)
+
+        rule.onNodeWithText("Battery", substring = true).assertDoesNotExist()
+        assertEquals(1, closed)
+    }
+
+    @Test
+    fun without_a_running_radio_the_call_is_not_sent_yet() {
+        show(GuestAlertState(phase = GuestPhase.SENT), radioRunning = false)
+
+        rule.onNodeWithText("Not sent yet. Open Fairylight.").assertExists()
     }
 
     @Test

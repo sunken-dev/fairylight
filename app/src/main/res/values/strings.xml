@@ -609,6 +609,11 @@
     <string name="tile_no_connection_no_answer">Team not reachable, no answer yet</string>
     <string name="widget_join">Join an event</string>
     <string name="widget_description">Tap, then hold the firefly to call the awareness team, also from the lock screen.</string>
-    <string name="tile_open_app">Open Fairylight to send</string>
+    <string name="tile_open_app">Not sent yet. Open Fairylight.</string>
+    <string name="lock_not_sent">Not sent yet</string>
+    <string name="lock_permissions">A permission is missing. Open Fairylight to allow it.</string>
+    <string name="lock_location">Location is off. Turn it on in quick settings.</string>
+    <string name="lock_bluetooth">Bluetooth is off. Turn it on in quick settings.</string>
+    <string name="lock_status_and_fix">%1$s. %2$s</string>
     <string name="lock_close">Close</string>
 </resources>

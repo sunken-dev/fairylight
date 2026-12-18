@@ -38,16 +38,17 @@ import fairylight.core.GuestPhase
 import fairylight.sunken.dev.R
 import fairylight.sunken.dev.ui.common.liveArea
 import fairylight.sunken.dev.guest.CallTile
-import fairylight.sunken.dev.guest.TileMode
+import fairylight.sunken.dev.setup.SetupStep
 import kotlinx.coroutines.delay
 
 /** A hold has to start this soon after the screen opens (or after letting go early); otherwise it closes. */
 const val HOLD_START_MILLIS = 3_000L
 
 /**
- * The call screen the lock-screen tile opens: only the firefly (hold 2 s to call) and how an open
- * call is going; nothing about the event. Without a call it closes when no hold starts within
- * [holdStartMillis], unless [keepOpen] (users of assistive services need more time).
+ * The call screen the lock-screen tile opens: only the firefly (hold 2 s to call), how an open
+ * call is going and a setup problem that stops calls ([setupStep], CallTile.lockScreenStatus);
+ * nothing about the event. Without a call it closes when no hold starts within [holdStartMillis],
+ * unless [keepOpen] (users of assistive services need more time) or a setup problem shows.
  */
 @Composable
 fun LockScreenCallScreen(
@@ -58,10 +59,13 @@ fun LockScreenCallScreen(
     onCall: () -> Unit,
     onClose: () -> Unit,
     holdStartMillis: Long = HOLD_START_MILLIS,
+    setupStep: SetupStep = SetupStep.READY,
 ) {
     val currentOnClose by rememberUpdatedState(onClose)
     var holding by remember { mutableStateOf(false) }
-    val waitsForHold = call.phase == GuestPhase.IDLE && !keepOpen
+    val status = CallTile.lockScreenStatus(call, radioRunning, setupStep)
+    val setupProblem = status.lastOrNull() in SETUP_TEXTS
+    val waitsForHold = call.phase == GuestPhase.IDLE && !keepOpen && !setupProblem
     LaunchedEffect(holding, waitsForHold) {
         if (!holding && waitsForHold) {
             delay(holdStartMillis)
@@ -84,11 +88,15 @@ fun LockScreenCallScreen(
             }
             val status = @Composable {
                 // Always there, also before a call, so its first status is announced too.
-                val text = if (call.phase != GuestPhase.IDLE) CallTile.subtitle(TileMode.READY, call, radioRunning) else null
-                val (tone, announce) = text?.let(::statusStyle) ?: (StatusTone.PROGRESS to LiveRegionMode.Polite)
-                val said = text?.let { stringResource(it) }.orEmpty()
+                val (tone, announce) = when {
+                    setupProblem -> StatusTone.WARNING to LiveRegionMode.Assertive
+                    status.isEmpty() -> StatusTone.PROGRESS to LiveRegionMode.Polite
+                    else -> statusStyle(status.single())
+                }
+                val lines = status.map { stringResource(it) }
+                val said = if (lines.size == 2) stringResource(R.string.lock_status_and_fix, lines[0], lines[1]) else lines.singleOrNull().orEmpty()
                 Box(Modifier.fillMaxWidth().heightIn(min = STATUS_MIN_HEIGHT).liveArea(announce), contentAlignment = Alignment.Center) {
-                    if (text != null) GuestStatusCard(said, tone, inLiveArea = true)
+                    if (said.isNotEmpty()) GuestStatusCard(said, tone, inLiveArea = true)
                 }
             }
             BoxWithConstraints(Modifier.fillMaxSize().padding(24.dp)) {
@@ -124,6 +132,9 @@ fun LockScreenCallScreen(
 
 /** The height of one status card, kept while there is none so the live region stays in place. */
 private val STATUS_MIN_HEIGHT = 56.dp
+
+/** What CallTile.lockScreenStatus says about a setup problem; it comes last. */
+private val SETUP_TEXTS = setOf(R.string.lock_permissions, R.string.lock_location, R.string.lock_bluetooth)
 
 /** Like on the home screen: a problem or someone coming is announced at once, progress politely. */
 private fun statusStyle(text: Int): Pair<StatusTone, LiveRegionMode> = when (text) {

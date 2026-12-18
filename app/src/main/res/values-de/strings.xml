@@ -608,6 +608,11 @@
     <string name="tile_no_connection_no_answer">Team nicht erreichbar, noch keine Antwort</string>
     <string name="widget_join">Einer Veranstaltung beitreten</string>
     <string name="widget_description">Tippen, dann das Glühwürmchen halten, um das Awareness-Team zu rufen, auch vom Sperrbildschirm.</string>
-    <string name="tile_open_app">Fairylight öffnen zum Senden</string>
+    <string name="tile_open_app">Noch nicht gesendet. Fairylight öffnen.</string>
+    <string name="lock_not_sent">Noch nicht gesendet</string>
+    <string name="lock_permissions">Eine Berechtigung fehlt. Öffne Fairylight, um sie zu erlauben.</string>
+    <string name="lock_location">Der Standort ist aus. Schalte ihn in den Schnelleinstellungen ein.</string>
+    <string name="lock_bluetooth">Bluetooth ist aus. Schalte es in den Schnelleinstellungen ein.</string>
+    <string name="lock_status_and_fix">%1$s. %2$s</string>
     <string name="lock_close">Schließen</string>
 </resources>
