@@ -34,7 +34,7 @@ import fairylight.sunken.dev.event.event
 import fairylight.sunken.dev.event.EventEndedNotifier
 import fairylight.sunken.dev.find.UwbResponder
 import fairylight.sunken.dev.find.androidUwbPort
-import fairylight.sunken.dev.find.openCallsOf
+import fairylight.sunken.dev.find.findableCalls
 import fairylight.sunken.dev.guest.OpenAlertStore
 import fairylight.sunken.dev.guest.ReplyFeedback
 import fairylight.sunken.dev.guest.ReplyNotifier
@@ -303,7 +303,7 @@ class AppContainer(
         },
         eventId = { events.mode.value.event?.eventId },
         verify = { signed, signature -> lifecycle.replyVerifier?.verifies(signed, signature) == true },
-        ownOpenCalls = realTracker.state.map(::openCallsOf),
+        ownOpenCalls = { findableCalls(realTracker.state.value, clock.nowMillis()) },
         scope = appScope,
     )
 

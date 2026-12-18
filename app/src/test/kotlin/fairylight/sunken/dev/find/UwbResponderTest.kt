@@ -12,13 +12,13 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertArrayEquals
@@ -51,23 +51,37 @@ class UwbResponderTest {
             if (available) FakeControlee(byteArrayOf(0x0C, sessions.size.toByte())).also { sessions += it } else null
     }
 
-    private class World(scope: TestScope, val port: FakePort?) {
-        val openCalls = MutableStateFlow(setOf(OWN_CALL))
+    private class World(
+        scope: TestScope,
+        val port: FakePort?,
+        event: EventId?,
+        ownOpenCalls: (World) -> Set<MessageId>,
+    ) {
+        var openCalls = setOf(OWN_CALL)
         val responder = UwbResponder(
             port = port,
-            eventId = { EVENT },
+            eventId = { event },
             verify = { signed, signature -> signature.contentEquals(fakeSignature(signed)) },
-            ownOpenCalls = openCalls,
+            ownOpenCalls = { ownOpenCalls(this) },
             scope = scope.backgroundScope,
         )
 
         suspend fun ask(request: ByteArray): UwbAnswer? = UwbHandshake.parseAnswer(responder.answer(request))
     }
 
-    private fun TestScope.world(port: FakePort? = FakePort()) = World(this, port)
+    private fun TestScope.world(
+        port: FakePort? = FakePort(),
+        event: EventId? = EVENT,
+        ownOpenCalls: (World) -> Set<MessageId> = { it.openCalls },
+    ) = World(this, port, event, ownOpenCalls)
 
-    private fun request(alertId: MessageId = OWN_CALL, controller: ByteArray = FIRST_FINDER, signedFor: EventId = EVENT): ByteArray {
-        val unsigned = UwbRequest(alertId, controller, channel = 9, preambleIndex = 11, sessionId = SESSION_ID, sessionKey = SESSION_KEY, signature = ByteArray(0))
+    private fun request(
+        alertId: MessageId = OWN_CALL,
+        controller: ByteArray = FIRST_FINDER,
+        signedFor: EventId = EVENT,
+        sessionId: Int = SESSION_ID,
+    ): ByteArray {
+        val unsigned = UwbRequest(alertId, controller, channel = 9, preambleIndex = 11, sessionId = sessionId, sessionKey = SESSION_KEY, signature = ByteArray(0))
         return UwbHandshake.request(unsigned.copy(signature = fakeSignature(UwbHandshake.signingBytes(signedFor, unsigned))))
     }
 
@@ -101,11 +115,21 @@ class UwbResponderTest {
             request(alertId = MessageId(43)),
             byteArrayOf(UwbHandshake.FORMAT, 1, 2),
         ).map { world.ask(it) }
-        world.openCalls.value = emptySet()
+        world.openCalls = emptySet()
         val afterTheCallEnded = world.ask(request())
 
         assertEquals(List(4) { UwbAnswer.Refused }, answers)
         assertEquals(UwbAnswer.Refused, afterTheCallEnded)
+        assertTrue(world.port!!.sessions.isEmpty())
+    }
+
+    @Test
+    fun a_request_is_refused_while_the_phone_has_no_event() = runTest {
+        val world = world(event = null)
+
+        val answer = world.ask(request())
+
+        assertEquals(UwbAnswer.Refused, answer)
         assertTrue(world.port!!.sessions.isEmpty())
     }
 
@@ -115,7 +139,7 @@ class UwbResponderTest {
         world.ask(request())
         runCurrent()
 
-        val second = world.ask(request(controller = SECOND_FINDER))
+        val second = world.ask(request(controller = SECOND_FINDER, sessionId = SESSION_ID + 1))
 
         assertEquals(UwbAnswer.Busy, second)
         assertEquals(1, world.port!!.sessions.size)
@@ -133,6 +157,21 @@ class UwbResponderTest {
     }
 
     @Test
+    fun the_same_request_while_its_session_runs_gets_the_same_answer_again() = runTest {
+        val world = world()
+        val first = world.ask(request())
+        runCurrent()
+
+        val again = world.ask(request())
+        runCurrent()
+
+        assertEquals(first, again)
+        assertTrue(again is UwbAnswer.Accepted)
+        assertEquals(1, world.port!!.sessions.size)
+        assertTrue(world.port.sessions.single().ranging)
+    }
+
+    @Test
     fun the_second_finder_is_accepted_once_the_first_stopped() = runTest {
         val world = world()
         world.ask(request())
@@ -140,7 +179,7 @@ class UwbResponderTest {
         world.port!!.sessions.single().readings.close()
         runCurrent()
 
-        val second = world.ask(request(controller = SECOND_FINDER))
+        val second = world.ask(request(controller = SECOND_FINDER, sessionId = SESSION_ID + 1))
         runCurrent()
 
         val session = world.port.sessions[1]
@@ -150,12 +189,47 @@ class UwbResponderTest {
     }
 
     @Test
+    fun a_used_request_is_refused_once_its_session_ended() = runTest {
+        val world = world()
+        world.ask(request())
+        runCurrent()
+        world.port!!.sessions.single().readings.close()
+        runCurrent()
+
+        val replayed = world.ask(request())
+        world.ask(request(controller = SECOND_FINDER, sessionId = SESSION_ID + 1))
+        runCurrent()
+        val replayedWhileAnotherRanges = world.ask(request())
+
+        assertEquals(UwbAnswer.Refused, replayed)
+        assertEquals(UwbAnswer.Refused, replayedWhileAnotherRanges)
+        assertEquals(2, world.port.sessions.size)
+    }
+
+    @Test
+    fun a_coming_call_past_its_findable_window_is_refused() = runTest {
+        val coming = GuestAlertState(phase = GuestPhase.COMING, alertId = OWN_CALL, comingAtMillis = 0)
+        val world = world(ownOpenCalls = { findableCalls(coming, now = currentTime) })
+        val whileFindable = world.ask(request())
+        runCurrent()
+        world.port!!.sessions.single().readings.close()
+
+        advanceTimeBy(60 * 60_000L)
+        val afterTheWindow = world.ask(request(controller = SECOND_FINDER, sessionId = SESSION_ID + 1))
+
+        assertTrue(whileFindable is UwbAnswer.Accepted)
+        assertEquals(UwbAnswer.Refused, afterTheWindow)
+        assertEquals(1, world.port.sessions.size)
+    }
+
+    @Test
     fun ranging_stops_when_the_call_ends() = runTest {
         val world = world()
         world.ask(request())
         runCurrent()
 
-        world.openCalls.value = emptySet()
+        world.openCalls = emptySet()
+        advanceTimeBy(UwbResponder.CALL_CHECK_MILLIS)
         runCurrent()
 
         assertFalse(world.port!!.sessions.single().ranging)
@@ -168,10 +242,29 @@ class UwbResponderTest {
         world.ask(request())
         runCurrent()
 
-        world.openCalls.value = setOf(OWN_CALL, MessageId(43))
+        world.openCalls = setOf(OWN_CALL, MessageId(43))
+        advanceTimeBy(2 * UwbResponder.CALL_CHECK_MILLIS)
         runCurrent()
 
         assertTrue(world.port!!.sessions.single().ranging)
+    }
+
+    @Test
+    fun ranging_stops_after_10_seconds_when_no_reading_ever_comes() = runTest {
+        val world = world()
+        world.ask(request())
+        runCurrent()
+        val session = world.port!!.sessions.single()
+
+        advanceTimeBy(UwbResponder.MAX_QUIET_MILLIS - 1)
+        runCurrent()
+        val rangingJustBeforeTheLimit = session.ranging
+        advanceTimeBy(1)
+        runCurrent()
+
+        assertTrue(rangingJustBeforeTheLimit)
+        assertFalse(session.ranging)
+        assertFalse(world.responder.beingFound.value)
     }
 
     @Test
@@ -180,6 +273,7 @@ class UwbResponderTest {
         quiet.ask(request())
         runCurrent()
         val quietSession = quiet.port!!.sessions.single()
+        advanceTimeBy(5_000)
         quietSession.readings.send(UwbReading(metres = 3f, azimuthDegrees = null))
         advanceTimeBy(UwbResponder.MAX_QUIET_MILLIS - 1)
         runCurrent()
@@ -219,12 +313,19 @@ class UwbResponderTest {
         val afterARefusal = world.responder.beingFound.value
         world.ask(request())
         runCurrent()
-        val whileRanging = world.responder.beingFound.value
+        val acceptedWithoutAReading = world.responder.beingFound.value
+        val session = world.port!!.sessions.single()
+        session.readings.send(UwbReading(metres = 4f, azimuthDegrees = null))
+        runCurrent()
+        val afterTheFirstReading = world.responder.beingFound.value
 
-        world.port!!.sessions.single().readings.close()
+        session.readings.close()
         runCurrent()
 
-        assertEquals(listOf(false, false, true, false), listOf(before, afterARefusal, whileRanging, world.responder.beingFound.value))
+        assertEquals(
+            listOf(false, false, false, true, false),
+            listOf(before, afterARefusal, acceptedWithoutAReading, afterTheFirstReading, world.responder.beingFound.value),
+        )
     }
 
     @Test
@@ -241,15 +342,16 @@ class UwbResponderTest {
     }
 
     @Test
-    fun the_own_open_calls_are_every_call_since_im_okay_now_while_one_is_open() {
-        val open = GuestAlertState(
-            phase = GuestPhase.COMING,
-            alertId = MessageId(3),
-            calls = listOf(OwnCall(MessageId(1), ByteArray(16)), OwnCall(MessageId(2), ByteArray(16))),
-        )
+    fun the_findable_calls_are_every_call_since_im_okay_now_while_the_phone_shows_its_call() {
+        val calls = listOf(OwnCall(MessageId(1), ByteArray(16)), OwnCall(MessageId(2), ByteArray(16)))
+        val sent = GuestAlertState(phase = GuestPhase.SENT, alertId = MessageId(3), calls = calls)
+        val coming = sent.copy(phase = GuestPhase.COMING, comingAtMillis = 0)
+        val all = setOf(MessageId(1), MessageId(2), MessageId(3))
 
-        assertEquals(setOf(MessageId(1), MessageId(2), MessageId(3)), openCallsOf(open))
-        assertEquals(emptySet<MessageId>(), openCallsOf(open.copy(phase = GuestPhase.IDLE)))
+        assertEquals(all, findableCalls(sent, now = 0))
+        assertEquals(all, findableCalls(coming, now = 60_000))
+        assertEquals(emptySet<MessageId>(), findableCalls(coming, now = 60 * 60_000L))
+        assertEquals(emptySet<MessageId>(), findableCalls(sent.copy(phase = GuestPhase.IDLE), now = 0))
     }
 
     private companion object {
