@@ -25,6 +25,8 @@ SKIN_TONES = {chr(c) for c in range(0x1F3FB, 0x1F400)}
 PRESENTATION_SELECTOR = chr(0xFE0F)
 TAB = chr(9)
 OUT = pathlib.Path("app/src/main/assets/emoji")
+# Words people search for that CLDR does not list, by emoji.
+EXTRA_KEYWORDS = {"❤️": ["liebe"]}
 
 
 def fetch(url):
@@ -63,7 +65,8 @@ def main():
             continue
         codes, comment = line.split(";", 1)
         emoji = "".join(chr(int(c, 16)) for c in codes.split())
-        english = comment.split("#", 1)[1].split(" ", 2)[2].strip()
+        # "# 😀 E1.0 grinning face": the emoji, its version, then the name.
+        english = comment.split("#", 1)[1].strip().split(" ", 2)[2].strip()
         tones = {c for c in emoji if c in SKIN_TONES}
         if tones:
             base = by_key.get(key("".join(c for c in emoji if c not in SKIN_TONES)))
@@ -83,7 +86,7 @@ def main():
             en_name = clean((found["en"].get("tts") or [entry["en"]])[0])
             de_name = clean((found["de"].get("tts") or [en_name])[0])
             words = []
-            for value in (en_name, de_name, *found["en"].get("default", []), *found["de"].get("default", [])):
+            for value in (en_name, de_name, *found["en"].get("default", []), *found["de"].get("default", []), *EXTRA_KEYWORDS.get(entry["emoji"], [])):
                 word = clean(value).lower()
                 if word and word not in words:
                     words.append(word)

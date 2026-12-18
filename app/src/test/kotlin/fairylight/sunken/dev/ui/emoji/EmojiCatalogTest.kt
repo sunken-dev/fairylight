@@ -6,8 +6,8 @@ import org.junit.Test
 class EmojiCatalogTest {
     private val lines = """
 0	😀		grinning face	grinsendes Gesicht	grinning face|grinsendes gesicht|happy|smile|fröhlich|lachen
-0	❤️		red heart	rotes Herz	red heart|rotes herz|heart|love|unicorn love|herz|liebe
-0	💔		broken heart	gebrochenes Herz	broken heart|gebrochenes herz|break|broken|heart|herz|kummer
+0	❤️		red heart	rotes Herz	red heart|rotes herz|heart|love|herz|liebe
+0	💔		broken heart	gebrochenes Herz	broken heart|gebrochenes herz|break|broken|heart|unicorn love|herz|kummer
 1	👍	👍🏻 👍🏽	thumbs up	Daumen hoch	thumbs up|daumen hoch|+1|good|like|daumen
 2	🦄		unicorn	Einhorn	unicorn|einhorn|face|gesicht
     """.trimIndent().lineSequence()
@@ -39,7 +39,7 @@ class EmojiCatalogTest {
 
     @Test
     fun emojis_whose_name_starts_with_the_search_come_first_then_in_catalog_order() {
-        assertEquals(listOf("🦄", "❤️"), found("uni"))
+        assertEquals(listOf("🦄", "💔"), found("uni"))
         assertEquals(listOf("❤️", "💔"), found("heart"))
     }
 

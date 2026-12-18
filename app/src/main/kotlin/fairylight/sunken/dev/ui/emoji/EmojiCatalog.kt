@@ -9,23 +9,54 @@ import java.util.Locale
 data class EmojiEntry(val group: Int, val emoji: String, val variants: List<String>, val nameEn: String, val nameDe: String, val keywords: List<String>) {
     fun name(german: Boolean): String = if (german) nameDe else nameEn
 
+    // Prepared with the entry, when the catalog is read off the main thread, so a search only compares.
+
     /** Every word of the names and keywords, for search. */
-    internal val words: List<String> by lazy { keywords.flatMap { it.split(WORD_BREAK) }.filter { it.isNotEmpty() }.distinct() }
+    internal val words: List<String> = keywords.flatMap(::wordsOf).distinct()
+
+    /** Both names, lower case. */
+    internal val names: List<String> = listOf(nameEn.lowercase(Locale.ROOT), nameDe.lowercase(Locale.ROOT))
+
+    internal val nameWords: List<List<String>> = names.map(::wordsOf)
 }
 
 /** The emojis of the picker, in Unicode's order, as written by tools/emoji/generate_catalog.py. */
 class EmojiCatalog(val entries: List<EmojiEntry>) {
     /**
      * The emojis with a word starting with each word of [query], in English or German, whatever the
-     * case: those whose name starts with the query first, then in catalog order.
+     * case. The likeliest first: whole-word matches before ones that only start a word; among them a
+     * few common reactions ([FAVOURITES]) first; then by how well a name matches (the same; with each
+     * word whole; starting with the query; each word starting one of its words; keywords only),
+     * shorter names first; otherwise in catalog order.
      */
     fun search(query: String): List<EmojiEntry> {
-        val wanted = query.lowercase(Locale.ROOT).split(WORD_BREAK).filter { it.isNotEmpty() }
+        val wanted = wordsOf(query.lowercase(Locale.ROOT))
         if (wanted.isEmpty()) return emptyList()
         val phrase = wanted.joinToString(" ")
         return entries
             .filter { entry -> wanted.all { part -> entry.words.any { it.startsWith(part) } } }
-            .sortedBy { entry -> if (entry.nameEn.lowercase(Locale.ROOT).startsWith(phrase) || entry.nameDe.lowercase(Locale.ROOT).startsWith(phrase)) 0 else 1 }
+            .map { entry -> Ranked(entry, nameMatch(entry, wanted, phrase), wanted.all { it in entry.words }) }
+            .sortedWith(
+                compareBy<Ranked> { if (it.wholeWords) 0 else 1 }
+                    .thenBy { if (it.favourite < FAVOURITES.size) 0 else 1 }
+                    .thenBy { it.nameMatch }
+                    .thenBy { it.favourite }
+                    .thenBy { if (it.nameMatch < KEYWORDS_ONLY) it.entry.names.minOf(String::length) else 0 },
+            )
+            .map { it.entry }
+    }
+
+    /** [wholeWords]: every word of the search is a whole word of the emoji's, not only the start of one. */
+    private class Ranked(val entry: EmojiEntry, val nameMatch: Int, val wholeWords: Boolean) {
+        val favourite = FAVOURITES.indexOf(entry.emoji).let { if (it < 0) FAVOURITES.size else it }
+    }
+
+    private fun nameMatch(entry: EmojiEntry, wanted: List<String>, phrase: String): Int = when {
+        entry.names.any { it == phrase } -> 0
+        entry.nameWords.any { words -> wanted.all { it in words } } -> 1
+        entry.names.any { it.startsWith(phrase) } -> 2
+        entry.nameWords.any { words -> wanted.all { part -> words.any { it.startsWith(part) } } } -> 3
+        else -> KEYWORDS_ONLY
     }
 
     companion object {
@@ -46,8 +77,14 @@ class EmojiCatalog(val entries: List<EmojiEntry>) {
         )
 
         private const val FIELDS = 6
+        private const val KEYWORDS_ONLY = 4
+
+        /** The reactions people use most, first among the matches when they match at all. */
+        private val FAVOURITES = listOf("❤️", "👍", "😂", "🔥", "🙏", "😀", "😊", "😍", "👌", "🎉", "👏", "😮", "😢")
     }
 }
 
 /** Splits names and keywords into words: at spaces and punctuation, keeping letters, digits and "+" (as in "+1"). */
 private val WORD_BREAK = Regex("[^\\p{L}\\p{N}+]+")
+
+private fun wordsOf(text: String): List<String> = text.split(WORD_BREAK).filter { it.isNotEmpty() }
