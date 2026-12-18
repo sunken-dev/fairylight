@@ -1,0 +1,260 @@
+package fairylight.sunken.dev.ui.emoji
+
+import android.content.Context
+import android.graphics.Paint
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.stringArrayResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
+import androidx.compose.ui.window.PopupProperties
+import androidx.core.graphics.PaintCompat
+import fairylight.sunken.dev.R
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** The catalog the app ships, read once per process, without the emojis this phone cannot draw. */
+object EmojiCatalogs {
+    @Volatile
+    private var loaded: EmojiCatalog? = null
+
+    suspend fun load(context: Context): EmojiCatalog = loaded ?: withContext(Dispatchers.IO) {
+        val paint = Paint()
+        context.assets.open(CATALOG).bufferedReader().useLines { lines -> EmojiCatalog.parse(lines) { PaintCompat.hasGlyph(paint, it) } }
+    }.also { loaded = it }
+
+    private const val CATALOG = "emoji/catalog.tsv"
+}
+
+/** The shipped catalog; null while it is read. */
+@Composable
+fun rememberEmojiCatalog(): EmojiCatalog? {
+    val context = LocalContext.current.applicationContext
+    return produceState<EmojiCatalog?>(null, context) { value = EmojiCatalogs.load(context) }.value
+}
+
+/** Emojis act as icons: a fixed size, so large text never pushes them out of their place. */
+@Composable
+fun emojiSize(size: Dp): TextUnit = with(LocalDensity.current) { size.toSp() }
+
+/**
+ * Every emoji to choose from, by group with a row to jump between groups, or as found by the search
+ * field (English and German keywords, EmojiCatalog.search). A long press offers the skin tones.
+ * Picking one hands it to [onPick]; the caller closes the sheet. [catalog] null: still being read.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun EmojiPickerSheet(catalog: EmojiCatalog?, title: String, onPick: (String) -> Unit, onDismiss: () -> Unit) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        val german = LocalConfiguration.current.locales[0].language == "de"
+        val groups = stringArrayResource(R.array.emoji_groups)
+        var query by rememberSaveable { mutableStateOf("") }
+        val grid = rememberLazyGridState()
+        val scope = rememberCoroutineScope()
+        val focusManager = LocalFocusManager.current
+        Column(Modifier.fillMaxHeight(SHEET_HEIGHT).imePadding()) {
+            Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp).semantics { heading() })
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                placeholder = { Text(stringResource(R.string.emoji_search)) },
+                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                singleLine = true,
+                shape = RoundedCornerShape(24.dp),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            )
+            if (catalog == null) {
+                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                return@Column
+            }
+            val found = remember(catalog, query) { if (query.isBlank()) null else catalog.search(query) }
+            val byGroup = remember(catalog) { catalog.entries.groupBy { it.group }.toSortedMap() }
+            // Where each group's heading is in the grid: one heading item before its emojis.
+            val headingAt = remember(byGroup) {
+                var index = 0
+                byGroup.mapValues { (_, entries) -> index.also { index += 1 + entries.size } }
+            }
+            if (found == null) {
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 4.dp)) {
+                    byGroup.keys.forEach { group ->
+                        GroupButton(GROUP_ICONS[group], groups[group]) { scope.launch { grid.scrollToItem(headingAt.getValue(group)) } }
+                    }
+                }
+            } else if (found.isEmpty()) {
+                Text(
+                    stringResource(R.string.emoji_none),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(24.dp),
+                )
+            }
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(CELL),
+                state = grid,
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+            ) {
+                if (found != null) {
+                    items(found, key = { it.emoji }) { EmojiCell(it, german, onPick) }
+                } else {
+                    byGroup.forEach { (group, entries) ->
+                        item(key = "group-$group", span = { GridItemSpan(maxLineSpan) }) {
+                            Text(
+                                groups[group],
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp).semantics { heading() },
+                            )
+                        }
+                        items(entries, key = { it.emoji }) { EmojiCell(it, german, onPick) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GroupButton(icon: String, name: String, onClick: () -> Unit) {
+    Box(
+        Modifier.size(40.dp).clip(CircleShape).combinedClickable(role = Role.Button, onClick = onClick).semantics { contentDescription = name },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(icon, fontSize = emojiSize(20.dp), modifier = Modifier.clearAndSetSemantics {})
+    }
+}
+
+@Composable
+private fun EmojiCell(entry: EmojiEntry, german: Boolean, onPick: (String) -> Unit) {
+    var choosingTone by remember { mutableStateOf(false) }
+    val toned = entry.variants.isNotEmpty()
+    Box(
+        Modifier.size(CELL)
+            .clip(CircleShape)
+            .combinedClickable(
+                onLongClickLabel = stringResource(R.string.emoji_skin_tones).takeIf { toned },
+                onLongClick = { choosingTone = true }.takeIf { toned },
+                onClick = { onPick(entry.emoji) },
+            )
+            .semantics {
+                contentDescription = entry.name(german)
+                role = Role.Button
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(entry.emoji, fontSize = emojiSize(28.dp), modifier = Modifier.clearAndSetSemantics {})
+        if (choosingTone) {
+            SkinTones(entry, german, onPick = {
+                choosingTone = false
+                onPick(it)
+            }, onDismiss = { choosingTone = false })
+        }
+    }
+}
+
+/** The emoji and its skin tones in a row over it. */
+@Composable
+private fun SkinTones(entry: EmojiEntry, german: Boolean, onPick: (String) -> Unit, onDismiss: () -> Unit) {
+    val tones = stringArrayResource(R.array.emoji_tones)
+    val gap = with(LocalDensity.current) { 4.dp.roundToPx() }
+    val above = remember(gap) {
+        object : PopupPositionProvider {
+            override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize): IntOffset {
+                val x = anchorBounds.center.x - popupContentSize.width / 2
+                val y = (anchorBounds.top - gap - popupContentSize.height).takeIf { it >= 0 } ?: (anchorBounds.bottom + gap)
+                return IntOffset(x.coerceIn(0, maxOf(0, windowSize.width - popupContentSize.width)), y.coerceIn(0, maxOf(0, windowSize.height - popupContentSize.height)))
+            }
+        }
+    }
+    Popup(popupPositionProvider = above, onDismissRequest = onDismiss, properties = PopupProperties(focusable = true)) {
+        Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerHighest, shadowElevation = 6.dp) {
+            Row(Modifier.padding(4.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                (listOf(entry.emoji) + entry.variants).forEach { emoji ->
+                    val tone = emoji.codePoints().toArray().firstOrNull { it in SKIN_TONES }
+                    val label = if (tone == null) entry.name(german) else stringResource(R.string.emoji_with_tone, entry.name(german), tones[tone - SKIN_TONES.first])
+                    Box(
+                        Modifier.size(CELL).clip(CircleShape).combinedClickable(role = Role.Button, onClick = { onPick(emoji) }).semantics { contentDescription = label },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(emoji, fontSize = emojiSize(28.dp), modifier = Modifier.clearAndSetSemantics {})
+                    }
+                }
+            }
+        }
+    }
+}
+
+private val CELL = 44.dp
+
+/** Most of the screen, so many emojis show at once, with room above to see what it is for. */
+private const val SHEET_HEIGHT = 0.85f
+
+/** One emoji standing for each group, in the order of the groups. */
+private val GROUP_ICONS = listOf("😀", "👋", "🐻", "🍔", "✈️", "⚽", "💡", "🔣", "🏁")
+
+/** Unicode's five skin tone modifiers, light to dark. */
+private val SKIN_TONES = 0x1F3FB..0x1F3FF

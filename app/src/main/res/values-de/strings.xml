@@ -470,6 +470,28 @@
     <string name="chat_pinned">Angeheftete Nachricht</string>
     <string name="chat_pinned_show">Angeheftete Nachricht zeigen</string>
     <string name="chat_announce_pinned">Angeheftete Nachricht, %1$s: %2$s</string>
+    <string name="emoji_search">Emojis suchen</string>
+    <string name="emoji_none">Keine Emojis gefunden</string>
+    <string name="emoji_skin_tones">Hautfarbe wählen</string>
+    <string name="emoji_with_tone">%1$s: %2$s</string>
+    <string-array name="emoji_groups">
+        <item>Smileys &amp; Gefühle</item>
+        <item>Menschen &amp; Körper</item>
+        <item>Tiere &amp; Natur</item>
+        <item>Essen &amp; Trinken</item>
+        <item>Reisen &amp; Orte</item>
+        <item>Aktivitäten</item>
+        <item>Objekte</item>
+        <item>Symbole</item>
+        <item>Flaggen</item>
+    </string-array>
+    <string-array name="emoji_tones">
+        <item>helle Hautfarbe</item>
+        <item>mittelhelle Hautfarbe</item>
+        <item>mittlere Hautfarbe</item>
+        <item>mitteldunkle Hautfarbe</item>
+        <item>dunkle Hautfarbe</item>
+    </string-array>
     <string name="chat_react_with">Mit %1$s reagieren</string>
     <string name="chat_react_take_back">%1$s zurücknehmen</string>
     <string name="chat_react_more">Weitere Reaktionen</string>

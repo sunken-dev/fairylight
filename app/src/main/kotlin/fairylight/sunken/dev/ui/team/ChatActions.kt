@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -34,9 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -53,18 +50,15 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
-import androidx.emoji2.emojipicker.EmojiPickerView
+import fairylight.sunken.dev.ui.emoji.emojiSize
 import fairylight.core.team.Reaction
 import fairylight.sunken.dev.R
 
@@ -177,10 +171,6 @@ private fun EmojiButton(emoji: String, mine: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** Emojis here act as icons: a fixed size, so large text never pushes the popup off the screen. */
-@Composable
-internal fun emojiSize(size: Dp): TextUnit = with(LocalDensity.current) { size.toSp() }
-
 /** Who reacted to a message with what, oldest first; this phone's own reaction can be taken back here. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -214,26 +204,6 @@ internal fun ReactionsSheet(reactions: List<Reaction>, myMember: Long?, onTakeBa
     }
 }
 
-/** Every emoji to react with (Jetpack's emoji picker); picking one closes the sheet. */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-internal fun EmojiPickerSheet(onPick: (String) -> Unit, onDismiss: () -> Unit) {
-    val pick by rememberUpdatedState(onPick)
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(Modifier.navigationBarsPadding()) {
-            Text(
-                stringResource(R.string.chat_react_pick),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp).semantics { heading() },
-            )
-            AndroidView(
-                factory = { context -> EmojiPickerView(context).apply { setOnEmojiPickedListener { pick(it.emoji) } } },
-                modifier = Modifier.fillMaxWidth().height(PICKER_HEIGHT),
-            )
-        }
-    }
-}
-
 /** Deleting reaches every team phone and cannot be taken back, so it is confirmed first. */
 @Composable
 internal fun ChatDeleteDialog(onDelete: () -> Unit, onDismiss: () -> Unit) {
@@ -263,4 +233,3 @@ private val POPUP_ICON = 20.dp
 private val POPUP_PADDING = 3.dp
 private val POPUP_CORNER = 25.dp
 
-private val PICKER_HEIGHT = 360.dp

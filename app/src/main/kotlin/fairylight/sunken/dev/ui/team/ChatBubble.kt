@@ -63,6 +63,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import fairylight.core.team.ChatMessage
 import fairylight.core.team.Reaction
+import fairylight.sunken.dev.ui.emoji.emojiSize
 import fairylight.sunken.dev.R
 import fairylight.sunken.dev.ui.theme.LocalReducedMotion
 import kotlinx.coroutines.Job

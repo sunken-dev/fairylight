@@ -68,6 +68,8 @@ import androidx.compose.ui.unit.dp
 import fairylight.core.team.ChatMessage
 import fairylight.core.team.TeamMessage
 import fairylight.core.team.PinnedMessage
+import fairylight.sunken.dev.ui.emoji.EmojiPickerSheet
+import fairylight.sunken.dev.ui.emoji.rememberEmojiCatalog
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.size
 import fairylight.sunken.dev.R
@@ -224,6 +226,8 @@ internal fun ChatTab(
     }
     chat.pickingReaction?.let { byId[it] }?.takeUnless { it.deleted }?.let { message ->
         EmojiPickerSheet(
+            catalog = rememberEmojiCatalog(),
+            title = stringResource(R.string.chat_react_pick),
             onPick = { emoji ->
                 chat.endPicking()
                 actions.react(message.id, emoji.takeUnless { it == myReaction(message) })

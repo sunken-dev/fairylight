@@ -471,6 +471,28 @@
     <string name="chat_pinned">Pinned message</string>
     <string name="chat_pinned_show">Show the pinned message</string>
     <string name="chat_announce_pinned">Pinned message, %1$s: %2$s</string>
+    <string name="emoji_search">Search emojis</string>
+    <string name="emoji_none">No emojis found</string>
+    <string name="emoji_skin_tones">Choose a skin tone</string>
+    <string name="emoji_with_tone">%1$s: %2$s</string>
+    <string-array name="emoji_groups">
+        <item>Smileys &amp; emotions</item>
+        <item>People &amp; body</item>
+        <item>Animals &amp; nature</item>
+        <item>Food &amp; drink</item>
+        <item>Travel &amp; places</item>
+        <item>Activities</item>
+        <item>Objects</item>
+        <item>Symbols</item>
+        <item>Flags</item>
+    </string-array>
+    <string-array name="emoji_tones">
+        <item>light skin tone</item>
+        <item>medium-light skin tone</item>
+        <item>medium skin tone</item>
+        <item>medium-dark skin tone</item>
+        <item>dark skin tone</item>
+    </string-array>
     <string name="chat_react_with">React with %1$s</string>
     <string name="chat_react_take_back">Take back %1$s</string>
     <string name="chat_react_more">More reactions</string>
