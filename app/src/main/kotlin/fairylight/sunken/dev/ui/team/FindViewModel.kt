@@ -6,20 +6,49 @@ import fairylight.core.MonotonicClock
 import fairylight.core.PeerId
 import fairylight.core.ble.Meter
 import fairylight.core.ble.Trend
+import fairylight.core.find.DirectionSweep
+import fairylight.core.find.Distance
+import fairylight.core.find.DistanceWords
+import fairylight.core.find.SweepResult
+import fairylight.core.find.relativeBearing
+import fairylight.sunken.dev.find.Heading
+import fairylight.sunken.dev.find.UwbState
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-/** What the Find screen shows: [following] is the phone measured, [guessing] while it is only the nearest open call. */
+/** The compass sweep: a turn on the spot that listens for the direction the signal is strongest in. */
+sealed interface SweepState {
+    data object Idle : SweepState
+
+    data class Sweeping(val progress: Float) : SweepState
+
+    data class Done(val result: SweepResult, val atMillis: Long) : SweepState
+}
+
+/**
+ * What the Find screen shows: [following] is the phone measured, [guessing] while it is only the nearest open call.
+ * [arrowDegrees] points to the phone relative to where this phone points, only from a clear, fresh sweep;
+ * [calibrate] asks for a figure-eight while the compass is unreliable; [sweepStale] suggests a new sweep.
+ */
 data class FindUi(
     val trend: Trend = Trend.LOST,
     val signal: Int? = null,
     val guessing: Boolean = false,
     val following: PeerId? = null,
+    val distance: Distance? = null,
+    val sweep: SweepState = SweepState.Idle,
+    val sweepStale: Boolean = false,
+    val arrowDegrees: Float? = null,
+    val calibrate: Boolean = false,
+    val uwb: UwbState? = null,
 )
 
 /**
@@ -35,17 +64,61 @@ class FindViewModel(
     private val clock: MonotonicClock,
     private val openCallers: () -> Set<PeerId> = { emptySet() },
     private val currentPeer: () -> PeerId = { peer },
+    private val headings: Flow<Heading> = emptyFlow(),
+    private val uwb: Flow<UwbState?> = flowOf(null),
 ) : ViewModel() {
     private var meter = Meter(clock)
     private var following: PeerId? = null
+    private var words = DistanceWords()
+
+    // The sweep and everything around it is only touched from the single collecting coroutine of [ui];
+    // startSweep reaches it through a channel.
+    private val sweepRequests = Channel<Unit>(Channel.CONFLATED)
+    private var sweep = DirectionSweep()
+    private var sweepState: SweepState = SweepState.Idle
+    private var sweepStartedAt = 0L
+    private var heading: Heading? = null
+    private var uwbState: UwbState? = null
 
     val ui: StateFlow<FindUi> = channelFlow {
-        launch { samples.collect { (from, value) -> if (from == following) meter.sample(value) } }
+        launch {
+            samples.collect { (from, value) ->
+                if (from != following) return@collect
+                meter.sample(value)
+                heading?.takeIf { it.reliable && sweepState is SweepState.Sweeping }?.let { sweep.sample(it.degrees, value) }
+                send(refresh())
+            }
+        }
+        launch { headings.collect { heading = it; send(refresh()) } }
+        launch { uwb.collect { uwbState = it; send(refresh()) } }
+        launch { for (request in sweepRequests) { beginSweep(); send(refresh()) } }
         while (true) {
             send(refresh())
             delay(REFRESH_MILLIS)
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(), FindUi())
+
+    /** Starts a new turn-on-the-spot sweep towards the followed phone. */
+    fun startSweep() {
+        sweepRequests.trySend(Unit)
+    }
+
+    private fun beginSweep() {
+        sweep = DirectionSweep()
+        sweepStartedAt = clock.nowMillis()
+        sweepState = SweepState.Sweeping(0f)
+    }
+
+    private fun advanceSweep() {
+        if (sweepState !is SweepState.Sweeping) return
+        val now = clock.nowMillis()
+        val covered = sweep.coveredSectors
+        sweepState = if (covered >= SECTORS || now - sweepStartedAt >= SWEEP_MILLIS) {
+            SweepState.Done(sweep.result(), now)
+        } else {
+            SweepState.Sweeping(covered.toFloat() / SECTORS)
+        }
+    }
 
     private fun refresh(): FindUi {
         val known = currentPeer().takeIf { it != UNKNOWN }
@@ -54,18 +127,38 @@ class FindViewModel(
         if (next != following && (following == null || known != null)) {
             following = next
             meter = Meter(clock)
+            words = DistanceWords()
+            sweepState = SweepState.Idle
         }
+        advanceSweep()
         val trend = if (following == null) Trend.LOST else meter.trend()
+        val current = heading
+        val done = sweepState as? SweepState.Done
+        val stale = done != null && clock.nowMillis() - done.atMillis >= STALE_MILLIS
+        val direction = (done?.result as? SweepResult.Direction)?.takeIf { it.clear && !stale }
         return FindUi(
             trend = trend,
             signal = following?.takeIf { trend != Trend.LOST }?.let(rssi),
             guessing = known == null && following != null,
             following = following,
+            distance = following?.let(rssi)?.let(words::update),
+            sweep = sweepState,
+            sweepStale = stale,
+            arrowDegrees = if (direction != null && current != null && current.reliable) {
+                relativeBearing(direction.bearingDegrees, current.degrees)
+            } else {
+                null
+            },
+            calibrate = sweepState !is SweepState.Idle && current?.reliable == false,
+            uwb = uwbState,
         )
     }
 
     private companion object {
         const val REFRESH_MILLIS = 500L
+        const val SWEEP_MILLIS = 20_000L
+        const val STALE_MILLIS = 60_000L
+        const val SECTORS = 12
         val UNKNOWN = PeerId(0)
     }
 }

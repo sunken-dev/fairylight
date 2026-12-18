@@ -188,6 +188,7 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                         clock = container.clock,
                         openCallers = container.radio::openCallers,
                         currentPeer = { alertOf()?.origin ?: fairylight.core.PeerId(0) },
+                        headings = fairylight.sunken.dev.find.SensorHeadingSource(appContext).headings,
                     )
                 }
                 val find by vm.ui.collectAsStateWithLifecycle()

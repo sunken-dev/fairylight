@@ -3,6 +3,10 @@ package fairylight.sunken.dev.ui.team
 import fairylight.core.MonotonicClock
 import fairylight.core.PeerId
 import fairylight.core.ble.Trend
+import fairylight.core.find.Distance
+import fairylight.core.find.SweepResult
+import fairylight.core.find.relativeBearing
+import fairylight.sunken.dev.find.Heading
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import androidx.lifecycle.viewModelScope
@@ -10,6 +14,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
@@ -17,6 +22,9 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
@@ -85,5 +93,135 @@ class FindViewModelTest {
 
         assertEquals(readsWhileWatched, reads)
         vm.viewModelScope.cancel()
+    }
+
+    private inner class Sweeping(reading: () -> Int = { -60 }) {
+        val samples = MutableSharedFlow<Pair<PeerId, Int>>(extraBufferCapacity = 64)
+        val headings = MutableSharedFlow<Heading>(replay = 1)
+        val vm = FindViewModel(
+            samples, rssi = { reading() }, peer = PeerId(5), clock = MonotonicClock { dispatcher.scheduler.currentTime },
+            headings = headings,
+        )
+
+        suspend fun TestScope.start() {
+            backgroundScope.launch { vm.ui.collect {} }
+            headings.emit(Heading(0f, reliable = true))
+            runCurrent()
+        }
+
+        suspend fun TestScope.step(degrees: Float, rssi: Int, reliable: Boolean = true) {
+            headings.emit(Heading(degrees, reliable))
+            runCurrent()
+            samples.emit(PeerId(5) to rssi)
+            advanceTimeBy(100)
+        }
+
+        /** One full turn in 15 degree steps, two samples per 30 degree sector, strong only in 90..120. */
+        suspend fun TestScope.turnOnce(reliable: Boolean = true) {
+            for (i in 0 until 24) {
+                val degrees = i * 15f
+                step(degrees, if (degrees in 90f..119f) -50 else -85, reliable)
+            }
+            runCurrent()
+        }
+    }
+
+    @Test
+    fun a_sweep_turning_once_ends_with_an_arrow_relative_to_the_current_heading() = runTest(dispatcher) {
+        val s = Sweeping()
+        with(s) {
+            start()
+            vm.startSweep()
+            runCurrent()
+            assertTrue(vm.ui.value.sweep is SweepState.Sweeping)
+
+            turnOnce()
+
+            val done = vm.ui.value.sweep as SweepState.Done
+            val direction = done.result as SweepResult.Direction
+            assertEquals(true, direction.clear)
+            headings.emit(Heading(45f, reliable = true))
+            runCurrent()
+            assertEquals(relativeBearing(direction.bearingDegrees, 45f), vm.ui.value.arrowDegrees!!, 0.01f)
+            assertEquals(false, vm.ui.value.calibrate)
+        }
+        s.vm.viewModelScope.cancel()
+    }
+
+    @Test
+    fun an_unreliable_compass_asks_to_calibrate_and_gives_no_arrow() = runTest(dispatcher) {
+        val s = Sweeping()
+        with(s) {
+            start()
+            vm.startSweep()
+            runCurrent()
+
+            turnOnce(reliable = false)
+            assertEquals(true, vm.ui.value.calibrate)
+            assertNull(vm.ui.value.arrowDegrees)
+
+            advanceTimeBy(21_000)
+            runCurrent()
+            assertEquals(SweepResult.TooFew, (vm.ui.value.sweep as SweepState.Done).result)
+            assertNull(vm.ui.value.arrowDegrees)
+        }
+        s.vm.viewModelScope.cancel()
+    }
+
+    @Test
+    fun a_sweep_that_does_not_finish_a_turn_within_20_seconds_ends_too_few() = runTest(dispatcher) {
+        val s = Sweeping()
+        with(s) {
+            start()
+            vm.startSweep()
+            runCurrent()
+
+            repeat(100) { step(10f, -60) }
+            assertTrue(vm.ui.value.sweep is SweepState.Sweeping)
+            advanceTimeBy(11_000)
+            runCurrent()
+
+            assertEquals(SweepResult.TooFew, (vm.ui.value.sweep as SweepState.Done).result)
+            assertNull(vm.ui.value.arrowDegrees)
+        }
+        s.vm.viewModelScope.cancel()
+    }
+
+    @Test
+    fun the_distance_words_follow_the_signal() = runTest(dispatcher) {
+        var reading = -55
+        val s = Sweeping { reading }
+        with(s) {
+            start()
+            advanceTimeBy(600)
+            assertEquals(Distance.NEAR, vm.ui.value.distance)
+            reading = -72
+            advanceTimeBy(600)
+            assertEquals(Distance.NEARBY, vm.ui.value.distance)
+            reading = -90
+            advanceTimeBy(600)
+            assertEquals(Distance.FAR, vm.ui.value.distance)
+        }
+        s.vm.viewModelScope.cancel()
+    }
+
+    @Test
+    fun a_sweep_older_than_60_seconds_suggests_a_new_one() = runTest(dispatcher) {
+        val s = Sweeping()
+        with(s) {
+            start()
+            vm.startSweep()
+            runCurrent()
+            turnOnce()
+            assertNotNull(vm.ui.value.arrowDegrees)
+            assertEquals(false, vm.ui.value.sweepStale)
+
+            advanceTimeBy(61_000)
+            runCurrent()
+
+            assertEquals(true, vm.ui.value.sweepStale)
+            assertNull(vm.ui.value.arrowDegrees)
+        }
+        s.vm.viewModelScope.cancel()
     }
 }
