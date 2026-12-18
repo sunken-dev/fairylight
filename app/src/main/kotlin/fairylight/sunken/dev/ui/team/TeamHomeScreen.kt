@@ -168,6 +168,8 @@ fun TeamHomeScreen(
     LaunchedEffect(current) { if (current != TeamTab.CHAT) chatQuery = null }
     val chatMatches = remember(ui.broadcasts, chatQuery) { chatMatches(ui.broadcasts, chatQuery.orEmpty()) }
     val matchPosition = chatPosition.coerceIn(0, maxOf(0, chatMatches.size - 1))
+    val shownMatch = chatMatches.getOrNull(matchPosition)?.let { id -> ui.broadcasts.firstOrNull { it.id == id } }
+    val you = stringResource(R.string.note_chat_me)
     BackHandler(enabled = chatQuery != null) { chatQuery = null }
     val snackbars = remember { SnackbarHostState() }
     // Stable for the chat, so the clock tick and other changes of the home pass it by.
@@ -203,6 +205,8 @@ fun TeamHomeScreen(
                         onOlder = { chatPosition = matchPosition + 1 },
                         onNewer = { chatPosition = matchPosition - 1 },
                         onClose = { chatQuery = null },
+                        currentSender = shownMatch?.let { if (ui.myMember != null && it.member == ui.myMember) you else it.from },
+                        currentText = shownMatch?.text,
                     )
                 } else AppTopBar(
                     title = stringResource(if (practice) R.string.settings_practice else R.string.team_title),

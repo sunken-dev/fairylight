@@ -263,6 +263,31 @@ class ChatTabTest {
     }
 
     @Test
+    fun the_first_count_is_said_by_the_live_region_that_was_there_before_typing() {
+        showChat(message(1, "Meet at the bar"))
+        rule.onNodeWithContentDescription("More options").performClick()
+        rule.onNodeWithText("Search").performClick()
+        val before = rule.onAllNodes(announced).fetchSemanticsNodes().map { it.id }
+
+        searchField.performTextInput("b")
+
+        val count = rule.onNode(hasText("1 of 1") and announced).fetchSemanticsNode()
+        assertTrue("${count.id} in $before", count.id in before)
+    }
+
+    @Test
+    fun each_match_stepped_to_is_said_with_its_sender_and_text() {
+        showChat(mine(3, "Bar closes soon", ago = minute), message(1, "Meet at the bar", ago = 3 * minute))
+        search("bar")
+        val first = rule.onNode(hasText("1 of 2") and announced).fetchSemanticsNode().config[SemanticsProperties.ContentDescription]
+
+        rule.onNodeWithContentDescription("Older match").performClick()
+
+        assertEquals(listOf("1 of 2, You: Bar closes soon"), first)
+        rule.onNode(hasText("2 of 2") and announced).assert(hasContentDescription("2 of 2, Kim: Meet at the bar"))
+    }
+
+    @Test
     fun a_search_without_matches_says_so() {
         showChat(message(1, "Meet at the bar"))
 

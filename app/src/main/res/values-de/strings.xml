@@ -439,6 +439,7 @@
     <string name="chat_search_older">Älterer Treffer</string>
     <string name="chat_search_newer">Neuerer Treffer</string>
     <string name="chat_search_count">%1$d von %2$d</string>
+    <string name="chat_search_count_said">%1$d von %2$d, %3$s: %4$s</string>
     <string name="chat_search_none">Keine Treffer</string>
     <string name="chat_search_current">Aktueller Treffer</string>
     <string name="chat_highlight">Nachrichten von %1$s hervorheben</string>

@@ -29,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -87,8 +88,8 @@ internal fun ChatMenu(onSearch: () -> Unit) {
 
 /**
  * The top bar while searching the chat, in place of the title: the field, "n of m" (announced as
- * it changes), arrows to older and newer matches, and a way back. [position] counts from the
- * newest match (0).
+ * it changes, with [currentSender] and [currentText] of the match on show), arrows to older and
+ * newer matches, and a way back. [position] counts from the newest match (0).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -101,6 +102,8 @@ internal fun ChatSearchBar(
     onOlder: () -> Unit,
     onNewer: () -> Unit,
     onClose: () -> Unit,
+    currentSender: String? = null,
+    currentText: String? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     TopAppBar(
@@ -131,14 +134,26 @@ internal fun ChatSearchBar(
             )
         },
         actions = {
-            if (query.isNotBlank()) {
-                Text(
-                    if (count == 0) stringResource(R.string.chat_search_none) else stringResource(R.string.chat_search_count, position + 1, count),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = colors.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 4.dp).semantics { liveRegion = LiveRegionMode.Polite },
-                )
+            // There also before the first letter, so the first count is announced too.
+            val shown = when {
+                query.isBlank() -> ""
+                count == 0 -> stringResource(R.string.chat_search_none)
+                else -> stringResource(R.string.chat_search_count, position + 1, count)
             }
+            val said = if (shown.isNotEmpty() && count > 0 && currentSender != null && currentText != null) {
+                stringResource(R.string.chat_search_count_said, position + 1, count, currentSender, currentText)
+            } else {
+                null
+            }
+            Text(
+                shown,
+                style = MaterialTheme.typography.labelLarge,
+                color = colors.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 4.dp).semantics {
+                    liveRegion = LiveRegionMode.Polite
+                    if (said != null) contentDescription = said
+                },
+            )
             IconButton(onClick = onOlder, enabled = position < count - 1) {
                 Icon(Icons.Filled.KeyboardArrowUp, contentDescription = stringResource(R.string.chat_search_older))
             }
