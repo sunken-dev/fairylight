@@ -147,6 +147,11 @@
     <string name="codes_go_to_event">Go to event</string>
     <string name="codes_team_warning">Anyone with the code acts as the team.</string>
     <string name="codes_team_share">Share or print the team code</string>
+    <string name="codes_team_nfc">Share by NFC</string>
+    <string name="codes_team_nfc_stop">Stop sharing by NFC</string>
+    <string name="codes_team_nfc_title">Share the team code by NFC?</string>
+    <string name="codes_team_nfc_warning">Anyone with this code acts as your awareness team: they read all team messages and can send messages to guests.\n\nYou can\'t take it back. Hold your phone only to the phone of someone you trust.</string>
+    <string name="codes_team_nfc_active">Hold both phones back to back now. The team code goes to the other phone.</string>
     <string name="team_share_title">Share the team code?</string>
     <string name="team_share_slide">Slide or hold to share</string>
     <string name="team_share_warning">Anyone with this code acts as your awareness team: they read all team messages and can send messages to guests.\n\nYou can\'t take it back. Share it only with people you trust, in a private chat, and destroy printouts after the event.</string>

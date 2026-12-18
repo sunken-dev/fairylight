@@ -129,6 +129,9 @@ fun CodesContent(
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var confirming by rememberSaveable { mutableStateOf(false) }
     var sharingTeam by rememberSaveable { mutableStateOf(false) }
+    var confirmingNfc by rememberSaveable { mutableStateOf(false) }
+    // The team code goes by NFC only once confirmed, and only until stopped or the tab is left.
+    var teamByNfc by rememberSaveable { mutableStateOf(false) }
     val entranceText = remember(team) { CodeFormat.encodeEntrance(EventKeys.entranceFor(team)) }
     val teamText = remember(team) { CodeFormat.encodeTeam(team) }
     val expiry = fairylight.sunken.dev.ui.team.dateAndTime(Instant.ofEpochMilli(team.event.expiresAtMillis).atZone(ZoneId.systemDefault()))
@@ -137,10 +140,11 @@ fun CodesContent(
     val isTeam = tab == 1
     if (isTeam) BlockScreenshots()
     if (offerByNfc) {
-        val shown = if (isTeam) teamText else entranceText
+        // The public guest code while it is on screen; the team code only after its warning and slide.
+        val offered = if (!isTeam) entranceText else teamText.takeIf { teamByNfc }
         // Only while the screen is in front: in the background the phone must not hand out codes.
-        LifecycleResumeEffect(shown) {
-            NfcInvite.offered = shown
+        LifecycleResumeEffect(offered) {
+            NfcInvite.offered = offered
             onPauseOrDispose { NfcInvite.offered = null }
         }
     }
@@ -149,7 +153,10 @@ fun CodesContent(
             labels.forEachIndexed { index, label ->
                 SegmentedButton(
                     selected = tab == index,
-                    onClick = { tab = index },
+                    onClick = {
+                        tab = index
+                        teamByNfc = false
+                    },
                     shape = SegmentedButtonDefaults.itemShape(index, labels.size),
                     icon = {},
                 ) { Text(label) }
@@ -169,13 +176,19 @@ fun CodesContent(
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        if (offerByNfc) Text(stringResource(R.string.codes_nfc_hint), style = MaterialTheme.typography.bodyMedium)
+        if (offerByNfc && !isTeam) Text(stringResource(R.string.codes_nfc_hint), style = MaterialTheme.typography.bodyMedium)
         if (isTeam) {
             WarningBanner(stringResource(R.string.codes_team_warning))
+            if (teamByNfc) Text(stringResource(R.string.codes_team_nfc_active), style = MaterialTheme.typography.bodyMedium)
             // One tight group, like the tools on the More tab.
             Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
                 OutlinedButton(onClick = { sharingTeam = true }, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.codes_team_share))
+                }
+                if (offerByNfc) {
+                    OutlinedButton(onClick = { if (teamByNfc) teamByNfc = false else confirmingNfc = true }, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(if (teamByNfc) R.string.codes_team_nfc_stop else R.string.codes_team_nfc))
+                    }
                 }
                 OutlinedButton(onClick = { confirming = true }, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.codes_new_version))
@@ -232,6 +245,18 @@ fun CodesContent(
         )
     }
 
+    if (confirmingNfc) {
+        TeamShareDialog(
+            title = stringResource(R.string.codes_team_nfc_title),
+            warning = stringResource(R.string.codes_team_nfc_warning),
+            onShare = {
+                confirmingNfc = false
+                teamByNfc = true
+            },
+            onDismiss = { confirmingNfc = false },
+        )
+    }
+
     if (confirming) {
         NewVersionDialog(
             onCreate = {
@@ -248,14 +273,19 @@ fun CodesContent(
  * sliding the handle all the way to the end, so it never happens by a stray tap.
  */
 @Composable
-private fun TeamShareDialog(onShare: () -> Unit, onDismiss: () -> Unit) {
+private fun TeamShareDialog(
+    onShare: () -> Unit,
+    onDismiss: () -> Unit,
+    title: String = stringResource(R.string.team_share_title),
+    warning: String = stringResource(R.string.team_share_warning),
+) {
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(Icons.Filled.Warning, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
-        title = { Text(stringResource(R.string.team_share_title)) },
+        title = { Text(title) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text(stringResource(R.string.team_share_warning), style = MaterialTheme.typography.bodyLarge)
+                Text(warning, style = MaterialTheme.typography.bodyLarge)
                 SlideToConfirm(stringResource(R.string.team_share_slide), onConfirmed = onShare)
             }
         },
