@@ -211,6 +211,47 @@ class ChatStateTest {
     }
 
     @Test
+    fun an_edit_the_team_refused_comes_back_before_the_draft_the_edit_gave_back() {
+        state.type("half written")
+        state.startEdit(mine, me, now)
+        state.type("Meet at the stage")
+        state.send(messages, me, now)
+
+        state.refused("Meet at the stage")
+        val inInput = state.draft
+        state.send(messages, me, now)
+
+        assertEquals("Meet at the stage", inInput)
+        assertEquals("half written", state.draft)
+    }
+
+    @Test
+    fun an_edit_the_team_refused_never_overwrites_what_was_typed_meanwhile() {
+        state.type("half written")
+        state.startEdit(mine, me, now)
+        state.type("Meet at the stage")
+        state.send(messages, me, now)
+        state.type("half written, and more")
+
+        state.refused("Meet at the stage")
+
+        assertEquals("half written, and more", state.draft)
+    }
+
+    @Test
+    fun an_edit_the_team_refused_never_overwrites_another_edit_started_meanwhile() {
+        val other = mine.copy(id = MessageId(3), text = "Bring the keys")
+        state.startEdit(mine, me, now)
+        state.type("Meet at the stage")
+        state.send(messages, me, now)
+        state.startEdit(other, me, now)
+
+        state.refused("Meet at the stage")
+
+        assertEquals(Pair(other.id, "Bring the keys"), Pair(state.editing, state.draft))
+    }
+
+    @Test
     fun a_tap_highlights_a_sender_and_a_second_tap_ends_it() {
         state.toggleHighlight(kim)
         val highlighted = state.highlightedMember

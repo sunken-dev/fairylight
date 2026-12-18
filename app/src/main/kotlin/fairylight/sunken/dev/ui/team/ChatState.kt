@@ -43,6 +43,8 @@ internal class ChatState {
     private var draftAside = ""
     /** Drafts that come back into the input, last first, once the text in it is sent or cleared. */
     private val draftsLater = ArrayList<String>()
+    /** What the input held right after the last edit went to the team: the draft that edit gave back. */
+    private var draftGivenBack: String? = null
     var acting by mutableStateOf<MessageId?>(null)
         private set
     var deleting by mutableStateOf<MessageId?>(null)
@@ -100,6 +102,7 @@ internal class ChatState {
                 return ChatOutgoing.TooLate
             }
             endEdit()
+            draftGivenBack = draft
             return ChatOutgoing.Edit(id, text)
         }
         if (draft.isBlank()) return null
@@ -109,11 +112,20 @@ internal class ChatState {
         return outgoing
     }
 
-    /** The team did not take the edit with [text]: the text goes back into the input, as a new message to send. */
+    /**
+     * The team did not take the edit with [text]: the text goes back into the input, as a new message
+     * to send, ahead of the draft the edit gave back. Only into an empty input or one that still holds
+     * that draft: what was typed or started since stays as it is.
+     */
     fun refused(text: String) {
-        editing = null
-        draftAside = ""
-        draft = text
+        if (editing != null) return
+        when (draft) {
+            "" -> draft = text
+            draftGivenBack -> {
+                draftsLater += draft
+                draft = text
+            }
+        }
     }
 
     fun toggleHighlight(member: Long) {
