@@ -51,6 +51,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import android.content.ClipData
 import android.os.Build
@@ -105,10 +106,34 @@ internal fun ChatTab(
         flashed = null
     }
     val scope = rememberCoroutineScope()
+    // What the announcer line at the list's bottom says. It falls silent before each message, so the
+    // same words again are said again, and after it, so it leaves no stop for screen readers behind.
+    var said by remember { mutableStateOf("") }
+    val saying = remember { arrayOfNulls<Job>(1) }
+    val announce = { text: String ->
+        saying[0]?.cancel()
+        saying[0] = scope.launch {
+            said = ""
+            delay(ANNOUNCE_SILENCE_MILLIS)
+            said = text
+            delay(ANNOUNCE_HOLD_MILLIS)
+            said = ""
+        }
+    }
+    // Messages from teammates that arrive while the chat is open are announced, as their
+    // notification stays quiet then (TeamNotes); the newest one is said.
+    val atOpen = remember { broadcasts.map { it.id }.toSet() }
+    val arrived = broadcasts.firstOrNull { it.id !in atOpen && it.member != myMember && !it.deleted }
+    val arrival = arrived?.let { stringResource(R.string.chat_announce, it.from, it.text) }.orEmpty()
+    LaunchedEffect(arrived?.id) { if (arrival.isNotEmpty()) announce(arrival) }
+    val you = stringResource(R.string.note_chat_me)
+    val originalSaid = stringResource(R.string.chat_announce_original)
     val showOriginal = { id: MessageId ->
         val index = broadcasts.indexOfFirst { it.id == id }
         if (index >= 0) {
             flashed = id
+            val original = broadcasts[index]
+            if (!original.deleted) announce(originalSaid.format(if (myMember != null && original.member == myMember) you else original.from, original.text))
             scope.launch { if (reducedMotion) listState.scrollToItem(index) else listState.animateScrollToItem(index) }
         }
     }
@@ -181,22 +206,6 @@ internal fun ChatTab(
         Box(Modifier.fillMaxWidth().heightIn(max = warningsMax).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
             top(Modifier.padding(top = 8.dp))
         }
-        // Messages from teammates that arrive while the chat is open are announced here, as their
-        // notification stays quiet then (TeamNotes); the newest one is said. The line falls silent
-        // before each message, so the same words again are said again, and after it, so it leaves
-        // no stop for screen readers behind.
-        val atOpen = remember { broadcasts.map { it.id }.toSet() }
-        val arrived = broadcasts.firstOrNull { it.id !in atOpen && it.member != myMember && !it.deleted }
-        val announcement = arrived?.let { stringResource(R.string.chat_announce, it.from, it.text) }.orEmpty()
-        var said by remember { mutableStateOf("") }
-        LaunchedEffect(arrived?.id) {
-            said = ""
-            if (announcement.isEmpty()) return@LaunchedEffect
-            delay(ANNOUNCE_SILENCE_MILLIS)
-            said = announcement
-            delay(ANNOUNCE_HOLD_MILLIS)
-            said = ""
-        }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             if (broadcasts.isEmpty()) {
                 // Centred in the room below the warnings while it fits; with large text it scrolls.
@@ -240,7 +249,7 @@ internal fun ChatTab(
                     )
                 }
             }
-            // Says the arrived message; a line at the list's bottom edge, so the list itself is no live region.
+            // The announcer line, at the list's bottom edge, so the list itself is no live region.
             Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(1.dp).announces(said))
             // The undo offer sits over the list's bottom, above the input, never over it.
             Box(Modifier.align(Alignment.BottomCenter)) { snackbar() }

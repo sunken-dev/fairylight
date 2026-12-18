@@ -583,6 +583,17 @@ class ChatTabTest {
     }
 
     @Test
+    fun showing_the_original_message_says_it_to_screen_readers() {
+        val many = (1..40).map { message(it.toLong() + 1, "Message $it", ago = (it + 1) * minute) }
+        showChat(message(1, "On my way", from = "Sam", member = 4).copy(replyTo = MessageId(41)), *many.toTypedArray())
+
+        bubble("On my way").performCustomAction("Show the original message")
+        rule.mainClock.advanceTimeBy(1_000)
+
+        rule.onNode(announced and hasContentDescription("Original message, Kim: Message 40")).assertExists()
+    }
+
+    @Test
     fun the_original_message_is_also_reached_by_a_custom_action() {
         val many = (1..40).map { message(it.toLong() + 1, "Message $it", ago = (it + 1) * minute) }
         showChat(message(1, "On my way", from = "Sam", member = 4).copy(replyTo = MessageId(41)), *many.toTypedArray())
