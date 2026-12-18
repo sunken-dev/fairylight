@@ -76,26 +76,52 @@ import androidx.core.graphics.PaintCompat
 import fairylight.sunken.dev.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 
-/** The catalog the app ships, read once per process, without the emojis this phone cannot draw. */
+/**
+ * Reads the catalog once, in its own [scope], so a caller that stops waiting (a sheet closed while
+ * it loads) never throws the work away; [cached] once read.
+ */
+class EmojiCatalogLoader(private val scope: CoroutineScope, private val read: suspend () -> EmojiCatalog) {
+    @Volatile
+    var cached: EmojiCatalog? = null
+        private set
+
+    private val reading: Deferred<EmojiCatalog> by lazy { scope.async { read().also { cached = it } } }
+
+    /** Starts reading, e.g. when the chat opens, so the picker has the catalog at hand. */
+    fun preload() {
+        reading.start()
+    }
+
+    suspend fun load(): EmojiCatalog = reading.await()
+}
+
+/** The catalog the app ships, read once per process off the main thread, without the emojis this phone cannot draw. */
 object EmojiCatalogs {
     @Volatile
-    private var loaded: EmojiCatalog? = null
+    private var loader: EmojiCatalogLoader? = null
 
-    suspend fun load(context: Context): EmojiCatalog = loaded ?: withContext(Dispatchers.IO) {
+    fun of(context: Context): EmojiCatalogLoader = loader ?: synchronized(this) {
+        loader ?: EmojiCatalogLoader(CoroutineScope(SupervisorJob() + Dispatchers.IO)) { readShipped(context.applicationContext) }.also { loader = it }
+    }
+
+    private fun readShipped(context: Context): EmojiCatalog {
         val paint = Paint()
-        context.assets.open(CATALOG).bufferedReader().useLines { lines -> EmojiCatalog.parse(lines) { PaintCompat.hasGlyph(paint, it) } }
-    }.also { loaded = it }
+        return context.assets.open(CATALOG).bufferedReader().useLines { lines -> EmojiCatalog.parse(lines) { PaintCompat.hasGlyph(paint, it) } }
+    }
 
     private const val CATALOG = "emoji/catalog.tsv"
 }
 
-/** The shipped catalog; null while it is read. */
+/** The shipped catalog: at once when it was read before, else null until it is. */
 @Composable
 fun rememberEmojiCatalog(): EmojiCatalog? {
-    val context = LocalContext.current.applicationContext
-    return produceState<EmojiCatalog?>(null, context) { value = EmojiCatalogs.load(context) }.value
+    val loader = EmojiCatalogs.of(LocalContext.current)
+    return produceState(loader.cached, loader) { value = loader.load() }.value
 }
 
 /** Emojis act as icons: a fixed size, so large text never pushes them out of their place. */
@@ -109,7 +135,7 @@ fun emojiSize(size: Dp): TextUnit = with(LocalDensity.current) { size.toSp() }
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun EmojiPickerSheet(catalog: EmojiCatalog?, title: String, onPick: (String) -> Unit, onDismiss: () -> Unit) {
+fun EmojiPickerSheet(title: String, onPick: (String) -> Unit, onDismiss: () -> Unit, catalog: EmojiCatalog? = rememberEmojiCatalog()) {
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         val german = LocalConfiguration.current.locales[0].language == "de"
         val groups = stringArrayResource(R.array.emoji_groups)

@@ -37,7 +37,7 @@ class EmojiPickerSheetTest {
         ),
     )
 
-    private fun show() = rule.setContent { FairylightTheme { EmojiPickerSheet(catalog, title = "Choose a reaction", onPick = { picked += it }, onDismiss = {}) } }
+    private fun show() = rule.setContent { FairylightTheme { EmojiPickerSheet(title = "Choose a reaction", onPick = { picked += it }, onDismiss = {}, catalog = catalog) } }
 
     private fun emoji(name: String) = rule.onNode(hasContentDescription(name) and hasClickAction())
 

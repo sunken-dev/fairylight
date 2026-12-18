@@ -69,7 +69,8 @@ import fairylight.core.team.ChatMessage
 import fairylight.core.team.TeamMessage
 import fairylight.core.team.PinnedMessage
 import fairylight.sunken.dev.ui.emoji.EmojiPickerSheet
-import fairylight.sunken.dev.ui.emoji.rememberEmojiCatalog
+import fairylight.sunken.dev.ui.emoji.EmojiCatalogs
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.size
 import fairylight.sunken.dev.R
@@ -154,6 +155,9 @@ internal fun ChatTab(
         }
     }
     val showOriginal = { id: MessageId -> showMessage(id, originalState, originalSaid) }
+    // Read now, off the main thread, so the emoji picker opens with every emoji at hand.
+    val context = LocalContext.current
+    LaunchedEffect(Unit) { EmojiCatalogs.of(context).preload() }
     val input = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
     LaunchedEffect(chat.replyTo) { if (chat.replyTo != null) input.requestFocus() }
@@ -226,7 +230,6 @@ internal fun ChatTab(
     }
     chat.pickingReaction?.let { byId[it] }?.takeUnless { it.deleted }?.let { message ->
         EmojiPickerSheet(
-            catalog = rememberEmojiCatalog(),
             title = stringResource(R.string.chat_react_pick),
             onPick = { emoji ->
                 chat.endPicking()
