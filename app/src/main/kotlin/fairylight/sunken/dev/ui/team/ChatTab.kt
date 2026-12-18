@@ -225,14 +225,15 @@ internal fun ChatTab(
             )
         }
     }
-    chat.showingReactions?.let { byId[it] }?.takeUnless { it.deleted || it.reactions.isEmpty() }?.let { message ->
+    // Also once its last reaction is taken back, so the list slides away instead of vanishing.
+    chat.showingReactions?.let { byId[it] }?.takeUnless { it.deleted }?.let { message ->
         ReactionsSheet(message.reactions, myMember, onTakeBack = { actions.react(message.id, null) }, onDismiss = chat::hideReactions)
     }
     chat.pickingReaction?.let { byId[it] }?.takeUnless { it.deleted }?.let { message ->
         EmojiPickerSheet(
             title = stringResource(R.string.chat_react_pick),
+            // The sheet slides away by itself, then ends the picking (onDismiss).
             onPick = { emoji ->
-                chat.endPicking()
                 actions.react(message.id, emoji.takeUnless { it == myReaction(message) })
             },
             onDismiss = chat::endPicking,

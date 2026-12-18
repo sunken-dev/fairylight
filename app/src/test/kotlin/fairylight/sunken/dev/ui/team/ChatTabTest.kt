@@ -100,6 +100,7 @@ class ChatTabTest {
         reducedMotion: Boolean = false,
         held: Held? = null,
         recentReactions: List<String> = fairylight.sunken.dev.settings.DEFAULT_REACTIONS,
+        emojis: fairylight.sunken.dev.ui.emoji.EmojiCatalog? = null,
     ) {
         ui = ui.copy(broadcasts = messages.toList())
         rule.setContent {
@@ -107,7 +108,11 @@ class ChatTabTest {
             CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
                 FairylightTheme {
                     colors = androidx.compose.material3.MaterialTheme.colorScheme
-                    CompositionLocalProvider(LocalHapticFeedback provides (haptics ?: LocalHapticFeedback.current), LocalReducedMotion provides reducedMotion) {
+                    CompositionLocalProvider(
+                        LocalHapticFeedback provides (haptics ?: LocalHapticFeedback.current),
+                        LocalReducedMotion provides reducedMotion,
+                        fairylight.sunken.dev.ui.emoji.LocalEmojiCatalog provides emojis,
+                    ) {
                         back = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
                         TeamHomeScreen(team = team, deviceSecure = true, ui = ui, actions = actions, onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {}, wallClock = { clock }, held = held, recentReactions = recentReactions)
                     }
@@ -1153,6 +1158,45 @@ class ChatTabTest {
         rule.onNodeWithText("You").assertIsDisplayed()
         rule.onNodeWithText("Take back").performClick()
         assertEquals(listOf<Pair<MessageId, String?>>(MessageId(1) to null), sent)
+    }
+
+    private val unicorn = fairylight.sunken.dev.ui.emoji.EmojiCatalog(listOf(fairylight.sunken.dev.ui.emoji.EmojiEntry(2, "🦄", emptyList(), "unicorn", "Einhorn", listOf("unicorn"))))
+
+    @Test
+    fun picking_from_every_emoji_reacts_at_once_and_slides_the_picker_away() {
+        val sent = mutableListOf<Pair<MessageId, String?>>()
+        showChat(message(1, "Meet at the bar"), actions = TeamActions(react = { id, emoji -> sent += id to emoji }), emojis = unicorn)
+        bubble("Meet at the bar").performTouchInput { longClick() }
+        action("More reactions").performClick()
+        rule.waitForIdle()
+        rule.mainClock.autoAdvance = false
+
+        rule.onNode(hasContentDescription("unicorn") and hasClickAction()).performClick()
+        rule.mainClock.advanceTimeByFrame()
+        rule.mainClock.advanceTimeByFrame()
+        val sliding = rule.onAllNodes(hasText("Choose a reaction")).fetchSemanticsNodes().isNotEmpty()
+        rule.mainClock.advanceTimeBy(2_000)
+
+        assertEquals(listOf<Pair<MessageId, String?>>(MessageId(1) to "🦄"), sent)
+        assertTrue("still sliding away", sliding)
+        rule.onNodeWithText("Choose a reaction").assertDoesNotExist()
+    }
+
+    @Test
+    fun taking_back_the_only_reaction_still_slides_the_list_away() {
+        showReacted(Reaction(me, "Me", "👍", now - 1), react = { _, _ -> ui = ui.copy(broadcasts = ui.broadcasts.map { it.copy(reactions = emptyList()) }) })
+        rule.onNode(hasContentDescription("Reactions: 👍 1")).performClick()
+        rule.waitForIdle()
+        rule.mainClock.autoAdvance = false
+
+        rule.onNodeWithText("Take back").performClick()
+        rule.mainClock.advanceTimeByFrame()
+        rule.mainClock.advanceTimeByFrame()
+        val sliding = rule.onAllNodes(hasText("Reactions")).fetchSemanticsNodes().isNotEmpty()
+        rule.mainClock.advanceTimeBy(2_000)
+
+        assertTrue("still sliding away", sliding)
+        rule.onNodeWithText("Reactions").assertDoesNotExist()
     }
 
     @Test

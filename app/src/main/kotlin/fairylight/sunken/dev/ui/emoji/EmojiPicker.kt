@@ -1,6 +1,7 @@
 package fairylight.sunken.dev.ui.emoji
 
 import android.content.Context
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.EmojiSupportMatch
 import androidx.compose.ui.text.TextStyle
@@ -130,9 +131,13 @@ object EmojiCatalogs {
     private const val CATALOG = "emoji/catalog.tsv"
 }
 
-/** The shipped catalog: at once when it was read before, else null until it is. */
+/** A catalog given to the pickers below instead of the shipped one, e.g. a small one in tests. */
+val LocalEmojiCatalog = staticCompositionLocalOf<EmojiCatalog?> { null }
+
+/** The shipped catalog (or [LocalEmojiCatalog]): at once when it was read before, else null until it is. */
 @Composable
 fun rememberEmojiCatalog(): EmojiCatalog? {
+    LocalEmojiCatalog.current?.let { return it }
     val loader = EmojiCatalogs.of(LocalContext.current)
     return produceState(loader.cached, loader) { value = loader.load() }.value
 }
