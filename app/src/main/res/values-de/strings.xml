@@ -517,7 +517,7 @@
         <item quantity="other">Der Code gilt noch %1$d Stunden nach dem Ende der Veranstaltung.</item>
     </plurals>
     <string name="organizer_silent_alarms">Stumme Rufe</string>
-    <string name="organizer_silent_alarms_hint">Handys vibrieren bei Rufen nur.</string>
+    <string name="organizer_silent_alarms_hint">Handys vibrieren nur, statt zu klingeln.</string>
     <string name="organizer_loud_alarms">Laute Rufe</string>
     <string name="organizer_loud_alarms_hint">Handys klingeln mit voller Lautstärke, auch im Lautlos-Modus.</string>
     <string name="organizer_default_alarm_sound">App-Alarmton verwenden</string>

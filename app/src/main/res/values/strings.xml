@@ -518,7 +518,7 @@
         <item quantity="other">The code keeps working %1$d hours after the event ends.</item>
     </plurals>
     <string name="organizer_silent_alarms">Silent alerts</string>
-    <string name="organizer_silent_alarms_hint">Phones vibrate only on alerts.</string>
+    <string name="organizer_silent_alarms_hint">Phones vibrate instead of ringing.</string>
     <string name="organizer_loud_alarms">Loud alerts</string>
     <string name="organizer_loud_alarms_hint">Phones ring at full volume, even in silent mode.</string>
     <string name="organizer_default_alarm_sound">Use app alarm sound</string>
