@@ -43,6 +43,9 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.graphics.toPixelMap
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -78,6 +81,8 @@ class ChatTabTest {
     /** The phone's wall clock as the chat reads it. */
     private var clock = now
 
+    private var colors: androidx.compose.material3.ColorScheme? = null
+
     private var ui by mutableStateOf(TeamUi.EMPTY.copy(monoNow = now, wallNow = now, myMember = me))
 
     /** Opens the chat showing [messages], newest first. */
@@ -93,6 +98,7 @@ class ChatTabTest {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
                 FairylightTheme {
+                    colors = androidx.compose.material3.MaterialTheme.colorScheme
                     CompositionLocalProvider(LocalHapticFeedback provides (haptics ?: LocalHapticFeedback.current), LocalReducedMotion provides reducedMotion) {
                         back = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
                         TeamHomeScreen(team = team, deviceSecure = true, ui = ui, actions = actions, onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {}, wallClock = { clock })
@@ -185,6 +191,27 @@ class ChatTabTest {
         assertEquals(listOf("bar"), markedRanges("Meet at the bar"))
         assertEquals(emptyList<String>(), markedRanges("On my way"))
         rule.onNode(hasText("Bar closes soon", substring = true) and SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Current match")).assertExists()
+    }
+
+    private fun contrast(a: androidx.compose.ui.graphics.Color, b: androidx.compose.ui.graphics.Color): Float {
+        val (light, dark) = listOf(a.luminance(), b.luminance()).sortedDescending()
+        return (light + 0.05f) / (dark + 0.05f)
+    }
+
+    @Test
+    fun search_marks_are_light_with_dark_text_and_stand_out_on_every_bubble() {
+        showChat(mine(2, "Bar closes soon"), message(1, "Meet at the bar", ago = 3 * minute))
+
+        search("bar")
+
+        val node = bubble("Meet at the bar").fetchSemanticsNode()
+        val mark = node.config[SemanticsProperties.Text].single { it.text == "Meet at the bar" }.spanStyles.single().item
+        val scheme = colors!!
+        assertTrue("mark text ${contrast(mark.color, mark.background)}", contrast(mark.color, mark.background) >= 4.5f)
+        listOf(scheme.primaryContainer, scheme.surfaceContainerHigh, scheme.tertiaryContainer).forEach { bubble ->
+            assertTrue("mark on $bubble: ${contrast(mark.background, bubble)}", contrast(mark.background, bubble) >= 3f)
+        }
+        assertTrue("the mark is lighter than the bubbles", mark.background.luminance() > scheme.surfaceContainerHigh.luminance())
     }
 
     @Test

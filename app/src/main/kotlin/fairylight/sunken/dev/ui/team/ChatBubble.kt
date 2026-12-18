@@ -191,7 +191,8 @@ internal fun ChatBubble(
                 if (broadcast.deleted) {
                     Text(stringResource(R.string.chat_deleted), style = MaterialTheme.typography.bodyLarge, fontStyle = FontStyle.Italic, color = quiet)
                 } else {
-                    val mark = SpanStyle(background = colors.tertiaryContainer, color = colors.onTertiaryContainer)
+                    // Light with dark text, so a match stands out on every bubble colour.
+                    val mark = SpanStyle(background = colors.primary, color = colors.onPrimary)
                     Text(marked(broadcast.text, searchQuery, mark), style = MaterialTheme.typography.bodyLarge)
                 }
                 val time = clockTime(broadcast.atWall)
