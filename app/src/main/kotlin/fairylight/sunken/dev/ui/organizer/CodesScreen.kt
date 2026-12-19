@@ -11,6 +11,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.nfc.NfcAdapter
+import android.annotation.SuppressLint
+import android.os.Build
 import android.provider.Settings
 import androidx.core.content.ContextCompat
 import android.view.WindowManager
@@ -531,12 +533,26 @@ private fun rememberNfcOn(): Boolean {
     return on
 }
 
-/** The system's NFC switch; where a phone has no such page, its wireless settings. */
+/**
+ * Where "Turn on" leads on Android [sdk], best first: from Android 10 on the NFC panel over the app,
+ * then the NFC settings, then, as some phones have neither, the wireless settings.
+ */
+@SuppressLint("InlinedApi") // The panel's action is a string compiled in, offered only from Android 10 on.
+internal fun nfcSwitches(sdk: Int = Build.VERSION.SDK_INT): List<Intent> = buildList {
+    if (sdk >= Build.VERSION_CODES.Q) add(Intent(Settings.Panel.ACTION_NFC))
+    add(Intent(Settings.ACTION_NFC_SETTINGS))
+    add(Intent(Settings.ACTION_WIRELESS_SETTINGS))
+}
+
+/** The first of [nfcSwitches] this phone has. */
 private fun openNfcSettings(context: Context) {
-    try {
-        context.startActivity(Intent(Settings.ACTION_NFC_SETTINGS))
-    } catch (_: ActivityNotFoundException) {
-        context.startActivity(Intent(Settings.ACTION_WIRELESS_SETTINGS))
+    for (switch in nfcSwitches()) {
+        try {
+            context.startActivity(switch)
+            return
+        } catch (_: ActivityNotFoundException) {
+            // Not on this phone: the next one.
+        }
     }
 }
 

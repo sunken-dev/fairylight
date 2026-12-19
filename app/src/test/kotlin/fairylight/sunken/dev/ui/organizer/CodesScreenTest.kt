@@ -261,7 +261,34 @@ class CodesScreenTest {
 
         rule.onNodeWithText("Turn on").performClick()
         val opened = org.robolectric.Shadows.shadowOf(app as android.app.Application).nextStartedActivity
-        assertEquals(android.provider.Settings.ACTION_NFC_SETTINGS, opened?.action)
+        assertEquals("the NFC panel over the app", android.provider.Settings.Panel.ACTION_NFC, opened?.action)
+    }
+
+    @Test
+    fun turn_on_opens_the_nfc_panel_from_android_10_on_and_the_nfc_settings_before() {
+        val settings = android.provider.Settings.ACTION_NFC_SETTINGS
+        val wireless = android.provider.Settings.ACTION_WIRELESS_SETTINGS
+        assertEquals(listOf(android.provider.Settings.Panel.ACTION_NFC, settings, wireless), nfcSwitches(29).map { it.action })
+        assertEquals(listOf(settings, wireless), nfcSwitches(28).map { it.action })
+    }
+
+    @Test
+    fun where_a_phone_has_no_nfc_panel_turn_on_opens_the_nfc_settings() {
+        withNfc(on = false)
+        val shadowApp = org.robolectric.Shadows.shadowOf(app as android.app.Application)
+        shadowApp.checkActivities(true)
+        val settingsApp = android.content.pm.ResolveInfo().apply {
+            activityInfo = android.content.pm.ActivityInfo().apply {
+                packageName = "com.android.settings"
+                name = "com.android.settings.NfcSettings"
+            }
+        }
+        org.robolectric.Shadows.shadowOf(app.packageManager).addResolveInfoForIntent(android.content.Intent(android.provider.Settings.ACTION_NFC_SETTINGS), settingsApp)
+        showWholeScreen()
+
+        rule.onNodeWithText("Turn on").performClick()
+
+        assertEquals(android.provider.Settings.ACTION_NFC_SETTINGS, shadowApp.nextStartedActivity?.action)
     }
 
     /** The popup floats above "Go to event", over neither the code nor, once scrolled to the end, the last button. */
