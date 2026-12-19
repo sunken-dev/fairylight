@@ -19,7 +19,9 @@ internal class AwareSender(
     private val maxFrames: Int = AwareTiming.QUEUE_MAX_FRAMES,
 ) {
     /** Compared by identity, so a failed frame drops exactly its own transfer. */
-    private class Transfer(val frames: ArrayDeque<ByteArray>)
+    private class Transfer(val frames: ArrayDeque<ByteArray>, val onDone: (sent: Boolean) -> Unit)
+
+    private class Next(val frame: ByteArray, val transfer: Transfer?, val last: Boolean)
 
     private val lock = Mutex()
     private val wake = Channel<Unit>(Channel.CONFLATED)
@@ -27,11 +29,14 @@ internal class AwareSender(
     private val transfers = ArrayDeque<Transfer>()
     private var transferFrames = 0
 
-    /** Queues the frames of one transfer; false when they do not fit. */
-    suspend fun offer(frames: List<ByteArray>): Boolean {
+    /**
+     * Queues the frames of one transfer; false when they do not fit. [onDone] hears whether all
+     * of them were acknowledged, unless the sender is cancelled first.
+     */
+    suspend fun offer(frames: List<ByteArray>, onDone: (sent: Boolean) -> Unit = {}): Boolean {
         val fits = lock.withLock {
             if (transferFrames + frames.size > maxFrames - 1) return@withLock false
-            transfers.addLast(Transfer(ArrayDeque(frames)))
+            transfers.addLast(Transfer(ArrayDeque(frames), onDone))
             transferFrames += frames.size
             true
         }
@@ -52,25 +57,29 @@ internal class AwareSender(
                 wake.receive()
                 continue
             }
-            val (frame, transfer) = next
-            val sent = deliver(frame)
+            val sent = deliver(next.frame)
             onFrame(sent)
-            if (!sent && transfer != null) {
+            val transfer = next.transfer ?: continue
+            if (!sent) {
                 lock.withLock { if (transfers.remove(transfer)) transferFrames -= transfer.frames.size }
+                transfer.onDone(false)
+            } else if (next.last) {
+                transfer.onDone(true)
             }
         }
     }
 
-    private fun takeNext(): Pair<ByteArray, Transfer?>? {
+    private fun takeNext(): Next? {
         presence?.let {
             presence = null
-            return it to null
+            return Next(it, transfer = null, last = true)
         }
         val transfer = transfers.firstOrNull() ?: return null
         val frame = transfer.frames.removeFirst()
         transferFrames--
-        if (transfer.frames.isEmpty()) transfers.removeFirst()
-        return frame to transfer
+        val last = transfer.frames.isEmpty()
+        if (last) transfers.removeFirst()
+        return Next(frame, transfer, last)
     }
 
     private suspend fun deliver(frame: ByteArray): Boolean {

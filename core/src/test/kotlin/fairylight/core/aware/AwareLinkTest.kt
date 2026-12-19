@@ -89,6 +89,9 @@ class AwareLinkTest {
         discoveries.filter { it.from == from.address && it.to == to.address }.maxOf { it.at },
     )
 
+    private fun presenceFrame(peer: PeerId, event: EventId?, digest: Int): ByteArray =
+        AwareFrames.split(FrameKind.PRESENCE, 0, Adverts.encode(PresenceAdvert(peer, eventTag(event), digest, ownAlertOpen = false)), 255).single()
+
     @Test
     fun a_message_sent_on_one_phone_reaches_a_wifi_neighbour_by_push() = runTest {
         val air = air()
@@ -451,6 +454,69 @@ class AwareLinkTest {
         advanceTo(air.lastHeard(b, a) + AwareTiming.NEIGHBOUR_TIMEOUT_MILLIS + 1_000)
 
         assertEquals(emptySet(), a.link.peers.value)
+    }
+
+    @Test
+    fun a_pull_whose_request_cannot_be_sent_ends_at_once() = runTest {
+        val air = air()
+        val a = phone(air, 1)
+        val b = phone(air, 2)
+        val c = phone(air, 3)
+        air.blocks = { from, to, frame -> from == a.address && to == b.address && frame?.kind == FrameKind.REQUEST }
+        runCurrent()
+        b.say()
+        val fromC = c.say()
+        link(air, a, b)
+        link(air, a, c)
+        advanceTimeBy(10_000)
+
+        val tries = air.transmissions.filter { it.from == a.address && it.to == b.address && it.frame?.kind == FrameKind.REQUEST }
+        assertTrue(tries.isNotEmpty())
+        assertTrue(a.link.stats.value.pullsFailed >= 1, "stats " + a.link.stats.value)
+        assertTrue(fromC.id in a.ids())
+    }
+
+    @Test
+    fun a_pull_ended_by_the_neighbour_leaving_neither_counts_nor_delays_the_next() = runTest {
+        val air = air()
+        val a = phone(air, 1)
+        val b = phone(air, 2)
+        air.blocks = { from, to, frame -> from == b.address && to == a.address && frame?.kind == FrameKind.RESPONSE }
+        runCurrent()
+        b.say()
+        link(air, a, b)
+        advanceTimeBy(5_000)
+        assertEquals(1, air.frames(a, b, FrameKind.REQUEST).size)
+
+        air.inject(to = a.address, from = b.address, presenceFrame(PeerId(2), OTHER_EVENT, b.node.digest.value))
+        runCurrent()
+        assertEquals(emptySet(), a.link.peers.value)
+        air.inject(to = a.address, from = b.address, presenceFrame(PeerId(2), EVENT, b.node.digest.value))
+        advanceTimeBy(2_500)
+
+        assertEquals(setOf(PeerId(2)), a.link.peers.value)
+        assertEquals(0, a.link.stats.value.pullsFailed)
+        assertEquals(2, air.frames(a, b, FrameKind.REQUEST).size)
+    }
+
+    @Test
+    fun stopping_during_a_pull_neither_counts_it_nor_delays_the_next() = runTest {
+        val air = air()
+        val a = phone(air, 1)
+        val b = phone(air, 2)
+        air.blocks = { from, to, frame -> from == b.address && to == a.address && frame?.kind == FrameKind.RESPONSE }
+        runCurrent()
+        b.say()
+        link(air, a, b)
+        advanceTimeBy(5_000)
+        assertEquals(1, air.frames(a, b, FrameKind.REQUEST).size)
+
+        a.link.stop()
+        a.link.start()
+        advanceTimeBy(4_500)
+
+        assertEquals(0, a.link.stats.value.pullsFailed)
+        assertEquals(2, air.frames(a, b, FrameKind.REQUEST).size)
     }
 
     @Test

@@ -72,7 +72,17 @@ class AwareLink<R>(
 ) : Radio {
     private class Running(val sender: AwareSender, val job: Job)
 
-    private class PendingPull(val peer: PeerId, val transfer: Int, val answer: CompletableDeferred<ByteArray?>)
+    private sealed interface PullEnd {
+        class Answered(val response: ByteArray) : PullEnd
+
+        /** No answer in time, or the request could not be sent. */
+        data object Unanswered : PullEnd
+
+        /** The neighbour left or the link stopped: not the neighbour's failure. */
+        data object Abandoned : PullEnd
+    }
+
+    private class PendingPull(val peer: PeerId, val transfer: Int, val end: CompletableDeferred<PullEnd>)
 
     private lateinit var node: MeshNode
     private val scheduler = SyncScheduler(clock)
@@ -228,37 +238,46 @@ class AwareLink<R>(
         }
     }
 
-    /** One pull; the scheduler hears how it ended in every case, also when it was cancelled. */
+    /**
+     * One pull. The scheduler hears how it ended; a pull abandoned because the neighbour left or
+     * the link stopped leaves no state behind and does not count as failed.
+     */
     private suspend fun pull(peer: PeerId, theirDigest: Int) {
         scheduler.started(peer)
-        var news: Boolean? = null
+        var end: PullEnd = PullEnd.Abandoned
+        var news = false
         try {
-            news = exchange(peer)
+            end = exchange(peer)
+            if (end is PullEnd.Answered) news = node.applySync(end.response, peer).worthPullingAgain
         } finally {
-            scheduler.finished(peer, ok = news != null, theirDigest, gotNews = news == true)
+            when (end) {
+                is PullEnd.Answered -> scheduler.finished(peer, ok = true, theirDigest, gotNews = news)
+                PullEnd.Unanswered -> scheduler.finished(peer, ok = false, theirDigest)
+                PullEnd.Abandoned -> scheduler.forget(peer)
+            }
         }
-        if (news == null) {
+        if (end == PullEnd.Unanswered) {
             _stats.update { it.copy(pullsFailed = it.pullsFailed + 1) }
             log("wifi pull got no answer")
         }
     }
 
-    /** Whether the answer brought news, or null without an answer within the transfer timeout. */
-    private suspend fun exchange(peer: PeerId): Boolean? {
+    /** Sends the request and waits for its answer; ends at once when the request cannot be sent. */
+    private suspend fun exchange(peer: PeerId): PullEnd {
         val transfer = nextTransfer()
-        val answer = CompletableDeferred<ByteArray?>()
+        val end = CompletableDeferred<PullEnd>()
         val sender = lock.withLock {
-            pending = PendingPull(peer, transfer, answer)
-            senders[peer]?.sender
+            senders[peer]?.sender?.also { pending = PendingPull(peer, transfer, end) }
+        } ?: return PullEnd.Abandoned
+        try {
+            val frames = framesOf(FrameKind.REQUEST, transfer, node.syncRequest()) ?: return PullEnd.Unanswered
+            if (!sender.offer(frames) { sent -> if (!sent) end.complete(PullEnd.Unanswered) }) return PullEnd.Unanswered
+            return withTimeoutOrNull(AwareTiming.TRANSFER_TIMEOUT_MILLIS) { end.await() } ?: PullEnd.Unanswered
+        } finally {
+            withContext(NonCancellable) {
+                lock.withLock { if (pending?.end === end) pending = null }
+            }
         }
-        val frames = framesOf(FrameKind.REQUEST, transfer, node.syncRequest())
-        val response = if (sender != null && frames != null && sender.offer(frames)) {
-            withTimeoutOrNull(AwareTiming.TRANSFER_TIMEOUT_MILLIS) { answer.await() }
-        } else {
-            null
-        }
-        lock.withLock { if (pending?.answer === answer) pending = null }
-        return response?.let { node.applySync(it, peer).worthPullingAgain }
     }
 
     private suspend fun onEvent(event: AwareEvent<R>) {
@@ -308,7 +327,7 @@ class AwareLink<R>(
             }
             val payload = neighbour.assemble(frame, maxBytes, now) ?: return
             if (frame.kind == FrameKind.RESPONSE) {
-                pending?.answer?.complete(payload)
+                pending?.end?.complete(PullEnd.Answered(payload))
                 return
             }
             neighbour.peer to payload
@@ -333,17 +352,24 @@ class AwareLink<R>(
         return sender
     }
 
-    /** Under [lock]: stops what runs for a neighbour that is no longer one. */
+    /** Under [lock]: stops what runs for a neighbour that is no longer one, and abandons its pull. */
     private fun leave(peer: PeerId) {
         senders.remove(peer)?.job?.cancel()
         scheduler.forget(peer)
-        pending?.takeIf { it.peer == peer }?.answer?.complete(null)
+        if (pending?.peer == peer) abandonPull()
     }
 
     /** Under [lock]. */
     private fun leaveAll() {
         neighbours.clear().forEach(::leave)
+        abandonPull()
         updatePeers()
+    }
+
+    /** Under [lock]. */
+    private fun abandonPull() {
+        pending?.end?.complete(PullEnd.Abandoned)
+        pending = null
     }
 
     /** Under [lock]. */
