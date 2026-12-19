@@ -18,6 +18,9 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarDefaults
 import androidx.compose.ui.layout.Layout
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
@@ -144,6 +147,15 @@ fun CodesContent(
     var guestByNfc by rememberSaveable { mutableStateOf(true) }
     // The team code goes by NFC only once confirmed, and only until stopped or the tab is left.
     var teamByNfc by rememberSaveable { mutableStateOf(false) }
+    // Starting or stopping replaces the control pressed: the focus goes to the one in its place,
+    // so screen readers and keyboards keep their place.
+    val nfcStart = remember { FocusRequester() }
+    val nfcStop = remember { FocusRequester() }
+    var nfcFocus by remember { mutableStateOf<FocusRequester?>(null) }
+    LaunchedEffect(nfcFocus) {
+        nfcFocus?.requestFocus()
+        nfcFocus = null
+    }
     val entranceText = remember(team) { CodeFormat.encodeEntrance(EventKeys.entranceFor(team)) }
     val teamText = remember(team) { CodeFormat.encodeTeam(team) }
     val expiry = fairylight.sunken.dev.ui.team.dateAndTime(Instant.ofEpochMilli(team.event.expiresAtMillis).atZone(ZoneId.systemDefault()))
@@ -212,8 +224,20 @@ fun CodesContent(
         if (offerByNfc) {
             NfcSlot(
                 sharing = if (!byNfc) null else stringResource(if (isTeam) R.string.codes_nfc_team_on else R.string.codes_nfc_guest_on),
-                onStart = { if (isTeam) confirmingNfc = true else guestByNfc = true },
-                onStop = { if (isTeam) teamByNfc = false else guestByNfc = false },
+                onStart = {
+                    if (isTeam) {
+                        confirmingNfc = true
+                    } else {
+                        guestByNfc = true
+                        nfcFocus = nfcStop
+                    }
+                },
+                onStop = {
+                    if (isTeam) teamByNfc = false else guestByNfc = false
+                    nfcFocus = nfcStart
+                },
+                startFocus = nfcStart,
+                stopFocus = nfcStop,
             )
         }
     }
@@ -271,6 +295,7 @@ fun CodesContent(
             onShare = {
                 confirmingNfc = false
                 teamByNfc = true
+                nfcFocus = nfcStop
             },
             onDismiss = { confirmingNfc = false },
         )
@@ -327,13 +352,13 @@ private fun UprightCodes(room: Dp, tabs: @Composable () -> Unit, code: @Composab
  * composed while the button shows, so each popup is announced.
  */
 @Composable
-private fun NfcSlot(sharing: String?, onStart: () -> Unit, onStop: () -> Unit) {
+private fun NfcSlot(sharing: String?, onStart: () -> Unit, onStop: () -> Unit, startFocus: FocusRequester, stopFocus: FocusRequester) {
     val forms = listOf(stringResource(R.string.codes_nfc_guest_on), stringResource(R.string.codes_nfc_team_on))
     Layout(
         contents = listOf(
             {
                 Box(Modifier.liveArea()) {
-                    if (sharing != null) NfcPopup(sharing, onStop) else NfcStartButton(onStart)
+                    if (sharing != null) NfcPopup(sharing, onStop, stopFocus) else NfcStartButton(onStart, Modifier.focusRequester(startFocus))
                 }
             },
             {
@@ -352,16 +377,16 @@ private fun NfcSlot(sharing: String?, onStart: () -> Unit, onStop: () -> Unit) {
     }
 }
 
-/** What goes out by NFC right now ([text]), with Stop. */
+/** What goes out by NFC right now ([text]), with Stop, which [stopFocus] can focus. */
 @Composable
-private fun NfcPopup(text: String, onStop: () -> Unit) {
+private fun NfcPopup(text: String, onStop: () -> Unit, stopFocus: FocusRequester? = null) {
     Snackbar(
         action = {
             val stopLabel = stringResource(R.string.codes_nfc_stop_description)
             TextButton(
                 onClick = onStop,
                 colors = ButtonDefaults.textButtonColors(contentColor = SnackbarDefaults.actionColor),
-                modifier = Modifier.semantics { contentDescription = stopLabel },
+                modifier = (if (stopFocus != null) Modifier.focusRequester(stopFocus) else Modifier).semantics { contentDescription = stopLabel },
             ) { Text(stringResource(R.string.codes_nfc_stop)) }
         },
     ) {
@@ -373,8 +398,8 @@ private fun NfcPopup(text: String, onStop: () -> Unit) {
 }
 
 @Composable
-private fun NfcStartButton(onClick: () -> Unit) {
-    OutlinedButton(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+private fun NfcStartButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    OutlinedButton(onClick = onClick, modifier = modifier.fillMaxWidth()) {
         Text(stringResource(R.string.codes_nfc_start))
     }
 }

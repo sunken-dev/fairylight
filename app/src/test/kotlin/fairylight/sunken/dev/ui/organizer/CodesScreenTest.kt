@@ -2,6 +2,7 @@ package fairylight.sunken.dev.ui.organizer
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.click
@@ -140,6 +141,33 @@ class CodesScreenTest {
         rule.onNodeWithText("Guest code via NFC").assertIsDisplayed()
         rule.onNodeWithText("Share by NFC").assertDoesNotExist()
         assertTrue(fairylight.sunken.dev.nfc.NfcInvite.offered!!.startsWith("https://fairylight.sunken.dev/e#"))
+    }
+
+    /** With a keyboard, or a screen reader acting on the controls, as touch moves no focus. */
+    @Test
+    fun focus_goes_to_the_control_that_takes_the_place_of_the_one_pressed() {
+        val keyboard = object : androidx.compose.ui.input.InputModeManager {
+            override val inputMode = androidx.compose.ui.input.InputMode.Keyboard
+            override fun requestInputMode(inputMode: androidx.compose.ui.input.InputMode) = true
+        }
+        rule.setContent {
+            CompositionLocalProvider(androidx.compose.ui.platform.LocalInputModeManager provides keyboard) {
+                FairylightTheme { CodesContent(team = team, onShareEntrance = {}, onNewVersion = {}, offerByNfc = true) }
+            }
+        }
+
+        rule.onNodeWithText("Stop").performClick()
+        rule.onNodeWithText("Share by NFC").assertIsFocused()
+        rule.onNodeWithText("Share by NFC").performClick()
+        rule.onNodeWithText("Stop").assertIsFocused()
+
+        rule.onNodeWithText("Team code").performClick()
+        rule.onNodeWithText("Share by NFC").performClick()
+        rule.onNodeWithContentDescription("Slide or hold to share").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        rule.onNodeWithText("Team code via NFC").assertIsDisplayed()
+        rule.onNodeWithText("Stop").assertIsFocused()
+        rule.onNodeWithText("Stop").performClick()
+        rule.onNodeWithText("Share by NFC").assertIsFocused()
     }
 
     @Test
