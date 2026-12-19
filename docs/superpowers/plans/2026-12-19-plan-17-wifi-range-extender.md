@@ -19,7 +19,7 @@
 - Frame: byte 0 = `0xA0 or kind` (PRESENCE 1, PUSH 2, REQUEST 3, RESPONSE 4), transfer id u16 big-endian, sequence u8, last u8 (1 = last frame), then data: header 5 bytes. A frame never exceeds the port's `maxMessageBytes` (`Characteristics.getMaxServiceSpecificInfoLength()`, 255 when unknown). Unknown first bytes are ignored.
 - Timing and caps (in `AwareTiming`): `PRESENCE_EVERY_MILLIS = 10_000`, `NEIGHBOUR_TIMEOUT_MILLIS = MeshTiming.PEER_TIMEOUT_MILLIS` (30 s), `SEND_ATTEMPTS = 3`, `SEND_TIMEOUT_MILLIS = 5_000`, `TRANSFER_TIMEOUT_MILLIS = 30_000`, `MAX_RESPONSE_BYTES = 4_096`, `MAX_PUSH_BYTES = 2_048`, `QUEUE_MAX_FRAMES = 64` per neighbour.
 - Bluetooth behaviour unchanged; Find's signal readings stay Bluetooth only (`BleRadio.samples`).
-- Setting "Wi-Fi range extender" default on. EN title "Wi-Fi range extender", summary "Phones also pass calls on over Wi-Fi and reach further. Uses a little more battery." DE title "WLAN-Reichweite", summary "Handys geben Rufe auch über WLAN weiter und erreichen mehr. Braucht etwas mehr Akku." ("du" where addressed, no spaced dashes.)
+- Setting "Wi-Fi range extender" default on. EN title "Wi-Fi range extender", summary "Phones also pass calls on over Wi-Fi and reach further. Uses a little more battery." DE title "WLAN-Reichweite", summary "Handys geben Rufe auch über WLAN weiter und erreichen so Handys, die weiter weg sind. Braucht etwas mehr Akku." ("du" where addressed, no spaced dashes.)
 
 ## Review Focus
 

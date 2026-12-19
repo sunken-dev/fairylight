@@ -12,6 +12,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
 
 @RunWith(AndroidJUnit4::class)
 class SettingsScreenTest {
@@ -188,6 +189,14 @@ class SettingsScreenTest {
         rule.onNodeWithText("Alert sound").performScrollTo()
         rule.onNodeWithText("Wi-Fi range extender").assertDoesNotExist()
 
+    }
+
+    @Test
+    @Config(qualifiers = "de")
+    fun in_german_the_wifi_toggle_says_phones_reach_phones_further_away() {
+        show(EventSettingsState.GUEST, wifiRangeExtender = true)
+        rule.onNodeWithText("Handys geben Rufe auch über WLAN weiter und erreichen so Handys, die weiter weg sind. Braucht etwas mehr Akku.")
+            .performScrollTo().assertExists()
     }
 
     @Test
