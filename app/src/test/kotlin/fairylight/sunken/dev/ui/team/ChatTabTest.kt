@@ -47,6 +47,7 @@ import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.graphics.luminance
@@ -1481,7 +1482,7 @@ class ChatTabTest {
 
     @Test
     @Config(qualifiers = "w400dp-h800dp")
-    fun while_typing_in_a_tall_window_the_pins_and_warnings_stay() {
+    fun while_typing_in_a_tall_window_the_app_bar_pins_and_warnings_stay() {
         pinBoth()
         ui = ui.copy(olderCodeSeen = true)
         showChat(message(2, "On my way", from = "Sam", member = 4), message(1, "Meet at the bar", ago = 2 * minute), reducedMotion = true)
@@ -1491,6 +1492,49 @@ class ChatTabTest {
 
         pinnedBar.assertIsDisplayed()
         oldCodeWarning.assertIsDisplayed()
+        settingsButton.assertIsDisplayed()
+    }
+
+    private val settingsButton get() = rule.onNodeWithContentDescription("Settings")
+
+    private val messageList get() = rule.onNode(hasScrollToIndexAction())
+
+    @Test
+    @Config(qualifiers = "w850dp-h400dp-land")
+    fun while_typing_in_a_short_window_the_app_bar_steps_aside_and_the_tabs_stay() {
+        showChat(message(1, "Meet at the bar"))
+        val before = messageList.getBoundsInRoot()
+        settingsButton.assertIsDisplayed()
+
+        keyboardOpen = true
+        rule.waitForIdle()
+
+        settingsButton.assertDoesNotExist()
+        rule.onNodeWithContentDescription("More options").assertDoesNotExist()
+        val typing = messageList.getBoundsInRoot()
+        assertTrue("the messages gain the app bar's room: $before, $typing", typing.top <= before.top - 64.dp && typing.bottom == before.bottom)
+        rule.onNode(hasText("Chat") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)).assertIsDisplayed()
+        bubble("Meet at the bar").assertIsDisplayed()
+        rule.onNode(hasSetTextAction()).assertIsDisplayed()
+
+        keyboardOpen = false
+        rule.waitForIdle()
+
+        settingsButton.assertIsDisplayed()
+        assertEquals(before, messageList.getBoundsInRoot())
+    }
+
+    @Test
+    @Config(qualifiers = "w850dp-h400dp-land")
+    fun while_searching_in_a_short_window_the_search_bar_stays() {
+        showChat(message(3, "Bar closes soon"), message(1, "Meet at the bar", ago = 3 * minute))
+        search("bar")
+
+        keyboardOpen = true
+        rule.waitForIdle()
+
+        searchField.assertIsDisplayed()
+        rule.onNodeWithContentDescription("Close search").assertIsDisplayed()
     }
 
     @Test

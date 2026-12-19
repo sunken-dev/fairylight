@@ -76,7 +76,6 @@ import fairylight.core.team.PinnedMessage
 import fairylight.sunken.dev.ui.emoji.EmojiPickerSheet
 import fairylight.sunken.dev.ui.emoji.EmojiCatalogs
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.size
 import fairylight.sunken.dev.R
@@ -113,8 +112,8 @@ internal fun ChatTab(
     recentReactions: List<String> = emptyList(),
     /** The messages pinned for the team, the newest pin first, taking turns in a bar above the messages. */
     pinned: List<PinnedMessage> = emptyList(),
-    /** Whether the on-screen keyboard is open. */
-    keyboardOpen: Boolean = false,
+    /** Typing in a short window: the warnings and the pins step aside for the messages. */
+    cramped: Boolean = false,
 ) {
     val listState = rememberLazyListState()
     val chat = rememberChatState()
@@ -257,12 +256,10 @@ internal fun ChatTab(
     if (chat.deleting != null) {
         ChatDeleteDialog(onDelete = { handOver(chat.confirmDelete(byId, myMember, wallNow())) }, onDismiss = chat::cancelDelete)
     }
-    // While typing in a short window (a phone held sideways) the messages keep the room: the warnings and the pins step aside.
-    // The warnings stay at no height, so their live region is there for a new one.
-    val roomy = !keyboardOpen || LocalWindowInfo.current.containerDpSize.height >= ROOMY_WINDOW_HEIGHT
     // The keyboard inset is applied during layout, frame by frame with the keyboard animation, without recomposing the chat.
     BoxWithConstraints(Modifier.fillMaxSize().imePadding()) {
-    val warningsMax = if (roomy) maxHeight * WARNINGS_MAX_SHARE else 0.dp
+    // Cramped, the warnings stay at no height, so their live region is there for a new one.
+    val warningsMax = if (cramped) 0.dp else maxHeight * WARNINGS_MAX_SHARE
     Column(Modifier.fillMaxSize()) {
         // Above the list, not in it, so they stay while the messages scroll; many large ones scroll
         // on their own, so the messages keep most of the room.
@@ -270,7 +267,7 @@ internal fun ChatTab(
             top(Modifier.padding(top = 8.dp))
         }
         val pinnedMessages = pinned.mapNotNull { byId[it.id]?.takeUnless(ChatMessage::deleted) }
-        if (pinnedMessages.isNotEmpty() && roomy) {
+        if (pinnedMessages.isNotEmpty() && !cramped) {
             PinnedBar(
                 pinnedMessages,
                 myMember,
@@ -383,9 +380,6 @@ private const val ANNOUNCE_HOLD_MILLIS = 2_000L
 
 /** At most this share of the chat's height goes to warnings. */
 private const val WARNINGS_MAX_SHARE = 0.4f
-
-/** From this window height on, the warnings and the pins stay above the messages while typing. */
-private val ROOMY_WINDOW_HEIGHT = 600.dp
 
 /** How long the message a tapped quote leads to stays set apart. */
 private const val FLASH_MILLIS = 1_500L

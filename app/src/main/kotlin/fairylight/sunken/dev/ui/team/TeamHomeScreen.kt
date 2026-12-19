@@ -28,6 +28,9 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -196,6 +199,9 @@ fun TeamHomeScreen(
     val window = LocalWindowInfo.current.containerDpSize
     val sideways = window.width > window.height
     val guideBeside = guide != null && sideways
+    // While typing in a short window (a phone held sideways) the messages keep the room: the app bar,
+    // and in the chat its warnings and pins, step aside. The tabs stay, and so does the search bar being typed in.
+    val cramped = keyboardOpen && window.height < CRAMPED_WINDOW_HEIGHT
     Scaffold(
         containerColor = Color.Transparent,
         topBar = {
@@ -217,6 +223,8 @@ fun TeamHomeScreen(
                         currentSender = shownMatch?.let { if (ui.myMember != null && it.member == ui.myMember) you else it.from },
                         currentText = shownMatch?.text,
                     )
+                } else if (cramped) {
+                    Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
                 } else AppTopBar(
                     title = stringResource(if (practice) R.string.settings_practice else R.string.team_title),
                     titleContent = { if (practice) PracticeTitle() else Text(stringResource(R.string.team_title), style = MaterialTheme.typography.titleLarge) },
@@ -330,7 +338,7 @@ fun TeamHomeScreen(
                         say = sayInChat,
                         recentReactions = recentReactions,
                         pinned = ui.pinned,
-                        keyboardOpen = keyboardOpen,
+                        cramped = cramped,
                     )
                     TeamTab.TEAM -> TeamToolsTab(team, shown, actions, warnings)
                     TeamTab.MORE -> MoreTab(team, shown, actions, onShowCodes, warnings)
@@ -350,6 +358,9 @@ fun TeamHomeScreen(
 
 /** One instance for every call, so the chat sees the same clock each time and is skipped. */
 private val SystemWallClock: () -> Long = { System.currentTimeMillis() }
+
+/** Below this window height, typing leaves room only for the messages, the tabs and the input. */
+private val CRAMPED_WINDOW_HEIGHT = 600.dp
 
 /** The guide's width beside the tab, as a share of the tab's own. */
 private const val GUIDE_SHARE = 0.6f
