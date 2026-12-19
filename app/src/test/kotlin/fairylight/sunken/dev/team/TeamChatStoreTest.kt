@@ -18,6 +18,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.security.GeneralSecurityException
 import kotlin.random.Random
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -197,6 +198,18 @@ class TeamChatStoreTest {
     }
 
     @Test
+    fun a_failed_write_is_tried_again_after_the_next_pause() = runTest {
+        opened(FailingOnceAead(key)).add(party, hello)
+        afterThePause()
+        val writtenAfterTheFailure = file.exists()
+
+        afterThePause()
+
+        assertFalse(writtenAfterTheFailure)
+        assertEquals(listOf(hello), store().load(party))
+    }
+
+    @Test
     fun a_change_after_a_write_is_written_after_another_pause() = runTest {
         val store = opened()
         store.add(party, hello)
@@ -327,6 +340,21 @@ class TeamChatStoreTest {
         afterThePause()
 
         assertEquals((listOf(hello) + reactions.drop(1)).toSet(), store().load(party).toSet())
+    }
+
+    /** Fails its first encryption, as a Keystore hiccup or a full disk fails a write. */
+    private class FailingOnceAead(private val inner: Aead) : Aead {
+        private var failed = false
+
+        override fun encrypt(plaintext: ByteArray, associatedData: ByteArray): ByteArray {
+            if (!failed) {
+                failed = true
+                throw GeneralSecurityException("not now")
+            }
+            return inner.encrypt(plaintext, associatedData)
+        }
+
+        override fun decrypt(ciphertext: ByteArray, associatedData: ByteArray): ByteArray = inner.decrypt(ciphertext, associatedData)
     }
 
     /** Counts what it encrypts, which is what the store writes. */

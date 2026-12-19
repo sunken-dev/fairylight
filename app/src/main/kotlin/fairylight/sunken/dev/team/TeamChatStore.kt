@@ -214,16 +214,23 @@ class TeamChatStore(
                 event to kept()
             }
             val aead = aead ?: return
-            try {
-                tmpFile.writeBytes(aead.encrypt(encode(event, messages), ASSOCIATED_DATA))
-                if (!tmpFile.renameTo(file)) {
-                    file.delete()
-                    tmpFile.renameTo(file)
+            if (!writeFile(aead, encode(event, messages))) {
+                // A full disk or a Keystore hiccup: the chat stays unsaved and is tried again after the next pause.
+                synchronized(this) {
+                    unsaved = true
+                    writeLater()
                 }
-            } catch (_: GeneralSecurityException) {
-            } catch (_: IOException) {
             }
         }
+    }
+
+    private fun writeFile(aead: Aead, plain: ByteArray): Boolean = try {
+        tmpFile.writeBytes(aead.encrypt(plain, ASSOCIATED_DATA))
+        tmpFile.renameTo(file) || (file.delete() && tmpFile.renameTo(file))
+    } catch (_: GeneralSecurityException) {
+        false
+    } catch (_: IOException) {
+        false
     }
 
     /** Empty when nothing is kept for [event]; a file of another event or one that cannot be decrypted is deleted. */
