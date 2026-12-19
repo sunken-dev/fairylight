@@ -26,6 +26,20 @@ class SetupStatusTest {
     }
 
     @Test
+    fun uwb_ranging_is_asked_only_on_phones_with_uwb() {
+        assertFalse(Manifest.permission.UWB_RANGING in requiredPermissions(33, hasUwb = false))
+        assertFalse(Manifest.permission.UWB_RANGING in requiredPermissions(33))
+        assertFalse(Manifest.permission.UWB_RANGING in requiredPermissions(30, hasUwb = true))
+        assertTrue(Manifest.permission.UWB_RANGING in requiredPermissions(31, hasUwb = true))
+        assertTrue(Manifest.permission.UWB_RANGING in requiredPermissions(37, hasUwb = true))
+    }
+
+    @Test
+    fun the_mesh_does_not_wait_for_uwb_ranging() {
+        assertFalse(Manifest.permission.UWB_RANGING in meshPermissions(33, hasUwb = true))
+    }
+
+    @Test
     fun next_step_order() {
         val all = ok.copy(
             missingPermissions = listOf("x"),

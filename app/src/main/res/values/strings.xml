@@ -645,6 +645,7 @@
     <string name="guest_okay_title">Tell the team you\'re okay?</string>
     <string name="guest_okay_text">Your call ends and nobody comes looking for you.</string>
     <string name="guest_okay_confirm">I\'m okay</string>
+    <string name="guest_being_found">Someone from the team is finding you.</string>
     <string name="guest_okay_sent">Call taken back.</string>
     <string name="guest_okay_keep">Keep call</string>
     <string name="alert_state_cancelled">Cancelled by the guest.</string>

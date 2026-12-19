@@ -400,6 +400,7 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                     }
                 } else {
                     val publicAlerts by container.publicAlerts.collectAsStateWithLifecycle()
+                    val beingFound by container.uwbResponder.beingFound.collectAsStateWithLifecycle()
                     GuestHomeScreen(
                         ui = ui,
                         practiceBanner = false,
@@ -409,6 +410,7 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                         onBulbTriggered = vm::onBulbTriggered,
                         onWristNumberSubmitted = vm::onWristNumberSubmitted,
                         onImOkay = vm::onImOkay,
+                        beingFound = beingFound,
                         onOpenSettings = { backStack.add(Route.Settings) },
                         setupStep = setup.step,
                         onFixSetup = { backStack.add(Route.Setup) },

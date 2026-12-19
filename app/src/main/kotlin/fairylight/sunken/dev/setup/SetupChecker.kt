@@ -13,10 +13,18 @@ import androidx.core.location.LocationManagerCompat
 class SetupChecker(private val context: Context) {
     val vendor: VendorFamily = vendorFamily(Build.MANUFACTURER)
 
+    private val hasUwb: Boolean = hasUwb(context.packageManager)
+
+    private fun notGranted(permissions: List<String>) = permissions.filter {
+        ContextCompat.checkSelfPermission(context, it) != PackageManager.PERMISSION_GRANTED
+    }
+
+    /** What the permission dialog asks for: the missing ones, with UWB ranging where this phone has UWB. */
+    fun permissionsToAsk(): List<String> = notGranted(requiredPermissions(Build.VERSION.SDK_INT, hasUwb))
+
+    /** UWB ranging is left out: only finding by UWB needs it, so it never holds up setup. */
     fun status(vendorStepConfirmed: Boolean): SetupStatus = SetupStatus(
-        missingPermissions = requiredPermissions(Build.VERSION.SDK_INT).filter {
-            ContextCompat.checkSelfPermission(context, it) != PackageManager.PERMISSION_GRANTED
-        },
+        missingPermissions = notGranted(requiredPermissions(Build.VERSION.SDK_INT)),
         bluetoothOn = bluetoothOn(),
         locationOn = LocationManagerCompat.isLocationEnabled(context.getSystemService(LocationManager::class.java)),
         batteryUnrestricted = context.getSystemService(PowerManager::class.java)

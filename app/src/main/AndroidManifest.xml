@@ -32,6 +32,11 @@
     <uses-feature
         android:name="android.hardware.camera"
         android:required="false" />
+    <!-- Optional: pointing to the calling guest with UWB on phones that have it. -->
+    <uses-permission android:name="android.permission.UWB_RANGING" />
+    <uses-feature
+        android:name="android.hardware.uwb"
+        android:required="false" />
     <!-- Optional: handing over event codes by holding two phones together. -->
     <uses-permission android:name="android.permission.NFC" />
     <uses-feature

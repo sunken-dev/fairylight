@@ -1,7 +1,9 @@
 package fairylight.sunken.dev.setup
 
+import android.Manifest
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothManager
+import android.content.pm.PackageManager
 import android.location.LocationManager
 import android.os.Build
 import android.os.PowerManager
@@ -34,6 +36,25 @@ class SetupCheckerTest {
         val status = SetupChecker(app).status(vendorStepConfirmed = false)
 
         assertEquals(emptyList<String>(), status.missingPermissions)
+    }
+
+    @Test
+    fun a_missing_uwb_permission_never_blocks_setup() {
+        shadowOf(app.packageManager).setSystemFeature(PackageManager.FEATURE_UWB, true)
+        shadowOf(app).grantPermissions(*permissions.toTypedArray())
+        val checker = SetupChecker(app)
+
+        val status = checker.status(vendorStepConfirmed = true)
+
+        assertEquals(emptyList<String>(), status.missingPermissions)
+        assertEquals(listOf(Manifest.permission.UWB_RANGING), checker.permissionsToAsk())
+    }
+
+    @Test
+    fun permissions_to_ask_have_no_uwb_on_phones_without_it() {
+        shadowOf(app.packageManager).setSystemFeature(PackageManager.FEATURE_UWB, false)
+
+        assertFalse(Manifest.permission.UWB_RANGING in SetupChecker(app).permissionsToAsk())
     }
 
     @Test

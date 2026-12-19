@@ -644,6 +644,7 @@
     <string name="guest_okay_title">Dem Team sagen, dass alles okay ist?</string>
     <string name="guest_okay_text">Dein Ruf endet und niemand sucht mehr nach dir.</string>
     <string name="guest_okay_confirm">Alles okay</string>
+    <string name="guest_being_found">Jemand aus dem Team sucht dich gerade.</string>
     <string name="guest_okay_sent">Ruf zurückgenommen.</string>
     <string name="guest_okay_keep">Ruf behalten</string>
     <string name="alert_state_cancelled">Vom Gast abgesagt.</string>

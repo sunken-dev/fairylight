@@ -79,6 +79,8 @@ fun GuestHomeScreen(
     eventName: String? = null,
     /** "I'm okay now": takes back an open call; offered inside the call's status card, never required. */
     onImOkay: (() -> Unit)? = null,
+    /** A team phone is finding this phone by UWB; shown as one quiet line, never announced. */
+    beingFound: Boolean = false,
 ) {
     var confirmOkay by rememberSaveable { mutableStateOf(false) }
     val alert = ui.alert
@@ -185,6 +187,14 @@ fun GuestHomeScreen(
                         }
                     }
                     wristInfo?.let { GuestStatusCard(it, StatusTone.INFO, inLiveArea = true) }
+                }
+                if (beingFound) {
+                    Text(
+                        stringResource(R.string.guest_being_found),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.fillMaxWidth().padding(top = STATUS_GAP),
+                    )
                 }
                 if (asksForWrist) {
                     WristNumberField(

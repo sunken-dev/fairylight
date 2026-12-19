@@ -55,6 +55,40 @@ class GuestHomeScreenTest {
 
     private var okay = 0
 
+    private fun showBeingFound(beingFound: Boolean): androidx.compose.runtime.MutableState<Boolean> {
+        val found = androidx.compose.runtime.mutableStateOf(beingFound)
+        rule.setContent {
+            FairylightTheme {
+                GuestHomeScreen(
+                    ui = state(GuestPhase.SENT),
+                    practiceBanner = false,
+                    onBulbTriggered = {},
+                    onWristNumberSubmitted = {},
+                    onOpenSettings = {},
+                    beingFound = found.value,
+                )
+            }
+        }
+        return found
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun while_being_found_the_guest_sees_the_quiet_line() {
+        val found = showBeingFound(false)
+        rule.onNodeWithText("Someone from the team is finding you.").assertDoesNotExist()
+
+        found.value = true
+        rule.waitForIdle()
+        val line = rule.onNodeWithText("Someone from the team is finding you.")
+        line.assertIsDisplayed()
+        line.assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.LiveRegion))
+
+        found.value = false
+        rule.waitForIdle()
+        rule.onNodeWithText("Someone from the team is finding you.").assertDoesNotExist()
+    }
+
     private fun show(ui: GuestUi, fontScale: Float = 1f, onScanCode: (() -> Unit)? = null, onImOkay: (() -> Unit)? = null) {
         rule.setContent {
             val density = LocalDensity.current
