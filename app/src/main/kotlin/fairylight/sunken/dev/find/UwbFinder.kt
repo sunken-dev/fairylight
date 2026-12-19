@@ -29,6 +29,10 @@ import kotlin.random.Random
  * left. For [MAX_QUIET_MILLIS] after this phone's own session with it ended, busy only means that
  * session is still winding down on the guest's phone, so it is not shown as another finder.
  *
+ * A reading is shown for [READING_SHOWN_MILLIS]; without a newer one the state is then a
+ * [UwbState.Ranging] without values while the session goes on, so the screen shows no metres or
+ * angle that no longer hold.
+ *
  * A session ends when the guest's phone stops or after [MAX_QUIET_MILLIS] without a reading;
  * this phone then drops back to [UwbState.Unavailable] and tries again after a pause, which
  * doubles after every session without a reading (up to [MAX_PAUSE_MILLIS]). A call is ranged
@@ -124,7 +128,8 @@ class UwbFinder(
 
     /**
      * Reports readings until they end, none came for [MAX_QUIET_MILLIS] or the call's ranging
-     * time is used up; the angle only when this phone measures it. True when a reading came.
+     * time is used up; the angle only when this phone measures it, both only for
+     * [READING_SHOWN_MILLIS] after their reading. True when a reading came.
      */
     private suspend fun FlowCollector<UwbState>.session(peer: PeerId, alertId: MessageId, controller: UwbController, params: UwbRangingParams): Boolean {
         val started = clock.nowMillis()
@@ -134,7 +139,13 @@ class UwbFinder(
                 coroutineScope {
                     val readings = controller.range(params).produceIn(this)
                     while (true) {
-                        val reading = withTimeoutOrNull(MAX_QUIET_MILLIS) { readings.receiveCatching().getOrNull() } ?: break
+                        val next = withTimeoutOrNull(READING_SHOWN_MILLIS) { readings.receiveCatching() }
+                            ?: run {
+                                emit(UwbState.Ranging(metres = null, azimuthDegrees = null))
+                                withTimeoutOrNull(MAX_QUIET_MILLIS - READING_SHOWN_MILLIS) { readings.receiveCatching() }
+                            }
+                            ?: break
+                        val reading = next.getOrNull() ?: break
                         heard = true
                         emit(UwbState.Ranging(reading.metres, reading.azimuthDegrees.takeIf { controller.azimuthSupported }))
                     }
@@ -153,6 +164,7 @@ class UwbFinder(
         const val RETRY_MILLIS = 5_000L
         const val MAX_PAUSE_MILLIS = 60_000L
         const val MAX_QUIET_MILLIS = 10_000L
+        const val READING_SHOWN_MILLIS = 2_000L
         const val MAX_RANGING_MILLIS = 10 * 60_000L
 
         /** Static STS: two bytes vendor id and six bytes STS IV (androidx.core.uwb RangingParameters). */

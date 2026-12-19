@@ -256,6 +256,31 @@ class UwbFinderTest {
     }
 
     @Test
+    fun after_2_seconds_without_a_reading_metres_and_angle_are_no_longer_shown_while_the_session_goes_on() = runTest {
+        val world = world(UwbAnswer.Accepted(GUEST_ADDRESS))
+        runCurrent()
+        world.controller.readings.send(UwbReading(metres = 3f, azimuthDegrees = 10f))
+        runCurrent()
+
+        advanceTimeBy(UwbFinder.READING_SHOWN_MILLIS - 1)
+        runCurrent()
+        val justBeforeTheLimit = world.states.last()
+        advanceTimeBy(1)
+        runCurrent()
+        val atTheLimit = world.states.last()
+        val rangingAtTheLimit = world.controller.ranging
+        world.controller.readings.send(UwbReading(metres = 2.5f, azimuthDegrees = 5f))
+        runCurrent()
+
+        assertEquals(UwbState.Ranging(3f, 10f), justBeforeTheLimit)
+        assertEquals(UwbState.Ranging(metres = null, azimuthDegrees = null), atTheLimit)
+        assertTrue(rangingAtTheLimit)
+        assertEquals(UwbState.Ranging(2.5f, 5f), world.states.last())
+        assertEquals(1, world.sent.size)
+        assertEquals(2_000L, UwbFinder.READING_SHOWN_MILLIS)
+    }
+
+    @Test
     fun ranging_stops_when_the_find_is_no_longer_collected() = runTest {
         val world = world(UwbAnswer.Accepted(GUEST_ADDRESS))
         runCurrent()
