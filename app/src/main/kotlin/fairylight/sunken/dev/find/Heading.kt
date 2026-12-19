@@ -49,9 +49,13 @@ class SensorHeadingSource(context: Context) : HeadingSource {
         val field = FloatArray(VECTOR_SIZE)
         var haveGravity = false
 
+        var upright = false
+
         fun send(accuracy: Int) {
             val reliable = accuracy > SensorManager.SENSOR_STATUS_ACCURACY_LOW
-            trySend(headingOf(matrix, display?.rotation ?: Surface.ROTATION_0, reliable))
+            val heading = headingOf(matrix, display?.rotation ?: Surface.ROTATION_0, reliable, wasUpright = upright)
+            upright = heading.upright
+            trySend(heading)
         }
 
         val listener = object : SensorEventListener {
@@ -94,10 +98,13 @@ class SensorHeadingSource(context: Context) : HeadingSource {
  * Where a phone points, from its rotation [matrix] (device to world: east, north, up; row-major as
  * SensorManager gives it) and the display's rotation (Surface.ROTATION_*): held upright, out of
  * the back of the phone, in any rotation; lying flat, the top edge of the screen as the user sees
- * it. A device axis in world coordinates is a column of the matrix.
+ * it. A device axis in world coordinates is a column of the matrix. Around 45 degrees, a usual
+ * reading angle, the phone counts as upright from [UPRIGHT_BELOW] and as flat again from
+ * [FLAT_ABOVE] ([wasUpright] says which it was), so a hand held there does not switch back and forth.
  */
-internal fun headingOf(matrix: FloatArray, displayRotation: Int, reliable: Boolean): Heading {
-    val upright = abs(matrix[DEVICE_Z_UP]) < UPRIGHT_LIMIT
+internal fun headingOf(matrix: FloatArray, displayRotation: Int, reliable: Boolean, wasUpright: Boolean): Heading {
+    val up = abs(matrix[DEVICE_Z_UP])
+    val upright = if (wasUpright) up <= FLAT_ABOVE else up < UPRIGHT_BELOW
     // The pointing axis: -Z out of the back; else the axis on top of the screen: +Y, +X, -Y or -X.
     val column = when {
         upright -> AXIS_Z
@@ -116,7 +123,11 @@ private const val AXIS_Y = 1
 private const val AXIS_Z = 2
 private const val ROW = 3
 private const val DEVICE_Z_UP = 8
-private const val UPRIGHT_LIMIT = 0.7f
+/** How much the screen faces up (the upward part of its normal) below which a flat phone counts as upright. */
+private const val UPRIGHT_BELOW = 0.65f
+
+/** How much the screen faces up above which an upright phone counts as flat again. */
+private const val FLAT_ABOVE = 0.75f
 private const val FULL_TURN = 360f
 
 /** For tests and previews: a source that never reports a heading. */
