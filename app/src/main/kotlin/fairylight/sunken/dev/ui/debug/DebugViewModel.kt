@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import fairylight.core.MonotonicClock
 import fairylight.core.PeerId
+import fairylight.core.aware.AwareStats
 import fairylight.core.ble.Meter
 import fairylight.core.ble.Trend
 import fairylight.sunken.dev.ble.BleRadio
@@ -18,6 +19,8 @@ import kotlinx.coroutines.launch
 
 data class DebugUi(
     val radio: RadioState = RadioState(),
+    val wifiState: String = "",
+    val wifi: AwareStats = AwareStats(),
     val transmitFailures: Int = 0,
     val storedMessages: Int = 0,
     val digest: Int = 0,
@@ -30,6 +33,8 @@ data class DebugUi(
 /** Snapshot of the mesh for field tests, refreshed twice a second. */
 class DebugViewModel(
     private val radio: BleRadio,
+    private val wifiState: StateFlow<String>,
+    private val wifiStats: StateFlow<AwareStats>,
     private val stored: () -> Int,
     private val digest: () -> Int,
     private val messages: () -> List<MessageRow>,
@@ -46,6 +51,8 @@ class DebugViewModel(
                 val now = clock.nowMillis()
                 _ui.value = _ui.value.copy(
                     radio = radio.state.value,
+                    wifiState = wifiState.value,
+                    wifi = wifiStats.value,
                     transmitFailures = radio.transmitFailures.value,
                     storedMessages = stored(),
                     digest = digest(),

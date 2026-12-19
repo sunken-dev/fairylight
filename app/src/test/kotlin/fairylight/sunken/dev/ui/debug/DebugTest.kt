@@ -1,14 +1,19 @@
 package fairylight.sunken.dev.ui.debug
 
+import android.app.Application
+import android.content.pm.PackageManager
+import android.os.Build
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import fairylight.core.PeerId
 import fairylight.core.ble.Trend
+import fairylight.core.aware.AwareStats
 import fairylight.sunken.dev.ui.theme.FairylightTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -16,6 +21,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.util.ReflectionHelpers
 
 @RunWith(AndroidJUnit4::class)
 class DebugTest {
@@ -54,6 +61,30 @@ class DebugTest {
         assertEquals(listOf(PeerId(2), PeerId(1)), rows.map { it.peer })
         assertEquals(60L, rows[1].secondsSinceSync)
         assertEquals(null, rows[0].secondsSinceSync)
+    }
+
+    @Test
+    fun the_debug_screen_shows_the_wifi_line() {
+        rule.setContent {
+            FairylightTheme {
+                WifiLine("running", AwareStats(running = true, neighbours = 2, framesSent = 15, framesFailed = 3, pullsFailed = 1, transfersDropped = 4))
+            }
+        }
+        rule.onNodeWithText("wifi: running · neighbours 2 · sent 15 · failed 3 · pulls failed 1 · dropped 4").assertIsDisplayed()
+    }
+
+    @Test
+    fun the_device_line_lists_the_nearby_wifi_permission_where_wifi_aware_exists() {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        val imageSdk = Build.VERSION.SDK_INT
+        try {
+            ReflectionHelpers.setStaticField(Build.VERSION::class.java, "SDK_INT", Build.VERSION_CODES.TIRAMISU)
+            shadowOf(context.packageManager).setSystemFeature(PackageManager.FEATURE_WIFI_AWARE, true)
+
+            assertTrue(deviceInfo(context), "NEARBY_WIFI_DEVICES=" in deviceInfo(context))
+        } finally {
+            ReflectionHelpers.setStaticField(Build.VERSION::class.java, "SDK_INT", imageSdk)
+        }
     }
 
     @Test

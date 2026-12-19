@@ -1,6 +1,8 @@
 package fairylight.sunken.dev
 
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.BatteryManager
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -13,6 +15,12 @@ import fairylight.core.GuestPhase
 import fairylight.core.MessageId
 import fairylight.core.PeerId
 import fairylight.core.TeamHeartbeat
+import fairylight.core.aware.AwareEvent
+import fairylight.core.aware.AwarePort
+import fairylight.core.ble.Adverts
+import fairylight.core.ble.PresenceAdvert
+import fairylight.core.ble.eventTag
+import kotlinx.coroutines.flow.MutableSharedFlow
 import fairylight.core.ZoneId
 import fairylight.core.event.CodeFormat
 import fairylight.core.event.EventInfo
@@ -45,6 +53,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.util.ReflectionHelpers
 import java.io.File
 
 /** The container on virtual time, with its own settings file; its scope ends with each test. */
@@ -74,11 +84,12 @@ class AppContainerTest {
         aead: Aead? = newAead(),
         storageAead: () -> Aead? = { aead },
         onEventEnded: (String) -> Unit = {},
+        wifiPort: AwarePort<*>? = null,
         block: suspend TestScope.(AppContainer) -> Unit,
     ) = runTest(dispatcher) {
         val containerJob = Job()
         try {
-            val container = virtualTimeContainer(context, dispatcher, containerJob, tmp.root, storageAead, onEventEnded, wallClock = { wall })
+            val container = virtualTimeContainer(context, dispatcher, containerJob, tmp.root, storageAead, onEventEnded, wallClock = { wall }, wifiPort = wifiPort)
             block(container)
         } finally {
             containerJob.cancel()
@@ -621,6 +632,82 @@ class AppContainerTest {
         assertTrue(heard.isEmpty())
         assertTrue(container.realNode.peers.value.isEmpty())
         assertEquals(GuestPhase.IDLE, container.realTracker.state.value.phase)
+    }
+
+    /** A Wi-Fi port whose neighbours the test announces by hand. */
+    private class FakeWifiPort : AwarePort<String> {
+        override val maxMessageBytes = 255
+        val incoming = MutableSharedFlow<AwareEvent<String>>(extraBufferCapacity = 16)
+        override val events = incoming
+
+        override suspend fun publish(serviceInfo: ByteArray, eventTag: Short) {}
+
+        override suspend fun send(to: String, message: ByteArray) = true
+
+        override suspend fun stop() {}
+    }
+
+    @Test
+    fun the_mesh_node_hears_bluetooth_and_wifi() {
+        val aead = newAead()
+        storeEvent(aead, entranceText(EventKeys.newEvent(info(30))))
+        val port = FakeWifiPort()
+
+        withContainer(aead, wifiPort = port) { container ->
+            runCurrent()
+            container.wifiLink.start()
+            runCurrent()
+            val neighbour = PresenceAdvert(PeerId(77), eventTag(EventId(30)), digest = 0, ownAlertOpen = false)
+            port.incoming.emit(AwareEvent.Discovered("wifi neighbour", Adverts.encode(neighbour)))
+            runCurrent()
+
+            assertEquals(setOf(PeerId(77)), container.realNode.peers.value)
+            assertTrue(container.radio.peers.value.isEmpty())
+            assertTrue(container.wifiLink.stats.value.running)
+        }
+    }
+
+    /** Runs [block] on a container built as on a phone with Android [sdk] and, when [wifiAware], Wi-Fi Aware. */
+    private fun onPhone(sdk: Int, wifiAware: Boolean, block: suspend TestScope.(AppContainer) -> Unit) {
+        val imageSdk = Build.VERSION.SDK_INT
+        ReflectionHelpers.setStaticField(Build.VERSION::class.java, "SDK_INT", sdk)
+        shadowOf(context.packageManager).setSystemFeature(PackageManager.FEATURE_WIFI_AWARE, wifiAware)
+        try {
+            withContainer(block = block)
+        } finally {
+            ReflectionHelpers.setStaticField(Build.VERSION::class.java, "SDK_INT", imageSdk)
+        }
+    }
+
+    @Test
+    fun the_wifi_toggle_is_offered_on_android_13_with_wifi_aware() = onPhone(Build.VERSION_CODES.TIRAMISU, wifiAware = true) { container ->
+        assertNotNull(container.wifiRangeExtender)
+    }
+
+    @Test
+    fun the_wifi_toggle_is_not_offered_below_android_13() = onPhone(Build.VERSION_CODES.S_V2, wifiAware = true) { container ->
+        assertNull(container.wifiRangeExtender)
+    }
+
+    @Test
+    fun the_wifi_toggle_is_not_offered_without_wifi_aware() = onPhone(Build.VERSION_CODES.TIRAMISU, wifiAware = false) { container ->
+        assertNull(container.wifiRangeExtender)
+    }
+
+    @Test
+    fun switches_have_no_value_until_their_stored_choice_is_read() = onPhone(Build.VERSION_CODES.TIRAMISU, wifiAware = true) { container ->
+        val whileReading = container.shareBattery.value to container.wifiRangeExtender?.value
+        runCurrent()
+
+        assertEquals(null to null, whileReading)
+        assertEquals(true to true, container.shareBattery.value to container.wifiRangeExtender?.value)
+    }
+
+    @Test
+    fun the_wifi_link_stays_idle_until_the_mesh_service_starts_it() = withContainer { container ->
+        runCurrent()
+
+        assertFalse(container.wifiLink.stats.value.running)
     }
 
     private companion object {

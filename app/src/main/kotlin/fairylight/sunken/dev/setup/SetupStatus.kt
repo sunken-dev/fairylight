@@ -8,10 +8,11 @@ import android.os.Build
 /**
  * Runtime permissions this phone is asked for on this Android version (plan: setup guide step 1).
  * The newer constants are compile-time strings and only returned for [sdkInt] that has them.
- * UWB ranging is asked for only on phones with UWB ([hasUwb]) on Android 12 and later; it is optional.
+ * UWB ranging is asked for only on phones with UWB ([hasUwb]) on Android 12 and later, and nearby
+ * Wi-Fi devices only on phones with Wi-Fi Aware ([hasWifiAware]) on Android 13 and later; both are optional.
  */
 @SuppressLint("InlinedApi")
-fun requiredPermissions(sdkInt: Int, hasUwb: Boolean = false): List<String> = buildList {
+fun requiredPermissions(sdkInt: Int, hasUwb: Boolean = false, hasWifiAware: Boolean = false): List<String> = buildList {
     if (sdkInt <= Build.VERSION_CODES.R) {
         add(Manifest.permission.ACCESS_FINE_LOCATION)
     } else {
@@ -21,12 +22,14 @@ fun requiredPermissions(sdkInt: Int, hasUwb: Boolean = false): List<String> = bu
     }
     if (sdkInt >= Build.VERSION_CODES.TIRAMISU) add(Manifest.permission.POST_NOTIFICATIONS)
     if (hasUwb && sdkInt >= Build.VERSION_CODES.S) add(Manifest.permission.UWB_RANGING)
+    if (hasWifiAware && sdkInt >= Build.VERSION_CODES.TIRAMISU) add(Manifest.permission.NEARBY_WIFI_DEVICES)
 }
 
-/** What the background mesh itself needs; notifications and UWB ranging are optional for it. */
+/** What the background mesh itself needs; notifications, UWB ranging and nearby Wi-Fi devices are optional for it. */
 @SuppressLint("InlinedApi")
-fun meshPermissions(sdkInt: Int, hasUwb: Boolean = false): List<String> =
-    requiredPermissions(sdkInt, hasUwb) - Manifest.permission.POST_NOTIFICATIONS - Manifest.permission.UWB_RANGING
+fun meshPermissions(sdkInt: Int, hasUwb: Boolean = false, hasWifiAware: Boolean = false): List<String> =
+    requiredPermissions(sdkInt, hasUwb, hasWifiAware) - Manifest.permission.POST_NOTIFICATIONS -
+        Manifest.permission.UWB_RANGING - Manifest.permission.NEARBY_WIFI_DEVICES
 
 /** The constant is inlined at compile time, so older Android versions simply report no such feature. */
 @SuppressLint("InlinedApi")

@@ -21,6 +21,11 @@ import fairylight.core.GuestPhase
 import fairylight.core.MeshNode
 import fairylight.core.MeshStore
 import fairylight.core.MonotonicClock
+import fairylight.core.CombinedRadio
+import fairylight.core.aware.AwareLink
+import fairylight.core.aware.AwarePort
+import fairylight.sunken.dev.wifi.AndroidAwarePort
+import fairylight.sunken.dev.wifi.WifiAwareRunner
 import fairylight.core.PeerId
 import fairylight.core.followNode
 import fairylight.core.practice.PracticeSession
@@ -100,6 +105,8 @@ class AppContainer(
     settingsStore: DataStore<Preferences> = context.applicationContext.settingsDataStore,
     /** Where the event, the open call and the taken-back calls are kept. */
     filesDir: File = context.filesDir,
+    /** The Wi-Fi Aware port of the mesh's second radio; null uses this phone's own ([AndroidAwarePort]). */
+    wifiPort: AwarePort<*>? = null,
 ) {
     private val announceEventEnded: (String) -> Unit = onEventEnded ?: EventEndedNotifier(context.applicationContext)::show
     val techLog = TechLog(File(context.noBackupFilesDir, "tech"), writer = io.limitedParallelism(1))
@@ -127,23 +134,65 @@ class AppContainer(
         wallClock,
     )
 
+    /** What both radios tell nearby phones about this one: tonight's event, an open call, the anchor zone. */
+    private val ownEvent: () -> EventId? = { events.mode.value.event?.eventId }
+    private val ownAlertOpen: () -> Boolean = { advertisesOpenCall(realTracker.state.value, clock.nowMillis()) }
+    private val ownAnchorZone: () -> ZoneId? = { anchorZone.value }
+
+    /** Logs a radio's line to logcat and to the technical log under [area]. */
+    private fun radioLog(area: String): (String) -> Unit = {
+        Log.i(LOG_TAG, it)
+        techLog.log(area, it)
+    }
+
     /** The phone's Bluetooth radio; idle until [startRadio] (setup done, permissions granted). */
     val radio: BleRadio = BleRadio(
         context = context.applicationContext,
         clock = clock,
         scope = appScope,
-        log = {
-            Log.i(LOG_TAG, it)
-            techLog.log("radio", it)
-        },
-        ownEvent = { events.mode.value.event?.eventId },
-        ownAlertOpen = { advertisesOpenCall(realTracker.state.value, clock.nowMillis()) },
-        anchorZone = { anchorZone.value },
+        log = radioLog("radio"),
+        ownEvent = ownEvent,
+        ownAlertOpen = ownAlertOpen,
+        anchorZone = ownAnchorZone,
         replyVerifier = { lifecycle.replyVerifier },
         answerUwb = { uwbResponder.answer(it) },
     )
 
-    val realNode = MeshNode(selfId, radio, MeshStore(clock), appScope, random).also(radio::attach)
+    /** The Wi-Fi link and the runner that keeps it going while Wi-Fi Aware may be used. */
+    private class Wifi<R>(val link: AwareLink<R>, val runner: WifiAwareRunner<R>)
+
+    private fun <R> wifiOver(port: AwarePort<R>, context: Context): Wifi<R> {
+        val link = AwareLink(
+            clock = clock,
+            scope = appScope,
+            port = port,
+            ownEvent = ownEvent,
+            ownAlertOpen = ownAlertOpen,
+            anchorZone = ownAnchorZone,
+            log = radioLog("wifi"),
+            random = random.asKotlinRandom(),
+        )
+        return Wifi(link, WifiAwareRunner(context.applicationContext, link, settings.wifiRangeExtender, appScope, log = radioLog("wifi")))
+    }
+
+    private val wifi: Wifi<*> = wifiOver(wifiPort ?: AndroidAwarePort(context.applicationContext, radioLog("wifi")), context)
+
+    /** The mesh's Wi-Fi radio, beside [radio]; idle until [wifiRunner] (or a test) starts it. */
+    val wifiLink: AwareLink<*> get() = wifi.link
+
+    /** Starts and stops [wifiLink] with the mesh, as the setting and the phone allow. */
+    val wifiRunner: WifiAwareRunner<*> get() = wifi.runner
+
+    /** The Wi-Fi range extender setting (Settings), null until it has been read; no flow at all on phones that cannot offer it. */
+    val wifiRangeExtender: StateFlow<Boolean?>? by lazy {
+        if (wifi.runner.supported) settings.wifiRangeExtender.map<Boolean, Boolean?> { it }.stateIn(appScope, SharingStarted.Eagerly, null) else null
+    }
+
+    val realNode = MeshNode(selfId, CombinedRadio(listOf(radio, wifi.link), appScope), MeshStore(clock), appScope, random)
+        .also { node ->
+            radio.attach(node)
+            wifi.link.attach(node)
+        }
 
     /** Without an event code replies cannot be verified and alerts stay "Sent". */
     val realTracker = GuestAlertTracker(clock, verifier = null).also { appScope.followNode(it, realNode) }
@@ -212,9 +261,9 @@ class AppContainer(
         settings.alertPrefs.stateIn(appScope, SharingStarted.Eagerly, AlertPrefs())
     }
 
-    /** Whether heartbeats carry this phone's battery level (Settings). */
-    val shareBattery: StateFlow<Boolean> by lazy {
-        settings.shareBattery.stateIn(appScope, SharingStarted.Eagerly, true)
+    /** Whether heartbeats carry this phone's battery level (Settings); null until it has been read. */
+    val shareBattery: StateFlow<Boolean?> by lazy {
+        settings.shareBattery.map<Boolean, Boolean?> { it }.stateIn(appScope, SharingStarted.Eagerly, null)
     }
 
     /** The zone this phone serves as an anchor tonight; null when it is no anchor (or not known yet). */

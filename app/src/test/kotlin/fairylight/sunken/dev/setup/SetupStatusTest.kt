@@ -40,6 +40,25 @@ class SetupStatusTest {
     }
 
     @Test
+    fun nearby_wifi_is_asked_on_android_13_with_wifi_aware() {
+        assertTrue(Manifest.permission.NEARBY_WIFI_DEVICES in requiredPermissions(33, hasWifiAware = true))
+        assertTrue(Manifest.permission.NEARBY_WIFI_DEVICES in requiredPermissions(37, hasWifiAware = true))
+    }
+
+    @Test
+    fun nearby_wifi_is_never_asked_below_android_13_or_without_the_feature() {
+        assertFalse(Manifest.permission.NEARBY_WIFI_DEVICES in requiredPermissions(33))
+        assertFalse(Manifest.permission.NEARBY_WIFI_DEVICES in requiredPermissions(33, hasWifiAware = false))
+        assertFalse(Manifest.permission.NEARBY_WIFI_DEVICES in requiredPermissions(32, hasWifiAware = true))
+        assertFalse(Manifest.permission.NEARBY_WIFI_DEVICES in requiredPermissions(26, hasWifiAware = true))
+    }
+
+    @Test
+    fun the_mesh_does_not_wait_for_nearby_wifi() {
+        assertFalse(Manifest.permission.NEARBY_WIFI_DEVICES in meshPermissions(33, hasUwb = true, hasWifiAware = true))
+    }
+
+    @Test
     fun next_step_order() {
         val all = ok.copy(
             missingPermissions = listOf("x"),

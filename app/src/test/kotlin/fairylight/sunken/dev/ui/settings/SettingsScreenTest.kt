@@ -1,5 +1,11 @@
 package fairylight.sunken.dev.ui.settings
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -16,6 +22,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
 
 @RunWith(AndroidJUnit4::class)
 class SettingsScreenTest {
@@ -24,22 +31,29 @@ class SettingsScreenTest {
 
     private val calls = mutableListOf<String>()
 
+    /** The battery switch on screen; a test may change it after [show]. */
+    private var batterySwitch by mutableStateOf<SwitchSetting?>(null)
+
     private fun show(
         state: EventSettingsState,
         switchToGuest: Boolean = false,
         switchToTeam: Boolean = false,
-        shareBattery: Boolean? = null,
+        shareBattery: SwitchSetting? = null,
+        wifiRangeExtender: SwitchSetting? = null,
         wristIdentity: fairylight.core.event.GuestIdentity? = null,
         wristNumber: String = "",
     ) {
+        batterySwitch = shareBattery
         rule.setContent {
             FairylightTheme {
                 SettingsScreen(
                     event = state,
                     onSwitchToGuest = if (switchToGuest) ({ calls += "guest mode" }) else null,
                     onSwitchToTeam = if (switchToTeam) ({ calls += "team mode" }) else null,
-                    shareBattery = shareBattery,
+                    shareBattery = batterySwitch,
                     onShareBattery = { calls += "battery $it" },
+                    wifiRangeExtender = wifiRangeExtender,
+                    onWifiRangeExtender = { calls += "wifi $it" },
                     onAlertSettings = { calls += "alert settings" },
                     onShareApp = { calls += "share app" },
                     onBack = {},
@@ -172,7 +186,7 @@ class SettingsScreenTest {
 
     @Test
     fun the_battery_row_lines_up_with_the_other_rows() {
-        show(EventSettingsState.TEAM, shareBattery = true)
+        show(EventSettingsState.TEAM, shareBattery = SwitchSetting(true))
 
         val start = { text: String -> rule.onNodeWithText(text, substring = true, useUnmergedTree = true).performScrollTo().getBoundsInRoot().left }
         val others = listOf("Show codes", "Leave event").map(start)
@@ -213,9 +227,66 @@ class SettingsScreenTest {
 
     @Test
     fun team_phones_can_stop_sharing_their_battery() {
-        show(EventSettingsState.TEAM, shareBattery = true)
+        show(EventSettingsState.TEAM, shareBattery = SwitchSetting(true))
         rule.onNodeWithText("Share battery level").performScrollTo().performClick()
         assertEquals(listOf("battery false"), calls)
+    }
+
+    @Test
+    fun the_settings_show_the_wifi_toggle_only_where_wifi_aware_exists() {
+        show(EventSettingsState.GUEST)
+        rule.onNodeWithText("Alert sound").performScrollTo()
+        rule.onNodeWithText("Wi-Fi range extender").assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = "de")
+    fun in_german_the_wifi_toggle_says_phones_reach_phones_further_away() {
+        show(EventSettingsState.GUEST, wifiRangeExtender = SwitchSetting(true))
+        rule.onNodeWithText("Handys geben Rufe auch über WLAN weiter und erreichen so Handys, die weiter weg sind. Braucht etwas mehr Akku.")
+            .performScrollTo().assertExists()
+    }
+
+    @Test
+    fun a_guest_can_switch_the_wifi_range_extender_off() {
+        show(EventSettingsState.GUEST, wifiRangeExtender = SwitchSetting(true))
+        rule.onNodeWithText("Wi-Fi range extender").performScrollTo().performClick()
+        assertEquals(listOf("wifi false"), calls)
+    }
+
+    @Test
+    fun a_team_phone_can_switch_the_wifi_range_extender_on() {
+        show(EventSettingsState.TEAM, wifiRangeExtender = SwitchSetting(false))
+        rule.onNodeWithText("Wi-Fi range extender").performScrollTo().performClick()
+        assertEquals(listOf("wifi true"), calls)
+    }
+
+    @Test
+    fun the_wifi_toggle_has_the_text_of_the_other_rows() {
+        show(EventSettingsState.TEAM, shareBattery = SwitchSetting(true), wifiRangeExtender = SwitchSetting(true))
+        rule.onNodeWithText("Phones also pass calls on over Wi-Fi and reach further. Uses a little more battery.").performScrollTo().assertExists()
+        val battery = rule.onNodeWithText("Share battery level", useUnmergedTree = true).performScrollTo().getBoundsInRoot().left
+        val wifi = rule.onNodeWithText("Wi-Fi range extender", useUnmergedTree = true).performScrollTo().getBoundsInRoot().left
+        val other = rule.onNodeWithText("Share the code", useUnmergedTree = true).performScrollTo().getBoundsInRoot().left
+        assertEquals(battery, wifi)
+        assertEquals(other, wifi)
+    }
+
+    @Test
+    fun a_switch_whose_choice_is_still_read_keeps_its_place_and_cannot_be_toggled() {
+        show(EventSettingsState.TEAM, shareBattery = SwitchSetting(null))
+        val reading = rule.onNodeWithText("Share battery level").performScrollTo()
+        reading.assert(isToggleable().not())
+        val whileReading = reading.getBoundsInRoot()
+        reading.performClick()
+
+        batterySwitch = SwitchSetting(false)
+        rule.waitForIdle()
+
+        val known = rule.onNodeWithText("Share battery level")
+        known.assertIsOff()
+        assertEquals(whileReading, known.getBoundsInRoot())
+        assertEquals(emptyList<String>(), calls)
     }
 
     @Test

@@ -46,10 +46,12 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
     val setupDone: Flow<Boolean> = flag(SETUP_DONE)
     val vendorStepConfirmed: Flow<Boolean> = flag(VENDOR_STEP_CONFIRMED)
     val uwbPermissionAsked: Flow<Boolean> = flag(UWB_PERMISSION_ASKED)
+    val wifiPermissionAsked: Flow<Boolean> = flag(WIFI_PERMISSION_ASKED)
 
     suspend fun setSetupDone(value: Boolean) = set(SETUP_DONE, value)
     suspend fun setVendorStepConfirmed(value: Boolean) = set(VENDOR_STEP_CONFIRMED, value)
     suspend fun setUwbPermissionAsked(value: Boolean) = set(UWB_PERMISSION_ASKED, value)
+    suspend fun setWifiPermissionAsked(value: Boolean) = set(WIFI_PERMISSION_ASKED, value)
 
     /** Background service bookkeeping (lifetime and heartbeat gap detection). */
     val service: Flow<ServicePrefs> = stored.map {
@@ -97,6 +99,11 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
     val shareBattery: Flow<Boolean> = stored.map { it[SHARE_BATTERY] ?: true }
 
     suspend fun setShareBattery(share: Boolean) = dataStore.edit { it[SHARE_BATTERY] = share }
+
+    /** Whether the mesh also runs over Wi-Fi Aware (Settings); on unless switched off. */
+    val wifiRangeExtender: Flow<Boolean> = stored.map { it[WIFI_RANGE_EXTENDER] ?: true }
+
+    suspend fun setWifiRangeExtender(on: Boolean) = dataStore.edit { it[WIFI_RANGE_EXTENDER] = on }
 
     /** The emojis this phone reacted with last, newest first: [RECENT_REACTIONS] of them, the defaults until then. */
     val recentReactions: Flow<List<String>> = stored.map { recentOf(it) }
@@ -233,6 +240,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         val TEAM_TOUR_ASKED = intPreferencesKey("team_tour_asked")
         val VENDOR_STEP_CONFIRMED = booleanPreferencesKey("vendor_step_confirmed")
         val UWB_PERMISSION_ASKED = booleanPreferencesKey("uwb_permission_asked")
+        val WIFI_PERMISSION_ASKED = booleanPreferencesKey("wifi_permission_asked")
         val LAST_USE = longPreferencesKey("last_use_wall")
         val SWITCHED_OFF_UNTIL = longPreferencesKey("switched_off_until")
         val LAST_HEARTBEAT = longPreferencesKey("last_heartbeat_wall")
@@ -255,6 +263,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         val TEAM_BUSY_EVENT = intPreferencesKey("team_busy_event")
         val TEAM_BUSY = booleanPreferencesKey("team_busy")
         val SHARE_BATTERY = booleanPreferencesKey("share_battery")
+        val WIFI_RANGE_EXTENDER = booleanPreferencesKey("wifi_range_extender")
         val RECENT_REACTIONS_KEY = stringPreferencesKey("recent_reactions")
         const val RECENT_REACTIONS = 3
 

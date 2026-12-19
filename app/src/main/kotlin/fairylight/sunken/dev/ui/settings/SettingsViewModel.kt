@@ -17,9 +17,13 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+
+/** A switch Settings shows; [on] is null while its stored choice is read. */
+data class SwitchSetting(val on: Boolean?)
 
 /**
  * What Settings shows. Team-only parts are null for other phones: [shareBattery], [beaconZones]
@@ -29,7 +33,9 @@ import kotlinx.coroutines.launch
 data class SettingsUi(
     val event: EventSettingsState = EventSettingsState.NONE,
     val profile: UserProfile? = null,
-    val shareBattery: Boolean? = null,
+    val shareBattery: SwitchSetting? = null,
+    /** The Wi-Fi range extender setting; null on phones without Wi-Fi Aware. */
+    val wifiRangeExtender: SwitchSetting? = null,
     val canSwitchToGuest: Boolean = false,
     val canSwitchToTeam: Boolean = false,
     val beaconZones: List<String>? = null,
@@ -48,7 +54,10 @@ class SettingsViewModel(
     private val events: EventRepository,
     private val settings: SettingsRepository,
     profile: StateFlow<ProfileState>,
-    shareBattery: StateFlow<Boolean>,
+    /** Null until the stored choice has been read. */
+    shareBattery: StateFlow<Boolean?>,
+    /** Null on phones that cannot offer the setting; its value is null until the stored choice has been read. */
+    wifiRangeExtender: StateFlow<Boolean?>?,
     wristNumber: StateFlow<String?>,
     private val switchToGuest: suspend () -> Boolean,
     private val leaveEvent: suspend () -> Unit,
@@ -59,11 +68,13 @@ class SettingsViewModel(
     /** One-off notices for the user, e.g. a switch that could not be saved. */
     val messages: Flow<SettingsMessage> = _messages.receiveAsFlow()
 
-    /** Starts from the current values, so the first frame already shows the right settings. */
-    val ui: StateFlow<SettingsUi> = combine(events.mode, profile, shareBattery, wristNumber, ::uiOf)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), uiOf(events.mode.value, profile.value, shareBattery.value, wristNumber.value))
+    private val offersWifi = wifiRangeExtender != null
 
-    private fun uiOf(mode: EventMode, me: ProfileState, battery: Boolean, number: String?): SettingsUi {
+    /** Starts from the current values, so the first frame already shows the right settings. */
+    val ui: StateFlow<SettingsUi> = combine(events.mode, profile, shareBattery, wifiRangeExtender ?: flowOf(null), wristNumber, ::uiOf)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), uiOf(events.mode.value, profile.value, shareBattery.value, wifiRangeExtender?.value, wristNumber.value))
+
+    private fun uiOf(mode: EventMode, me: ProfileState, battery: Boolean?, wifi: Boolean?, number: String?): SettingsUi {
         val team = mode as? EventMode.Team
         val guest = mode as? EventMode.Guest
         return SettingsUi(
@@ -73,7 +84,8 @@ class SettingsViewModel(
                 is EventMode.Team -> EventSettingsState.TEAM
             },
             profile = (me as? ProfileState.Loaded)?.profile,
-            shareBattery = battery.takeIf { team != null },
+            shareBattery = SwitchSetting(battery).takeIf { team != null },
+            wifiRangeExtender = SwitchSetting(wifi).takeIf { offersWifi },
             canSwitchToGuest = team != null,
             canSwitchToTeam = guest?.keptTeam != null,
             beaconZones = team?.team?.event?.zones,
@@ -86,6 +98,8 @@ class SettingsViewModel(
     fun saveProfile(profile: UserProfile) = write { settings.setUserProfile(profile) }
 
     fun setShareBattery(share: Boolean) = write { settings.setShareBattery(share) }
+
+    fun setWifiRangeExtender(on: Boolean) = write { settings.setWifiRangeExtender(on) }
 
     fun switchToGuest() = write { if (!switchToGuest.invoke()) _messages.trySend(SettingsMessage.SWITCH_FAILED) }
 
