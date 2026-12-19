@@ -47,6 +47,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.painter.Painter
@@ -202,10 +203,13 @@ internal fun AlertsTab(team: TeamCode, ui: TeamUi, actions: TeamActions, top: @C
     }
 }
 
+/** The empty state's tag, for tests that measure it. */
+internal const val NO_ALERTS_YET = "no-alerts-yet"
+
 @Composable
 private fun NoAlertsYet(modifier: Modifier = Modifier) {
     Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        EmptyState(rememberVectorPainter(Icons.Filled.Notifications), stringResource(R.string.alerts_empty))
+        EmptyState(rememberVectorPainter(Icons.Filled.Notifications), stringResource(R.string.alerts_empty), Modifier.testTag(NO_ALERTS_YET))
     }
 }
 

@@ -17,6 +17,7 @@ import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
@@ -251,16 +252,15 @@ class TeamHomeWindowSizesTest {
     private fun assertNoAlertsYetCentred() {
         val zoneRow = listOf(shown("Your zone", substring = true), shown("Change", substring = false)).maxOf { it.getBoundsInRoot().bottom }
         val list = rule.onNode(hasScrollToIndexAction() and isPlaced).getBoundsInRoot()
-        val text = shown(nothingYet, substring = false).getUnclippedBoundsInRoot()
-        // The empty state is its 88 dp tile, 16 dp of space and this text.
-        val top = text.top - 104.dp
+        // Tile and text with even padding round them, so its middle is theirs.
+        val state = rule.onNode(hasTestTag(NO_ALERTS_YET) and isPlaced, useUnmergedTree = true).getUnclippedBoundsInRoot()
         val room = list.bottom - zoneRow
-        if (text.bottom - top <= room) {
-            val offCentre = (top + text.bottom) / 2 - (zoneRow + list.bottom) / 2
+        if (state.height <= room) {
+            val offCentre = (state.top + state.bottom) / 2 - (zoneRow + list.bottom) / 2
             // Within a few dp: the space below the zone row and the list's padding above the bar differ a little.
-            assertTrue("no alerts yet $top..${text.bottom} off the centre of $zoneRow..${list.bottom} by $offCentre", offCentre.value in -8f..8f)
+            assertTrue("no alerts yet $state off the centre of $zoneRow..${list.bottom} by $offCentre", offCentre.value in -8f..8f)
         } else {
-            assertTrue("no alerts yet $top below the zone row $zoneRow", top >= zoneRow)
+            assertTrue("no alerts yet $state below the zone row $zoneRow", state.top >= zoneRow)
             assertReachable(nothingYet)
         }
     }

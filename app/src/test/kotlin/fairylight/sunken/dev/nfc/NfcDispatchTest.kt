@@ -9,6 +9,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import fairylight.sunken.dev.MainActivity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -40,6 +41,7 @@ class NfcDispatchTest {
             assertEquals(MainActivity::class.java.name, activity.opens)
             assertEquals("the entry SharedCode reads NFC through", fairylight.sunken.dev.incoming.SharedCode.NFC_ENTRY, activity.name)
             assertEquals("$read", "android.permission.DISPATCH_NFC_MESSAGE", activity.permission)
+            assertTrue("the NFC stack, another app, may start it: $read", activity.exported)
         }
     }
 
