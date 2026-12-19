@@ -362,6 +362,22 @@ class TeamChatStoreTest {
     }
 
     @Test
+    fun of_two_oldest_messages_at_the_same_time_the_one_that_came_first_goes_as_on_the_board() = runTest {
+        val first = TeamMessage.Broadcast(MessageId(1), 100, "Came first", "Kim", member = 1)
+        val second = TeamMessage.Broadcast(MessageId(2), 100, "Came second", "Sam", member = 2)
+        val newer = (3L..TeamChatStore.MAX_MESSAGES + 1L).map { TeamMessage.Broadcast(MessageId(it), 1_000 + it, "Message $it", "Kim", member = 1) }
+        val all = listOf(TeamMessage.BroadcastReaction(second.id, 50, member = 3, name = "Alex", emoji = "👍"), first, second) + newer
+        opened().apply { all.forEach { add(party, it) } }
+        afterThePause()
+
+        val restored = store().load(party)
+        assertEquals(board(all).broadcasts.value, board(restored).broadcasts.value)
+        // After the restart the board meets the kept messages in the order they came, so it would drop the same one again.
+        val next = TeamMessage.Broadcast(MessageId(1_000), 2_000, "One more", "Kim", member = 1)
+        assertEquals(board(all + next).broadcasts.value, board(restored + next).broadcasts.value)
+    }
+
+    @Test
     fun changes_are_bounded_too_the_oldest_going_first() = runTest {
         val reactions = (0..TeamChatStore.MAX_CHANGES).map {
             TeamMessage.BroadcastReaction(hello.id, 1_000L + it, member = it.toLong(), name = "Sam", emoji = "👍")

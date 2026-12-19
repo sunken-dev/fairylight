@@ -111,8 +111,11 @@ class TeamChatStore(
     }
 
     private fun keepMessage(message: TeamMessage.Broadcast): Boolean {
-        val chat = chats.getOrPut(message.id, ::Chat)
-        if (chat.message != null) return false
+        val waiting = chats[message.id]
+        if (waiting?.message != null) return false
+        // Messages keep the order they came in, as on the board, which drops the first of two equally old ones.
+        val chat = waiting?.also { chats.remove(message.id) } ?: Chat()
+        chats[message.id] = chat
         chat.message = message
         val early = chat.early.toList()
         chat.early.clear()
