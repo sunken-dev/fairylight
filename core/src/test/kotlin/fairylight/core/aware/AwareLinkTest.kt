@@ -1,5 +1,6 @@
 package fairylight.core.aware
 
+import fairylight.core.AlertReply
 import fairylight.core.Envelope
 import fairylight.core.EventId
 import fairylight.core.MeshNode
@@ -8,6 +9,7 @@ import fairylight.core.MessageId
 import fairylight.core.MonotonicClock
 import fairylight.core.PeerId
 import fairylight.core.Received
+import fairylight.core.ReplyKind
 import fairylight.core.TeamPayload
 import fairylight.core.ZoneId
 import fairylight.core.ble.Adverts
@@ -41,6 +43,10 @@ class AwareLinkTest {
         val address get() = port.address
 
         suspend fun say(size: Int = 8): Envelope = node.send(TeamPayload(1, ByteArray(size) { it.toByte() }), event)
+
+        /** An urgent message (a reply to a call, its signature [size] bytes), which goes out by push. */
+        suspend fun sayUrgently(size: Int = 8): Envelope =
+            node.send(AlertReply(MessageId(id.toLong()), ReplyKind.RECEIVED, ByteArray(size) { it.toByte() }), event)
     }
 
     private fun TestScope.clock() = MonotonicClock { testScheduler.currentTime }
@@ -124,11 +130,28 @@ class AwareLinkTest {
         assertEquals(setOf(PeerId(2)), a.link.peers.value)
         assertEquals(setOf(PeerId(1)), b.link.peers.value)
 
-        val sent = a.say()
+        val sent = a.sayUrgently()
         advanceTimeBy(500)
 
         assertEquals(listOf(sent.id), b.ids())
         assertEquals(listOf(sent.id), air.pushedIds(a, b))
+    }
+
+    @Test
+    fun a_message_that_is_not_urgent_is_pulled_at_once_instead_of_pushed() = runTest {
+        val air = air()
+        val a = phone(air, 1)
+        val b = phone(air, 2)
+        runCurrent()
+        link(air, a, b)
+        advanceTimeBy(2_000)
+
+        val sent = a.say()
+        advanceTimeBy(3_500)
+
+        assertEquals(listOf(sent.id), b.ids())
+        assertTrue(air.frames(a, b, FrameKind.PUSH).isEmpty())
+        assertTrue(air.frames(b, a, FrameKind.REQUEST).isNotEmpty())
     }
 
     @Test
@@ -277,7 +300,7 @@ class AwareLinkTest {
     }
 
     @Test
-    fun a_neighbour_leaves_after_30_seconds_of_silence() = runTest {
+    fun a_neighbour_leaves_after_60_seconds_of_silence() = runTest {
         val air = air()
         val a = phone(air, 1)
         val b = phone(air, 2)
@@ -289,9 +312,9 @@ class AwareLinkTest {
         air.unlink(a.address, b.address)
         val lastHeard = air.lastHeard(b, a)
 
-        advanceTo(lastHeard + AwareTiming.NEIGHBOUR_TIMEOUT_MILLIS - 1_000)
+        advanceTo(lastHeard + 59_000)
         assertEquals(setOf(PeerId(2)), a.link.peers.value)
-        advanceTo(lastHeard + AwareTiming.NEIGHBOUR_TIMEOUT_MILLIS + 1_000)
+        advanceTo(lastHeard + 61_000)
         assertEquals(emptySet(), a.link.peers.value)
         assertEquals(0, a.link.stats.value.neighbours)
     }
@@ -309,7 +332,7 @@ class AwareLinkTest {
             from == a.address && frame?.kind == FrameKind.PUSH && frame.seq == 1 && (lost ?: frame.transfer.also { lost = it }) == frame.transfer
         }
 
-        a.say(size = 100)
+        a.sayUrgently(size = 100)
         advanceTimeBy(500)
 
         val tries = air.transmissions.filter { it.from == a.address && it.frame?.kind == FrameKind.PUSH && it.frame?.transfer == lost }
@@ -318,7 +341,7 @@ class AwareLinkTest {
         assertEquals(1, a.link.stats.value.framesFailed)
 
         air.blocks = { _, _, _ -> false }
-        val next = a.say()
+        val next = a.sayUrgently()
         advanceTimeBy(500)
         assertTrue(next.id in b.ids())
     }
@@ -335,7 +358,7 @@ class AwareLinkTest {
         link(air, a, b)
         advanceTimeBy(2_000)
 
-        val sent = List(5) { a.say(size = 60) }
+        val sent = List(5) { a.sayUrgently(size = 60) }
         advanceTimeBy(60_000)
 
         assertEquals(sent.map { it.id }.toSet(), b.ids().toSet())
@@ -377,7 +400,7 @@ class AwareLinkTest {
         link(air, a, b)
         advanceTimeBy(2_000)
 
-        val big = a.say(size = 100)
+        val big = a.sayUrgently(size = 100)
         assertTrue(EnvelopeCodec.encode(big).size > 64)
         advanceTimeBy(30_000)
 
@@ -395,7 +418,7 @@ class AwareLinkTest {
         advanceTimeBy(2_000)
 
         air.paused.value = true
-        val sent = List(100) { a.say() }
+        val sent = List(100) { a.sayUrgently() }
         runCurrent()
         air.paused.value = false
         advanceTimeBy(10_000)
@@ -407,30 +430,30 @@ class AwareLinkTest {
         assertTrue(a.link.stats.value.transfersDropped >= sent.size - pushed, "stats " + a.link.stats.value)
         assertEquals(1, a.logs.count { "queue" in it }, "logs " + a.logs)
 
-        val later = a.say()
+        val later = a.sayUrgently()
         advanceTimeBy(500)
         assertTrue(later.id in air.pushedIds(a, b))
     }
 
     @Test
-    fun presence_goes_out_every_10_seconds_and_on_a_digest_change() = runTest {
+    fun presence_goes_out_every_25_seconds_and_on_a_digest_change() = runTest {
         val air = air()
         val a = phone(air, 1)
         val b = phone(air, 2)
         runCurrent()
         link(air, a, b)
-        advanceTimeBy(45_500)
+        advanceTimeBy(80_500)
 
         val times = air.delivered(a, b).filter { it.frame?.kind == FrameKind.PRESENCE }.map { it.at }
         // At first once through each of b's two handles, then on the period.
         val (introductions, periodic) = times.partition { it < 1_000 }
         assertEquals(2, introductions.size, "presence at " + times)
-        assertEquals(4, periodic.size, "presence at " + times)
-        assertTrue((listOf(introductions.first()) + periodic).zipWithNext { x, y -> y - x }.all { it == AwareTiming.PRESENCE_EVERY_MILLIS }, "presence at " + times)
+        assertEquals(3, periodic.size, "presence at " + times)
+        assertTrue((listOf(introductions.first()) + periodic).zipWithNext { x, y -> y - x }.all { it == 25_000L }, "presence at " + times)
 
         a.say()
         advanceTimeBy(1_000)
-        val news = air.delivered(a, b).filter { it.frame?.kind == FrameKind.PRESENCE && it.at > 45_500 }
+        val news = air.delivered(a, b).filter { it.frame?.kind == FrameKind.PRESENCE && it.at > 80_500 }
         assertEquals(1, news.size)
         val presence = Adverts.decode(news.single().frame!!.data) as PresenceAdvert
         assertEquals(a.node.digest.value, presence.digest)
@@ -500,7 +523,7 @@ class AwareLinkTest {
         repeat(3) { round ->
             advanceTimeBy(2_000)
             assertEquals(setOf(PeerId(2)), a.link.peers.value, "round " + round)
-            val sent = a.say()
+            val sent = a.sayUrgently()
             advanceTimeBy(500)
             assertTrue(sent.id in b.ids(), "round " + round)
 
@@ -680,7 +703,7 @@ class AwareLinkTest {
         advanceTimeBy(2_000)
         air.hangs = { from, _, frame -> from == a.address && frame?.kind == FrameKind.PUSH }
 
-        a.say()
+        a.sayUrgently()
         advanceTimeBy(1_000)
         val start = air.transmissions.first { it.from == a.address && it.frame?.kind == FrameKind.PUSH }.at
         advanceTo(start + AwareTiming.SEND_ATTEMPTS * AwareTiming.SEND_TIMEOUT_MILLIS - 100)

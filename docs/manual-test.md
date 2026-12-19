@@ -220,6 +220,6 @@ Needs two phones with Android 13 or later and Wi-Fi Aware (the debug screen says
 - [ ] Out of Bluetooth range but within Wi-Fi range (or switch Bluetooth off on one phone): the debug line still shows one neighbour. A guest call, a chat message and a status change on one phone still arrive on the other.
 - [ ] Switch Wi-Fi off on one phone: its line says "wifi: Wi-Fi off" and Bluetooth still carries calls, chat and status. Switch Wi-Fi on: the line returns to running and the neighbour is back within about a minute.
 - [ ] Deny "Nearby devices" for Fairylight on one phone: its line says "no permission", setup is never blocked and Bluetooth still works.
-- [ ] Switch the setting off on one phone: its line says "off", the neighbour count on the other phone drops to 0 within about 30 seconds and nothing is sent over Wi-Fi. Switch it on again: the neighbour comes back.
+- [ ] Switch the setting off on one phone: its line says "off", the neighbour count on the other phone drops to 0 within about a minute and nothing is sent over Wi-Fi. Switch it on again: the neighbour comes back.
 - [ ] A phone of another event next to these phones never shows up as a neighbour, and none of its calls or messages arrive.
 - [ ] Battery over one hour, screen off, phones side by side: note the drop with the setting on and with it off. The difference stays small, as the summary says ("Uses a little more battery.").

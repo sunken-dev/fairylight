@@ -1,11 +1,13 @@
 package fairylight.core.aware
 
-import fairylight.core.ble.MeshTiming
-
-/** Wi-Fi Aware link timing and caps in one place. */
+/**
+ * Wi-Fi Aware link timing and caps in one place. In a crowd every neighbour hears every presence,
+ * so presence goes out on change and otherwise only every [PRESENCE_EVERY_MILLIS]; a neighbour
+ * leaves after [NEIGHBOUR_TIMEOUT_MILLIS] without any frame, more than two missed presences.
+ */
 object AwareTiming {
-    const val PRESENCE_EVERY_MILLIS = 10_000L
-    const val NEIGHBOUR_TIMEOUT_MILLIS = MeshTiming.PEER_TIMEOUT_MILLIS
+    const val PRESENCE_EVERY_MILLIS = 25_000L
+    const val NEIGHBOUR_TIMEOUT_MILLIS = 60_000L
     const val SEND_ATTEMPTS = 3
     const val SEND_TIMEOUT_MILLIS = 5_000L
     const val TRANSFER_TIMEOUT_MILLIS = 30_000L

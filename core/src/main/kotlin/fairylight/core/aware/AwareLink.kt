@@ -1,5 +1,6 @@
 package fairylight.core.aware
 
+import fairylight.core.Body
 import fairylight.core.Envelope
 import fairylight.core.EventId
 import fairylight.core.MeshNode
@@ -52,9 +53,10 @@ data class AwareStats(
 /**
  * A second [Radio] for the same [MeshNode], over Wi-Fi Aware messages behind [port]. Neighbours
  * are phones whose presence (discovery or PRESENCE frames) carries this phone's event tag; a
- * phone without an event publishes and sends nothing. New envelopes of at most [maxPushBytes]
- * are pushed to every neighbour; phones whose digests differ catch up by pulls, one at a time,
- * under the Bluetooth sync rules ([SyncScheduler]). [start] and [stop] may repeat, e.g. as
+ * phone without an event publishes and sends nothing. New urgent envelopes ([Body.urgent]: calls,
+ * replies, cancels) of at most [maxPushBytes] are pushed to every neighbour. Everything else
+ * travels by pull: the presence that goes out on every digest change shows neighbours at once that
+ * they differ, and they catch up one pull at a time under the Bluetooth sync rules ([SyncScheduler]). [start] and [stop] may repeat, e.g. as
  * Wi-Fi goes off and on; while started, a run whose [AwarePort.events] ends or fails is cleared
  * and starts again after [RESTART_MILLIS]. Transfer ids start at a value from [random].
  *
@@ -136,6 +138,7 @@ class AwareLink<R>(
     }
 
     override suspend fun broadcast(envelope: Envelope) {
+        if (!envelope.body.urgent) return
         val bytes = EnvelopeCodec.encodeOrNull(envelope)?.takeIf { it.size <= maxPushBytes } ?: return
         val targets = lock.withLock { senders.values.map { it.sender } }
         if (targets.isEmpty()) return

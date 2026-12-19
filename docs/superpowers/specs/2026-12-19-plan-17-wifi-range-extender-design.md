@@ -49,4 +49,4 @@ Calls, replies, chat and statuses should reach phones that are out of Bluetooth 
 
 ## Left to the builder
 
-Exact timings and caps (start: presence every 10 s, neighbour gone after 30 s, 3 attempts of 5 s per frame, transfers dropped after 30 s, pull answers ≤ 4 KB, pushes ≤ 2 KB, ≤ 64 queued frames per neighbour), names, and the debug line's wording.
+Exact timings and caps (presence on change and every 25 s, neighbour gone after 60 s, 3 attempts of 5 s per frame, transfers dropped after 30 s, pull answers ≤ 4 KB, pushes only for urgent messages (calls, replies, cancels) and ≤ 2 KB, everything else by the pull a changed presence starts, ≤ 64 queued frames per neighbour), names, and the debug line's wording.
