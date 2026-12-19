@@ -107,8 +107,22 @@ class TeamBoard(private val capacity: Int = MAX_ENTRIES) {
     /** Open first, newest first. */
     val missing: StateFlow<List<MissingPerson>> = _missing.asStateFlow()
 
+    /** Which lists changed since they were last published. */
+    private var chatChanged = false
+    private var pinsChanged = false
+    private var statusesChanged = false
+    private var missingChanged = false
+
+    fun onMessage(message: TeamMessage) = onMessages(listOf(message))
+
+    /** Applies [messages] in order and publishes each list that changed once, e.g. for the chat kept from before a restart. */
     @Synchronized
-    fun onMessage(message: TeamMessage) {
+    fun onMessages(messages: List<TeamMessage>) {
+        messages.forEach(::apply)
+        publish()
+    }
+
+    private fun apply(message: TeamMessage) {
         when (message) {
             is TeamMessage.Broadcast -> if (message.id !in broadcastById) {
                 broadcastById[message.id] = ChatMessage(message.id, message.atWall, message.text, message.from, message.member, message.replyTo)
@@ -127,18 +141,18 @@ class TeamBoard(private val capacity: Int = MAX_ENTRIES) {
                         reactionsById.remove(it.id)
                     }
                 }
-                publishChat()
+                chatChanged = true
             }
-            is TeamMessage.BroadcastEdit -> if (change(message)) publishChat()
-            is TeamMessage.BroadcastDelete -> if (change(message)) publishChat()
-            is TeamMessage.BroadcastReaction -> if (react(message)) publishChat()
+            is TeamMessage.BroadcastEdit -> if (change(message)) chatChanged = true
+            is TeamMessage.BroadcastDelete -> if (change(message)) chatChanged = true
+            is TeamMessage.BroadcastReaction -> if (react(message)) chatChanged = true
             is TeamMessage.BroadcastPin -> pin(message)
             is TeamMessage.Status -> {
                 val known = statusByMember[message.member]
                 if (known == null || message.atWall >= known.lastHeardWall) {
                     if (known == null && statusByMember.size >= capacity) return
                     statusByMember[message.member] = MemberStatus(message.member, message.name, message.busy, message.atWall, message.pronouns, message.left, message.offDuty)
-                    _statuses.value = statusByMember.values.filterNot { it.offDuty }.sortedWith(compareBy<MemberStatus> { it.left }.thenBy { it.busy }.thenBy { it.name.lowercase() })
+                    statusesChanged = true
                 }
             }
             is TeamMessage.Missing -> if (message.id !in missingById) {
@@ -150,7 +164,7 @@ class TeamBoard(private val capacity: Int = MAX_ENTRIES) {
                     val victim = missingById.values.filter { !it.open }.minByOrNull { it.atWall } ?: missingById.values.minBy { it.atWall }
                     missingById.remove(victim.id)
                 }
-                publishMissing()
+                missingChanged = true
             }
             is TeamMessage.Found -> {
                 val person = missingById[message.missingId]
@@ -158,7 +172,7 @@ class TeamBoard(private val capacity: Int = MAX_ENTRIES) {
                     earlyFound[message.missingId] = message
                 } else if (person.open) {
                     missingById[message.missingId] = person.copy(foundBy = message.by, foundAtWall = message.atWall)
-                    publishMissing()
+                    missingChanged = true
                 }
             }
             else -> Unit
@@ -226,7 +240,20 @@ class TeamBoard(private val capacity: Int = MAX_ENTRIES) {
         val known = pinById[message.broadcastId]
         if (known != null && (message.atWall < known.atWall || message.atWall == known.atWall && (message.pinned || !known.pinned))) return
         pinById[message.broadcastId] = message
-        publishPinned()
+        pinsChanged = true
+    }
+
+    private fun publish() {
+        if (chatChanged) _broadcasts.value = broadcastById.values.sortedByDescending { it.atWall }
+        if (chatChanged || pinsChanged) publishPinned()
+        if (statusesChanged) {
+            _statuses.value = statusByMember.values.filterNot { it.offDuty }.sortedWith(compareBy<MemberStatus> { it.left }.thenBy { it.busy }.thenBy { it.name.lowercase() })
+        }
+        if (missingChanged) _missing.value = missingById.values.sortedWith(compareBy<MissingPerson> { !it.open }.thenByDescending { it.atWall })
+        chatChanged = false
+        pinsChanged = false
+        statusesChanged = false
+        missingChanged = false
     }
 
     private fun publishPinned() {
@@ -235,15 +262,6 @@ class TeamBoard(private val capacity: Int = MAX_ENTRIES) {
             .sortedWith(compareByDescending<TeamMessage.BroadcastPin> { it.atWall }.thenByDescending { it.broadcastId.value })
             .take(MAX_PINNED)
             .map { PinnedMessage(it.broadcastId, it.name, it.atWall) }
-    }
-
-    private fun publishChat() {
-        _broadcasts.value = broadcastById.values.sortedByDescending { it.atWall }
-        publishPinned()
-    }
-
-    private fun publishMissing() {
-        _missing.value = missingById.values.sortedWith(compareBy<MissingPerson> { !it.open }.thenByDescending { it.atWall })
     }
 
     companion object {
