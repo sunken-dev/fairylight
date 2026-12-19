@@ -6,6 +6,10 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import fairylight.sunken.dev.ui.theme.FairylightTheme
 import org.junit.Assert.assertEquals
@@ -140,6 +144,41 @@ class SettingsScreenTest {
     fun the_event_history_is_in_the_app_section() {
         show(EventSettingsState.GUEST)
         rule.onNodeWithText("Event history").performScrollTo().assertExists()
+    }
+
+    /**
+     * The colours of the badge leading the row [title], most used first: its circle, then its icon.
+     * Read across the 40 dp badge after the row's 16 dp start padding, where nothing else but the card is drawn.
+     */
+    private fun badgeColours(title: String): List<Color> {
+        val image = rule.onNodeWithText(title).performScrollTo().captureToImage().toPixelMap()
+        val (from, to) = with(rule.density) { 16.dp.roundToPx() to 56.dp.roundToPx() }
+        val counts = (from until minOf(to, image.width)).flatMap { x -> (0 until image.height).map { y -> image[x, y] } }.groupingBy { it }.eachCount()
+        val card = image[0, image.height / 2]
+        return counts.filterKeys { it != card }.entries.sortedByDescending { it.value }.take(2).map { it.key }
+    }
+
+    @Test
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun about_wears_the_same_badge_colours_as_the_other_rows() {
+        show(EventSettingsState.NONE)
+
+        val others = listOf("Share the app", "Event history", "Alert sound").map(::badgeColours)
+        val about = badgeColours("About")
+
+        assertEquals("the rows agree among themselves: $others", 1, others.distinct().size)
+        assertEquals(others.first(), about)
+    }
+
+    @Test
+    fun the_battery_row_lines_up_with_the_other_rows() {
+        show(EventSettingsState.TEAM, shareBattery = true)
+
+        val start = { text: String -> rule.onNodeWithText(text, substring = true, useUnmergedTree = true).performScrollTo().getBoundsInRoot().left }
+        val others = listOf("Show codes", "Leave event").map(start)
+        val battery = listOf("Share battery level", "Teammates see").map(start)
+
+        assertEquals(listOf(others.first()), (others + battery).distinct())
     }
 
     @Test

@@ -13,18 +13,23 @@ class Type4TagTest {
     private val selectNdef = hex("00A4000C02E104")
     private fun read(offset: Int, length: Int) = byteArrayOf(0, 0xB0.toByte(), (offset shr 8).toByte(), offset.toByte(), length.toByte())
 
+    private val type = Ndef.CODE_MIME_TYPE.encodeToByteArray()
+
     @Test
-    fun a_link_is_a_uri_record_with_the_https_prefix_code() {
-        val message = Ndef.invite("https://fairylight.sunken.dev/e#abc")
-        // Short record, first and last, well-known type "U"; payload = 0x04 (https://) + the rest.
+    fun a_guest_code_is_fairylights_record_first_and_its_link_second() {
+        val link = "https://fairylight.sunken.dev/e#abc"
+        val message = Ndef.invite(link)
+        // Short MIME record that begins the message, then a short well-known "U" record that ends it;
+        // its payload = 0x04 (https://) + the rest.
         val rest = "fairylight.sunken.dev/e#abc".encodeToByteArray()
-        assertArrayEquals(byteArrayOf(0xD1.toByte(), 1, (rest.size + 1).toByte(), 'U'.code.toByte(), 4) + rest, message)
+        val code = byteArrayOf(0x92.toByte(), type.size.toByte(), link.length.toByte()) + type + link.encodeToByteArray()
+        val uri = byteArrayOf(0x51, 1, (rest.size + 1).toByte(), 'U'.code.toByte(), 4) + rest
+        assertArrayEquals(code + uri, message)
     }
 
     @Test
-    fun a_team_code_is_a_mime_record_so_no_browser_opens_it() {
+    fun a_team_code_is_only_fairylights_record_so_no_browser_opens_it() {
         val message = Ndef.invite("FLT1:xyz")
-        val type = Ndef.TEAM_CODE_MIME_TYPE.encodeToByteArray()
         assertArrayEquals(byteArrayOf(0xD2.toByte(), type.size.toByte(), 8) + type + "FLT1:xyz".encodeToByteArray(), message)
     }
 
@@ -34,6 +39,16 @@ class Type4TagTest {
         val message = Ndef.invite(code)
         assertEquals(0xC2.toByte(), message[0])
         assertEquals(305, ((message[2].toInt() and 0xFF) shl 24) or ((message[3].toInt() and 0xFF) shl 16) or ((message[4].toInt() and 0xFF) shl 8) or (message[5].toInt() and 0xFF))
+    }
+
+    @Test
+    fun a_long_guest_code_keeps_begin_on_the_first_record_and_end_on_the_link() {
+        val link = "https://fairylight.sunken.dev/e#" + "a".repeat(300)
+        val message = Ndef.invite(link)
+        assertEquals("begin, long, MIME", 0x82.toByte(), message[0])
+        val second = 1 + 1 + 4 + type.size + link.length
+        assertEquals("end, long, well-known", 0x41.toByte(), message[second])
+        assertEquals(second + 1 + 1 + 4 + 1 + link.length - "https://".length + 1, message.size)
     }
 
     @Test

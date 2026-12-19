@@ -389,7 +389,7 @@ private const val WARNINGS_MAX_SHARE = 0.4f
 private const val FLASH_MILLIS = 1_500L
 
 /**
- * Above the messages: the ones pinned for the team, one at a time with its sender and start, a
+ * Above the messages: the ones pinned for the team, one at a time with its sender above its start, a
  * carousel swiped left and right in a loop. They take turns every [PIN_TURN_MILLIS] when [rotates], never while
  * one is being swiped; screen readers step on with an action. A tap leads to the one on show.
  */
@@ -416,7 +416,7 @@ private fun PinnedBar(pager: PagerState, messages: List<ChatMessage>, myMember: 
         }
     }
     val you = stringResource(R.string.note_chat_me)
-    val lines = messages.map { message -> (if (myMember != null && message.member == myMember) you else message.from) + ": " + message.text }
+    val senders = messages.map { message -> if (myMember != null && message.member == myMember) you else message.from }
     val label = if (count > 1) stringResource(R.string.chat_pinned_count, index + 1, count) else stringResource(R.string.chat_pinned)
     val nextLabel = stringResource(R.string.chat_pinned_next)
     Row(
@@ -437,20 +437,29 @@ private fun PinnedBar(pager: PagerState, messages: List<ChatMessage>, myMember: 
             Text(label, style = MaterialTheme.typography.labelMedium, color = colors.primary)
             Box(Modifier.fillMaxWidth()) {
                 // Every pin, unseen, so the carousel takes the tallest one's height and keeps it while they turn.
-                lines.forEach { PinLine(it, Modifier.alpha(0f).clearAndSetSemantics {}) }
+                messages.forEachIndexed { pin, message -> PinLines(senders[pin], message.text, read = false, Modifier.alpha(0f)) }
                 HorizontalPager(pager, Modifier.matchParentSize(), verticalAlignment = Alignment.Top) { page ->
                     // Only the one on show is read: the bar is one stop for screen readers.
-                    PinLine(lines[page % count], if (page == pager.currentPage) Modifier else Modifier.clearAndSetSemantics {})
+                    val pin = page % count
+                    PinLines(senders[pin], messages[pin].text, read = page == pager.currentPage)
                 }
             }
         }
     }
 }
 
-/** A pinned message with its sender as the pinned bar shows it: up to [PIN_LINES] lines, then an ellipsis. */
+/**
+ * A pinned message as the pinned bar shows it: its [sender] on a line of its own, named as in the
+ * chat bubbles, then up to [PIN_LINES] lines of its [text], then an ellipsis. Unless [read], both
+ * texts are left out of the semantics.
+ */
 @Composable
-private fun PinLine(line: String, modifier: Modifier) {
-    Text(line, style = MaterialTheme.typography.bodySmall, maxLines = PIN_LINES, overflow = TextOverflow.Ellipsis, modifier = modifier.fillMaxWidth())
+private fun PinLines(sender: String, text: String, read: Boolean, modifier: Modifier = Modifier) {
+    val textModifier = if (read) Modifier else Modifier.clearAndSetSemantics {}
+    Column(modifier.fillMaxWidth()) {
+        Text(sender, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = textModifier)
+        Text(text, style = MaterialTheme.typography.bodySmall, maxLines = PIN_LINES, overflow = TextOverflow.Ellipsis, modifier = textModifier)
+    }
 }
 
 /**

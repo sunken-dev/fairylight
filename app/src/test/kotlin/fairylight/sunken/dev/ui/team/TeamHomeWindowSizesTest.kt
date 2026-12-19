@@ -17,6 +17,7 @@ import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
@@ -242,6 +243,58 @@ class TeamHomeWindowSizesTest {
         show(fontScale = 1.5f, warned = true)
 
         assertReachable(nothingYet)
+    }
+
+    /**
+     * No alerts yet sits in the middle of the room between the zone row and the bottom actions, the
+     * list's room, while it fits there; otherwise it starts below the zone row and scrolls.
+     */
+    private fun assertNoAlertsYetCentred() {
+        val zoneRow = listOf(shown("Your zone", substring = true), shown("Change", substring = false)).maxOf { it.getBoundsInRoot().bottom }
+        val list = rule.onNode(hasScrollToIndexAction() and isPlaced).getBoundsInRoot()
+        // Tile and text with even padding round them, so its middle is theirs.
+        val state = rule.onNode(hasTestTag(NO_ALERTS_YET) and isPlaced, useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val room = list.bottom - zoneRow
+        if (state.height <= room) {
+            val offCentre = (state.top + state.bottom) / 2 - (zoneRow + list.bottom) / 2
+            // Within a few dp: the space below the zone row and the list's padding above the bar differ a little.
+            assertTrue("no alerts yet $state off the centre of $zoneRow..${list.bottom} by $offCentre", offCentre.value in -8f..8f)
+        } else {
+            assertTrue("no alerts yet $state below the zone row $zoneRow", state.top >= zoneRow)
+            assertReachable(nothingYet)
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w400dp-h800dp")
+    fun upright_no_alerts_yet_is_centred_in_the_free_room() {
+        show()
+
+        assertNoAlertsYetCentred()
+    }
+
+    @Test
+    @Config(qualifiers = "w400dp-h800dp")
+    fun upright_with_large_text_no_alerts_yet_is_centred_in_the_free_room() {
+        show(fontScale = 1.5f)
+
+        assertNoAlertsYetCentred()
+    }
+
+    @Test
+    @Config(qualifiers = "w850dp-h400dp-land")
+    fun held_sideways_no_alerts_yet_is_centred_in_the_free_room() {
+        show()
+
+        assertNoAlertsYetCentred()
+    }
+
+    @Test
+    @Config(qualifiers = "w850dp-h400dp-land")
+    fun held_sideways_with_large_text_no_alerts_yet_is_centred_in_the_free_room() {
+        show(fontScale = 1.5f)
+
+        assertNoAlertsYetCentred()
     }
 
     private fun assertAlertsInReach() {

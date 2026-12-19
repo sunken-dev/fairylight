@@ -1,32 +1,46 @@
 package fairylight.sunken.dev.nfc
 
-/** NDEF messages with one record holding an event code (NFC Forum NDEF 1.0). */
+/** NDEF messages holding an event code (NFC Forum NDEF 1.0). */
 object Ndef {
-    /** Team codes travel as this type: only Fairylight reads it, no browser ever opens the master key. */
-    const val TEAM_CODE_MIME_TYPE = "application/vnd.dev.sunken.fairylight"
+    /**
+     * Every event code travels first as this type, so Android hands it to Fairylight: a link first
+     * would open the browser from Android 16 on. Only Fairylight reads it, so no browser ever opens
+     * the team code, the master key.
+     */
+    const val CODE_MIME_TYPE = "application/vnd.dev.sunken.fairylight"
 
     private const val TNF_WELL_KNOWN = 0x01
     private const val TNF_MIME = 0x02
     private const val HTTPS_PREFIX_CODE: Byte = 0x04
+    private const val MESSAGE_BEGIN = 0x80
+    private const val MESSAGE_END = 0x40
+    private const val SHORT_RECORD = 0x10
 
-    /** The entrance link as a URI record (opens Fairylight, or the /e page without it); anything else as [TEAM_CODE_MIME_TYPE]. */
-    fun invite(code: String): ByteArray =
-        if (code.startsWith("https://")) {
-            record(TNF_WELL_KNOWN, "U".encodeToByteArray(), byteArrayOf(HTTPS_PREFIX_CODE) + code.removePrefix("https://").encodeToByteArray())
-        } else {
-            record(TNF_MIME, TEAM_CODE_MIME_TYPE.encodeToByteArray(), code.encodeToByteArray())
+    private class Record(val tnf: Int, val type: ByteArray, val payload: ByteArray)
+
+    /** [code] as a [CODE_MIME_TYPE] record; the entrance link follows as a URI record for readers that look for a link. */
+    fun invite(code: String): ByteArray {
+        val records = buildList {
+            add(Record(TNF_MIME, CODE_MIME_TYPE.encodeToByteArray(), code.encodeToByteArray()))
+            if (code.startsWith("https://")) {
+                add(Record(TNF_WELL_KNOWN, "U".encodeToByteArray(), byteArrayOf(HTTPS_PREFIX_CODE) + code.removePrefix("https://").encodeToByteArray()))
+            }
         }
+        return records.mapIndexed { index, record -> encode(record, first = index == 0, last = index == records.lastIndex) }
+            .reduce(ByteArray::plus)
+    }
 
-    /** One record that begins and ends the message; short form while the payload fits one length byte. */
-    private fun record(tnf: Int, type: ByteArray, payload: ByteArray): ByteArray {
+    /** One record; short form while the payload fits one length byte. */
+    private fun encode(record: Record, first: Boolean, last: Boolean): ByteArray {
+        val payload = record.payload
         val short = payload.size <= 0xFF
-        val header = 0x80 or 0x40 or (if (short) 0x10 else 0) or tnf
+        val header = (if (first) MESSAGE_BEGIN else 0) or (if (last) MESSAGE_END else 0) or (if (short) SHORT_RECORD else 0) or record.tnf
         val length = if (short) {
             byteArrayOf(payload.size.toByte())
         } else {
             byteArrayOf((payload.size ushr 24).toByte(), (payload.size ushr 16).toByte(), (payload.size ushr 8).toByte(), payload.size.toByte())
         }
-        return byteArrayOf(header.toByte(), type.size.toByte()) + length + type + payload
+        return byteArrayOf(header.toByte(), record.type.size.toByte()) + length + record.type + payload
     }
 }
 

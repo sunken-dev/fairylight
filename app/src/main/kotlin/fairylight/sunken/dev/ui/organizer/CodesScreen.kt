@@ -5,12 +5,39 @@ import fairylight.sunken.dev.ui.common.StickyBar
 import fairylight.sunken.dev.ui.common.transparentBarColors
 import androidx.compose.ui.graphics.Color
 import android.content.pm.PackageManager
+import android.content.ActivityNotFoundException
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.nfc.NfcAdapter
+import android.annotation.SuppressLint
+import android.os.Build
+import android.provider.Settings
+import androidx.core.content.ContextCompat
 import android.view.WindowManager
 import fairylight.sunken.dev.nfc.NfcInvite
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarDefaults
+import androidx.compose.ui.layout.Layout
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
+import fairylight.sunken.dev.ui.common.liveArea
+import fairylight.sunken.dev.ui.common.announces
+import androidx.compose.foundation.layout.height
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.semantics.isTraversalGroup
@@ -21,7 +48,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -111,6 +137,8 @@ fun CodesScreen(team: TeamCode, onNewVersion: () -> Unit, onBack: () -> Unit, on
             modifier = Modifier.padding(padding),
             onShareTeam = { shareTeamQr(context, it, teamShareTitle, resources.getString(R.string.team_share_message, team.event.name)) },
             offerByNfc = remember { context.packageManager.hasSystemFeature(PackageManager.FEATURE_NFC_HOST_CARD_EMULATION) },
+            nfcOn = rememberNfcOn(),
+            onTurnOnNfc = { openNfcSettings(context) },
         )
     }
 }
@@ -125,13 +153,33 @@ fun CodesContent(
     onShareTeam: (String) -> Unit = {},
     /** Whether this phone can hand over the code on screen by NFC (host card emulation). */
     offerByNfc: Boolean = false,
+    /** Whether NFC is switched on; while it is off, nothing goes out and the popup says so. */
+    nfcOn: Boolean = true,
+    onTurnOnNfc: () -> Unit = {},
 ) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var confirming by rememberSaveable { mutableStateOf(false) }
     var sharingTeam by rememberSaveable { mutableStateOf(false) }
     var confirmingNfc by rememberSaveable { mutableStateOf(false) }
+    // The guest code goes by NFC whenever its tab is shown, until stopped while this screen is open.
+    var guestByNfc by rememberSaveable { mutableStateOf(true) }
     // The team code goes by NFC only once confirmed, and only until stopped or the tab is left.
     var teamByNfc by rememberSaveable { mutableStateOf(false) }
+    // Starting or stopping replaces the control pressed: keyboard and d-pad focus goes to the one in
+    // its place. Touch, which TalkBack keeps, moves no focus; there the live regions say what changed.
+    val nfcStart = remember { FocusRequester() }
+    val nfcStop = remember { FocusRequester() }
+    var nfcFocus by remember { mutableStateOf<FocusRequester?>(null) }
+    LaunchedEffect(nfcFocus) {
+        nfcFocus?.requestFocus()
+        nfcFocus = null
+    }
+    // After Stop the popup is gone and its live region has nothing to say: an announcer line says
+    // that sharing ended, then falls silent, so it leaves no stop for screen readers behind.
+    // [stoppedOn] is the tab Stop was pressed on, until that is said or overtaken.
+    var stoppedOn by remember { mutableStateOf<Int?>(null) }
+    var nfcSaid by remember { mutableStateOf("") }
+    val stoppedSaid = stringResource(R.string.codes_nfc_stopped)
     val entranceText = remember(team) { CodeFormat.encodeEntrance(EventKeys.entranceFor(team)) }
     val teamText = remember(team) { CodeFormat.encodeTeam(team) }
     val expiry = fairylight.sunken.dev.ui.team.dateAndTime(Instant.ofEpochMilli(team.event.expiresAtMillis).atZone(ZoneId.systemDefault()))
@@ -139,9 +187,24 @@ fun CodesContent(
 
     val isTeam = tab == 1
     if (isTeam) BlockScreenshots()
+    val byNfc = offerByNfc && if (isTeam) teamByNfc else guestByNfc
+    // Sharing again or another tab overtakes it: the words go at once, never after the new state.
+    LaunchedEffect(stoppedOn, byNfc, tab) {
+        nfcSaid = ""
+        if (stoppedOn == null) return@LaunchedEffect
+        if (byNfc || tab != stoppedOn) {
+            stoppedOn = null
+            return@LaunchedEffect
+        }
+        delay(ANNOUNCE_SILENCE_MILLIS)
+        nfcSaid = stoppedSaid
+        delay(ANNOUNCE_HOLD_MILLIS)
+        nfcSaid = ""
+        stoppedOn = null
+    }
     if (offerByNfc) {
         // The public guest code while it is on screen; the team code only after its warning and slide.
-        val offered = if (!isTeam) entranceText else teamText.takeIf { teamByNfc }
+        val offered = if (!byNfc) null else if (isTeam) teamText else entranceText
         // Only while the screen is in front: in the background the phone must not hand out codes.
         LifecycleResumeEffect(offered) {
             NfcInvite.offered = offered
@@ -176,19 +239,12 @@ fun CodesContent(
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        if (offerByNfc && !isTeam) Text(stringResource(R.string.codes_nfc_hint), style = MaterialTheme.typography.bodyMedium)
         if (isTeam) {
             WarningBanner(stringResource(R.string.codes_team_warning))
-            if (teamByNfc) Text(stringResource(R.string.codes_team_nfc_active), style = MaterialTheme.typography.bodyMedium)
             // One tight group, like the tools on the More tab.
             Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
                 OutlinedButton(onClick = { sharingTeam = true }, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.codes_team_share))
-                }
-                if (offerByNfc) {
-                    OutlinedButton(onClick = { if (teamByNfc) teamByNfc = false else confirmingNfc = true }, modifier = Modifier.fillMaxWidth()) {
-                        Text(stringResource(if (teamByNfc) R.string.codes_team_nfc_stop else R.string.codes_team_nfc))
-                    }
                 }
                 OutlinedButton(onClick = { confirming = true }, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.codes_new_version))
@@ -199,6 +255,32 @@ fun CodesContent(
             FilledTonalButton(onClick = { onShareEntrance(entranceText) }, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.codes_share))
             }
+        }
+    }
+    // Below the codes and their buttons, never over them: upright below everything, sideways below the tabs and buttons.
+    val nfc = @Composable {
+        if (offerByNfc) {
+            NfcSlot(
+                sharing = if (!byNfc) null else stringResource(if (isTeam) R.string.codes_nfc_team_on else R.string.codes_nfc_guest_on),
+                nfcOn = nfcOn,
+                onTurnOn = onTurnOnNfc,
+                onStart = {
+                    if (isTeam) {
+                        confirmingNfc = true
+                    } else {
+                        guestByNfc = true
+                        nfcFocus = nfcStop
+                    }
+                },
+                onStop = {
+                    if (isTeam) teamByNfc = false else guestByNfc = false
+                    nfcFocus = nfcStart
+                    stoppedOn = tab
+                },
+                said = nfcSaid,
+                startFocus = nfcStart,
+                stopFocus = nfcStop,
+            )
         }
     }
 
@@ -213,24 +295,27 @@ fun CodesContent(
                     Modifier.semantics { isTraversalGroup = true }.verticalScroll(rememberScrollState()).heightIn(min = room).padding(16.dp),
                     verticalArrangement = Arrangement.Center,
                 ) { code(Modifier.size(codeSize)) }
-                Column(
-                    Modifier.weight(1f).semantics { isTraversalGroup = true }.verticalScroll(rememberScrollState()).heightIn(min = room).padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    tabs()
-                    details()
+                Column(Modifier.weight(1f).fillMaxHeight()) {
+                    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                        val side = maxHeight
+                        Column(
+                            Modifier.semantics { isTraversalGroup = true }.verticalScroll(rememberScrollState()).heightIn(min = side).padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            tabs()
+                            details()
+                        }
+                    }
+                    nfc()
                 }
             }
         } else {
-            Column(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                tabs()
-                code(Modifier.fillMaxWidth().widthIn(max = QR_MAX_SIZE))
-                details()
+            Column(Modifier.fillMaxSize()) {
+                BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                    UprightCodes(room = maxHeight, tabs = tabs, code = code, details = details)
+                }
+                nfc()
             }
         }
     }
@@ -252,6 +337,7 @@ fun CodesContent(
             onShare = {
                 confirmingNfc = false
                 teamByNfc = true
+                nfcFocus = nfcStop
             },
             onDismiss = { confirmingNfc = false },
         )
@@ -265,6 +351,124 @@ fun CodesContent(
             },
             onDismiss = { confirming = false },
         )
+    }
+}
+
+/**
+ * Upright: the tabs, the code and the details one below the other in [room], scrolling when they do
+ * not fit. The code is as wide as the screen allows but no taller than leaves it whole below the
+ * tabs, so it shows in full without scrolling; never below its smallest readable size.
+ */
+@Composable
+private fun UprightCodes(room: Dp, tabs: @Composable () -> Unit, code: @Composable (Modifier) -> Unit, details: @Composable () -> Unit) {
+    Layout(
+        contents = listOf(
+            tabs,
+            { code(Modifier) },
+            { Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp), horizontalAlignment = Alignment.CenterHorizontally) { details() } },
+        ),
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+    ) { (tabsPart, codePart, detailsPart), constraints ->
+        val gap = 16.dp.roundToPx()
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val shownTabs = tabsPart.single().measure(loose)
+        val byWidth = minOf(constraints.maxWidth, QR_MAX_SIZE.roundToPx())
+        val byHeight = (room - 32.dp).roundToPx() - shownTabs.height - gap
+        val size = minOf(byWidth, maxOf(byHeight, QR_MIN_SIZE.roundToPx()))
+        val shownCode = codePart.single().measure(Constraints.fixed(size, size))
+        val shownDetails = detailsPart.single().measure(loose)
+        val height = shownTabs.height + gap + size + gap + shownDetails.height
+        layout(constraints.maxWidth, maxOf(height, constraints.minHeight)) {
+            shownTabs.place(0, 0)
+            shownCode.place((constraints.maxWidth - size) / 2, shownTabs.height + gap)
+            shownDetails.place(0, shownTabs.height + gap + size + gap)
+        }
+    }
+}
+
+/**
+ * Where the code on screen is handed over by NFC, below it and its buttons: while the code goes out
+ * ([sharing]: what goes), a popup with Stop, or, while NFC is off, one that says so and leads to
+ * turning it on; otherwise the button that starts it. Every form it takes is measured, so it keeps
+ * the height of the tallest from the first frame on and nothing moves when one takes the place of
+ * another. Screen readers hear the popup politely; the live region stays composed while the button
+ * shows, so each popup is announced; [said] is what its announcer line says. [stopFocus] focuses
+ * the popup's button.
+ */
+@Composable
+private fun NfcSlot(
+    sharing: String?,
+    nfcOn: Boolean,
+    onTurnOn: () -> Unit,
+    onStart: () -> Unit,
+    onStop: () -> Unit,
+    startFocus: FocusRequester,
+    stopFocus: FocusRequester,
+    said: String,
+) {
+    val stop = NfcAction(stringResource(R.string.codes_nfc_stop), stringResource(R.string.codes_nfc_stop_description), onStop)
+    val turnOn = NfcAction(stringResource(R.string.codes_nfc_turn_on), stringResource(R.string.codes_nfc_turn_on_description), onTurnOn)
+    val forms = listOf(
+        stringResource(R.string.codes_nfc_guest_on) to stop,
+        stringResource(R.string.codes_nfc_team_on) to stop,
+        stringResource(R.string.codes_nfc_off) to turnOn,
+    )
+    Layout(
+        contents = listOf(
+            {
+                Box {
+                    Box(Modifier.liveArea()) {
+                        when {
+                            sharing == null -> NfcStartButton(onStart, Modifier.focusRequester(startFocus))
+                            nfcOn -> NfcPopup(sharing, stop, stopFocus)
+                            else -> NfcPopup(stringResource(R.string.codes_nfc_off), turnOn, stopFocus)
+                        }
+                    }
+                    Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(1.dp).announces(said))
+                }
+            },
+            {
+                // Measured only: never placed, never read.
+                forms.forEach { (text, action) -> Box(Modifier.clearAndSetSemantics {}) { NfcPopup(text, action) } }
+                Box(Modifier.clearAndSetSemantics {}) { NfcStartButton(onClick = {}) }
+            },
+        ),
+        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
+    ) { (shownPart, formParts), constraints ->
+        val loose = constraints.copy(minHeight = 0)
+        val tallest = formParts.maxOf { it.measure(loose).height }
+        val shown = shownPart.single().measure(loose)
+        val height = maxOf(tallest, shown.height)
+        layout(constraints.maxWidth, height) { shown.place(0, (height - shown.height) / 2) }
+    }
+}
+
+/** The popup's one button: [label] on show, [description] for screen readers. */
+private class NfcAction(val label: String, val description: String, val onClick: () -> Unit)
+
+/** What goes out by NFC right now, or that NFC is off ([text]), with its [action], which [focus] can focus. */
+@Composable
+private fun NfcPopup(text: String, action: NfcAction, focus: FocusRequester? = null) {
+    Snackbar(
+        action = {
+            TextButton(
+                onClick = action.onClick,
+                colors = ButtonDefaults.textButtonColors(contentColor = SnackbarDefaults.actionColor),
+                modifier = (if (focus != null) Modifier.focusRequester(focus) else Modifier).semantics { contentDescription = action.description },
+            ) { Text(action.label) }
+        },
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Icon(Icons.Filled.Share, contentDescription = null)
+            Text(text)
+        }
+    }
+}
+
+@Composable
+private fun NfcStartButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    OutlinedButton(onClick = onClick, modifier = modifier.fillMaxWidth()) {
+        Text(stringResource(R.string.codes_nfc_start))
     }
 }
 
@@ -314,6 +518,56 @@ private fun NewVersionDialog(onCreate: () -> Unit, onDismiss: () -> Unit) {
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.bulb_confirm_cancel)) } },
     )
 }
+
+/** Whether NFC is switched on, kept up to date while the screen is in front. */
+@Composable
+private fun rememberNfcOn(): Boolean {
+    val context = LocalContext.current
+    val adapter = remember(context) { NfcAdapter.getDefaultAdapter(context) }
+    var on by remember { mutableStateOf(adapter?.isEnabled == true) }
+    LifecycleResumeEffect(adapter) {
+        on = adapter?.isEnabled == true
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                on = intent.getIntExtra(NfcAdapter.EXTRA_ADAPTER_STATE, NfcAdapter.STATE_OFF) == NfcAdapter.STATE_ON
+            }
+        }
+        // Sent by the NFC stack, a privileged app rather than the system itself, so only an exported
+        // receiver hears it; it is a protected broadcast, which no other app can send.
+        ContextCompat.registerReceiver(context, receiver, IntentFilter(NfcAdapter.ACTION_ADAPTER_STATE_CHANGED), ContextCompat.RECEIVER_EXPORTED)
+        onPauseOrDispose { context.unregisterReceiver(receiver) }
+    }
+    return on
+}
+
+/**
+ * Where "Turn on" leads on Android [sdk], best first: from Android 10 on the NFC panel over the app,
+ * then the NFC settings, then, as some phones have neither, the wireless settings.
+ */
+@SuppressLint("InlinedApi") // The panel's action is a string compiled in, offered only from Android 10 on.
+internal fun nfcSwitches(sdk: Int = Build.VERSION.SDK_INT): List<Intent> = buildList {
+    if (sdk >= Build.VERSION_CODES.Q) add(Intent(Settings.Panel.ACTION_NFC))
+    add(Intent(Settings.ACTION_NFC_SETTINGS))
+    add(Intent(Settings.ACTION_WIRELESS_SETTINGS))
+}
+
+/** The first of [nfcSwitches] this phone has. */
+private fun openNfcSettings(context: Context) {
+    for (switch in nfcSwitches()) {
+        try {
+            context.startActivity(switch)
+            return
+        } catch (_: ActivityNotFoundException) {
+            // Not on this phone: the next one.
+        }
+    }
+}
+
+/** How long the NFC announcer line is silent before it speaks, so the same words again are said again. */
+private const val ANNOUNCE_SILENCE_MILLIS = 500L
+
+/** How long the NFC announcer line holds its words: long enough for screen readers to pick them up. */
+private const val ANNOUNCE_HOLD_MILLIS = 2_000L
 
 /** The team code must never be captured: no screenshots, no recents preview while it is shown. */
 @Composable

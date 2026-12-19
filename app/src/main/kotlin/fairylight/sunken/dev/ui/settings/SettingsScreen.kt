@@ -162,13 +162,12 @@ fun SettingsScreen(
                 }
                 if (shareBattery != null) {
                     ListItem(
-                        leadingContent = { IconBadge(ImageVector.vectorResource(R.drawable.ic_battery), MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer) },
-                        headlineContent = { Text(stringResource(R.string.settings_share_battery)) },
+                        leadingContent = { SettingsBadge(ImageVector.vectorResource(R.drawable.ic_battery)) },
                         supportingContent = { Text(stringResource(R.string.settings_share_battery_summary)) },
                         trailingContent = { Switch(checked = shareBattery, onCheckedChange = null) },
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                         modifier = Modifier.toggleable(value = shareBattery, role = Role.Switch, onValueChange = onShareBattery),
-                    )
+                    ) { Text(stringResource(R.string.settings_share_battery)) }
                 }
                 if (onUseAsAnchor != null) {
                     SettingsRow(Icons.Filled.LocationOn, stringResource(R.string.settings_anchor), stringResource(R.string.settings_anchor_summary), onUseAsAnchor)
@@ -205,7 +204,7 @@ fun SettingsScreen(
                 SettingsRow(Icons.Filled.DateRange, stringResource(R.string.history_title), stringResource(R.string.history_summary), onEventHistory)
                 SettingsRow(Icons.AutoMirrored.Filled.Send, stringResource(R.string.settings_share_app), stringResource(R.string.settings_share_app_summary), onShareApp)
                 ListItem(
-                    leadingContent = { IconBadge(Icons.Filled.Info, MaterialTheme.colorScheme.surfaceContainerHighest, MaterialTheme.colorScheme.onSurfaceVariant) },
+                    leadingContent = { SettingsBadge(Icons.Filled.Info) },
                     supportingContent = { Text(stringResource(R.string.settings_version, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE, BuildConfig.GIT_SHA)) },
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                     modifier = Modifier.clickable(onClick = onAboutTapped),
@@ -278,10 +277,16 @@ internal fun SettingsGroup(title: String, content: @Composable () -> Unit) {
     }
 }
 
+/** The badge leading every settings row, in one colour throughout. */
+@Composable
+private fun SettingsBadge(icon: ImageVector) {
+    IconBadge(icon, MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer)
+}
+
 @Composable
 private fun SettingsRow(icon: ImageVector, title: String, summary: String, onClick: () -> Unit) {
     ListItem(
-        leadingContent = { IconBadge(icon, MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer) },
+        leadingContent = { SettingsBadge(icon) },
         supportingContent = { Text(summary) },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         modifier = Modifier.clickable(role = Role.Button, onClick = onClick),
