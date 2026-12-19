@@ -82,8 +82,9 @@ class UwbResponderTest {
         controller: ByteArray = FIRST_FINDER,
         signedFor: EventId = EVENT,
         sessionId: Int = SESSION_ID,
+        sessionKey: ByteArray = SESSION_KEY,
     ): ByteArray {
-        val unsigned = UwbRequest(alertId, controller, channel = 9, preambleIndex = 11, sessionId = sessionId, sessionKey = SESSION_KEY, signature = ByteArray(0))
+        val unsigned = UwbRequest(alertId, controller, channel = 9, preambleIndex = 11, sessionId = sessionId, sessionKey = sessionKey, signature = ByteArray(0))
         return UwbHandshake.request(unsigned.copy(signature = fakeSignature(UwbHandshake.signingBytes(signedFor, unsigned))))
     }
 
@@ -206,6 +207,54 @@ class UwbResponderTest {
         assertEquals(UwbAnswer.Refused, replayed)
         assertEquals(UwbAnswer.Refused, replayedWhileAnotherRanges)
         assertEquals(2, world.port.sessions.size)
+    }
+
+    @Test
+    fun a_used_request_stays_refused_after_its_call_stopped_being_findable_for_a_while() = runTest {
+        val world = world()
+        world.ask(request())
+        runCurrent()
+        world.port!!.sessions.single().readings.close()
+        runCurrent()
+        world.openCalls = setOf(OTHER_CALL)
+        world.ask(request(alertId = OTHER_CALL, sessionId = SESSION_ID + 1))
+        runCurrent()
+        world.port.sessions.last().readings.close()
+        runCurrent()
+
+        world.openCalls = setOf(OWN_CALL, OTHER_CALL)
+        val replayed = world.ask(request())
+
+        assertEquals(UwbAnswer.Refused, replayed)
+        assertEquals(2, world.port.sessions.size)
+    }
+
+    @Test
+    fun the_last_64_used_requests_are_remembered() = runTest {
+        val world = world()
+        for (n in 0 until 65) {
+            world.ask(request(sessionId = SESSION_ID + n))
+            runCurrent()
+            world.port!!.sessions.last().readings.close()
+            runCurrent()
+        }
+
+        val secondReplayed = world.ask(request(sessionId = SESSION_ID + 1))
+        val oldestReplayed = world.ask(request(sessionId = SESSION_ID))
+
+        assertEquals(UwbAnswer.Refused, secondReplayed)
+        assertTrue(oldestReplayed is UwbAnswer.Accepted)
+    }
+
+    @Test
+    fun a_session_key_that_is_not_8_bytes_is_refused() = runTest {
+        val world = world()
+
+        val answers = listOf(ByteArray(7), ByteArray(16), ByteArray(0)).map { key -> world.ask(request(sessionKey = key)) }
+        runCurrent()
+
+        assertEquals(List(3) { UwbAnswer.Refused }, answers)
+        assertTrue(world.port!!.sessions.isEmpty())
     }
 
     @Test
@@ -359,6 +408,7 @@ class UwbResponderTest {
     private companion object {
         val EVENT = EventId(7)
         val OWN_CALL = MessageId(42)
+        val OTHER_CALL = MessageId(43)
         val FIRST_FINDER = byteArrayOf(1, 2)
         val SECOND_FINDER = byteArrayOf(3, 4)
         const val SESSION_ID = 0x1234

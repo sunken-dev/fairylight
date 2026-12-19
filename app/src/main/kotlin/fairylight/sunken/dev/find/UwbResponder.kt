@@ -33,7 +33,9 @@ import kotlinx.coroutines.sync.withLock
  * The handshake travels on the unencrypted GATT sync link, so anyone nearby can read the
  * request, its session key included. The signature proves the team made it; what this class adds
  * is that a request starts ranging only once: the same request again gets the same answer while
- * its session runs and is refused afterwards. That stops replays, not eavesdropping.
+ * its session runs and is refused afterwards, also once its call is no longer findable, for the
+ * last [MAX_USED_REQUESTS] requests. That stops replays, not eavesdropping. A request whose
+ * session key is not the [UwbHandshake.SESSION_KEY_BYTES] static STS key info is refused.
  */
 class UwbResponder(
     /** Null on phones without UWB: every request is refused. */
@@ -48,8 +50,8 @@ class UwbResponder(
     private val lock = Mutex()
     private var session: Session? = null
 
-    /** Every request that started ranging for a call still open, without its signature. */
-    private val used = mutableSetOf<UwbRequest>()
+    /** The last [MAX_USED_REQUESTS] requests that started ranging, oldest first, without their signature. */
+    private val used = LinkedHashSet<UwbRequest>()
     private val _beingFound = MutableStateFlow(false)
 
     /** True while a team phone ranges with this phone, from its first reading on, for the guest's quiet line. */
@@ -60,12 +62,12 @@ class UwbResponder(
 
     private suspend fun decide(bytes: ByteArray): UwbAnswer {
         val request = UwbHandshake.parseRequest(bytes) ?: return UwbAnswer.Refused
+        if (request.sessionKey.size != UwbHandshake.SESSION_KEY_BYTES) return UwbAnswer.Refused
         if (port == null || !signedByTheTeam(request)) return UwbAnswer.Refused
         val open = ownOpenCalls()
         if (request.alertId !in open) return UwbAnswer.Refused
         val unsigned = request.copy(signature = NO_SIGNATURE)
         return lock.withLock {
-            used.retainAll { it.alertId in open }
             val running = session?.takeUnless { it.job.isCompleted }
             when {
                 running != null && running.request == unsigned -> running.answer
@@ -74,12 +76,17 @@ class UwbResponder(
                 else -> {
                     val controlee = port.controlee() ?: return@withLock UwbAnswer.Refused
                     val accepted = UwbAnswer.Accepted(controlee.address)
-                    used += unsigned
+                    remember(unsigned)
                     session = Session(unsigned, accepted, start(controlee, request))
                     accepted
                 }
             }
         }
+    }
+
+    private fun remember(request: UwbRequest) {
+        used += request
+        if (used.size > MAX_USED_REQUESTS) used.remove(used.first())
     }
 
     private fun signedByTheTeam(request: UwbRequest): Boolean {
@@ -130,6 +137,7 @@ class UwbResponder(
     companion object {
         const val MAX_QUIET_MILLIS = 10_000L
         const val MAX_RANGING_MILLIS = 10 * 60_000L
+        const val MAX_USED_REQUESTS = 64
 
         /** How often a running session checks that its call is still open. */
         const val CALL_CHECK_MILLIS = 1_000L

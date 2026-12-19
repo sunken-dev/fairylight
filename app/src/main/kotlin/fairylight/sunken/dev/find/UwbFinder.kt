@@ -103,7 +103,7 @@ class UwbFinder(
             preambleIndex = controller.preambleIndex,
             // 0 (SESSION_ID_UNSET) would let the UWB stack derive the id from address and channel instead.
             sessionId = random.nextInt(1, Int.MAX_VALUE),
-            sessionKey = random.nextBytes(SESSION_KEY_BYTES),
+            sessionKey = random.nextBytes(UwbHandshake.SESSION_KEY_BYTES),
             signature = ByteArray(0),
         )
         return unsigned.copy(signature = sign(unsigned))
@@ -182,8 +182,5 @@ class UwbFinder(
         const val MAX_QUIET_MILLIS = 10_000L
         const val READING_SHOWN_MILLIS = 2_000L
         const val MAX_RANGING_MILLIS = 10 * 60_000L
-
-        /** Static STS: two bytes vendor id and six bytes STS IV (androidx.core.uwb RangingParameters). */
-        private const val SESSION_KEY_BYTES = 8
     }
 }

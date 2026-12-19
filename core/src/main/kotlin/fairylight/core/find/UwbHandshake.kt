@@ -65,6 +65,9 @@ sealed interface UwbAnswer {
  */
 object UwbHandshake {
     const val FORMAT: Byte = 0x55
+
+    /** Static STS session key info: two bytes vendor id and six bytes STS IV (androidx.core.uwb RangingParameters). */
+    const val SESSION_KEY_BYTES = 8
     private const val ACCEPTED: Byte = 1
     private const val BUSY: Byte = 2
     private const val REFUSED: Byte = 3
