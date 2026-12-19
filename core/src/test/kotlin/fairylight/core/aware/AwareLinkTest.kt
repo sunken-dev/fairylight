@@ -21,6 +21,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -65,6 +66,7 @@ class AwareLinkTest {
             anchorZone = { phone.zone },
             log = { phone.logs += it },
             maxPushBytes = maxPushBytes,
+            random = Random(id),
         )
         phone.node = MeshNode(PeerId(id), phone.link, MeshStore(clock()), backgroundScope)
         phone.link.attach(phone.node)

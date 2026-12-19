@@ -56,7 +56,7 @@ data class AwareStats(
  * are pushed to every neighbour; phones whose digests differ catch up by pulls, one at a time,
  * under the Bluetooth sync rules ([SyncScheduler]). [start] and [stop] may repeat, e.g. as
  * Wi-Fi goes off and on; while started, a run whose [AwarePort.events] ends or fails is cleared
- * and starts again after [RESTART_MILLIS].
+ * and starts again after [RESTART_MILLIS]. Transfer ids start at a value from [random].
  *
  * Confinement: the neighbour table, the senders, the pending pull and the own presence frame
  * are guarded by [lock]; each neighbour's queue by its [AwareSender]; what was last published
@@ -71,6 +71,7 @@ class AwareLink<R>(
     private val anchorZone: () -> ZoneId? = { null },
     private val log: (String) -> Unit = {},
     private val maxPushBytes: Int = AwareTiming.MAX_PUSH_BYTES,
+    random: Random = Random.Default,
 ) : Radio {
     private class Running(val sender: AwareSender, val job: Job)
 
@@ -88,7 +89,7 @@ class AwareLink<R>(
 
     private lateinit var node: MeshNode
     private val scheduler = SyncScheduler(clock)
-    private val transferIds = AtomicInteger(Random.nextInt(TRANSFER_IDS))
+    private val transferIds = AtomicInteger(random.nextInt(TRANSFER_IDS))
 
     private val lock = Mutex()
     private val neighbours = AwareNeighbours<R>()
