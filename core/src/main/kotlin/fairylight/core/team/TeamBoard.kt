@@ -250,7 +250,8 @@ class TeamBoard(private val capacity: Int = MAX_ENTRIES) {
         /** Pinned messages shown at once; pinning one more replaces the oldest (TeamSession.pin). */
         const val MAX_PINNED = 3
 
-        private const val MAX_ENTRIES = 500
+        /** Entries each list keeps unless the board is given another capacity. */
+        const val MAX_ENTRIES = 500
 
         /** Edits and deletes kept per message that has not arrived yet. */
         private const val MAX_EARLY_CHANGES = 8
