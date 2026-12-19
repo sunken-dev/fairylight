@@ -79,7 +79,7 @@ class TeamHomeWindowSizesTest {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
                 FairylightTheme {
-                    TeamHomeScreen(team = team, deviceSecure = !warned, ui = ui, actions = TeamActions(), onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {})
+                    TeamHomeScreen(team = team, deviceSecure = !warned, ui = ui, actions = TeamActions(find = {}), onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {})
                 }
             }
         }

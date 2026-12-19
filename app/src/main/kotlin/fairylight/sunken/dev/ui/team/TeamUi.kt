@@ -69,7 +69,8 @@ data class TeamActions(
     val withdrawPublicAlert: (MessageId) -> Unit = {},
     val assignBeacon: () -> Unit = {},
     val openNetwork: () -> Unit = {},
-    val find: (TeamAlert) -> Unit = {},
+    /** Opens the Find screen for a call; null where there is none, as in the team tour, and no Find button shows. */
+    val find: ((TeamAlert) -> Unit)? = null,
     val callTeam: (ZoneId) -> Unit = {},
     /** Keeps a held-back message (resolved, found) from going out. */
     val undo: () -> Unit = {},
