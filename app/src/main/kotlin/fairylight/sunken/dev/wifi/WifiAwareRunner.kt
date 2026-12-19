@@ -54,7 +54,9 @@ class WifiAwareRunner<R>(
 ) {
     private val sdkInt = Build.VERSION.SDK_INT
     private val hasFeature = hasWifiAware(context.packageManager)
-    private val supported = sdkInt >= Build.VERSION_CODES.TIRAMISU && hasFeature
+
+    /** Whether this phone can run the Wi-Fi range extender at all: Android 13 or later with Wi-Fi Aware. */
+    internal val supported = sdkInt >= Build.VERSION_CODES.TIRAMISU && hasFeature
     private val idle = if (supported) OFF else NOT_SUPPORTED
 
     private val _state = MutableStateFlow(idle)

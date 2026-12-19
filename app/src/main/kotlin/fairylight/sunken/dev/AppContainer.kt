@@ -7,7 +7,6 @@ import fairylight.sunken.dev.team.NoteCenter
 import kotlinx.coroutines.flow.first
 import fairylight.sunken.dev.team.AlertPrefs
 import android.content.Context
-import android.os.Build
 import android.os.SystemClock
 import android.util.Log
 import com.google.crypto.tink.Aead
@@ -27,7 +26,6 @@ import fairylight.core.aware.AwareLink
 import fairylight.core.aware.AwarePort
 import fairylight.sunken.dev.wifi.AndroidAwarePort
 import fairylight.sunken.dev.wifi.WifiAwareRunner
-import fairylight.sunken.dev.wifi.hasWifiAware
 import fairylight.core.PeerId
 import fairylight.core.followNode
 import fairylight.core.practice.PracticeSession
@@ -136,18 +134,26 @@ class AppContainer(
         wallClock,
     )
 
+    /** What both radios tell nearby phones about this one: tonight's event, an open call, the anchor zone. */
+    private val ownEvent: () -> EventId? = { events.mode.value.event?.eventId }
+    private val ownAlertOpen: () -> Boolean = { advertisesOpenCall(realTracker.state.value, clock.nowMillis()) }
+    private val ownAnchorZone: () -> ZoneId? = { anchorZone.value }
+
+    /** Logs a radio's line to logcat and to the technical log under [area]. */
+    private fun radioLog(area: String): (String) -> Unit = {
+        Log.i(LOG_TAG, it)
+        techLog.log(area, it)
+    }
+
     /** The phone's Bluetooth radio; idle until [startRadio] (setup done, permissions granted). */
     val radio: BleRadio = BleRadio(
         context = context.applicationContext,
         clock = clock,
         scope = appScope,
-        log = {
-            Log.i(LOG_TAG, it)
-            techLog.log("radio", it)
-        },
-        ownEvent = { events.mode.value.event?.eventId },
-        ownAlertOpen = { advertisesOpenCall(realTracker.state.value, clock.nowMillis()) },
-        anchorZone = { anchorZone.value },
+        log = radioLog("radio"),
+        ownEvent = ownEvent,
+        ownAlertOpen = ownAlertOpen,
+        anchorZone = ownAnchorZone,
         replyVerifier = { lifecycle.replyVerifier },
         answerUwb = { uwbResponder.answer(it) },
     )
@@ -160,35 +166,16 @@ class AppContainer(
             clock = clock,
             scope = appScope,
             port = port,
-            ownEvent = { events.mode.value.event?.eventId },
-            ownAlertOpen = { advertisesOpenCall(realTracker.state.value, clock.nowMillis()) },
-            anchorZone = { anchorZone.value },
-            log = {
-                Log.i(LOG_TAG, it)
-                techLog.log("wifi", it)
-            },
+            ownEvent = ownEvent,
+            ownAlertOpen = ownAlertOpen,
+            anchorZone = ownAnchorZone,
+            log = radioLog("wifi"),
             random = random.asKotlinRandom(),
         )
-        val runner = WifiAwareRunner(
-            context.applicationContext,
-            link,
-            settings.wifiRangeExtender,
-            appScope,
-            log = {
-                Log.i(LOG_TAG, it)
-                techLog.log("wifi", it)
-            },
-        )
-        return Wifi(link, runner)
+        return Wifi(link, WifiAwareRunner(context.applicationContext, link, settings.wifiRangeExtender, appScope, log = radioLog("wifi")))
     }
 
-    private val wifi: Wifi<*> = wifiOver(
-        wifiPort ?: AndroidAwarePort(context.applicationContext) {
-            Log.i(LOG_TAG, it)
-            techLog.log("wifi", it)
-        },
-        context,
-    )
+    private val wifi: Wifi<*> = wifiOver(wifiPort ?: AndroidAwarePort(context.applicationContext, radioLog("wifi")), context)
 
     /** The mesh's Wi-Fi radio, beside [radio]; idle until [wifiRunner] (or a test) starts it. */
     val wifiLink: AwareLink<*> get() = wifi.link
@@ -196,13 +183,9 @@ class AppContainer(
     /** Starts and stops [wifiLink] with the mesh, as the setting and the phone allow. */
     val wifiRunner: WifiAwareRunner<*> get() = wifi.runner
 
-    /** Whether this phone can run the Wi-Fi range extender at all (Android 13 or later with Wi-Fi Aware). */
-    val wifiAwareHere: Boolean =
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && hasWifiAware(context.packageManager)
-
     /** The Wi-Fi range extender setting (Settings); null on phones that cannot offer it. */
     val wifiRangeExtender: StateFlow<Boolean?> by lazy {
-        if (wifiAwareHere) settings.wifiRangeExtender.map<Boolean, Boolean?> { it }.stateIn(appScope, SharingStarted.Eagerly, true)
+        if (wifi.runner.supported) settings.wifiRangeExtender.map<Boolean, Boolean?> { it }.stateIn(appScope, SharingStarted.Eagerly, true)
         else MutableStateFlow(null)
     }
 
