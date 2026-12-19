@@ -3,6 +3,7 @@ package fairylight.sunken.dev.ui.organizer
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.click
@@ -197,9 +198,57 @@ class CodesScreenTest {
         rule.onNode(androidx.compose.ui.test.hasText("Guest code via NFC") and live).assertIsDisplayed()
     }
 
-    private fun withNfc() {
-        org.robolectric.Shadows.shadowOf(androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>().packageManager)
-            .setSystemFeature(android.content.pm.PackageManager.FEATURE_NFC_HOST_CARD_EMULATION, true)
+    private val app get() = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+
+    /** A phone that can hand over codes by NFC, with NFC switched [on] or off. */
+    private fun withNfc(on: Boolean = true) {
+        org.robolectric.Shadows.shadowOf(app.packageManager).setSystemFeature(android.content.pm.PackageManager.FEATURE_NFC_HOST_CARD_EMULATION, true)
+        org.robolectric.shadows.ShadowNfcAdapter.setNfcHardwareExists(true)
+        org.robolectric.Shadows.shadowOf(android.nfc.NfcAdapter.getDefaultAdapter(app)).setEnabled(on)
+    }
+
+    /** NFC switched on or off in the system settings, as the NFC stack announces it. */
+    private fun nfcTurns(on: Boolean) {
+        org.robolectric.Shadows.shadowOf(android.nfc.NfcAdapter.getDefaultAdapter(app)).setEnabled(on)
+        val state = if (on) android.nfc.NfcAdapter.STATE_ON else android.nfc.NfcAdapter.STATE_OFF
+        rule.runOnIdle { app.sendBroadcast(android.content.Intent(android.nfc.NfcAdapter.ACTION_ADAPTER_STATE_CHANGED).putExtra(android.nfc.NfcAdapter.EXTRA_ADAPTER_STATE, state)) }
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+        rule.waitForIdle()
+    }
+
+    @Test
+    fun with_nfc_off_the_popup_says_so_and_leads_to_the_nfc_settings() {
+        var nfcOn by androidx.compose.runtime.mutableStateOf(false)
+        rule.setContent {
+            FairylightTheme { CodesContent(team = team, onShareEntrance = {}, onNewVersion = {}, offerByNfc = true, nfcOn = nfcOn, onTurnOnNfc = { calls += "nfc settings" }) }
+        }
+
+        rule.onNodeWithText("NFC is off").assertIsDisplayed()
+        rule.onNodeWithText("Guest code via NFC").assertDoesNotExist()
+        val code = rule.onNodeWithContentDescription("Guest code for Kellerparty").getBoundsInRoot()
+        rule.onNodeWithContentDescription("Turn on NFC").assertIsDisplayed().assert(androidx.compose.ui.test.hasText("Turn on")).performClick()
+        assertEquals(listOf("nfc settings"), calls)
+
+        nfcOn = true
+        rule.onNodeWithText("Guest code via NFC").assertIsDisplayed()
+        rule.onNodeWithText("NFC is off").assertDoesNotExist()
+        assertEquals("nothing moves", code, rule.onNodeWithContentDescription("Guest code for Kellerparty").getBoundsInRoot())
+    }
+
+    @Test
+    fun the_popup_follows_nfc_being_switched_on_and_off_while_the_screen_shows() {
+        withNfc(on = false)
+        showWholeScreen()
+
+        rule.onNodeWithText("NFC is off").assertIsDisplayed()
+        nfcTurns(on = true)
+        rule.onNodeWithText("Guest code via NFC").assertIsDisplayed()
+        nfcTurns(on = false)
+        rule.onNodeWithText("NFC is off").assertIsDisplayed()
+
+        rule.onNodeWithText("Turn on").performClick()
+        val opened = org.robolectric.Shadows.shadowOf(app as android.app.Application).nextStartedActivity
+        assertEquals(android.provider.Settings.ACTION_NFC_SETTINGS, opened?.action)
     }
 
     /** The popup floats above "Go to event", over neither the code nor, once scrolled to the end, the last button. */

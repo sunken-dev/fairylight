@@ -5,6 +5,14 @@ import fairylight.sunken.dev.ui.common.StickyBar
 import fairylight.sunken.dev.ui.common.transparentBarColors
 import androidx.compose.ui.graphics.Color
 import android.content.pm.PackageManager
+import android.content.ActivityNotFoundException
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.nfc.NfcAdapter
+import android.provider.Settings
+import androidx.core.content.ContextCompat
 import android.view.WindowManager
 import fairylight.sunken.dev.nfc.NfcInvite
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -124,6 +132,8 @@ fun CodesScreen(team: TeamCode, onNewVersion: () -> Unit, onBack: () -> Unit, on
             modifier = Modifier.padding(padding),
             onShareTeam = { shareTeamQr(context, it, teamShareTitle, resources.getString(R.string.team_share_message, team.event.name)) },
             offerByNfc = remember { context.packageManager.hasSystemFeature(PackageManager.FEATURE_NFC_HOST_CARD_EMULATION) },
+            nfcOn = rememberNfcOn(),
+            onTurnOnNfc = { openNfcSettings(context) },
         )
     }
 }
@@ -138,6 +148,9 @@ fun CodesContent(
     onShareTeam: (String) -> Unit = {},
     /** Whether this phone can hand over the code on screen by NFC (host card emulation). */
     offerByNfc: Boolean = false,
+    /** Whether NFC is switched on; while it is off, nothing goes out and the popup says so. */
+    nfcOn: Boolean = true,
+    onTurnOnNfc: () -> Unit = {},
 ) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var confirming by rememberSaveable { mutableStateOf(false) }
@@ -224,6 +237,8 @@ fun CodesContent(
         if (offerByNfc) {
             NfcSlot(
                 sharing = if (!byNfc) null else stringResource(if (isTeam) R.string.codes_nfc_team_on else R.string.codes_nfc_guest_on),
+                nfcOn = nfcOn,
+                onTurnOn = onTurnOnNfc,
                 onStart = {
                     if (isTeam) {
                         confirmingNfc = true
@@ -346,24 +361,43 @@ private fun UprightCodes(room: Dp, tabs: @Composable () -> Unit, code: @Composab
 
 /**
  * Where the code on screen is handed over by NFC, below it and its buttons: while the code goes out
- * ([sharing]: what goes), a popup with Stop; otherwise the button that starts it. Every form it
- * takes is measured, so it keeps the height of the tallest from the first frame on and nothing moves
- * when one takes the place of another. Screen readers hear the popup politely; the live region stays
- * composed while the button shows, so each popup is announced.
+ * ([sharing]: what goes), a popup with Stop, or, while NFC is off, one that says so and leads to
+ * turning it on; otherwise the button that starts it. Every form it takes is measured, so it keeps
+ * the height of the tallest from the first frame on and nothing moves when one takes the place of
+ * another. Screen readers hear the popup politely; the live region stays composed while the button
+ * shows, so each popup is announced. [stopFocus] focuses the popup's button.
  */
 @Composable
-private fun NfcSlot(sharing: String?, onStart: () -> Unit, onStop: () -> Unit, startFocus: FocusRequester, stopFocus: FocusRequester) {
-    val forms = listOf(stringResource(R.string.codes_nfc_guest_on), stringResource(R.string.codes_nfc_team_on))
+private fun NfcSlot(
+    sharing: String?,
+    nfcOn: Boolean,
+    onTurnOn: () -> Unit,
+    onStart: () -> Unit,
+    onStop: () -> Unit,
+    startFocus: FocusRequester,
+    stopFocus: FocusRequester,
+) {
+    val stop = NfcAction(stringResource(R.string.codes_nfc_stop), stringResource(R.string.codes_nfc_stop_description), onStop)
+    val turnOn = NfcAction(stringResource(R.string.codes_nfc_turn_on), stringResource(R.string.codes_nfc_turn_on_description), onTurnOn)
+    val forms = listOf(
+        stringResource(R.string.codes_nfc_guest_on) to stop,
+        stringResource(R.string.codes_nfc_team_on) to stop,
+        stringResource(R.string.codes_nfc_off) to turnOn,
+    )
     Layout(
         contents = listOf(
             {
                 Box(Modifier.liveArea()) {
-                    if (sharing != null) NfcPopup(sharing, onStop, stopFocus) else NfcStartButton(onStart, Modifier.focusRequester(startFocus))
+                    when {
+                        sharing == null -> NfcStartButton(onStart, Modifier.focusRequester(startFocus))
+                        nfcOn -> NfcPopup(sharing, stop, stopFocus)
+                        else -> NfcPopup(stringResource(R.string.codes_nfc_off), turnOn, stopFocus)
+                    }
                 }
             },
             {
                 // Measured only: never placed, never read.
-                forms.forEach { Box(Modifier.clearAndSetSemantics {}) { NfcPopup(it, onStop = {}) } }
+                forms.forEach { (text, action) -> Box(Modifier.clearAndSetSemantics {}) { NfcPopup(text, action) } }
                 Box(Modifier.clearAndSetSemantics {}) { NfcStartButton(onClick = {}) }
             },
         ),
@@ -377,17 +411,19 @@ private fun NfcSlot(sharing: String?, onStart: () -> Unit, onStop: () -> Unit, s
     }
 }
 
-/** What goes out by NFC right now ([text]), with Stop, which [stopFocus] can focus. */
+/** The popup's one button: [label] on show, [description] for screen readers. */
+private class NfcAction(val label: String, val description: String, val onClick: () -> Unit)
+
+/** What goes out by NFC right now, or that NFC is off ([text]), with its [action], which [focus] can focus. */
 @Composable
-private fun NfcPopup(text: String, onStop: () -> Unit, stopFocus: FocusRequester? = null) {
+private fun NfcPopup(text: String, action: NfcAction, focus: FocusRequester? = null) {
     Snackbar(
         action = {
-            val stopLabel = stringResource(R.string.codes_nfc_stop_description)
             TextButton(
-                onClick = onStop,
+                onClick = action.onClick,
                 colors = ButtonDefaults.textButtonColors(contentColor = SnackbarDefaults.actionColor),
-                modifier = (if (stopFocus != null) Modifier.focusRequester(stopFocus) else Modifier).semantics { contentDescription = stopLabel },
-            ) { Text(stringResource(R.string.codes_nfc_stop)) }
+                modifier = (if (focus != null) Modifier.focusRequester(focus) else Modifier).semantics { contentDescription = action.description },
+            ) { Text(action.label) }
         },
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -449,6 +485,36 @@ private fun NewVersionDialog(onCreate: () -> Unit, onDismiss: () -> Unit) {
         confirmButton = {},
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.bulb_confirm_cancel)) } },
     )
+}
+
+/** Whether NFC is switched on, kept up to date while the screen is in front. */
+@Composable
+private fun rememberNfcOn(): Boolean {
+    val context = LocalContext.current
+    val adapter = remember(context) { NfcAdapter.getDefaultAdapter(context) }
+    var on by remember { mutableStateOf(adapter?.isEnabled == true) }
+    LifecycleResumeEffect(adapter) {
+        on = adapter?.isEnabled == true
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                on = intent.getIntExtra(NfcAdapter.EXTRA_ADAPTER_STATE, NfcAdapter.STATE_OFF) == NfcAdapter.STATE_ON
+            }
+        }
+        // Sent by the NFC stack, a privileged app rather than the system itself, so only an exported
+        // receiver hears it; it is a protected broadcast, which no other app can send.
+        ContextCompat.registerReceiver(context, receiver, IntentFilter(NfcAdapter.ACTION_ADAPTER_STATE_CHANGED), ContextCompat.RECEIVER_EXPORTED)
+        onPauseOrDispose { context.unregisterReceiver(receiver) }
+    }
+    return on
+}
+
+/** The system's NFC switch; where a phone has no such page, its wireless settings. */
+private fun openNfcSettings(context: Context) {
+    try {
+        context.startActivity(Intent(Settings.ACTION_NFC_SETTINGS))
+    } catch (_: ActivityNotFoundException) {
+        context.startActivity(Intent(Settings.ACTION_WIRELESS_SETTINGS))
+    }
 }
 
 /** The team code must never be captured: no screenshots, no recents preview while it is shown. */
