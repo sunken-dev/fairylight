@@ -406,19 +406,52 @@ class CodesScreenTest {
         assertTrue("$button right of the code: $code, $target", code.right <= target.left)
     }
 
-    private fun held_sideways_shows_the_whole_code_left_of_tabs_and_buttons(fontScale: Float) {
+    /** [text] is on screen in full between the top bar and "Go to event", once scrolled to if it scrolls, and right of the code. */
+    private fun assertInFullBeside(description: String, text: String) {
+        val node = rule.onNodeWithText(text)
+        if (node.getBoundsInRoot().height < node.getUnclippedBoundsInRoot().height - 0.5.dp) node.performScrollTo()
+        val shown = node.assertIsDisplayed().getBoundsInRoot()
+        val whole = node.getUnclippedBoundsInRoot()
+        val topBar = rule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.PaneTitle)).getBoundsInRoot()
+        val goToEvent = rule.onNodeWithText("Go to event").getBoundsInRoot()
+        val code = rule.onNodeWithContentDescription(description).getBoundsInRoot()
+        assertEquals("'$text' not cut: $shown of $whole", whole.height.value, shown.height.value, 0.5f)
+        assertTrue("'$text' between the bars: $whole, $topBar, $goToEvent", whole.top >= topBar.bottom - 0.5.dp && whole.bottom <= goToEvent.top + 0.5.dp)
+        assertTrue("'$text' right of the code: $code, $whole", code.right <= whole.left)
+    }
+
+    private fun held_sideways_shows_the_whole_code_left_of_tabs_and_buttons(fontScale: Float, nfc: Boolean = false) {
+        if (nfc) withNfc()
         showWholeScreen(fontScale)
 
         assertWholeCodeFillsTheHeight("Guest code for Kellerparty")
         assertBeside("Guest code for Kellerparty", "Team code")
         assertBeside("Guest code for Kellerparty", "Share")
+        if (nfc) {
+            listOf("Guest code", "Team code", "Share", "Guest code via NFC", "Stop").forEach { assertInFullBeside("Guest code for Kellerparty", it) }
+        }
         rule.onNodeWithText("Team code").performScrollTo().performClick()
         assertWholeCodeFillsTheHeight("Team code for Kellerparty")
         rule.onNodeWithText("Anyone with the code acts as the team", substring = true).performScrollTo().assertIsDisplayed()
         assertBeside("Team code for Kellerparty", "Share or print the team code")
         assertBeside("Team code for Kellerparty", "New team code version")
+        if (nfc) {
+            listOf("Team code", "Share or print the team code", "New team code version", "Share by NFC").forEach { assertInFullBeside("Team code for Kellerparty", it) }
+        }
         assertWholeCodeFillsTheHeight("Team code for Kellerparty")
     }
+
+    @Test
+    @Config(qualifiers = "w640dp-h360dp-land")
+    fun held_sideways_on_a_small_phone_with_nfc_the_tabs_buttons_and_nfc_are_in_reach() = held_sideways_shows_the_whole_code_left_of_tabs_and_buttons(1f, nfc = true)
+
+    @Test
+    @Config(qualifiers = "w640dp-h360dp-land")
+    fun held_sideways_on_a_small_phone_with_nfc_and_large_text_the_tabs_buttons_and_nfc_are_in_reach() = held_sideways_shows_the_whole_code_left_of_tabs_and_buttons(2f, nfc = true)
+
+    @Test
+    @Config(qualifiers = "w800dp-h360dp-land")
+    fun held_sideways_with_nfc_and_large_text_the_tabs_buttons_and_nfc_are_in_reach() = held_sideways_shows_the_whole_code_left_of_tabs_and_buttons(2f, nfc = true)
 
     @Test
     @Config(qualifiers = "w800dp-h360dp-land")
