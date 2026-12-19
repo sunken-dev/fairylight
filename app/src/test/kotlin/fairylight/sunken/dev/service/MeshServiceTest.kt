@@ -2,6 +2,8 @@ package fairylight.sunken.dev.service
 
 import android.app.Notification
 import android.app.NotificationManager
+import android.content.pm.PackageManager
+import android.os.Build
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import fairylight.core.EventId
@@ -31,6 +33,7 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ServiceController
+import org.robolectric.util.ReflectionHelpers
 
 /** The background mesh service on the app's container, on virtual time. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -160,6 +163,36 @@ class MeshServiceTest {
 
         assertTrue(service.stopped())
         assertNull(container.currentEvent.value)
+    }
+
+    /** Runs [test] as on a phone with Android 13 and Wi-Fi Aware, where the Wi-Fi runner has work to do. */
+    private fun onWifiAwarePhone(test: () -> Unit) {
+        val imageSdk = Build.VERSION.SDK_INT
+        ReflectionHelpers.setStaticField(Build.VERSION::class.java, "SDK_INT", Build.VERSION_CODES.TIRAMISU)
+        shadowOf(app.packageManager).setSystemFeature(PackageManager.FEATURE_WIFI_AWARE, true)
+        try {
+            test()
+        } finally {
+            ReflectionHelpers.setStaticField(Build.VERSION::class.java, "SDK_INT", imageSdk)
+        }
+    }
+
+    @Test
+    fun the_wifi_runner_starts_with_the_mesh_and_stops_when_it_ends() = onWifiAwarePhone {
+        withService { container, service ->
+            container.joinAsGuest()
+            val beforeStart = container.wifiRunner.state.value
+
+            service.create().startCommand(0, 1)
+            runCurrent()
+            val whileRunning = container.wifiRunner.state.value
+            service.destroy()
+            runCurrent()
+
+            assertEquals("off", beforeStart)
+            assertEquals("no permission", whileRunning)
+            assertEquals("off", container.wifiRunner.state.value)
+        }
     }
 
     @Test

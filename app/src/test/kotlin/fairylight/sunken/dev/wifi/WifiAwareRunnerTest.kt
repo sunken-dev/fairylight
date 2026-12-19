@@ -130,6 +130,29 @@ class WifiAwareRunnerTest {
         assertFalse(plainPhone.linkRunning)
     }
 
+    private fun awareReceivers() = shadowOf(context).getReceiversForIntent(Intent(WifiAwareManager.ACTION_WIFI_AWARE_STATE_CHANGED))
+
+    @Test
+    fun below_android_13_the_runner_registers_no_receiver() = runTest {
+        withNearbyWifiPermission()
+        withWifiAware()
+        runningOn(Build.VERSION_CODES.S_V2)
+        val olderPhone = phone()
+        olderPhone.runner.start()
+        runCurrent()
+        val olderReceivers = awareReceivers().size
+        olderPhone.runner.stop()
+
+        runningOn(Build.VERSION_CODES.TIRAMISU)
+        val newerPhone = phone()
+        newerPhone.runner.start()
+        runCurrent()
+
+        assertEquals(0, olderReceivers)
+        assertEquals(1, awareReceivers().size)
+        newerPhone.runner.stop()
+    }
+
     @Test
     fun the_runner_stops_the_link_when_the_setting_turns_off() = runTest {
         runningOn(Build.VERSION_CODES.TIRAMISU)
