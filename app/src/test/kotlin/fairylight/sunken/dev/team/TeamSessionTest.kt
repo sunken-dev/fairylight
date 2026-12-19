@@ -168,7 +168,11 @@ class TeamSessionTest {
 
         val session = TeamSession(team, teamNode, backgroundScope, world.clock, reporterName = { "Kim" }, fallbackName = { "Team" }, random = Random(1), memberId = 1,
             wallClock = { wallStart + testScheduler.currentTime }, chatBefore = kept, onChat = { handedOn += it })
+        // Notifications take what a new session shows as known, so the kept chat must be shown at once.
+        val notes = TeamNotes(myMember = 1, isOwn = session::isOwn)
+        notes.update(TeamState(session.inbox.alerts.value, broadcasts = session.board.broadcasts.value))
         runCurrent()
+        val news = notes.update(TeamState(session.inbox.alerts.value, broadcasts = session.board.broadcasts.value))
 
         val chat = session.board.broadcasts.value
         assertEquals(listOf(wrong.id to "", reply.id to "On my way", hello.id to "Bar is full, use door 2"), chat.map { it.id to it.text })
@@ -176,6 +180,7 @@ class TeamSessionTest {
         assertEquals(listOf("👍"), chat.single { it.id == hello.id }.reactions.map { it.emoji })
         assertEquals(listOf(reply.id), session.board.pinned.value.map { it.id })
         assertEquals(false, session.inbox.ringing.value)
+        assertEquals(emptyList<NoteChange>(), news)
         assertEquals(emptyList<fairylight.core.team.TeamMessage>(), handedOn)
         val sent = teamNode.held().mapNotNull { session.readTeam(it.body) }
         assertTrue(sent.toString(), sent.all { it is fairylight.core.team.TeamMessage.Status })

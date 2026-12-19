@@ -136,7 +136,7 @@ class TeamSession(
         // (its guest never learns it was resolved) and must not ring again.
         resolvedBefore.forEach(::apply)
         // Shown only: these were applied and kept before the restart, so nothing is sent or handed on again.
-        chatBefore.forEach(board::onMessage)
+        board.onMessages(chatBefore)
         scope.launch(start = CoroutineStart.UNDISPATCHED) { node.delivered.collect(::onDelivered) }
         // Messages that arrived before this session existed (e.g. while the phone was a guest, or
         // before a rejoin) are never delivered again: read them once. Readers ignore repeats by id.
