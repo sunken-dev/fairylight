@@ -1388,6 +1388,30 @@ class ChatTabTest {
         assertTrue(beforeNewest, "Kim, Meet at the bar" in beforeNewest && "3 of 3" in beforeNewest)
     }
 
+
+    /** Where the pinned label, the sender and the message start, in that order. */
+    private fun pinStarts(sender: String, text: String) =
+        listOf(hasText("Pinned message", substring = true), hasText(sender) and inPinnedBar, hasText(text) and inPinnedBar)
+            .map { rule.onNode(it, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.left }
+
+    /** At the density of a phone (2.25), where a start a few pixels off shows. */
+    @Test
+    @Config(qualifiers = "w480dp-h1066dp-360dpi")
+    fun the_pinned_label_sender_and_message_share_one_start_edge_once_a_turn_or_swipe_settles() {
+        pinBoth()
+        showChat(message(2, "On my way", from = "Sam", member = 4), message(1, "Meet at the bar", ago = 2 * minute))
+        rule.mainClock.autoAdvance = false
+        val first = pinStarts("Sam", "On my way")
+
+        rule.mainClock.advanceTimeBy(5_000)
+        val afterTurn = pinStarts("Kim", "Meet at the bar")
+        pinnedBar.performTouchInput { swipeLeft(startX = centerX + width / 4f, endX = left + width / 8f) }
+        rule.mainClock.advanceTimeBy(1_000)
+        val afterSwipe = pinStarts("Sam", "On my way")
+
+        for (starts in listOf(first, afterTurn, afterSwipe)) assertEquals("label, sender, message: $starts", 1, starts.distinct().size)
+    }
+
     private fun pinThree() {
         ui = ui.copy(pinned = listOf(PinnedMessage(MessageId(3), by = "Sam", atWall = now), PinnedMessage(MessageId(2), by = "Sam", atWall = now - 1), PinnedMessage(MessageId(1), by = "Sam", atWall = now - 2)))
     }
