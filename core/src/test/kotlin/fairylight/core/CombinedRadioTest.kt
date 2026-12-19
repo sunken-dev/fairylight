@@ -50,6 +50,16 @@ class CombinedRadioTest {
     }
 
     @Test
+    fun peers_start_with_the_radios_current_peers() = runTest {
+        val a = FakeRadio().apply { peers.value = setOf(PeerId(1)) }
+        val b = FakeRadio().apply { peers.value = setOf(PeerId(2)) }
+
+        val radio = combined(a, b)
+
+        assertEquals(setOf(PeerId(1), PeerId(2)), radio.peers.value)
+    }
+
+    @Test
     fun incoming_merges_both_radios() = runTest {
         val a = FakeRadio()
         val b = FakeRadio()
