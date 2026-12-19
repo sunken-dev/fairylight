@@ -22,6 +22,8 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.DpRect
 import org.robolectric.annotation.GraphicsMode
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasAnyDescendant
 import fairylight.sunken.dev.ui.theme.LocalReducedMotion
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.semantics.SemanticsActions
@@ -1150,7 +1152,7 @@ class ChatTabTest {
         showChat(message(2, "On my way", from = "Sam", member = 4), message(1, "Meet at the bar", ago = 2 * minute))
 
         val bar = rule.onNode(hasText("Pinned message", substring = true) and hasClickAction()).assertIsDisplayed()
-        bar.assert(hasText("Kim: Meet at the bar", substring = true))
+        bar.assert(hasText("Kim") and hasText("Meet at the bar"))
         assertTrue(bar.getBoundsInRoot().bottom <= bubble("On my way").getBoundsInRoot().top)
         bar.performClick()
 
@@ -1173,8 +1175,8 @@ class ChatTabTest {
         rule.mainClock.advanceTimeBy(5_000)
         val second = pinnedBar.fetchSemanticsNode().config[SemanticsProperties.Text].joinToString { it.text }
 
-        assertTrue(first, "Sam: On my way" in first && "1 of 2" in first)
-        assertTrue(second, "Kim: Meet at the bar" in second && "2 of 2" in second)
+        assertTrue(first, "Sam, On my way" in first && "1 of 2" in first)
+        assertTrue(second, "Kim, Meet at the bar" in second && "2 of 2" in second)
     }
 
     @Test
@@ -1190,8 +1192,8 @@ class ChatTabTest {
         rule.waitForIdle()
         val back = pinnedBar.fetchSemanticsNode().config[SemanticsProperties.Text].joinToString { it.text }
 
-        assertTrue(next, "Kim: Meet at the bar" in next && "2 of 2" in next)
-        assertTrue(back, "Sam: On my way" in back && "1 of 2" in back)
+        assertTrue(next, "Kim, Meet at the bar" in next && "2 of 2" in next)
+        assertTrue(back, "Sam, On my way" in back && "1 of 2" in back)
     }
 
     @Test
@@ -1206,8 +1208,8 @@ class ChatTabTest {
         rule.waitForIdle()
         val afterLast = pinnedBar.fetchSemanticsNode().config[SemanticsProperties.Text].joinToString { it.text }
 
-        assertTrue(beforeFirst, "Kim: Meet at the bar" in beforeFirst && "2 of 2" in beforeFirst)
-        assertTrue(afterLast, "Sam: On my way" in afterLast && "1 of 2" in afterLast)
+        assertTrue(beforeFirst, "Kim, Meet at the bar" in beforeFirst && "2 of 2" in beforeFirst)
+        assertTrue(afterLast, "Sam, On my way" in afterLast && "1 of 2" in afterLast)
     }
 
     @Test
@@ -1218,7 +1220,7 @@ class ChatTabTest {
 
         rule.mainClock.advanceTimeBy(10_000)
 
-        pinnedBar.assert(hasText("Sam: On my way", substring = true))
+        pinnedBar.assert(hasText("Sam") and hasText("On my way"))
     }
 
     @Test
@@ -1228,7 +1230,7 @@ class ChatTabTest {
 
         pinnedBar.performCustomAction("Next pinned message")
 
-        pinnedBar.assert(hasText("Kim: Meet at the bar", substring = true))
+        pinnedBar.assert(hasText("Kim") and hasText("Meet at the bar"))
     }
 
     @Test
@@ -1244,9 +1246,12 @@ class ChatTabTest {
 
     private val shownPin get() = pinnedBar.fetchSemanticsNode().config[SemanticsProperties.Text].joinToString { it.text }
 
-    /** How far the pinned line [text] sits from where the pins start; null while it is not the one on show. */
+    /** A text inside the pinned bar, not in the messages below it. */
+    private val inPinnedBar = hasAnyAncestor(hasClickAction() and hasAnyDescendant(hasText("Pinned message", substring = true)))
+
+    /** How far the pinned message [text] sits from where the pins start; null while it is not the one on show. */
     private fun shiftOf(text: String): Float? {
-        val line = rule.onAllNodes(hasText(text), useUnmergedTree = true).fetchSemanticsNodes().singleOrNull() ?: return null
+        val line = rule.onAllNodes(hasText(text) and inPinnedBar, useUnmergedTree = true).fetchSemanticsNodes().singleOrNull() ?: return null
         val label = rule.onNode(hasText("Pinned message", substring = true), useUnmergedTree = true).fetchSemanticsNode()
         return line.positionInRoot.x - label.positionInRoot.x
     }
@@ -1270,11 +1275,11 @@ class ChatTabTest {
         rule.mainClock.autoAdvance = false
 
         rule.mainClock.advanceTimeBy(4_000)
-        val settled = stepUntil { inPlace("Kim: Meet at the bar") }
+        val settled = stepUntil { inPlace("Meet at the bar") }
         rule.mainClock.advanceTimeBy(3_900)
-        val stillInPlace = inPlace("Kim: Meet at the bar")
-        val nextTurn = stepUntil { !inPlace("Kim: Meet at the bar") }
-        stepUntil { inPlace("Sam: On my way") }
+        val stillInPlace = inPlace("Meet at the bar")
+        val nextTurn = stepUntil { !inPlace("Meet at the bar") }
+        stepUntil { inPlace("On my way") }
 
         assertTrue(stillInPlace)
         // The turn's spring ends a few frames after its last visible pixel.
@@ -1290,8 +1295,8 @@ class ChatTabTest {
 
         rule.mainClock.advanceTimeBy(3_000)
         pinnedBar.performTouchInput { swipeLeft(startX = centerX + width / 4f, endX = left + width / 8f) }
-        val settled = stepUntil { inPlace("Kim: Meet at the bar") }
-        val nextTurn = stepUntil(maxMillis = 5_000) { !inPlace("Kim: Meet at the bar") }
+        val settled = stepUntil { inPlace("Meet at the bar") }
+        val nextTurn = stepUntil(maxMillis = 5_000) { !inPlace("Meet at the bar") }
 
         assertTrue("next turn ${nextTurn - settled} ms after the swipe settled", nextTurn - settled in 4_000L..4_100L)
     }
@@ -1304,8 +1309,8 @@ class ChatTabTest {
 
         rule.mainClock.advanceTimeBy(3_000)
         pinnedBar.performTouchInput { swipeLeft(startX = centerX, endX = centerX - width / 10f, durationMillis = 1_000) }
-        val settled = stepUntil { inPlace("Sam: On my way") }
-        val nextTurn = stepUntil(maxMillis = 5_000) { !inPlace("Sam: On my way") }
+        val settled = stepUntil { inPlace("On my way") }
+        val nextTurn = stepUntil(maxMillis = 5_000) { !inPlace("On my way") }
 
         assertTrue("next turn ${nextTurn - settled} ms after the swipe settled", nextTurn - settled in 4_000L..4_100L)
     }
@@ -1317,10 +1322,10 @@ class ChatTabTest {
         rule.mainClock.autoAdvance = false
 
         rule.mainClock.advanceTimeBy(4_000)
-        stepUntil { !inPlace("Sam: On my way") }
+        stepUntil { !inPlace("On my way") }
         pinnedBar.performTouchInput { swipeRight(startX = left + width / 4f, endX = right - width / 8f) }
-        val settled = stepUntil { inPlace("Sam: On my way") || inPlace("Kim: Meet at the bar") }
-        val shown = listOf("Sam: On my way", "Kim: Meet at the bar").single(::inPlace)
+        val settled = stepUntil { inPlace("On my way") || inPlace("Meet at the bar") }
+        val shown = listOf("On my way", "Meet at the bar").single(::inPlace)
         val nextTurn = stepUntil(maxMillis = 5_000) { !inPlace(shown) }
 
         assertTrue("next turn ${nextTurn - settled} ms after the swipe settled", nextTurn - settled in 4_000L..4_200L)
@@ -1333,12 +1338,12 @@ class ChatTabTest {
         rule.mainClock.autoAdvance = false
 
         pinnedBar.performTouchInput { down(center); moveBy(Offset(-width / 8f, 0f)) }
-        val held = shiftOf("Sam: On my way")
+        val held = shiftOf("On my way")
         rule.mainClock.advanceTimeBy(6_000)
-        val stillHeld = shiftOf("Sam: On my way")
+        val stillHeld = shiftOf("On my way")
         pinnedBar.performTouchInput { up() }
-        val settled = stepUntil { inPlace("Sam: On my way") }
-        val nextTurn = stepUntil(maxMillis = 5_000) { !inPlace("Sam: On my way") }
+        val settled = stepUntil { inPlace("On my way") }
+        val nextTurn = stepUntil(maxMillis = 5_000) { !inPlace("On my way") }
 
         assertTrue("moved by the finger: $held", held != null && held < 0f)
         assertEquals(held, stillHeld)
@@ -1360,9 +1365,9 @@ class ChatTabTest {
         rule.waitForIdle()
         val afterLast = shownPin
 
-        assertTrue(first, "Sam: On my way" in first && "1 of 2" in first)
-        assertTrue(beforeFirst, "Kim: Meet at the bar" in beforeFirst && "2 of 2" in beforeFirst)
-        assertTrue(afterLast, "Sam: On my way" in afterLast && "1 of 2" in afterLast)
+        assertTrue(first, "Sam, On my way" in first && "1 of 2" in first)
+        assertTrue(beforeFirst, "Kim, Meet at the bar" in beforeFirst && "2 of 2" in beforeFirst)
+        assertTrue(afterLast, "Sam, On my way" in afterLast && "1 of 2" in afterLast)
     }
 
     @Test
@@ -1379,8 +1384,8 @@ class ChatTabTest {
         rule.waitForIdle()
         val beforeNewest = shownPin
 
-        assertTrue(newest, "Lou: Bring ice" in newest && "1 of 3" in newest)
-        assertTrue(beforeNewest, "Kim: Meet at the bar" in beforeNewest && "3 of 3" in beforeNewest)
+        assertTrue(newest, "Lou, Bring ice" in newest && "1 of 3" in newest)
+        assertTrue(beforeNewest, "Kim, Meet at the bar" in beforeNewest && "3 of 3" in beforeNewest)
     }
 
     private fun pinThree() {
@@ -1411,7 +1416,7 @@ class ChatTabTest {
         val shown = List(4) { swipeToNext() }
 
         assertEquals(
-            listOf("Pinned message 2 of 3, Sam: On my way", "Pinned message 3 of 3, Kim: Meet at the bar", "Pinned message 1 of 3, Lou: Bring ice", "Pinned message 2 of 3, Sam: On my way"),
+            listOf("Pinned message 2 of 3, Sam, On my way", "Pinned message 3 of 3, Kim, Meet at the bar", "Pinned message 1 of 3, Lou, Bring ice", "Pinned message 2 of 3, Sam, On my way"),
             shown,
         )
     }
@@ -1423,7 +1428,7 @@ class ChatTabTest {
         val shown = List(4) { swipeToPrevious() }
 
         assertEquals(
-            listOf("Pinned message 3 of 3, Kim: Meet at the bar", "Pinned message 2 of 3, Sam: On my way", "Pinned message 1 of 3, Lou: Bring ice", "Pinned message 3 of 3, Kim: Meet at the bar"),
+            listOf("Pinned message 3 of 3, Kim, Meet at the bar", "Pinned message 2 of 3, Sam, On my way", "Pinned message 1 of 3, Lou, Bring ice", "Pinned message 3 of 3, Kim, Meet at the bar"),
             shown,
         )
     }
@@ -1436,22 +1441,59 @@ class ChatTabTest {
         showChat(message(2, longPin), message(1, "On my way", from = "Sam", member = 4, ago = 2 * minute), fontScale = fontScale, reducedMotion = reducedMotion)
     }
 
-    private fun pinLayout(line: String): TextLayoutResult {
+    private fun layoutOf(matcher: SemanticsMatcher): TextLayoutResult {
         val results = mutableListOf<TextLayoutResult>()
-        rule.onNode(hasText(line), useUnmergedTree = true).fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!.invoke(results)
+        rule.onNode(matcher, useUnmergedTree = true).fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!.invoke(results)
         return results.single()
     }
 
-    /** The pinned [line] on show takes at most two lines, none cut through, all inside the bar, which is on screen. */
-    private fun assertPinFits(line: String, inFull: Boolean = true) {
-        val layout = pinLayout(line)
-        val text = rule.onNode(hasText(line), useUnmergedTree = true).getUnclippedBoundsInRoot()
+    private fun pinLayout(text: String): TextLayoutResult = layoutOf(hasText(text) and inPinnedBar)
+
+    /**
+     * The pin on show: [sender] on a line of its own, uncut, and below it [text] on at most two lines, none cut
+     * through; both inside the bar, which is on screen.
+     */
+    private fun assertPinFits(sender: String, text: String, inFull: Boolean = true) {
+        val nameLayout = pinLayout(sender)
+        val layout = pinLayout(text)
+        val name = rule.onNode(hasText(sender) and inPinnedBar, useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val said = rule.onNode(hasText(text) and inPinnedBar, useUnmergedTree = true).getUnclippedBoundsInRoot()
         val bar = pinnedBar.getBoundsInRoot()
         val root = rule.onRoot().getBoundsInRoot()
-        assertTrue("'$line' on ${layout.lineCount} lines or cut through", layout.lineCount <= 2 && layout.multiParagraph.height <= layout.size.height)
-        if (inFull) assertTrue("'$line' cut short", !layout.didOverflowHeight && !layout.isLineEllipsized(layout.lineCount - 1))
-        assertTrue("$text within the bar $bar", text.left >= bar.left && text.right <= bar.right && text.top >= bar.top && text.bottom <= bar.bottom)
+        assertTrue("'$sender' on one line, in full", nameLayout.lineCount == 1 && !nameLayout.didOverflowHeight && !nameLayout.isLineEllipsized(0))
+        assertTrue("'$sender' above '$text': $name, $said", name.bottom <= said.top && name.left == said.left)
+        assertTrue("'$text' on ${layout.lineCount} lines or cut through", layout.lineCount <= 2 && layout.multiParagraph.height <= layout.size.height)
+        if (inFull) assertTrue("'$text' cut short", !layout.didOverflowHeight && !layout.isLineEllipsized(layout.lineCount - 1))
+        for (part in listOf(name, said)) {
+            assertTrue("$part within the bar $bar", part.left >= bar.left && part.right <= bar.right && part.top >= bar.top && part.bottom <= bar.bottom)
+        }
         assertTrue("$bar on screen $root", bar.left >= root.left && bar.right <= root.right && bar.top >= root.top && bar.bottom <= root.bottom)
+    }
+
+    @Test
+    fun the_pinned_sender_stands_above_the_message_in_the_bubbles_name_style() {
+        pinBoth()
+        showChat(message(2, "On my way", from = "Sam", member = 4), message(1, "Meet at the bar", ago = 2 * minute), reducedMotion = true)
+
+        assertPinFits("Sam", "On my way")
+        val inBar = layoutOf(hasText("Sam") and inPinnedBar).layoutInput.style
+        val inBubble = layoutOf(hasText("Sam") and inPinnedBar.not() and SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult)).layoutInput.style
+        assertEquals(inBubble.fontSize, inBar.fontSize)
+        assertEquals(inBubble.fontWeight, inBar.fontWeight)
+        assertEquals(inBubble.color, inBar.color)
+        // Still one stop for screen readers, with the sender before the message.
+        assertEquals("Pinned message 1 of 2, Sam, On my way", shownPin)
+    }
+
+    @Test
+    @Config(qualifiers = "w850dp-h400dp-land")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun the_pins_stay_readable_sideways_with_large_text() {
+        pinLongAndShort(fontScale = 1.5f, reducedMotion = true)
+
+        assertPinFits("Kim", longPin, inFull = false)
+        swipeToNext()
+        assertPinFits("Sam", "On my way")
     }
 
     @Test
@@ -1460,16 +1502,16 @@ class ChatTabTest {
         pinLongAndShort()
         rule.mainClock.autoAdvance = false
         val bar = pinnedBar.getBoundsInRoot()
-        val lines = pinLayout("Kim: $longPin").lineCount
-        assertPinFits("Kim: $longPin")
+        val lines = pinLayout(longPin).lineCount
+        assertPinFits("Kim", longPin)
 
         rule.mainClock.advanceTimeBy(4_000)
         val during = mutableListOf<DpRect>()
-        stepUntil { during += pinnedBar.getBoundsInRoot(); inPlace("Sam: On my way") }
+        stepUntil { during += pinnedBar.getBoundsInRoot(); inPlace("On my way") }
 
         assertEquals(2, lines)
         assertTrue("the bar moved or changed its height from $bar: ${during.distinct()}", during.all { it == bar })
-        assertPinFits("Sam: On my way")
+        assertPinFits("Sam", "On my way")
     }
 
     @Test
@@ -1478,20 +1520,20 @@ class ChatTabTest {
     fun the_pins_are_shown_in_full_on_a_phone_held_sideways() {
         pinLongAndShort(reducedMotion = true)
 
-        assertPinFits("Kim: $longPin")
+        assertPinFits("Kim", longPin)
         swipeToNext()
-        assertPinFits("Sam: On my way")
+        assertPinFits("Sam", "On my way")
     }
 
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun the_pins_stay_readable_with_large_text() {
         pinLongAndShort(fontScale = 1.5f, reducedMotion = true)
-        val lines = pinLayout("Kim: $longPin").lineCount
+        val lines = pinLayout(longPin).lineCount
 
-        assertPinFits("Kim: $longPin", inFull = false)
+        assertPinFits("Kim", longPin, inFull = false)
         swipeToNext()
-        assertPinFits("Sam: On my way")
+        assertPinFits("Sam", "On my way")
         assertEquals(2, lines)
     }
 
@@ -1537,7 +1579,7 @@ class ChatTabTest {
         rule.waitForIdle()
 
         assertTrue(before, "2 of 3" in before)
-        assertTrue(shownPin, "Sam: On my way" in shownPin && "2 of 3" in shownPin)
+        assertTrue(shownPin, "Sam, On my way" in shownPin && "2 of 3" in shownPin)
     }
 
     @Test
