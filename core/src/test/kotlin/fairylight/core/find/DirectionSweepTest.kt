@@ -48,6 +48,23 @@ class DirectionSweepTest {
     }
 
     @Test
+    fun the_bearing_wraps_across_north_also_when_the_peak_is_off_north() {
+        for (peak in listOf(350, 10)) {
+            val direction = assertIs<SweepResult.Direction>(sweepOf(0 until 360 step 10, peakAt(peak)).result())
+
+            assertTrue(abs(relativeBearing(direction.bearingDegrees, peak.toFloat())) <= 15f, "peak $peak, bearing ${direction.bearingDegrees}")
+        }
+    }
+
+    @Test
+    fun equally_strong_sectors_on_both_sides_of_north_point_north_not_south() {
+        val result = sweepOf(0 until 360 step 10) { h -> if (h >= 330 || h < 30) -60 else -70 }.result()
+
+        val direction = assertIs<SweepResult.Direction>(result)
+        assertTrue(abs(relativeBearing(direction.bearingDegrees, 0f)) <= 1f, "bearing ${direction.bearingDegrees}")
+    }
+
+    @Test
     fun one_outlier_among_three_samples_does_not_move_its_sector() {
         val sweep = DirectionSweep()
         for (sector in 0 until 12) {
