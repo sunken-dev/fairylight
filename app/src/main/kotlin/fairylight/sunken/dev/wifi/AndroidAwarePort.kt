@@ -49,7 +49,6 @@ class AwareRef internal constructor(internal val session: DiscoverySession, inte
  *
  * The caller checks the permissions first ([WifiAwareRunner]).
  */
-@SuppressLint("MissingPermission") // The runner starts the link only with NEARBY_WIFI_DEVICES granted.
 class AndroidAwarePort(context: Context, private val log: (String) -> Unit) : AwarePort<AwareRef> {
     private val manager: WifiAwareManager? = context.getSystemService(WifiAwareManager::class.java)
     private val handler = Handler(Looper.getMainLooper())
@@ -78,6 +77,7 @@ class AndroidAwarePort(context: Context, private val log: (String) -> Unit) : Aw
     @Volatile private var subscribing: Discovery? = null
 
     /** Starts whichever session is not running, the subscription first, so a failing update of the publication never holds it back. */
+    @SuppressLint("MissingPermission") // Publishing and subscribing need NEARBY_WIFI_DEVICES; the runner starts the link only with it granted.
     override suspend fun publish(serviceInfo: ByteArray, eventTag: Short) = operations.withLock {
         if (eventTag != tag) closeDiscovery()
         tag = eventTag
