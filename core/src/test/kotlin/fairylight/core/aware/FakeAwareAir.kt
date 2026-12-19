@@ -16,15 +16,26 @@ import kotlin.random.Random
 /**
  * A simulated Wi-Fi Aware medium for tests. Ports hear each other only while linked and
  * publishing. Discovery ignores the match filter, so links must turn away other events
- * themselves. A send takes [sendMillis] ([SEND_MILLIS] unless a test says otherwise) and is
+ * themselves. With [twoSessions], each phone has a publish and a subscribe session, as on
+ * Android: a discovery shows a peer in the subscription, a message sent through one session
+ * arrives in the other's opposite session, and so one peer comes with a handle per session. A send takes [sendMillis] ([SEND_MILLIS] unless a test says otherwise) and is
  * acknowledged exactly when the message was delivered; it is lost with [lossRate] (the sender
  * sees a failure) or by [blocks], and with [duplicateRate] delivered a second time up to
  * [COPY_DELAY_MILLIS] later, after newer messages. Loss and duplication come from a seeded
  * [Random], so runs repeat. While [paused], sends wait; a send that [hangs] never gets an
  * answer. Not thread-safe: for single-threaded test dispatchers.
  */
-class FakeAwareAir(private val scope: CoroutineScope, private val clock: MonotonicClock, seed: Int = 1) {
-    data class Handle(val address: Int)
+class FakeAwareAir(
+    private val scope: CoroutineScope,
+    private val clock: MonotonicClock,
+    seed: Int = 1,
+    private val twoSessions: Boolean = false,
+) {
+    /** The session of its own a phone sees a peer in: its only one, or its publication or subscription. */
+    enum class Session { ONLY, PUBLISH, SUBSCRIBE }
+
+    /** The peer at [address] as this phone's [session] sees it; a message to it leaves through that session. */
+    data class Handle(val address: Int, val session: Session = Session.ONLY)
 
     /** One message a port tried to send; [copy] marks the late second delivery of a duplicated one. */
     class Transmission(val at: Long, val from: Int, val to: Int, val bytes: ByteArray, val delivered: Boolean, val copy: Boolean = false) {
@@ -49,8 +60,10 @@ class FakeAwareAir(private val scope: CoroutineScope, private val clock: Monoton
 
     fun port(address: Int, maxMessageBytes: Int = 255): Port = Port(address, maxMessageBytes).also { ports[address] = it }
 
-    fun link(a: Int, b: Int) {
+    /** Puts [a] and [b] in range; unless [discovered] is false, each subscription finds the other's publication at once. */
+    fun link(a: Int, b: Int, discovered: Boolean = true) {
         links += key(a, b)
+        if (!discovered) return
         discover(a, b)
         discover(b, a)
     }
@@ -59,9 +72,10 @@ class FakeAwareAir(private val scope: CoroutineScope, private val clock: Monoton
         links -= key(a, b)
     }
 
-    /** Hands [message] to [to] as if [from] had sent it, past links, loss and records. */
+    /** Hands [message] to [to] as if [from] had sent it through its subscription, past links, loss and records. */
     fun inject(to: Int, from: Int, message: ByteArray) {
-        ports.getValue(to).inbox.tryEmit(AwareEvent.Message(Handle(from), message))
+        val session = if (twoSessions) Session.PUBLISH else Session.ONLY
+        ports.getValue(to).inbox.tryEmit(AwareEvent.Message(Handle(from, session), message))
     }
 
     private fun key(a: Int, b: Int) = minOf(a, b) to maxOf(a, b)
@@ -69,12 +83,23 @@ class FakeAwareAir(private val scope: CoroutineScope, private val clock: Monoton
     private fun linked(a: Int, b: Int) = key(a, b) in links
 
     /** [to]'s subscription finds [from]'s publication. */
-    private fun discover(from: Int, to: Int) {
+    fun discover(from: Int, to: Int) {
         val info = ports[from]?.serviceInfo ?: return
         val target = ports[to]?.takeIf { it.serviceInfo != null } ?: return
         discoveries += Discovery(clock.nowMillis(), from, to)
-        target.inbox.tryEmit(AwareEvent.Discovered(Handle(from), info.copyOf()))
+        val session = if (twoSessions) Session.SUBSCRIBE else Session.ONLY
+        target.inbox.tryEmit(AwareEvent.Discovered(Handle(from, session), info.copyOf()))
     }
+
+    /** How [to] sees a message [from] sent through [session]: in its opposite session. */
+    private fun arrivingFrom(from: Int, session: Session) = Handle(
+        from,
+        when (session) {
+            Session.ONLY -> Session.ONLY
+            Session.PUBLISH -> Session.SUBSCRIBE
+            Session.SUBSCRIBE -> Session.PUBLISH
+        },
+    )
 
     inner class Port(val address: Int, override val maxMessageBytes: Int) : AwarePort<Handle> {
         var serviceInfo: ByteArray? = null
@@ -123,14 +148,15 @@ class FakeAwareAir(private val scope: CoroutineScope, private val clock: Monoton
             val delivered = reachable && !blocks(address, to.address, AwareFrames.parse(message)) && random.nextDouble() >= lossRate
             transmissions += Transmission(clock.nowMillis(), address, to.address, message.copyOf(), delivered)
             if (!delivered) return false
-            target.inbox.tryEmit(AwareEvent.Message(Handle(address), message.copyOf()))
+            val from = arrivingFrom(address, to.session)
+            target.inbox.tryEmit(AwareEvent.Message(from, message.copyOf()))
             if (random.nextDouble() < duplicateRate) {
                 val later = random.nextLong(1, COPY_DELAY_MILLIS)
                 scope.launch {
                     delay(later)
                     if (target.serviceInfo == null) return@launch
                     transmissions += Transmission(clock.nowMillis(), address, to.address, message.copyOf(), delivered = true, copy = true)
-                    target.inbox.tryEmit(AwareEvent.Message(Handle(address), message.copyOf()))
+                    target.inbox.tryEmit(AwareEvent.Message(from, message.copyOf()))
                 }
             }
             return true

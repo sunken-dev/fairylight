@@ -290,8 +290,16 @@ class AwareLink<R>(
         }
     }
 
+    /**
+     * Takes in a presence heard from [ref]. A neighbour heard on a handle it did not have is told
+     * this phone's presence there at once, so frames it sends through that handle count from the
+     * first; frames that came from [ref] before this presence count now.
+     */
     private suspend fun heard(ref: R, presence: PresenceAdvert) {
-        val newcomer = lock.withLock {
+        val now = clock.nowMillis()
+        var sender: AwareSender? = null
+        var told: ByteArray? = null
+        val strays = lock.withLock {
             if (presence.peer == node.self) return
             val tag = eventTag(ownEvent())
             if (tag == NO_EVENT || presence.eventTag != tag) {
@@ -301,14 +309,17 @@ class AwareLink<R>(
                 }
                 return
             }
-            val joined = neighbours[presence.peer] == null
-            val left = neighbours.heard(ref, presence, clock.nowMillis())
+            val known = neighbours[presence.peer]
+            val newRef = known == null || ref !in known.refs
+            val left = neighbours.heard(ref, presence, now)
             left.forEach(::leave)
-            val sender = if (joined) join(presence.peer) else null
-            if (joined || left.isNotEmpty()) updatePeers()
-            ownPresence?.let { frame -> sender?.let { it to frame } }
+            sender = if (known == null) join(presence.peer) else senders[presence.peer]?.sender
+            if (known == null || left.isNotEmpty()) updatePeers()
+            if (newRef) told = ownPresence
+            neighbours.takeStrays(ref, now)
         }
-        newcomer?.let { (sender, frame) -> sender.offerPresence(frame) }
+        told?.let { sender?.offerPresence(it) }
+        strays.forEach { onFrame(ref, it) }
     }
 
     private suspend fun onFrame(ref: R, frame: Frame) {
@@ -318,7 +329,7 @@ class AwareLink<R>(
         }
         val now = clock.nowMillis()
         val (peer, payload) = lock.withLock {
-            val neighbour = neighbours.byRef(ref) ?: return
+            val neighbour = neighbours.byRef(ref) ?: return neighbours.keepStray(ref, frame, now)
             neighbour.lastHeard = now
             val maxBytes = when (frame.kind) {
                 FrameKind.PUSH -> maxPushBytes

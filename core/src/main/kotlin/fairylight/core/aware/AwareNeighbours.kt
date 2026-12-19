@@ -7,7 +7,9 @@ import fairylight.core.ble.PresenceAdvert
  * The phones this phone hears over Wi-Fi Aware as neighbours, by peer id, at most
  * [MAX_NEIGHBOURS]. Each keeps its newest presence, the handles it was heard from (newest last,
  * at most [MAX_REFS]), when any frame of it was last heard, and the transfers it is sending this
- * phone. Who may be a neighbour is the owner's call; not thread-safe, the owner guards it.
+ * phone. Frames from a handle no neighbour has wait as strays, the newest [MAX_STRAYS] for
+ * [STRAY_MILLIS], until a presence ties the handle to a neighbour. Who may be a neighbour is the
+ * owner's call; not thread-safe, the owner guards it.
  */
 internal class AwareNeighbours<R> {
     class Neighbour<R>(val peer: PeerId, var presence: PresenceAdvert, var lastHeard: Long) {
@@ -45,7 +47,10 @@ internal class AwareNeighbours<R> {
 
     private class Assembling(val startedAt: Long, val assembly: FrameAssembly)
 
+    private class Stray<R>(val ref: R, val frame: Frame, val at: Long)
+
     private val table = LinkedHashMap<PeerId, Neighbour<R>>()
+    private val strays = ArrayDeque<Stray<R>>()
 
     val peers: Set<PeerId> get() = table.keys.toSet()
     val all: Collection<Neighbour<R>> get() = table.values
@@ -93,12 +98,30 @@ internal class AwareNeighbours<R> {
 
     fun remove(peer: PeerId): Boolean = table.remove(peer) != null
 
-    /** Removes everyone; returns who left. */
-    fun clear(): List<PeerId> = table.keys.toList().also { table.clear() }
+    /** Keeps [frame], heard from [ref] that no neighbour has, as a stray; the oldest gives way. */
+    fun keepStray(ref: R, frame: Frame, now: Long) {
+        strays.addLast(Stray(ref, frame, now))
+        if (strays.size > MAX_STRAYS) strays.removeFirst()
+    }
+
+    /** The strays heard from [ref] less than [STRAY_MILLIS] ago, oldest first; none of them is kept. */
+    fun takeStrays(ref: R, now: Long): List<Frame> {
+        val taken = strays.filter { it.ref == ref && now - it.at < STRAY_MILLIS }.map { it.frame }
+        strays.removeAll { it.ref == ref }
+        return taken
+    }
+
+    /** Removes everyone and every stray; returns who left. */
+    fun clear(): List<PeerId> {
+        strays.clear()
+        return table.keys.toList().also { table.clear() }
+    }
 
     private companion object {
         const val MAX_NEIGHBOURS = 64
         const val MAX_REFS = 4
+        const val MAX_STRAYS = 16
+        const val STRAY_MILLIS = 5_000L
         const val MAX_OPEN = 8
         const val MAX_DONE = 2 * AwareTiming.QUEUE_MAX_FRAMES
     }

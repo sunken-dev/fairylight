@@ -45,7 +45,8 @@ class AwareLinkTest {
 
     private fun TestScope.clock() = MonotonicClock { testScheduler.currentTime }
 
-    private fun TestScope.air(seed: Int = 1) = FakeAwareAir(backgroundScope, clock(), seed)
+    /** Phones with a publish and a subscribe session each, as on Android. */
+    private fun TestScope.air(seed: Int = 1) = FakeAwareAir(backgroundScope, clock(), seed, twoSessions = true)
 
     /** A phone with its own mesh node on a Wi-Fi link; port addresses differ from peer ids on purpose. */
     private fun TestScope.phone(
@@ -128,6 +129,76 @@ class AwareLinkTest {
 
         assertEquals(listOf(sent.id), b.ids())
         assertEquals(listOf(sent.id), air.pushedIds(a, b))
+    }
+
+    @Test
+    fun a_message_sent_before_two_phones_meet_arrives_within_a_second_even_when_one_finds_the_other_later() = runTest {
+        val air = air()
+        val a = phone(air, 1)
+        val b = phone(air, 2)
+        runCurrent()
+        val sent = b.say()
+        advanceTo(1_500)
+        val metAt = testScheduler.currentTime
+
+        air.link(a.address, b.address, discovered = false)
+        air.discover(from = b.address, to = a.address)
+        runCurrent()
+        advanceTimeBy(50)
+        air.discover(from = a.address, to = b.address)
+        advanceTo(metAt + 1_000)
+
+        assertEquals(listOf(sent.id), a.ids())
+    }
+
+    @Test
+    fun a_neighbour_heard_on_a_new_handle_is_told_this_phones_presence_there_at_once() = runTest {
+        val air = air()
+        val a = phone(air, 1)
+        val b = phone(air, 2)
+        runCurrent()
+        link(air, a, b)
+        advanceTimeBy(2_000)
+
+        air.inject(to = a.address, from = 555, presenceFrame(PeerId(2), EVENT, b.node.digest.value))
+        advanceTimeBy(100)
+
+        assertTrue(air.transmissions.any { it.from == a.address && it.to == 555 && it.frame?.kind == FrameKind.PRESENCE })
+    }
+
+    @Test
+    fun frames_from_a_handle_no_neighbour_has_yet_count_once_its_presence_arrives() = runTest {
+        val air = air()
+        val a = phone(air, 1)
+        val heard = heardFrom(a, PeerId(7))
+        runCurrent()
+        val pushed = envelope(TeamPayload(1, byteArrayOf(1)), origin = PeerId(7), hops = MAX_HOPS)
+
+        air.inject(to = a.address, from = 700, pushFrames(5, pushed).single())
+        runCurrent()
+        val beforePresence = heard.toList()
+        air.inject(to = a.address, from = 700, presenceFrame(PeerId(7), EVENT, 0))
+        runCurrent()
+
+        assertEquals(emptyList<MessageId>(), beforePresence)
+        assertEquals(listOf(pushed.id), heard)
+    }
+
+    @Test
+    fun frames_from_an_unknown_handle_are_kept_only_briefly() = runTest {
+        val air = air()
+        val a = phone(air, 1)
+        val heard = heardFrom(a, PeerId(7))
+        runCurrent()
+        val pushed = envelope(TeamPayload(1, byteArrayOf(1)), origin = PeerId(7), hops = MAX_HOPS)
+
+        air.inject(to = a.address, from = 700, pushFrames(5, pushed).single())
+        advanceTimeBy(10_000)
+        air.inject(to = a.address, from = 700, presenceFrame(PeerId(7), EVENT, 0))
+        runCurrent()
+
+        assertEquals(setOf(PeerId(7)), a.link.peers.value)
+        assertTrue(heard.isEmpty())
     }
 
     @Test
@@ -351,8 +422,11 @@ class AwareLinkTest {
         advanceTimeBy(45_500)
 
         val times = air.delivered(a, b).filter { it.frame?.kind == FrameKind.PRESENCE }.map { it.at }
-        assertEquals(5, times.size, "presence at " + times)
-        assertTrue(times.zipWithNext { x, y -> y - x }.all { it == AwareTiming.PRESENCE_EVERY_MILLIS }, "presence at " + times)
+        // At first once through each of b's two handles, then on the period.
+        val (introductions, periodic) = times.partition { it < 1_000 }
+        assertEquals(2, introductions.size, "presence at " + times)
+        assertEquals(4, periodic.size, "presence at " + times)
+        assertTrue((listOf(introductions.first()) + periodic).zipWithNext { x, y -> y - x }.all { it == AwareTiming.PRESENCE_EVERY_MILLIS }, "presence at " + times)
 
         a.say()
         advanceTimeBy(1_000)
