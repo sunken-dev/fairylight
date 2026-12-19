@@ -25,6 +25,8 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import fairylight.core.event.GuestIdentity
 import org.junit.Assert.assertEquals
@@ -55,22 +57,77 @@ class GuestHomeScreenTest {
 
     private var okay = 0
 
-    private fun showBeingFound(beingFound: Boolean): androidx.compose.runtime.MutableState<Boolean> {
+    private fun showBeingFound(beingFound: Boolean, fontScale: Float = 1f): androidx.compose.runtime.MutableState<Boolean> {
         val found = androidx.compose.runtime.mutableStateOf(beingFound)
         rule.setContent {
-            FairylightTheme {
-                GuestHomeScreen(
-                    ui = state(GuestPhase.SENT),
-                    practiceBanner = false,
-                    onBulbTriggered = {},
-                    onWristNumberSubmitted = {},
-                    onOpenSettings = {},
-                    beingFound = found.value,
-                )
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
+                FairylightTheme {
+                    GuestHomeScreen(
+                        ui = state(GuestPhase.SENT),
+                        practiceBanner = false,
+                        onBulbTriggered = {},
+                        onWristNumberSubmitted = {},
+                        onOpenSettings = {},
+                        beingFound = found.value,
+                    )
+                }
             }
         }
         return found
     }
+
+    private fun assertTheBeingFoundLineMovesNothing(fontScale: Float = 1f) {
+        val found = showBeingFound(false, fontScale)
+        fun fieldTop() = rule.onNodeWithText("Wristband number (optional)").getUnclippedBoundsInRoot().top
+        rule.onNodeWithText("Wristband number (optional)").performScrollTo()
+        val before = fieldTop()
+
+        found.value = true
+        rule.waitForIdle()
+        val whileFound = fieldTop()
+        found.value = false
+        rule.waitForIdle()
+
+        assertEquals(before, whileFound)
+        assertEquals(before, fieldTop())
+    }
+
+    private fun assertTheBeingFoundLineIsReadable(fontScale: Float) {
+        showBeingFound(true, fontScale)
+
+        val line = rule.onNodeWithText("Someone from the team is finding you.", useUnmergedTree = true).performScrollTo()
+        line.assertIsDisplayed()
+        val node = line.fetchSemanticsNode()
+        assertTrue(node.boundsInRoot.height > 0f)
+        val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+        node.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult)?.action?.invoke(layouts)
+        layouts.forEach { assertFalse(it.didOverflowHeight || it.multiParagraph.didExceedMaxLines || (0 until it.lineCount).any(it::isLineEllipsized)) }
+    }
+
+    @Test
+    @Config(qualifiers = "w800dp-h360dp-land")
+    fun held_sideways_the_being_found_line_does_not_move_the_wristband_field() = assertTheBeingFoundLineMovesNothing()
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE) // Real text measurement: long text wraps.
+    fun held_upright_with_large_text_the_being_found_line_moves_nothing() = assertTheBeingFoundLineMovesNothing(fontScale = 1.5f)
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE) // Real text measurement: long text wraps.
+    fun held_upright_with_large_text_the_being_found_line_is_readable() = assertTheBeingFoundLineIsReadable(1.5f)
+
+    @Test
+    @Config(qualifiers = "w800dp-h360dp-land")
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE) // Real text measurement: long text wraps.
+    fun held_sideways_with_large_text_the_being_found_line_is_readable() = assertTheBeingFoundLineIsReadable(1.5f)
+
+    @Test
+    @Config(qualifiers = "w800dp-h360dp-land")
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE) // Real text measurement: long text wraps.
+    fun held_sideways_with_large_text_the_being_found_line_moves_nothing() = assertTheBeingFoundLineMovesNothing(fontScale = 1.5f)
 
     @Test
     @Config(qualifiers = "w411dp-h891dp")
