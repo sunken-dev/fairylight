@@ -161,7 +161,7 @@ class AwareLink<R>(
             }
         } catch (e: CancellationException) {
             throw e
-        } catch (e: RuntimeException) {
+        } catch (e: Exception) {
             log("wifi link failed: " + e.javaClass.simpleName)
         } finally {
             withContext(NonCancellable) {
@@ -173,7 +173,7 @@ class AwareLink<R>(
                 _stats.update { it.copy(running = false) }
                 try {
                     port.stop()
-                } catch (e: RuntimeException) {
+                } catch (e: Exception) {
                     log("wifi stop failed: " + e.javaClass.simpleName)
                 }
             }
@@ -247,7 +247,8 @@ class AwareLink<R>(
 
     /**
      * One pull. The scheduler hears how it ended; a pull abandoned because the neighbour left or
-     * the link stopped leaves no state behind and does not count as failed.
+     * the link stopped leaves no state behind and does not count as failed. A pull that throws
+     * counts as unanswered, so the neighbour is asked again only after the backoff.
      */
     private suspend fun pull(peer: PeerId, theirDigest: Int) {
         scheduler.started(peer)
@@ -256,17 +257,23 @@ class AwareLink<R>(
         try {
             end = exchange(peer)
             if (end is PullEnd.Answered) news = node.applySync(end.response, peer).worthPullingAgain
+        } catch (e: CancellationException) {
+            end = PullEnd.Abandoned
+            throw e
+        } catch (e: Exception) {
+            end = PullEnd.Unanswered
+            throw e
         } finally {
             when (end) {
                 is PullEnd.Answered -> scheduler.finished(peer, ok = true, theirDigest, gotNews = news)
-                PullEnd.Unanswered -> scheduler.finished(peer, ok = false, theirDigest)
+                PullEnd.Unanswered -> {
+                    scheduler.finished(peer, ok = false, theirDigest)
+                    _stats.update { it.copy(pullsFailed = it.pullsFailed + 1) }
+                }
                 PullEnd.Abandoned -> scheduler.forget(peer)
             }
         }
-        if (end == PullEnd.Unanswered) {
-            _stats.update { it.copy(pullsFailed = it.pullsFailed + 1) }
-            log("wifi pull got no answer")
-        }
+        if (end == PullEnd.Unanswered) log("wifi pull got no answer")
     }
 
     /** Sends the request and waits for its answer; ends at once when the request cannot be sent. */
@@ -440,7 +447,7 @@ class AwareLink<R>(
             block()
         } catch (e: CancellationException) {
             throw e
-        } catch (e: RuntimeException) {
+        } catch (e: Exception) {
             log("wifi " + what + " failed: " + e.javaClass.simpleName)
         }
     }

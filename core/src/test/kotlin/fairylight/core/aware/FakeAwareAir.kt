@@ -49,6 +49,9 @@ class FakeAwareAir(
     var blocks: (from: Int, to: Int, frame: Frame?) -> Boolean = { _, _, _ -> false }
     var sendMillis: (from: Int, to: Int, frame: Frame?) -> Long = { _, _, _ -> SEND_MILLIS }
     var hangs: (from: Int, to: Int, frame: Frame?) -> Boolean = { _, _, _ -> false }
+
+    /** What a send of [frame] throws instead of answering; null for none. */
+    var throws: (from: Int, to: Int, frame: Frame?) -> Exception? = { _, _, _ -> null }
     val paused = MutableStateFlow(false)
 
     val transmissions = mutableListOf<Transmission>()
@@ -101,7 +104,12 @@ class FakeAwareAir(
         },
     )
 
-    inner class Port(val address: Int, override val maxMessageBytes: Int) : AwarePort<Handle> {
+    inner class Port(val address: Int, private val messageBytes: Int) : AwarePort<Handle> {
+        /** What reading [maxMessageBytes] throws; null for none. */
+        var messageSizeFails: Exception? = null
+
+        override val maxMessageBytes: Int get() = messageSizeFails?.let { throw it } ?: messageBytes
+
         var serviceInfo: ByteArray? = null
             private set
 
@@ -112,18 +120,18 @@ class FakeAwareAir(
             private set
         var publishFails = false
 
-        /** Events, or [FAILURE] to make the collector's flow throw. */
+        /** Events, or a [Failure] to make the collector's flow throw. */
         internal val inbox = MutableSharedFlow<Any>(extraBufferCapacity = 4_096)
 
         @Suppress("UNCHECKED_CAST")
         override val events: Flow<AwareEvent<Handle>> = inbox.asSharedFlow().map {
-            if (it === FAILURE) throw IllegalStateException("Aware events failed")
+            if (it is Failure) throw it.exception
             it as AwareEvent<Handle>
         }
 
-        /** Makes [events] fail for whoever collects it now. */
-        fun failEvents() {
-            inbox.tryEmit(FAILURE)
+        /** Makes [events] throw [exception] for whoever collects it now. */
+        fun failEvents(exception: Exception = IllegalStateException("Aware events failed")) {
+            inbox.tryEmit(Failure(exception))
         }
 
         /** Ends the sessions without telling the link, as a framework that drops them silently. */
@@ -147,6 +155,7 @@ class FakeAwareAir(
 
         override suspend fun send(to: Handle, message: ByteArray): Boolean {
             paused.first { !it }
+            throws(address, to.address, AwareFrames.parse(message))?.let { throw it }
             if (hangs(address, to.address, AwareFrames.parse(message))) {
                 transmissions += Transmission(clock.nowMillis(), address, to.address, message.copyOf(), delivered = false)
                 awaitCancellation()
@@ -177,7 +186,7 @@ class FakeAwareAir(
         }
     }
 
-    private object FAILURE
+    private class Failure(val exception: Exception)
 
     companion object {
         const val SEND_MILLIS = 20L

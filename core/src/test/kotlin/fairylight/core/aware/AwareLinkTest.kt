@@ -18,6 +18,7 @@ import fairylight.core.ble.eventTag
 import fairylight.core.envelope
 import fairylight.core.wire.EnvelopeCodec
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import java.io.IOException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -789,6 +790,63 @@ class AwareLinkTest {
         advanceTimeBy(10_000)
         assertTrue(a.link.stats.value.running)
         assertEquals(setOf(PeerId(2)), a.link.peers.value)
+    }
+
+    @Test
+    fun a_send_that_throws_a_checked_exception_counts_as_failed_and_the_link_goes_on() = runTest {
+        val air = air()
+        val a = phone(air, 1)
+        val b = phone(air, 2)
+        runCurrent()
+        link(air, a, b)
+        advanceTimeBy(2_000)
+
+        air.throws = { from, _, frame -> if (from == a.address && frame?.kind == FrameKind.PUSH) IOException("radio gone") else null }
+        a.sayUrgently()
+        advanceTimeBy(500)
+        val failed = a.link.stats.value.framesFailed
+        air.throws = { _, _, _ -> null }
+        val next = a.sayUrgently()
+        advanceTimeBy(500)
+
+        assertEquals(1, failed)
+        assertTrue(next.id in b.ids())
+    }
+
+    @Test
+    fun a_link_whose_events_fail_with_a_checked_exception_starts_again() = runTest {
+        val air = air()
+        val a = phone(air, 1)
+        val b = phone(air, 2)
+        runCurrent()
+        link(air, a, b)
+        advanceTimeBy(2_000)
+
+        a.port.failEvents(IOException("aware gone"))
+        runCurrent()
+        val stopped = !a.link.stats.value.running
+        advanceTimeBy(10_000)
+
+        assertTrue(stopped)
+        assertTrue(a.link.stats.value.running)
+        assertEquals(setOf(PeerId(2)), a.link.peers.value)
+    }
+
+    @Test
+    fun a_pull_that_fails_unexpectedly_counts_as_unanswered_and_waits_before_the_next() = runTest {
+        val air = air()
+        val a = phone(air, 1)
+        val b = phone(air, 2)
+        runCurrent()
+        b.say()
+        link(air, a, b)
+        runCurrent()
+        a.port.messageSizeFails = IllegalStateException("no size")
+        advanceTimeBy(30_000)
+
+        val attempts = a.logs.count { it == "wifi pull failed: IllegalStateException" }
+        assertTrue(attempts in 1..4, "logs " + a.logs.filter { "pull" in it })
+        assertEquals(attempts, a.link.stats.value.pullsFailed)
     }
 
     @Test

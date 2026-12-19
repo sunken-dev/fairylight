@@ -89,7 +89,7 @@ internal class AwareSender(
                 withTimeoutOrNull(AwareTiming.SEND_TIMEOUT_MILLIS) { sendOnce(frame) }
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: RuntimeException) {
+            } catch (_: Exception) {
                 false
             }
             if (acknowledged == true) return true
