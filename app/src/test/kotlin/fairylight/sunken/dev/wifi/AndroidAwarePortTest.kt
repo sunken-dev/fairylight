@@ -59,13 +59,39 @@ class AndroidAwarePortTest {
     fun an_ended_subscription_starts_again_even_when_the_publication_update_fails() = runTest {
         val port = AndroidAwarePort(context) { logs += it }
         publishing(port, byteArrayOf(1))
-        val startedBefore = logs.count { it == "wifi sessions started" }
+        val startedBefore = logs.count { it == "wifi subscription started" }
 
         port.subscriptionTerminated()
         publishing(port, byteArrayOf(2))
 
         assertEquals(1, startedBefore)
-        assertEquals("logs " + logs, 2, logs.count { it == "wifi sessions started" })
+        assertEquals("logs " + logs, 2, logs.count { it == "wifi subscription started" })
+    }
+
+    @Test
+    fun the_publication_starts_even_when_the_subscription_does_not_and_the_failure_follows() = runTest {
+        val port = AndroidAwarePort(context) { logs += it }
+        publishing(port, byteArrayOf(1))
+        port.subscriptionTerminated()
+        port.publicationTerminated()
+        val before = logs.size
+
+        // The subscription is asked while Aware does not answer, the publication after it answers again.
+        shadowOf(manager).setAvailable(false)
+        var failure: Throwable? = null
+        val call = backgroundScope.launch { failure = runCatching { port.publish(byteArrayOf(2), TAG) }.exceptionOrNull() }
+        runCurrent()
+        shadowOf(manager).setAvailable(true)
+        repeat(20) {
+            if (!call.isCompleted) {
+                advanceTimeBy(1_000)
+                shadowOf(Looper.getMainLooper()).idle()
+                runCurrent()
+            }
+        }
+
+        assertEquals(listOf("wifi subscribe did not start", "wifi publication started"), logs.drop(before))
+        assertEquals("wifi subscribe did not start", failure?.message)
     }
 
     private companion object {

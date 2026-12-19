@@ -19,6 +19,7 @@ import fairylight.core.aware.AwareEvent
 import fairylight.core.aware.AwareFrames
 import fairylight.core.aware.AwarePort
 import fairylight.core.aware.AwareTiming
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.Flow
@@ -77,30 +78,51 @@ class AndroidAwarePort(context: Context, private val log: (String) -> Unit) : Aw
 
     @Volatile private var subscribing: Discovery? = null
 
-    /** Starts whichever session is not running, the subscription first, so a failing update of the publication never holds it back. */
+    /**
+     * Starts whichever session is not running and updates a running publication whose service info
+     * changed. Both sessions are tried every time, so a failure of one never holds the other back;
+     * the first failure is thrown afterwards.
+     */
     @SuppressLint("MissingPermission") // Publishing and subscribing need NEARBY_WIFI_DEVICES; the runner starts the link only with it granted.
     override suspend fun publish(serviceInfo: ByteArray, eventTag: Short) = operations.withLock {
         if (eventTag != tag) closeDiscovery()
         tag = eventTag
         val aware = attached()
         val filter = listOf(byteArrayOf((eventTag.toInt() shr 8).toByte(), eventTag.toByte()))
-        if (subscribing?.live == null) {
-            subscribing?.close()
-            subscribing = null
-            subscribing = discovery("subscribe") { aware.subscribe(subscribeConfig(filter), it, handler) }
-            log("wifi sessions started")
+        val subscribeFailure = failureOf {
+            if (subscribing?.live == null) {
+                subscribing?.close()
+                subscribing = null
+                subscribing = discovery("subscribe") { aware.subscribe(subscribeConfig(filter), it, handler) }
+                log("wifi subscription started")
+            }
         }
-        val publication = publishing?.takeIf { it.live != null }
-        if (publication == null) {
-            publishing?.close()
-            publishing = null
-            publishing = discovery("publish") { aware.publish(publishConfig(serviceInfo, filter), it, handler) }
-        } else if (!serviceInfo.contentEquals(publishedInfo)) {
-            publication.update(publishConfig(serviceInfo, filter))
+        val publishFailure = failureOf {
+            val publication = publishing?.takeIf { it.live != null }
+            if (publication == null) {
+                publishing?.close()
+                publishing = null
+                publishing = discovery("publish") { aware.publish(publishConfig(serviceInfo, filter), it, handler) }
+                log("wifi publication started")
+            } else if (!serviceInfo.contentEquals(publishedInfo)) {
+                publication.update(publishConfig(serviceInfo, filter))
+            }
+            publishedInfo = serviceInfo.copyOf()
         }
-        publishedInfo = serviceInfo.copyOf()
+        (subscribeFailure ?: publishFailure)?.let { throw it }
         lastProblem = null
     }
+
+    /** What [block] threw, null when it ended normally; cancellation goes on to the caller. */
+    private inline fun failureOf(block: () -> Unit): Exception? =
+        try {
+            block()
+            null
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            e
+        }
 
     /** True once [to] acknowledged [message]; false on failure, without an answer in time, or when [to]'s session is gone. */
     override suspend fun send(to: AwareRef, message: ByteArray): Boolean {
@@ -125,6 +147,12 @@ class AndroidAwarePort(context: Context, private val log: (String) -> Unit) : Aw
     @VisibleForTesting
     internal fun subscriptionTerminated() {
         subscribing?.onSessionTerminated()
+    }
+
+    /** Ends the publication as the framework does when Aware drops it. */
+    @VisibleForTesting
+    internal fun publicationTerminated() {
+        publishing?.onSessionTerminated()
     }
 
     /** Under [operations]: the attached session, attaching first when there is none or it ended. */
