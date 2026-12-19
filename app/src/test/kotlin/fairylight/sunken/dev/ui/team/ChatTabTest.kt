@@ -1281,6 +1281,89 @@ class ChatTabTest {
     }
 
     @Test
+    fun a_second_pin_joins_the_loop_in_both_directions() {
+        ui = ui.copy(pinned = listOf(PinnedMessage(MessageId(1), by = "Sam", atWall = now - 1)))
+        showChat(message(2, "On my way", from = "Sam", member = 4), message(1, "Meet at the bar", ago = 2 * minute), reducedMotion = true)
+
+        pinBoth()
+        rule.waitForIdle()
+        val first = shownPin
+        pinnedBar.performTouchInput { swipeRight(startX = left + width / 4f, endX = right - width / 8f) }
+        rule.waitForIdle()
+        val beforeFirst = shownPin
+        pinnedBar.performTouchInput { swipeLeft(startX = centerX + width / 4f, endX = left + width / 8f) }
+        rule.waitForIdle()
+        val afterLast = shownPin
+
+        assertTrue(first, "Sam: On my way" in first && "1 of 2" in first)
+        assertTrue(beforeFirst, "Kim: Meet at the bar" in beforeFirst && "2 of 2" in beforeFirst)
+        assertTrue(afterLast, "Sam: On my way" in afterLast && "1 of 2" in afterLast)
+    }
+
+    @Test
+    fun a_new_pin_shows_first_and_joins_the_loop() {
+        pinBoth()
+        showChat(message(3, "Bring ice", from = "Lou", member = 5), message(2, "On my way", from = "Sam", member = 4), message(1, "Meet at the bar", ago = 2 * minute), reducedMotion = true)
+        pinnedBar.performTouchInput { swipeLeft(startX = centerX + width / 4f, endX = left + width / 8f) }
+        rule.waitForIdle()
+
+        pinThree()
+        rule.waitForIdle()
+        val newest = shownPin
+        pinnedBar.performTouchInput { swipeRight(startX = left + width / 4f, endX = right - width / 8f) }
+        rule.waitForIdle()
+        val beforeNewest = shownPin
+
+        assertTrue(newest, "Lou: Bring ice" in newest && "1 of 3" in newest)
+        assertTrue(beforeNewest, "Kim: Meet at the bar" in beforeNewest && "3 of 3" in beforeNewest)
+    }
+
+    private fun pinThree() {
+        ui = ui.copy(pinned = listOf(PinnedMessage(MessageId(3), by = "Sam", atWall = now), PinnedMessage(MessageId(2), by = "Sam", atWall = now - 1), PinnedMessage(MessageId(1), by = "Sam", atWall = now - 2)))
+    }
+
+    private fun showThreePinned() {
+        pinThree()
+        showChat(message(3, "Bring ice", from = "Lou", member = 5), message(2, "On my way", from = "Sam", member = 4), message(1, "Meet at the bar", ago = 2 * minute), reducedMotion = true)
+    }
+
+    private fun swipeToNext(): String {
+        pinnedBar.performTouchInput { swipeLeft(startX = centerX + width / 4f, endX = left + width / 8f) }
+        rule.waitForIdle()
+        return shownPin
+    }
+
+    private fun swipeToPrevious(): String {
+        pinnedBar.performTouchInput { swipeRight(startX = left + width / 4f, endX = right - width / 8f) }
+        rule.waitForIdle()
+        return shownPin
+    }
+
+    @Test
+    fun three_pins_are_swiped_forward_round_the_loop() {
+        showThreePinned()
+
+        val shown = List(4) { swipeToNext() }
+
+        assertEquals(
+            listOf("Pinned message 2 of 3, Sam: On my way", "Pinned message 3 of 3, Kim: Meet at the bar", "Pinned message 1 of 3, Lou: Bring ice", "Pinned message 2 of 3, Sam: On my way"),
+            shown,
+        )
+    }
+
+    @Test
+    fun three_pins_are_swiped_back_round_the_loop() {
+        showThreePinned()
+
+        val shown = List(4) { swipeToPrevious() }
+
+        assertEquals(
+            listOf("Pinned message 3 of 3, Kim: Meet at the bar", "Pinned message 2 of 3, Sam: On my way", "Pinned message 1 of 3, Lou: Bring ice", "Pinned message 3 of 3, Kim: Meet at the bar"),
+            shown,
+        )
+    }
+
+    @Test
     fun the_popup_offers_this_phones_last_used_emojis() {
         showReacted(recent = listOf("👍", "🎉", "❤️"))
 

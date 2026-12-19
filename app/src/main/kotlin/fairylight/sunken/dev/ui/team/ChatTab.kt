@@ -29,6 +29,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -389,8 +390,9 @@ private fun PinnedBar(messages: List<ChatMessage>, myMember: Long?, rotates: Boo
     val colors = MaterialTheme.colorScheme
     val reducedMotion = LocalReducedMotion.current
     val count = messages.size
-    // A loop: many laps of the pins, starting in the middle, so swiping past either end goes on.
-    val pager = rememberPagerState(initialPage = PIN_LAPS / 2 * count) { if (count > 1) count * PIN_LAPS else 1 }
+    // A loop: many laps of the pins, starting in the middle at the newest, so swiping past either end goes on.
+    // A fresh state for every number of pins: a state keeps its page, and a single pin's page is the very start.
+    val pager = key(count) { rememberPagerState(initialPage = PIN_LAPS / 2 * count) { if (count > 1) count * PIN_LAPS else 1 } }
     val scope = rememberCoroutineScope()
     val index = pager.currentPage % count
     val next = {
