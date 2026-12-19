@@ -90,6 +90,10 @@ class TeamSession(
     private val onResolved: (TeamMessage.AlertResolved) -> Unit = {},
     /** Resolutions of tonight's event kept from before a restart (ResolvedAlertStore). */
     resolvedBefore: List<TeamMessage.AlertResolved> = emptyList(),
+    /** Every chat message applied here, its own and received ones: a broadcast or its edit, delete, reaction or pin. */
+    private val onChat: (TeamMessage) -> Unit = {},
+    /** Chat messages of tonight's event kept from before a restart (TeamChatStore), shown again as they were. */
+    chatBefore: List<TeamMessage> = emptyList(),
 ) : AutoCloseable {
     private val job = SupervisorJob(parent.coroutineContext[Job])
     private val scope = CoroutineScope(parent.coroutineContext + job)
@@ -131,6 +135,8 @@ class TeamSession(
         // Before any message is read: a call this phone saw resolved before a restart may come back
         // (its guest never learns it was resolved) and must not ring again.
         resolvedBefore.forEach(::apply)
+        // Shown only: these were applied and kept before the restart, so nothing is sent or handed on again.
+        chatBefore.forEach(board::onMessage)
         scope.launch(start = CoroutineStart.UNDISPATCHED) { node.delivered.collect(::onDelivered) }
         // Messages that arrived before this session existed (e.g. while the phone was a guest, or
         // before a rejoin) are never delivered again: read them once. Readers ignore repeats by id.
@@ -416,9 +422,11 @@ class TeamSession(
                 val note = message.note?.let { fairylight.core.event.cleanFreeText(it, TeamMessage.MAX_SIGHTING_NOTE_LENGTH) }?.takeIf { it.isNotEmpty() }
                 sightings.add(SightingEntry(message.id, who, message.zone, message.reporter, message.atWall, note))
             }
-            is TeamMessage.Broadcast, is TeamMessage.BroadcastEdit, is TeamMessage.BroadcastDelete, is TeamMessage.BroadcastReaction, is TeamMessage.BroadcastPin,
-            is TeamMessage.Status, is TeamMessage.Missing, is TeamMessage.Found,
-            -> board.onMessage(message)
+            is TeamMessage.Broadcast, is TeamMessage.BroadcastEdit, is TeamMessage.BroadcastDelete, is TeamMessage.BroadcastReaction, is TeamMessage.BroadcastPin -> {
+                board.onMessage(message)
+                onChat(message)
+            }
+            is TeamMessage.Status, is TeamMessage.Missing, is TeamMessage.Found -> board.onMessage(message)
         }
     }
 
