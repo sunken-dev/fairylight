@@ -1,0 +1,439 @@
+package fairylight.core.aware
+
+import fairylight.core.Envelope
+import fairylight.core.EventId
+import fairylight.core.MeshNode
+import fairylight.core.MeshStore
+import fairylight.core.MessageId
+import fairylight.core.MonotonicClock
+import fairylight.core.PeerId
+import fairylight.core.Received
+import fairylight.core.TeamPayload
+import fairylight.core.ble.Adverts
+import fairylight.core.ble.PresenceAdvert
+import fairylight.core.ble.eventTag
+import fairylight.core.envelope
+import fairylight.core.wire.EnvelopeCodec
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class AwareLinkTest {
+    private class Phone(val id: Int, var event: EventId?) {
+        lateinit var port: FakeAwareAir.Port
+        lateinit var link: AwareLink<FakeAwareAir.Handle>
+        lateinit var node: MeshNode
+        val got = mutableListOf<Envelope>()
+        val address get() = port.address
+
+        suspend fun say(size: Int = 8): Envelope = node.send(TeamPayload(1, ByteArray(size) { it.toByte() }), event)
+    }
+
+    private fun TestScope.clock() = MonotonicClock { testScheduler.currentTime }
+
+    private fun TestScope.air(seed: Int = 1) = FakeAwareAir(backgroundScope, clock(), seed)
+
+    /** A phone with its own mesh node on a Wi-Fi link; port addresses differ from peer ids on purpose. */
+    private fun TestScope.phone(
+        air: FakeAwareAir,
+        id: Int,
+        event: EventId? = EVENT,
+        maxMessageBytes: Int = 255,
+        maxPushBytes: Int = AwareTiming.MAX_PUSH_BYTES,
+    ): Phone {
+        val phone = Phone(id, event)
+        phone.port = air.port(ADDRESS_OFFSET + id, maxMessageBytes)
+        phone.link = AwareLink(
+            clock(),
+            backgroundScope,
+            phone.port,
+            ownEvent = { phone.event },
+            ownAlertOpen = { false },
+            maxPushBytes = maxPushBytes,
+        )
+        phone.node = MeshNode(PeerId(id), phone.link, MeshStore(clock()), backgroundScope)
+        phone.link.attach(phone.node)
+        backgroundScope.launch { phone.node.delivered.collect { phone.got += it } }
+        phone.link.start()
+        return phone
+    }
+
+    private fun link(air: FakeAwareAir, a: Phone, b: Phone) = air.link(a.address, b.address)
+
+    private fun TestScope.advanceTo(at: Long) = advanceTimeBy(at - testScheduler.currentTime)
+
+    private fun FakeAwareAir.delivered(from: Phone, to: Phone) =
+        transmissions.filter { it.from == from.address && it.to == to.address && it.delivered }
+
+    private fun FakeAwareAir.frames(from: Phone, to: Phone, kind: FrameKind) =
+        delivered(from, to).mapNotNull { it.frame }.filter { it.kind == kind }
+
+    /** Ids of the envelopes pushed in one frame each (the small test messages). */
+    private fun FakeAwareAir.pushedIds(from: Phone, to: Phone): List<MessageId> =
+        frames(from, to, FrameKind.PUSH).filter { it.seq == 0 && it.last }.mapNotNull { EnvelopeCodec.decode(it.data)?.id }
+
+    private fun Phone.ids() = got.map { it.id }
+
+    @Test
+    fun a_message_sent_on_one_phone_reaches_a_wifi_neighbour_by_push() = runTest {
+        val air = air()
+        val a = phone(air, 1)
+        val b = phone(air, 2)
+        runCurrent()
+        link(air, a, b)
+        advanceTimeBy(2_000)
+        assertEquals(setOf(PeerId(2)), a.link.peers.value)
+        assertEquals(setOf(PeerId(1)), b.link.peers.value)
+
+        val sent = a.say()
+        advanceTimeBy(500)
+
+        assertEquals(listOf(sent.id), b.ids())
+        assertEquals(listOf(sent.id), air.pushedIds(a, b))
+    }
+
+    @Test
+    fun phones_that_meet_catch_up_by_pull_when_digests_differ() = runTest {
+        val air = air()
+        val a = phone(air, 1)
+        val b = phone(air, 2)
+        runCurrent()
+        val fromA = a.say()
+        val fromB = b.say()
+        advanceTimeBy(5_000)
+        assertTrue(a.ids().isEmpty() && b.ids().isEmpty())
+
+        link(air, a, b)
+        advanceTimeBy(30_000)
+
+        assertEquals(listOf(fromB.id), a.ids())
+        assertEquals(listOf(fromA.id), b.ids())
+        assertFalse(fromB.id in air.pushedIds(b, a))
+        assertFalse(fromA.id in air.pushedIds(a, b))
+        assertTrue(air.frames(a, b, FrameKind.REQUEST).isNotEmpty())
+        assertTrue(air.frames(b, a, FrameKind.RESPONSE).isNotEmpty())
+    }
+
+    @Test
+    fun a_phone_of_another_event_is_never_a_neighbour() = runTest {
+        val air = air()
+        val a = phone(air, 1)
+        val b = phone(air, 2, event = OTHER_EVENT)
+        runCurrent()
+        link(air, a, b)
+        advanceTimeBy(1_000)
+        val foreignPresence = Adverts.encode(PresenceAdvert(PeerId(2), eventTag(OTHER_EVENT), 7, ownAlertOpen = false))
+        air.inject(to = a.address, from = b.address, AwareFrames.split(FrameKind.PRESENCE, 0, foreignPresence, 255).single())
+        val foreignPush = EnvelopeCodec.encode(envelope(TeamPayload(1, byteArrayOf(1)), origin = PeerId(2), eventId = OTHER_EVENT))
+        air.inject(to = a.address, from = b.address, AwareFrames.split(FrameKind.PUSH, 9, foreignPush, 255).single())
+        advanceTimeBy(30_000)
+
+        a.say()
+        b.say()
+        advanceTimeBy(60_000)
+
+        assertEquals(emptySet(), a.link.peers.value)
+        assertEquals(emptySet(), b.link.peers.value)
+        assertTrue(air.transmissions.isEmpty())
+        assertTrue(a.got.isEmpty())
+        assertTrue(b.got.isEmpty())
+    }
+
+    @Test
+    fun a_phone_without_event_publishes_nothing() = runTest {
+        val air = air()
+        val a = phone(air, 1, event = null)
+        val b = phone(air, 2)
+        runCurrent()
+        link(air, a, b)
+        advanceTimeBy(30_000)
+        a.say()
+        advanceTimeBy(30_000)
+
+        assertEquals(0, a.port.publishes)
+        assertNull(a.port.serviceInfo)
+        assertTrue(air.transmissions.none { it.from == a.address })
+        assertEquals(emptySet(), a.link.peers.value)
+        assertEquals(emptySet(), b.link.peers.value)
+
+        a.event = EVENT
+        advanceTimeBy(2_000)
+        assertEquals(setOf(PeerId(2)), a.link.peers.value)
+
+        a.event = null
+        advanceTimeBy(2_000)
+        assertNull(a.port.serviceInfo)
+        assertEquals(1, a.port.stops)
+        assertEquals(emptySet(), a.link.peers.value)
+    }
+
+    @Test
+    fun a_neighbour_leaves_after_30_seconds_of_silence() = runTest {
+        val air = air()
+        val a = phone(air, 1)
+        val b = phone(air, 2)
+        runCurrent()
+        link(air, a, b)
+        advanceTimeBy(15_000)
+        assertEquals(setOf(PeerId(2)), a.link.peers.value)
+
+        air.unlink(a.address, b.address)
+        val lastHeard = maxOf(
+            air.delivered(b, a).maxOf { it.at },
+            air.discoveries.filter { it.from == b.address && it.to == a.address }.maxOf { it.at },
+        )
+
+        advanceTo(lastHeard + AwareTiming.NEIGHBOUR_TIMEOUT_MILLIS - 1_000)
+        assertEquals(setOf(PeerId(2)), a.link.peers.value)
+        advanceTo(lastHeard + AwareTiming.NEIGHBOUR_TIMEOUT_MILLIS + 1_000)
+        assertEquals(emptySet(), a.link.peers.value)
+        assertEquals(0, a.link.stats.value.neighbours)
+    }
+
+    @Test
+    fun a_lost_frame_is_resent_up_to_three_times_then_the_transfer_is_dropped() = runTest {
+        val air = air()
+        val a = phone(air, 1, maxMessageBytes = 40)
+        val b = phone(air, 2, maxMessageBytes = 40)
+        runCurrent()
+        link(air, a, b)
+        advanceTimeBy(2_000)
+        var lost: Int? = null
+        air.blocks = { from, _, frame ->
+            from == a.address && frame?.kind == FrameKind.PUSH && frame.seq == 1 && (lost ?: frame.transfer.also { lost = it }) == frame.transfer
+        }
+
+        a.say(size = 100)
+        advanceTimeBy(500)
+
+        val tries = air.transmissions.filter { it.from == a.address && it.frame?.kind == FrameKind.PUSH && it.frame?.transfer == lost }
+        assertEquals(listOf(0, 1, 1, 1), tries.map { it.frame!!.seq })
+        assertEquals(listOf(true, false, false, false), tries.map { it.delivered })
+        assertEquals(1, a.link.stats.value.framesFailed)
+
+        air.blocks = { _, _, _ -> false }
+        val next = a.say()
+        advanceTimeBy(500)
+        assertTrue(next.id in b.ids())
+    }
+
+    @Test
+    fun duplicated_and_reordered_frames_still_deliver_each_envelope_once() = runTest {
+        val air = air()
+        air.duplicateRate = 1.0
+        val a = phone(air, 1, maxMessageBytes = 40)
+        val b = phone(air, 2, maxMessageBytes = 40)
+        val heardFromA = mutableListOf<Received>()
+        backgroundScope.launch { b.link.incoming.collect { if (it.from == PeerId(1)) heardFromA += it } }
+        runCurrent()
+        link(air, a, b)
+        advanceTimeBy(2_000)
+
+        val sent = List(5) { a.say(size = 60) }
+        advanceTimeBy(60_000)
+
+        assertEquals(sent.map { it.id }.toSet(), b.ids().toSet())
+        assertEquals(sent.size, b.got.size)
+        assertEquals(sent.map { it.id }.sortedBy { it.value }, heardFromA.map { it.envelope.id }.sortedBy { it.value })
+        val pushes = air.delivered(a, b).filter { it.frame?.kind == FrameKind.PUSH }
+        val reordered = pushes.filter { it.copy }.any { copy ->
+            pushes.any { !it.copy && it.at < copy.at && it.frame!!.transfer == copy.frame!!.transfer && it.frame!!.seq > copy.frame!!.seq }
+        }
+        assertTrue(reordered, "some copies should arrive after newer frames of their transfer")
+    }
+
+    @Test
+    fun a_pull_without_answer_ends_after_30_seconds_and_counts_as_failed() = runTest {
+        val air = air()
+        val a = phone(air, 1)
+        val b = phone(air, 2)
+        air.blocks = { from, to, frame -> from == b.address && to == a.address && frame?.kind == FrameKind.RESPONSE }
+        runCurrent()
+        b.say()
+        link(air, a, b)
+        advanceTimeBy(10_000)
+        val asked = air.delivered(a, b).first { it.frame?.kind == FrameKind.REQUEST }.at
+
+        advanceTo(asked + AwareTiming.TRANSFER_TIMEOUT_MILLIS - 1_000)
+        assertEquals(0, a.link.stats.value.pullsFailed)
+        advanceTo(asked + AwareTiming.TRANSFER_TIMEOUT_MILLIS + 1_000)
+        assertEquals(1, a.link.stats.value.pullsFailed)
+        assertTrue(a.got.isEmpty())
+        assertEquals(setOf(PeerId(2)), a.link.peers.value)
+    }
+
+    @Test
+    fun an_envelope_over_the_push_cap_is_not_pushed_but_arrives_by_pull() = runTest {
+        val air = air()
+        val a = phone(air, 1, maxPushBytes = 64)
+        val b = phone(air, 2, maxPushBytes = 64)
+        runCurrent()
+        link(air, a, b)
+        advanceTimeBy(2_000)
+
+        val big = a.say(size = 100)
+        assertTrue(EnvelopeCodec.encode(big).size > 64)
+        advanceTimeBy(30_000)
+
+        assertTrue(air.transmissions.none { it.frame?.kind == FrameKind.PUSH })
+        assertEquals(listOf(big.id), b.ids())
+    }
+
+    @Test
+    fun a_neighbours_queue_never_holds_more_than_64_frames() = runTest {
+        val air = air()
+        val a = phone(air, 1)
+        val b = phone(air, 2)
+        runCurrent()
+        link(air, a, b)
+        advanceTimeBy(2_000)
+
+        air.paused.value = true
+        val sent = List(100) { a.say() }
+        runCurrent()
+        air.paused.value = false
+        advanceTimeBy(10_000)
+
+        val pushed = air.frames(a, b, FrameKind.PUSH).map { it.transfer }.distinct().size
+        assertTrue(pushed <= AwareTiming.QUEUE_MAX_FRAMES, "pushed " + pushed)
+        assertTrue(pushed >= AwareTiming.QUEUE_MAX_FRAMES - 1, "pushed " + pushed)
+        assertTrue(sent.size > pushed)
+
+        val later = a.say()
+        advanceTimeBy(500)
+        assertTrue(later.id in air.pushedIds(a, b))
+    }
+
+    @Test
+    fun presence_goes_out_every_10_seconds_and_on_a_digest_change() = runTest {
+        val air = air()
+        val a = phone(air, 1)
+        val b = phone(air, 2)
+        runCurrent()
+        link(air, a, b)
+        advanceTimeBy(45_500)
+
+        val times = air.delivered(a, b).filter { it.frame?.kind == FrameKind.PRESENCE }.map { it.at }
+        assertEquals(5, times.size, "presence at " + times)
+        assertTrue(times.zipWithNext { x, y -> y - x }.all { it == AwareTiming.PRESENCE_EVERY_MILLIS }, "presence at " + times)
+
+        a.say()
+        advanceTimeBy(1_000)
+        val news = air.delivered(a, b).filter { it.frame?.kind == FrameKind.PRESENCE && it.at > 45_500 }
+        assertEquals(1, news.size)
+        val presence = Adverts.decode(news.single().frame!!.data) as PresenceAdvert
+        assertEquals(a.node.digest.value, presence.digest)
+        assertEquals(a.node.digest.value, (Adverts.decode(a.port.serviceInfo!!) as PresenceAdvert).digest)
+    }
+
+    @Test
+    fun twenty_neighbours_are_pulled_one_at_a_time() = runTest {
+        val air = air()
+        val a = phone(air, 1)
+        val others = (2..21).map { phone(air, it) }
+        // Slow answers: pulls that overlapped would show as two asks in a row.
+        air.sendMillis = { from, _, frame -> if (from != a.address && frame?.kind == FrameKind.RESPONSE) 4_000 else FakeAwareAir.SEND_MILLIS }
+        runCurrent()
+        val sent = others.map { it.say() }
+        others.forEach { link(air, a, it) }
+        advanceTimeBy(5 * 60_000)
+
+        assertEquals(sent.map { it.id }.toSet(), a.ids().toSet())
+        val pulls = air.transmissions.filter { it.delivered && !it.copy }.mapNotNull { t ->
+            val frame = t.frame ?: return@mapNotNull null
+            when {
+                t.from == a.address && frame.kind == FrameKind.REQUEST && frame.seq == 0 -> "ask " + t.to + " " + frame.transfer
+                t.to == a.address && frame.kind == FrameKind.RESPONSE && frame.last -> "answer " + t.from + " " + frame.transfer
+                else -> null
+            }
+        }
+        assertTrue(pulls.size >= 2 * others.size, "pulls: " + pulls)
+        pulls.chunked(2).forEach { pair ->
+            assertEquals(2, pair.size, "pulls: " + pulls)
+            assertEquals(pair[0].replace("ask", "answer"), pair[1], "pulls: " + pulls)
+        }
+    }
+
+    @Test
+    fun stop_empties_peers_and_stops_the_port() = runTest {
+        val air = air()
+        val a = phone(air, 1)
+        val b = phone(air, 2)
+        runCurrent()
+        link(air, a, b)
+        advanceTimeBy(2_000)
+        assertEquals(setOf(PeerId(2)), a.link.peers.value)
+        assertTrue(a.link.stats.value.running)
+
+        a.link.stop()
+
+        assertEquals(emptySet(), a.link.peers.value)
+        assertEquals(1, a.port.stops)
+        assertNull(a.port.serviceInfo)
+        assertFalse(a.link.stats.value.running)
+        assertEquals(0, a.link.stats.value.neighbours)
+        val sentBefore = air.transmissions.count { it.from == a.address }
+        a.say()
+        advanceTimeBy(60_000)
+        assertEquals(sentBefore, air.transmissions.count { it.from == a.address })
+        assertEquals(emptySet(), b.link.peers.value)
+    }
+
+    @Test
+    fun a_stopped_link_starts_again_and_finds_its_neighbours() = runTest {
+        val air = air()
+        val a = phone(air, 1)
+        val b = phone(air, 2)
+        runCurrent()
+        link(air, a, b)
+        repeat(3) { round ->
+            advanceTimeBy(2_000)
+            assertEquals(setOf(PeerId(2)), a.link.peers.value, "round " + round)
+            val sent = a.say()
+            advanceTimeBy(500)
+            assertTrue(sent.id in b.ids(), "round " + round)
+
+            a.link.stop()
+            a.link.start()
+            a.link.start()
+        }
+        assertEquals(3, a.port.stops)
+    }
+
+    @Test
+    fun with_40_percent_loss_everything_still_arrives_eventually() = runTest {
+        val air = air(seed = 7)
+        air.lossRate = 0.4
+        air.duplicateRate = 0.1
+        val a = phone(air, 1)
+        val b = phone(air, 2)
+        val c = phone(air, 3)
+        runCurrent()
+        link(air, a, b)
+        link(air, b, c)
+        advanceTimeBy(2_000)
+
+        val sent = List(10) { a.say(size = 40).also { advanceTimeBy(3_000) } }
+        advanceTimeBy(10 * 60_000)
+
+        assertEquals(sent.map { it.id }.toSet(), b.ids().toSet())
+        assertEquals(sent.map { it.id }.toSet(), c.ids().toSet())
+        assertEquals(sent.size, c.got.size)
+        assertTrue(air.transmissions.any { !it.delivered })
+    }
+
+    private companion object {
+        val EVENT = EventId(42)
+        val OTHER_EVENT = EventId(43)
+        const val ADDRESS_OFFSET = 100
+    }
+}

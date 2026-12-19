@@ -1,0 +1,377 @@
+package fairylight.core.aware
+
+import fairylight.core.Envelope
+import fairylight.core.EventId
+import fairylight.core.MeshNode
+import fairylight.core.MonotonicClock
+import fairylight.core.PeerId
+import fairylight.core.Radio
+import fairylight.core.Received
+import fairylight.core.ZoneId
+import fairylight.core.ble.Adverts
+import fairylight.core.ble.PresenceAdvert
+import fairylight.core.ble.SyncProtocol
+import fairylight.core.ble.SyncScheduler
+import fairylight.core.ble.eventTag
+import fairylight.core.wire.EnvelopeCodec
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.random.Random
+
+/** What the Wi-Fi link is doing, for the debug screen. */
+data class AwareStats(
+    val running: Boolean = false,
+    val neighbours: Int = 0,
+    val framesSent: Int = 0,
+    val framesFailed: Int = 0,
+    val pullsFailed: Int = 0,
+)
+
+/**
+ * A second [Radio] for the same [MeshNode], over Wi-Fi Aware messages behind [port]. Neighbours
+ * are phones whose presence (discovery or PRESENCE frames) carries this phone's event tag; a
+ * phone without an event publishes and sends nothing. New envelopes of at most [maxPushBytes]
+ * are pushed to every neighbour; phones whose digests differ catch up by pulls, one at a time,
+ * under the Bluetooth sync rules ([SyncScheduler]). [start] and [stop] may repeat, e.g. as
+ * Wi-Fi goes off and on.
+ *
+ * Confinement: the neighbour table, the senders, the pending pull and the own presence frame
+ * are guarded by [lock]; each neighbour's queue by its [AwareSender]; what was last published
+ * lives in the tick coroutine alone; the running job is guarded by [jobLock].
+ */
+class AwareLink<R>(
+    private val clock: MonotonicClock,
+    private val scope: CoroutineScope,
+    private val port: AwarePort<R>,
+    private val ownEvent: () -> EventId?,
+    private val ownAlertOpen: () -> Boolean,
+    private val anchorZone: () -> ZoneId? = { null },
+    private val log: (String) -> Unit = {},
+    private val maxPushBytes: Int = AwareTiming.MAX_PUSH_BYTES,
+) : Radio {
+    private class Running(val sender: AwareSender, val job: Job)
+
+    private class PendingPull(val peer: PeerId, val transfer: Int, val answer: CompletableDeferred<ByteArray?>)
+
+    private lateinit var node: MeshNode
+    private val scheduler = SyncScheduler(clock)
+    private val transferIds = AtomicInteger(Random.nextInt(TRANSFER_IDS))
+
+    private val lock = Mutex()
+    private val neighbours = AwareNeighbours<R>()
+    private val senders = HashMap<PeerId, Running>()
+    private var pending: PendingPull? = null
+    private var ownPresence: ByteArray? = null
+    private var runScope: CoroutineScope? = null
+
+    private val jobLock = Any()
+    private var job: Job? = null
+
+    private val _peers = MutableStateFlow<Set<PeerId>>(emptySet())
+    override val peers: StateFlow<Set<PeerId>> = _peers.asStateFlow()
+
+    private val _incoming = MutableSharedFlow<Received>(extraBufferCapacity = INCOMING_CAPACITY)
+    override val incoming: Flow<Received> = _incoming.asSharedFlow()
+
+    private val _stats = MutableStateFlow(AwareStats())
+    val stats: StateFlow<AwareStats> = _stats.asStateFlow()
+
+    fun attach(node: MeshNode) {
+        this.node = node
+    }
+
+    /** Starts the link unless it runs; a link still stopping finishes that first. */
+    fun start() {
+        check(::node.isInitialized) { "Attach a mesh node before starting" }
+        synchronized(jobLock) {
+            val previous = job
+            if (previous?.isActive == true) return
+            job = scope.launch {
+                previous?.join()
+                runContained()
+            }
+        }
+    }
+
+    /** Cancels everything, empties [peers] and stops the port's sessions. */
+    suspend fun stop() {
+        synchronized(jobLock) { job }?.cancelAndJoin()
+    }
+
+    override suspend fun broadcast(envelope: Envelope) {
+        val bytes = EnvelopeCodec.encodeOrNull(envelope)?.takeIf { it.size <= maxPushBytes } ?: return
+        val targets = lock.withLock { senders.values.map { it.sender } }
+        if (targets.isEmpty()) return
+        val frames = framesOf(FrameKind.PUSH, nextTransfer(), bytes) ?: return
+        targets.forEach { it.offer(frames) }
+    }
+
+    private suspend fun runContained() {
+        try {
+            run()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: RuntimeException) {
+            log("wifi link failed: " + e.javaClass.simpleName)
+        }
+    }
+
+    private suspend fun run() {
+        try {
+            coroutineScope {
+                val children = this
+                lock.withLock { runScope = children }
+                _stats.update { it.copy(running = true) }
+                launch { port.events.collect { event -> contained("event") { onEvent(event) } } }
+                launch { tickLoop() }
+                launch { pullLoop() }
+            }
+        } finally {
+            withContext(NonCancellable) {
+                lock.withLock {
+                    runScope = null
+                    leaveAll()
+                }
+                _stats.update { it.copy(running = false) }
+                try {
+                    port.stop()
+                } catch (e: RuntimeException) {
+                    log("wifi stop failed: " + e.javaClass.simpleName)
+                }
+            }
+        }
+    }
+
+    /** Publishes the own presence when it changed, sends it to neighbours, and lets silent ones go. */
+    private suspend fun tickLoop() {
+        var published: ByteArray? = null
+        var presenceSentAt = 0L
+        while (true) {
+            contained("tick") {
+                val tag = eventTag(ownEvent())
+                if (tag == NO_EVENT) {
+                    if (published != null) {
+                        published = null
+                        lock.withLock {
+                            ownPresence = null
+                            leaveAll()
+                        }
+                        port.stop()
+                    }
+                } else {
+                    val presence = Adverts.encode(PresenceAdvert(node.self, tag, node.digest.value, ownAlertOpen(), anchorZone()))
+                    val changed = !presence.contentEquals(published)
+                    if (changed) {
+                        port.publish(presence, tag)
+                        published = presence
+                    }
+                    val now = clock.nowMillis()
+                    val frame = framesOf(FrameKind.PRESENCE, 0, presence)?.singleOrNull()
+                    val due = changed || now - presenceSentAt >= AwareTiming.PRESENCE_EVERY_MILLIS
+                    if (due) presenceSentAt = now
+                    val targets = lock.withLock {
+                        ownPresence = frame
+                        neighbours.expire(now, tag).forEach(::leave)
+                        updatePeers()
+                        if (due) senders.values.map { it.sender } else emptyList()
+                    }
+                    if (frame != null) targets.forEach { it.offerPresence(frame) }
+                }
+            }
+            delay(TICK_MILLIS)
+        }
+    }
+
+    private suspend fun pullLoop() {
+        while (true) {
+            delay(PULL_CHECK_MILLIS)
+            contained("pull") {
+                val ours = node.digest.value
+                val due = lock.withLock {
+                    neighbours.all.firstOrNull { scheduler.shouldSync(it.peer, it.presence.digest, ours) }
+                }
+                if (due != null) pull(due.peer, due.presence.digest)
+            }
+        }
+    }
+
+    /** One pull; the scheduler hears how it ended in every case, also when it was cancelled. */
+    private suspend fun pull(peer: PeerId, theirDigest: Int) {
+        scheduler.started(peer)
+        var news: Boolean? = null
+        try {
+            news = exchange(peer)
+        } finally {
+            scheduler.finished(peer, ok = news != null, theirDigest, gotNews = news == true)
+        }
+        if (news == null) {
+            _stats.update { it.copy(pullsFailed = it.pullsFailed + 1) }
+            log("wifi pull got no answer")
+        }
+    }
+
+    /** Whether the answer brought news, or null without an answer within the transfer timeout. */
+    private suspend fun exchange(peer: PeerId): Boolean? {
+        val transfer = nextTransfer()
+        val answer = CompletableDeferred<ByteArray?>()
+        val sender = lock.withLock {
+            pending = PendingPull(peer, transfer, answer)
+            senders[peer]?.sender
+        }
+        val frames = framesOf(FrameKind.REQUEST, transfer, node.syncRequest())
+        val response = if (sender != null && frames != null && sender.offer(frames)) {
+            withTimeoutOrNull(AwareTiming.TRANSFER_TIMEOUT_MILLIS) { answer.await() }
+        } else {
+            null
+        }
+        lock.withLock { if (pending?.answer === answer) pending = null }
+        return response?.let { node.applySync(it, peer).worthPullingAgain }
+    }
+
+    private suspend fun onEvent(event: AwareEvent<R>) {
+        when (event) {
+            is AwareEvent.Discovered -> (Adverts.decode(event.serviceInfo) as? PresenceAdvert)?.let { heard(event.from, it) }
+            is AwareEvent.Message -> AwareFrames.parse(event.bytes)?.let { onFrame(event.from, it) }
+        }
+    }
+
+    private suspend fun heard(ref: R, presence: PresenceAdvert) {
+        val newcomer = lock.withLock {
+            if (presence.peer == node.self) return
+            val tag = eventTag(ownEvent())
+            if (tag == NO_EVENT || presence.eventTag != tag) {
+                if (neighbours.remove(presence.peer)) {
+                    leave(presence.peer)
+                    updatePeers()
+                }
+                return
+            }
+            if (!neighbours.heard(ref, presence, clock.nowMillis())) return
+            val sender = join(presence.peer)
+            updatePeers()
+            ownPresence?.let { sender to it }
+        }
+        newcomer?.let { (sender, frame) -> sender.offerPresence(frame) }
+    }
+
+    private suspend fun onFrame(ref: R, frame: Frame) {
+        if (frame.kind == FrameKind.PRESENCE) {
+            (Adverts.decode(frame.data) as? PresenceAdvert)?.let { heard(ref, it) }
+            return
+        }
+        val now = clock.nowMillis()
+        val (peer, payload) = lock.withLock {
+            val neighbour = neighbours.byRef(ref) ?: return
+            neighbour.lastHeard = now
+            val maxBytes = when (frame.kind) {
+                FrameKind.PUSH -> maxPushBytes
+                FrameKind.REQUEST -> SyncProtocol.MAX_REQUEST_BYTES
+                FrameKind.RESPONSE -> {
+                    val waiting = pending
+                    if (waiting == null || waiting.peer != neighbour.peer || waiting.transfer != frame.transfer) return
+                    AwareTiming.MAX_RESPONSE_BYTES
+                }
+                FrameKind.PRESENCE -> return
+            }
+            val payload = neighbour.assemble(frame, maxBytes, now) ?: return
+            if (frame.kind == FrameKind.RESPONSE) {
+                pending?.answer?.complete(payload)
+                return
+            }
+            neighbour.peer to payload
+        }
+        when (frame.kind) {
+            FrameKind.PUSH -> EnvelopeCodec.decode(payload)?.let { _incoming.emit(Received(it, peer)) }
+            FrameKind.REQUEST -> answer(peer, frame.transfer, node.answerSync(payload, AwareTiming.MAX_RESPONSE_BYTES))
+            else -> Unit
+        }
+    }
+
+    private suspend fun answer(peer: PeerId, transfer: Int, response: ByteArray) {
+        val frames = framesOf(FrameKind.RESPONSE, transfer, response) ?: return
+        lock.withLock { senders[peer]?.sender }?.offer(frames)
+    }
+
+    /** Under [lock]: a sender for a new neighbour, running until the neighbour leaves or the link stops. */
+    private fun join(peer: PeerId): AwareSender {
+        val sender = AwareSender(sendOnce = { frame -> sendTo(peer, frame) }, onFrame = ::counted)
+        val job = checkNotNull(runScope) { "Link not running" }.launch { sender.run() }
+        senders[peer] = Running(sender, job)
+        return sender
+    }
+
+    /** Under [lock]: stops what runs for a neighbour that is no longer one. */
+    private fun leave(peer: PeerId) {
+        senders.remove(peer)?.job?.cancel()
+        scheduler.forget(peer)
+        pending?.takeIf { it.peer == peer }?.answer?.complete(null)
+    }
+
+    /** Under [lock]. */
+    private fun leaveAll() {
+        neighbours.clear().forEach(::leave)
+        updatePeers()
+    }
+
+    /** Under [lock]. */
+    private fun updatePeers() {
+        _peers.value = neighbours.peers
+        _stats.update { it.copy(neighbours = neighbours.all.size) }
+    }
+
+    private suspend fun sendTo(peer: PeerId, frame: ByteArray): Boolean {
+        val ref = lock.withLock { neighbours[peer]?.ref } ?: return false
+        return port.send(ref, frame)
+    }
+
+    private fun counted(sent: Boolean) {
+        _stats.update { if (sent) it.copy(framesSent = it.framesSent + 1) else it.copy(framesFailed = it.framesFailed + 1) }
+    }
+
+    private fun nextTransfer(): Int = transferIds.getAndIncrement() and (TRANSFER_IDS - 1)
+
+    /** Null when the port's messages are too small for [payload]. */
+    private fun framesOf(kind: FrameKind, transfer: Int, payload: ByteArray): List<ByteArray>? = try {
+        AwareFrames.split(kind, transfer, payload, port.maxMessageBytes)
+    } catch (_: IllegalArgumentException) {
+        null
+    }
+
+    /** Runs [block]; a failure is logged and the caller goes on. */
+    private inline fun contained(what: String, block: () -> Unit) {
+        try {
+            block()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: RuntimeException) {
+            log("wifi " + what + " failed: " + e.javaClass.simpleName)
+        }
+    }
+
+    private companion object {
+        const val NO_EVENT: Short = 0
+        const val TICK_MILLIS = 1_000L
+        const val PULL_CHECK_MILLIS = 2_000L
+        const val TRANSFER_IDS = 0x10000
+        const val INCOMING_CAPACITY = 64
+    }
+}

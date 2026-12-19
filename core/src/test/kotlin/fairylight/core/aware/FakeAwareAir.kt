@@ -1,0 +1,128 @@
+package fairylight.core.aware
+
+import fairylight.core.MonotonicClock
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlin.random.Random
+
+/**
+ * A simulated Wi-Fi Aware medium for tests. Ports hear each other only while linked and
+ * publishing. Discovery ignores the match filter, so links must turn away other events
+ * themselves. A send takes [sendMillis] ([SEND_MILLIS] unless a test says otherwise) and is acknowledged exactly when the message was
+ * delivered; it is lost with [lossRate] (the sender sees a failure) or by [blocks], and with
+ * [duplicateRate] delivered a second time up to [COPY_DELAY_MILLIS] later, after newer
+ * messages. Loss and duplication come from a seeded [Random], so runs repeat. While [paused],
+ * sends wait without an answer. Not thread-safe: for single-threaded test dispatchers.
+ */
+class FakeAwareAir(private val scope: CoroutineScope, private val clock: MonotonicClock, seed: Int = 1) {
+    data class Handle(val address: Int)
+
+    /** One message a port tried to send; [copy] marks the late second delivery of a duplicated one. */
+    class Transmission(val at: Long, val from: Int, val to: Int, val bytes: ByteArray, val delivered: Boolean, val copy: Boolean = false) {
+        val frame: Frame? get() = AwareFrames.parse(bytes)
+    }
+
+    class Discovery(val at: Long, val from: Int, val to: Int)
+
+    var lossRate = 0.0
+    var duplicateRate = 0.0
+    var blocks: (from: Int, to: Int, frame: Frame?) -> Boolean = { _, _, _ -> false }
+    var sendMillis: (from: Int, to: Int, frame: Frame?) -> Long = { _, _, _ -> SEND_MILLIS }
+    val paused = MutableStateFlow(false)
+
+    val transmissions = mutableListOf<Transmission>()
+    val discoveries = mutableListOf<Discovery>()
+
+    private val random = Random(seed)
+    private val ports = HashMap<Int, Port>()
+    private val links = HashSet<Pair<Int, Int>>()
+
+    fun port(address: Int, maxMessageBytes: Int = 255): Port = Port(address, maxMessageBytes).also { ports[address] = it }
+
+    fun link(a: Int, b: Int) {
+        links += key(a, b)
+        discover(a, b)
+        discover(b, a)
+    }
+
+    fun unlink(a: Int, b: Int) {
+        links -= key(a, b)
+    }
+
+    /** Hands [message] to [to] as if [from] had sent it, past links, loss and records. */
+    fun inject(to: Int, from: Int, message: ByteArray) {
+        ports.getValue(to).inbox.tryEmit(AwareEvent.Message(Handle(from), message))
+    }
+
+    private fun key(a: Int, b: Int) = minOf(a, b) to maxOf(a, b)
+
+    private fun linked(a: Int, b: Int) = key(a, b) in links
+
+    /** [to]'s subscription finds [from]'s publication. */
+    private fun discover(from: Int, to: Int) {
+        val info = ports[from]?.serviceInfo ?: return
+        val target = ports[to]?.takeIf { it.serviceInfo != null } ?: return
+        discoveries += Discovery(clock.nowMillis(), from, to)
+        target.inbox.tryEmit(AwareEvent.Discovered(Handle(from), info.copyOf()))
+    }
+
+    inner class Port(val address: Int, override val maxMessageBytes: Int) : AwarePort<Handle> {
+        var serviceInfo: ByteArray? = null
+            private set
+        var publishes = 0
+            private set
+        var stops = 0
+            private set
+
+        internal val inbox = MutableSharedFlow<AwareEvent<Handle>>(extraBufferCapacity = 4_096)
+        override val events: Flow<AwareEvent<Handle>> = inbox.asSharedFlow()
+
+        override suspend fun publish(serviceInfo: ByteArray, eventTag: Short) {
+            val starting = this.serviceInfo == null
+            this.serviceInfo = serviceInfo.copyOf()
+            publishes++
+            val neighbours = links.mapNotNull { (a, b) -> if (a == address) b else if (b == address) a else null }
+            neighbours.forEach { other ->
+                discover(address, other)
+                if (starting) discover(other, address)
+            }
+        }
+
+        override suspend fun send(to: Handle, message: ByteArray): Boolean {
+            paused.first { !it }
+            delay(sendMillis(address, to.address, AwareFrames.parse(message)))
+            val target = ports[to.address]
+            val reachable = serviceInfo != null && target?.serviceInfo != null && linked(address, to.address)
+            val delivered = reachable && !blocks(address, to.address, AwareFrames.parse(message)) && random.nextDouble() >= lossRate
+            transmissions += Transmission(clock.nowMillis(), address, to.address, message.copyOf(), delivered)
+            if (!delivered) return false
+            target.inbox.tryEmit(AwareEvent.Message(Handle(address), message.copyOf()))
+            if (random.nextDouble() < duplicateRate) {
+                val later = random.nextLong(1, COPY_DELAY_MILLIS)
+                scope.launch {
+                    delay(later)
+                    if (target.serviceInfo == null) return@launch
+                    transmissions += Transmission(clock.nowMillis(), address, to.address, message.copyOf(), delivered = true, copy = true)
+                    target.inbox.tryEmit(AwareEvent.Message(Handle(address), message.copyOf()))
+                }
+            }
+            return true
+        }
+
+        override suspend fun stop() {
+            serviceInfo = null
+            stops++
+        }
+    }
+
+    companion object {
+        const val SEND_MILLIS = 20L
+        const val COPY_DELAY_MILLIS = 3_000L
+    }
+}
