@@ -61,6 +61,7 @@ sealed interface UwbAnswer {
  * Request = format | alertId(8) | address length(1) + bytes | channel(1) | preamble(1) |
  * sessionId(4) | key length(1) + bytes | signature length(1) + bytes.
  * Answer = format | kind(1: accepted, 2: busy, 3: refused) [| address length(1) + bytes].
+ * Every encoder refuses a field that does not fit its bytes instead of cutting it short.
  */
 object UwbHandshake {
     const val FORMAT: Byte = 0x55
@@ -69,14 +70,11 @@ object UwbHandshake {
     private const val REFUSED: Byte = 3
     private val SIGNING_PREFIX = "fairylight-uwb-1".toByteArray(Charsets.US_ASCII)
 
-    fun request(r: UwbRequest): ByteArray {
-        require(r.channel in 0..255 && r.preambleIndex in 0..255) { "channel and preamble index must fit one byte" }
-        return ByteBuffer.allocate(size(r, withSignature = true))
-            .put(FORMAT)
-            .putFields(r)
-            .putBlock(r.signature)
-            .array()
-    }
+    fun request(r: UwbRequest): ByteArray = ByteBuffer.allocate(size(r, withSignature = true))
+        .put(FORMAT)
+        .putFields(r)
+        .putBlock(r.signature)
+        .array()
 
     fun parseRequest(bytes: ByteArray): UwbRequest? = try {
         val buffer = ByteBuffer.wrap(bytes)
@@ -131,13 +129,15 @@ object UwbHandshake {
         1 + Long.SIZE_BYTES + 1 + r.controllerAddress.size + 2 + Int.SIZE_BYTES + 1 + r.sessionKey.size +
             if (withSignature) 1 + r.signature.size else 0
 
-    private fun ByteBuffer.putFields(r: UwbRequest): ByteBuffer = this
-        .putLong(r.alertId.value)
-        .putBlock(r.controllerAddress)
-        .put(r.channel.toByte())
-        .put(r.preambleIndex.toByte())
-        .putInt(r.sessionId)
-        .putBlock(r.sessionKey)
+    private fun ByteBuffer.putFields(r: UwbRequest): ByteBuffer {
+        require(r.channel in 0..255 && r.preambleIndex in 0..255) { "channel and preamble index must fit one byte" }
+        return putLong(r.alertId.value)
+            .putBlock(r.controllerAddress)
+            .put(r.channel.toByte())
+            .put(r.preambleIndex.toByte())
+            .putInt(r.sessionId)
+            .putBlock(r.sessionKey)
+    }
 
     private fun ByteBuffer.putBlock(block: ByteArray): ByteBuffer {
         require(block.size <= 255) { "a block holds at most 255 bytes" }

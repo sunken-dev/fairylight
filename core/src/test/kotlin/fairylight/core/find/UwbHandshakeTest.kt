@@ -6,6 +6,7 @@ import fairylight.core.ble.SyncProtocol
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
@@ -58,6 +59,58 @@ class UwbHandshakeTest {
         )
         changed.forEach { assertFalse(base.contentEquals(it)) }
         assertContentEquals(base, UwbHandshake.signingBytes(event, request.copy(signature = ByteArray(64))))
+    }
+
+    @Test
+    fun the_largest_valid_values_round_trip() {
+        val largest = UwbRequest(
+            alertId = MessageId(Long.MAX_VALUE),
+            controllerAddress = ByteArray(255) { it.toByte() },
+            channel = 255,
+            preambleIndex = 255,
+            sessionId = Int.MIN_VALUE,
+            sessionKey = ByteArray(255) { (255 - it).toByte() },
+            signature = ByteArray(255) { 7 },
+        )
+        val accepted = UwbAnswer.Accepted(ByteArray(255) { 9 })
+
+        assertEquals(largest, UwbHandshake.parseRequest(UwbHandshake.request(largest)))
+        assertEquals(accepted, UwbHandshake.parseAnswer(UwbHandshake.answer(accepted)))
+        // Label, event, alert, address, channel and preamble, session id, key.
+        assertEquals(16 + 4 + 8 + 1 + 255 + 2 + 4 + 1 + 255, UwbHandshake.signingBytes(EventId(1), largest).size)
+    }
+
+    @Test
+    fun out_of_range_fields_are_rejected_by_every_encoder_never_cut_short() {
+        val outOfRange = listOf(
+            request.copy(channel = 256),
+            request.copy(channel = -1),
+            request.copy(preambleIndex = 256),
+            request.copy(preambleIndex = -1),
+            request.copy(controllerAddress = ByteArray(256)),
+            request.copy(sessionKey = ByteArray(256)),
+        )
+        for (bad in outOfRange) {
+            assertFailsWith<IllegalArgumentException> { UwbHandshake.request(bad) }
+            assertFailsWith<IllegalArgumentException> { UwbHandshake.signingBytes(EventId(1), bad) }
+        }
+        assertFailsWith<IllegalArgumentException> { UwbHandshake.request(request.copy(signature = ByteArray(256))) }
+        assertFailsWith<IllegalArgumentException> { UwbHandshake.answer(UwbAnswer.Accepted(ByteArray(256))) }
+    }
+
+    @Test
+    fun each_answer_is_parsed_from_its_exact_bytes() {
+        val format = UwbHandshake.FORMAT
+        assertEquals(UwbAnswer.Busy, UwbHandshake.parseAnswer(byteArrayOf(format, 2)))
+        assertEquals(UwbAnswer.Refused, UwbHandshake.parseAnswer(byteArrayOf(format, 3)))
+        assertEquals(UwbAnswer.Accepted(byteArrayOf(5, 6)), UwbHandshake.parseAnswer(byteArrayOf(format, 1, 2, 5, 6)))
+        assertEquals(UwbAnswer.Accepted(ByteArray(0)), UwbHandshake.parseAnswer(byteArrayOf(format, 1, 0)))
+        assertNull(UwbHandshake.parseAnswer(byteArrayOf(format, 2, 0)))
+        assertNull(UwbHandshake.parseAnswer(byteArrayOf(format, 3, 0)))
+        assertNull(UwbHandshake.parseAnswer(byteArrayOf(format, 1, 3, 5, 6)))
+        assertNull(UwbHandshake.parseAnswer(byteArrayOf(format, 0)))
+        assertNull(UwbHandshake.parseAnswer(byteArrayOf(0, 2)))
+        assertNull(UwbHandshake.parseAnswer(ByteArray(0)))
     }
 
     @Test
