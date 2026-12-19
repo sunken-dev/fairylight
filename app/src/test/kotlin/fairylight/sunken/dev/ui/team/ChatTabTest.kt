@@ -14,6 +14,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.geometry.Offset
@@ -501,7 +502,8 @@ class ChatTabTest {
         showChat(mine(2, "On my way"), message(1, "Meet at the bar", ago = 3 * minute))
         val scheme = colors!!
 
-        bubble("Meet at the bar").performClick()
+        // The tap as an action, not a touch: a touch leaves its ripple in the pixels for an unknown while.
+        bubble("Meet at the bar").performSemanticsAction(SemanticsActions.OnClick)
         val bubble = rule.onNode(hasClickLabel("Stop highlighting"))
 
         assertEquals("the teammate's colour stays", scheme.surfaceContainerHigh, bubble.pixel(4.dp, fromRight = true))
