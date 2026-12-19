@@ -10,7 +10,6 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.heightIn
@@ -26,6 +25,7 @@ import fairylight.sunken.dev.ui.guest.PracticeTitle
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -187,11 +187,11 @@ fun TeamHomeScreen(
             actions.undo()
         }
     }
-    BoxWithConstraints {
-    // Held sideways the phone has little height: the tabs move to a rail at the side.
-    val sideways = maxWidth > maxHeight && maxHeight < SIDEWAYS_MAX_HEIGHT
-    // Wider than tall, the guide sits beside the tab instead of taking height from it.
-    val guideBeside = guide != null && maxWidth > maxHeight
+    // Wider than tall, height is short: the tabs move to a rail at the side and the guide sits beside the tab.
+    // The window decides, not the room left by the keyboard, so nothing moves while typing.
+    val window = LocalWindowInfo.current.containerDpSize
+    val sideways = window.width > window.height
+    val guideBeside = guide != null && sideways
     Scaffold(
         containerColor = Color.Transparent,
         topBar = {
@@ -341,7 +341,6 @@ fun TeamHomeScreen(
             }
         }
     }
-    }
 }
 
 /** One instance for every call, so the chat sees the same clock each time and is skipped. */
@@ -349,9 +348,6 @@ private val SystemWallClock: () -> Long = { System.currentTimeMillis() }
 
 /** The guide's width beside the tab, as a share of the tab's own. */
 private const val GUIDE_SHARE = 0.6f
-
-/** Below this height a phone held sideways shows the tabs as a rail (Material: compact height). */
-private val SIDEWAYS_MAX_HEIGHT = 480.dp
 
 @Composable
 private fun TabIcon(tab: TeamTab) {
