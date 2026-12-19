@@ -302,18 +302,19 @@ private fun AlertCard(team: TeamCode, wallOffset: Long, monoNow: Long, alert: Te
             }
             open && !alert.mine -> {
                 {
-                    // Always two rows: the main action alone at full width, so its label fits on narrow
-                    // phones, and the card keeps its size when someone answers.
+                    // The main action alone at full width, so its label fits on narrow phones, and the card
+                    // keeps its size when someone answers. Find only where there is a Find screen.
+                    val find = actions.find
                     if (urgent) {
                         Button(onClick = { actions.imComing(alert.id) }, colors = urgentButtonColors(), modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.alert_coming)) }
-                    } else {
-                        FilledTonalButton(onClick = { actions.find(alert) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.alert_find)) }
+                    } else if (find != null) {
+                        FilledTonalButton(onClick = { find(alert) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.alert_find)) }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                         val outlinedColors = if (urgent) urgentOutlinedColors() else ButtonDefaults.outlinedButtonColors()
                         val outlinedBorder = if (urgent) urgentOutlinedBorder() else ButtonDefaults.outlinedButtonBorder(enabled = true)
-                        if (urgent) {
-                            OutlinedButton(onClick = { actions.find(alert) }, colors = outlinedColors, border = outlinedBorder, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.alert_find)) }
+                        if (urgent && find != null) {
+                            OutlinedButton(onClick = { find(alert) }, colors = outlinedColors, border = outlinedBorder, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.alert_find)) }
                         }
                         OutlinedButton(onClick = { actions.resolve(alert.id) }, colors = outlinedColors, border = outlinedBorder, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.alert_resolve)) }
                     }

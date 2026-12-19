@@ -508,7 +508,7 @@ class TeamHomeScreenTest {
     @Test
     @Config(qualifiers = "w360dp-h780dp")
     fun alert_buttons_show_their_whole_label_on_a_narrow_phone() {
-        show(TeamUi.EMPTY.copy(alerts = listOf(alert()), monoNow = now))
+        show(TeamUi.EMPTY.copy(alerts = listOf(alert()), monoNow = now), TeamActions(find = {}))
         val coming = rule.onNodeWithText("I'm coming").getBoundsInRoot()
         val find = rule.onNodeWithText("Find").getBoundsInRoot()
         val resolved = rule.onNodeWithText("Resolved").getBoundsInRoot()
@@ -568,6 +568,33 @@ class TeamHomeScreenTest {
             }
         }
         rule.onNodeWithText("can't ring", substring = true).assertIsDisplayed()
+    }
+
+    /** The team tour, which has no Find screen: its actions carry no find. */
+    private fun showTour(ui: TeamUi) {
+        rule.setContent {
+            FairylightTheme {
+                TeamHomeScreen(team = team, deviceSecure = true, ui = ui, actions = TeamActions(), onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {}, practice = true, onClose = {})
+            }
+        }
+    }
+
+    @Test
+    fun the_tour_offers_no_find_on_a_ringing_call() {
+        showTour(TeamUi.EMPTY.copy(alerts = listOf(alert()), monoNow = now))
+
+        val coming = rule.onNodeWithText("I'm coming").performScrollTo().assertIsDisplayed().getBoundsInRoot()
+        val resolved = rule.onNodeWithText("Resolved").performScrollTo().assertIsDisplayed().getBoundsInRoot()
+        rule.onNodeWithText("Find").assertDoesNotExist()
+        assertTrue("Resolved spans the card alone: $resolved, $coming", resolved.width >= coming.width - 1.dp)
+    }
+
+    @Test
+    fun the_tour_offers_no_find_on_an_answered_call() {
+        showTour(TeamUi.EMPTY.copy(alerts = listOf(alert(TeamAlertPhase.COMING)), monoNow = now))
+
+        rule.onNodeWithText("Resolved").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Find").assertDoesNotExist()
     }
 
     @Test

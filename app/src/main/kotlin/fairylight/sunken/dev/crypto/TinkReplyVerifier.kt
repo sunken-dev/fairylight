@@ -13,8 +13,12 @@ class TinkReplyVerifier(private val entrance: EntranceCode) : ReplyVerifier {
     private val verify: PublicKeyVerify =
         EventKeys.public(entrance.verifyKey).getPrimitive(EventKeys.config, PublicKeyVerify::class.java)
 
-    override fun verify(reply: AlertReply, eventId: EventId?): Boolean = try {
-        verify.verify(reply.signature, replySigningBytes(entrance.event.eventId, reply.alertId, reply.kind))
+    override fun verify(reply: AlertReply, eventId: EventId?): Boolean =
+        verifies(replySigningBytes(entrance.event.eventId, reply.alertId, reply.kind), reply.signature)
+
+    /** Whether the event's signing key made [signature] over [signed]; also checks the team's UWB handshake. */
+    fun verifies(signed: ByteArray, signature: ByteArray): Boolean = try {
+        verify.verify(signature, signed)
         true
     } catch (_: GeneralSecurityException) {
         false

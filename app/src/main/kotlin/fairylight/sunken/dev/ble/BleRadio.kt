@@ -29,6 +29,8 @@ import fairylight.core.ble.PresenceAdvert
 import fairylight.core.ble.ScanThrottle
 import fairylight.core.ble.SyncScheduler
 import fairylight.core.ble.eventTag
+import fairylight.core.find.UwbAnswer
+import fairylight.core.find.UwbHandshake
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -44,6 +46,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.util.concurrent.ConcurrentHashMap
 
 data class RadioState(
@@ -70,6 +74,10 @@ class BleRadio(
     private val anchorZone: () -> ZoneId? = { null },
     /** Checks "someone is coming" replies, so a call nobody needs to hear any more is no longer repeated; null without an event code. */
     replyVerifier: () -> ReplyVerifier? = { null },
+    /** Answers a team phone's UWB handshake sent over the sync exchange; refuses without one. */
+    private val answerUwb: suspend (ByteArray) -> ByteArray = { UwbHandshake.answer(UwbAnswer.Refused) },
+    /** Sends one request to a phone's sync server; null uses the GATT client of the started radio. */
+    private val sync: (suspend (BluetoothDevice, ByteArray) -> ByteArray?)? = null,
 ) : Radio {
     private val peerTable = PeerTable(clock)
     private val scheduler = SyncScheduler(clock)
@@ -80,6 +88,9 @@ class BleRadio(
     private val _state = MutableStateFlow(RadioState())
     private val _transmitFailures = MutableStateFlow(0)
     private val _lastSync = MutableStateFlow<Map<PeerId, Long>>(emptyMap())
+
+    /** One GATT exchange from this phone at a time: sync pulls and [exchange]. */
+    private val exchanges = Mutex()
 
     private lateinit var node: MeshNode
     private var adapter: BluetoothAdapter? = null
@@ -121,6 +132,27 @@ class BleRadio(
         fastPath.relay(envelope)
     }
 
+    /** The sync server's answer: the request's first byte tells a UWB handshake from a pull. */
+    internal suspend fun answer(request: ByteArray): ByteArray =
+        if (request.firstOrNull() == UwbHandshake.FORMAT) answerUwb(request) else node.answerSync(request)
+
+    /**
+     * One request over the sync exchange to [peer], such as a UWB handshake; null when the peer
+     * was not heard directly, the radio is off or the exchange failed. It waits for a sync pull
+     * under way: the peer's sync server keeps one request per phone, so two at once would mix.
+     */
+    suspend fun exchange(peer: PeerId, request: ByteArray): ByteArray? = devices[peer]?.let { exchange(it, request) }
+
+    internal suspend fun exchange(device: BluetoothDevice, request: ByteArray): ByteArray? = inTurn(device, request)
+
+    /** One sync pull from [device]: the answer to this phone's sync request. */
+    internal suspend fun pull(device: BluetoothDevice): ByteArray? = inTurn(device, node.syncRequest())
+
+    /** Waits for any other exchange from this phone first: the peer's sync server keeps one request per phone. */
+    private suspend fun inTurn(device: BluetoothDevice, request: ByteArray): ByteArray? = exchanges.withLock {
+        if (sync != null) sync.invoke(device, request) else client?.sync(device, request)
+    }
+
     /** Stops repeating the call [alertId] in advertisements, e.g. once the team resolved it. */
     fun stopRelaying(alertId: MessageId) = fastPath.settle(alertId)
 
@@ -137,7 +169,7 @@ class BleRadio(
         }
         advertiser = BleAdvertiser(bluetooth, clock::nowMillis, log) { _transmitFailures.update { it + 1 } }
         scanner = BleScanner(bluetooth, ScanThrottle(clock), clock::nowMillis, log, ::onScanResult)
-        server = GattSyncServer(context, scope, { node.answerSync(it) }, log).also { it.start() }
+        server = GattSyncServer(context, scope, ::answer, log).also { it.start() }
         client = GattSyncClient(context, log)
         _state.update { RadioState(running = true, bluetoothOn = true, canAdvertise = advertiser?.canAdvertise == true) }
         loops = scope.launch {
@@ -229,7 +261,7 @@ class BleRadio(
             val theirDigest = peerTable.presence(peer)?.digest ?: continue
             val device = devices[peer] ?: continue
             val ok = scheduler.pullOnce(peer, theirDigest, log) {
-                client?.sync(device, node.syncRequest())?.let { answer -> node.applySync(answer, peer).worthPullingAgain }
+                pull(device)?.let { answer -> node.applySync(answer, peer).worthPullingAgain }
             }
             if (ok) _lastSync.update { it + (peer to clock.nowMillis()) } else log("sync with a peer failed")
         }

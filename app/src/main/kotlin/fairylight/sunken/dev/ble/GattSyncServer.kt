@@ -24,7 +24,7 @@ import java.util.concurrent.ConcurrentHashMap
 class GattSyncServer(
     private val context: Context,
     scope: CoroutineScope,
-    answer: (ByteArray) -> ByteArray,
+    answer: suspend (ByteArray) -> ByteArray,
     private val log: (String) -> Unit,
 ) {
     @Volatile private var server: BluetoothGattServer? = null

@@ -100,7 +100,7 @@ fun SetupRoute(checker: SetupChecker, settings: SettingsRepository, onBack: (() 
         vendor = checker.vendor,
         onPrimary = {
             when (step) {
-                SetupStep.PERMISSIONS -> permissionLauncher.launch(status.missingPermissions.toTypedArray())
+                SetupStep.PERMISSIONS -> permissionLauncher.launch(checker.permissionsToAsk().toTypedArray())
                 SetupStep.LOCATION -> launch(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
                 SetupStep.BLUETOOTH -> launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE))
                 SetupStep.BATTERY -> launch(batteryExemption(context))

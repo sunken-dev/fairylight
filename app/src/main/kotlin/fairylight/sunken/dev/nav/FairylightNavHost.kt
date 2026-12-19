@@ -85,6 +85,9 @@ import fairylight.sunken.dev.ui.join.homeFor
 import fairylight.sunken.dev.ui.theme.LocalReducedMotion
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import fairylight.sunken.dev.settings.DEFAULT_REACTIONS
 
@@ -181,6 +184,8 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
             entry<Route.FindPerson> { key ->
                 val alertOf = { container.team.value?.inbox?.alerts?.value?.firstOrNull { it.id.value == key.alertId } }
                 val vm = viewModel {
+                    val finder = container.uwbFinder()
+                    val alertId = fairylight.core.MessageId(key.alertId)
                     FindViewModel(
                         samples = container.radio.samples,
                         rssi = container.radio::rssi,
@@ -188,6 +193,9 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                         clock = container.clock,
                         openCallers = container.radio::openCallers,
                         currentPeer = { alertOf()?.origin ?: fairylight.core.PeerId(0) },
+                        headings = fairylight.sunken.dev.find.SensorHeadingSource(appContext).headings,
+                        uwb = { peer -> finder?.find(peer, alertId) ?: flowOf(null) },
+                        callPhase = phaseOf(container, alertId),
                     )
                 }
                 val find by vm.ui.collectAsStateWithLifecycle()
@@ -197,7 +205,19 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                 val zone = alerts.firstOrNull { it.id.value == key.alertId }?.zone?.value?.let { z ->
                     (findMode as? EventMode.Team)?.team?.event?.zones?.getOrNull(z)
                 }
-                FindScreen(find.trend, find.signal, zone, onBack = { backStack.removeLastOrNull() }, guessing = find.guessing)
+                FindScreen(
+                    find.trend, find.signal, zone,
+                    onBack = { backStack.removeLastOrNull() },
+                    guessing = find.guessing,
+                    distance = find.distance,
+                    sweep = find.sweep,
+                    sweepStale = find.sweepStale,
+                    arrowDegrees = find.arrowDegrees,
+                    calibrate = find.calibrate,
+                    uwb = find.uwb,
+                    holdUpright = find.holdUpright,
+                    onFindDirection = vm::startSweep,
+                )
             }
             entry<Route.TeamPractice> {
                 val eventName = stringResource(R.string.team_tour_event_name)
@@ -267,6 +287,7 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                 }
                 val ui by vm.ui.collectAsStateWithLifecycle()
                 val setup = rememberSetupStatus(container.setupChecker, container.settings)
+                fairylight.sunken.dev.ui.setup.AskForUwbOnce(container.setupChecker, container.settings)
                 val home = viewModel {
                     fairylight.sunken.dev.ui.join.HomeViewModel(
                         mode = container.events.mode,
@@ -384,6 +405,7 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                     }
                 } else {
                     val publicAlerts by container.publicAlerts.collectAsStateWithLifecycle()
+                    val beingFound by container.uwbResponder.beingFound.collectAsStateWithLifecycle()
                     GuestHomeScreen(
                         ui = ui,
                         practiceBanner = false,
@@ -393,6 +415,7 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                         onBulbTriggered = vm::onBulbTriggered,
                         onWristNumberSubmitted = vm::onWristNumberSubmitted,
                         onImOkay = vm::onImOkay,
+                        beingFound = beingFound,
                         onOpenSettings = { backStack.add(Route.Settings) },
                         setupStep = setup.step,
                         onFixSetup = { backStack.add(Route.Setup) },
@@ -703,6 +726,13 @@ private fun rememberCharging(): Boolean {
     }
     return charging
 }
+
+/** The phase of the call [alertId] in this team phone's inbox; null while the inbox does not hold it. */
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+private fun phaseOf(container: AppContainer, alertId: fairylight.core.MessageId) =
+    container.team
+        .flatMapLatest { session -> session?.inbox?.alerts ?: flowOf(emptyList()) }
+        .map { alerts -> alerts.firstOrNull { it.id == alertId }?.phase }
 
 private fun scanViewModel(container: AppContainer, appContext: android.content.Context) = ScanViewModel(
     container.events,

@@ -3,7 +3,6 @@ package fairylight.sunken.dev.event
 import fairylight.core.EventId
 import fairylight.core.GuestAlertTracker
 import fairylight.core.MeshNode
-import fairylight.core.ReplyVerifier
 import fairylight.core.event.TeamCode
 import fairylight.sunken.dev.crypto.TinkReplyVerifier
 import fairylight.sunken.dev.service.Farewell
@@ -37,7 +36,7 @@ class EventLifecycle(
     val team: StateFlow<TeamSession?> = _team.asStateFlow()
 
     /** Checks replies signed with tonight's event key; null without an event code. */
-    @Volatile var replyVerifier: ReplyVerifier? = null
+    @Volatile var replyVerifier: TinkReplyVerifier? = null
         private set
 
     private var previousEvent: EventId? = null
@@ -92,7 +91,7 @@ class EventLifecycle(
         }
     }
 
-    private fun verifierFor(mode: EventMode): ReplyVerifier? = when (mode) {
+    private fun verifierFor(mode: EventMode): TinkReplyVerifier? = when (mode) {
         EventMode.None -> null
         is EventMode.Guest -> TinkReplyVerifier(mode.entrance)
         is EventMode.Team -> TinkReplyVerifier(mode.entrance)

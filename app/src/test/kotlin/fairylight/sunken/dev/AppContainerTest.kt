@@ -37,7 +37,9 @@ import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -249,6 +251,50 @@ class AppContainerTest {
 
         assertNull(before)
         assertNotNull(container.team.value)
+    }
+
+    @Test
+    fun only_a_team_phone_finds_by_uwb() = withContainer { container ->
+        val withoutEvent = container.uwbFinder()
+        container.events.applyScanned(entranceText(EventKeys.newEvent(info(15))), deviceSecure = false)
+        runCurrent()
+        val asGuest = container.uwbFinder()
+        container.events.leave()
+        container.events.createEvent(info(16))
+        runCurrent()
+
+        assertNull(withoutEvent)
+        assertNull(asGuest)
+        assertNotNull(container.uwbFinder())
+    }
+
+    @Test
+    fun every_find_screen_of_an_event_shares_one_uwb_finder() = withContainer { container ->
+        container.events.createEvent(info(17))
+        runCurrent()
+        val first = container.uwbFinder()
+        val again = container.uwbFinder()
+        container.events.leave()
+        container.events.createEvent(info(18))
+        runCurrent()
+
+        assertNotNull(first)
+        assertSame(first, again)
+        assertNotSame(first, container.uwbFinder())
+    }
+
+    @Test
+    fun leaving_the_event_lets_go_of_its_uwb_finder_and_its_signing_key() = withContainer { container ->
+        val team = container.events.createEvent(info(19))!!
+        runCurrent()
+        val beforeLeaving = container.uwbFinder()
+        container.events.leave()
+        runCurrent()
+        container.events.applyScanned(CodeFormat.encodeTeam(team), deviceSecure = true)
+        runCurrent()
+
+        assertNotNull(beforeLeaving)
+        assertNotSame(beforeLeaving, container.uwbFinder())
     }
 
     @Test

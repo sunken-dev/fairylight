@@ -14,6 +14,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import fairylight.core.Envelope
 import fairylight.core.EventId
 import fairylight.core.event.GuestIdentity
+import fairylight.core.event.TeamCode
 import fairylight.core.GuestAlert
 import fairylight.core.GuestAlertTracker
 import fairylight.core.GuestPhase
@@ -25,6 +26,7 @@ import fairylight.core.followNode
 import fairylight.core.practice.PracticeSession
 import fairylight.sunken.dev.ble.BleRadio
 import fairylight.sunken.dev.crypto.HpkeWristSealer
+import fairylight.sunken.dev.crypto.TinkReplySigner
 import fairylight.sunken.dev.crypto.WristNumberSealer
 import fairylight.sunken.dev.event.EventLifecycle
 import fairylight.sunken.dev.event.EventMode
@@ -32,6 +34,10 @@ import fairylight.sunken.dev.event.EventRepository
 import fairylight.sunken.dev.event.EventStore
 import fairylight.sunken.dev.event.event
 import fairylight.sunken.dev.event.EventEndedNotifier
+import fairylight.sunken.dev.find.UwbFinder
+import fairylight.sunken.dev.find.UwbResponder
+import fairylight.sunken.dev.find.androidUwbPort
+import fairylight.sunken.dev.find.findableCalls
 import fairylight.sunken.dev.guest.OpenAlertStore
 import fairylight.sunken.dev.guest.ReplyFeedback
 import fairylight.sunken.dev.guest.ReplyNotifier
@@ -73,6 +79,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import kotlin.coroutines.CoroutineContext
 import java.security.SecureRandom
+import kotlin.random.asKotlinRandom
 
 private val Context.settingsDataStore by preferencesDataStore(name = "settings", corruptionHandler = settingsCorruptionHandler)
 
@@ -133,6 +140,7 @@ class AppContainer(
         ownAlertOpen = { advertisesOpenCall(realTracker.state.value, clock.nowMillis()) },
         anchorZone = { anchorZone.value },
         replyVerifier = { lifecycle.replyVerifier },
+        answerUwb = { uwbResponder.answer(it) },
     )
 
     val realNode = MeshNode(selfId, radio, MeshStore(clock), appScope, random).also(radio::attach)
@@ -291,6 +299,42 @@ class AppContainer(
         },
     )
 
+    /** This phone's UWB; null on phones without it. */
+    private val uwbPort = androidUwbPort(context.applicationContext) {
+        Log.i(LOG_TAG, it)
+        techLog.log("uwb", it)
+    }
+
+    /** The guest phone's side of finding by UWB; [UwbResponder.beingFound] tells the guest a team phone is finding them. */
+    val uwbResponder = UwbResponder(
+        port = uwbPort,
+        eventId = { events.mode.value.event?.eventId },
+        verify = { signed, signature -> lifecycle.replyVerifier?.verifies(signed, signature) == true },
+        ownOpenCalls = { findableCalls(realTracker.state.value, clock.nowMillis()) },
+        scope = appScope,
+    )
+
+    private var uwbFinder: Pair<TeamCode, UwbFinder>? = null
+
+    /**
+     * The team phone's side of finding by UWB, signed with tonight's event key; null while this
+     * phone is no team phone. Every Find screen of the event gets the same finder, so a screen
+     * opened again knows its earlier sessions.
+     */
+    @Synchronized
+    fun uwbFinder(): UwbFinder? {
+        val team = (events.mode.value as? EventMode.Team)?.team ?: return null
+        uwbFinder?.let { (code, finder) -> if (code == team) return finder }
+        val signer = TinkReplySigner(team)
+        return UwbFinder(uwbPort, radio::exchange, signer::sign, clock, random.asKotlinRandom()).also { uwbFinder = team to it }
+    }
+
+    /** The finder holds the event's signing key, so it goes as soon as this phone is no longer a team phone of that event. */
+    @Synchronized
+    private fun forgetUwbFinderUnless(team: TeamCode?) {
+        if (uwbFinder?.first != team) uwbFinder = null
+    }
+
     private val _ready = MutableStateFlow(false)
 
     /**
@@ -305,6 +349,7 @@ class AppContainer(
     init {
         appScope.launch { start(context, io) }
         appScope.launch(start = CoroutineStart.UNDISPATCHED) { events.mode.collectEach(failed("event lifecycle"), lifecycle::onMode) }
+        appScope.launch { events.mode.collect { mode -> forgetUwbFinderUnless((mode as? EventMode.Team)?.team) } }
         // Notifications for team news and for messages to all guests (anchors stay quiet).
         appScope.launch {
             combine(team, anchorZone) { session, anchored -> session.takeIf { anchored == null } }

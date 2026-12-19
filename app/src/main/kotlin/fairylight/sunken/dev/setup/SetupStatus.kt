@@ -2,14 +2,16 @@ package fairylight.sunken.dev.setup
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.content.pm.PackageManager
 import android.os.Build
 
 /**
- * Runtime permissions the mesh needs on this Android version (plan: setup guide step 1).
+ * Runtime permissions this phone is asked for on this Android version (plan: setup guide step 1).
  * The newer constants are compile-time strings and only returned for [sdkInt] that has them.
+ * UWB ranging is asked for only on phones with UWB ([hasUwb]) on Android 12 and later; it is optional.
  */
 @SuppressLint("InlinedApi")
-fun requiredPermissions(sdkInt: Int): List<String> = buildList {
+fun requiredPermissions(sdkInt: Int, hasUwb: Boolean = false): List<String> = buildList {
     if (sdkInt <= Build.VERSION_CODES.R) {
         add(Manifest.permission.ACCESS_FINE_LOCATION)
     } else {
@@ -18,11 +20,17 @@ fun requiredPermissions(sdkInt: Int): List<String> = buildList {
         add(Manifest.permission.BLUETOOTH_CONNECT)
     }
     if (sdkInt >= Build.VERSION_CODES.TIRAMISU) add(Manifest.permission.POST_NOTIFICATIONS)
+    if (hasUwb && sdkInt >= Build.VERSION_CODES.S) add(Manifest.permission.UWB_RANGING)
 }
 
-/** What the background mesh itself needs; notifications are optional for it. */
+/** What the background mesh itself needs; notifications and UWB ranging are optional for it. */
 @SuppressLint("InlinedApi")
-fun meshPermissions(sdkInt: Int): List<String> = requiredPermissions(sdkInt) - Manifest.permission.POST_NOTIFICATIONS
+fun meshPermissions(sdkInt: Int, hasUwb: Boolean = false): List<String> =
+    requiredPermissions(sdkInt, hasUwb) - Manifest.permission.POST_NOTIFICATIONS - Manifest.permission.UWB_RANGING
+
+/** The constant is inlined at compile time, so older Android versions simply report no such feature. */
+@SuppressLint("InlinedApi")
+fun hasUwb(packageManager: PackageManager): Boolean = packageManager.hasSystemFeature(PackageManager.FEATURE_UWB)
 
 data class SetupStatus(
     val missingPermissions: List<String>,

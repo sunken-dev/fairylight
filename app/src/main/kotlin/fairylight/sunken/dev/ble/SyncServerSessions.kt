@@ -33,7 +33,7 @@ interface SyncServerLink<P> {
  */
 class SyncServerSessions<P : Any>(
     private val scope: CoroutineScope,
-    private val answer: (ByteArray) -> ByteArray,
+    private val answer: suspend (ByteArray) -> ByteArray,
     private val link: SyncServerLink<P>,
     private val log: (String) -> Unit,
 ) {

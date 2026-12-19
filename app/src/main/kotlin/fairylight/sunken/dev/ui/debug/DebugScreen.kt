@@ -43,6 +43,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fairylight.sunken.dev.BuildConfig
 import fairylight.sunken.dev.R
 import fairylight.sunken.dev.service.TechLog
+import fairylight.sunken.dev.setup.hasUwb
 import fairylight.sunken.dev.setup.requiredPermissions
 import java.io.File
 
@@ -112,7 +113,7 @@ private fun Line(text: String) {
 
 private fun deviceInfo(context: Context): String {
     val battery = context.getSystemService(BatteryManager::class.java)?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
-    val permissions = requiredPermissions(Build.VERSION.SDK_INT).joinToString { permission ->
+    val permissions = requiredPermissions(Build.VERSION.SDK_INT, hasUwb(context.packageManager)).joinToString { permission ->
         val granted = ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
         permission.removePrefix("android.permission.") + if (granted) "=yes" else "=no"
     }

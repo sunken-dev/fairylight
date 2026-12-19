@@ -55,11 +55,13 @@ fun AppTopBar(
     navigationIcon: @Composable () -> Unit = {},
     actions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {},
     titleContent: @Composable () -> Unit = { Text(title, style = MaterialTheme.typography.titleLarge) },
+    height: Dp = TopAppBarDefaults.TopAppBarExpandedHeight,
 ) {
     CenterAlignedTopAppBar(
         title = titleContent,
         navigationIcon = navigationIcon,
         actions = actions,
+        expandedHeight = height,
         colors = transparentBarColors(),
         modifier = Modifier.screenTitle(title),
     )

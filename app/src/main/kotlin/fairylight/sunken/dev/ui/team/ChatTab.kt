@@ -29,6 +29,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -46,6 +47,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -77,6 +82,7 @@ import fairylight.sunken.dev.R
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.HorizontalPager
 import fairylight.sunken.dev.ui.common.rememberScreenReaderOn
 import androidx.compose.ui.semantics.customActions
@@ -107,6 +113,8 @@ internal fun ChatTab(
     recentReactions: List<String> = emptyList(),
     /** The messages pinned for the team, the newest pin first, taking turns in a bar above the messages. */
     pinned: List<PinnedMessage> = emptyList(),
+    /** Typing in a short window: the warnings and the pins step aside for the messages. */
+    cramped: Boolean = false,
 ) {
     val listState = rememberLazyListState()
     val chat = rememberChatState()
@@ -251,7 +259,8 @@ internal fun ChatTab(
     }
     // The keyboard inset is applied during layout, frame by frame with the keyboard animation, without recomposing the chat.
     BoxWithConstraints(Modifier.fillMaxSize().imePadding()) {
-    val warningsMax = maxHeight * WARNINGS_MAX_SHARE
+    // Cramped, the warnings stay at no height, so their live region is there for a new one.
+    val warningsMax = if (cramped) 0.dp else maxHeight * WARNINGS_MAX_SHARE
     Column(Modifier.fillMaxSize()) {
         // Above the list, not in it, so they stay while the messages scroll; many large ones scroll
         // on their own, so the messages keep most of the room.
@@ -259,8 +268,11 @@ internal fun ChatTab(
             top(Modifier.padding(top = 8.dp))
         }
         val pinnedMessages = pinned.mapNotNull { byId[it.id]?.takeUnless(ChatMessage::deleted) }
-        if (pinnedMessages.isNotEmpty()) {
+        // Kept here, not in the bar: the pin on show stays while the bar steps aside for typing.
+        val pinPager = rememberPinPager(pinnedMessages.size)
+        if (pinnedMessages.isNotEmpty() && !cramped) {
             PinnedBar(
+                pinPager,
                 pinnedMessages,
                 myMember,
                 // Moving text is hard to follow with reduced motion and cannot be read by touch with a screen reader.
@@ -382,27 +394,29 @@ private const val FLASH_MILLIS = 1_500L
  * one is being swiped; screen readers step on with an action. A tap leads to the one on show.
  */
 @Composable
-private fun PinnedBar(messages: List<ChatMessage>, myMember: Long?, rotates: Boolean, onShow: (ChatMessage) -> Unit) {
+private fun PinnedBar(pager: PagerState, messages: List<ChatMessage>, myMember: Long?, rotates: Boolean, onShow: (ChatMessage) -> Unit) {
     val colors = MaterialTheme.colorScheme
     val reducedMotion = LocalReducedMotion.current
     val count = messages.size
-    // A loop: many laps of the pins, starting in the middle, so swiping past either end goes on.
-    val pager = rememberPagerState(initialPage = PIN_LAPS / 2 * count) { if (count > 1) count * PIN_LAPS else 1 }
     val scope = rememberCoroutineScope()
     val index = pager.currentPage % count
     val next = {
         val target = pager.currentPage + 1
         scope.launch { if (reducedMotion) pager.scrollToPage(target) else pager.animateScrollToPage(target) }
     }
-    LaunchedEffect(count, rotates, pager.currentPage) {
-        if (rotates && count > 1) {
-            delay(PIN_TURN_MILLIS)
-            // Never while one is being swiped; the swipe's own page restarts the wait.
-            while (pager.isScrollInProgress) delay(PIN_SWIPE_CHECK_MILLIS)
-            pager.animateScrollToPage(pager.currentPage + 1)
+    LaunchedEffect(pager, count, rotates) {
+        if (!rotates || count < 2) return@LaunchedEffect
+        val scrolling = snapshotFlow { pager.isScrollInProgress }
+        while (true) {
+            scrolling.first { !it }
+            // A swipe, or a finger holding the pins, starts the wait again once it has settled.
+            val swiped = withTimeoutOrNull(PIN_TURN_MILLIS) { scrolling.first { it } }
+            // In a job of its own: a swipe that cuts a turn short ends that turn, not the turns to come.
+            if (swiped == null) launch { pager.animateScrollToPage(pager.currentPage + 1) }.join()
         }
     }
     val you = stringResource(R.string.note_chat_me)
+    val lines = messages.map { message -> (if (myMember != null && message.member == myMember) you else message.from) + ": " + message.text }
     val label = if (count > 1) stringResource(R.string.chat_pinned_count, index + 1, count) else stringResource(R.string.chat_pinned)
     val nextLabel = stringResource(R.string.chat_pinned_next)
     Row(
@@ -421,32 +435,44 @@ private fun PinnedBar(messages: List<ChatMessage>, myMember: Long?, rotates: Boo
         Icon(painterResource(R.drawable.ic_pin_filled), contentDescription = null, tint = colors.primary, modifier = Modifier.padding(start = ACCENT_EDGE + 12.dp).size(18.dp))
         Column(Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 6.dp)) {
             Text(label, style = MaterialTheme.typography.labelMedium, color = colors.primary)
-            HorizontalPager(pager) { page ->
-                val message = messages[page % count]
-                Text(
-                    (if (myMember != null && message.member == myMember) you else message.from) + ": " + message.text,
-                    style = MaterialTheme.typography.bodySmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+            Box(Modifier.fillMaxWidth()) {
+                // Every pin, unseen, so the carousel takes the tallest one's height and keeps it while they turn.
+                lines.forEach { PinLine(it, Modifier.alpha(0f).clearAndSetSemantics {}) }
+                HorizontalPager(pager, Modifier.matchParentSize(), verticalAlignment = Alignment.Top) { page ->
                     // Only the one on show is read: the bar is one stop for screen readers.
-                    modifier = Modifier.fillMaxWidth().then(if (page == pager.currentPage) Modifier else Modifier.clearAndSetSemantics {}),
-                )
+                    PinLine(lines[page % count], if (page == pager.currentPage) Modifier else Modifier.clearAndSetSemantics {})
+                }
             }
         }
     }
 }
 
+/** A pinned message with its sender as the pinned bar shows it: up to [PIN_LINES] lines, then an ellipsis. */
+@Composable
+private fun PinLine(line: String, modifier: Modifier) {
+    Text(line, style = MaterialTheme.typography.bodySmall, maxLines = PIN_LINES, overflow = TextOverflow.Ellipsis, modifier = modifier.fillMaxWidth())
+}
+
+/**
+ * The pinned carousel's place for [count] pins. A loop: many laps of the pins, starting in the middle at the
+ * newest, so swiping past either end goes on. A fresh state for every number of pins: a state keeps its
+ * page, and a single pin's page is the very start.
+ */
+@Composable
+private fun rememberPinPager(count: Int): PagerState =
+    key(count) { rememberPagerState(initialPage = PIN_LAPS / 2 * count) { if (count > 1) count * PIN_LAPS else 1 } }
+
 /** The coloured edge at the start of the pinned bar, as on the reply and edit bars. */
 private val ACCENT_EDGE = 4.dp
+
+/** At most this many lines of a pinned message are shown. */
+private const val PIN_LINES = 2
 
 /** How long each pinned message stays on show before the next takes its turn. */
 private const val PIN_TURN_MILLIS = 4_000L
 
 /** Laps of the pinned carousel: far more than anyone swipes through, so it never reaches an end. */
 private const val PIN_LAPS = 1_000
-
-/** How often a turn that came during a swipe looks again whether the swipe is over. */
-private const val PIN_SWIPE_CHECK_MILLIS = 250L
 
 /** Above the input while editing an own message: what it said, and a way to keep it as it was. */
 @Composable

@@ -1,12 +1,15 @@
 package fairylight.sunken.dev.setup
 
+import android.Manifest
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothManager
+import android.content.pm.PackageManager
 import android.location.LocationManager
 import android.os.Build
 import android.os.PowerManager
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -14,11 +17,21 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowBuild
+import org.robolectric.util.ReflectionHelpers
+import fairylight.sunken.dev.ui.setup.permissionsDeniedForGood
 
 @RunWith(AndroidJUnit4::class)
 class SetupCheckerTest {
     private val app = ApplicationProvider.getApplicationContext<android.app.Application>()
     private val permissions = requiredPermissions(Build.VERSION.SDK_INT)
+    private val imageSdk = Build.VERSION.SDK_INT
+
+    @After
+    fun restoreSdk() = runningOn(imageSdk)
+
+    private fun runningOn(sdk: Int) = ReflectionHelpers.setStaticField(Build.VERSION::class.java, "SDK_INT", sdk)
+
+    private fun withUwb(has: Boolean) = shadowOf(app.packageManager).setSystemFeature(PackageManager.FEATURE_UWB, has)
 
     @Test
     fun permissions_not_granted_are_missing() {
@@ -34,6 +47,67 @@ class SetupCheckerTest {
         val status = SetupChecker(app).status(vendorStepConfirmed = false)
 
         assertEquals(emptyList<String>(), status.missingPermissions)
+    }
+
+    @Test
+    fun a_missing_uwb_permission_never_blocks_setup() {
+        runningOn(Build.VERSION_CODES.S)
+        withUwb(true)
+        shadowOf(app).grantPermissions(*requiredPermissions(Build.VERSION_CODES.S).toTypedArray())
+        val checker = SetupChecker(app)
+
+        val status = checker.status(vendorStepConfirmed = true)
+
+        assertEquals(emptyList<String>(), status.missingPermissions)
+        assertEquals(listOf(Manifest.permission.UWB_RANGING), checker.permissionsToAsk())
+    }
+
+    @Test
+    fun permissions_to_ask_have_no_uwb_on_phones_without_it() {
+        runningOn(Build.VERSION_CODES.S)
+        withUwb(false)
+
+        assertFalse(Manifest.permission.UWB_RANGING in SetupChecker(app).permissionsToAsk())
+    }
+
+    @Test
+    fun uwb_is_missing_only_on_a_uwb_phone_on_android_12_without_the_permission() {
+        runningOn(Build.VERSION_CODES.S)
+        withUwb(true)
+        assertTrue(SetupChecker(app).uwbPermissionMissing())
+
+        shadowOf(app).grantPermissions(Manifest.permission.UWB_RANGING)
+        assertFalse(SetupChecker(app).uwbPermissionMissing())
+    }
+
+    @Test
+    fun uwb_is_not_missing_without_uwb_or_below_android_12() {
+        runningOn(Build.VERSION_CODES.S)
+        withUwb(false)
+        assertFalse(SetupChecker(app).uwbPermissionMissing())
+
+        runningOn(Build.VERSION_CODES.R)
+        withUwb(true)
+        assertFalse(SetupChecker(app).uwbPermissionMissing())
+    }
+
+    @Test
+    fun uwb_is_asked_once_when_missing_and_never_again_after() {
+        assertTrue(shouldAskForUwb(alreadyAsked = false, missing = true))
+        assertFalse(shouldAskForUwb(alreadyAsked = true, missing = true))
+        assertFalse(shouldAskForUwb(alreadyAsked = false, missing = false))
+        assertFalse(shouldAskForUwb(alreadyAsked = null, missing = true))
+    }
+
+    @Test
+    fun a_denied_uwb_permission_is_not_a_permanent_denial_of_setup_permissions() {
+        runningOn(Build.VERSION_CODES.S)
+        withUwb(true)
+        shadowOf(app).grantPermissions(*requiredPermissions(Build.VERSION_CODES.S).toTypedArray())
+
+        val missing = SetupChecker(app).status(vendorStepConfirmed = true).missingPermissions
+
+        assertFalse(permissionsDeniedForGood(asked = true, missing = missing) { false })
     }
 
     @Test
