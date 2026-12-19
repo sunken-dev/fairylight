@@ -43,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import fairylight.core.GuestPhase
@@ -188,12 +189,14 @@ fun GuestHomeScreen(
                     }
                     wristInfo?.let { GuestStatusCard(it, StatusTone.INFO, inLiveArea = true) }
                 }
-                if (beingFound) {
+                // Laid out during a call also while hidden, so the wristband field does not move when it appears.
+                if (beingFound || alert.phase != GuestPhase.IDLE) {
                     Text(
                         stringResource(R.string.guest_being_found),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.fillMaxWidth().padding(top = STATUS_GAP),
+                        modifier = Modifier.fillMaxWidth().padding(top = STATUS_GAP)
+                            .then(if (beingFound) Modifier else Modifier.alpha(0f).clearAndSetSemantics {}),
                     )
                 }
                 if (asksForWrist) {

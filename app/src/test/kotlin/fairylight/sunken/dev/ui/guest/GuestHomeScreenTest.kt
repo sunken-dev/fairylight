@@ -89,6 +89,19 @@ class GuestHomeScreenTest {
         rule.onNodeWithText("Someone from the team is finding you.").assertDoesNotExist()
     }
 
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun the_being_found_line_does_not_move_the_wristband_field() {
+        val found = showBeingFound(false)
+        fun fieldTop() = rule.onNodeWithText("Wristband number (optional)").fetchSemanticsNode().boundsInRoot.top
+        val before = fieldTop()
+
+        found.value = true
+        rule.onNodeWithText("Someone from the team is finding you.").assertIsDisplayed()
+
+        assertEquals(before, fieldTop())
+    }
+
     private fun show(ui: GuestUi, fontScale: Float = 1f, onScanCode: (() -> Unit)? = null, onImOkay: (() -> Unit)? = null) {
         rule.setContent {
             val density = LocalDensity.current
