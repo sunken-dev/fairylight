@@ -23,11 +23,13 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -87,8 +89,8 @@ class FindViewModel(
     private var following: PeerId? = null
     private var words = DistanceWords()
 
-    // The sweep and everything around it is only touched from the single collecting coroutine of [ui];
-    // startSweep reaches it through a channel.
+    // The state below is confined to the main thread: the coroutines of [ui] all run there, one at a
+    // time, and startSweep reaches them through a channel.
     private val sweepRequests = Channel<Unit>(Channel.CONFLATED)
     private var sweep = DirectionSweep()
     private var sweepState: SweepState = SweepState.Idle
@@ -106,7 +108,13 @@ class FindViewModel(
                 send(refresh())
             }
         }
-        launch { headings.collect { heading = it; send(refresh()) } }
+        launch {
+            // The compass alone refreshes at most every HEADING_REFRESH_MILLIS; the arrow's animation smooths between.
+            headings.onEach { heading = it }.conflate().collect {
+                send(refresh())
+                delay(HEADING_REFRESH_MILLIS)
+            }
+        }
         launch {
             val callOver = callPhase.map { it == TeamAlertPhase.RESOLVED || it == TeamAlertPhase.CANCELLED }.distinctUntilChanged()
             combine(followed, callOver, ::Pair)
@@ -191,6 +199,7 @@ class FindViewModel(
 
     private companion object {
         const val REFRESH_MILLIS = 500L
+        const val HEADING_REFRESH_MILLIS = 50L
 
         /** Measuring and UWB go on this long after the screen is left, so a rotation does not restart them. */
         const val STOP_AFTER_MILLIS = 5_000L

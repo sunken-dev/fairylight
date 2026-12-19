@@ -381,6 +381,7 @@ class FindViewModelTest {
             runCurrent()
             val whileUnsure = vm.ui.value
             headings.emit(Heading(45f, reliable = true, upright = true))
+            advanceTimeBy(50)
             runCurrent()
 
             assertNull(whileUnsure.arrowDegrees)
@@ -389,6 +390,89 @@ class FindViewModelTest {
             assertEquals(false, vm.ui.value.calibrate)
         }
         s.vm.viewModelScope.cancel()
+    }
+
+    @Test
+    fun a_new_caller_mid_sweep_starts_over_from_idle() = runTest(dispatcher) {
+        var caller = PeerId(5)
+        val samples = MutableSharedFlow<Pair<PeerId, Int>>(extraBufferCapacity = 64)
+        val headings = MutableSharedFlow<Heading>(replay = 1)
+        val vm = FindViewModel(
+            samples, rssi = { -60 }, peer = PeerId(5), clock = MonotonicClock { testScheduler.currentTime },
+            currentPeer = { caller },
+            headings = headings,
+        )
+        backgroundScope.launch { vm.ui.collect {} }
+        headings.emit(Heading(0f, reliable = true, upright = true))
+        runCurrent()
+        vm.startSweep()
+        runCurrent()
+        for (i in 0 until 6) {
+            headings.emit(Heading(i * 15f, reliable = true, upright = true))
+            runCurrent()
+            samples.emit(PeerId(5) to -60)
+            advanceTimeBy(100)
+        }
+        val midSweep = vm.ui.value.sweep
+
+        caller = PeerId(7)
+        advanceTimeBy(600)
+
+        assertTrue(midSweep is SweepState.Sweeping)
+        assertEquals(PeerId(7), vm.ui.value.following)
+        assertEquals(SweepState.Idle, vm.ui.value.sweep)
+        vm.viewModelScope.cancel()
+    }
+
+    @Test
+    fun samples_taken_while_the_compass_is_unsure_mid_sweep_are_not_used_and_calibrate_shows() = runTest(dispatcher) {
+        val s = Sweeping()
+        with(s) {
+            start()
+            vm.startSweep()
+            runCurrent()
+
+            for (i in 0 until 12) step(i * 15f, -85)
+            for (i in 12 until 24) step(i * 15f, if (i in 18..19) -50 else -85, reliable = false)
+
+            assertEquals(SweepState.Sweeping(0.5f), vm.ui.value.sweep)
+            assertEquals(true, vm.ui.value.calibrate)
+        }
+        s.vm.viewModelScope.cancel()
+    }
+
+    @Test
+    fun a_burst_of_compass_readings_refreshes_at_most_every_50_ms_and_ends_on_the_last() = runTest(dispatcher) {
+        var refreshes = 0
+        val headings = MutableSharedFlow<Heading>(extraBufferCapacity = 64)
+        val vm = FindViewModel(
+            MutableSharedFlow(), rssi = { -60 }, peer = PeerId(5), clock = MonotonicClock { testScheduler.currentTime },
+            currentPeer = { refreshes++; PeerId(5) },
+            headings = headings,
+            uwb = {
+                flow<UwbState?> {
+                    emit(UwbState.Ranging(3f, -30f))
+                    awaitCancellation()
+                }
+            },
+        )
+        backgroundScope.launch { vm.ui.collect {} }
+        runCurrent()
+        val before = refreshes
+
+        // 100 ms of readings every 5 ms, upright and flat in turn, ending flat.
+        for (i in 0 until 20) {
+            headings.emit(Heading(i.toFloat(), reliable = true, upright = i % 2 == 0))
+            advanceTimeBy(5)
+        }
+        runCurrent()
+        val duringTheBurst = refreshes - before
+        advanceTimeBy(50)
+        runCurrent()
+
+        assertTrue("$duringTheBurst refreshes", duringTheBurst in 1..3)
+        assertEquals(true, vm.ui.value.holdUpright)
+        vm.viewModelScope.cancel()
     }
 
     @Test

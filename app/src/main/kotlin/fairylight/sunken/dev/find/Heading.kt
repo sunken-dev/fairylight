@@ -39,6 +39,8 @@ class SensorHeadingSource(context: Context) : HeadingSource {
         val accelerometer = manager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
         val magnetometer = manager.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD)
         val matrix = FloatArray(MATRIX_SIZE)
+        val remapped = FloatArray(MATRIX_SIZE)
+        val orientation = FloatArray(VECTOR_SIZE)
         val gravity = FloatArray(VECTOR_SIZE)
         val field = FloatArray(VECTOR_SIZE)
         var haveGravity = false
@@ -48,7 +50,7 @@ class SensorHeadingSource(context: Context) : HeadingSource {
                 when (event.sensor.type) {
                     Sensor.TYPE_ROTATION_VECTOR -> {
                         SensorManager.getRotationMatrixFromVector(matrix, event.values)
-                        trySend(headingOf(matrix, event.accuracy))
+                        trySend(headingOf(matrix, event.accuracy, remapped, orientation))
                     }
                     Sensor.TYPE_ACCELEROMETER -> {
                         event.values.copyInto(gravity, endIndex = VECTOR_SIZE)
@@ -57,7 +59,7 @@ class SensorHeadingSource(context: Context) : HeadingSource {
                     Sensor.TYPE_MAGNETIC_FIELD -> {
                         event.values.copyInto(field, endIndex = VECTOR_SIZE)
                         if (haveGravity && SensorManager.getRotationMatrix(matrix, null, gravity, field)) {
-                            trySend(headingOf(matrix, event.accuracy))
+                            trySend(headingOf(matrix, event.accuracy, remapped, orientation))
                         }
                     }
                 }
@@ -75,11 +77,10 @@ class SensorHeadingSource(context: Context) : HeadingSource {
         awaitClose { manager.unregisterListener(listener) }
     }
 
-    private fun headingOf(matrix: FloatArray, accuracy: Int): Heading {
+    /** [remapped] and [orientation] are scratch arrays, reused for every reading. */
+    private fun headingOf(matrix: FloatArray, accuracy: Int, remapped: FloatArray, orientation: FloatArray): Heading {
         val upright = kotlin.math.abs(matrix[DEVICE_Z_UP]) < UPRIGHT_LIMIT
-        val orientation = FloatArray(VECTOR_SIZE)
         if (upright) {
-            val remapped = FloatArray(MATRIX_SIZE)
             SensorManager.remapCoordinateSystem(matrix, SensorManager.AXIS_X, SensorManager.AXIS_Z, remapped)
             SensorManager.getOrientation(remapped, orientation)
         } else {
