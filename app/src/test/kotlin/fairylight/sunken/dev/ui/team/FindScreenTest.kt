@@ -153,13 +153,49 @@ class FindScreenTest {
         rule.onNodeWithText("Figure eight", substring = true, ignoreCase = true).assertDoesNotExist()
     }
 
-    @Test
-    fun a_rough_sweep_says_rough_direction() {
-        show(sweep = SweepState.Done(SweepResult.Direction(90f, clear = false), atMillis = 0))
+    private val rough = SweepState.Done(SweepResult.Direction(90f, clear = false), atMillis = 0)
 
+    @Test
+    fun a_rough_sweep_shows_a_faded_arrow_and_says_rough_direction() {
+        show(sweep = rough, arrowDegrees = -100f)
+
+        rule.onNodeWithTag("find-arrow").assertExists()
+        rule.onNodeWithTag("find-arrow-rough").assertExists()
+        rule.onNodeWithText("To your left").assertIsDisplayed()
         rule.onNodeWithText("rough direction", substring = true).assertIsDisplayed()
-        rule.onNodeWithTag("find-arrow").assertDoesNotExist()
         rule.onNodeWithText("Find again").assertIsEnabled()
+    }
+
+    @Test
+    fun a_clear_arrow_is_not_faded() {
+        show(sweep = clear, arrowDegrees = -100f)
+
+        rule.onNodeWithTag("find-arrow").assertExists()
+        rule.onNodeWithTag("find-arrow-rough").assertDoesNotExist()
+        rule.onNodeWithText("rough direction", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun a_rough_sweep_without_its_arrow_still_says_rough_direction() {
+        show(sweep = rough, sweepStale = true)
+
+        rule.onNodeWithTag("find-arrow").assertDoesNotExist()
+        rule.onNodeWithText("rough direction", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun no_tick_is_felt_when_a_rough_arrow_comes_within_15_degrees() {
+        val degrees = mutableStateOf(80f)
+        rule.setContent { FairylightTheme { FindScreen(Trend.STEADY, -70, null, {}, sweep = rough, arrowDegrees = degrees.value) } }
+        rule.waitForIdle()
+        val before = lastVibration()?.toList()
+
+        degrees.value = 10f
+        rule.waitForIdle()
+
+        rule.onNodeWithTag("find-arrow-rough").assertExists()
+        assertEquals(before, lastVibration()?.toList())
+        org.junit.Assert.assertNotEquals(TrendHaptics.ON_TARGET.toList(), lastVibration()?.toList())
     }
 
     @Test

@@ -228,11 +228,11 @@ class FindViewModelTest {
             advanceTimeBy(100)
         }
 
-        /** One full turn in 15 degree steps, two samples per 30 degree sector, strong only in 90..120. */
-        suspend fun TestScope.turnOnce(reliable: Boolean = true) {
+        /** One full turn in 15 degree steps, two samples per 30 degree sector, [strong] only in 90..120. */
+        suspend fun TestScope.turnOnce(reliable: Boolean = true, strong: Int = -50) {
             for (i in 0 until 24) {
                 val degrees = i * 15f
-                step(degrees, if (degrees in 90f..119f) -50 else -85, reliable)
+                step(degrees, if (degrees in 90f..119f) strong else -85, reliable)
             }
             runCurrent()
         }
@@ -256,6 +256,25 @@ class FindViewModelTest {
             runCurrent()
             assertEquals(relativeBearing(direction.bearingDegrees, 45f), vm.ui.value.arrowDegrees!!, 0.01f)
             assertEquals(false, vm.ui.value.calibrate)
+        }
+        s.vm.viewModelScope.cancel()
+    }
+
+    @Test
+    fun a_rough_sweep_also_ends_with_an_arrow() = runTest(dispatcher) {
+        val s = Sweeping()
+        with(s) {
+            start()
+            vm.startSweep()
+            runCurrent()
+
+            turnOnce(strong = -80)
+
+            val direction = (vm.ui.value.sweep as SweepState.Done).result as SweepResult.Direction
+            assertEquals(false, direction.clear)
+            headings.emit(Heading(45f, reliable = true))
+            runCurrent()
+            assertEquals(relativeBearing(direction.bearingDegrees, 45f), vm.ui.value.arrowDegrees!!, 0.01f)
         }
         s.vm.viewModelScope.cancel()
     }

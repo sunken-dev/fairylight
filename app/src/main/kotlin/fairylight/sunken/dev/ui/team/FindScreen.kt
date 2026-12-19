@@ -76,8 +76,8 @@ import fairylight.sunken.dev.ui.theme.LocalReducedMotion
  * Warmer/colder towards the phone that called (spec: Finding the person): a ring that fills as
  * the signal gets stronger, the trend in large words, the distance in words and the zone as the
  * fallback. After one slow turn on the spot ([sweep]) an arrow inside the ring points the way,
- * [arrowDegrees] relative to where this phone points; without a clear, fresh result there is no
- * arrow. While [uwb] ranges, its metres replace the distance words and its angle the sweep's
+ * [arrowDegrees] relative to where this phone points, faded when the sweep found only a rough
+ * direction; without a fresh direction there is no arrow. While [uwb] ranges, its metres replace the distance words and its angle the sweep's
  * arrow. Every part keeps its place, so nothing moves while the values change.
  */
 @Composable
@@ -107,7 +107,9 @@ fun FindScreen(
     val ranging = uwb as? UwbState.Ranging
     val uwbDegrees = ranging?.azimuthDegrees
     val arrow = uwbDegrees ?: arrowDegrees
-    val onTarget = rememberPointsTheWay(arrow)
+    val rough = uwbDegrees == null && sweep is SweepState.Done && sweep.result is SweepResult.Direction && !sweep.result.clear
+    // Only an arrow that is sure of the way is felt.
+    val onTarget = rememberPointsTheWay(arrow.takeUnless { rough })
     LaunchedEffect(onTarget) { if (onTarget) haptics.onTarget() }
     Scaffold(
         containerColor = Color.Transparent,
@@ -125,7 +127,7 @@ fun FindScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
         ) {
-            ProximityRing(trend, signal, arrow, Modifier.widthIn(max = 260.dp).fillMaxWidth())
+            ProximityRing(trend, signal, arrow, rough, Modifier.widthIn(max = 260.dp).fillMaxWidth())
             ZoneChip(zone)
             // Reserved lines: the hint changes with the trend, the layout does not.
             Column(Modifier.fillMaxWidth().heightIn(min = 72.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -283,12 +285,14 @@ private fun DirectionPanel(sweep: SweepState, sweepStale: Boolean, arrowDegrees:
                     LinearProgressIndicator(progress = { sweep.progress }, modifier = Modifier.fillMaxWidth(0.6f))
                 }
                 sweep is SweepState.Done -> {
-                    val result = sweep.result
+                    val direction = sweep.result as? SweepResult.Direction
                     when {
                         arrowDegrees != null && !sweepStale -> WayWords(arrowDegrees)
-                        result is SweepResult.Direction && result.clear -> Text(stringResource(R.string.find_again_hint), style = body, textAlign = TextAlign.Center)
-                        result is SweepResult.Direction -> Text(stringResource(R.string.find_sweep_rough), style = body, textAlign = TextAlign.Center)
-                        else -> Text(stringResource(R.string.find_sweep_unclear), style = body, textAlign = TextAlign.Center)
+                        direction?.clear == true -> Text(stringResource(R.string.find_again_hint), style = body, textAlign = TextAlign.Center)
+                    }
+                    when {
+                        direction == null -> Text(stringResource(R.string.find_sweep_unclear), style = body, textAlign = TextAlign.Center)
+                        !direction.clear -> Text(stringResource(R.string.find_sweep_rough), style = body, textAlign = TextAlign.Center)
                     }
                 }
             }
@@ -305,11 +309,13 @@ private fun DirectionPanel(sweep: SweepState, sweepStale: Boolean, arrowDegrees:
 /** 0 when out of range or very weak, 1 when right next to it. */
 internal fun closeness(signal: Int?): Float = if (signal == null) 0f else ((signal - WEAK_DBM).toFloat() / (STRONG_DBM - WEAK_DBM)).coerceIn(0.05f, 1f)
 
+private const val ROUGH_ARROW_ALPHA = 0.35f
 private const val WEAK_DBM = -100
 private const val STRONG_DBM = -45
 
+/** The ring with the arrow inside, [rough] drawn faded so it looks no surer than it is. */
 @Composable
-private fun ProximityRing(trend: Trend, signal: Int?, arrowDegrees: Float?, modifier: Modifier) {
+private fun ProximityRing(trend: Trend, signal: Int?, arrowDegrees: Float?, rough: Boolean, modifier: Modifier) {
     val reducedMotion = LocalReducedMotion.current
     val scheme = MaterialTheme.colorScheme
     val target = when (trend) {
@@ -322,7 +328,7 @@ private fun ProximityRing(trend: Trend, signal: Int?, arrowDegrees: Float?, modi
     val fill by animateFloatAsState(closeness(signal), if (reducedMotion) tween(0) else tween(600), label = "ring fill")
     val track = scheme.inactiveIndicator
     val arrowAngle = rememberArrowAngle(arrowDegrees)
-    val arrowColor = scheme.onSurface
+    val arrowColor = if (rough) scheme.onSurface.copy(alpha = ROUGH_ARROW_ALPHA) else scheme.onSurface
     val (icon, word) = when (trend) {
         Trend.WARMER -> Icons.Filled.KeyboardArrowUp to R.string.find_warmer
         Trend.COLDER -> Icons.Filled.KeyboardArrowDown to R.string.find_colder
@@ -332,7 +338,11 @@ private fun ProximityRing(trend: Trend, signal: Int?, arrowDegrees: Float?, modi
     val percent = (closeness(signal) * 100).toInt()
     val ringDescription = stringResource(R.string.find_closeness, percent)
     Box(modifier.aspectRatio(1f), contentAlignment = Alignment.Center) {
-        if (arrowDegrees != null) Box(Modifier.fillMaxSize().testTag("find-arrow"))
+        if (arrowDegrees != null) {
+            Box(Modifier.fillMaxSize().testTag("find-arrow")) {
+                if (rough) Box(Modifier.fillMaxSize().testTag("find-arrow-rough"))
+            }
+        }
         Canvas(Modifier.fillMaxSize().clearAndSetSemantics { if (signal != null) contentDescription = ringDescription }) {
             val stroke = size.minDimension * 0.08f
             val inset = stroke / 2
