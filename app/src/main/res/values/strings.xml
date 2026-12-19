@@ -389,6 +389,7 @@
     <string name="find_distance_far">Far away</string>
     <string name="find_distance_metres">About %1$d m</string>
     <string name="find_uwb_busy">Another team member is finding precisely.</string>
+    <string name="find_hold_upright">Hold your phone upright, screen facing you, to see where they are.</string>
     <string name="find_direction">Find the direction</string>
     <string name="find_again">Find again</string>
     <string name="find_sweep_turn">Turn slowly on the spot, once all the way around.</string>

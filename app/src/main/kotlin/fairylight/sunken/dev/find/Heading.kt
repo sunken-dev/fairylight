@@ -10,8 +10,12 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.emptyFlow
 
-/** Where the phone points, in degrees clockwise from magnetic north; [reliable] is false while the compass is badly calibrated. */
-data class Heading(val degrees: Float, val reliable: Boolean)
+/**
+ * Where the phone points, in degrees clockwise from magnetic north; [reliable] is false while the
+ * compass is badly calibrated; [upright] while the phone is held up with its screen standing, not
+ * lying flat.
+ */
+data class Heading(val degrees: Float, val reliable: Boolean, val upright: Boolean)
 
 interface HeadingSource {
     val headings: Flow<Heading>
@@ -82,7 +86,7 @@ class SensorHeadingSource(context: Context) : HeadingSource {
             SensorManager.getOrientation(matrix, orientation)
         }
         val degrees = (Math.toDegrees(orientation[0].toDouble()).toFloat() + FULL_TURN) % FULL_TURN
-        return Heading(degrees, reliable = accuracy > SensorManager.SENSOR_STATUS_ACCURACY_LOW)
+        return Heading(degrees, reliable = accuracy > SensorManager.SENSOR_STATUS_ACCURACY_LOW, upright = upright)
     }
 
     private companion object {

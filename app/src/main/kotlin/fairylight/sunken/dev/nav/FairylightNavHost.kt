@@ -215,6 +215,7 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                     arrowDegrees = find.arrowDegrees,
                     calibrate = find.calibrate,
                     uwb = find.uwb,
+                    holdUpright = find.holdUpright,
                     onFindDirection = vm::startSweep,
                 )
             }

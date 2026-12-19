@@ -355,6 +355,41 @@ class FindScreenTest {
     }
 
     @Test
+    fun held_flat_a_line_asks_to_hold_the_phone_upright_without_moving_the_screen() {
+        val flat = mutableStateOf(false)
+        rule.setContent {
+            FairylightTheme {
+                FindScreen(Trend.STEADY, -70, null, {}, sweep = clear, arrowDegrees = 100f, uwb = UwbState.Ranging(3f, null), holdUpright = flat.value)
+            }
+        }
+        fun top(text: String) = rule.onNodeWithText(text).getUnclippedBoundsInRoot().top
+        rule.onNodeWithText("Hold your phone upright", substring = true).assertDoesNotExist()
+        val before = listOf(top("Same distance"), top("About 3 m"), top("To your right"), top("Find again"))
+
+        flat.value = true
+
+        rule.onNodeWithText("Hold your phone upright, screen facing you, to see where they are.").assertIsDisplayed()
+        rule.onNodeWithTag("find-arrow").assertExists()
+        assertEquals(before, listOf(top("Same distance"), top("About 3 m"), top("To your right"), top("Find again")))
+    }
+
+    @Test
+    fun the_busy_line_and_the_upright_line_share_one_place() {
+        val uwb = mutableStateOf<UwbState?>(UwbState.Busy)
+        val flat = mutableStateOf(false)
+        rule.setContent { FairylightTheme { FindScreen(Trend.STEADY, -70, null, {}, distance = Distance.NEAR, uwb = uwb.value, holdUpright = flat.value) } }
+        val busyTop = rule.onNodeWithText("Another team member is finding precisely.").getUnclippedBoundsInRoot().top
+        val nearTop = rule.onNodeWithText("Near").getUnclippedBoundsInRoot().top
+
+        uwb.value = UwbState.Ranging(null, null)
+        flat.value = true
+
+        rule.onNodeWithText("Another team member", substring = true).assertDoesNotExist()
+        assertEquals(busyTop, rule.onNodeWithText("Hold your phone upright", substring = true).getUnclippedBoundsInRoot().top)
+        assertEquals(nearTop, rule.onNodeWithText("Near").getUnclippedBoundsInRoot().top)
+    }
+
+    @Test
     fun with_reduced_motion_the_arrow_turns_without_animation() {
         val target = mutableStateOf(0f)
         lateinit var shown: State<Float>

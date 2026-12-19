@@ -77,8 +77,9 @@ import fairylight.sunken.dev.ui.theme.LocalReducedMotion
  * the signal gets stronger, the trend in large words, the distance in words and the zone as the
  * fallback. After one slow turn on the spot ([sweep]) an arrow inside the ring points the way,
  * [arrowDegrees] relative to where this phone points, faded when the sweep found only a rough
- * direction; without a fresh direction there is no arrow. While [uwb] ranges, its metres replace the distance words and its angle the sweep's
- * arrow. Every part keeps its place, so nothing moves while the values change.
+ * direction; without a fresh direction there is no arrow. While [uwb] ranges, its metres replace
+ * the distance words and its angle the sweep's arrow; [holdUpright] asks to hold the phone
+ * upright for that angle. Every part keeps its place, so nothing moves while the values change.
  */
 @Composable
 fun FindScreen(
@@ -93,6 +94,7 @@ fun FindScreen(
     arrowDegrees: Float? = null,
     calibrate: Boolean = false,
     uwb: UwbState? = null,
+    holdUpright: Boolean = false,
     onFindDirection: () -> Unit = {},
 ) {
     val context = LocalContext.current
@@ -144,7 +146,7 @@ fun FindScreen(
                     Text(stringResource(R.string.find_guessing), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
                 }
             }
-            BusyLine(uwb == UwbState.Busy)
+            UwbNote(busy = uwb == UwbState.Busy, holdUpright = holdUpright)
             DistanceWord(distance, ranging?.metres)
             DirectionPanel(sweep, sweepStale, arrowDegrees, uwbDegrees, calibrate, onFindDirection)
         }
@@ -229,15 +231,27 @@ internal fun rememberArrowAngle(target: Float?): State<Float> {
     return animateFloatAsState(unwrapped, if (reducedMotion) tween(0) else tween(250), label = "arrow angle")
 }
 
-/** "Another team member is finding precisely": always laid out, so the screen does not shift when it appears. */
+/**
+ * One quiet line about UWB: another team member is finding precisely ([busy]), or the UWB arrow
+ * waits for this phone to be held upright. Both are always laid out in one place, so the screen
+ * does not shift when one appears.
+ */
 @Composable
-private fun BusyLine(busy: Boolean) {
+private fun UwbNote(busy: Boolean, holdUpright: Boolean) {
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        QuietLine(R.string.find_uwb_busy, shown = busy)
+        QuietLine(R.string.find_hold_upright, shown = holdUpright && !busy)
+    }
+}
+
+@Composable
+private fun QuietLine(text: Int, shown: Boolean) {
     Text(
-        stringResource(R.string.find_uwb_busy),
+        stringResource(text),
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         textAlign = TextAlign.Center,
-        modifier = Modifier.fillMaxWidth().then(if (busy) Modifier else Modifier.alpha(0f).clearAndSetSemantics {}),
+        modifier = Modifier.fillMaxWidth().then(if (shown) Modifier else Modifier.alpha(0f).clearAndSetSemantics {}),
     )
 }
 

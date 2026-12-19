@@ -207,6 +207,75 @@ class FindViewModelTest {
         assertEquals(UwbState.Unavailable to listOf(PeerId(5)), uwbAfterTheCallEnds(TeamAlertPhase.CANCELLED))
     }
 
+    private fun TestScope.uwbHeld(heading: Heading?, ranging: UwbState.Ranging): FindUi {
+        val headings = MutableSharedFlow<Heading>(replay = 1)
+        val vm = FindViewModel(
+            MutableSharedFlow(), rssi = { -60 }, peer = PeerId(5), clock = MonotonicClock { testScheduler.currentTime },
+            headings = headings,
+            uwb = {
+                flow<UwbState?> {
+                    emit(ranging)
+                    awaitCancellation()
+                }
+            },
+        )
+        backgroundScope.launch { vm.ui.collect {} }
+        heading?.let { headings.tryEmit(it) }
+        runCurrent()
+        val ui = vm.ui.value
+        vm.viewModelScope.cancel()
+        return ui
+    }
+
+    @Test
+    fun the_uwb_angle_counts_while_the_phone_is_held_upright() = runTest(dispatcher) {
+        val ui = uwbHeld(Heading(0f, reliable = true, upright = true), UwbState.Ranging(3f, -30f))
+
+        assertEquals(UwbState.Ranging(3f, -30f), ui.uwb)
+        assertEquals(false, ui.holdUpright)
+    }
+
+    @Test
+    fun held_flat_the_uwb_metres_stay_and_a_line_asks_to_hold_the_phone_upright_for_the_angle() = runTest(dispatcher) {
+        val ui = uwbHeld(Heading(0f, reliable = false, upright = false), UwbState.Ranging(3f, -30f))
+
+        assertEquals(UwbState.Ranging(3f, null), ui.uwb)
+        assertEquals(true, ui.holdUpright)
+    }
+
+    @Test
+    fun before_the_first_heading_the_uwb_angle_waits_and_nothing_is_asked() = runTest(dispatcher) {
+        val ui = uwbHeld(heading = null, UwbState.Ranging(3f, -30f))
+
+        assertEquals(UwbState.Ranging(3f, null), ui.uwb)
+        assertEquals(false, ui.holdUpright)
+    }
+
+    @Test
+    fun without_a_uwb_angle_nothing_asks_to_hold_the_phone_upright() = runTest(dispatcher) {
+        val ui = uwbHeld(Heading(0f, reliable = true, upright = false), UwbState.Ranging(3f, null))
+
+        assertEquals(UwbState.Ranging(3f, null), ui.uwb)
+        assertEquals(false, ui.holdUpright)
+    }
+
+    @Test
+    fun held_flat_a_fresh_sweep_still_points_the_way() = runTest(dispatcher) {
+        val s = Sweeping()
+        with(s) {
+            start()
+            vm.startSweep()
+            runCurrent()
+            turnOnce()
+
+            headings.emit(Heading(45f, reliable = true, upright = false))
+            runCurrent()
+
+            assertNotNull(vm.ui.value.arrowDegrees)
+        }
+        s.vm.viewModelScope.cancel()
+    }
+
     private inner class Sweeping(reading: () -> Int = { -60 }) {
         val samples = MutableSharedFlow<Pair<PeerId, Int>>(extraBufferCapacity = 64)
         val headings = MutableSharedFlow<Heading>(replay = 1)
@@ -217,12 +286,12 @@ class FindViewModelTest {
 
         suspend fun TestScope.start() {
             backgroundScope.launch { vm.ui.collect {} }
-            headings.emit(Heading(0f, reliable = true))
+            headings.emit(Heading(0f, reliable = true, upright = true))
             runCurrent()
         }
 
         suspend fun TestScope.step(degrees: Float, rssi: Int, reliable: Boolean = true) {
-            headings.emit(Heading(degrees, reliable))
+            headings.emit(Heading(degrees, reliable, upright = true))
             runCurrent()
             samples.emit(PeerId(5) to rssi)
             advanceTimeBy(100)
@@ -252,7 +321,7 @@ class FindViewModelTest {
             val done = vm.ui.value.sweep as SweepState.Done
             val direction = done.result as SweepResult.Direction
             assertEquals(true, direction.clear)
-            headings.emit(Heading(45f, reliable = true))
+            headings.emit(Heading(45f, reliable = true, upright = true))
             runCurrent()
             assertEquals(relativeBearing(direction.bearingDegrees, 45f), vm.ui.value.arrowDegrees!!, 0.01f)
             assertEquals(false, vm.ui.value.calibrate)
@@ -272,7 +341,7 @@ class FindViewModelTest {
 
             val direction = (vm.ui.value.sweep as SweepState.Done).result as SweepResult.Direction
             assertEquals(false, direction.clear)
-            headings.emit(Heading(45f, reliable = true))
+            headings.emit(Heading(45f, reliable = true, upright = true))
             runCurrent()
             assertEquals(relativeBearing(direction.bearingDegrees, 45f), vm.ui.value.arrowDegrees!!, 0.01f)
         }
@@ -308,10 +377,10 @@ class FindViewModelTest {
             runCurrent()
             turnOnce()
 
-            headings.emit(Heading(45f, reliable = false))
+            headings.emit(Heading(45f, reliable = false, upright = true))
             runCurrent()
             val whileUnsure = vm.ui.value
-            headings.emit(Heading(45f, reliable = true))
+            headings.emit(Heading(45f, reliable = true, upright = true))
             runCurrent()
 
             assertNull(whileUnsure.arrowDegrees)
