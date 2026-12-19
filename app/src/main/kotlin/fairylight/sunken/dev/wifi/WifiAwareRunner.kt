@@ -40,7 +40,8 @@ fun hasWifiAware(pm: PackageManager): Boolean = pm.hasSystemFeature(PackageManag
  * ACTION_WIFI_AWARE_STATE_CHANGED ends the link's sessions, which no longer work, and starts it
  * afresh while Aware is available. Granting the permission sends no broadcast, so a missing one
  * is checked again every [PERMISSION_RECHECK_MILLIS]. [state] is for the debug screen: "off",
- * "not supported", "no permission", "Wi-Fi off" or "running".
+ * "not supported", "no permission", "unavailable" (Wi-Fi Aware cannot be used right now, e.g.
+ * with Wi-Fi off) or "running".
  */
 class WifiAwareRunner<R>(
     private val context: Context,
@@ -123,7 +124,7 @@ class WifiAwareRunner<R>(
         val next = when {
             !settingOn -> OFF
             !granted -> NO_PERMISSION
-            !run -> WIFI_OFF
+            !run -> UNAVAILABLE
             else -> RUNNING
         }
         if (next != _state.value) log("wifi state: " + next)
@@ -164,7 +165,7 @@ class WifiAwareRunner<R>(
         const val OFF = "off"
         const val NOT_SUPPORTED = "not supported"
         const val NO_PERMISSION = "no permission"
-        const val WIFI_OFF = "Wi-Fi off"
+        const val UNAVAILABLE = "unavailable"
         const val RUNNING = "running"
         const val PERMISSION_RECHECK_MILLIS = 10_000L
     }

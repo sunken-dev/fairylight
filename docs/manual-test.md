@@ -218,7 +218,7 @@ Needs two phones with Android 13 or later and Wi-Fi Aware (the debug screen says
 
 - [ ] Both phones: Settings shows **Wi-Fi range extender** ("WLAN-Reichweite" in German), on, as guest and as team. On a phone without Wi-Fi Aware or older than Android 13 the setting is not shown. Seven taps on the version open the debug screen: the line reads "wifi: running · neighbours 1 · sent … · failed …" on both phones within about a minute.
 - [ ] Out of Bluetooth range but within Wi-Fi range (or switch Bluetooth off on one phone): the debug line still shows one neighbour. A guest call, a chat message and a status change on one phone still arrive on the other.
-- [ ] Switch Wi-Fi off on one phone: its line says "wifi: Wi-Fi off" and Bluetooth still carries calls, chat and status. Switch Wi-Fi on: the line returns to running and the neighbour is back within about a minute.
+- [ ] Switch Wi-Fi off on one phone: its line says "wifi: unavailable" and Bluetooth still carries calls, chat and status. Switch Wi-Fi on: the line returns to running and the neighbour is back within about a minute.
 - [ ] Deny "Nearby devices" for Fairylight on one phone: its line says "no permission", setup is never blocked and Bluetooth still works.
 - [ ] Switch the setting off on one phone: its line says "off", the neighbour count on the other phone drops to 0 within about a minute and nothing is sent over Wi-Fi. Switch it on again: the neighbour comes back.
 - [ ] A phone of another event next to these phones never shows up as a neighbour, and none of its calls or messages arrive.

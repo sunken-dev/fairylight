@@ -167,7 +167,7 @@ class WifiAwareRunnerTest {
         awareStateChanged()
         runCurrent()
 
-        assertEquals("Wi-Fi off" to false, whileUnavailable)
+        assertEquals("unavailable" to false, whileUnavailable)
         assertEquals("running", phone.state)
         assertTrue(phone.linkRunning)
     }

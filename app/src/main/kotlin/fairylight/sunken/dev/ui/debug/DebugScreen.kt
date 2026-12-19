@@ -46,6 +46,7 @@ import fairylight.core.aware.AwareStats
 import fairylight.sunken.dev.service.TechLog
 import fairylight.sunken.dev.setup.hasUwb
 import fairylight.sunken.dev.setup.requiredPermissions
+import fairylight.sunken.dev.wifi.hasWifiAware
 import java.io.File
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -108,10 +109,13 @@ private fun Section(text: String) {
     )
 }
 
-/** The Wi-Fi link in one line: the runner's state and the link's counters. */
+/** The Wi-Fi link in one line: the runner's state and the link's counters ([AwareStats]). */
 @Composable
 internal fun WifiLine(state: String, stats: AwareStats) {
-    Line("wifi: $state · neighbours ${stats.neighbours} · sent ${stats.framesSent} · failed ${stats.framesFailed}")
+    Line(
+        "wifi: $state · neighbours ${stats.neighbours} · sent ${stats.framesSent} · failed ${stats.framesFailed} · " +
+            "pulls failed ${stats.pullsFailed} · dropped ${stats.transfersDropped}",
+    )
 }
 
 @Composable
@@ -119,9 +123,9 @@ private fun Line(text: String) {
     Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 2.dp))
 }
 
-private fun deviceInfo(context: Context): String {
+internal fun deviceInfo(context: Context): String {
     val battery = context.getSystemService(BatteryManager::class.java)?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
-    val permissions = requiredPermissions(Build.VERSION.SDK_INT, hasUwb(context.packageManager)).joinToString { permission ->
+    val permissions = requiredPermissions(Build.VERSION.SDK_INT, hasUwb(context.packageManager), hasWifiAware(context.packageManager)).joinToString { permission ->
         val granted = ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
         permission.removePrefix("android.permission.") + if (granted) "=yes" else "=no"
     }
