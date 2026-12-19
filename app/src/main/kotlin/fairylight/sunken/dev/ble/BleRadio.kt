@@ -76,6 +76,8 @@ class BleRadio(
     replyVerifier: () -> ReplyVerifier? = { null },
     /** Answers a team phone's UWB handshake sent over the sync exchange; refuses without one. */
     private val answerUwb: suspend (ByteArray) -> ByteArray = { UwbHandshake.answer(UwbAnswer.Refused) },
+    /** Sends one request to a phone's sync server; null uses the GATT client of the started radio. */
+    private val sync: (suspend (BluetoothDevice, ByteArray) -> ByteArray?)? = null,
 ) : Radio {
     private val peerTable = PeerTable(clock)
     private val scheduler = SyncScheduler(clock)
@@ -139,9 +141,16 @@ class BleRadio(
      * was not heard directly, the radio is off or the exchange failed. It waits for a sync pull
      * under way: the peer's sync server keeps one request per phone, so two at once would mix.
      */
-    suspend fun exchange(peer: PeerId, request: ByteArray): ByteArray? {
-        val device = devices[peer] ?: return null
-        return exchanges.withLock { client?.sync(device, request) }
+    suspend fun exchange(peer: PeerId, request: ByteArray): ByteArray? = devices[peer]?.let { exchange(it, request) }
+
+    internal suspend fun exchange(device: BluetoothDevice, request: ByteArray): ByteArray? = inTurn(device, request)
+
+    /** One sync pull from [device]: the answer to this phone's sync request. */
+    internal suspend fun pull(device: BluetoothDevice): ByteArray? = inTurn(device, node.syncRequest())
+
+    /** Waits for any other exchange from this phone first: the peer's sync server keeps one request per phone. */
+    private suspend fun inTurn(device: BluetoothDevice, request: ByteArray): ByteArray? = exchanges.withLock {
+        if (sync != null) sync.invoke(device, request) else client?.sync(device, request)
     }
 
     /** Stops repeating the call [alertId] in advertisements, e.g. once the team resolved it. */
@@ -252,7 +261,7 @@ class BleRadio(
             val theirDigest = peerTable.presence(peer)?.digest ?: continue
             val device = devices[peer] ?: continue
             val ok = scheduler.pullOnce(peer, theirDigest, log) {
-                exchanges.withLock { client?.sync(device, node.syncRequest()) }?.let { answer -> node.applySync(answer, peer).worthPullingAgain }
+                pull(device)?.let { answer -> node.applySync(answer, peer).worthPullingAgain }
             }
             if (ok) _lastSync.update { it + (peer to clock.nowMillis()) } else log("sync with a peer failed")
         }
