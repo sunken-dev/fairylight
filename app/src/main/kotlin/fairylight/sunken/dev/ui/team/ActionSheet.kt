@@ -23,6 +23,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import fairylight.sunken.dev.R
@@ -42,6 +44,8 @@ internal fun ActionSheet(
     content: @Composable () -> Unit,
 ) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        // In a short window (a phone held sideways) a lower title bar leaves the keyboard room for a field with its label.
+        val short = LocalWindowInfo.current.containerDpSize.height < SHORT_WINDOW_HEIGHT
         Scaffold(
             containerColor = MaterialTheme.colorScheme.surfaceContainer,
             topBar = {
@@ -50,6 +54,7 @@ internal fun ActionSheet(
                     navigationIcon = {
                         IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.bulb_confirm_cancel)) }
                     },
+                    height = if (short) SHORT_TITLE_BAR_HEIGHT else TopAppBarDefaults.TopAppBarExpandedHeight,
                 )
             },
             bottomBar = {
@@ -65,3 +70,9 @@ internal fun ActionSheet(
         }
     }
 }
+
+/** Below this window height the sheet's title bar is lower. */
+private val SHORT_WINDOW_HEIGHT = 600.dp
+
+/** The title bar's height in a short window: room for its close button and title, no more. */
+private val SHORT_TITLE_BAR_HEIGHT = 48.dp
