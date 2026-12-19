@@ -182,10 +182,10 @@ class AwareLink<R>(
 
     /**
      * Publishes the own presence on every tick, so the port starts sessions again that ended
-     * unnoticed; tells neighbours on change and every [AwareTiming.PRESENCE_EVERY_MILLIS], and on
-     * every tick those whose newest handle no presence got through on yet; lets silent ones go. A
-     * failing publish is retried on the next tick, logged at most once a minute, and stops none of
-     * the rest.
+     * unnoticed; tells neighbours on change and every [AwareTiming.PRESENCE_EVERY_MILLIS], and every
+     * [AwareTiming.PRESENCE_RETRY_MILLIS] those whose newest handle no presence got through on yet;
+     * lets silent ones go. A failing publish is retried on the next tick, logged at most once a
+     * minute, and stops none of the rest.
      */
     private suspend fun tickLoop() {
         var announced: ByteArray? = null
@@ -225,7 +225,10 @@ class AwareLink<R>(
                     val gone = neighbours.expire(now, tag)
                     gone.forEach(::leave)
                     if (gone.isNotEmpty()) updatePeers()
-                    neighbours.all.filter { due || it.ref !in it.told }.mapNotNull { senders[it.peer]?.sender }
+                    neighbours.all
+                        .filter { due || (it.ref !in it.told && it.presenceOfferedAt.let { at -> at == null || now - at >= AwareTiming.PRESENCE_RETRY_MILLIS }) }
+                        .onEach { it.presenceOfferedAt = now }
+                        .mapNotNull { senders[it.peer]?.sender }
                 }
                 if (frame != null) targets.forEach { it.offerPresence(frame) }
             }
@@ -327,7 +330,9 @@ class AwareLink<R>(
             left.forEach(::leave)
             sender = if (known == null) join(presence.peer) else senders[presence.peer]?.sender
             if (known == null || left.isNotEmpty()) updatePeers()
-            if (newRef) told = ownPresence
+            if (newRef && sender != null) {
+                told = ownPresence?.also { neighbours[presence.peer]?.presenceOfferedAt = now }
+            }
             neighbours.takeStrays(ref, now)
         }
         told?.let { sender?.offerPresence(it) }

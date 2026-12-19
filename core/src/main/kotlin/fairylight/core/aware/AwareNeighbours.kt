@@ -17,6 +17,9 @@ internal class AwareNeighbours<R> {
 
         /** The handles among [refs] a presence of this phone got through on, so the neighbour knows this phone there. */
         internal val told = HashSet<R>()
+
+        /** When this phone last offered the neighbour its presence; null before the first time. */
+        var presenceOfferedAt: Long? = null
         private val open = LinkedHashMap<Pair<FrameKind, Int>, Assembling>()
         private val done = LinkedHashMap<Pair<FrameKind, Int>, Long>()
 

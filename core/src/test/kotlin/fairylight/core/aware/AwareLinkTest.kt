@@ -181,7 +181,6 @@ class AwareLinkTest {
         val a = phone(air, 1)
         val b = phone(air, 2)
         runCurrent()
-        val sent = b.say()
         advanceTo(1_500)
         val metAt = testScheduler.currentTime
 
@@ -195,10 +194,37 @@ class AwareLinkTest {
             (from == b.address && frame?.kind == FrameKind.PRESENCE && lost < AwareTiming.SEND_ATTEMPTS).also { if (it) lost++ }
         }
         air.discover(from = a.address, to = b.address)
-        advanceTo(metAt + 2_000)
+        advanceTo(metAt + 50 + AwareTiming.PRESENCE_RETRY_MILLIS + 1_000)
+        // b pushes through that handle. a takes it at once only if a presence of b got through there
+        // by now, not first with the presence b's next tick sends because its digest changed.
+        val call = b.sayUrgently()
+        advanceTimeBy(100)
 
         assertEquals(AwareTiming.SEND_ATTEMPTS, lost)
-        assertEquals(listOf(sent.id), a.ids())
+        assertTrue(call.id in a.ids())
+    }
+
+    @Test
+    fun a_handle_no_presence_got_through_on_is_tried_again_only_every_5_seconds() = runTest {
+        val air = air()
+        val a = phone(air, 1)
+        val b = phone(air, 2)
+        runCurrent()
+        advanceTo(1_500)
+        air.link(a.address, b.address, discovered = false)
+        air.discover(from = b.address, to = a.address)
+        runCurrent()
+        advanceTimeBy(50)
+        // b's presences to a are lost for 12 seconds from when b finds a on a new handle.
+        val lossEnds = testScheduler.currentTime + 12_000
+        air.blocks = { from, _, frame -> from == b.address && frame?.kind == FrameKind.PRESENCE && testScheduler.currentTime < lossEnds }
+        air.discover(from = a.address, to = b.address)
+        advanceTo(lossEnds + 6_000)
+
+        val tries = air.transmissions.filter { it.from == b.address && it.to == a.address && it.frame?.kind == FrameKind.PRESENCE }
+        // At once, then twice 5 seconds apart within the loss, each with every attempt lost.
+        assertEquals(3 * AwareTiming.SEND_ATTEMPTS, tries.count { !it.delivered }, "tries at " + tries.map { it.at to it.delivered })
+        assertTrue(tries.any { it.delivered && it.at >= lossEnds }, "tries at " + tries.map { it.at to it.delivered })
     }
 
     @Test
