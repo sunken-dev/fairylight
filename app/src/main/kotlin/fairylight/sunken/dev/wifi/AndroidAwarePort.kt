@@ -14,6 +14,7 @@ import android.net.wifi.aware.WifiAwareManager
 import android.net.wifi.aware.WifiAwareSession
 import android.os.Handler
 import android.os.Looper
+import androidx.annotation.VisibleForTesting
 import fairylight.core.aware.AwareEvent
 import fairylight.core.aware.AwareFrames
 import fairylight.core.aware.AwarePort
@@ -118,6 +119,12 @@ class AndroidAwarePort(context: Context, private val log: (String) -> Unit) : Aw
         attachment?.close()
         attachment = null
         tag = null
+    }
+
+    /** Ends the subscription as the framework does when Aware drops it. */
+    @VisibleForTesting
+    internal fun subscriptionTerminated() {
+        subscribing?.onSessionTerminated()
     }
 
     /** Under [operations]: the attached session, attaching first when there is none or it ended. */

@@ -1,7 +1,6 @@
 package fairylight.sunken.dev.wifi
 
 import android.app.Application
-import android.net.wifi.aware.DiscoverySessionCallback
 import android.net.wifi.aware.WifiAwareManager
 import android.os.Binder
 import android.os.Looper
@@ -56,19 +55,13 @@ class AndroidAwarePortTest {
         }
     }
 
-    /** The framework ends the port's subscription, as when Aware drops it. */
-    private fun AndroidAwarePort.subscriptionEnds() {
-        val field = AndroidAwarePort::class.java.getDeclaredField("subscribing").apply { isAccessible = true }
-        (field.get(this) as DiscoverySessionCallback).onSessionTerminated()
-    }
-
     @Test
     fun an_ended_subscription_starts_again_even_when_the_publication_update_fails() = runTest {
         val port = AndroidAwarePort(context) { logs += it }
         publishing(port, byteArrayOf(1))
         val startedBefore = logs.count { it == "wifi sessions started" }
 
-        port.subscriptionEnds()
+        port.subscriptionTerminated()
         publishing(port, byteArrayOf(2))
 
         assertEquals(1, startedBefore)
