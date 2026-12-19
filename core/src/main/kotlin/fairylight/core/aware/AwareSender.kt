@@ -11,11 +11,12 @@ import kotlinx.coroutines.withTimeoutOrNull
  * [AwareTiming.SEND_ATTEMPTS] attempts of [AwareTiming.SEND_TIMEOUT_MILLIS] each, and a frame
  * that fails drops the rest of its transfer. At most [maxFrames] frames wait: one slot holds
  * only the newest presence frame, which goes first; transfers share the other slots, and a
- * transfer that does not fit whole is turned away. The queue is guarded by [lock].
+ * transfer that does not fit whole is turned away ([onRefused]). The queue is guarded by [lock].
  */
 internal class AwareSender(
     private val sendOnce: suspend (ByteArray) -> Boolean,
     private val onFrame: (sent: Boolean) -> Unit,
+    private val onRefused: () -> Unit,
     private val maxFrames: Int = AwareTiming.QUEUE_MAX_FRAMES,
 ) {
     /** Compared by identity, so a failed frame drops exactly its own transfer. */
@@ -40,7 +41,7 @@ internal class AwareSender(
             transferFrames += frames.size
             true
         }
-        if (fits) wake.trySend(Unit)
+        if (fits) wake.trySend(Unit) else onRefused()
         return fits
     }
 

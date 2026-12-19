@@ -33,6 +33,7 @@ class AwareLinkTest {
         lateinit var link: AwareLink<FakeAwareAir.Handle>
         lateinit var node: MeshNode
         val got = mutableListOf<Envelope>()
+        val logs = mutableListOf<String>()
         val address get() = port.address
 
         suspend fun say(size: Int = 8): Envelope = node.send(TeamPayload(1, ByteArray(size) { it.toByte() }), event)
@@ -58,6 +59,7 @@ class AwareLinkTest {
             phone.port,
             ownEvent = { phone.event },
             ownAlertOpen = { false },
+            log = { phone.logs += it },
             maxPushBytes = maxPushBytes,
         )
         phone.node = MeshNode(PeerId(id), phone.link, MeshStore(clock()), backgroundScope)
@@ -325,6 +327,8 @@ class AwareLinkTest {
         assertTrue(pushed <= AwareTiming.QUEUE_MAX_FRAMES, "pushed " + pushed)
         assertTrue(pushed >= AwareTiming.QUEUE_MAX_FRAMES - 1, "pushed " + pushed)
         assertTrue(sent.size > pushed)
+        assertTrue(a.link.stats.value.transfersDropped >= sent.size - pushed, "stats " + a.link.stats.value)
+        assertEquals(1, a.logs.count { "queue" in it }, "logs " + a.logs)
 
         val later = a.say()
         advanceTimeBy(500)

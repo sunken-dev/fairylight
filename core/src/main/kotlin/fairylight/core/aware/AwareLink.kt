@@ -36,15 +36,17 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.random.Random
 
-/** What the Wi-Fi link is doing, for the debug screen. */
+/** What the Wi-Fi link is doing, for the debug screen. [transfersDropped] counts transfers a full queue turned away. */
 data class AwareStats(
     val running: Boolean = false,
     val neighbours: Int = 0,
     val framesSent: Int = 0,
     val framesFailed: Int = 0,
     val pullsFailed: Int = 0,
+    val transfersDropped: Int = 0,
 )
 
 /**
@@ -348,7 +350,12 @@ class AwareLink<R>(
 
     /** Under [lock]: a sender for a new neighbour, running until the neighbour leaves or the link stops. */
     private fun join(peer: PeerId): AwareSender {
-        val sender = AwareSender(sendOnce = { frame -> sendTo(peer, frame) }, onFrame = ::counted)
+        val refusalLoggedAt = AtomicLong(NEVER)
+        val sender = AwareSender(
+            sendOnce = { frame -> sendTo(peer, frame) },
+            onFrame = ::counted,
+            onRefused = { refused(refusalLoggedAt) },
+        )
         val job = checkNotNull(runScope) { "Link not running" }.launch { sender.run() }
         senders[peer] = Running(sender, job)
         return sender
@@ -389,6 +396,16 @@ class AwareLink<R>(
         _stats.update { if (sent) it.copy(framesSent = it.framesSent + 1) else it.copy(framesFailed = it.framesFailed + 1) }
     }
 
+    /** Counts a transfer a neighbour's full queue turned away; logs it at most once a minute per neighbour. */
+    private fun refused(loggedAt: AtomicLong) {
+        _stats.update { it.copy(transfersDropped = it.transfersDropped + 1) }
+        val now = clock.nowMillis()
+        val last = loggedAt.get()
+        if ((last == NEVER || now - last >= REFUSAL_LOG_EVERY_MILLIS) && loggedAt.compareAndSet(last, now)) {
+            log("wifi queue full, transfer dropped")
+        }
+    }
+
     private fun nextTransfer(): Int = transferIds.getAndIncrement() and (TRANSFER_IDS - 1)
 
     /** Null when the port's messages are too small for [payload]. */
@@ -414,6 +431,8 @@ class AwareLink<R>(
         const val TICK_MILLIS = 1_000L
         const val PULL_CHECK_MILLIS = 2_000L
         const val RESTART_MILLIS = 5_000L
+        const val REFUSAL_LOG_EVERY_MILLIS = 60_000L
+        const val NEVER = Long.MIN_VALUE
         const val TRANSFER_IDS = 0x10000
         const val INCOMING_CAPACITY = 64
     }
