@@ -174,24 +174,29 @@ class TeamChatStore(
     }
 
     /**
-     * Beyond [MAX_MESSAGES] the oldest message goes with its changes, as on the board. Beyond
-     * [MAX_CHANGES] reactions and changes of messages not here, those waiting longest go first,
-     * then the oldest reactions; a message's own edit, delete and pin stay as long as it does.
+     * As on the board: beyond [MAX_MESSAGES] the oldest message goes with its changes, and changes
+     * wait for at most [MAX_MESSAGES] messages, those waiting longest going first. Beyond
+     * [MAX_CHANGES] reactions and pins of messages not here, the oldest go; edits and deletes are
+     * bounded by the messages they belong to and never go for reactions.
      */
     private fun bound() {
-        val messages = chats.values.mapNotNull { it.message }
-        if (messages.size > MAX_MESSAGES) chats.remove(messages.minBy { it.atWall }.id)
+        var messages = chats.values.count { it.message != null }
+        while (messages > MAX_MESSAGES) {
+            chats.remove(chats.values.mapNotNull { it.message }.minBy { it.atWall }.id)
+            messages--
+        }
+        var waiting = chats.size - messages
+        while (waiting > MAX_MESSAGES) {
+            chats.remove(chats.entries.first { it.value.message == null }.key)
+            waiting--
+        }
         var loose = chats.values.sumOf { it.loose() }
         while (loose > MAX_CHANGES) {
-            val waiting = chats.entries.firstOrNull { it.value.message == null }
-            if (waiting != null) {
-                loose -= waiting.value.loose()
-                chats.remove(waiting.key)
-            } else {
-                val (chat, oldest) = chats.values.flatMap { chat -> chat.reactions.values.map { chat to it } }.minBy { it.second.atWall }
-                chat.reactions.remove(oldest.member)
-                loose--
-            }
+            val (id, oldest) = chats.entries.flatMap { (id, chat) -> chat.loosePart().map { id to it } }.minBy { it.second.atWall }
+            val chat = chats.getValue(id)
+            if (oldest is TeamMessage.BroadcastReaction) chat.reactions.remove(oldest.member) else chat.pin = null
+            if (chat.isEmpty()) chats.remove(id)
+            loose--
         }
     }
 
@@ -268,15 +273,19 @@ class TeamChatStore(
 
         fun changes(): List<TeamMessage> = listOfNotNull(edit, delete, pin) + early + reactions.values
 
-        /** Changes not bounded by the message count: reactions, and everything while the message is not here. */
-        fun loose(): Int = reactions.size + if (message == null) early.size + (if (pin == null) 0 else 1) else 0
+        /** What [MAX_CHANGES] bounds: the reactions, and the pin while the message is not here. */
+        fun loosePart(): List<TeamMessage> = reactions.values + listOfNotNull(pin.takeIf { message == null })
+
+        fun loose(): Int = reactions.size + if (message == null && pin != null) 1 else 0
+
+        fun isEmpty(): Boolean = message == null && early.isEmpty() && reactions.isEmpty() && pin == null
     }
 
     companion object {
         /** As many chat messages as the board shows. */
         const val MAX_MESSAGES = TeamBoard.MAX_ENTRIES
 
-        /** Room for about ten reactions per message. */
+        /** Room for about ten reactions per message; also the bound for pins of messages not here yet. */
         const val MAX_CHANGES = 10 * MAX_MESSAGES
 
         const val WRITE_DELAY_MILLIS = 1_000L

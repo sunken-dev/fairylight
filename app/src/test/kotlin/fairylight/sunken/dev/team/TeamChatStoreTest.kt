@@ -295,6 +295,39 @@ class TeamChatStoreTest {
     }
 
     @Test
+    fun an_early_delete_survives_many_reactions() = runTest {
+        val secret = TeamMessage.Broadcast(MessageId(1), 100_000, "Secret words", "Kim", member = 1)
+        val takenBack = TeamMessage.BroadcastDelete(secret.id, 100_010, member = 1)
+        val others = (2..11).map { TeamMessage.Broadcast(MessageId(it.toLong()), 50_000L + it, "Other $it", "Sam", member = 2) }
+        val reactions = others.flatMap { m ->
+            (0 until TeamChatStore.MAX_CHANGES / 10).map { r -> TeamMessage.BroadcastReaction(m.id, 60_000L + r, member = 10L + r, name = "Sam", emoji = "👍") }
+        }
+        val all = others + takenBack + reactions + secret
+        opened().apply { all.forEach { add(party, it) } }
+        afterThePause()
+
+        val kept = store().load(party)
+        assertTrue("live board shows it deleted", board(all).broadcasts.value.single { it.id == secret.id }.deleted)
+        assertFalse("secret text on disk", kept.any { it is TeamMessage.Broadcast && it.text == "Secret words" })
+        assertTrue("restored board shows it deleted", board(kept).broadcasts.value.single { it.id == secret.id }.deleted)
+    }
+
+    @Test
+    fun changes_wait_for_as_many_messages_as_on_the_board_the_longest_waiting_going_first() = runTest {
+        val last = TeamChatStore.MAX_MESSAGES + 1L
+        val waiting = (1L..last).map { TeamMessage.BroadcastDelete(MessageId(it), 300, member = 1) }
+        val first = TeamMessage.Broadcast(MessageId(1), 100, "Waited longest", "Kim", member = 1)
+        val newest = TeamMessage.Broadcast(MessageId(last), 200, "Waited shortest", "Kim", member = 1)
+        val all = waiting + first + newest
+        opened().apply { all.forEach { add(party, it) } }
+        afterThePause()
+
+        val restored = board(store().load(party)).broadcasts.value
+        assertEquals(board(all).broadcasts.value, restored)
+        assertEquals(listOf(true, false), restored.map { it.deleted })
+    }
+
+    @Test
     fun a_deleted_message_stays_deleted_however_many_reactions_come() = runTest {
         val secret = TeamMessage.Broadcast(MessageId(1), 100, "Secret words", "Kim", member = 1)
         val takenBack = TeamMessage.BroadcastDelete(secret.id, 110, member = 1)
