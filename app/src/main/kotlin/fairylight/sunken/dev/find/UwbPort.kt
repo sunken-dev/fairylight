@@ -9,8 +9,10 @@ import androidx.core.content.ContextCompat
 import androidx.core.uwb.RangingParameters
 import androidx.core.uwb.RangingResult
 import androidx.core.uwb.UwbAddress
+import androidx.core.uwb.UwbClientSessionScope
 import androidx.core.uwb.UwbComplexChannel
 import androidx.core.uwb.UwbControleeSessionScope
+import androidx.core.uwb.UwbControllerSessionScope
 import androidx.core.uwb.UwbDevice
 import androidx.core.uwb.UwbManager
 import kotlinx.coroutines.CancellationException
@@ -34,6 +36,9 @@ class UwbRangingParams(
 interface UwbPort {
     /** A new controlee session, or null while UWB cannot range (switched off, permission missing). */
     suspend fun controlee(): UwbControlee?
+
+    /** A new controller session, or null while UWB cannot range (switched off, permission missing). */
+    suspend fun controller(): UwbController?
 }
 
 /** A controlee session: its [address] goes to the controller, then [range] measures while collected. */
@@ -41,6 +46,20 @@ interface UwbControlee {
     val address: ByteArray
 
     /** Readings while collected; ends when the controller leaves or the session fails. */
+    fun range(params: UwbRangingParams): Flow<UwbReading>
+}
+
+/**
+ * A controller session: its [address], [channel] and [preambleIndex] go to the controlee, then
+ * [range] measures while collected. [azimuthSupported] tells whether this phone measures the angle of arrival.
+ */
+interface UwbController {
+    val address: ByteArray
+    val channel: Int
+    val preambleIndex: Int
+    val azimuthSupported: Boolean
+
+    /** Readings while collected; ends when the controlee leaves or the session fails. */
     fun range(params: UwbRangingParams): Flow<UwbReading>
 }
 
@@ -52,16 +71,20 @@ fun androidUwbPort(context: Context, log: (String) -> Unit): UwbPort? =
         null
     }
 
-/** UWB through androidx.core.uwb; each [controlee] call checks the UWB_RANGING permission, which may be granted at any time. */
+/** UWB through androidx.core.uwb; each session call checks the UWB_RANGING permission, which may be granted at any time. */
 @RequiresApi(Build.VERSION_CODES.S)
 private class AndroidUwbPort(private val context: Context, private val log: (String) -> Unit) : UwbPort {
     private val manager: UwbManager by lazy { UwbManager.createInstance(context) }
 
-    override suspend fun controlee(): UwbControlee? {
+    override suspend fun controlee(): UwbControlee? = session { Controlee(manager.controleeSessionScope()) }
+
+    override suspend fun controller(): UwbController? = session { Controller(manager.controllerSessionScope()) }
+
+    private suspend fun <T> session(open: suspend () -> T): T? {
         val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.UWB_RANGING) == PackageManager.PERMISSION_GRANTED
         if (!granted) return null
         return try {
-            Controlee(manager.controleeSessionScope())
+            open()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -74,23 +97,35 @@ private class AndroidUwbPort(private val context: Context, private val log: (Str
     private inner class Controlee(private val session: UwbControleeSessionScope) : UwbControlee {
         override val address: ByteArray = session.localAddress.address
 
-        override fun range(params: UwbRangingParams): Flow<UwbReading> =
-            session.prepareSession(params.toRangingParameters())
-                .transformWhile { result ->
-                    when (result) {
-                        is RangingResult.RangingResultPosition -> {
-                            emit(UwbReading(result.position.distance?.value, result.position.azimuth?.value))
-                            true
-                        }
-                        is RangingResult.RangingResultPeerDisconnected, is RangingResult.RangingResultFailure -> false
-                        else -> true
-                    }
-                }
-                .catch { e ->
-                    if (e !is Exception) throw e
-                    log("uwb ranging failed: ${e.javaClass.simpleName}")
-                }
+        override fun range(params: UwbRangingParams): Flow<UwbReading> = readings(session, params)
     }
+
+    private inner class Controller(private val session: UwbControllerSessionScope) : UwbController {
+        override val address: ByteArray = session.localAddress.address
+        override val channel: Int = session.uwbComplexChannel.channel
+        override val preambleIndex: Int = session.uwbComplexChannel.preambleIndex
+        override val azimuthSupported: Boolean = session.rangingCapabilities.isAzimuthalAngleSupported
+
+        override fun range(params: UwbRangingParams): Flow<UwbReading> = readings(session, params)
+    }
+
+    /** Positions as readings; the peer leaving, a failure or an exception ends them. */
+    private fun readings(session: UwbClientSessionScope, params: UwbRangingParams): Flow<UwbReading> =
+        session.prepareSession(params.toRangingParameters())
+            .transformWhile { result ->
+                when (result) {
+                    is RangingResult.RangingResultPosition -> {
+                        emit(UwbReading(result.position.distance?.value, result.position.azimuth?.value))
+                        true
+                    }
+                    is RangingResult.RangingResultPeerDisconnected, is RangingResult.RangingResultFailure -> false
+                    else -> true
+                }
+            }
+            .catch { e ->
+                if (e !is Exception) throw e
+                log("uwb ranging failed: ${e.javaClass.simpleName}")
+            }
 }
 
 private fun UwbRangingParams.toRangingParameters() = RangingParameters(

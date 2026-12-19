@@ -49,6 +49,8 @@ class UwbResponderTest {
 
         override suspend fun controlee(): UwbControlee? =
             if (available) FakeControlee(byteArrayOf(0x0C, sessions.size.toByte())).also { sessions += it } else null
+
+        override suspend fun controller(): UwbController? = null
     }
 
     private class World(

@@ -21,6 +21,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -106,6 +107,15 @@ class BleRadioTest {
 
         assertArrayEquals(uwbAnswer, answers[0])
         assertArrayEquals(node.answerSync(pull), answers[1])
+    }
+
+    @Test
+    fun an_exchange_with_a_phone_not_heard_directly_gets_no_answer() = runTest {
+        val radio = startedRadio()
+
+        val answer = radio.exchange(PeerId(9), UwbHandshake.request(UwbRequest(MessageId(1), byteArrayOf(1, 2), 9, 11, 5, ByteArray(8), ByteArray(64))))
+
+        assertNull(answer)
     }
 
     @Test

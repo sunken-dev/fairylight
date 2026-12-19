@@ -26,7 +26,9 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import fairylight.core.find.Distance
 import fairylight.core.find.SweepResult
 import fairylight.core.find.relativeBearing
+import fairylight.sunken.dev.find.UwbState
 import kotlin.math.abs
+import kotlin.math.roundToInt
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -74,6 +76,7 @@ import fairylight.sunken.dev.ui.theme.LocalReducedMotion
  * the signal gets stronger, the trend in large words, the distance in words and the zone as the
  * fallback. After one slow turn on the spot ([sweep]) an arrow inside the ring points the way,
  * [arrowDegrees] relative to where this phone points; without a clear, fresh result there is no
+ * arrow. While [uwb] ranges, its metres replace the distance words and its angle the sweep's
  * arrow. Every part keeps its place, so nothing moves while the values change.
  */
 @Composable
@@ -88,6 +91,7 @@ fun FindScreen(
     sweepStale: Boolean = false,
     arrowDegrees: Float? = null,
     calibrate: Boolean = false,
+    uwb: UwbState? = null,
     onFindDirection: () -> Unit = {},
 ) {
     val context = LocalContext.current
@@ -99,7 +103,10 @@ fun FindScreen(
             else -> Unit
         }
     }
-    val onTarget = arrowDegrees != null && abs(arrowDegrees) <= ON_TARGET_DEGREES
+    val ranging = uwb as? UwbState.Ranging
+    val uwbDegrees = ranging?.azimuthDegrees
+    val arrow = uwbDegrees ?: arrowDegrees
+    val onTarget = arrow != null && abs(arrow) <= ON_TARGET_DEGREES
     LaunchedEffect(onTarget) { if (onTarget) haptics.onTarget() }
     Scaffold(
         containerColor = Color.Transparent,
@@ -117,7 +124,7 @@ fun FindScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
         ) {
-            ProximityRing(trend, signal, arrowDegrees, Modifier.widthIn(max = 260.dp).fillMaxWidth())
+            ProximityRing(trend, signal, arrow, Modifier.widthIn(max = 260.dp).fillMaxWidth())
             ZoneChip(zone)
             // Reserved lines: the hint changes with the trend, the layout does not.
             Column(Modifier.fillMaxWidth().heightIn(min = 72.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -133,9 +140,12 @@ fun FindScreen(
                 if (guessing) {
                     Text(stringResource(R.string.find_guessing), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
                 }
+                if (uwb == UwbState.Busy) {
+                    Text(stringResource(R.string.find_uwb_busy), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+                }
             }
-            DistanceWord(distance)
-            DirectionPanel(sweep, sweepStale, arrowDegrees, calibrate, onFindDirection)
+            DistanceWord(distance, ranging?.metres)
+            DirectionPanel(sweep, sweepStale, arrowDegrees, uwbDegrees, calibrate, onFindDirection)
         }
     }
 }
@@ -184,54 +194,57 @@ internal fun rememberArrowAngle(target: Float?): State<Float> {
     return animateFloatAsState(unwrapped, if (reducedMotion) tween(0) else tween(250), label = "arrow angle")
 }
 
+/** The distance in words from the signal, or in whole metres (at least 1) while UWB measures [metres]. */
 @Composable
-private fun DistanceWord(distance: Distance?) {
+private fun DistanceWord(distance: Distance?, metres: Float?) {
     // Always laid out, so the screen does not shift when the first word appears.
     Box(Modifier.fillMaxWidth().heightIn(min = 32.dp), contentAlignment = Alignment.Center) {
-        if (distance != null) {
-            Text(
-                stringResource(
-                    when (distance) {
-                        Distance.NEAR -> R.string.find_distance_near
-                        Distance.NEARBY -> R.string.find_distance_nearby
-                        Distance.FAR -> R.string.find_distance_far
-                    },
-                ),
-                style = MaterialTheme.typography.titleLarge,
-                textAlign = TextAlign.Center,
-            )
+        val text = when {
+            metres != null -> stringResource(R.string.find_distance_metres, metres.roundToInt().coerceAtLeast(1))
+            distance == Distance.NEAR -> stringResource(R.string.find_distance_near)
+            distance == Distance.NEARBY -> stringResource(R.string.find_distance_nearby)
+            distance == Distance.FAR -> stringResource(R.string.find_distance_far)
+            else -> null
         }
+        if (text != null) Text(text, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
     }
 }
 
 @Composable
-private fun DirectionPanel(sweep: SweepState, sweepStale: Boolean, arrowDegrees: Float?, calibrate: Boolean, onFindDirection: () -> Unit) {
+private fun WayWords(relativeDegrees: Float) {
+    Text(
+        stringResource(wayInWords(relativeDegrees).text),
+        style = MaterialTheme.typography.headlineSmall,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+    )
+}
+
+/** The sweep step and its result in words; a UWB angle ([uwbDegrees]) needs neither sweep nor compass and is said instead. */
+@Composable
+private fun DirectionPanel(sweep: SweepState, sweepStale: Boolean, arrowDegrees: Float?, uwbDegrees: Float?, calibrate: Boolean, onFindDirection: () -> Unit) {
     val body = MaterialTheme.typography.bodyLarge
     Column(Modifier.fillMaxWidth().widthIn(max = 320.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         // Reserved lines: the words change with the sweep, the layout does not.
         Column(Modifier.fillMaxWidth().heightIn(min = 88.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            when (sweep) {
-                SweepState.Idle -> Unit
-                is SweepState.Sweeping -> {
+            when {
+                uwbDegrees != null -> WayWords(uwbDegrees)
+                sweep == SweepState.Idle -> Unit
+                sweep is SweepState.Sweeping -> {
                     Text(stringResource(R.string.find_sweep_turn), style = body, textAlign = TextAlign.Center)
                     LinearProgressIndicator(progress = { sweep.progress }, modifier = Modifier.fillMaxWidth(0.6f))
                 }
-                is SweepState.Done -> {
+                sweep is SweepState.Done -> {
                     val result = sweep.result
                     when {
-                        arrowDegrees != null && !sweepStale -> Text(
-                            stringResource(wayInWords(arrowDegrees).text),
-                            style = MaterialTheme.typography.headlineSmall,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                        )
+                        arrowDegrees != null && !sweepStale -> WayWords(arrowDegrees)
                         result is SweepResult.Direction && result.clear -> Text(stringResource(R.string.find_again_hint), style = body, textAlign = TextAlign.Center)
                         result is SweepResult.Direction -> Text(stringResource(R.string.find_sweep_rough), style = body, textAlign = TextAlign.Center)
                         else -> Text(stringResource(R.string.find_sweep_unclear), style = body, textAlign = TextAlign.Center)
                     }
                 }
             }
-            if (asksToCalibrate(calibrate, sweep)) {
+            if (uwbDegrees == null && asksToCalibrate(calibrate, sweep)) {
                 Text(stringResource(R.string.find_calibrate), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
             }
         }

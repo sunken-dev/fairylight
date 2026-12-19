@@ -12,4 +12,7 @@ class TinkReplySigner(private val team: TeamCode) {
         EventKeys.secret(team.signingKey).getPrimitive(EventKeys.config, PublicKeySign::class.java)
 
     fun sign(alertId: MessageId, kind: ReplyKind): ByteArray = sign.sign(replySigningBytes(team.event.eventId, alertId, kind))
+
+    /** The event key's signature over [signed]; signs the team's UWB handshake. */
+    fun sign(signed: ByteArray): ByteArray = sign.sign(signed)
 }

@@ -46,6 +46,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.util.concurrent.ConcurrentHashMap
 
 data class RadioState(
@@ -84,6 +86,9 @@ class BleRadio(
     private val _state = MutableStateFlow(RadioState())
     private val _transmitFailures = MutableStateFlow(0)
     private val _lastSync = MutableStateFlow<Map<PeerId, Long>>(emptyMap())
+
+    /** One GATT exchange from this phone at a time: sync pulls and [exchange]. */
+    private val exchanges = Mutex()
 
     private lateinit var node: MeshNode
     private var adapter: BluetoothAdapter? = null
@@ -128,6 +133,16 @@ class BleRadio(
     /** The sync server's answer: the request's first byte tells a UWB handshake from a pull. */
     internal suspend fun answer(request: ByteArray): ByteArray =
         if (request.firstOrNull() == UwbHandshake.FORMAT) answerUwb(request) else node.answerSync(request)
+
+    /**
+     * One request over the sync exchange to [peer], such as a UWB handshake; null when the peer
+     * was not heard directly, the radio is off or the exchange failed. It waits for a sync pull
+     * under way: the peer's sync server keeps one request per phone, so two at once would mix.
+     */
+    suspend fun exchange(peer: PeerId, request: ByteArray): ByteArray? {
+        val device = devices[peer] ?: return null
+        return exchanges.withLock { client?.sync(device, request) }
+    }
 
     /** Stops repeating the call [alertId] in advertisements, e.g. once the team resolved it. */
     fun stopRelaying(alertId: MessageId) = fastPath.settle(alertId)
@@ -237,7 +252,7 @@ class BleRadio(
             val theirDigest = peerTable.presence(peer)?.digest ?: continue
             val device = devices[peer] ?: continue
             val ok = scheduler.pullOnce(peer, theirDigest, log) {
-                client?.sync(device, node.syncRequest())?.let { answer -> node.applySync(answer, peer).worthPullingAgain }
+                exchanges.withLock { client?.sync(device, node.syncRequest()) }?.let { answer -> node.applySync(answer, peer).worthPullingAgain }
             }
             if (ok) _lastSync.update { it + (peer to clock.nowMillis()) } else log("sync with a peer failed")
         }

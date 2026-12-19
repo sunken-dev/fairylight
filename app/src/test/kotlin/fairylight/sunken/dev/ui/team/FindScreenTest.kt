@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.runtime.mutableStateOf
 import fairylight.core.find.Distance
 import fairylight.core.find.SweepResult
+import fairylight.sunken.dev.find.UwbState
 import fairylight.sunken.dev.haptics.TrendHaptics
 import fairylight.sunken.dev.ui.theme.LocalReducedMotion
 import androidx.compose.runtime.CompositionLocalProvider
@@ -95,6 +96,7 @@ class FindScreenTest {
         sweepStale: Boolean = false,
         distance: Distance? = null,
         trend: Trend = Trend.STEADY,
+        uwb: UwbState? = null,
         onFindDirection: () -> Unit = {},
     ) {
         rule.setContent {
@@ -102,7 +104,7 @@ class FindScreenTest {
                 FindScreen(
                     trend, signal = -70, zone = null, onBack = {},
                     distance = distance, sweep = sweep, sweepStale = sweepStale, arrowDegrees = arrowDegrees,
-                    calibrate = calibrate, onFindDirection = onFindDirection,
+                    calibrate = calibrate, uwb = uwb, onFindDirection = onFindDirection,
                 )
             }
         }
@@ -213,6 +215,68 @@ class FindScreenTest {
         rule.onNodeWithText("Near").assertIsDisplayed()
         distance.value = Distance.FAR
         rule.onNodeWithText("Far away").assertIsDisplayed()
+    }
+
+    @Test
+    fun uwb_metres_replace_the_distance_words() {
+        val uwb = mutableStateOf<UwbState?>(UwbState.Ranging(3.4f, null))
+        rule.setContent { FairylightTheme { FindScreen(Trend.STEADY, -70, null, {}, distance = Distance.NEARBY, uwb = uwb.value) } }
+        rule.onNodeWithText("About 3 m").assertIsDisplayed()
+        rule.onNodeWithText("Nearby").assertDoesNotExist()
+
+        uwb.value = UwbState.Ranging(0.3f, null)
+        rule.onNodeWithText("About 1 m").assertIsDisplayed()
+
+        uwb.value = UwbState.Ranging(null, null)
+        rule.onNodeWithText("Nearby").assertIsDisplayed()
+        uwb.value = UwbState.Unavailable
+        rule.onNodeWithText("Nearby").assertIsDisplayed()
+        rule.onNodeWithText("About", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun a_uwb_angle_replaces_the_sweep_arrow() {
+        val uwb = mutableStateOf<UwbState?>(UwbState.Ranging(2f, -40f))
+        rule.setContent { FairylightTheme { FindScreen(Trend.STEADY, -70, null, {}, sweep = clear, arrowDegrees = 100f, uwb = uwb.value) } }
+        rule.onNodeWithTag("find-arrow").assertExists()
+        rule.onNodeWithText("A little to the left").assertIsDisplayed()
+        rule.onNodeWithText("To your right").assertDoesNotExist()
+
+        uwb.value = UwbState.Ranging(2f, null)
+        rule.onNodeWithText("To your right").assertIsDisplayed()
+        rule.onNodeWithText("A little to the left").assertDoesNotExist()
+    }
+
+    @Test
+    fun a_uwb_angle_points_the_way_without_a_sweep_or_a_compass() {
+        show(sweep = SweepState.Sweeping(0.3f), calibrate = true, uwb = UwbState.Ranging(2f, 170f))
+
+        rule.onNodeWithTag("find-arrow").assertExists()
+        rule.onNodeWithText("Behind you").assertIsDisplayed()
+        rule.onNodeWithText("figure eight", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun a_tick_is_felt_when_the_uwb_arrow_comes_within_15_degrees() {
+        val uwb = mutableStateOf<UwbState?>(UwbState.Ranging(2f, 80f))
+        rule.setContent { FairylightTheme { FindScreen(Trend.STEADY, -70, null, {}, uwb = uwb.value) } }
+        rule.waitForIdle()
+        org.junit.Assert.assertNotEquals(TrendHaptics.ON_TARGET.toList(), lastVibration()?.toList())
+
+        uwb.value = UwbState.Ranging(2f, -10f)
+        rule.waitForIdle()
+        org.junit.Assert.assertArrayEquals(TrendHaptics.ON_TARGET, lastVibration())
+    }
+
+    @Test
+    fun busy_says_another_team_member_is_finding_precisely() {
+        val uwb = mutableStateOf<UwbState?>(UwbState.Busy)
+        rule.setContent { FairylightTheme { FindScreen(Trend.STEADY, -70, null, {}, distance = Distance.NEAR, uwb = uwb.value) } }
+        rule.onNodeWithText("Another team member is finding precisely.").assertIsDisplayed()
+        rule.onNodeWithText("Near").assertIsDisplayed()
+
+        uwb.value = UwbState.Unavailable
+        rule.onNodeWithText("Another team member", substring = true).assertDoesNotExist()
     }
 
     @Test

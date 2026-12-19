@@ -7,11 +7,15 @@ import fairylight.core.find.Distance
 import fairylight.core.find.SweepResult
 import fairylight.core.find.relativeBearing
 import fairylight.sunken.dev.find.Heading
+import fairylight.sunken.dev.find.UwbState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -92,6 +96,43 @@ class FindViewModelTest {
         runCurrent()
 
         assertEquals(readsWhileWatched, reads)
+        vm.viewModelScope.cancel()
+    }
+
+    @Test
+    fun uwb_follows_the_followed_phone_and_stops_when_the_screen_is_left() = runTest(dispatcher) {
+        var caller = PeerId(0)
+        val asked = mutableListOf<PeerId>()
+        val stopped = mutableListOf<PeerId>()
+        val vm = FindViewModel(
+            MutableSharedFlow(), rssi = { -60 }, peer = PeerId(0), clock = MonotonicClock { testScheduler.currentTime },
+            openCallers = { setOf(PeerId(5)) },
+            currentPeer = { caller },
+            uwb = { peer ->
+                asked += peer
+                flow<UwbState?> {
+                    emit(UwbState.Ranging(peer.value.toFloat(), null))
+                    awaitCancellation()
+                }.onCompletion { stopped += peer }
+            },
+        )
+        val watching = backgroundScope.launch { vm.ui.collect {} }
+        runCurrent()
+        val whileGuessing = vm.ui.value.uwb
+
+        caller = PeerId(7)
+        advanceTimeBy(600)
+        runCurrent()
+        val onceTheCallerIsKnown = vm.ui.value.uwb
+        val stoppedBeforeLeaving = stopped.toList()
+        watching.cancel()
+        runCurrent()
+
+        assertEquals(UwbState.Ranging(5f, null), whileGuessing)
+        assertEquals(UwbState.Ranging(7f, null), onceTheCallerIsKnown)
+        assertEquals(listOf(PeerId(5), PeerId(7)), asked)
+        assertEquals(listOf(PeerId(5)), stoppedBeforeLeaving)
+        assertEquals(listOf(PeerId(5), PeerId(7)), stopped)
         vm.viewModelScope.cancel()
     }
 

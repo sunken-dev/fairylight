@@ -13,14 +13,18 @@ import fairylight.core.find.SweepResult
 import fairylight.core.find.relativeBearing
 import fairylight.sunken.dev.find.Heading
 import fairylight.sunken.dev.find.UwbState
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -55,8 +59,10 @@ data class FindUi(
  * Follows the phone that called while the Find screen is watched; sampling pauses while it is
  * not (in the background) and ends with it. Alerts heard over the advertisement path do not name
  * their phone ([peer] is PeerId(0)); then the nearest phone that advertises an open call is
- * followed instead, until the caller is known.
+ * followed instead, until the caller is known. [uwb] is asked for the followed phone, again
+ * whenever that changes, and only while the screen is watched.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class FindViewModel(
     private val samples: Flow<Pair<PeerId, Int>>,
     private val rssi: (PeerId) -> Int?,
@@ -65,7 +71,7 @@ class FindViewModel(
     private val openCallers: () -> Set<PeerId> = { emptySet() },
     private val currentPeer: () -> PeerId = { peer },
     private val headings: Flow<Heading> = emptyFlow(),
-    private val uwb: Flow<UwbState?> = flowOf(null),
+    private val uwb: (PeerId) -> Flow<UwbState?> = { flowOf(null) },
 ) : ViewModel() {
     private var meter = Meter(clock)
     private var following: PeerId? = null
@@ -79,6 +85,7 @@ class FindViewModel(
     private var sweepStartedAt = 0L
     private var heading: Heading? = null
     private var uwbState: UwbState? = null
+    private val followed = MutableStateFlow<PeerId?>(null)
 
     val ui: StateFlow<FindUi> = channelFlow {
         launch {
@@ -90,7 +97,11 @@ class FindViewModel(
             }
         }
         launch { headings.collect { heading = it; send(refresh()) } }
-        launch { uwb.collect { uwbState = it; send(refresh()) } }
+        launch {
+            // Starts with null, so nothing measured towards the phone followed before is shown for the next one.
+            followed.flatMapLatest { peer -> peer?.let { uwb(it).onStart { emit(null) } } ?: flowOf(null) }
+                .collect { uwbState = it; send(refresh()) }
+        }
         launch { for (request in sweepRequests) { beginSweep(); send(refresh()) } }
         while (true) {
             send(refresh())
@@ -126,9 +137,11 @@ class FindViewModel(
         // Only once nothing is followed or the caller became known: hopping between candidates would make the trend useless.
         if (next != following && (following == null || known != null)) {
             following = next
+            followed.value = next
             meter = Meter(clock)
             words = DistanceWords()
             sweepState = SweepState.Idle
+            uwbState = null
         }
         advanceSweep()
         val trend = if (following == null) Trend.LOST else meter.trend()

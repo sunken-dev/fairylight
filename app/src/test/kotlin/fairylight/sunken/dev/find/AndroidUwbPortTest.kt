@@ -58,5 +58,6 @@ class AndroidUwbPortTest {
 
         assertNotNull(port)
         assertNull(port!!.controlee())
+        assertNull(port.controller())
     }
 }

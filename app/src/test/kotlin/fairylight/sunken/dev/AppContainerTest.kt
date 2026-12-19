@@ -252,6 +252,21 @@ class AppContainerTest {
     }
 
     @Test
+    fun only_a_team_phone_finds_by_uwb() = withContainer { container ->
+        val withoutEvent = container.uwbFinder()
+        container.events.applyScanned(entranceText(EventKeys.newEvent(info(15))), deviceSecure = false)
+        runCurrent()
+        val asGuest = container.uwbFinder()
+        container.events.leave()
+        container.events.createEvent(info(16))
+        runCurrent()
+
+        assertNull(withoutEvent)
+        assertNull(asGuest)
+        assertNotNull(container.uwbFinder())
+    }
+
+    @Test
     fun leaving_a_team_event_ends_its_session() = withContainer { container ->
         container.events.createEvent(info(12))
         runCurrent()

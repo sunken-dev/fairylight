@@ -25,6 +25,7 @@ import fairylight.core.followNode
 import fairylight.core.practice.PracticeSession
 import fairylight.sunken.dev.ble.BleRadio
 import fairylight.sunken.dev.crypto.HpkeWristSealer
+import fairylight.sunken.dev.crypto.TinkReplySigner
 import fairylight.sunken.dev.crypto.WristNumberSealer
 import fairylight.sunken.dev.event.EventLifecycle
 import fairylight.sunken.dev.event.EventMode
@@ -32,6 +33,7 @@ import fairylight.sunken.dev.event.EventRepository
 import fairylight.sunken.dev.event.EventStore
 import fairylight.sunken.dev.event.event
 import fairylight.sunken.dev.event.EventEndedNotifier
+import fairylight.sunken.dev.find.UwbFinder
 import fairylight.sunken.dev.find.UwbResponder
 import fairylight.sunken.dev.find.androidUwbPort
 import fairylight.sunken.dev.find.findableCalls
@@ -76,6 +78,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import kotlin.coroutines.CoroutineContext
 import java.security.SecureRandom
+import kotlin.random.asKotlinRandom
 
 private val Context.settingsDataStore by preferencesDataStore(name = "settings", corruptionHandler = settingsCorruptionHandler)
 
@@ -295,17 +298,27 @@ class AppContainer(
         },
     )
 
+    /** This phone's UWB; null on phones without it. */
+    private val uwbPort = androidUwbPort(context.applicationContext) {
+        Log.i(LOG_TAG, it)
+        techLog.log("uwb", it)
+    }
+
     /** The guest phone's side of finding by UWB; [UwbResponder.beingFound] tells the guest a team phone is finding them. */
     val uwbResponder = UwbResponder(
-        port = androidUwbPort(context.applicationContext) {
-            Log.i(LOG_TAG, it)
-            techLog.log("uwb", it)
-        },
+        port = uwbPort,
         eventId = { events.mode.value.event?.eventId },
         verify = { signed, signature -> lifecycle.replyVerifier?.verifies(signed, signature) == true },
         ownOpenCalls = { findableCalls(realTracker.state.value, clock.nowMillis()) },
         scope = appScope,
     )
+
+    /** The team phone's side of finding by UWB, signed with tonight's event key; null while this phone is no team phone. */
+    fun uwbFinder(): UwbFinder? {
+        val team = (events.mode.value as? EventMode.Team)?.team ?: return null
+        val signer = TinkReplySigner(team)
+        return UwbFinder(uwbPort, radio::exchange, signer::sign, team.event.eventId, random.asKotlinRandom())
+    }
 
     private val _ready = MutableStateFlow(false)
 

@@ -85,6 +85,7 @@ import fairylight.sunken.dev.ui.join.homeFor
 import fairylight.sunken.dev.ui.theme.LocalReducedMotion
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import fairylight.sunken.dev.settings.DEFAULT_REACTIONS
 
@@ -181,6 +182,8 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
             entry<Route.FindPerson> { key ->
                 val alertOf = { container.team.value?.inbox?.alerts?.value?.firstOrNull { it.id.value == key.alertId } }
                 val vm = viewModel {
+                    val finder = container.uwbFinder()
+                    val alertId = fairylight.core.MessageId(key.alertId)
                     FindViewModel(
                         samples = container.radio.samples,
                         rssi = container.radio::rssi,
@@ -189,6 +192,7 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                         openCallers = container.radio::openCallers,
                         currentPeer = { alertOf()?.origin ?: fairylight.core.PeerId(0) },
                         headings = fairylight.sunken.dev.find.SensorHeadingSource(appContext).headings,
+                        uwb = { peer -> finder?.find(peer, alertId) ?: flowOf(null) },
                     )
                 }
                 val find by vm.ui.collectAsStateWithLifecycle()
@@ -207,6 +211,7 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                     sweepStale = find.sweepStale,
                     arrowDegrees = find.arrowDegrees,
                     calibrate = find.calibrate,
+                    uwb = find.uwb,
                     onFindDirection = vm::startSweep,
                 )
             }
