@@ -16,51 +16,45 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.Button
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.State
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.graphics.drawscope.rotate
-import fairylight.core.find.Distance
-import fairylight.core.find.SweepResult
-import fairylight.core.find.relativeBearing
-import fairylight.sunken.dev.find.UwbState
-import kotlin.math.abs
-import kotlin.math.roundToInt
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.res.vectorResource
 import androidx.compose.material.icons.filled.Place
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import fairylight.sunken.dev.haptics.TrendHaptics
-import fairylight.sunken.dev.ui.theme.inactiveIndicator
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsPropertyKey
+import androidx.compose.ui.semantics.SemanticsPropertyReceiver
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
@@ -68,9 +62,17 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import fairylight.core.ble.Trend
+import fairylight.core.find.Distance
+import fairylight.core.find.SweepResult
+import fairylight.core.find.relativeBearing
 import fairylight.sunken.dev.R
+import fairylight.sunken.dev.find.UwbState
+import fairylight.sunken.dev.haptics.TrendHaptics
 import fairylight.sunken.dev.ui.common.AppTopBar
 import fairylight.sunken.dev.ui.theme.LocalReducedMotion
+import fairylight.sunken.dev.ui.theme.inactiveIndicator
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /**
  * Warmer/colder towards the phone that called (spec: Finding the person): a ring that fills as
@@ -108,7 +110,7 @@ fun FindScreen(
     }
     val ranging = uwb as? UwbState.Ranging
     val uwbDegrees = ranging?.azimuthDegrees
-    val arrow = uwbDegrees ?: arrowDegrees
+    val arrow = uwbDegrees ?: arrowDegrees.takeUnless { sweepStale }
     val rough = uwbDegrees == null && sweep is SweepState.Done && sweep.result is SweepResult.Direction && !sweep.result.clear
     // Only an arrow that is sure of the way is felt.
     val onTarget = rememberPointsTheWay(arrow.takeUnless { rough })
@@ -152,6 +154,10 @@ fun FindScreen(
         }
     }
 }
+
+/** On the drawn arrow: true while it is faded for a rough sweep. */
+internal val ArrowRough = SemanticsPropertyKey<Boolean>("ArrowRough")
+private var SemanticsPropertyReceiver.arrowRough by ArrowRough
 
 private const val ON_TARGET_DEGREES = 15f
 
@@ -355,11 +361,6 @@ private fun ProximityRing(trend: Trend, signal: Int?, arrowDegrees: Float?, roug
     val percent = (closeness(signal) * 100).toInt()
     val ringDescription = stringResource(R.string.find_closeness, percent)
     Box(modifier.aspectRatio(1f), contentAlignment = Alignment.Center) {
-        if (arrowDegrees != null) {
-            Box(Modifier.fillMaxSize().testTag("find-arrow")) {
-                if (rough) Box(Modifier.fillMaxSize().testTag("find-arrow-rough"))
-            }
-        }
         Canvas(Modifier.fillMaxSize().clearAndSetSemantics { if (signal != null) contentDescription = ringDescription }) {
             val stroke = size.minDimension * 0.08f
             val inset = stroke / 2
@@ -368,7 +369,9 @@ private fun ProximityRing(trend: Trend, signal: Int?, arrowDegrees: Float?, roug
             drawCircle(color.copy(alpha = 0.10f + 0.20f * fill), radius = size.minDimension / 2 * (0.55f + 0.25f * fill))
             drawArc(track, startAngle = 135f, sweepAngle = 270f, useCenter = false, topLeft = Offset(inset, inset), size = arcSize, style = Stroke(stroke, cap = StrokeCap.Round))
             drawArc(color, startAngle = 135f, sweepAngle = 270f * fill, useCenter = false, topLeft = Offset(inset, inset), size = arcSize, style = Stroke(stroke, cap = StrokeCap.Round))
-            if (arrowDegrees != null) {
+        }
+        if (arrowDegrees != null) {
+            Canvas(Modifier.fillMaxSize().testTag("find-arrow").semantics { arrowRough = rough }) {
                 val radius = size.minDimension / 2
                 val arrow = Path().apply {
                     moveTo(center.x, center.y - radius * 0.76f)

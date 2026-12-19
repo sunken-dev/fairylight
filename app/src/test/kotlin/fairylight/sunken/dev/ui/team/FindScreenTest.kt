@@ -1,35 +1,45 @@
 package fairylight.sunken.dev.ui.team
 
+import android.content.Context
+import android.os.VibrationEffect
+import android.os.VibratorManager
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.State
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasProgressBarRangeInfo
-import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import fairylight.core.ble.Trend
 import fairylight.core.find.Distance
 import fairylight.core.find.SweepResult
 import fairylight.sunken.dev.find.UwbState
 import fairylight.sunken.dev.haptics.TrendHaptics
-import fairylight.sunken.dev.ui.theme.LocalReducedMotion
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.State
-import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.onNodeWithText
-import androidx.test.ext.junit.runners.AndroidJUnit4
-import fairylight.core.ble.Trend
 import fairylight.sunken.dev.ui.theme.FairylightTheme
+import fairylight.sunken.dev.ui.theme.LocalReducedMotion
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @RunWith(AndroidJUnit4::class)
@@ -48,14 +58,14 @@ class FindScreenTest {
     }
 
     private fun lastVibration(): LongArray? {
-        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
-        val vibrator = context.getSystemService(android.os.VibratorManager::class.java).defaultVibrator
-        return org.robolectric.Shadows.shadowOf(vibrator).pattern
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val vibrator = context.getSystemService(VibratorManager::class.java).defaultVibrator
+        return shadowOf(vibrator).pattern
     }
 
     @Test
     fun warmer_and_colder_are_felt_differently_whatever_the_touch_feedback_setting() {
-        val trend = androidx.compose.runtime.mutableStateOf(Trend.WARMER)
+        val trend = mutableStateOf(Trend.WARMER)
         rule.setContent { FairylightTheme { FindScreen(trend.value, signal = -56, zone = "Bar", onBack = {}) } }
         rule.waitForIdle()
         val warmer = lastVibration()
@@ -64,8 +74,8 @@ class FindScreenTest {
         rule.waitForIdle()
         val colder = lastVibration()
 
-        org.junit.Assert.assertArrayEquals(fairylight.sunken.dev.haptics.TrendHaptics.WARMER, warmer)
-        org.junit.Assert.assertArrayEquals(fairylight.sunken.dev.haptics.TrendHaptics.COLDER, colder)
+        assertArrayEquals(TrendHaptics.WARMER, warmer)
+        assertArrayEquals(TrendHaptics.COLDER, colder)
     }
 
     @Test
@@ -160,7 +170,7 @@ class FindScreenTest {
         show(sweep = rough, arrowDegrees = -100f)
 
         rule.onNodeWithTag("find-arrow").assertExists()
-        rule.onNodeWithTag("find-arrow-rough").assertExists()
+        rule.onNodeWithTag("find-arrow").assert(SemanticsMatcher.expectValue(ArrowRough, true))
         rule.onNodeWithText("To your left").assertIsDisplayed()
         rule.onNodeWithText("rough direction", substring = true).assertIsDisplayed()
         rule.onNodeWithText("Find again").assertIsEnabled()
@@ -171,7 +181,7 @@ class FindScreenTest {
         show(sweep = clear, arrowDegrees = -100f)
 
         rule.onNodeWithTag("find-arrow").assertExists()
-        rule.onNodeWithTag("find-arrow-rough").assertDoesNotExist()
+        rule.onNodeWithTag("find-arrow").assert(SemanticsMatcher.expectValue(ArrowRough, false))
         rule.onNodeWithText("rough direction", substring = true).assertDoesNotExist()
     }
 
@@ -193,9 +203,9 @@ class FindScreenTest {
         degrees.value = 10f
         rule.waitForIdle()
 
-        rule.onNodeWithTag("find-arrow-rough").assertExists()
+        rule.onNodeWithTag("find-arrow").assert(SemanticsMatcher.expectValue(ArrowRough, true))
         assertEquals(before, lastVibration()?.toList())
-        org.junit.Assert.assertNotEquals(TrendHaptics.ON_TARGET.toList(), lastVibration()?.toList())
+        assertNotEquals(TrendHaptics.ON_TARGET.toList(), lastVibration()?.toList())
     }
 
     @Test
@@ -217,6 +227,15 @@ class FindScreenTest {
     }
 
     @Test
+    fun a_stale_sweep_neither_draws_its_arrow_nor_ticks() {
+        show(sweep = clear, arrowDegrees = 10f, sweepStale = true)
+        rule.waitForIdle()
+
+        rule.onNodeWithTag("find-arrow").assertDoesNotExist()
+        assertNotEquals(TrendHaptics.ON_TARGET.toList(), lastVibration()?.toList())
+    }
+
+    @Test
     fun calibrate_asks_for_a_figure_eight() {
         show(sweep = SweepState.Sweeping(0.2f), calibrate = true)
 
@@ -224,7 +243,7 @@ class FindScreenTest {
     }
 
     @Test
-    fun calibrate_is_asked_after_an_unclear_sweep_but_never_after_a_clear_one() {
+    fun calibrate_is_asked_after_a_sweep_with_too_few_samples() {
         show(sweep = SweepState.Done(SweepResult.TooFew, atMillis = 0), calibrate = true)
         rule.onNodeWithText("figure eight", substring = true).assertIsDisplayed()
     }
@@ -323,11 +342,11 @@ class FindScreenTest {
         val uwb = mutableStateOf<UwbState?>(UwbState.Ranging(2f, 80f))
         rule.setContent { FairylightTheme { FindScreen(Trend.STEADY, -70, null, {}, uwb = uwb.value) } }
         rule.waitForIdle()
-        org.junit.Assert.assertNotEquals(TrendHaptics.ON_TARGET.toList(), lastVibration()?.toList())
+        assertNotEquals(TrendHaptics.ON_TARGET.toList(), lastVibration()?.toList())
 
         uwb.value = UwbState.Ranging(2f, -10f)
         rule.waitForIdle()
-        org.junit.Assert.assertArrayEquals(TrendHaptics.ON_TARGET, lastVibration())
+        assertArrayEquals(TrendHaptics.ON_TARGET, lastVibration())
     }
 
     @Test
@@ -410,7 +429,7 @@ class FindScreenTest {
         rule.mainClock.advanceTimeBy(100)
 
         target.value = 90f
-        androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
+        Snapshot.sendApplyNotifications()
         rule.mainClock.advanceTimeByFrame()
         rule.mainClock.advanceTimeBy(100)
 
@@ -432,7 +451,7 @@ class FindScreenTest {
     }
 
     @Test
-    fun the_way_in_words_is_announced_only_when_it_changes() {
+    fun the_way_in_words_are_a_polite_live_region_and_name_each_side() {
         val degrees = mutableStateOf(0f)
         rule.setContent { FairylightTheme { FindScreen(Trend.STEADY, -70, null, {}, sweep = clear, arrowDegrees = degrees.value) } }
         val words = rule.onNodeWithText("Ahead")
@@ -497,17 +516,17 @@ class FindScreenTest {
         val degrees = mutableStateOf(14f)
         rule.setContent { FairylightTheme { FindScreen(Trend.STEADY, -70, null, {}, sweep = clear, arrowDegrees = degrees.value) } }
         rule.waitForIdle()
-        org.junit.Assert.assertArrayEquals(TrendHaptics.ON_TARGET, lastVibration())
-        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        assertArrayEquals(TrendHaptics.ON_TARGET, lastVibration())
+        val context = ApplicationProvider.getApplicationContext<Context>()
         val marker = longArrayOf(0, 1)
-        context.getSystemService(android.os.VibratorManager::class.java).defaultVibrator.vibrate(android.os.VibrationEffect.createWaveform(marker, -1))
+        context.getSystemService(VibratorManager::class.java).defaultVibrator.vibrate(VibrationEffect.createWaveform(marker, -1))
 
         degrees.value = 16f
         rule.waitForIdle()
         degrees.value = 14f
         rule.waitForIdle()
 
-        org.junit.Assert.assertArrayEquals(marker, lastVibration())
+        assertArrayEquals(marker, lastVibration())
     }
 
     @Test
@@ -515,10 +534,10 @@ class FindScreenTest {
         val degrees = mutableStateOf(80f)
         rule.setContent { FairylightTheme { FindScreen(Trend.STEADY, -70, null, {}, sweep = clear, arrowDegrees = degrees.value) } }
         rule.waitForIdle()
-        org.junit.Assert.assertNotEquals(TrendHaptics.ON_TARGET.toList(), lastVibration()?.toList())
+        assertNotEquals(TrendHaptics.ON_TARGET.toList(), lastVibration()?.toList())
 
         degrees.value = 10f
         rule.waitForIdle()
-        org.junit.Assert.assertArrayEquals(TrendHaptics.ON_TARGET, lastVibration())
+        assertArrayEquals(TrendHaptics.ON_TARGET, lastVibration())
     }
 }
