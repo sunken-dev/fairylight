@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Before
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Rule
@@ -52,6 +53,10 @@ class AskForOptionalRadiosTest {
     }
 
     private val imageSdk = Build.VERSION.SDK_INT
+
+    /** Every test runs as on Android 13, where both optional radios have a runtime permission. */
+    @Before
+    fun runOnAndroid13() = ReflectionHelpers.setStaticField(Build.VERSION::class.java, "SDK_INT", Build.VERSION_CODES.TIRAMISU)
 
     @After
     fun tearDown() {
@@ -78,7 +83,6 @@ class AskForOptionalRadiosTest {
     private fun wifiAsked() = runBlocking { settings.wifiPermissionAsked.first() }
 
     private fun onPhoneWith(registry: FakeRegistry, uwb: Boolean = true, wifi: Boolean = true): @Composable () -> Unit {
-        ReflectionHelpers.setStaticField(Build.VERSION::class.java, "SDK_INT", Build.VERSION_CODES.TIRAMISU)
         shadowOf(app.packageManager).setSystemFeature(PackageManager.FEATURE_UWB, uwb)
         shadowOf(app.packageManager).setSystemFeature(PackageManager.FEATURE_WIFI_AWARE, wifi)
         val checker = SetupChecker(app)
