@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.Spacer
@@ -201,8 +202,12 @@ fun TeamHomeScreen(
     val guideBeside = guide != null && sideways
     // While typing in a short window (a phone held sideways) the messages keep the room: the app bar,
     // and in the chat its warnings and pins, step aside. The tabs stay, and so does the search bar being typed in.
-    val cramped = keyboardOpen && window.height < CRAMPED_WINDOW_HEIGHT
+    // Typed here: the chat's input or search has focus. A dialog's field brings up the keyboard too, and the
+    // window behind it sees the keyboard as open (WindowInsets.isVisible: "regardless of whether it overlaps").
+    var focusHere by remember { mutableStateOf(false) }
+    val cramped = keyboardOpen && focusHere && window.height < CRAMPED_WINDOW_HEIGHT
     Scaffold(
+        modifier = Modifier.onFocusChanged { focusHere = it.hasFocus },
         containerColor = Color.Transparent,
         topBar = {
             Column {

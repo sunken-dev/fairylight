@@ -1464,6 +1464,7 @@ class ChatTabTest {
         pinnedBar.assertIsDisplayed()
         oldCodeWarning.assertIsDisplayed()
 
+        rule.onNode(hasSetTextAction()).performClick()
         keyboardOpen = true
         rule.waitForIdle()
 
@@ -1486,6 +1487,7 @@ class ChatTabTest {
         showThreePinned()
         val before = swipeToNext()
 
+        rule.onNode(hasSetTextAction()).performClick()
         keyboardOpen = true
         rule.waitForIdle()
         pinnedBar.assertDoesNotExist()
@@ -1503,6 +1505,7 @@ class ChatTabTest {
         ui = ui.copy(olderCodeSeen = true)
         showChat(message(2, "On my way", from = "Sam", member = 4), message(1, "Meet at the bar", ago = 2 * minute), reducedMotion = true)
 
+        rule.onNode(hasSetTextAction()).performClick()
         keyboardOpen = true
         rule.waitForIdle()
 
@@ -1519,6 +1522,7 @@ class ChatTabTest {
     @Config(qualifiers = "w850dp-h400dp-land")
     fun while_typing_in_a_short_window_the_app_bar_steps_aside_and_the_tabs_stay() {
         showChat(message(1, "Meet at the bar"))
+        rule.onNode(hasSetTextAction()).performClick()
         val before = messageList.getBoundsInRoot()
         settingsButton.assertIsDisplayed()
 
@@ -1538,6 +1542,19 @@ class ChatTabTest {
 
         settingsButton.assertIsDisplayed()
         assertEquals(before, messageList.getBoundsInRoot())
+    }
+
+    @Test
+    @Config(qualifiers = "w850dp-h400dp-land")
+    fun a_keyboard_that_is_not_the_chats_leaves_the_app_bar_and_the_pins_in_place() {
+        pinBoth()
+        showChat(message(2, "On my way", from = "Sam", member = 4), message(1, "Meet at the bar", ago = 2 * minute), reducedMotion = true)
+
+        keyboardOpen = true
+        rule.waitForIdle()
+
+        settingsButton.assertIsDisplayed()
+        pinnedBar.assertIsDisplayed()
     }
 
     @Test

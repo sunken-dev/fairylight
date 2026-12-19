@@ -1,6 +1,10 @@
 package fairylight.sunken.dev.ui.team
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -56,6 +60,8 @@ class TeamHomeWindowSizesTest {
     private val now = 100 * minute
     private val quiet = TeamUi.EMPTY.copy(monoNow = now, wallNow = now)
 
+    private var keyboardOpen by mutableStateOf(false)
+
     /** Something on every tab: an open and a closed call, a sighting, teammates, a missing person, a public alert, chat messages. */
     private val busy = quiet.copy(
         myMember = 7,
@@ -79,7 +85,7 @@ class TeamHomeWindowSizesTest {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
                 FairylightTheme {
-                    TeamHomeScreen(team = team, deviceSecure = !warned, ui = ui, actions = TeamActions(find = {}), onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {})
+                    TeamHomeScreen(team = team, deviceSecure = !warned, ui = ui, actions = TeamActions(find = {}), onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {}, keyboardOpen = keyboardOpen)
                 }
             }
         }
@@ -170,6 +176,19 @@ class TeamHomeWindowSizesTest {
         tab("People").assertIsSelected()
         tab("Alerts").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "1 open alert"))
         assertInFullView("1")
+    }
+
+    /** The keyboard of a dialog's field shows in the team home's window too, behind the dialog. */
+    @Test
+    @Config(qualifiers = "w850dp-h400dp-land")
+    fun typing_in_a_dialog_leaves_the_team_home_behind_it_as_it_is() {
+        show(tab = "People")
+        rule.onNodeWithText("Report a missing person").performScrollTo().performClick()
+
+        keyboardOpen = true
+        rule.waitForIdle()
+
+        rule.onNodeWithContentDescription("Settings").assertIsDisplayed()
     }
 
     private val nothingYet = "Nothing yet. Your phone rings when someone calls."
