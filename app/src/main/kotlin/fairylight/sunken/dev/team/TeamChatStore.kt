@@ -29,7 +29,8 @@ import java.security.GeneralSecurityException
  * neither its text nor its other changes.
  *
  * Writes run on [scope] [WRITE_DELAY_MILLIS] after the first change, so a burst of reactions
- * costs one write; the price is that a crash within that pause loses the newest changes.
+ * costs one write; the price is that a crash within that pause loses the newest changes. A failed
+ * write leaves no file behind and is tried again, the pause doubling up to [MAX_RETRY_DELAY_MILLIS].
  */
 class TeamChatStore(
     private val file: File,
@@ -47,6 +48,9 @@ class TeamChatStore(
     private var unsaved = false
     private var pendingWrite: Job? = null
 
+    /** How long the next try waits after a failed write; doubles with each failure up to [MAX_RETRY_DELAY_MILLIS]. */
+    private var retryDelayMillis = WRITE_DELAY_MILLIS
+
     /** Where a write goes before it replaces [file] at once. */
     private val tmpFile = File(file.parentFile, file.name + ".tmp")
 
@@ -62,6 +66,7 @@ class TeamChatStore(
             if (this.event != event) {
                 pendingWrite?.cancel()
                 pendingWrite = null
+                retryDelayMillis = WRITE_DELAY_MILLIS
                 this.event = event
                 chats.clear()
                 unsaved = false
@@ -84,6 +89,7 @@ class TeamChatStore(
             synchronized(this) {
                 pendingWrite?.cancel()
                 pendingWrite = null
+                retryDelayMillis = WRITE_DELAY_MILLIS
                 event = null
                 chats.clear()
                 unsaved = false
@@ -203,10 +209,10 @@ class TeamChatStore(
         }
     }
 
-    private fun writeLater() {
+    private fun writeLater(delayMillis: Long = WRITE_DELAY_MILLIS) {
         if (pendingWrite == null) {
             pendingWrite = scope.launch {
-                delay(WRITE_DELAY_MILLIS)
+                delay(delayMillis)
                 write()
             }
         }
@@ -222,23 +228,32 @@ class TeamChatStore(
                 event to kept()
             }
             val aead = aead ?: return
-            if (!writeFile(aead, encode(event, messages))) {
-                // A full disk or a Keystore hiccup: the chat stays unsaved and is tried again after the next pause.
-                synchronized(this) {
+            val written = writeFile(aead, encode(event, messages))
+            synchronized(this) {
+                if (written) {
+                    retryDelayMillis = WRITE_DELAY_MILLIS
+                } else {
+                    // A full disk or a Keystore hiccup: the chat stays unsaved and is tried again, ever less often.
                     unsaved = true
-                    writeLater()
+                    writeLater(retryDelayMillis)
+                    retryDelayMillis = (retryDelayMillis * 2).coerceAtMost(MAX_RETRY_DELAY_MILLIS)
                 }
             }
         }
     }
 
-    private fun writeFile(aead: Aead, plain: ByteArray): Boolean = try {
-        tmpFile.writeBytes(aead.encrypt(plain, ASSOCIATED_DATA))
-        tmpFile.renameTo(file) || (file.delete() && tmpFile.renameTo(file))
-    } catch (_: GeneralSecurityException) {
-        false
-    } catch (_: IOException) {
-        false
+    private fun writeFile(aead: Aead, plain: ByteArray): Boolean {
+        val written = try {
+            tmpFile.writeBytes(aead.encrypt(plain, ASSOCIATED_DATA))
+            tmpFile.renameTo(file) || (file.delete() && tmpFile.renameTo(file))
+        } catch (_: GeneralSecurityException) {
+            false
+        } catch (_: IOException) {
+            false
+        }
+        // A full disk must not keep half a chat.
+        if (!written) tmpFile.delete()
+        return written
     }
 
     /** Empty when nothing is kept for [event]; a file of another event or one that cannot be decrypted is deleted. */
@@ -292,6 +307,8 @@ class TeamChatStore(
         const val MAX_CHANGES = 10 * MAX_MESSAGES
 
         const val WRITE_DELAY_MILLIS = 1_000L
+
+        const val MAX_RETRY_DELAY_MILLIS = 60_000L
 
         private val ASSOCIATED_DATA = "fairylight-team-chat".encodeToByteArray()
 

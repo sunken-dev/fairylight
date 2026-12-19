@@ -199,7 +199,7 @@ class TeamChatStoreTest {
 
     @Test
     fun a_failed_write_is_tried_again_after_the_next_pause() = runTest {
-        opened(FailingOnceAead(key)).add(party, hello)
+        opened(FailingAead(key, failures = 1)).add(party, hello)
         afterThePause()
         val writtenAfterTheFailure = file.exists()
 
@@ -207,6 +207,36 @@ class TeamChatStoreTest {
 
         assertFalse(writtenAfterTheFailure)
         assertEquals(listOf(hello), store().load(party))
+    }
+
+    @Test
+    fun failing_writes_are_tried_ever_less_often_up_to_once_a_minute_and_as_usual_after_a_success() = runTest {
+        val aead = FailingAead(key, failures = 8) { testScheduler.currentTime }
+        val store = opened(aead)
+        store.add(party, hello)
+        advanceTimeBy(5 * 60_000L)
+        runCurrent()
+        val gaps = aead.tried.zipWithNext { earlier, later -> later - earlier }
+        val changedAt = testScheduler.currentTime
+
+        store.add(party, reply)
+        afterThePause()
+
+        assertEquals(listOf(1_000L, 2_000, 4_000, 8_000, 16_000, 32_000, 60_000, 60_000), gaps)
+        assertEquals(changedAt + TeamChatStore.WRITE_DELAY_MILLIS, aead.tried.last())
+        assertKept(listOf(hello, reply), store().load(party))
+    }
+
+    @Test
+    fun a_failed_write_leaves_no_half_written_file() = runTest {
+        // A folder where the file belongs: the written chat cannot take its place.
+        file.mkdirs()
+        file.resolve("blocker").writeText("x")
+
+        opened().add(party, hello)
+        afterThePause()
+
+        assertFalse(tmp.root.resolve("team-chat.tmp").exists())
     }
 
     @Test
@@ -391,13 +421,14 @@ class TeamChatStoreTest {
         assertEquals((listOf(hello) + reactions.drop(1)).toSet(), store().load(party).toSet())
     }
 
-    /** Fails its first encryption, as a Keystore hiccup or a full disk fails a write. */
-    private class FailingOnceAead(private val inner: Aead) : Aead {
-        private var failed = false
+    /** Fails its first [failures] encryptions, as a Keystore hiccup fails a write, and notes when each was tried. */
+    private class FailingAead(private val inner: Aead, private var failures: Int, private val now: () -> Long = { 0 }) : Aead {
+        val tried = mutableListOf<Long>()
 
         override fun encrypt(plaintext: ByteArray, associatedData: ByteArray): ByteArray {
-            if (!failed) {
-                failed = true
+            tried += now()
+            if (failures > 0) {
+                failures--
                 throw GeneralSecurityException("not now")
             }
             return inner.encrypt(plaintext, associatedData)
