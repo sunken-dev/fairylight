@@ -507,8 +507,25 @@ class FindScreenTest {
     @Test
     fun pointing_the_way_starts_within_15_degrees_and_ends_only_past_21() {
         assertEquals(listOf(false, true, true, true, false, true), listOf(30f, 15f, 16f, 21f, 21.5f, -14f).runningFold(false) { pointed, degrees -> pointsTheWay(degrees, pointed) }.drop(1))
-        assertEquals(true, pointsTheWay(null, pointed = true))
+        assertEquals(false, pointsTheWay(null, pointed = true))
         assertEquals(false, pointsTheWay(null, pointed = false))
+    }
+
+    @Test
+    fun the_tick_is_felt_again_when_an_arrow_comes_back_after_a_gap() {
+        val stale = mutableStateOf(false)
+        rule.setContent { FairylightTheme { FindScreen(Trend.STEADY, -70, null, {}, sweep = clear, arrowDegrees = 10f, sweepStale = stale.value) } }
+        rule.waitForIdle()
+        assertArrayEquals(TrendHaptics.ON_TARGET, lastVibration())
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        context.getSystemService(VibratorManager::class.java).defaultVibrator.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 1), -1))
+
+        stale.value = true
+        rule.waitForIdle()
+        stale.value = false
+        rule.waitForIdle()
+
+        assertArrayEquals(TrendHaptics.ON_TARGET, lastVibration())
     }
 
     @Test

@@ -244,11 +244,11 @@ internal fun wayInWords(relativeDegrees: Float, shown: WayInWords?): WayInWords 
 
 /**
  * Whether the arrow points the way, given whether it did ([pointed]): from within
- * [ON_TARGET_DEGREES] until it is more than [HYSTERESIS_DEGREES] past that; unchanged while
- * there is no arrow.
+ * [ON_TARGET_DEGREES] until it is more than [HYSTERESIS_DEGREES] past that or gone, so an arrow
+ * that comes back is felt again.
  */
 internal fun pointsTheWay(relativeDegrees: Float?, pointed: Boolean): Boolean = when {
-    relativeDegrees == null -> pointed
+    relativeDegrees == null -> false
     abs(relativeDegrees) <= ON_TARGET_DEGREES -> true
     abs(relativeDegrees) > ON_TARGET_DEGREES + HYSTERESIS_DEGREES -> false
     else -> pointed
