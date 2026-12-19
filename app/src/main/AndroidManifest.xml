@@ -28,12 +28,12 @@
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+    <!-- Optional: pointing to the calling guest with UWB on phones that have it. -->
+    <uses-permission android:name="android.permission.UWB_RANGING" />
 
     <uses-feature
         android:name="android.hardware.camera"
         android:required="false" />
-    <!-- Optional: pointing to the calling guest with UWB on phones that have it. -->
-    <uses-permission android:name="android.permission.UWB_RANGING" />
     <uses-feature
         android:name="android.hardware.uwb"
         android:required="false" />
