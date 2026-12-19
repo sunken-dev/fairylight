@@ -86,7 +86,23 @@
                     android:host="fairylight.sunken.dev"
                     android:pathPrefix="/e" />
             </intent-filter>
-            <!-- Codes read by NFC from a phone on its Event codes screen (nfc/NfcInviteService). -->
+        </activity>
+        <!--
+            Codes read by NFC from a phone on its Event codes screen (nfc/NfcInviteService). Android 17
+            hands NFC reads only to activities guarded by DISPATCH_NFC_MESSAGE, which only the system's
+            NFC stack holds; the launcher and shares reach MainActivity unguarded.
+        -->
+        <activity-alias
+            android:name=".ReadByNfc"
+            android:exported="true"
+            android:permission="android.permission.DISPATCH_NFC_MESSAGE"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.nfc.action.NDEF_DISCOVERED" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/vnd.dev.sunken.fairylight" />
+            </intent-filter>
+            <!-- Links as earlier versions hand them over. -->
             <intent-filter>
                 <action android:name="android.nfc.action.NDEF_DISCOVERED" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -95,12 +111,7 @@
                     android:host="fairylight.sunken.dev"
                     android:pathPrefix="/e" />
             </intent-filter>
-            <intent-filter>
-                <action android:name="android.nfc.action.NDEF_DISCOVERED" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <data android:mimeType="application/vnd.dev.sunken.fairylight" />
-            </intent-filter>
-        </activity>
+        </activity-alias>
 
         <service
             android:name=".nfc.NfcInviteService"
