@@ -2,6 +2,7 @@ package fairylight.core.aware
 
 import fairylight.core.MonotonicClock
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -19,8 +20,8 @@ import kotlin.random.Random
  * acknowledged exactly when the message was delivered; it is lost with [lossRate] (the sender
  * sees a failure) or by [blocks], and with [duplicateRate] delivered a second time up to
  * [COPY_DELAY_MILLIS] later, after newer messages. Loss and duplication come from a seeded
- * [Random], so runs repeat. While [paused], sends wait. Not thread-safe: for single-threaded
- * test dispatchers.
+ * [Random], so runs repeat. While [paused], sends wait; a send that [hangs] never gets an
+ * answer. Not thread-safe: for single-threaded test dispatchers.
  */
 class FakeAwareAir(private val scope: CoroutineScope, private val clock: MonotonicClock, seed: Int = 1) {
     data class Handle(val address: Int)
@@ -36,6 +37,7 @@ class FakeAwareAir(private val scope: CoroutineScope, private val clock: Monoton
     var duplicateRate = 0.0
     var blocks: (from: Int, to: Int, frame: Frame?) -> Boolean = { _, _, _ -> false }
     var sendMillis: (from: Int, to: Int, frame: Frame?) -> Long = { _, _, _ -> SEND_MILLIS }
+    var hangs: (from: Int, to: Int, frame: Frame?) -> Boolean = { _, _, _ -> false }
     val paused = MutableStateFlow(false)
 
     val transmissions = mutableListOf<Transmission>()
@@ -111,6 +113,10 @@ class FakeAwareAir(private val scope: CoroutineScope, private val clock: Monoton
 
         override suspend fun send(to: Handle, message: ByteArray): Boolean {
             paused.first { !it }
+            if (hangs(address, to.address, AwareFrames.parse(message))) {
+                transmissions += Transmission(clock.nowMillis(), address, to.address, message.copyOf(), delivered = false)
+                awaitCancellation()
+            }
             delay(sendMillis(address, to.address, AwareFrames.parse(message)))
             val target = ports[to.address]
             val reachable = serviceInfo != null && target?.serviceInfo != null && linked(address, to.address)

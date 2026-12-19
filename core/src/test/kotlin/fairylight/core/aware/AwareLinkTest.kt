@@ -9,6 +9,7 @@ import fairylight.core.MonotonicClock
 import fairylight.core.PeerId
 import fairylight.core.Received
 import fairylight.core.TeamPayload
+import fairylight.core.ZoneId
 import fairylight.core.ble.Adverts
 import fairylight.core.ble.PresenceAdvert
 import fairylight.core.ble.eventTag
@@ -32,6 +33,8 @@ class AwareLinkTest {
         lateinit var port: FakeAwareAir.Port
         lateinit var link: AwareLink<FakeAwareAir.Handle>
         lateinit var node: MeshNode
+        var alertOpen = false
+        var zone: ZoneId? = null
         val got = mutableListOf<Envelope>()
         val logs = mutableListOf<String>()
         val address get() = port.address
@@ -58,7 +61,8 @@ class AwareLinkTest {
             backgroundScope,
             phone.port,
             ownEvent = { phone.event },
-            ownAlertOpen = { false },
+            ownAlertOpen = { phone.alertOpen },
+            anchorZone = { phone.zone },
             log = { phone.logs += it },
             maxPushBytes = maxPushBytes,
         )
@@ -563,6 +567,77 @@ class AwareLinkTest {
         runCurrent()
 
         assertEquals(burst.map { it.id } + slow.id, heard)
+    }
+
+    @Test
+    fun a_partial_transfer_is_dropped_after_30_seconds() = runTest {
+        val air = air()
+        val a = phone(air, 1)
+        val b = phone(air, 2)
+        val heard = heardFrom(b, PeerId(1))
+        runCurrent()
+        link(air, a, b)
+        advanceTimeBy(2_000)
+        val late = unrelayed(TeamPayload(1, ByteArray(300)))
+        val inTime = unrelayed(TeamPayload(1, ByteArray(300)))
+        val lateFrames = pushFrames(3_000, late)
+        val inTimeFrames = pushFrames(3_001, inTime)
+
+        air.inject(to = b.address, from = a.address, lateFrames[0])
+        air.inject(to = b.address, from = a.address, inTimeFrames[0])
+        advanceTimeBy(AwareTiming.TRANSFER_TIMEOUT_MILLIS - 1_000)
+        air.inject(to = b.address, from = a.address, inTimeFrames[1])
+        advanceTimeBy(2_000)
+        air.inject(to = b.address, from = a.address, lateFrames[1])
+        runCurrent()
+
+        assertEquals(listOf(inTime.id), heard)
+    }
+
+    @Test
+    fun a_send_without_answer_is_given_up_after_5_seconds_per_attempt() = runTest {
+        val air = air()
+        val a = phone(air, 1)
+        val b = phone(air, 2)
+        runCurrent()
+        link(air, a, b)
+        advanceTimeBy(2_000)
+        air.hangs = { from, _, frame -> from == a.address && frame?.kind == FrameKind.PUSH }
+
+        a.say()
+        advanceTimeBy(1_000)
+        val start = air.transmissions.first { it.from == a.address && it.frame?.kind == FrameKind.PUSH }.at
+        advanceTo(start + AwareTiming.SEND_ATTEMPTS * AwareTiming.SEND_TIMEOUT_MILLIS - 100)
+        assertEquals(0, a.link.stats.value.framesFailed)
+        advanceTo(start + AwareTiming.SEND_ATTEMPTS * AwareTiming.SEND_TIMEOUT_MILLIS + 100)
+        assertEquals(1, a.link.stats.value.framesFailed)
+
+        val tries = air.transmissions.filter { it.from == a.address && it.frame?.kind == FrameKind.PUSH }.map { it.at - start }
+        assertEquals(listOf(0L, AwareTiming.SEND_TIMEOUT_MILLIS, 2 * AwareTiming.SEND_TIMEOUT_MILLIS), tries)
+    }
+
+    @Test
+    fun a_change_of_alert_flag_or_anchor_zone_republishes() = runTest {
+        val air = air()
+        val a = phone(air, 1)
+        val b = phone(air, 2)
+        runCurrent()
+        link(air, a, b)
+        advanceTimeBy(2_000)
+        val before = a.port.publishes
+
+        a.alertOpen = true
+        advanceTimeBy(1_000)
+        assertEquals(before + 1, a.port.publishes)
+        assertTrue((Adverts.decode(a.port.serviceInfo!!) as PresenceAdvert).ownAlertOpen)
+
+        a.zone = ZoneId(3)
+        advanceTimeBy(1_000)
+        assertEquals(before + 2, a.port.publishes)
+        val published = Adverts.decode(a.port.serviceInfo!!) as PresenceAdvert
+        assertEquals(ZoneId(3), published.anchorZone)
+        val told = Adverts.decode(air.frames(a, b, FrameKind.PRESENCE).last().data) as PresenceAdvert
+        assertEquals(published, told)
     }
 
     @Test
