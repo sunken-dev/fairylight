@@ -7,7 +7,10 @@ import fairylight.core.ZoneId
 import fairylight.core.team.TeamBoard
 import fairylight.core.team.TeamMessage
 import fairylight.sunken.dev.newTestAead
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -19,6 +22,9 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.security.GeneralSecurityException
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import kotlin.random.Random
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -76,6 +82,38 @@ class TeamChatStoreTest {
         store.add(party, hello)
 
         assertEquals(listOf(hello), store.load(party))
+    }
+
+    @Test
+    fun a_session_opening_again_does_not_wait_for_a_write_under_way() {
+        val writing = CountDownLatch(1)
+        val finish = CountDownLatch(1)
+        val slow = object : Aead {
+            override fun encrypt(plaintext: ByteArray, associatedData: ByteArray): ByteArray {
+                writing.countDown()
+                finish.await(5, TimeUnit.SECONDS)
+                return key.encrypt(plaintext, associatedData)
+            }
+
+            override fun decrypt(ciphertext: ByteArray, associatedData: ByteArray): ByteArray = key.decrypt(ciphertext, associatedData)
+        }
+        val writer = CoroutineScope(Dispatchers.IO)
+        val session = Executors.newSingleThreadExecutor()
+        try {
+            val store = TeamChatStore(file, lazyOf(slow), writer).apply {
+                load(party)
+                add(party, hello)
+            }
+            assertTrue(writing.await(5, TimeUnit.SECONDS))
+
+            val reopened = session.submit<List<TeamMessage>> { store.load(party) }
+
+            assertEquals(listOf(hello), reopened.get(1, TimeUnit.SECONDS))
+        } finally {
+            finish.countDown()
+            session.shutdownNow()
+            writer.cancel()
+        }
     }
 
     @Test

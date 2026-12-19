@@ -54,25 +54,35 @@ class TeamChatStore(
     /** Where a write goes before it replaces [file] at once. */
     private val tmpFile = File(file.parentFile, file.name + ".tmp")
 
-    /** Held while the file is read, written or deleted, so a write that was under way never brings back a cleared chat. */
+    /** Held while the file is read, written or deleted, so a write that was under way never brings back a cleared chat; taken before the store's own lock, never inside it. */
     private val fileLock = Any()
 
     /**
      * The chat kept for [event], which changes are kept for from now on; none when the file cannot
-     * be read. A file of another event is deleted.
+     * be read. A file of another event is deleted. The event already loaded comes from memory at
+     * once, also while a write is under way.
      */
-    fun load(event: EventId): List<TeamMessage> = synchronized(fileLock) {
+    fun load(event: EventId): List<TeamMessage> {
         synchronized(this) {
-            if (this.event != event) {
-                pendingWrite?.cancel()
-                pendingWrite = null
-                retryDelayMillis = WRITE_DELAY_MILLIS
-                this.event = event
-                chats.clear()
-                unsaved = false
-                read(event).forEach(::keep)
+            if (this.event == event) return kept()
+        }
+        return synchronized(fileLock) {
+            // Reading and decrypting do not hold up changes to the chat in memory meanwhile.
+            val restored = read(event)
+            synchronized(this) {
+                if (this.event != event) {
+                    pendingWrite?.cancel()
+                    pendingWrite = null
+                    retryDelayMillis = WRITE_DELAY_MILLIS
+                    this.event = event
+                    chats.clear()
+                    unsaved = false
+                    // Written within the bounds: checked once, not after every message.
+                    restored.forEach(::keep)
+                    bound()
+                }
+                kept()
             }
-            kept()
         }
     }
 
@@ -80,6 +90,7 @@ class TeamChatStore(
     @Synchronized
     fun add(event: EventId, message: TeamMessage) {
         if (event != this.event || !keep(message)) return
+        bound()
         unsaved = true
         writeLater()
     }
@@ -103,17 +114,13 @@ class TeamChatStore(
     private fun kept(): List<TeamMessage> = chats.values.mapNotNull { it.message } + chats.values.flatMap { it.changes() }
 
     /** False when [message] is no chat message or changes nothing the board would show. */
-    private fun keep(message: TeamMessage): Boolean {
-        val kept = when (message) {
-            is TeamMessage.Broadcast -> keepMessage(message)
-            is TeamMessage.BroadcastEdit -> keepChange(message.broadcastId, message)
-            is TeamMessage.BroadcastDelete -> keepChange(message.broadcastId, message)
-            is TeamMessage.BroadcastReaction -> keepReaction(message)
-            is TeamMessage.BroadcastPin -> keepPin(message)
-            else -> false
-        }
-        if (kept) bound()
-        return kept
+    private fun keep(message: TeamMessage): Boolean = when (message) {
+        is TeamMessage.Broadcast -> keepMessage(message)
+        is TeamMessage.BroadcastEdit -> keepChange(message.broadcastId, message)
+        is TeamMessage.BroadcastDelete -> keepChange(message.broadcastId, message)
+        is TeamMessage.BroadcastReaction -> keepReaction(message)
+        is TeamMessage.BroadcastPin -> keepPin(message)
+        else -> false
     }
 
     private fun keepMessage(message: TeamMessage.Broadcast): Boolean {
