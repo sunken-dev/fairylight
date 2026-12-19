@@ -20,7 +20,7 @@ Calls, replies, chat and statuses should reach phones that are out of Bluetooth 
 ## Goals
 
 1. Every phone that can (Android 13+, Aware hardware, Wi-Fi on, permission granted, setting on) runs a Wi-Fi Aware link beside Bluetooth while the mesh runs, with no extra step for anyone.
-2. New messages reach Wi-Fi neighbours at once (pushed), and phones that just met catch up by the same digest-and-pull sync Bluetooth uses.
+2. Urgent messages (calls, replies to calls, cancels) reach Wi-Fi neighbours at once (pushed); everything else follows by the same digest-and-pull sync Bluetooth uses, started as soon as a neighbour's presence shows a new digest. Phones that just met catch up the same way.
 3. Bluetooth behaves exactly as today; Find (signal strength) stays Bluetooth only.
 4. A phone setting "Wi-Fi range extender" (on by default) lets anyone switch it off; a missing permission or hardware never blocks setup.
 
