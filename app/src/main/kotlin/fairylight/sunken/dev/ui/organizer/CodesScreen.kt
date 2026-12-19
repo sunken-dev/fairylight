@@ -176,17 +176,10 @@ fun CodesContent(
     }
     // After Stop the popup is gone and its live region has nothing to say: an announcer line says
     // that sharing ended, then falls silent, so it leaves no stop for screen readers behind.
-    var nfcStops by remember { mutableIntStateOf(0) }
+    // [stoppedOn] is the tab Stop was pressed on, until that is said or overtaken.
+    var stoppedOn by remember { mutableStateOf<Int?>(null) }
     var nfcSaid by remember { mutableStateOf("") }
     val stoppedSaid = stringResource(R.string.codes_nfc_stopped)
-    LaunchedEffect(nfcStops) {
-        if (nfcStops == 0) return@LaunchedEffect
-        nfcSaid = ""
-        delay(ANNOUNCE_SILENCE_MILLIS)
-        nfcSaid = stoppedSaid
-        delay(ANNOUNCE_HOLD_MILLIS)
-        nfcSaid = ""
-    }
     val entranceText = remember(team) { CodeFormat.encodeEntrance(EventKeys.entranceFor(team)) }
     val teamText = remember(team) { CodeFormat.encodeTeam(team) }
     val expiry = fairylight.sunken.dev.ui.team.dateAndTime(Instant.ofEpochMilli(team.event.expiresAtMillis).atZone(ZoneId.systemDefault()))
@@ -195,6 +188,20 @@ fun CodesContent(
     val isTeam = tab == 1
     if (isTeam) BlockScreenshots()
     val byNfc = offerByNfc && if (isTeam) teamByNfc else guestByNfc
+    // Sharing again or another tab overtakes it: the words go at once, never after the new state.
+    LaunchedEffect(stoppedOn, byNfc, tab) {
+        nfcSaid = ""
+        if (stoppedOn == null) return@LaunchedEffect
+        if (byNfc || tab != stoppedOn) {
+            stoppedOn = null
+            return@LaunchedEffect
+        }
+        delay(ANNOUNCE_SILENCE_MILLIS)
+        nfcSaid = stoppedSaid
+        delay(ANNOUNCE_HOLD_MILLIS)
+        nfcSaid = ""
+        stoppedOn = null
+    }
     if (offerByNfc) {
         // The public guest code while it is on screen; the team code only after its warning and slide.
         val offered = if (!byNfc) null else if (isTeam) teamText else entranceText
@@ -268,7 +275,7 @@ fun CodesContent(
                 onStop = {
                     if (isTeam) teamByNfc = false else guestByNfc = false
                     nfcFocus = nfcStart
-                    nfcStops++
+                    stoppedOn = tab
                 },
                 said = nfcSaid,
                 startFocus = nfcStart,

@@ -144,10 +144,61 @@ class CodesScreenTest {
         assertTrue(fairylight.sunken.dev.nfc.NfcInvite.offered!!.startsWith("https://fairylight.sunken.dev/e#"))
     }
 
+    private val saysStopped = SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion) and androidx.compose.ui.test.hasContentDescription("Sharing by NFC stopped")
+
+    /** For the next [millis], screen readers never hear that sharing stopped. */
+    private fun assertNeverSaysStopped(millis: Long = 3_000) {
+        repeat((millis / 100).toInt()) {
+            rule.mainClock.advanceTimeBy(100)
+            rule.onNode(saysStopped).assertDoesNotExist()
+        }
+    }
+
+    @Test
+    fun sharing_again_right_after_stop_is_never_followed_by_stopped() {
+        showWithNfc()
+        rule.mainClock.autoAdvance = false
+
+        rule.onNodeWithText("Stop").performClick()
+        rule.mainClock.advanceTimeBy(200)
+        rule.onNodeWithText("Share by NFC").performClick()
+        assertNeverSaysStopped()
+
+        rule.onNodeWithText("Stop").performClick()
+        rule.mainClock.advanceTimeBy(1_000)
+        rule.onNode(saysStopped).assertExists()
+        rule.onNodeWithText("Share by NFC").performClick()
+        rule.mainClock.advanceTimeBy(50)
+        rule.onNode(saysStopped).assertDoesNotExist()
+        assertNeverSaysStopped()
+    }
+
+    @Test
+    fun the_other_tab_never_says_stopped() {
+        showWithNfc()
+        rule.mainClock.autoAdvance = false
+
+        rule.onNodeWithText("Stop").performClick()
+        rule.mainClock.advanceTimeBy(200)
+        rule.onNodeWithText("Team code").performClick()
+        assertNeverSaysStopped()
+
+        rule.onNodeWithText("Guest code").performClick()
+        rule.mainClock.advanceTimeBy(500)
+        rule.onNodeWithText("Share by NFC").performClick()
+        rule.mainClock.advanceTimeBy(500)
+        rule.onNodeWithText("Stop").performClick()
+        rule.mainClock.advanceTimeBy(1_000)
+        rule.onNode(saysStopped).assertExists()
+        rule.onNodeWithText("Team code").performClick()
+        rule.mainClock.advanceTimeBy(50)
+        rule.onNode(saysStopped).assertDoesNotExist()
+        assertNeverSaysStopped()
+    }
+
     @Test
     fun stopping_is_said_to_screen_readers_and_leaves_no_stop_behind() {
         showWithNfc()
-        val saysStopped = SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion) and androidx.compose.ui.test.hasContentDescription("Sharing by NFC stopped")
         rule.mainClock.autoAdvance = false
 
         rule.onNodeWithText("Stop").performClick()
