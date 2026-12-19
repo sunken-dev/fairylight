@@ -24,6 +24,10 @@ import java.security.GeneralSecurityException
  * nothing is kept), cleared with the event. Only [load] chooses the event: changes for another
  * event, or after [clear], come too late and are ignored, so a left event's chat never comes back.
  *
+ * Only what TeamBoard would show is kept: the sender's own edits and deletes within the edit
+ * window, each member's newest reaction and each message's newest pin. A deleted message keeps
+ * neither its text nor its other changes.
+ *
  * Writes run on [scope] [WRITE_DELAY_MILLIS] after the first change, so a burst of reactions
  * costs one write; the price is that a crash within that pause loses the newest changes.
  */
@@ -37,8 +41,9 @@ class TeamChatStore(
 
     /** The event the chat in memory belongs to; null until one is loaded and after [clear]. */
     private var event: EventId? = null
-    private val broadcasts = LinkedHashMap<MessageId, TeamMessage.Broadcast>()
-    private val changes = LinkedHashMap<Slot, TeamMessage>()
+
+    /** Each chat message by its id, also one whose changes came before it. */
+    private val chats = LinkedHashMap<MessageId, Chat>()
     private var unsaved = false
     private var pendingWrite: Job? = null
 
@@ -58,8 +63,7 @@ class TeamChatStore(
                 pendingWrite?.cancel()
                 pendingWrite = null
                 this.event = event
-                broadcasts.clear()
-                changes.clear()
+                chats.clear()
                 unsaved = false
                 read(event).forEach(::keep)
             }
@@ -72,12 +76,7 @@ class TeamChatStore(
     fun add(event: EventId, message: TeamMessage) {
         if (event != this.event || !keep(message)) return
         unsaved = true
-        if (pendingWrite == null) {
-            pendingWrite = scope.launch {
-                delay(WRITE_DELAY_MILLIS)
-                write()
-            }
-        }
+        writeLater()
     }
 
     fun clear() {
@@ -86,8 +85,7 @@ class TeamChatStore(
                 pendingWrite?.cancel()
                 pendingWrite = null
                 event = null
-                broadcasts.clear()
-                changes.clear()
+                chats.clear()
                 unsaved = false
             }
             file.delete()
@@ -95,32 +93,115 @@ class TeamChatStore(
         }
     }
 
-    /** Broadcasts first, so changes never wait for their message when they are read again. */
-    private fun kept(): List<TeamMessage> = broadcasts.values + changes.values
+    /** Messages first, so changes never wait for their message when they are read again. */
+    private fun kept(): List<TeamMessage> = chats.values.mapNotNull { it.message } + chats.values.flatMap { it.changes() }
 
-    /**
-     * False when [message] is no chat message, is kept already or a kept one outdoes it. Beyond
-     * [MAX_MESSAGES] the oldest message goes with its changes, beyond [MAX_CHANGES] the oldest change.
-     */
+    /** False when [message] is no chat message or changes nothing the board would show. */
     private fun keep(message: TeamMessage): Boolean {
-        if (message is TeamMessage.Broadcast) {
-            if (message.id in broadcasts) return false
-            broadcasts[message.id] = message
-            if (broadcasts.size > MAX_MESSAGES) forget(broadcasts.values.minBy { it.atWall }.id)
-            return message.id in broadcasts
+        val kept = when (message) {
+            is TeamMessage.Broadcast -> keepMessage(message)
+            is TeamMessage.BroadcastEdit -> keepChange(message.broadcastId, message)
+            is TeamMessage.BroadcastDelete -> keepChange(message.broadcastId, message)
+            is TeamMessage.BroadcastReaction -> keepReaction(message)
+            is TeamMessage.BroadcastPin -> keepPin(message)
+            else -> false
         }
-        val slot = slotOf(message) ?: return false
-        val known = changes[slot]
-        if (known != null && !outdoes(message, known)) return false
-        changes[slot] = message
-        if (changes.size > MAX_CHANGES) changes.remove(changes.entries.minBy { it.value.atWall }.key)
-        return changes[slot] == message
+        if (kept) bound()
+        return kept
     }
 
-    /** Drops the chat message [id] with every change of it. */
-    private fun forget(id: MessageId) {
-        broadcasts.remove(id)
-        changes.keys.removeAll { it.chatId == id }
+    private fun keepMessage(message: TeamMessage.Broadcast): Boolean {
+        val chat = chats.getOrPut(message.id, ::Chat)
+        if (chat.message != null) return false
+        chat.message = message
+        val early = chat.early.toList()
+        chat.early.clear()
+        early.forEach { change(chat, it) }
+        return true
+    }
+
+    /** An edit or delete; one for a message not here yet waits for it, as on the board. */
+    private fun keepChange(id: MessageId, change: TeamMessage): Boolean {
+        val chat = chats[id]
+        if (chat?.message != null) return change(chat, change)
+        val waiting = chat ?: Chat()
+        if (change in waiting.early || waiting.early.size >= TeamBoard.MAX_EARLY_CHANGES) return false
+        waiting.early += change
+        chats[id] = waiting
+        return true
+    }
+
+    /** Applies an edit or delete to [chat] (its message is here) as TeamBoard does; false when the board ignores it. */
+    private fun change(chat: Chat, change: TeamMessage): Boolean {
+        val message = chat.message ?: return false
+        if (chat.delete != null) return false
+        when (change) {
+            is TeamMessage.BroadcastDelete -> {
+                if (!changeable(message, change.member, change.atWall)) return false
+                chat.message = message.copy(text = TAKEN_BACK)
+                chat.delete = change
+                chat.edit = null
+                chat.reactions.clear()
+                chat.pin = null
+            }
+            is TeamMessage.BroadcastEdit -> {
+                if (!changeable(message, change.member, change.atWall)) return false
+                val known = chat.edit
+                if (known != null && (change.atWall < known.atWall || change.atWall == known.atWall && change.text <= known.text)) return false
+                chat.edit = change
+            }
+            else -> return false
+        }
+        return true
+    }
+
+    private fun keepReaction(reaction: TeamMessage.BroadcastReaction): Boolean {
+        val chat = chats[reaction.broadcastId]
+        if (chat?.delete != null) return false
+        val known = chat?.reactions?.get(reaction.member)
+        if (known != null && (reaction.atWall < known.atWall || reaction.atWall == known.atWall && reaction.emoji.orEmpty() <= known.emoji.orEmpty())) return false
+        chats.getOrPut(reaction.broadcastId, ::Chat).reactions[reaction.member] = reaction
+        return true
+    }
+
+    private fun keepPin(pin: TeamMessage.BroadcastPin): Boolean {
+        val chat = chats[pin.broadcastId]
+        if (chat?.delete != null) return false
+        val known = chat?.pin
+        if (known != null && (pin.atWall < known.atWall || pin.atWall == known.atWall && (pin.pinned || !known.pinned))) return false
+        chats.getOrPut(pin.broadcastId, ::Chat).pin = pin
+        return true
+    }
+
+    /**
+     * Beyond [MAX_MESSAGES] the oldest message goes with its changes, as on the board. Beyond
+     * [MAX_CHANGES] reactions and changes of messages not here, those waiting longest go first,
+     * then the oldest reactions; a message's own edit, delete and pin stay as long as it does.
+     */
+    private fun bound() {
+        val messages = chats.values.mapNotNull { it.message }
+        if (messages.size > MAX_MESSAGES) chats.remove(messages.minBy { it.atWall }.id)
+        var loose = chats.values.sumOf { it.loose() }
+        while (loose > MAX_CHANGES) {
+            val waiting = chats.entries.firstOrNull { it.value.message == null }
+            if (waiting != null) {
+                loose -= waiting.value.loose()
+                chats.remove(waiting.key)
+            } else {
+                val (chat, oldest) = chats.values.flatMap { chat -> chat.reactions.values.map { chat to it } }.minBy { it.second.atWall }
+                chat.reactions.remove(oldest.member)
+                loose--
+            }
+        }
+    }
+
+    private fun writeLater() {
+        if (pendingWrite == null) {
+            pendingWrite = scope.launch {
+                delay(WRITE_DELAY_MILLIS)
+                write()
+            }
+        }
     }
 
     private fun write() {
@@ -165,39 +246,42 @@ class TeamChatStore(
         }
     }
 
-    /** What a newer change replaces: one member's edit, delete or reaction of a chat message, or its pin. */
-    private data class Slot(val kind: Class<out TeamMessage>, val chatId: MessageId, val member: Long?)
+    /** What the board needs of one chat message: the message once it is here and the changes that still count. */
+    private class Chat {
+        var message: TeamMessage.Broadcast? = null
+        var edit: TeamMessage.BroadcastEdit? = null
+        var delete: TeamMessage.BroadcastDelete? = null
+        var pin: TeamMessage.BroadcastPin? = null
+
+        /** Edits and deletes that came before the message, checked once it comes. */
+        val early = ArrayList<TeamMessage>()
+
+        /** Each member's newest reaction, also one taking an earlier one back. */
+        val reactions = HashMap<Long, TeamMessage.BroadcastReaction>()
+
+        fun changes(): List<TeamMessage> = listOfNotNull(edit, delete, pin) + early + reactions.values
+
+        /** Changes not bounded by the message count: reactions, and everything while the message is not here. */
+        fun loose(): Int = reactions.size + if (message == null) early.size + (if (pin == null) 0 else 1) else 0
+    }
 
     companion object {
         /** As many chat messages as the board shows. */
         const val MAX_MESSAGES = TeamBoard.MAX_ENTRIES
 
-        /** Room for about ten edits, deletes, reactions and pins per message. */
+        /** Room for about ten reactions per message. */
         const val MAX_CHANGES = 10 * MAX_MESSAGES
 
         const val WRITE_DELAY_MILLIS = 1_000L
 
         private val ASSOCIATED_DATA = "fairylight-team-chat".encodeToByteArray()
 
-        private fun slotOf(message: TeamMessage): Slot? = when (message) {
-            is TeamMessage.BroadcastEdit -> Slot(message.javaClass, message.broadcastId, message.member)
-            is TeamMessage.BroadcastDelete -> Slot(message.javaClass, message.broadcastId, message.member)
-            is TeamMessage.BroadcastReaction -> Slot(message.javaClass, message.broadcastId, message.member)
-            is TeamMessage.BroadcastPin -> Slot(message.javaClass, message.broadcastId, member = null)
-            else -> null
-        }
+        /** Kept in place of a deleted message's text, which TeamCodec needs; the board never shows it. */
+        private const val TAKEN_BACK = "."
 
-        /**
-         * Whether [message] replaces [known] of the same slot as TeamBoard decides: the newer one
-         * does; of two at the same time the greater text or emoji, and an unpin over a pin.
-         */
-        private fun outdoes(message: TeamMessage, known: TeamMessage): Boolean = when {
-            message.atWall != known.atWall -> message.atWall > known.atWall
-            message is TeamMessage.BroadcastEdit && known is TeamMessage.BroadcastEdit -> message.text > known.text
-            message is TeamMessage.BroadcastReaction && known is TeamMessage.BroadcastReaction -> message.emoji.orEmpty() > known.emoji.orEmpty()
-            message is TeamMessage.BroadcastPin && known is TeamMessage.BroadcastPin -> !message.pinned && known.pinned
-            else -> false
-        }
+        /** Whether [member] may edit or delete [message] at [atWall]: ChatMessage.changeableBy for a message not deleted. */
+        private fun changeable(message: TeamMessage.Broadcast, member: Long, atWall: Long): Boolean =
+            member == message.member && atWall - message.atWall in 0..TeamMessage.EDIT_WINDOW_MILLIS
 
         /** The event id, then each message in TeamCodec's form after its length. */
         private fun encode(event: EventId, messages: List<TeamMessage>): ByteArray {

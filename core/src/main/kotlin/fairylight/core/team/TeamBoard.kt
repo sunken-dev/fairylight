@@ -254,6 +254,6 @@ class TeamBoard(private val capacity: Int = MAX_ENTRIES) {
         const val MAX_ENTRIES = 500
 
         /** Edits and deletes kept per message that has not arrived yet. */
-        private const val MAX_EARLY_CHANGES = 8
+        const val MAX_EARLY_CHANGES = 8
     }
 }

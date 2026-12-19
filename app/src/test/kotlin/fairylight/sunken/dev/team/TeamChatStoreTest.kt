@@ -42,6 +42,14 @@ class TeamChatStoreTest {
     /** A store with [party] loaded, as a team session opens it. */
     private fun TestScope.opened(aead: Aead? = key) = store(aead).apply { load(party) }
 
+    private fun board(messages: List<TeamMessage>) = TeamBoard().apply { messages.forEach(::onMessage) }
+
+    /** Each of [expected] once, in any order. */
+    private fun assertKept(expected: List<TeamMessage>, kept: List<TeamMessage>) {
+        assertEquals(expected.toSet(), kept.toSet())
+        assertEquals(expected.size, kept.size)
+    }
+
     /** Past the pause a write waits for. */
     private fun TestScope.afterThePause() {
         advanceTimeBy(TeamChatStore.WRITE_DELAY_MILLIS + 1)
@@ -50,14 +58,15 @@ class TeamChatStoreTest {
 
     @Test
     fun the_chat_survives_a_restart_once_each() = runTest {
+        val kept = listOf(hello, reply, edit, thumbs, pin)
         opened().apply {
-            chat.forEach { add(party, it) }
+            kept.forEach { add(party, it) }
             add(party, hello)
             add(party, thumbs)
         }
         afterThePause()
 
-        assertEquals(chat, store().load(party))
+        assertKept(kept, store().load(party))
     }
 
     @Test
@@ -209,7 +218,7 @@ class TeamChatStoreTest {
         listOf(hello, edit, thumbs, pin, laterEdit, heart, unpin, thumbs, edit).forEach { store.add(party, it) }
         afterThePause()
 
-        assertEquals(listOf(hello, laterEdit, heart, unpin), store().load(party))
+        assertKept(listOf(hello, laterEdit, heart, unpin), store().load(party))
     }
 
     @Test
@@ -225,10 +234,69 @@ class TeamChatStoreTest {
         opened().apply { all.shuffled(Random(3)).forEach { add(party, it) } }
         afterThePause()
 
-        val shown = TeamBoard().apply { all.forEach(::onMessage) }
-        val restored = TeamBoard().apply { store().load(party).forEach(::onMessage) }
+        val shown = board(all)
+        val restored = board(store().load(party))
         assertEquals(shown.broadcasts.value, restored.broadcasts.value)
         assertEquals(shown.pinned.value, restored.pinned.value)
+    }
+
+    @Test
+    fun changes_before_their_message_count_once_it_comes() = runTest {
+        val all = listOf(edit, thumbs, pin, hello, delete, pin.copy(broadcastId = reply.id), reply)
+        opened().apply { all.forEach { add(party, it) } }
+        afterThePause()
+
+        val restored = board(store().load(party))
+        assertEquals(board(all).broadcasts.value, restored.broadcasts.value)
+        assertEquals(board(all).pinned.value, restored.pinned.value)
+    }
+
+    @Test
+    fun changes_the_board_would_not_apply_are_not_kept() = runTest {
+        val forged = listOf(
+            TeamMessage.BroadcastEdit(hello.id, 130, "Changed by Sam", member = 2),
+            TeamMessage.BroadcastDelete(hello.id, 135, member = 2),
+            TeamMessage.BroadcastEdit(hello.id, hello.atWall + TeamMessage.EDIT_WINDOW_MILLIS + 1, "Too late", member = 1),
+            TeamMessage.BroadcastEdit(hello.id, hello.atWall - 1, "Before the message", member = 1),
+        ) + (3L..TeamChatStore.MAX_CHANGES + 100L).map { TeamMessage.BroadcastEdit(hello.id, 140 + it, "Changed by $it", member = it) }
+        val all = forged.take(2) + hello + edit + forged.drop(2)
+        opened().apply { all.forEach { add(party, it) } }
+        afterThePause()
+
+        val kept = store().load(party)
+        assertKept(listOf(hello, edit), kept)
+        assertEquals(board(all).broadcasts.value, board(kept).broadcasts.value)
+    }
+
+    @Test
+    fun a_deleted_message_keeps_neither_its_text_nor_its_changes() = runTest {
+        val takenBack = TeamMessage.BroadcastDelete(hello.id, 160, member = 1)
+        opened().apply { listOf(hello, edit, thumbs, pin, takenBack, thumbs.copy(atWall = 170)).forEach { add(party, it) } }
+        afterThePause()
+
+        val plain = key.decrypt(file.readBytes(), "fairylight-team-chat".encodeToByteArray()).toString(Charsets.ISO_8859_1)
+        val kept = store().load(party)
+        assertFalse(plain, plain.contains("Bar is full"))
+        assertEquals(listOf(takenBack), kept.filter { it !is TeamMessage.Broadcast })
+        assertTrue(board(kept).broadcasts.value.single().deleted)
+    }
+
+    @Test
+    fun a_deleted_message_stays_deleted_however_many_reactions_come() = runTest {
+        val secret = TeamMessage.Broadcast(MessageId(1), 100, "Secret words", "Kim", member = 1)
+        val takenBack = TeamMessage.BroadcastDelete(secret.id, 110, member = 1)
+        val others = (2..TeamChatStore.MAX_MESSAGES).map { TeamMessage.Broadcast(MessageId(it.toLong()), 120L + it, "Other $it", "Sam", member = 2) }
+        val reactions = others.flatMap { message ->
+            (0 until 11).map { m -> TeamMessage.BroadcastReaction(message.id, 10_000L + message.id.value * 20 + m, member = 10L + m, name = "Sam", emoji = "👍") }
+        }
+        val all = listOf(secret, takenBack) + others + reactions
+        opened().apply { all.forEach { add(party, it) } }
+        afterThePause()
+
+        val restored = board(store().load(party)).broadcasts.value
+        // Beyond the bound the oldest reactions go; every message keeps its text or its deletion.
+        assertEquals(board(all).broadcasts.value.map { it.copy(reactions = emptyList()) }, restored.map { it.copy(reactions = emptyList()) })
+        assertTrue(restored.single { it.id == secret.id }.deleted)
     }
 
     @Test
