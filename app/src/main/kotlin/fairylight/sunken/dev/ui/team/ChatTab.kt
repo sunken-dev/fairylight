@@ -46,6 +46,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -394,12 +397,15 @@ private fun PinnedBar(messages: List<ChatMessage>, myMember: Long?, rotates: Boo
         val target = pager.currentPage + 1
         scope.launch { if (reducedMotion) pager.scrollToPage(target) else pager.animateScrollToPage(target) }
     }
-    LaunchedEffect(count, rotates, pager.currentPage) {
-        if (rotates && count > 1) {
-            delay(PIN_TURN_MILLIS)
-            // Never while one is being swiped; the swipe's own page restarts the wait.
-            while (pager.isScrollInProgress) delay(PIN_SWIPE_CHECK_MILLIS)
-            pager.animateScrollToPage(pager.currentPage + 1)
+    LaunchedEffect(pager, count, rotates) {
+        if (!rotates || count < 2) return@LaunchedEffect
+        val scrolling = snapshotFlow { pager.isScrollInProgress }
+        while (true) {
+            scrolling.first { !it }
+            // A swipe, or a finger holding the pins, starts the wait again once it has settled.
+            val swiped = withTimeoutOrNull(PIN_TURN_MILLIS) { scrolling.first { it } }
+            // In a job of its own: a swipe that cuts a turn short ends that turn, not the turns to come.
+            if (swiped == null) launch { pager.animateScrollToPage(pager.currentPage + 1) }.join()
         }
     }
     val you = stringResource(R.string.note_chat_me)
@@ -444,9 +450,6 @@ private const val PIN_TURN_MILLIS = 4_000L
 
 /** Laps of the pinned carousel: far more than anyone swipes through, so it never reaches an end. */
 private const val PIN_LAPS = 1_000
-
-/** How often a turn that came during a swipe looks again whether the swipe is over. */
-private const val PIN_SWIPE_CHECK_MILLIS = 250L
 
 /** Above the input while editing an own message: what it said, and a way to keep it as it was. */
 @Composable

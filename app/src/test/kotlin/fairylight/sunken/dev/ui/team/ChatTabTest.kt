@@ -16,6 +16,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.hasClickAction
 import fairylight.sunken.dev.ui.theme.LocalReducedMotion
 import androidx.compose.ui.test.SemanticsNodeInteraction
@@ -49,6 +50,7 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import org.junit.Assert.assertEquals
+import kotlin.math.abs
 import org.junit.Assert.assertTrue
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import fairylight.core.EventId
@@ -1189,6 +1191,93 @@ class ChatTabTest {
         pinnedBar.performClick()
 
         bubble("Meet at the bar").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Pinned, Pinned message"))
+    }
+
+    private val shownPin get() = pinnedBar.fetchSemanticsNode().config[SemanticsProperties.Text].joinToString { it.text }
+
+    /** How far the pinned line [text] sits from where the pins start; null while it is not the one on show. */
+    private fun shiftOf(text: String): Float? {
+        val line = rule.onAllNodes(hasText(text), useUnmergedTree = true).fetchSemanticsNodes().singleOrNull() ?: return null
+        val label = rule.onNode(hasText("Pinned message", substring = true), useUnmergedTree = true).fetchSemanticsNode()
+        return line.positionInRoot.x - label.positionInRoot.x
+    }
+
+    private fun inPlace(text: String) = shiftOf(text)?.let { abs(it) < 0.5f } == true
+
+    /** Steps the clock frame by frame until [done], for at most [maxMillis]; the clock's time then. */
+    private fun stepUntil(maxMillis: Long = 2_000, done: () -> Boolean): Long {
+        val start = rule.mainClock.currentTime
+        while (!done()) {
+            assertTrue("not within $maxMillis ms", rule.mainClock.currentTime - start < maxMillis)
+            rule.mainClock.advanceTimeByFrame()
+        }
+        return rule.mainClock.currentTime
+    }
+
+    @Test
+    fun a_turn_ends_with_the_next_pin_in_full_and_the_next_turn_comes_four_seconds_later() {
+        pinBoth()
+        showChat(message(2, "On my way", from = "Sam", member = 4), message(1, "Meet at the bar", ago = 2 * minute))
+        rule.mainClock.autoAdvance = false
+
+        rule.mainClock.advanceTimeBy(4_000)
+        val settled = stepUntil { inPlace("Kim: Meet at the bar") }
+        rule.mainClock.advanceTimeBy(3_900)
+        val stillInPlace = inPlace("Kim: Meet at the bar")
+        val nextTurn = stepUntil { !inPlace("Kim: Meet at the bar") }
+        stepUntil { inPlace("Sam: On my way") }
+
+        assertTrue(stillInPlace)
+        // The turn's spring ends a few frames after its last visible pixel.
+        assertTrue("next turn ${nextTurn - settled} ms after the last settled", nextTurn - settled in 4_000L..4_200L)
+        assertTrue(shownPin, "1 of 2" in shownPin)
+    }
+
+    @Test
+    fun a_swipe_starts_the_four_seconds_again() {
+        pinBoth()
+        showChat(message(2, "On my way", from = "Sam", member = 4), message(1, "Meet at the bar", ago = 2 * minute))
+        rule.mainClock.autoAdvance = false
+
+        rule.mainClock.advanceTimeBy(3_000)
+        pinnedBar.performTouchInput { swipeLeft(startX = centerX + width / 4f, endX = left + width / 8f) }
+        val settled = stepUntil { inPlace("Kim: Meet at the bar") }
+        val nextTurn = stepUntil(maxMillis = 5_000) { !inPlace("Kim: Meet at the bar") }
+
+        assertTrue("next turn ${nextTurn - settled} ms after the swipe settled", nextTurn - settled in 4_000L..4_100L)
+    }
+
+    @Test
+    fun a_swipe_that_springs_back_starts_the_four_seconds_again_too() {
+        pinBoth()
+        showChat(message(2, "On my way", from = "Sam", member = 4), message(1, "Meet at the bar", ago = 2 * minute))
+        rule.mainClock.autoAdvance = false
+
+        rule.mainClock.advanceTimeBy(3_000)
+        pinnedBar.performTouchInput { swipeLeft(startX = centerX, endX = centerX - width / 10f, durationMillis = 1_000) }
+        val settled = stepUntil { inPlace("Sam: On my way") }
+        val nextTurn = stepUntil(maxMillis = 5_000) { !inPlace("Sam: On my way") }
+
+        assertTrue("next turn ${nextTurn - settled} ms after the swipe settled", nextTurn - settled in 4_000L..4_100L)
+    }
+
+    @Test
+    fun no_turn_comes_while_a_finger_holds_the_pins() {
+        pinBoth()
+        showChat(message(2, "On my way", from = "Sam", member = 4), message(1, "Meet at the bar", ago = 2 * minute))
+        rule.mainClock.autoAdvance = false
+
+        pinnedBar.performTouchInput { down(center); moveBy(Offset(-width / 8f, 0f)) }
+        val held = shiftOf("Sam: On my way")
+        rule.mainClock.advanceTimeBy(6_000)
+        val stillHeld = shiftOf("Sam: On my way")
+        pinnedBar.performTouchInput { up() }
+        val settled = stepUntil { inPlace("Sam: On my way") }
+        val nextTurn = stepUntil(maxMillis = 5_000) { !inPlace("Sam: On my way") }
+
+        assertTrue("moved by the finger: $held", held != null && held < 0f)
+        assertEquals(held, stillHeld)
+        assertTrue("next turn ${nextTurn - settled} ms after the finger let go", nextTurn - settled in 4_000L..4_100L)
     }
 
     @Test
