@@ -38,7 +38,8 @@ sealed interface SweepState {
 }
 
 /**
- * What the Find screen shows: [following] is the phone measured, [guessing] while it is only the nearest open call.
+ * What the Find screen shows: [following] is the phone measured, [guessing] while it is only the nearest open call;
+ * [signal] and [distance] only while that phone is heard.
  * [arrowDegrees] points to the phone relative to where this phone points, only from a clear, fresh sweep;
  * [calibrate] asks for a figure-eight while the compass is unreliable; [sweepStale] suggests a new sweep.
  */
@@ -145,16 +146,17 @@ class FindViewModel(
         }
         advanceSweep()
         val trend = if (following == null) Trend.LOST else meter.trend()
+        val signal = following?.takeIf { trend != Trend.LOST }?.let(rssi)
         val current = heading
         val done = sweepState as? SweepState.Done
         val stale = done != null && clock.nowMillis() - done.atMillis >= STALE_MILLIS
         val direction = (done?.result as? SweepResult.Direction)?.takeIf { it.clear && !stale }
         return FindUi(
             trend = trend,
-            signal = following?.takeIf { trend != Trend.LOST }?.let(rssi),
+            signal = signal,
             guessing = known == null && following != null,
             following = following,
-            distance = following?.let(rssi)?.let(words::update),
+            distance = signal?.let(words::update),
             sweep = sweepState,
             sweepStale = stale,
             arrowDegrees = if (direction != null && current != null && current.reliable) {

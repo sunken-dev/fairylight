@@ -268,16 +268,41 @@ class FindViewModelTest {
         val s = Sweeping { reading }
         with(s) {
             start()
+            samples.emit(PeerId(5) to reading)
             advanceTimeBy(600)
             assertEquals(Distance.NEAR, vm.ui.value.distance)
             reading = -72
+            samples.emit(PeerId(5) to reading)
             advanceTimeBy(600)
             assertEquals(Distance.NEARBY, vm.ui.value.distance)
             reading = -90
+            samples.emit(PeerId(5) to reading)
             advanceTimeBy(600)
             assertEquals(Distance.FAR, vm.ui.value.distance)
         }
         s.vm.viewModelScope.cancel()
+    }
+
+    @Test
+    fun no_distance_words_while_the_phone_is_not_heard() = runTest(dispatcher) {
+        val samples = MutableSharedFlow<Pair<PeerId, Int>>(extraBufferCapacity = 64)
+        // The peer table keeps a phone's signal for 30 s, longer than it counts as heard.
+        val vm = FindViewModel(samples, rssi = { -55 }, peer = PeerId(5), clock = MonotonicClock { testScheduler.currentTime })
+        backgroundScope.launch { vm.ui.collect {} }
+        runCurrent()
+        val beforeTheFirstSample = vm.ui.value.distance
+        samples.emit(PeerId(5) to -55)
+        advanceTimeBy(600)
+        val whileHeard = vm.ui.value.distance
+
+        advanceTimeBy(5_000)
+        runCurrent()
+
+        assertNull(beforeTheFirstSample)
+        assertEquals(Distance.NEAR, whileHeard)
+        assertEquals(Trend.LOST, vm.ui.value.trend)
+        assertNull(vm.ui.value.distance)
+        vm.viewModelScope.cancel()
     }
 
     @Test
