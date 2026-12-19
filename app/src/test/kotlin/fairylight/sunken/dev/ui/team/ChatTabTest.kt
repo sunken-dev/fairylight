@@ -1265,6 +1265,22 @@ class ChatTabTest {
     }
 
     @Test
+    fun a_swipe_that_cuts_a_turn_short_leaves_the_turns_going() {
+        pinBoth()
+        showChat(message(2, "On my way", from = "Sam", member = 4), message(1, "Meet at the bar", ago = 2 * minute))
+        rule.mainClock.autoAdvance = false
+
+        rule.mainClock.advanceTimeBy(4_000)
+        stepUntil { !inPlace("Sam: On my way") }
+        pinnedBar.performTouchInput { swipeRight(startX = left + width / 4f, endX = right - width / 8f) }
+        val settled = stepUntil { inPlace("Sam: On my way") || inPlace("Kim: Meet at the bar") }
+        val shown = listOf("Sam: On my way", "Kim: Meet at the bar").single(::inPlace)
+        val nextTurn = stepUntil(maxMillis = 5_000) { !inPlace(shown) }
+
+        assertTrue("next turn ${nextTurn - settled} ms after the swipe settled", nextTurn - settled in 4_000L..4_200L)
+    }
+
+    @Test
     fun no_turn_comes_while_a_finger_holds_the_pins() {
         pinBoth()
         showChat(message(2, "On my way", from = "Sam", member = 4), message(1, "Meet at the bar", ago = 2 * minute))
