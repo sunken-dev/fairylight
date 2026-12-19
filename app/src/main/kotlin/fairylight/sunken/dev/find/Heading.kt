@@ -5,17 +5,22 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import android.hardware.display.DisplayManager
+import android.view.Display
+import android.view.Surface
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlin.math.abs
+import kotlin.math.atan2
 
 /**
  * Where the phone points, in degrees clockwise from magnetic north; [reliable] is false while the
  * compass is badly calibrated; [upright] while the phone is held up with its screen standing, not
- * lying flat.
+ * lying flat; [portrait] while the screen is in the phone's natural rotation.
  */
-data class Heading(val degrees: Float, val reliable: Boolean, val upright: Boolean)
+data class Heading(val degrees: Float, val reliable: Boolean, val upright: Boolean, val portrait: Boolean)
 
 interface HeadingSource {
     val headings: Flow<Heading>
@@ -23,11 +28,12 @@ interface HeadingSource {
 
 /**
  * Reads the compass from the rotation-vector sensor, or from accelerometer plus magnetometer when
- * the phone has none. The heading follows the top edge of a flat phone and the back of an upright one.
+ * the phone has none, and follows the rotation of the default display ([headingOf]).
  * Sensors listen only while [headings] is collected.
  */
 class SensorHeadingSource(context: Context) : HeadingSource {
     private val sensors = context.getSystemService(SensorManager::class.java)
+    private val display = context.getSystemService(DisplayManager::class.java)?.getDisplay(Display.DEFAULT_DISPLAY)
 
     override val headings: Flow<Heading> = callbackFlow {
         val manager = sensors
@@ -39,18 +45,21 @@ class SensorHeadingSource(context: Context) : HeadingSource {
         val accelerometer = manager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
         val magnetometer = manager.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD)
         val matrix = FloatArray(MATRIX_SIZE)
-        val remapped = FloatArray(MATRIX_SIZE)
-        val orientation = FloatArray(VECTOR_SIZE)
         val gravity = FloatArray(VECTOR_SIZE)
         val field = FloatArray(VECTOR_SIZE)
         var haveGravity = false
+
+        fun send(accuracy: Int) {
+            val reliable = accuracy > SensorManager.SENSOR_STATUS_ACCURACY_LOW
+            trySend(headingOf(matrix, display?.rotation ?: Surface.ROTATION_0, reliable))
+        }
 
         val listener = object : SensorEventListener {
             override fun onSensorChanged(event: SensorEvent) {
                 when (event.sensor.type) {
                     Sensor.TYPE_ROTATION_VECTOR -> {
                         SensorManager.getRotationMatrixFromVector(matrix, event.values)
-                        trySend(headingOf(matrix, event.accuracy, remapped, orientation))
+                        send(event.accuracy)
                     }
                     Sensor.TYPE_ACCELEROMETER -> {
                         event.values.copyInto(gravity, endIndex = VECTOR_SIZE)
@@ -58,9 +67,7 @@ class SensorHeadingSource(context: Context) : HeadingSource {
                     }
                     Sensor.TYPE_MAGNETIC_FIELD -> {
                         event.values.copyInto(field, endIndex = VECTOR_SIZE)
-                        if (haveGravity && SensorManager.getRotationMatrix(matrix, null, gravity, field)) {
-                            trySend(headingOf(matrix, event.accuracy, remapped, orientation))
-                        }
+                        if (haveGravity && SensorManager.getRotationMatrix(matrix, null, gravity, field)) send(event.accuracy)
                     }
                 }
             }
@@ -77,27 +84,40 @@ class SensorHeadingSource(context: Context) : HeadingSource {
         awaitClose { manager.unregisterListener(listener) }
     }
 
-    /** [remapped] and [orientation] are scratch arrays, reused for every reading. */
-    private fun headingOf(matrix: FloatArray, accuracy: Int, remapped: FloatArray, orientation: FloatArray): Heading {
-        val upright = kotlin.math.abs(matrix[DEVICE_Z_UP]) < UPRIGHT_LIMIT
-        if (upright) {
-            SensorManager.remapCoordinateSystem(matrix, SensorManager.AXIS_X, SensorManager.AXIS_Z, remapped)
-            SensorManager.getOrientation(remapped, orientation)
-        } else {
-            SensorManager.getOrientation(matrix, orientation)
-        }
-        val degrees = (Math.toDegrees(orientation[0].toDouble()).toFloat() + FULL_TURN) % FULL_TURN
-        return Heading(degrees, reliable = accuracy > SensorManager.SENSOR_STATUS_ACCURACY_LOW, upright = upright)
-    }
-
     private companion object {
         const val MATRIX_SIZE = 9
         const val VECTOR_SIZE = 3
-        const val DEVICE_Z_UP = 8
-        const val UPRIGHT_LIMIT = 0.7f
-        const val FULL_TURN = 360f
     }
 }
+
+/**
+ * Where a phone points, from its rotation [matrix] (device to world: east, north, up; row-major as
+ * SensorManager gives it) and the display's rotation (Surface.ROTATION_*): held upright, out of
+ * the back of the phone, in any rotation; lying flat, the top edge of the screen as the user sees
+ * it. A device axis in world coordinates is a column of the matrix.
+ */
+internal fun headingOf(matrix: FloatArray, displayRotation: Int, reliable: Boolean): Heading {
+    val upright = abs(matrix[DEVICE_Z_UP]) < UPRIGHT_LIMIT
+    // The pointing axis: -Z out of the back; else the axis on top of the screen: +Y, +X, -Y or -X.
+    val column = when {
+        upright -> AXIS_Z
+        displayRotation == Surface.ROTATION_90 || displayRotation == Surface.ROTATION_270 -> AXIS_X
+        else -> AXIS_Y
+    }
+    val sign = if (upright || displayRotation == Surface.ROTATION_180 || displayRotation == Surface.ROTATION_270) -1f else 1f
+    val east = sign * matrix[column]
+    val north = sign * matrix[ROW + column]
+    val degrees = (Math.toDegrees(atan2(east, north).toDouble()).toFloat() + FULL_TURN) % FULL_TURN
+    return Heading(degrees, reliable, upright, portrait = displayRotation == Surface.ROTATION_0)
+}
+
+private const val AXIS_X = 0
+private const val AXIS_Y = 1
+private const val AXIS_Z = 2
+private const val ROW = 3
+private const val DEVICE_Z_UP = 8
+private const val UPRIGHT_LIMIT = 0.7f
+private const val FULL_TURN = 360f
 
 /** For tests and previews: a source that never reports a heading. */
 object NoHeading : HeadingSource {

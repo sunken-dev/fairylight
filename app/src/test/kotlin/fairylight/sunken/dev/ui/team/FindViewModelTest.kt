@@ -229,7 +229,7 @@ class FindViewModelTest {
 
     @Test
     fun the_uwb_angle_counts_while_the_phone_is_held_upright() = runTest(dispatcher) {
-        val ui = uwbHeld(Heading(0f, reliable = true, upright = true), UwbState.Ranging(3f, -30f))
+        val ui = uwbHeld(Heading(0f, reliable = true, upright = true, portrait = true), UwbState.Ranging(3f, -30f))
 
         assertEquals(UwbState.Ranging(3f, -30f), ui.uwb)
         assertEquals(false, ui.holdUpright)
@@ -237,7 +237,7 @@ class FindViewModelTest {
 
     @Test
     fun held_flat_the_uwb_metres_stay_and_a_line_asks_to_hold_the_phone_upright_for_the_angle() = runTest(dispatcher) {
-        val ui = uwbHeld(Heading(0f, reliable = false, upright = false), UwbState.Ranging(3f, -30f))
+        val ui = uwbHeld(Heading(0f, reliable = false, upright = false, portrait = true), UwbState.Ranging(3f, -30f))
 
         assertEquals(UwbState.Ranging(3f, null), ui.uwb)
         assertEquals(true, ui.holdUpright)
@@ -253,7 +253,7 @@ class FindViewModelTest {
 
     @Test
     fun without_a_uwb_angle_nothing_asks_to_hold_the_phone_upright() = runTest(dispatcher) {
-        val ui = uwbHeld(Heading(0f, reliable = true, upright = false), UwbState.Ranging(3f, null))
+        val ui = uwbHeld(Heading(0f, reliable = true, upright = false, portrait = true), UwbState.Ranging(3f, null))
 
         assertEquals(UwbState.Ranging(3f, null), ui.uwb)
         assertEquals(false, ui.holdUpright)
@@ -268,7 +268,7 @@ class FindViewModelTest {
             runCurrent()
             turnOnce()
 
-            headings.emit(Heading(45f, reliable = true, upright = false))
+            headings.emit(Heading(45f, reliable = true, upright = false, portrait = true))
             runCurrent()
 
             assertNotNull(vm.ui.value.arrowDegrees)
@@ -286,12 +286,12 @@ class FindViewModelTest {
 
         suspend fun TestScope.start() {
             backgroundScope.launch { vm.ui.collect {} }
-            headings.emit(Heading(0f, reliable = true, upright = true))
+            headings.emit(Heading(0f, reliable = true, upright = true, portrait = true))
             runCurrent()
         }
 
         suspend fun TestScope.step(degrees: Float, rssi: Int, reliable: Boolean = true) {
-            headings.emit(Heading(degrees, reliable, upright = true))
+            headings.emit(Heading(degrees, reliable, upright = true, portrait = true))
             runCurrent()
             samples.emit(PeerId(5) to rssi)
             advanceTimeBy(100)
@@ -321,7 +321,7 @@ class FindViewModelTest {
             val done = vm.ui.value.sweep as SweepState.Done
             val direction = done.result as SweepResult.Direction
             assertEquals(true, direction.clear)
-            headings.emit(Heading(45f, reliable = true, upright = true))
+            headings.emit(Heading(45f, reliable = true, upright = true, portrait = true))
             runCurrent()
             assertEquals(relativeBearing(direction.bearingDegrees, 45f), vm.ui.value.arrowDegrees!!, 0.01f)
             assertEquals(false, vm.ui.value.calibrate)
@@ -341,7 +341,7 @@ class FindViewModelTest {
 
             val direction = (vm.ui.value.sweep as SweepState.Done).result as SweepResult.Direction
             assertEquals(false, direction.clear)
-            headings.emit(Heading(45f, reliable = true, upright = true))
+            headings.emit(Heading(45f, reliable = true, upright = true, portrait = true))
             runCurrent()
             assertEquals(relativeBearing(direction.bearingDegrees, 45f), vm.ui.value.arrowDegrees!!, 0.01f)
         }
@@ -377,10 +377,10 @@ class FindViewModelTest {
             runCurrent()
             turnOnce()
 
-            headings.emit(Heading(45f, reliable = false, upright = true))
+            headings.emit(Heading(45f, reliable = false, upright = true, portrait = true))
             runCurrent()
             val whileUnsure = vm.ui.value
-            headings.emit(Heading(45f, reliable = true, upright = true))
+            headings.emit(Heading(45f, reliable = true, upright = true, portrait = true))
             advanceTimeBy(50)
             runCurrent()
 
@@ -403,12 +403,12 @@ class FindViewModelTest {
             headings = headings,
         )
         backgroundScope.launch { vm.ui.collect {} }
-        headings.emit(Heading(0f, reliable = true, upright = true))
+        headings.emit(Heading(0f, reliable = true, upright = true, portrait = true))
         runCurrent()
         vm.startSweep()
         runCurrent()
         for (i in 0 until 6) {
-            headings.emit(Heading(i * 15f, reliable = true, upright = true))
+            headings.emit(Heading(i * 15f, reliable = true, upright = true, portrait = true))
             runCurrent()
             samples.emit(PeerId(5) to -60)
             advanceTimeBy(100)
@@ -462,7 +462,7 @@ class FindViewModelTest {
 
         // 100 ms of readings every 5 ms, upright and flat in turn, ending flat.
         for (i in 0 until 20) {
-            headings.emit(Heading(i.toFloat(), reliable = true, upright = i % 2 == 0))
+            headings.emit(Heading(i.toFloat(), reliable = true, upright = i % 2 == 0, portrait = true))
             advanceTimeBy(5)
         }
         runCurrent()
