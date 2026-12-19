@@ -12,9 +12,10 @@ import kotlinx.coroutines.flow.Flow
  *
  * [events] carries discoveries and messages while sessions run. It is one hot flow for the
  * port's whole life, like a SharedFlow: it stays open across [stop] and [publish], does not
- * throw, and delivers from the moment collection starts (the link collects before it
- * publishes, so no discovery is missed). Should it end or throw anyway, [AwareLink] clears its
- * run, stops the port and starts again.
+ * throw, and delivers from the moment collection starts. The link may publish before it
+ * collects, so it can miss a discovery; the other phone covers that, as it discovers this
+ * phone's publication and tells this phone its presence. Should [events] end or throw anyway,
+ * [AwareLink] clears its run, stops the port and starts again.
  */
 interface AwarePort<R> {
     val maxMessageBytes: Int
