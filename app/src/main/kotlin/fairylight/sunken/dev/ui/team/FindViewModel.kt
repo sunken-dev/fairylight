@@ -48,8 +48,8 @@ sealed interface SweepState {
  * [signal] and [distance] only while that phone is heard.
  * [arrowDegrees] points to the phone relative to where this phone points, only from a fresh sweep that found a direction, clear or rough;
  * [calibrate] asks for a figure-eight while the compass is unreliable; [sweepStale] suggests a new sweep.
- * [uwb] carries its angle only while this phone is held upright, as only then it points the way;
- * [holdUpright] asks for that while UWB measures an angle and the phone lies flat.
+ * [uwb] carries its angle only while this phone is held upright in portrait, as only then it points
+ * the way; [holdUpright] asks for that while UWB measures an angle and the phone is held otherwise.
  */
 data class FindUi(
     val trend: Trend = Trend.LOST,
@@ -178,6 +178,8 @@ class FindViewModel(
         val direction = (done?.result as? SweepResult.Direction)?.takeIf { !stale }
         val ranging = uwbState as? UwbState.Ranging
         val angle = ranging?.azimuthDegrees
+        // The UWB angle lies in the plane of the phone held upright in portrait; any other way it points nowhere useful.
+        val angleHolds = current != null && current.upright && current.portrait
         return FindUi(
             trend = trend,
             signal = signal,
@@ -192,8 +194,8 @@ class FindViewModel(
                 null
             },
             calibrate = sweepState !is SweepState.Idle && current?.reliable == false,
-            uwb = if (angle != null && current?.upright != true) ranging.copy(azimuthDegrees = null) else uwbState,
-            holdUpright = angle != null && current?.upright == false,
+            uwb = if (angle != null && !angleHolds) ranging.copy(azimuthDegrees = null) else uwbState,
+            holdUpright = angle != null && current != null && !angleHolds,
         )
     }
 

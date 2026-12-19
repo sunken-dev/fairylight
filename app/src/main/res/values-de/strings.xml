@@ -388,7 +388,7 @@
     <string name="find_distance_far">Weit weg</string>
     <string name="find_distance_metres">Etwa %1$d m</string>
     <string name="find_uwb_busy">Jemand anderes aus dem Team ortet gerade genau.</string>
-    <string name="find_hold_upright">Halte dein Handy aufrecht, den Bildschirm zu dir, dann zeigt der Pfeil die Richtung.</string>
+    <string name="find_hold_upright">Halte dein Handy aufrecht im Hochformat, dann zeigt der Pfeil die Richtung.</string>
     <string name="find_direction">Richtung finden</string>
     <string name="find_again">Nochmal suchen</string>
     <string name="find_sweep_turn">Dreh dich langsam einmal auf der Stelle im Kreis.</string>

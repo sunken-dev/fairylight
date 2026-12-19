@@ -81,7 +81,7 @@ import kotlin.math.roundToInt
  * [arrowDegrees] relative to where this phone points, faded when the sweep found only a rough
  * direction; without a fresh direction there is no arrow. While [uwb] ranges, its metres replace
  * the distance words and its angle the sweep's arrow; [holdUpright] asks to hold the phone
- * upright for that angle. Every part keeps its place, so nothing moves while the values change.
+ * upright in portrait for that angle. Every part keeps its place, so nothing moves while the values change.
  */
 @Composable
 fun FindScreen(

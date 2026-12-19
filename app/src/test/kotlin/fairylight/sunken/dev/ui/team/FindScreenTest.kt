@@ -387,7 +387,7 @@ class FindScreenTest {
 
         flat.value = true
 
-        rule.onNodeWithText("Hold your phone upright, screen facing you, to see where they are.").assertIsDisplayed()
+        rule.onNodeWithText("Hold your phone upright in portrait to see where they are.").assertIsDisplayed()
         rule.onNodeWithTag("find-arrow").assertExists()
         assertEquals(before, listOf(top("Same distance"), top("About 3 m"), top("To your right"), top("Find again")))
     }

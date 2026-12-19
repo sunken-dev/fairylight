@@ -244,6 +244,14 @@ class FindViewModelTest {
     }
 
     @Test
+    fun in_landscape_the_uwb_metres_stay_and_a_line_asks_for_portrait_for_the_angle() = runTest(dispatcher) {
+        val ui = uwbHeld(Heading(0f, reliable = true, upright = true, portrait = false), UwbState.Ranging(3f, -30f))
+
+        assertEquals(UwbState.Ranging(3f, null), ui.uwb)
+        assertEquals(true, ui.holdUpright)
+    }
+
+    @Test
     fun before_the_first_heading_the_uwb_angle_waits_and_nothing_is_asked() = runTest(dispatcher) {
         val ui = uwbHeld(heading = null, UwbState.Ranging(3f, -30f))
 
