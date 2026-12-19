@@ -29,7 +29,7 @@ object SharedCode {
     fun fromText(intent: Intent): String? = when (intent.action) {
         Intent.ACTION_VIEW -> intent.dataString?.let(CodeFormat::find)
         Intent.ACTION_SEND -> intent.getStringExtra(Intent.EXTRA_TEXT)?.let(CodeFormat::find)
-        // Held against a phone showing its codes (Event codes screen): a link, or a team code record.
+        // Held against a phone showing its codes (Event codes screen): Fairylight's code record, or a link.
         NfcAdapter.ACTION_NDEF_DISCOVERED -> intent.dataString?.let(CodeFormat::find) ?: ndefTexts(intent).firstNotNullOfOrNull(CodeFormat::find)
         else -> null
     }
