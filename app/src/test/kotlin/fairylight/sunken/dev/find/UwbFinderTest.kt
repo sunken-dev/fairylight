@@ -62,11 +62,15 @@ class UwbFinderTest {
         val sent = mutableListOf<Pair<PeerId, ByteArray>>()
         val sentAt = mutableListOf<Long>()
         val states = mutableListOf<UwbState>()
+
+        /** How long an answer takes to come back. */
+        var answerDelay = 0L
         val finder = UwbFinder(
             port = port,
             exchange = { peer, request ->
                 sent += peer to request
                 sentAt += scope.testScheduler.currentTime
+                delay(answerDelay)
                 val answer = if (queue.size > 1) queue.removeFirst() else queue.firstOrNull()
                 answer?.let(UwbHandshake::answer)
             },
@@ -147,14 +151,14 @@ class UwbFinderTest {
         runCurrent()
 
         assertEquals(listOf<UwbState>(UwbState.Unavailable), refused.states)
-        assertEquals(1, refused.sent.size)
+        assertEquals(listOf(0L, 5_000L, 15_000L, 35_000L), refused.sentAt)
         assertFalse(refused.controller.ranging)
         assertTrue(noAnswer.states.isNotEmpty() && noAnswer.states.all { it == UwbState.Unavailable })
         assertFalse(noAnswer.controller.ranging)
     }
 
     @Test
-    fun no_answer_is_asked_again_every_5_seconds_with_the_same_request() = runTest {
+    fun no_answer_is_asked_again_after_5_seconds_with_the_same_request() = runTest {
         val world = world(null, UwbAnswer.Accepted(GUEST_ADDRESS))
         runCurrent()
         val afterNoAnswer = world.states.toList()
@@ -231,7 +235,7 @@ class UwbFinderTest {
         val (used, fresh) = world.requests
         assertNotEquals(used.sessionId, fresh.sessionId)
         assertFalse(used.sessionKey.contentEquals(fresh.sessionKey))
-        assertEquals(2, world.sent.size)
+        assertEquals(listOf(0L, 5_000L, 10_000L, 20_000L, 40_000L), world.sentAt)
         assertEquals(UwbState.Unavailable, world.states.last())
     }
 
@@ -305,16 +309,80 @@ class UwbFinderTest {
 
         world.watching = world.watch()
         runCurrent()
-        advanceTimeBy(UwbFinder.MAX_QUIET_MILLIS - 1)
+        advanceTimeBy(UwbFinder.MAX_QUIET_MILLIS + UwbFinder.RETRY_MILLIS - 1)
         runCurrent()
         val shownWhileWindingDown = world.states.toList()
         advanceTimeBy(1)
         runCurrent()
 
-        assertEquals(listOf(left, left + UwbFinder.RETRY_MILLIS, left + UwbFinder.MAX_QUIET_MILLIS), world.sentAt.drop(1))
+        val retry = UwbFinder.RETRY_MILLIS
+        assertEquals(listOf(left, left + retry, left + 2 * retry, left + 3 * retry), world.sentAt.drop(1))
         assertFalse(UwbState.Busy in shownWhileWindingDown)
         assertEquals(UwbState.Unavailable, shownWhileWindingDown.last())
         assertEquals(UwbState.Busy, world.states.last())
+    }
+
+    @Test
+    fun a_busy_answer_is_judged_by_when_its_request_was_sent_not_when_the_answer_came() = runTest {
+        val world = world(UwbAnswer.Accepted(GUEST_ADDRESS), UwbAnswer.Busy)
+        runCurrent()
+        world.watching.cancel()
+        runCurrent()
+        world.states.clear()
+        world.answerDelay = 7_000
+
+        world.watching = world.watch()
+        runCurrent()
+        advanceTimeBy(20_000)
+        runCurrent()
+        val by20Seconds = world.states.toList()
+        advanceTimeBy(12_000)
+        runCurrent()
+
+        // Sent at 12 s, within the 15 s after the own session, answered at 19 s.
+        assertEquals(listOf(0L, 12_000L, 24_000L), world.sentAt.drop(1))
+        assertFalse(UwbState.Busy in by20Seconds)
+        assertEquals(UwbState.Busy, world.states.last())
+    }
+
+    @Test
+    fun an_unanswered_request_counts_as_an_own_session_that_may_be_running() = runTest {
+        // The guest's phone may have accepted it and lost the answer; then it ranges on for up to 10 s and answers busy.
+        val world = world(null, UwbAnswer.Busy)
+        runCurrent()
+
+        advanceTimeBy(UwbFinder.MAX_QUIET_MILLIS + UwbFinder.RETRY_MILLIS - 1)
+        runCurrent()
+        val withinTheGrace = world.states.toList()
+        advanceTimeBy(1)
+        runCurrent()
+
+        assertEquals(listOf(0L, 5_000L, 10_000L, 15_000L), world.sentAt)
+        assertFalse(UwbState.Busy in withinTheGrace)
+        assertEquals(UwbState.Busy, world.states.last())
+    }
+
+    @Test
+    fun a_refusal_is_asked_again_afresh_after_a_pause_that_doubles_up_to_a_minute() = runTest {
+        val world = world(UwbAnswer.Refused)
+
+        advanceTimeBy(200_000)
+        runCurrent()
+
+        assertEquals(listOf(0L, 5_000L, 15_000L, 35_000L, 75_000L, 135_000L, 195_000L), world.sentAt)
+        assertEquals(world.requests.size, world.requests.map { it.sessionId }.distinct().size)
+        assertEquals(listOf<UwbState>(UwbState.Unavailable), world.states)
+    }
+
+    @Test
+    fun a_phone_that_never_answers_is_asked_again_after_a_pause_that_doubles_up_to_a_minute() = runTest {
+        val world = world(null)
+
+        advanceTimeBy(200_000)
+        runCurrent()
+
+        assertEquals(listOf(0L, 5_000L, 15_000L, 35_000L, 75_000L, 135_000L, 195_000L), world.sentAt)
+        assertTrue(world.sent.all { it.second.contentEquals(world.sent.first().second) })
     }
 
     @Test

@@ -26,8 +26,10 @@ import kotlin.random.Random
  * The guest's phone starts ranging for a request only once, so every attempt gets a fresh random
  * session id and key. While it ranges with another team phone it answers busy; this phone then
  * asks again with the same request every [RETRY_MILLIS] and takes over once the other finder
- * left. For [MAX_QUIET_MILLIS] after this phone's own session with it ended, busy only means that
- * session is still winding down on the guest's phone, so it is not shown as another finder.
+ * left. Within [MAX_QUIET_MILLIS] plus [RETRY_MILLIS] after this phone's own session with it
+ * ended, or after a request it sent went unanswered (which may have started a session whose
+ * answer got lost), busy only means that session is still winding down on the guest's phone, so
+ * it is not shown as another finder; what counts is when the request was sent.
  *
  * A reading is shown for [READING_SHOWN_MILLIS]; without a newer one the state is then a
  * [UwbState.Ranging] without values while the session goes on, so the screen shows no metres or
@@ -35,9 +37,10 @@ import kotlin.random.Random
  *
  * A session ends when the guest's phone stops or after [MAX_QUIET_MILLIS] without a reading;
  * this phone then drops back to [UwbState.Unavailable] and tries again after a pause, which
- * doubles after every session without a reading (up to [MAX_PAUSE_MILLIS]). A call is ranged
- * for [MAX_RANGING_MILLIS] in total, to spare the guest's battery. A refusal ends finding by
- * UWB, for example once the call is over.
+ * doubles after every session without a reading (up to [MAX_PAUSE_MILLIS]). A refusal (the call
+ * is not findable now) is asked again afresh after the same doubling pause, and a phone that does
+ * not answer at all is asked again after a pause that doubles the same way. A call is ranged for
+ * [MAX_RANGING_MILLIS] in total, to spare the guest's battery.
  */
 class UwbFinder(
     /** Null on phones without UWB: nothing is sent. */
@@ -49,7 +52,10 @@ class UwbFinder(
     private val clock: MonotonicClock,
     private val random: Random,
 ) {
-    /** When this phone's last session with a phone ended, also when it was cancelled. */
+    /**
+     * When this phone's last session with a phone ended (also when it was cancelled), or when a
+     * request to it went unanswered and so may have started one.
+     */
     private val sessionEnded = ConcurrentHashMap<PeerId, Long>()
 
     /** How long this phone has ranged for each call. */
@@ -67,20 +73,22 @@ class UwbFinder(
                 continue
             }
             val request = signedRequest(controller, alertId)
-            when (val answer = decision(peer, UwbHandshake.request(request))) {
+            val heard = when (val answer = decision(peer, UwbHandshake.request(request))) {
                 is UwbAnswer.Accepted -> {
                     emit(UwbState.Ranging(metres = null, azimuthDegrees = null))
                     val params = UwbRangingParams(request.sessionId, request.sessionKey, request.channel, request.preambleIndex, peerAddress = answer.controleeAddress)
-                    val heard = session(peer, alertId, controller, params)
-                    emit(UwbState.Unavailable)
-                    if (heard) pause = RETRY_MILLIS
-                    delay(pause)
-                    if (!heard) pause = (pause * 2).coerceAtMost(MAX_PAUSE_MILLIS)
+                    session(peer, alertId, controller, params).also { emit(UwbState.Unavailable) }
                 }
-                UwbAnswer.Refused -> break
-                // Null: refused after a lost answer, so maybe as a used request; the next round asks afresh.
-                else -> Unit
+                UwbAnswer.Refused -> {
+                    emit(UwbState.Unavailable)
+                    false
+                }
+                // Null: refused after a lost answer, so maybe as a used request; the next round asks afresh at once.
+                else -> continue
             }
+            if (heard) pause = RETRY_MILLIS
+            delay(pause)
+            if (!heard) pause = (pause * 2).coerceAtMost(MAX_PAUSE_MILLIS)
         }
         emit(UwbState.Unavailable)
     }.distinctUntilChanged()
@@ -102,29 +110,37 @@ class UwbFinder(
     }
 
     /**
-     * Sends [request] until the guest's phone accepts or refuses it, again every [RETRY_MILLIS]
-     * while it is busy or does not answer. Null when it refused after an unanswered send: that
-     * send may have started a session whose acceptance got lost, so the refusal may only mean
-     * the request was used.
+     * Sends [request] until the guest's phone accepts or refuses it: again every [RETRY_MILLIS]
+     * while it is busy, and after a pause that doubles up to [MAX_PAUSE_MILLIS] while it does not
+     * answer. Null when it refused after an unanswered send: that send may have started a session
+     * whose acceptance got lost, so the refusal may only mean the request was used.
      */
     private suspend fun FlowCollector<UwbState>.decision(peer: PeerId, request: ByteArray): UwbAnswer? {
         var maybeUsed = false
+        var silentPause = RETRY_MILLIS
         while (true) {
+            val sentAt = clock.nowMillis()
             when (val answer = exchange(peer, request)?.let(UwbHandshake::parseAnswer)) {
                 is UwbAnswer.Accepted -> return answer
                 UwbAnswer.Refused -> return answer.takeUnless { maybeUsed }
-                UwbAnswer.Busy -> emit(if (ownSessionWindingDown(peer)) UwbState.Unavailable else UwbState.Busy)
+                UwbAnswer.Busy -> {
+                    emit(if (ownSessionWindingDown(peer, sentAt)) UwbState.Unavailable else UwbState.Busy)
+                    silentPause = RETRY_MILLIS
+                    delay(RETRY_MILLIS)
+                }
                 null -> {
                     emit(UwbState.Unavailable)
                     maybeUsed = true
+                    sessionEnded.merge(peer, sentAt, ::maxOf)
+                    delay(silentPause)
+                    silentPause = (silentPause * 2).coerceAtMost(MAX_PAUSE_MILLIS)
                 }
             }
-            delay(RETRY_MILLIS)
         }
     }
 
-    private fun ownSessionWindingDown(peer: PeerId): Boolean =
-        sessionEnded[peer]?.let { clock.nowMillis() - it < MAX_QUIET_MILLIS } == true
+    private fun ownSessionWindingDown(peer: PeerId, sentAt: Long): Boolean =
+        sessionEnded[peer]?.let { sentAt - it < MAX_QUIET_MILLIS + RETRY_MILLIS } == true
 
     /**
      * Reports readings until they end, none came for [MAX_QUIET_MILLIS] or the call's ranging
