@@ -2,12 +2,14 @@ package fairylight.sunken.dev.find
 
 import fairylight.core.EventId
 import fairylight.core.MessageId
+import fairylight.core.MonotonicClock
 import fairylight.core.PeerId
 import fairylight.core.find.UwbAnswer
 import fairylight.core.find.UwbHandshake
 import fairylight.core.find.UwbRequest
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.onStart
@@ -15,6 +17,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertArrayEquals
@@ -44,7 +47,7 @@ class UwbFinderTest {
             .onCompletion { ranging = false }
     }
 
-    private class FakePort(private val available: Boolean = true, private val azimuth: Boolean = true) : UwbPort {
+    private class FakePort(var available: Boolean = true, private val azimuth: Boolean = true) : UwbPort {
         val controllers = mutableListOf<FakeController>()
 
         override suspend fun controlee(): UwbControlee? = null
@@ -54,23 +57,28 @@ class UwbFinderTest {
     }
 
     /** The guest's phone as the sync exchange reaches it: [answers] in turn, the last one repeated; null is no answer. */
-    private class World(scope: TestScope, val port: FakePort?, vararg answers: UwbAnswer?) {
+    private class World(private val scope: TestScope, val port: FakePort?, vararg answers: UwbAnswer?) {
         private val queue = ArrayDeque(answers.toList())
         val sent = mutableListOf<Pair<PeerId, ByteArray>>()
+        val sentAt = mutableListOf<Long>()
         val states = mutableListOf<UwbState>()
         val finder = UwbFinder(
             port = port,
             exchange = { peer, request ->
                 sent += peer to request
+                sentAt += scope.testScheduler.currentTime
                 val answer = if (queue.size > 1) queue.removeFirst() else queue.firstOrNull()
                 answer?.let(UwbHandshake::answer)
             },
-            sign = ::fakeSignature,
-            eventId = EVENT,
+            sign = { request -> fakeSignature(UwbHandshake.signingBytes(EVENT, request)) },
+            clock = MonotonicClock { scope.testScheduler.currentTime },
             random = Random(1),
         )
 
-        val watching = scope.backgroundScope.launch { finder.find(GUEST, CALL).collect { states += it } }
+        /** Collects [UwbFinder.find] as the Find screen does while it is watched. */
+        fun watch() = scope.backgroundScope.launch { finder.find(GUEST, CALL).collect { states += it } }
+
+        var watching = watch()
 
         val requests: List<UwbRequest> get() = sent.map { UwbHandshake.parseRequest(it.second)!! }
         val controller: FakeController get() = port!!.controllers.last()
@@ -258,6 +266,106 @@ class UwbFinderTest {
 
         assertTrue(rangingWhileWatched)
         assertFalse(world.controller.ranging)
+    }
+
+    @Test
+    fun a_busy_answer_right_after_this_phones_own_session_is_not_shown_as_another_finder() = runTest {
+        // The guest's phone ranges on for up to 10 s after this phone stopped, and answers a new request with busy meanwhile.
+        val world = world(UwbAnswer.Accepted(GUEST_ADDRESS), UwbAnswer.Busy)
+        runCurrent()
+        world.watching.cancel()
+        runCurrent()
+        val left = currentTime
+        world.states.clear()
+
+        world.watching = world.watch()
+        runCurrent()
+        advanceTimeBy(UwbFinder.MAX_QUIET_MILLIS - 1)
+        runCurrent()
+        val shownWhileWindingDown = world.states.toList()
+        advanceTimeBy(1)
+        runCurrent()
+
+        assertEquals(listOf(left, left + UwbFinder.RETRY_MILLIS, left + UwbFinder.MAX_QUIET_MILLIS), world.sentAt.drop(1))
+        assertFalse(UwbState.Busy in shownWhileWindingDown)
+        assertEquals(UwbState.Unavailable, shownWhileWindingDown.last())
+        assertEquals(UwbState.Busy, world.states.last())
+    }
+
+    @Test
+    fun after_sessions_without_a_reading_the_pause_doubles_up_to_a_minute() = runTest {
+        val world = world(UwbAnswer.Accepted(GUEST_ADDRESS))
+
+        advanceTimeBy(5 * 60_000L)
+        runCurrent()
+
+        val pauses = world.sentAt.zipWithNext { a, b -> b - a - UwbFinder.MAX_QUIET_MILLIS }
+        assertEquals(listOf(5_000L, 10_000L, 20_000L, 40_000L, 60_000L, 60_000L), pauses.take(6))
+    }
+
+    @Test
+    fun a_session_with_readings_resets_the_pause_to_5_seconds() = runTest {
+        val world = world(UwbAnswer.Accepted(GUEST_ADDRESS))
+        advanceTimeBy(35_000)
+        runCurrent()
+        world.controller.readings.send(UwbReading(metres = 3f, azimuthDegrees = null))
+        runCurrent()
+
+        advanceTimeBy(60_000)
+        runCurrent()
+
+        val pauses = world.sentAt.zipWithNext { a, b -> b - a - UwbFinder.MAX_QUIET_MILLIS }
+        assertEquals(listOf(5_000L, 10_000L, 5_000L, 5_000L), pauses.take(4))
+    }
+
+    @Test
+    fun a_call_is_ranged_for_at_most_10_minutes_in_total_across_sessions() = runTest {
+        val world = world(UwbAnswer.Accepted(GUEST_ADDRESS))
+        backgroundScope.launch {
+            while (true) {
+                world.port!!.controllers.lastOrNull()?.readings?.trySend(UwbReading(metres = 2f, azimuthDegrees = null))
+                delay(1_000)
+            }
+        }
+        runCurrent()
+        advanceTimeBy(4 * 60_000L)
+        world.controller.readings.close()
+        runCurrent()
+        val secondSessionAt = currentTime + UwbFinder.RETRY_MILLIS
+
+        advanceTimeBy(UwbFinder.RETRY_MILLIS + 6 * 60_000L - 1)
+        runCurrent()
+        val rangingJustBeforeTheLimit = world.controller.ranging
+        advanceTimeBy(1)
+        runCurrent()
+        val rangingAtTheLimit = world.controller.ranging
+        advanceTimeBy(30 * 60_000L)
+        world.watching.cancel()
+        world.watching = world.watch()
+        advanceTimeBy(30 * 60_000L)
+        runCurrent()
+
+        assertEquals(listOf(0L, secondSessionAt), world.sentAt)
+        assertTrue(rangingJustBeforeTheLimit)
+        assertFalse(rangingAtTheLimit)
+        assertEquals(UwbState.Unavailable, world.states.last())
+        assertEquals(10 * 60_000L, UwbFinder.MAX_RANGING_MILLIS)
+    }
+
+    @Test
+    fun while_uwb_is_off_on_this_phone_it_is_tried_again_every_5_seconds() = runTest {
+        val port = FakePort(available = false)
+        val world = world(UwbAnswer.Accepted(GUEST_ADDRESS), port = port)
+        runCurrent()
+        val whileOff = world.states.toList()
+
+        port.available = true
+        advanceTimeBy(UwbFinder.RETRY_MILLIS)
+        runCurrent()
+
+        assertEquals(listOf<UwbState>(UwbState.Unavailable), whileOff)
+        assertEquals(1, world.sent.size)
+        assertTrue(world.controller.ranging)
     }
 
     private companion object {

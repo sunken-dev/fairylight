@@ -68,12 +68,12 @@ class ReplySignatureTest {
     @Test
     fun the_team_phone_signs_a_uwb_request_that_the_guest_phone_verifies() {
         val request = UwbRequest(alert, byteArrayOf(1, 2), 9, 11, 5, ByteArray(8), signature = ByteArray(0))
-        val signed = UwbHandshake.signingBytes(team.event.eventId, request)
 
-        val signature = signer.sign(signed)
+        val signature = signer.sign(request)
 
-        assertTrue(verifier.verifies(signed, signature))
+        assertTrue(verifier.verifies(UwbHandshake.signingBytes(team.event.eventId, request), signature))
         assertFalse(verifier.verifies(UwbHandshake.signingBytes(EventId(8), request), signature))
+        assertFalse(verifier.verifies(UwbHandshake.signingBytes(team.event.eventId, request.copy(sessionId = 6)), signature))
     }
 
     @Test

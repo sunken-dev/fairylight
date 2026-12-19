@@ -14,6 +14,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import fairylight.core.Envelope
 import fairylight.core.EventId
 import fairylight.core.event.GuestIdentity
+import fairylight.core.event.TeamCode
 import fairylight.core.GuestAlert
 import fairylight.core.GuestAlertTracker
 import fairylight.core.GuestPhase
@@ -313,11 +314,19 @@ class AppContainer(
         scope = appScope,
     )
 
-    /** The team phone's side of finding by UWB, signed with tonight's event key; null while this phone is no team phone. */
+    private var uwbFinder: Pair<TeamCode, UwbFinder>? = null
+
+    /**
+     * The team phone's side of finding by UWB, signed with tonight's event key; null while this
+     * phone is no team phone. Every Find screen of the event gets the same finder, so a screen
+     * opened again knows its earlier sessions.
+     */
+    @Synchronized
     fun uwbFinder(): UwbFinder? {
         val team = (events.mode.value as? EventMode.Team)?.team ?: return null
+        uwbFinder?.let { (code, finder) -> if (code == team) return finder }
         val signer = TinkReplySigner(team)
-        return UwbFinder(uwbPort, radio::exchange, signer::sign, team.event.eventId, random.asKotlinRandom())
+        return UwbFinder(uwbPort, radio::exchange, signer::sign, clock, random.asKotlinRandom()).also { uwbFinder = team to it }
     }
 
     private val _ready = MutableStateFlow(false)

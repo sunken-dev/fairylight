@@ -107,7 +107,7 @@ class FindViewModel(
             send(refresh())
             delay(REFRESH_MILLIS)
         }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(), FindUi())
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), FindUi())
 
     /** Starts a new turn-on-the-spot sweep towards the followed phone. */
     fun startSweep() {
@@ -169,6 +169,9 @@ class FindViewModel(
 
     private companion object {
         const val REFRESH_MILLIS = 500L
+
+        /** Measuring and UWB go on this long after the screen is left, so a rotation does not restart them. */
+        const val STOP_AFTER_MILLIS = 5_000L
         const val SWEEP_MILLIS = 20_000L
         const val STALE_MILLIS = 60_000L
         const val SECTORS = 12

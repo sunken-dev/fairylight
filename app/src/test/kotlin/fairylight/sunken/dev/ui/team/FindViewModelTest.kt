@@ -89,13 +89,15 @@ class FindViewModelTest {
         val watching = backgroundScope.launch { vm.ui.collect {} }
         runCurrent()
         watching.cancel()
+        // Measuring goes on for 5 s after the screen is left, so a rotation does not restart it.
+        advanceTimeBy(5_000)
         runCurrent()
-        val readsWhileWatched = reads
+        val readsUntilStopped = reads
 
         advanceTimeBy(60_000)
         runCurrent()
 
-        assertEquals(readsWhileWatched, reads)
+        assertEquals(readsUntilStopped, reads)
         vm.viewModelScope.cancel()
     }
 
@@ -126,6 +128,7 @@ class FindViewModelTest {
         val onceTheCallerIsKnown = vm.ui.value.uwb
         val stoppedBeforeLeaving = stopped.toList()
         watching.cancel()
+        advanceTimeBy(5_000)
         runCurrent()
 
         assertEquals(UwbState.Ranging(5f, null), whileGuessing)
@@ -133,6 +136,37 @@ class FindViewModelTest {
         assertEquals(listOf(PeerId(5), PeerId(7)), asked)
         assertEquals(listOf(PeerId(5)), stoppedBeforeLeaving)
         assertEquals(listOf(PeerId(5), PeerId(7)), stopped)
+        vm.viewModelScope.cancel()
+    }
+
+    @Test
+    fun uwb_keeps_ranging_through_a_gap_of_under_5_seconds_such_as_a_rotation() = runTest(dispatcher) {
+        val asked = mutableListOf<PeerId>()
+        val stopped = mutableListOf<PeerId>()
+        val vm = FindViewModel(
+            MutableSharedFlow(), rssi = { -60 }, peer = PeerId(5), clock = MonotonicClock { testScheduler.currentTime },
+            uwb = { peer ->
+                asked += peer
+                flow<UwbState?> {
+                    emit(UwbState.Ranging(2f, null))
+                    awaitCancellation()
+                }.onCompletion { stopped += peer }
+            },
+        )
+        var watching = backgroundScope.launch { vm.ui.collect {} }
+        runCurrent()
+
+        watching.cancel()
+        advanceTimeBy(4_000)
+        watching = backgroundScope.launch { vm.ui.collect {} }
+        runCurrent()
+        val afterARotation = asked.toList() to stopped.toList()
+        watching.cancel()
+        advanceTimeBy(5_000)
+        runCurrent()
+
+        assertEquals(listOf(PeerId(5)) to emptyList<PeerId>(), afterARotation)
+        assertEquals(listOf(PeerId(5)), stopped)
         vm.viewModelScope.cancel()
     }
 

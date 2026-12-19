@@ -7,6 +7,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasProgressBarRangeInfo
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.onNodeWithTag
@@ -277,6 +278,19 @@ class FindScreenTest {
 
         uwb.value = UwbState.Unavailable
         rule.onNodeWithText("Another team member", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun the_busy_line_does_not_move_the_screen() {
+        val uwb = mutableStateOf<UwbState?>(UwbState.Unavailable)
+        rule.setContent { FairylightTheme { FindScreen(Trend.STEADY, -70, null, {}, distance = Distance.NEAR, uwb = uwb.value) } }
+        fun top(text: String) = rule.onNodeWithText(text).getUnclippedBoundsInRoot().top
+        val before = listOf(top("Same distance"), top("Near"), top("Find the direction"))
+
+        uwb.value = UwbState.Busy
+        rule.onNodeWithText("Another team member is finding precisely.").assertIsDisplayed()
+
+        assertEquals(before, listOf(top("Same distance"), top("Near"), top("Find the direction")))
     }
 
     @Test

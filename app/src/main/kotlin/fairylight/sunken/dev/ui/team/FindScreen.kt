@@ -50,6 +50,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -140,10 +141,8 @@ fun FindScreen(
                 if (guessing) {
                     Text(stringResource(R.string.find_guessing), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
                 }
-                if (uwb == UwbState.Busy) {
-                    Text(stringResource(R.string.find_uwb_busy), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-                }
             }
+            BusyLine(uwb == UwbState.Busy)
             DistanceWord(distance, ranging?.metres)
             DirectionPanel(sweep, sweepStale, arrowDegrees, uwbDegrees, calibrate, onFindDirection)
         }
@@ -192,6 +191,18 @@ internal fun rememberArrowAngle(target: Float?): State<Float> {
     val unwrapped = if (target == null) last[0] else last[0] + relativeBearing(target, last[0])
     SideEffect { last[0] = unwrapped }
     return animateFloatAsState(unwrapped, if (reducedMotion) tween(0) else tween(250), label = "arrow angle")
+}
+
+/** "Another team member is finding precisely": always laid out, so the screen does not shift when it appears. */
+@Composable
+private fun BusyLine(busy: Boolean) {
+    Text(
+        stringResource(R.string.find_uwb_busy),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth().then(if (busy) Modifier else Modifier.alpha(0f).clearAndSetSemantics {}),
+    )
 }
 
 /** The distance in words from the signal, or in whole metres (at least 1) while UWB measures [metres]. */

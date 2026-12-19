@@ -37,7 +37,9 @@ import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -264,6 +266,21 @@ class AppContainerTest {
         assertNull(withoutEvent)
         assertNull(asGuest)
         assertNotNull(container.uwbFinder())
+    }
+
+    @Test
+    fun every_find_screen_of_an_event_shares_one_uwb_finder() = withContainer { container ->
+        container.events.createEvent(info(17))
+        runCurrent()
+        val first = container.uwbFinder()
+        val again = container.uwbFinder()
+        container.events.leave()
+        container.events.createEvent(info(18))
+        runCurrent()
+
+        assertNotNull(first)
+        assertSame(first, again)
+        assertNotSame(first, container.uwbFinder())
     }
 
     @Test
