@@ -8,17 +8,19 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlin.random.Random
 
 /**
  * A simulated Wi-Fi Aware medium for tests. Ports hear each other only while linked and
  * publishing. Discovery ignores the match filter, so links must turn away other events
- * themselves. A send takes [sendMillis] ([SEND_MILLIS] unless a test says otherwise) and is acknowledged exactly when the message was
- * delivered; it is lost with [lossRate] (the sender sees a failure) or by [blocks], and with
- * [duplicateRate] delivered a second time up to [COPY_DELAY_MILLIS] later, after newer
- * messages. Loss and duplication come from a seeded [Random], so runs repeat. While [paused],
- * sends wait without an answer. Not thread-safe: for single-threaded test dispatchers.
+ * themselves. A send takes [sendMillis] ([SEND_MILLIS] unless a test says otherwise) and is
+ * acknowledged exactly when the message was delivered; it is lost with [lossRate] (the sender
+ * sees a failure) or by [blocks], and with [duplicateRate] delivered a second time up to
+ * [COPY_DELAY_MILLIS] later, after newer messages. Loss and duplication come from a seeded
+ * [Random], so runs repeat. While [paused], sends wait. Not thread-safe: for single-threaded
+ * test dispatchers.
  */
 class FakeAwareAir(private val scope: CoroutineScope, private val clock: MonotonicClock, seed: Int = 1) {
     data class Handle(val address: Int)
@@ -79,11 +81,24 @@ class FakeAwareAir(private val scope: CoroutineScope, private val clock: Monoton
             private set
         var stops = 0
             private set
+        var publishFails = false
 
-        internal val inbox = MutableSharedFlow<AwareEvent<Handle>>(extraBufferCapacity = 4_096)
-        override val events: Flow<AwareEvent<Handle>> = inbox.asSharedFlow()
+        /** Events, or [FAILURE] to make the collector's flow throw. */
+        internal val inbox = MutableSharedFlow<Any>(extraBufferCapacity = 4_096)
+
+        @Suppress("UNCHECKED_CAST")
+        override val events: Flow<AwareEvent<Handle>> = inbox.asSharedFlow().map {
+            if (it === FAILURE) throw IllegalStateException("Aware events failed")
+            it as AwareEvent<Handle>
+        }
+
+        /** Makes [events] fail for whoever collects it now. */
+        fun failEvents() {
+            inbox.tryEmit(FAILURE)
+        }
 
         override suspend fun publish(serviceInfo: ByteArray, eventTag: Short) {
+            check(!publishFails) { "Publish failed" }
             val starting = this.serviceInfo == null
             this.serviceInfo = serviceInfo.copyOf()
             publishes++
@@ -120,6 +135,8 @@ class FakeAwareAir(private val scope: CoroutineScope, private val clock: Monoton
             stops++
         }
     }
+
+    private object FAILURE
 
     companion object {
         const val SEND_MILLIS = 20L

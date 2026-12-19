@@ -7,7 +7,13 @@ import kotlinx.coroutines.flow.Flow
  * stable identity: peer ids travel in the presence. [publish] starts or updates this phone's
  * publish and subscribe sessions for [eventTag] with [serviceInfo]; [stop] ends them, and a
  * later [publish] starts them again. [send] returns true once the peer acknowledged the
- * message, false on failure. [events] carries discoveries and messages while sessions run.
+ * message, false on failure.
+ *
+ * [events] carries discoveries and messages while sessions run. It is one hot flow for the
+ * port's whole life, like a SharedFlow: it stays open across [stop] and [publish], does not
+ * throw, and delivers from the moment collection starts (the link collects before it
+ * publishes, so no discovery is missed). Should it end or throw anyway, [AwareLink] clears its
+ * run, stops the port and starts again.
  */
 interface AwarePort<R> {
     val maxMessageBytes: Int

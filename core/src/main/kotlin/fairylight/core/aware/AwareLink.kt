@@ -20,6 +20,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -52,11 +53,12 @@ data class AwareStats(
  * phone without an event publishes and sends nothing. New envelopes of at most [maxPushBytes]
  * are pushed to every neighbour; phones whose digests differ catch up by pulls, one at a time,
  * under the Bluetooth sync rules ([SyncScheduler]). [start] and [stop] may repeat, e.g. as
- * Wi-Fi goes off and on.
+ * Wi-Fi goes off and on; while started, a run whose [AwarePort.events] ends or fails is cleared
+ * and starts again after [RESTART_MILLIS].
  *
  * Confinement: the neighbour table, the senders, the pending pull and the own presence frame
  * are guarded by [lock]; each neighbour's queue by its [AwareSender]; what was last published
- * lives in the tick coroutine alone; the running job is guarded by [jobLock].
+ * and announced lives in the tick coroutine alone; the running job is guarded by [jobLock].
  */
 class AwareLink<R>(
     private val clock: MonotonicClock,
@@ -107,7 +109,10 @@ class AwareLink<R>(
             if (previous?.isActive == true) return
             job = scope.launch {
                 previous?.join()
-                runContained()
+                while (true) {
+                    runOnce()
+                    delay(RESTART_MILLIS)
+                }
             }
         }
     }
@@ -125,30 +130,28 @@ class AwareLink<R>(
         targets.forEach { it.offer(frames) }
     }
 
-    private suspend fun runContained() {
-        try {
-            run()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: RuntimeException) {
-            log("wifi link failed: " + e.javaClass.simpleName)
-        }
-    }
-
-    private suspend fun run() {
+    /** Runs until cancelled or until [AwarePort.events] ends or fails; then clears everything and stops the port. */
+    private suspend fun runOnce() {
         try {
             coroutineScope {
                 val children = this
                 lock.withLock { runScope = children }
                 _stats.update { it.copy(running = true) }
-                launch { port.events.collect { event -> contained("event") { onEvent(event) } } }
                 launch { tickLoop() }
                 launch { pullLoop() }
+                port.events.collect { event -> contained("event") { onEvent(event) } }
+                log("wifi events ended")
+                children.coroutineContext.cancelChildren()
             }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: RuntimeException) {
+            log("wifi link failed: " + e.javaClass.simpleName)
         } finally {
             withContext(NonCancellable) {
                 lock.withLock {
                     runScope = null
+                    ownPresence = null
                     leaveAll()
                 }
                 _stats.update { it.copy(running = false) }
@@ -161,15 +164,21 @@ class AwareLink<R>(
         }
     }
 
-    /** Publishes the own presence when it changed, sends it to neighbours, and lets silent ones go. */
+    /**
+     * Publishes the own presence when it changed, tells neighbours on change and every
+     * [AwareTiming.PRESENCE_EVERY_MILLIS], and lets silent ones go. A failing publish is retried on
+     * the next tick and stops none of the rest.
+     */
     private suspend fun tickLoop() {
         var published: ByteArray? = null
-        var presenceSentAt = 0L
+        var announced: ByteArray? = null
+        var announcedAt = 0L
         while (true) {
             contained("tick") {
                 val tag = eventTag(ownEvent())
                 if (tag == NO_EVENT) {
-                    if (published != null) {
+                    if (announced != null) {
+                        announced = null
                         published = null
                         lock.withLock {
                             ownPresence = null
@@ -177,25 +186,30 @@ class AwareLink<R>(
                         }
                         port.stop()
                     }
-                } else {
-                    val presence = Adverts.encode(PresenceAdvert(node.self, tag, node.digest.value, ownAlertOpen(), anchorZone()))
-                    val changed = !presence.contentEquals(published)
-                    if (changed) {
+                    return@contained
+                }
+                val presence = Adverts.encode(PresenceAdvert(node.self, tag, node.digest.value, ownAlertOpen(), anchorZone()))
+                if (!presence.contentEquals(published)) {
+                    contained("publish") {
                         port.publish(presence, tag)
                         published = presence
                     }
-                    val now = clock.nowMillis()
-                    val frame = framesOf(FrameKind.PRESENCE, 0, presence)?.singleOrNull()
-                    val due = changed || now - presenceSentAt >= AwareTiming.PRESENCE_EVERY_MILLIS
-                    if (due) presenceSentAt = now
-                    val targets = lock.withLock {
-                        ownPresence = frame
-                        neighbours.expire(now, tag).forEach(::leave)
-                        updatePeers()
-                        if (due) senders.values.map { it.sender } else emptyList()
-                    }
-                    if (frame != null) targets.forEach { it.offerPresence(frame) }
                 }
+                val now = clock.nowMillis()
+                val due = !presence.contentEquals(announced) || now - announcedAt >= AwareTiming.PRESENCE_EVERY_MILLIS
+                if (due) {
+                    announced = presence
+                    announcedAt = now
+                }
+                val frame = framesOf(FrameKind.PRESENCE, 0, presence)?.singleOrNull()
+                val targets = lock.withLock {
+                    ownPresence = frame
+                    val gone = neighbours.expire(now, tag)
+                    gone.forEach(::leave)
+                    if (gone.isNotEmpty()) updatePeers()
+                    if (due) senders.values.map { it.sender } else emptyList()
+                }
+                if (frame != null) targets.forEach { it.offerPresence(frame) }
             }
             delay(TICK_MILLIS)
         }
@@ -371,6 +385,7 @@ class AwareLink<R>(
         const val NO_EVENT: Short = 0
         const val TICK_MILLIS = 1_000L
         const val PULL_CHECK_MILLIS = 2_000L
+        const val RESTART_MILLIS = 5_000L
         const val TRANSFER_IDS = 0x10000
         const val INCOMING_CAPACITY = 64
     }

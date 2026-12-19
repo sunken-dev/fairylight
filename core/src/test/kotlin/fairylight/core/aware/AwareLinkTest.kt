@@ -83,6 +83,12 @@ class AwareLinkTest {
 
     private fun Phone.ids() = got.map { it.id }
 
+    /** When [to] last heard [from] at all: a delivered message or a discovery. */
+    private fun FakeAwareAir.lastHeard(from: Phone, to: Phone): Long = maxOf(
+        delivered(from, to).maxOfOrNull { it.at } ?: 0L,
+        discoveries.filter { it.from == from.address && it.to == to.address }.maxOf { it.at },
+    )
+
     @Test
     fun a_message_sent_on_one_phone_reaches_a_wifi_neighbour_by_push() = runTest {
         val air = air()
@@ -187,10 +193,7 @@ class AwareLinkTest {
         assertEquals(setOf(PeerId(2)), a.link.peers.value)
 
         air.unlink(a.address, b.address)
-        val lastHeard = maxOf(
-            air.delivered(b, a).maxOf { it.at },
-            air.discoveries.filter { it.from == b.address && it.to == a.address }.maxOf { it.at },
-        )
+        val lastHeard = air.lastHeard(b, a)
 
         advanceTo(lastHeard + AwareTiming.NEIGHBOUR_TIMEOUT_MILLIS - 1_000)
         assertEquals(setOf(PeerId(2)), a.link.peers.value)
@@ -429,6 +432,46 @@ class AwareLinkTest {
         assertEquals(sent.map { it.id }.toSet(), c.ids().toSet())
         assertEquals(sent.size, c.got.size)
         assertTrue(air.transmissions.any { !it.delivered })
+    }
+
+    @Test
+    fun a_failing_publish_still_lets_silent_neighbours_go() = runTest {
+        val air = air()
+        val a = phone(air, 1)
+        val b = phone(air, 2)
+        runCurrent()
+        link(air, a, b)
+        advanceTimeBy(2_000)
+        assertEquals(setOf(PeerId(2)), a.link.peers.value)
+
+        a.port.publishFails = true
+        a.say()
+        advanceTimeBy(500)
+        air.unlink(a.address, b.address)
+        advanceTo(air.lastHeard(b, a) + AwareTiming.NEIGHBOUR_TIMEOUT_MILLIS + 1_000)
+
+        assertEquals(emptySet(), a.link.peers.value)
+    }
+
+    @Test
+    fun a_link_whose_events_fail_starts_again() = runTest {
+        val air = air()
+        val a = phone(air, 1)
+        val b = phone(air, 2)
+        runCurrent()
+        link(air, a, b)
+        advanceTimeBy(2_000)
+        assertEquals(setOf(PeerId(2)), a.link.peers.value)
+
+        a.port.failEvents()
+        runCurrent()
+        assertEquals(emptySet(), a.link.peers.value)
+        assertFalse(a.link.stats.value.running)
+        assertEquals(1, a.port.stops)
+
+        advanceTimeBy(10_000)
+        assertTrue(a.link.stats.value.running)
+        assertEquals(setOf(PeerId(2)), a.link.peers.value)
     }
 
     private companion object {
