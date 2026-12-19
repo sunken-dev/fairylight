@@ -11,11 +11,14 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
@@ -105,6 +108,24 @@ class TeamHomeWindowSizesTest {
         assertTrue("'$text' cut: ${node.getBoundsInRoot()} of ${node.getUnclippedBoundsInRoot()}", node.inFullView())
     }
 
+    /** [text] can be scrolled into view, wherever it is, and is then shown in full. */
+    private fun assertReachable(text: String, substring: Boolean = false) {
+        if (rule.onAllNodes(hasText(text, substring) and isPlaced, useUnmergedTree = true).fetchSemanticsNodes().isEmpty()) {
+            rule.onNode(hasScrollToIndexAction() and isPlaced).performScrollToNode(hasText(text, substring))
+        }
+        val node = shown(text, substring)
+        if (!node.inFullView()) node.performScrollTo()
+        assertInFullView(text, substring)
+    }
+
+    /** Every text on screen can be scrolled into full view; the lists' further items are checked by name. */
+    private fun assertEveryTextOnScreenInReach() {
+        rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Text) and isPlaced, useUnmergedTree = true).fetchSemanticsNodes()
+            .flatMap { node -> node.config[SemanticsProperties.Text].map { it.text } }
+            .distinct()
+            .forEach { assertReachable(it) }
+    }
+
     private fun assertTabsInARailAtTheStart() {
         val tabs = tabLabels.map { tab(it).assertIsDisplayed().getBoundsInRoot() }
         val content = rule.onNodeWithText("Report").getBoundsInRoot()
@@ -149,5 +170,203 @@ class TeamHomeWindowSizesTest {
         tab("People").assertIsSelected()
         tab("Alerts").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "1 open alert"))
         assertInFullView("1")
+    }
+
+    private val nothingYet = "Nothing yet. Your phone rings when someone calls."
+
+    @Test
+    @Config(qualifiers = "w850dp-h400dp-land")
+    fun held_sideways_no_alerts_yet_shows_in_full() {
+        show()
+
+        assertInFullView(nothingYet)
+        assertInFullView("Report")
+    }
+
+    @Test
+    @Config(qualifiers = "w1100dp-h485dp-land")
+    fun a_large_phone_held_sideways_shows_no_alerts_yet_in_full() {
+        show(fontScale = 0.85f)
+
+        assertInFullView(nothingYet)
+    }
+
+    @Test
+    @Config(qualifiers = "w400dp-h800dp")
+    fun upright_no_alerts_yet_shows_in_full() {
+        show()
+
+        assertInFullView(nothingYet)
+    }
+
+    @Test
+    @Config(qualifiers = "w850dp-h400dp-land")
+    fun held_sideways_with_large_text_no_alerts_yet_is_in_reach() {
+        show(fontScale = 1.5f, warned = true)
+
+        assertReachable(nothingYet)
+    }
+
+    @Test
+    @Config(qualifiers = "w400dp-h800dp")
+    fun upright_with_large_text_no_alerts_yet_is_in_reach() {
+        show(fontScale = 1.5f, warned = true)
+
+        assertReachable(nothingYet)
+    }
+
+    private fun assertAlertsInReach() {
+        assertEveryTextOnScreenInReach()
+        listOf("No screen lock", "Your zone", "Bar", "Nobody coming", "I'm coming", "Find", "Resolved", "Missing: Alex", "Found", "Earlier", "Stage", "Cellar")
+            .forEach { assertReachable(it, substring = true) }
+        assertInFullView("Report")
+        assertInFullView("Call the team")
+    }
+
+    @Test
+    @Config(qualifiers = "w850dp-h400dp-land")
+    fun held_sideways_every_alert_is_in_reach() {
+        show(busy, warned = true)
+
+        assertAlertsInReach()
+    }
+
+    @Test
+    @Config(qualifiers = "w850dp-h400dp-land")
+    fun held_sideways_with_large_text_every_alert_is_in_reach() {
+        show(busy, fontScale = 1.5f, warned = true)
+
+        assertAlertsInReach()
+    }
+
+    @Test
+    @Config(qualifiers = "w400dp-h800dp")
+    fun upright_every_alert_is_in_reach() {
+        show(busy, warned = true)
+
+        assertAlertsInReach()
+    }
+
+    @Test
+    @Config(qualifiers = "w400dp-h800dp")
+    fun upright_with_large_text_every_alert_is_in_reach() {
+        show(busy, fontScale = 1.5f, warned = true)
+
+        assertAlertsInReach()
+    }
+
+    private fun assertPeopleInReach() {
+        assertEveryTextOnScreenInReach()
+        listOf("No screen lock", "My status", "Teammates", "Kim", "Sam", "Missing persons", "Report a missing person", "Missing: Alex", "Found")
+            .forEach { assertReachable(it, substring = true) }
+    }
+
+    @Test
+    @Config(qualifiers = "w850dp-h400dp-land")
+    fun held_sideways_everyone_is_in_reach() {
+        show(busy, tab = "People", warned = true)
+
+        assertPeopleInReach()
+    }
+
+    @Test
+    @Config(qualifiers = "w850dp-h400dp-land")
+    fun held_sideways_with_large_text_everyone_is_in_reach() {
+        show(busy, fontScale = 1.5f, tab = "People", warned = true)
+
+        assertPeopleInReach()
+    }
+
+    @Test
+    @Config(qualifiers = "w400dp-h800dp")
+    fun upright_everyone_is_in_reach() {
+        show(busy, tab = "People", warned = true)
+
+        assertPeopleInReach()
+    }
+
+    @Test
+    @Config(qualifiers = "w400dp-h800dp")
+    fun upright_with_large_text_everyone_is_in_reach() {
+        show(busy, fontScale = 1.5f, tab = "People", warned = true)
+
+        assertPeopleInReach()
+    }
+
+    private fun assertMoreInReach() {
+        assertEveryTextOnScreenInReach()
+        listOf("No screen lock", "Kellerparty", "Team code version", "Cellar", "Show codes", "Assign beacon zone", "Network", "Message to all guests", "Showing on guest phones", "Bar closes at 2", "Remove")
+            .forEach { assertReachable(it, substring = true) }
+    }
+
+    @Test
+    @Config(qualifiers = "w850dp-h400dp-land")
+    fun held_sideways_all_of_more_is_in_reach() {
+        show(busy, tab = "More", warned = true)
+
+        assertMoreInReach()
+    }
+
+    @Test
+    @Config(qualifiers = "w850dp-h400dp-land")
+    fun held_sideways_with_large_text_all_of_more_is_in_reach() {
+        show(busy, fontScale = 1.5f, tab = "More", warned = true)
+
+        assertMoreInReach()
+    }
+
+    @Test
+    @Config(qualifiers = "w400dp-h800dp")
+    fun upright_all_of_more_is_in_reach() {
+        show(busy, tab = "More", warned = true)
+
+        assertMoreInReach()
+    }
+
+    @Test
+    @Config(qualifiers = "w400dp-h800dp")
+    fun upright_with_large_text_all_of_more_is_in_reach() {
+        show(busy, fontScale = 1.5f, tab = "More", warned = true)
+
+        assertMoreInReach()
+    }
+
+    private fun assertChatInReach() {
+        assertEveryTextOnScreenInReach()
+        assertInFullView("Newest message")
+        assertInFullView("Message to the team")
+        listOf("No screen lock", "Oldest message").forEach { assertReachable(it, substring = true) }
+    }
+
+    @Test
+    @Config(qualifiers = "w850dp-h400dp-land")
+    fun held_sideways_the_chat_is_in_reach() {
+        show(busy, tab = "Chat", warned = true)
+
+        assertChatInReach()
+    }
+
+    @Test
+    @Config(qualifiers = "w850dp-h400dp-land")
+    fun held_sideways_with_large_text_the_chat_is_in_reach() {
+        show(busy, fontScale = 1.5f, tab = "Chat", warned = true)
+
+        assertChatInReach()
+    }
+
+    @Test
+    @Config(qualifiers = "w400dp-h800dp")
+    fun upright_the_chat_is_in_reach() {
+        show(busy, tab = "Chat", warned = true)
+
+        assertChatInReach()
+    }
+
+    @Test
+    @Config(qualifiers = "w400dp-h800dp")
+    fun upright_with_large_text_the_chat_is_in_reach() {
+        show(busy, fontScale = 1.5f, tab = "Chat", warned = true)
+
+        assertChatInReach()
     }
 }
