@@ -171,6 +171,17 @@ class SettingsScreenTest {
     }
 
     @Test
+    fun the_battery_row_lines_up_with_the_other_rows() {
+        show(EventSettingsState.TEAM, shareBattery = true)
+
+        val start = { text: String -> rule.onNodeWithText(text, substring = true, useUnmergedTree = true).performScrollTo().getBoundsInRoot().left }
+        val others = listOf("Show codes", "Leave event").map(start)
+        val battery = listOf("Share battery level", "Teammates see").map(start)
+
+        assertEquals(listOf(others.first()), (others + battery).distinct())
+    }
+
+    @Test
     fun the_app_can_be_shared_from_the_app_section_above_about() {
         show(EventSettingsState.NONE)
         rule.onNodeWithText("About").performScrollTo()

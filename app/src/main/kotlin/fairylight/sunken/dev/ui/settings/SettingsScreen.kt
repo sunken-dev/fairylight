@@ -163,12 +163,11 @@ fun SettingsScreen(
                 if (shareBattery != null) {
                     ListItem(
                         leadingContent = { SettingsBadge(ImageVector.vectorResource(R.drawable.ic_battery)) },
-                        headlineContent = { Text(stringResource(R.string.settings_share_battery)) },
                         supportingContent = { Text(stringResource(R.string.settings_share_battery_summary)) },
                         trailingContent = { Switch(checked = shareBattery, onCheckedChange = null) },
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                         modifier = Modifier.toggleable(value = shareBattery, role = Role.Switch, onValueChange = onShareBattery),
-                    )
+                    ) { Text(stringResource(R.string.settings_share_battery)) }
                 }
                 if (onUseAsAnchor != null) {
                     SettingsRow(Icons.Filled.LocationOn, stringResource(R.string.settings_anchor), stringResource(R.string.settings_anchor_summary), onUseAsAnchor)
