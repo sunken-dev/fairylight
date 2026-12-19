@@ -48,6 +48,22 @@ class DirectionSweepTest {
     }
 
     @Test
+    fun one_outlier_among_three_samples_does_not_move_its_sector() {
+        val sweep = DirectionSweep()
+        for (sector in 0 until 12) {
+            val rssi = if (sector == 9) -64 else -70
+            sweep.sample(sector * 30f + 5f, rssi)
+            sweep.sample(sector * 30f + 15f, rssi)
+            // An 8 dB outlier in the strongest sector's neighbour would pull a mean, and the bearing, towards it.
+            sweep.sample(sector * 30f + 25f, if (sector == 10) rssi + 8 else rssi)
+        }
+
+        val direction = assertIs<SweepResult.Direction>(sweep.result())
+        assertTrue(direction.clear)
+        assertEquals(285f, direction.bearingDegrees, 0.5f)
+    }
+
+    @Test
     fun a_margin_of_four_db_is_a_rough_direction() {
         val result = sweepOf(0 until 360 step 10) { h -> if (h in 90..119) -70 else -74 }.result()
 
