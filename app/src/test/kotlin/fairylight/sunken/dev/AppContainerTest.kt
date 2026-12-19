@@ -1,5 +1,7 @@
 package fairylight.sunken.dev
 
+import android.Manifest
+import android.app.NotificationManager
 import android.content.Intent
 import android.os.BatteryManager
 import androidx.test.core.app.ApplicationProvider
@@ -25,6 +27,8 @@ import fairylight.sunken.dev.guest.OpenAlert
 import fairylight.sunken.dev.guest.OpenAlertStore
 import fairylight.sunken.dev.guest.SentCancelStore
 import fairylight.sunken.dev.service.Farewell
+import fairylight.sunken.dev.team.NoteCenter
+import fairylight.sunken.dev.team.TeamChatStore
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -45,6 +49,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
 import java.io.File
 
 /** The container on virtual time, with its own settings file; its scope ends with each test. */
@@ -513,6 +518,63 @@ class AppContainerTest {
 
         assertTrue(keptBeforeLeaving)
         assertFalse(kept.exists())
+    }
+
+    @Test
+    fun the_chat_with_its_pins_and_reactions_is_kept_for_a_restart_until_the_event_is_left() {
+        shadowOf(context).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        val aead = newAead()
+        val kept = File(tmp.root, "team-chat")
+
+        runTest(dispatcher) {
+            val beforeRestart = Job()
+            try {
+                val container = virtualTimeContainer(context, dispatcher, beforeRestart, tmp.root, { aead }, wallClock = { wall })
+                container.events.createEvent(info(28))
+                runCurrent()
+                val session = container.team.value!!
+                session.broadcast("Bar is full")
+                runCurrent()
+                val id = session.board.broadcasts.value.single().id
+                session.react(id, "👍")
+                session.pin(id, pinned = true)
+                advanceTimeBy(TeamChatStore.WRITE_DELAY_MILLIS + 1)
+                runCurrent()
+            } finally {
+                beforeRestart.cancel()
+            }
+            // A teammate's message this phone got before the restart.
+            TeamChatStore(kept, lazyOf(aead), backgroundScope).apply {
+                load(EventId(28))
+                add(EventId(28), TeamMessage.Broadcast(MessageId(99), wall - 60_000, "Door 2 is open", "Sam", member = 99))
+            }
+            advanceTimeBy(TeamChatStore.WRITE_DELAY_MILLIS + 1)
+            runCurrent()
+
+            val afterRestart = Job()
+            try {
+                // No teammate nearby: the mesh starts empty.
+                val container = virtualTimeContainer(context, dispatcher, afterRestart, tmp.root, { aead }, wallClock = { wall })
+                runCurrent()
+                val board = container.team.value!!.board
+                val chat = board.broadcasts.value
+                val pinned = board.pinned.value.map { it.id }
+                advanceTimeBy(NoteCenter.SETTLE_MILLIS + 1)
+                runCurrent()
+                val notified = shadowOf(context.getSystemService(NotificationManager::class.java)).allNotifications
+
+                container.leaveEvent()
+                runCurrent()
+
+                assertEquals(listOf("Bar is full", "Door 2 is open"), chat.map { it.text })
+                assertEquals(listOf("👍"), chat.first().reactions.map { it.emoji })
+                assertEquals(listOf(chat.first().id), pinned)
+                assertTrue("the kept chat is no news", notified.isEmpty())
+                assertFalse(kept.exists())
+            } finally {
+                afterRestart.cancel()
+            }
+        }
     }
 
     @Test
