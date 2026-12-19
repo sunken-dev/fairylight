@@ -14,7 +14,8 @@ import kotlinx.coroutines.withTimeoutOrNull
  * transfer that does not fit whole is turned away ([onRefused]). The queue is guarded by [lock].
  */
 internal class AwareSender(
-    private val sendOnce: suspend (ByteArray) -> Boolean,
+    /** One attempt at [frame]; [presence] tells the presence frame from the frames of a transfer. */
+    private val sendOnce: suspend (frame: ByteArray, presence: Boolean) -> Boolean,
     private val onFrame: (sent: Boolean) -> Unit,
     private val onRefused: () -> Unit,
     private val maxFrames: Int = AwareTiming.QUEUE_MAX_FRAMES,
@@ -58,7 +59,7 @@ internal class AwareSender(
                 wake.receive()
                 continue
             }
-            val sent = deliver(next.frame)
+            val sent = deliver(next.frame, presence = next.transfer == null)
             onFrame(sent)
             val transfer = next.transfer ?: continue
             if (!sent) {
@@ -83,10 +84,10 @@ internal class AwareSender(
         return Next(frame, transfer, last)
     }
 
-    private suspend fun deliver(frame: ByteArray): Boolean {
+    private suspend fun deliver(frame: ByteArray, presence: Boolean): Boolean {
         repeat(AwareTiming.SEND_ATTEMPTS) {
             val acknowledged = try {
-                withTimeoutOrNull(AwareTiming.SEND_TIMEOUT_MILLIS) { sendOnce(frame) }
+                withTimeoutOrNull(AwareTiming.SEND_TIMEOUT_MILLIS) { sendOnce(frame, presence) }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {

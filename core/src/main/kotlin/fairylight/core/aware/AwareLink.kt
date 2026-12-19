@@ -381,7 +381,7 @@ class AwareLink<R>(
     private fun join(peer: PeerId): AwareSender {
         val refusalLoggedAt = AtomicLong(NEVER)
         val sender = AwareSender(
-            sendOnce = { frame -> sendTo(peer, frame) },
+            sendOnce = { frame, presence -> sendTo(peer, frame, presence) },
             onFrame = ::counted,
             onRefused = { refused(refusalLoggedAt) },
         )
@@ -416,11 +416,11 @@ class AwareLink<R>(
         _stats.update { it.copy(neighbours = neighbours.all.size) }
     }
 
-    /** Sends [frame] through [peer]'s newest handle; a presence that gets through marks the handle as told. */
-    private suspend fun sendTo(peer: PeerId, frame: ByteArray): Boolean {
+    /** Sends [frame] through [peer]'s newest handle; a [presence] that gets through marks the handle as told. */
+    private suspend fun sendTo(peer: PeerId, frame: ByteArray, presence: Boolean): Boolean {
         val ref = lock.withLock { neighbours[peer]?.ref } ?: return false
         val sent = port.send(ref, frame)
-        if (sent && AwareFrames.parse(frame)?.kind == FrameKind.PRESENCE) {
+        if (sent && presence) {
             lock.withLock { neighbours[peer]?.takeIf { ref in it.refs }?.told?.add(ref) }
         }
         return sent
