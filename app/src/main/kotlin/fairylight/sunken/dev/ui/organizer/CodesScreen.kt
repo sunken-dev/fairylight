@@ -163,8 +163,8 @@ fun CodesContent(
     var guestByNfc by rememberSaveable { mutableStateOf(true) }
     // The team code goes by NFC only once confirmed, and only until stopped or the tab is left.
     var teamByNfc by rememberSaveable { mutableStateOf(false) }
-    // Starting or stopping replaces the control pressed: the focus goes to the one in its place,
-    // so screen readers and keyboards keep their place.
+    // Starting or stopping replaces the control pressed: keyboard and d-pad focus goes to the one in
+    // its place. Touch, which TalkBack keeps, moves no focus; there the live regions say what changed.
     val nfcStart = remember { FocusRequester() }
     val nfcStop = remember { FocusRequester() }
     var nfcFocus by remember { mutableStateOf<FocusRequester?>(null) }

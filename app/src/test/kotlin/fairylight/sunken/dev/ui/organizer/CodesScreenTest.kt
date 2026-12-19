@@ -157,7 +157,7 @@ class CodesScreenTest {
         rule.onNode(saysStopped).assertDoesNotExist()
     }
 
-    /** With a keyboard, or a screen reader acting on the controls, as touch moves no focus. */
+    /** Keyboard focus only: in touch mode, which TalkBack keeps, no focus moves to a button. */
     @Test
     fun focus_goes_to_the_control_that_takes_the_place_of_the_one_pressed() {
         val keyboard = object : androidx.compose.ui.input.InputModeManager {
@@ -287,7 +287,7 @@ class CodesScreenTest {
         withNfc()
         showWholeScreen(fontScale)
 
-        // Showing and hiding the popup moves nothing: it floats over the screen.
+        // Showing and hiding the popup moves nothing: it has a place of its own, as tall as its tallest form.
         rule.onNodeWithText("Guest code via NFC").assertIsDisplayed()
         val guestCode = rule.onNodeWithContentDescription("Guest code for Kellerparty").getBoundsInRoot()
         rule.onNodeWithText("Stop").performClick()
