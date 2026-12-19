@@ -342,7 +342,7 @@ class CodesScreenTest {
         assertEquals(android.provider.Settings.ACTION_NFC_SETTINGS, shadowApp.nextStartedActivity?.action)
     }
 
-    /** The popup floats above "Go to event", over neither the code nor, once scrolled to the end, the last button. */
+    /** The popup sits above "Go to event", over neither the code nor, once scrolled to the end, the last button. */
     private fun assertPopupClearOfTheCode(popupText: String, codeDescription: String, lastButton: String) {
         val topBar = rule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.PaneTitle)).getBoundsInRoot()
         val goToEvent = rule.onNodeWithText("Go to event").assertIsDisplayed().getBoundsInRoot()
