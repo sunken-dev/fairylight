@@ -76,8 +76,8 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />
             </intent-filter>
-            <!-- Entrance links. Not verified (no assetlinks.json on the domain yet), so Android may ask which app opens them. -->
-            <intent-filter android:autoVerify="false">
+            <!-- Entrance links, verified against the site's /.well-known/assetlinks.json, so Android opens them in Fairylight. -->
+            <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />

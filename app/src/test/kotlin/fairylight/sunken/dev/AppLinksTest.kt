@@ -37,6 +37,13 @@ class AppLinksTest {
         assertTrue("upload-pages-artifact leaves out folders starting with a dot unless told otherwise", Regex("""include-hidden-files:\s*true""").containsMatchIn(workflow))
     }
 
+    @Test
+    fun entrance_links_ask_android_to_verify_them() {
+        val manifest = File(repository, "app/src/main/AndroidManifest.xml").readText()
+        val filter = Regex("""<intent-filter[^>]*>(?:(?!</intent-filter>).)*?android:host="fairylight\.sunken\.dev"(?:(?!</intent-filter>).)*?</intent-filter>""", RegexOption.DOT_MATCHES_ALL)
+            .findAll(manifest).single { "android.intent.action.VIEW" in it.value }.value
+        assertTrue(filter, filter.startsWith("""<intent-filter android:autoVerify="true">"""))
+    }
 
     private companion object {
         /** SHA-256 of the certificate the GitHub release APKs are signed with (Fairylight-0.1.0.apk). */
