@@ -4,38 +4,46 @@ import fairylight.core.PeerId
 import fairylight.core.ble.PresenceAdvert
 
 /**
- * The phones this phone hears over Wi-Fi Aware as neighbours, by peer id. Each keeps its newest
- * presence, the handles it was heard from (newest last, at most [MAX_REFS]), when any frame of
- * it was last heard, and the transfers it is sending this phone. Who may be a neighbour is the
- * owner's call; not thread-safe, the owner guards it.
+ * The phones this phone hears over Wi-Fi Aware as neighbours, by peer id, at most
+ * [MAX_NEIGHBOURS]. Each keeps its newest presence, the handles it was heard from (newest last,
+ * at most [MAX_REFS]), when any frame of it was last heard, and the transfers it is sending this
+ * phone. Who may be a neighbour is the owner's call; not thread-safe, the owner guards it.
  */
 internal class AwareNeighbours<R> {
     class Neighbour<R>(val peer: PeerId, var presence: PresenceAdvert, var lastHeard: Long) {
         internal val refs = ArrayDeque<R>()
-        private val transfers = LinkedHashMap<Pair<FrameKind, Int>, Incoming>()
+        private val open = LinkedHashMap<Pair<FrameKind, Int>, Assembling>()
+        private val done = LinkedHashMap<Pair<FrameKind, Int>, Long>()
 
-        /** Where frames for this neighbour go; null once another neighbour took its last handle. */
-        val ref: R? get() = refs.lastOrNull()
+        /** Where frames for this neighbour go. */
+        val ref: R get() = refs.last()
 
         /**
-         * Adds [frame] to its transfer and returns the payload on the frame that completes it, once
-         * per transfer: a completed transfer is remembered until it expires, so late copies of its
-         * frames are ignored. At most [MAX_TRANSFERS] are kept; the oldest goes first.
+         * Adds [frame] to its transfer and returns the payload on the frame that completes it. A
+         * completed transfer is remembered for [AwareTiming.TRANSFER_TIMEOUT_MILLIS] from then on,
+         * the newest [MAX_DONE] of them, so late copies of its frames never deliver it again. At
+         * most [MAX_OPEN] transfers assemble at once; the oldest gives way.
          */
         fun assemble(frame: Frame, maxBytes: Int, now: Long): ByteArray? {
-            val incoming = transfers.getOrPut(frame.kind to frame.transfer) { Incoming(now, FrameAssembly(maxBytes)) }
-            if (transfers.size > MAX_TRANSFERS) transfers.remove(transfers.keys.first())
-            val payload = incoming.assembly?.add(frame) ?: return null
-            incoming.assembly = null
+            val key = frame.kind to frame.transfer
+            if (key in done) return null
+            val assembling = open.getOrPut(key) { Assembling(now, FrameAssembly(maxBytes)) }
+            if (open.size > MAX_OPEN) open.remove(open.keys.first())
+            val payload = assembling.assembly.add(frame) ?: return null
+            open.remove(key)
+            done[key] = now
+            if (done.size > MAX_DONE) done.remove(done.keys.first())
             return payload
         }
 
-        fun dropTransfersStartedBefore(cutoff: Long) {
-            transfers.values.removeAll { it.startedAt < cutoff }
+        /** Drops transfers started, or completed, [AwareTiming.TRANSFER_TIMEOUT_MILLIS] or longer ago. */
+        fun expireTransfers(now: Long) {
+            open.values.removeAll { now - it.startedAt >= AwareTiming.TRANSFER_TIMEOUT_MILLIS }
+            done.values.removeAll { completedAt -> now - completedAt >= AwareTiming.TRANSFER_TIMEOUT_MILLIS }
         }
     }
 
-    private class Incoming(val startedAt: Long, var assembly: FrameAssembly?)
+    private class Assembling(val startedAt: Long, val assembly: FrameAssembly)
 
     private val table = LinkedHashMap<PeerId, Neighbour<R>>()
 
@@ -46,30 +54,40 @@ internal class AwareNeighbours<R> {
 
     fun byRef(ref: R): Neighbour<R>? = table.values.firstOrNull { ref in it.refs }
 
-    /** Takes in [presence] heard from [ref] at [now]; true when it made a new neighbour. */
-    fun heard(ref: R, presence: PresenceAdvert, now: Long): Boolean {
-        table.values.forEach { if (it.peer != presence.peer) it.refs.remove(ref) }
-        val known = table[presence.peer]
-        val neighbour = known ?: Neighbour<R>(presence.peer, presence, now).also { table[presence.peer] = it }
+    /**
+     * Takes in [presence] heard from [ref] at [now]. Returns who left because of it: a neighbour
+     * whose only handle [ref] was, and the least recently heard one when the table is full.
+     */
+    fun heard(ref: R, presence: PresenceAdvert, now: Long): List<PeerId> {
+        val left = mutableListOf<PeerId>()
+        for (other in table.values) {
+            if (other.peer != presence.peer && other.refs.remove(ref) && other.refs.isEmpty()) left += other.peer
+        }
+        left.forEach(table::remove)
+        val neighbour = table.getOrPut(presence.peer) { Neighbour(presence.peer, presence, now) }
         neighbour.presence = presence
         neighbour.lastHeard = now
         neighbour.refs.remove(ref)
         neighbour.refs.addLast(ref)
         if (neighbour.refs.size > MAX_REFS) neighbour.refs.removeFirst()
-        return known == null
+        if (table.size > MAX_NEIGHBOURS) {
+            val quietest = table.values.filter { it !== neighbour }.minBy { it.lastHeard }
+            table.remove(quietest.peer)
+            left += quietest.peer
+        }
+        return left
     }
 
     /**
      * Removes the neighbours silent for [AwareTiming.NEIGHBOUR_TIMEOUT_MILLIS] or of another event
-     * tag than [ownTag], and drops transfers older than [AwareTiming.TRANSFER_TIMEOUT_MILLIS].
-     * Returns who left.
+     * tag than [ownTag], and expires the others' transfers. Returns who left.
      */
     fun expire(now: Long, ownTag: Short): List<PeerId> {
         val gone = table.values
             .filter { now - it.lastHeard >= AwareTiming.NEIGHBOUR_TIMEOUT_MILLIS || it.presence.eventTag != ownTag }
             .map { it.peer }
         gone.forEach(table::remove)
-        table.values.forEach { it.dropTransfersStartedBefore(now - AwareTiming.TRANSFER_TIMEOUT_MILLIS) }
+        table.values.forEach { it.expireTransfers(now) }
         return gone
     }
 
@@ -79,7 +97,9 @@ internal class AwareNeighbours<R> {
     fun clear(): List<PeerId> = table.keys.toList().also { table.clear() }
 
     private companion object {
+        const val MAX_NEIGHBOURS = 64
         const val MAX_REFS = 4
-        const val MAX_TRANSFERS = 32
+        const val MAX_OPEN = 8
+        const val MAX_DONE = 2 * AwareTiming.QUEUE_MAX_FRAMES
     }
 }

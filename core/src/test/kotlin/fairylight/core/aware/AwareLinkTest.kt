@@ -92,6 +92,18 @@ class AwareLinkTest {
     private fun presenceFrame(peer: PeerId, event: EventId?, digest: Int): ByteArray =
         AwareFrames.split(FrameKind.PRESENCE, 0, Adverts.encode(PresenceAdvert(peer, eventTag(event), digest, ownAlertOpen = false)), 255).single()
 
+    private fun pushFrames(transfer: Int, envelope: Envelope): List<ByteArray> =
+        AwareFrames.split(FrameKind.PUSH, transfer, EnvelopeCodec.encode(envelope), 255)
+
+    /** From phone 1 with the last hop used up, so no phone sends it on and each arrives once. */
+    private fun unrelayed(body: TeamPayload) = envelope(body, origin = PeerId(1), hops = MAX_HOPS)
+
+    private fun TestScope.heardFrom(phone: Phone, peer: PeerId): MutableList<MessageId> {
+        val heard = mutableListOf<MessageId>()
+        backgroundScope.launch { phone.link.incoming.collect { if (it.from == peer) heard += it.envelope.id } }
+        return heard
+    }
+
     @Test
     fun a_message_sent_on_one_phone_reaches_a_wifi_neighbour_by_push() = runTest {
         val air = air()
@@ -520,6 +532,36 @@ class AwareLinkTest {
     }
 
     @Test
+    fun a_late_copy_of_a_completed_transfer_is_not_delivered_again() = runTest {
+        val air = air()
+        val a = phone(air, 1)
+        val b = phone(air, 2)
+        val heard = heardFrom(b, PeerId(1))
+        runCurrent()
+        link(air, a, b)
+        advanceTimeBy(2_000)
+
+        val burst = List(AwareTiming.QUEUE_MAX_FRAMES) { unrelayed(TeamPayload(1, byteArrayOf(it.toByte()))) }
+        burst.forEachIndexed { i, env -> air.inject(to = b.address, from = a.address, pushFrames(1_000 + i, env).single()) }
+        runCurrent()
+        air.inject(to = b.address, from = a.address, pushFrames(1_000, burst[0]).single())
+        runCurrent()
+        assertEquals(burst.map { it.id }, heard.toList())
+
+        val slow = unrelayed(TeamPayload(1, ByteArray(300)))
+        val frames = pushFrames(2_000, slow)
+        assertEquals(2, frames.size)
+        air.inject(to = b.address, from = a.address, frames[0])
+        advanceTimeBy(25_000)
+        air.inject(to = b.address, from = a.address, frames[1])
+        advanceTimeBy(15_000)
+        frames.forEach { air.inject(to = b.address, from = a.address, it) }
+        runCurrent()
+
+        assertEquals(burst.map { it.id } + slow.id, heard)
+    }
+
+    @Test
     fun a_link_whose_events_fail_starts_again() = runTest {
         val air = air()
         val a = phone(air, 1)
@@ -540,9 +582,26 @@ class AwareLinkTest {
         assertEquals(setOf(PeerId(2)), a.link.peers.value)
     }
 
+    @Test
+    fun the_neighbour_table_stays_bounded() = runTest {
+        val air = air()
+        val a = phone(air, 1)
+        runCurrent()
+
+        repeat(100) { air.inject(to = a.address, from = 999, presenceFrame(PeerId(1_000 + it), EVENT, 0)) }
+        runCurrent()
+        assertEquals(setOf(PeerId(1_099)), a.link.peers.value)
+
+        repeat(100) { air.inject(to = a.address, from = 2_000 + it, presenceFrame(PeerId(2_000 + it), EVENT, 0)) }
+        runCurrent()
+        assertEquals(64, a.link.peers.value.size)
+        assertTrue(PeerId(2_099) in a.link.peers.value)
+    }
+
     private companion object {
         val EVENT = EventId(42)
         val OTHER_EVENT = EventId(43)
         const val ADDRESS_OFFSET = 100
+        const val MAX_HOPS = 8
     }
 }

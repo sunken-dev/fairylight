@@ -298,10 +298,12 @@ class AwareLink<R>(
                 }
                 return
             }
-            if (!neighbours.heard(ref, presence, clock.nowMillis())) return
-            val sender = join(presence.peer)
-            updatePeers()
-            ownPresence?.let { sender to it }
+            val joined = neighbours[presence.peer] == null
+            val left = neighbours.heard(ref, presence, clock.nowMillis())
+            left.forEach(::leave)
+            val sender = if (joined) join(presence.peer) else null
+            if (joined || left.isNotEmpty()) updatePeers()
+            ownPresence?.let { frame -> sender?.let { it to frame } }
         }
         newcomer?.let { (sender, frame) -> sender.offerPresence(frame) }
     }
