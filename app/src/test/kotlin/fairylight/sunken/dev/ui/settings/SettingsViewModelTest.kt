@@ -63,11 +63,14 @@ class SettingsViewModelTest {
         PreferenceDataStoreFactory.create(scope = CoroutineScope(dispatcher + writes)) { tmp.root.resolve("settings.preferences_pb") },
     )
 
-    private fun TestScope.viewModel(wifiRangeExtender: StateFlow<Boolean?> = MutableStateFlow(null)) = SettingsViewModel(
+    private fun TestScope.viewModel(
+        shareBattery: StateFlow<Boolean?> = MutableStateFlow(true),
+        wifiRangeExtender: StateFlow<Boolean?>? = null,
+    ) = SettingsViewModel(
         events = events,
         settings = settings,
         profile = MutableStateFlow(ProfileState.Loaded(null)),
-        shareBattery = MutableStateFlow(true),
+        shareBattery = shareBattery,
         wifiRangeExtender = wifiRangeExtender,
         wristNumber = MutableStateFlow(null),
         switchToGuest = { switchSucceeds },
@@ -85,7 +88,7 @@ class SettingsViewModelTest {
         assertEquals(EventSettingsState.TEAM, vm.ui.value.event)
         assertEquals(true, vm.ui.value.canSwitchToGuest)
         assertEquals(listOf("Bar", "Garden"), vm.ui.value.beaconZones)
-        assertEquals(true, vm.ui.value.shareBattery)
+        assertEquals(SwitchSetting(true), vm.ui.value.shareBattery)
         vm.viewModelScope.cancel()
     }
 
@@ -107,16 +110,34 @@ class SettingsViewModelTest {
     fun the_wifi_setting_is_shown_only_when_the_phone_offers_it() = runTest(dispatcher) {
         val without = viewModel()
         val setting = MutableStateFlow<Boolean?>(true)
-        val with = viewModel(setting)
+        val with = viewModel(wifiRangeExtender = setting)
         advanceUntilIdle()
 
         assertEquals(null, without.ui.value.wifiRangeExtender)
-        assertEquals(true, with.ui.value.wifiRangeExtender)
+        assertEquals(SwitchSetting(true), with.ui.value.wifiRangeExtender)
         setting.value = false
         advanceUntilIdle()
-        assertEquals(false, with.ui.value.wifiRangeExtender)
+        assertEquals(SwitchSetting(false), with.ui.value.wifiRangeExtender)
         without.viewModelScope.cancel()
         with.viewModelScope.cancel()
+    }
+
+    @Test
+    fun switches_show_without_a_value_until_their_stored_choice_is_read() = runTest(dispatcher) {
+        events.applyScanned(CodeFormat.encodeTeam(team), deviceSecure = true)
+        val battery = MutableStateFlow<Boolean?>(null)
+        val wifi = MutableStateFlow<Boolean?>(null)
+        val vm = viewModel(shareBattery = battery, wifiRangeExtender = wifi)
+        advanceUntilIdle()
+        val whileReading = vm.ui.value.shareBattery to vm.ui.value.wifiRangeExtender
+
+        battery.value = false
+        wifi.value = false
+        advanceUntilIdle()
+
+        assertEquals(SwitchSetting(null) to SwitchSetting(null), whileReading)
+        assertEquals(SwitchSetting(false) to SwitchSetting(false), vm.ui.value.shareBattery to vm.ui.value.wifiRangeExtender)
+        vm.viewModelScope.cancel()
     }
 
     @Test

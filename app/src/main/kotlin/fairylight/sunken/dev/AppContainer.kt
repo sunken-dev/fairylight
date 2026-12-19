@@ -183,10 +183,9 @@ class AppContainer(
     /** Starts and stops [wifiLink] with the mesh, as the setting and the phone allow. */
     val wifiRunner: WifiAwareRunner<*> get() = wifi.runner
 
-    /** The Wi-Fi range extender setting (Settings); null on phones that cannot offer it. */
-    val wifiRangeExtender: StateFlow<Boolean?> by lazy {
-        if (wifi.runner.supported) settings.wifiRangeExtender.map<Boolean, Boolean?> { it }.stateIn(appScope, SharingStarted.Eagerly, true)
-        else MutableStateFlow(null)
+    /** The Wi-Fi range extender setting (Settings), null until it has been read; no flow at all on phones that cannot offer it. */
+    val wifiRangeExtender: StateFlow<Boolean?>? by lazy {
+        if (wifi.runner.supported) settings.wifiRangeExtender.map<Boolean, Boolean?> { it }.stateIn(appScope, SharingStarted.Eagerly, null) else null
     }
 
     val realNode = MeshNode(selfId, CombinedRadio(listOf(radio, wifi.link), appScope), MeshStore(clock), appScope, random)
@@ -262,9 +261,9 @@ class AppContainer(
         settings.alertPrefs.stateIn(appScope, SharingStarted.Eagerly, AlertPrefs())
     }
 
-    /** Whether heartbeats carry this phone's battery level (Settings). */
-    val shareBattery: StateFlow<Boolean> by lazy {
-        settings.shareBattery.stateIn(appScope, SharingStarted.Eagerly, true)
+    /** Whether heartbeats carry this phone's battery level (Settings); null until it has been read. */
+    val shareBattery: StateFlow<Boolean?> by lazy {
+        settings.shareBattery.map<Boolean, Boolean?> { it }.stateIn(appScope, SharingStarted.Eagerly, null)
     }
 
     /** The zone this phone serves as an anchor tonight; null when it is no anchor (or not known yet). */

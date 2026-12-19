@@ -56,6 +56,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -96,10 +97,10 @@ fun SettingsScreen(
     onSwitchToGuest: (() -> Unit)? = null,
     onSwitchToTeam: (() -> Unit)? = null,
     /** Whether this team phone shares its battery level; null hides the switch (no team phone). */
-    shareBattery: Boolean? = null,
+    shareBattery: SwitchSetting? = null,
     onShareBattery: (Boolean) -> Unit = {},
     /** Whether the mesh also runs over Wi-Fi; null hides the switch (no Wi-Fi Aware on this phone). */
-    wifiRangeExtender: Boolean? = null,
+    wifiRangeExtender: SwitchSetting? = null,
     onWifiRangeExtender: (Boolean) -> Unit = {},
     /** How tonight's event lets guests identify themselves; non-null shows "Tonight's event" with the number given ahead. */
     wristIdentity: GuestIdentity? = null,
@@ -164,23 +165,21 @@ fun SettingsScreen(
                     SettingsRow(Icons.Filled.AccountCircle, stringResource(R.string.settings_team_mode), stringResource(R.string.settings_team_mode_summary), onSwitchToTeam)
                 }
                 if (shareBattery != null) {
-                    ListItem(
-                        leadingContent = { IconBadge(ImageVector.vectorResource(R.drawable.ic_battery), MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer) },
-                        headlineContent = { Text(stringResource(R.string.settings_share_battery)) },
-                        supportingContent = { Text(stringResource(R.string.settings_share_battery_summary)) },
-                        trailingContent = { Switch(checked = shareBattery, onCheckedChange = null) },
-                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                        modifier = Modifier.toggleable(value = shareBattery, role = Role.Switch, onValueChange = onShareBattery),
+                    SettingsSwitchRow(
+                        ImageVector.vectorResource(R.drawable.ic_battery),
+                        stringResource(R.string.settings_share_battery),
+                        stringResource(R.string.settings_share_battery_summary),
+                        shareBattery,
+                        onShareBattery,
                     )
                 }
                 if (wifiRangeExtender != null) {
-                    ListItem(
-                        leadingContent = { IconBadge(ImageVector.vectorResource(R.drawable.ic_wifi), MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer) },
-                        headlineContent = { Text(stringResource(R.string.settings_wifi_range_extender)) },
-                        supportingContent = { Text(stringResource(R.string.settings_wifi_range_extender_summary)) },
-                        trailingContent = { Switch(checked = wifiRangeExtender, onCheckedChange = null) },
-                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                        modifier = Modifier.toggleable(value = wifiRangeExtender, role = Role.Switch, onValueChange = onWifiRangeExtender),
+                    SettingsSwitchRow(
+                        ImageVector.vectorResource(R.drawable.ic_wifi),
+                        stringResource(R.string.settings_wifi_range_extender),
+                        stringResource(R.string.settings_wifi_range_extender_summary),
+                        wifiRangeExtender,
+                        onWifiRangeExtender,
                     )
                 }
                 if (onUseAsAnchor != null) {
@@ -289,6 +288,32 @@ internal fun SettingsGroup(title: String, content: @Composable () -> Unit) {
     ) {
         Column(Modifier.padding(vertical = 4.dp)) { content() }
     }
+}
+
+/**
+ * A row with a switch, laid out like [SettingsRow]. While the stored choice is read the switch
+ * keeps its place unseen and the row cannot be toggled, so nothing moves or flips once it is known.
+ */
+@Composable
+private fun SettingsSwitchRow(icon: ImageVector, title: String, summary: String, setting: SwitchSetting, onChange: (Boolean) -> Unit) {
+    val on = setting.on
+    ListItem(
+        leadingContent = { IconBadge(icon, MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer) },
+        supportingContent = { Text(summary) },
+        trailingContent = {
+            if (on == null) {
+                Switch(checked = false, onCheckedChange = null, modifier = Modifier.alpha(0f))
+            } else {
+                Switch(checked = on, onCheckedChange = null)
+            }
+        },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        modifier = if (on == null) {
+            Modifier.semantics(mergeDescendants = true) {}
+        } else {
+            Modifier.toggleable(value = on, role = Role.Switch, onValueChange = onChange)
+        },
+    ) { Text(title) }
 }
 
 @Composable
