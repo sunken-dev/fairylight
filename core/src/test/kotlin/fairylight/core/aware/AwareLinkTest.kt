@@ -176,6 +176,32 @@ class AwareLinkTest {
     }
 
     @Test
+    fun a_presence_lost_on_a_new_handle_is_sent_there_again_until_one_gets_through() = runTest {
+        val air = air()
+        val a = phone(air, 1)
+        val b = phone(air, 2)
+        runCurrent()
+        val sent = b.say()
+        advanceTo(1_500)
+        val metAt = testScheduler.currentTime
+
+        air.link(a.address, b.address, discovered = false)
+        air.discover(from = b.address, to = a.address)
+        runCurrent()
+        advanceTimeBy(50)
+        // Every attempt of the presence b sends through the handle it now finds a under is lost.
+        var lost = 0
+        air.blocks = { from, _, frame ->
+            (from == b.address && frame?.kind == FrameKind.PRESENCE && lost < AwareTiming.SEND_ATTEMPTS).also { if (it) lost++ }
+        }
+        air.discover(from = a.address, to = b.address)
+        advanceTo(metAt + 2_000)
+
+        assertEquals(AwareTiming.SEND_ATTEMPTS, lost)
+        assertEquals(listOf(sent.id), a.ids())
+    }
+
+    @Test
     fun a_neighbour_heard_on_a_new_handle_is_told_this_phones_presence_there_at_once() = runTest {
         val air = air()
         val a = phone(air, 1)

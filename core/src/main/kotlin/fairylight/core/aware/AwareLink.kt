@@ -182,9 +182,10 @@ class AwareLink<R>(
 
     /**
      * Publishes the own presence on every tick, so the port starts sessions again that ended
-     * unnoticed; tells neighbours on change and every [AwareTiming.PRESENCE_EVERY_MILLIS], and lets
-     * silent ones go. A failing publish is retried on the next tick, logged at most once a minute,
-     * and stops none of the rest.
+     * unnoticed; tells neighbours on change and every [AwareTiming.PRESENCE_EVERY_MILLIS], and on
+     * every tick those whose newest handle no presence got through on yet; lets silent ones go. A
+     * failing publish is retried on the next tick, logged at most once a minute, and stops none of
+     * the rest.
      */
     private suspend fun tickLoop() {
         var announced: ByteArray? = null
@@ -224,7 +225,7 @@ class AwareLink<R>(
                     val gone = neighbours.expire(now, tag)
                     gone.forEach(::leave)
                     if (gone.isNotEmpty()) updatePeers()
-                    if (due) senders.values.map { it.sender } else emptyList()
+                    neighbours.all.filter { due || it.ref !in it.told }.mapNotNull { senders[it.peer]?.sender }
                 }
                 if (frame != null) targets.forEach { it.offerPresence(frame) }
             }
@@ -410,9 +411,14 @@ class AwareLink<R>(
         _stats.update { it.copy(neighbours = neighbours.all.size) }
     }
 
+    /** Sends [frame] through [peer]'s newest handle; a presence that gets through marks the handle as told. */
     private suspend fun sendTo(peer: PeerId, frame: ByteArray): Boolean {
         val ref = lock.withLock { neighbours[peer]?.ref } ?: return false
-        return port.send(ref, frame)
+        val sent = port.send(ref, frame)
+        if (sent && AwareFrames.parse(frame)?.kind == FrameKind.PRESENCE) {
+            lock.withLock { neighbours[peer]?.takeIf { ref in it.refs }?.told?.add(ref) }
+        }
+        return sent
     }
 
     private fun counted(sent: Boolean) {

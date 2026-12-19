@@ -6,14 +6,17 @@ import fairylight.core.ble.PresenceAdvert
 /**
  * The phones this phone hears over Wi-Fi Aware as neighbours, by peer id, at most
  * [MAX_NEIGHBOURS]. Each keeps its newest presence, the handles it was heard from (newest last,
- * at most [MAX_REFS]), when any frame of it was last heard, and the transfers it is sending this
- * phone. Frames from a handle no neighbour has wait as strays, the newest [MAX_STRAYS] for
+ * at most [MAX_REFS]) and those of them a presence of this phone got through on, when any frame
+ * of it was last heard, and the transfers it is sending this phone. Frames from a handle no neighbour has wait as strays, the newest [MAX_STRAYS] for
  * [STRAY_MILLIS], until a presence ties the handle to a neighbour. Who may be a neighbour is the
  * owner's call; not thread-safe, the owner guards it.
  */
 internal class AwareNeighbours<R> {
     class Neighbour<R>(val peer: PeerId, var presence: PresenceAdvert, var lastHeard: Long) {
         internal val refs = ArrayDeque<R>()
+
+        /** The handles among [refs] a presence of this phone got through on, so the neighbour knows this phone there. */
+        internal val told = HashSet<R>()
         private val open = LinkedHashMap<Pair<FrameKind, Int>, Assembling>()
         private val done = LinkedHashMap<Pair<FrameKind, Int>, Long>()
 
@@ -66,7 +69,9 @@ internal class AwareNeighbours<R> {
     fun heard(ref: R, presence: PresenceAdvert, now: Long): List<PeerId> {
         val left = mutableListOf<PeerId>()
         for (other in table.values) {
-            if (other.peer != presence.peer && other.refs.remove(ref) && other.refs.isEmpty()) left += other.peer
+            if (other.peer == presence.peer || !other.refs.remove(ref)) continue
+            other.told.remove(ref)
+            if (other.refs.isEmpty()) left += other.peer
         }
         left.forEach(table::remove)
         val neighbour = table.getOrPut(presence.peer) { Neighbour(presence.peer, presence, now) }
@@ -74,7 +79,7 @@ internal class AwareNeighbours<R> {
         neighbour.lastHeard = now
         neighbour.refs.remove(ref)
         neighbour.refs.addLast(ref)
-        if (neighbour.refs.size > MAX_REFS) neighbour.refs.removeFirst()
+        if (neighbour.refs.size > MAX_REFS) neighbour.told.remove(neighbour.refs.removeFirst())
         if (table.size > MAX_NEIGHBOURS) {
             val quietest = table.values.filter { it !== neighbour }.minBy { it.lastHeard }
             table.remove(quietest.peer)
