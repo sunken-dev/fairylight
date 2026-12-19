@@ -10,11 +10,13 @@ import fairylight.sunken.dev.newTestAead
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -97,7 +99,8 @@ class TeamChatStoreTest {
 
             override fun decrypt(ciphertext: ByteArray, associatedData: ByteArray): ByteArray = key.decrypt(ciphertext, associatedData)
         }
-        val writer = CoroutineScope(Dispatchers.IO)
+        val writes = SupervisorJob()
+        val writer = CoroutineScope(Dispatchers.IO + writes)
         val session = Executors.newSingleThreadExecutor()
         try {
             val store = TeamChatStore(file, lazyOf(slow), writer).apply {
@@ -112,7 +115,13 @@ class TeamChatStoreTest {
         } finally {
             finish.countDown()
             session.shutdownNow()
-            writer.cancel()
+            // The write ends before the test does, so nothing lands in the temporary folder afterwards.
+            runBlocking {
+                withTimeout(5_000) {
+                    writes.complete()
+                    writes.join()
+                }
+            }
         }
     }
 
@@ -368,13 +377,14 @@ class TeamChatStoreTest {
         val takenBack = TeamMessage.BroadcastDelete(secret.id, 100_010, member = 1)
         val others = (2..11).map { TeamMessage.Broadcast(MessageId(it.toLong()), 50_000L + it, "Other $it", "Sam", member = 2) }
         val reactions = others.flatMap { m ->
-            (0 until TeamChatStore.MAX_CHANGES / 10).map { r -> TeamMessage.BroadcastReaction(m.id, 60_000L + r, member = 10L + r, name = "Sam", emoji = "👍") }
+            (0..TeamChatStore.MAX_CHANGES / 10).map { r -> TeamMessage.BroadcastReaction(m.id, 60_000L + r, member = 10L + r, name = "Sam", emoji = "👍") }
         }
         val all = others + takenBack + reactions + secret
         opened().apply { all.forEach { add(party, it) } }
         afterThePause()
 
         val kept = store().load(party)
+        assertEquals("beyond the bound reactions went", TeamChatStore.MAX_CHANGES, kept.count { it is TeamMessage.BroadcastReaction })
         assertTrue("live board shows it deleted", board(all).broadcasts.value.single { it.id == secret.id }.deleted)
         assertFalse("secret text on disk", kept.any { it is TeamMessage.Broadcast && it.text == "Secret words" })
         assertTrue("restored board shows it deleted", board(kept).broadcasts.value.single { it.id == secret.id }.deleted)
