@@ -534,6 +534,8 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                 val vm = viewModel {
                     DebugViewModel(
                         radio = container.radio,
+                        wifiState = container.wifiRunner.state,
+                        wifiStats = container.wifiLink.stats,
                         stored = { container.realNode.storedCount },
                         digest = { container.realNode.digest.value },
                         messages = container::recentMessages,
@@ -604,6 +606,7 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                         settings = container.settings,
                         profile = container.userProfileState,
                         shareBattery = container.shareBattery,
+                        wifiRangeExtender = container.wifiRangeExtender,
                         wristNumber = container.savedWristNumber,
                         switchToGuest = container::switchToGuest,
                         leaveEvent = container::leaveEvent,
@@ -672,6 +675,8 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                     onUseAsAnchor = if (beaconZones != null) ({ pickingAnchor = true }) else null,
                     shareBattery = settingsUi.shareBattery,
                     onShareBattery = vm::setShareBattery,
+                    wifiRangeExtender = settingsUi.wifiRangeExtender,
+                    onWifiRangeExtender = vm::setWifiRangeExtender,
                     onSwitchToGuest = if (settingsUi.canSwitchToGuest) vm::switchToGuest else null,
                     onSwitchToTeam = if (settingsUi.canSwitchToTeam) vm::switchToTeam else null,
                     profile = settingsUi.profile?.display,

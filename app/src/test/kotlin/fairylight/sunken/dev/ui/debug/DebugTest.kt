@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import fairylight.core.PeerId
 import fairylight.core.ble.Trend
+import fairylight.core.aware.AwareStats
 import fairylight.sunken.dev.ui.theme.FairylightTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -54,6 +55,16 @@ class DebugTest {
         assertEquals(listOf(PeerId(2), PeerId(1)), rows.map { it.peer })
         assertEquals(60L, rows[1].secondsSinceSync)
         assertEquals(null, rows[0].secondsSinceSync)
+    }
+
+    @Test
+    fun the_debug_screen_shows_the_wifi_line() {
+        rule.setContent {
+            FairylightTheme {
+                WifiLine("running", AwareStats(running = true, neighbours = 2, framesSent = 15, framesFailed = 3))
+            }
+        }
+        rule.onNodeWithText("wifi: running · neighbours 2 · sent 15 · failed 3").assertIsDisplayed()
     }
 
     @Test

@@ -7,6 +7,7 @@ import fairylight.sunken.dev.team.NoteCenter
 import kotlinx.coroutines.flow.first
 import fairylight.sunken.dev.team.AlertPrefs
 import android.content.Context
+import android.os.Build
 import android.os.SystemClock
 import android.util.Log
 import com.google.crypto.tink.Aead
@@ -21,6 +22,12 @@ import fairylight.core.GuestPhase
 import fairylight.core.MeshNode
 import fairylight.core.MeshStore
 import fairylight.core.MonotonicClock
+import fairylight.core.CombinedRadio
+import fairylight.core.aware.AwareLink
+import fairylight.core.aware.AwarePort
+import fairylight.sunken.dev.wifi.AndroidAwarePort
+import fairylight.sunken.dev.wifi.WifiAwareRunner
+import fairylight.sunken.dev.wifi.hasWifiAware
 import fairylight.core.PeerId
 import fairylight.core.followNode
 import fairylight.core.practice.PracticeSession
@@ -100,6 +107,8 @@ class AppContainer(
     settingsStore: DataStore<Preferences> = context.applicationContext.settingsDataStore,
     /** Where the event, the open call and the taken-back calls are kept. */
     filesDir: File = context.filesDir,
+    /** The Wi-Fi Aware port of the mesh's second radio; null uses this phone's own ([AndroidAwarePort]). */
+    wifiPort: AwarePort<*>? = null,
 ) {
     private val announceEventEnded: (String) -> Unit = onEventEnded ?: EventEndedNotifier(context.applicationContext)::show
     val techLog = TechLog(File(context.noBackupFilesDir, "tech"), writer = io.limitedParallelism(1))
@@ -143,7 +152,65 @@ class AppContainer(
         answerUwb = { uwbResponder.answer(it) },
     )
 
-    val realNode = MeshNode(selfId, radio, MeshStore(clock), appScope, random).also(radio::attach)
+    /** The Wi-Fi link and the runner that keeps it going while Wi-Fi Aware may be used. */
+    private class Wifi<R>(val link: AwareLink<R>, val runner: WifiAwareRunner<R>)
+
+    private fun <R> wifiOver(port: AwarePort<R>, context: Context): Wifi<R> {
+        val link = AwareLink(
+            clock = clock,
+            scope = appScope,
+            port = port,
+            ownEvent = { events.mode.value.event?.eventId },
+            ownAlertOpen = { advertisesOpenCall(realTracker.state.value, clock.nowMillis()) },
+            anchorZone = { anchorZone.value },
+            log = {
+                Log.i(LOG_TAG, it)
+                techLog.log("wifi", it)
+            },
+            random = random.asKotlinRandom(),
+        )
+        val runner = WifiAwareRunner(
+            context.applicationContext,
+            link,
+            settings.wifiRangeExtender,
+            appScope,
+            log = {
+                Log.i(LOG_TAG, it)
+                techLog.log("wifi", it)
+            },
+        )
+        return Wifi(link, runner)
+    }
+
+    private val wifi: Wifi<*> = wifiOver(
+        wifiPort ?: AndroidAwarePort(context.applicationContext) {
+            Log.i(LOG_TAG, it)
+            techLog.log("wifi", it)
+        },
+        context,
+    )
+
+    /** The mesh's Wi-Fi radio, beside [radio]; idle until [wifiRunner] (or a test) starts it. */
+    val wifiLink: AwareLink<*> get() = wifi.link
+
+    /** Starts and stops [wifiLink] with the mesh, as the setting and the phone allow. */
+    val wifiRunner: WifiAwareRunner<*> get() = wifi.runner
+
+    /** Whether this phone can run the Wi-Fi range extender at all (Android 13 or later with Wi-Fi Aware). */
+    val wifiAwareHere: Boolean =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && hasWifiAware(context.packageManager)
+
+    /** The Wi-Fi range extender setting (Settings); null on phones that cannot offer it. */
+    val wifiRangeExtender: StateFlow<Boolean?> by lazy {
+        if (wifiAwareHere) settings.wifiRangeExtender.map<Boolean, Boolean?> { it }.stateIn(appScope, SharingStarted.Eagerly, true)
+        else MutableStateFlow(null)
+    }
+
+    val realNode = MeshNode(selfId, CombinedRadio(listOf(radio, wifi.link), appScope), MeshStore(clock), appScope, random)
+        .also { node ->
+            radio.attach(node)
+            wifi.link.attach(node)
+        }
 
     /** Without an event code replies cannot be verified and alerts stay "Sent". */
     val realTracker = GuestAlertTracker(clock, verifier = null).also { appScope.followNode(it, realNode) }

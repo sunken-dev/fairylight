@@ -6,6 +6,7 @@ import com.google.crypto.tink.Aead
 import com.google.crypto.tink.KeysetHandle
 import com.google.crypto.tink.aead.PredefinedAeadParameters
 import fairylight.core.MonotonicClock
+import fairylight.core.aware.AwarePort
 import fairylight.sunken.dev.crypto.EventKeys
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -28,6 +29,7 @@ fun virtualTimeContainer(
     onEventEnded: (String) -> Unit = {},
     wallStart: Long = 1_000_000_000_000L,
     wallClock: () -> Long = { wallStart + dispatcher.scheduler.currentTime },
+    wifiPort: AwarePort<*>? = null,
 ) = AppContainer(
     context,
     storageAead,
@@ -38,4 +40,5 @@ fun virtualTimeContainer(
     wallClock = wallClock,
     settingsStore = PreferenceDataStoreFactory.create(scope = CoroutineScope(dispatcher + job)) { storageDir.resolve("settings.preferences_pb") },
     filesDir = storageDir,
+    wifiPort = wifiPort,
 )

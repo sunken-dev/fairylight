@@ -42,6 +42,7 @@ import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fairylight.sunken.dev.BuildConfig
 import fairylight.sunken.dev.R
+import fairylight.core.aware.AwareStats
 import fairylight.sunken.dev.service.TechLog
 import fairylight.sunken.dev.setup.hasUwb
 import fairylight.sunken.dev.setup.requiredPermissions
@@ -76,6 +77,7 @@ fun DebugScreen(viewModel: DebugViewModel, techLog: TechLog, onBack: () -> Unit)
                         "secondSet=${ui.radio.secondAdvertisingSet} failures=${ui.transmitFailures}",
                 )
             }
+            item { WifiLine(ui.wifiState, ui.wifi) }
             item { Line("messages=${ui.storedMessages} digest=${"%08x".format(ui.digest)}") }
             item { Section(stringResource(R.string.debug_peers)) }
             if (ui.peers.isEmpty()) item { Line(stringResource(R.string.debug_no_peers)) }
@@ -104,6 +106,12 @@ private fun Section(text: String) {
         style = MaterialTheme.typography.titleMedium,
         modifier = Modifier.padding(top = 16.dp, bottom = 4.dp).semantics { heading() },
     )
+}
+
+/** The Wi-Fi link in one line: the runner's state and the link's counters. */
+@Composable
+internal fun WifiLine(state: String, stats: AwareStats) {
+    Line("wifi: $state · neighbours ${stats.neighbours} · sent ${stats.framesSent} · failed ${stats.framesFailed}")
 }
 
 @Composable

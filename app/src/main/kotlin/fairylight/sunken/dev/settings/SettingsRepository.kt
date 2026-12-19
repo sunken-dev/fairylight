@@ -98,6 +98,11 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
 
     suspend fun setShareBattery(share: Boolean) = dataStore.edit { it[SHARE_BATTERY] = share }
 
+    /** Whether the mesh also runs over Wi-Fi Aware (Settings); on unless switched off. */
+    val wifiRangeExtender: Flow<Boolean> = stored.map { it[WIFI_RANGE_EXTENDER] ?: true }
+
+    suspend fun setWifiRangeExtender(on: Boolean) = dataStore.edit { it[WIFI_RANGE_EXTENDER] = on }
+
     /** The emojis this phone reacted with last, newest first: [RECENT_REACTIONS] of them, the defaults until then. */
     val recentReactions: Flow<List<String>> = stored.map { recentOf(it) }
 
@@ -255,6 +260,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         val TEAM_BUSY_EVENT = intPreferencesKey("team_busy_event")
         val TEAM_BUSY = booleanPreferencesKey("team_busy")
         val SHARE_BATTERY = booleanPreferencesKey("share_battery")
+        val WIFI_RANGE_EXTENDER = booleanPreferencesKey("wifi_range_extender")
         val RECENT_REACTIONS_KEY = stringPreferencesKey("recent_reactions")
         const val RECENT_REACTIONS = 3
 

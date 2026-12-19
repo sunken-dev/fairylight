@@ -25,6 +25,7 @@ class SettingsScreenTest {
         switchToGuest: Boolean = false,
         switchToTeam: Boolean = false,
         shareBattery: Boolean? = null,
+        wifiRangeExtender: Boolean? = null,
         wristIdentity: fairylight.core.event.GuestIdentity? = null,
         wristNumber: String = "",
     ) {
@@ -36,6 +37,8 @@ class SettingsScreenTest {
                     onSwitchToTeam = if (switchToTeam) ({ calls += "team mode" }) else null,
                     shareBattery = shareBattery,
                     onShareBattery = { calls += "battery $it" },
+                    wifiRangeExtender = wifiRangeExtender,
+                    onWifiRangeExtender = { calls += "wifi $it" },
                     onAlertSettings = { calls += "alert settings" },
                     onShareApp = { calls += "share app" },
                     onBack = {},
@@ -177,6 +180,37 @@ class SettingsScreenTest {
         show(EventSettingsState.TEAM, shareBattery = true)
         rule.onNodeWithText("Share battery level").performScrollTo().performClick()
         assertEquals(listOf("battery false"), calls)
+    }
+
+    @Test
+    fun the_settings_show_the_wifi_toggle_only_where_wifi_aware_exists() {
+        show(EventSettingsState.GUEST)
+        rule.onNodeWithText("Alert sound").performScrollTo()
+        rule.onNodeWithText("Wi-Fi range extender").assertDoesNotExist()
+
+    }
+
+    @Test
+    fun a_guest_can_switch_the_wifi_range_extender_off() {
+        show(EventSettingsState.GUEST, wifiRangeExtender = true)
+        rule.onNodeWithText("Wi-Fi range extender").performScrollTo().performClick()
+        assertEquals(listOf("wifi false"), calls)
+    }
+
+    @Test
+    fun a_team_phone_can_switch_the_wifi_range_extender_on() {
+        show(EventSettingsState.TEAM, wifiRangeExtender = false)
+        rule.onNodeWithText("Wi-Fi range extender").performScrollTo().performClick()
+        assertEquals(listOf("wifi true"), calls)
+    }
+
+    @Test
+    fun the_wifi_toggle_has_the_text_of_the_other_rows() {
+        show(EventSettingsState.TEAM, shareBattery = true, wifiRangeExtender = true)
+        rule.onNodeWithText("Phones also pass calls on over Wi-Fi and reach further. Uses a little more battery.").performScrollTo().assertExists()
+        val battery = rule.onNodeWithText("Share battery level").performScrollTo().getBoundsInRoot().left
+        val wifi = rule.onNodeWithText("Wi-Fi range extender").performScrollTo().getBoundsInRoot().left
+        assertEquals(battery, wifi)
     }
 
     @Test

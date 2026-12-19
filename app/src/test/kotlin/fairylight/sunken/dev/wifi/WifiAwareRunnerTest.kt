@@ -73,7 +73,7 @@ class WifiAwareRunnerTest {
         }
     }
 
-    private class Phone(val runner: WifiAwareRunner, val link: AwareLink<AwareRef>, val port: SilentPort, val setting: MutableStateFlow<Boolean>) {
+    private class Phone(val runner: WifiAwareRunner<AwareRef>, val link: AwareLink<AwareRef>, val port: SilentPort, val setting: MutableStateFlow<Boolean>) {
         val linkRunning: Boolean get() = link.stats.value.running
         val state: String get() = runner.state.value
     }

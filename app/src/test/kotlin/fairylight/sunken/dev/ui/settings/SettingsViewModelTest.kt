@@ -20,6 +20,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -62,11 +63,12 @@ class SettingsViewModelTest {
         PreferenceDataStoreFactory.create(scope = CoroutineScope(dispatcher + writes)) { tmp.root.resolve("settings.preferences_pb") },
     )
 
-    private fun TestScope.viewModel() = SettingsViewModel(
+    private fun TestScope.viewModel(wifiRangeExtender: StateFlow<Boolean?> = MutableStateFlow(null)) = SettingsViewModel(
         events = events,
         settings = settings,
         profile = MutableStateFlow(ProfileState.Loaded(null)),
         shareBattery = MutableStateFlow(true),
+        wifiRangeExtender = wifiRangeExtender,
         wristNumber = MutableStateFlow(null),
         switchToGuest = { switchSucceeds },
         leaveEvent = { events.leave() },
@@ -99,6 +101,22 @@ class SettingsViewModelTest {
         assertEquals(null, vm.ui.value.beaconZones)
         assertEquals(null, vm.ui.value.shareBattery)
         vm.viewModelScope.cancel()
+    }
+
+    @Test
+    fun the_wifi_setting_is_shown_only_when_the_phone_offers_it() = runTest(dispatcher) {
+        val without = viewModel()
+        val setting = MutableStateFlow<Boolean?>(true)
+        val with = viewModel(setting)
+        advanceUntilIdle()
+
+        assertEquals(null, without.ui.value.wifiRangeExtender)
+        assertEquals(true, with.ui.value.wifiRangeExtender)
+        setting.value = false
+        advanceUntilIdle()
+        assertEquals(false, with.ui.value.wifiRangeExtender)
+        without.viewModelScope.cancel()
+        with.viewModelScope.cancel()
     }
 
     @Test

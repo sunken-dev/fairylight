@@ -70,6 +70,7 @@ class MeshService : Service() {
             return START_NOT_STICKY
         }
         container.radio.start()
+        container.wifiRunner.start()
         if (loop == null) loop = container.appScope.launch { keepAlive() }
         if (ringing == null) ringing = container.appScope.launch { ringWhileNeeded() }
         container.techLog.log("service", "started")
@@ -82,6 +83,7 @@ class MeshService : Service() {
         ringing?.cancel()
         ringing = null
         ringer.stop()
+        container.wifiRunner.stop()
         container.radio.stop()
         container.techLog.log("service", "stopped")
         super.onDestroy()

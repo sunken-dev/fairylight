@@ -42,9 +42,9 @@ fun hasWifiAware(pm: PackageManager): Boolean = pm.hasSystemFeature(PackageManag
  * is checked again every [PERMISSION_RECHECK_MILLIS]. [state] is for the debug screen: "off",
  * "not supported", "no permission", "Wi-Fi off" or "running".
  */
-class WifiAwareRunner(
+class WifiAwareRunner<R>(
     private val context: Context,
-    private val link: AwareLink<AwareRef>,
+    private val link: AwareLink<R>,
     private val setting: Flow<Boolean>,
     private val scope: CoroutineScope,
     private val log: (String) -> Unit,

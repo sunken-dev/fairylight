@@ -30,6 +30,8 @@ data class SettingsUi(
     val event: EventSettingsState = EventSettingsState.NONE,
     val profile: UserProfile? = null,
     val shareBattery: Boolean? = null,
+    /** The Wi-Fi range extender setting; null on phones without Wi-Fi Aware. */
+    val wifiRangeExtender: Boolean? = null,
     val canSwitchToGuest: Boolean = false,
     val canSwitchToTeam: Boolean = false,
     val beaconZones: List<String>? = null,
@@ -49,6 +51,7 @@ class SettingsViewModel(
     private val settings: SettingsRepository,
     profile: StateFlow<ProfileState>,
     shareBattery: StateFlow<Boolean>,
+    wifiRangeExtender: StateFlow<Boolean?>,
     wristNumber: StateFlow<String?>,
     private val switchToGuest: suspend () -> Boolean,
     private val leaveEvent: suspend () -> Unit,
@@ -60,10 +63,10 @@ class SettingsViewModel(
     val messages: Flow<SettingsMessage> = _messages.receiveAsFlow()
 
     /** Starts from the current values, so the first frame already shows the right settings. */
-    val ui: StateFlow<SettingsUi> = combine(events.mode, profile, shareBattery, wristNumber, ::uiOf)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), uiOf(events.mode.value, profile.value, shareBattery.value, wristNumber.value))
+    val ui: StateFlow<SettingsUi> = combine(events.mode, profile, shareBattery, wifiRangeExtender, wristNumber, ::uiOf)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), uiOf(events.mode.value, profile.value, shareBattery.value, wifiRangeExtender.value, wristNumber.value))
 
-    private fun uiOf(mode: EventMode, me: ProfileState, battery: Boolean, number: String?): SettingsUi {
+    private fun uiOf(mode: EventMode, me: ProfileState, battery: Boolean, wifi: Boolean?, number: String?): SettingsUi {
         val team = mode as? EventMode.Team
         val guest = mode as? EventMode.Guest
         return SettingsUi(
@@ -74,6 +77,7 @@ class SettingsViewModel(
             },
             profile = (me as? ProfileState.Loaded)?.profile,
             shareBattery = battery.takeIf { team != null },
+            wifiRangeExtender = wifi,
             canSwitchToGuest = team != null,
             canSwitchToTeam = guest?.keptTeam != null,
             beaconZones = team?.team?.event?.zones,
@@ -86,6 +90,8 @@ class SettingsViewModel(
     fun saveProfile(profile: UserProfile) = write { settings.setUserProfile(profile) }
 
     fun setShareBattery(share: Boolean) = write { settings.setShareBattery(share) }
+
+    fun setWifiRangeExtender(on: Boolean) = write { settings.setWifiRangeExtender(on) }
 
     fun switchToGuest() = write { if (!switchToGuest.invoke()) _messages.trySend(SettingsMessage.SWITCH_FAILED) }
 

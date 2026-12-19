@@ -656,6 +656,8 @@
     </plurals>
     <string name="settings_share_battery">Akkustand teilen</string>
     <string name="settings_share_battery_summary">Das Team sieht den Akku dieses Handys</string>
+    <string name="settings_wifi_range_extender">WLAN-Reichweite</string>
+    <string name="settings_wifi_range_extender_summary">Handys geben Rufe auch über WLAN weiter und erreichen mehr. Braucht etwas mehr Akku.</string>
     <string name="battery_percent">%1$d %%</string>
     <string name="battery_percent_charging">%1$d %% · lädt</string>
     <string name="battery_description">Akku %1$d %%</string>

@@ -98,6 +98,9 @@ fun SettingsScreen(
     /** Whether this team phone shares its battery level; null hides the switch (no team phone). */
     shareBattery: Boolean? = null,
     onShareBattery: (Boolean) -> Unit = {},
+    /** Whether the mesh also runs over Wi-Fi; null hides the switch (no Wi-Fi Aware on this phone). */
+    wifiRangeExtender: Boolean? = null,
+    onWifiRangeExtender: (Boolean) -> Unit = {},
     /** How tonight's event lets guests identify themselves; non-null shows "Tonight's event" with the number given ahead. */
     wristIdentity: GuestIdentity? = null,
     wristNumber: String = "",
@@ -168,6 +171,16 @@ fun SettingsScreen(
                         trailingContent = { Switch(checked = shareBattery, onCheckedChange = null) },
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                         modifier = Modifier.toggleable(value = shareBattery, role = Role.Switch, onValueChange = onShareBattery),
+                    )
+                }
+                if (wifiRangeExtender != null) {
+                    ListItem(
+                        leadingContent = { IconBadge(ImageVector.vectorResource(R.drawable.ic_wifi), MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer) },
+                        headlineContent = { Text(stringResource(R.string.settings_wifi_range_extender)) },
+                        supportingContent = { Text(stringResource(R.string.settings_wifi_range_extender_summary)) },
+                        trailingContent = { Switch(checked = wifiRangeExtender, onCheckedChange = null) },
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                        modifier = Modifier.toggleable(value = wifiRangeExtender, role = Role.Switch, onValueChange = onWifiRangeExtender),
                     )
                 }
                 if (onUseAsAnchor != null) {

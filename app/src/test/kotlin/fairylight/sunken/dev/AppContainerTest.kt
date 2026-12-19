@@ -13,6 +13,12 @@ import fairylight.core.GuestPhase
 import fairylight.core.MessageId
 import fairylight.core.PeerId
 import fairylight.core.TeamHeartbeat
+import fairylight.core.aware.AwareEvent
+import fairylight.core.aware.AwarePort
+import fairylight.core.ble.Adverts
+import fairylight.core.ble.PresenceAdvert
+import fairylight.core.ble.eventTag
+import kotlinx.coroutines.flow.MutableSharedFlow
 import fairylight.core.ZoneId
 import fairylight.core.event.CodeFormat
 import fairylight.core.event.EventInfo
@@ -74,11 +80,12 @@ class AppContainerTest {
         aead: Aead? = newAead(),
         storageAead: () -> Aead? = { aead },
         onEventEnded: (String) -> Unit = {},
+        wifiPort: AwarePort<*>? = null,
         block: suspend TestScope.(AppContainer) -> Unit,
     ) = runTest(dispatcher) {
         val containerJob = Job()
         try {
-            val container = virtualTimeContainer(context, dispatcher, containerJob, tmp.root, storageAead, onEventEnded, wallClock = { wall })
+            val container = virtualTimeContainer(context, dispatcher, containerJob, tmp.root, storageAead, onEventEnded, wallClock = { wall }, wifiPort = wifiPort)
             block(container)
         } finally {
             containerJob.cancel()
@@ -621,6 +628,46 @@ class AppContainerTest {
         assertTrue(heard.isEmpty())
         assertTrue(container.realNode.peers.value.isEmpty())
         assertEquals(GuestPhase.IDLE, container.realTracker.state.value.phase)
+    }
+
+    /** A Wi-Fi port whose neighbours the test announces by hand. */
+    private class FakeWifiPort : AwarePort<String> {
+        override val maxMessageBytes = 255
+        val incoming = MutableSharedFlow<AwareEvent<String>>(extraBufferCapacity = 16)
+        override val events = incoming
+
+        override suspend fun publish(serviceInfo: ByteArray, eventTag: Short) {}
+
+        override suspend fun send(to: String, message: ByteArray) = true
+
+        override suspend fun stop() {}
+    }
+
+    @Test
+    fun the_mesh_node_hears_bluetooth_and_wifi() {
+        val aead = newAead()
+        storeEvent(aead, entranceText(EventKeys.newEvent(info(30))))
+        val port = FakeWifiPort()
+
+        withContainer(aead, wifiPort = port) { container ->
+            runCurrent()
+            container.wifiLink.start()
+            runCurrent()
+            val neighbour = PresenceAdvert(PeerId(77), eventTag(EventId(30)), digest = 0, ownAlertOpen = false)
+            port.incoming.emit(AwareEvent.Discovered("wifi neighbour", Adverts.encode(neighbour)))
+            runCurrent()
+
+            assertEquals(setOf(PeerId(77)), container.realNode.peers.value)
+            assertTrue(container.radio.peers.value.isEmpty())
+            assertTrue(container.wifiLink.stats.value.running)
+        }
+    }
+
+    @Test
+    fun the_wifi_link_stays_idle_until_the_mesh_service_starts_it() = withContainer { container ->
+        runCurrent()
+
+        assertFalse(container.wifiLink.stats.value.running)
     }
 
     private companion object {
