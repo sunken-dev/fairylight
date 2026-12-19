@@ -15,6 +15,7 @@ import android.net.wifi.aware.WifiAwareSession
 import android.os.Handler
 import android.os.Looper
 import fairylight.core.aware.AwareEvent
+import fairylight.core.aware.AwareFrames
 import fairylight.core.aware.AwarePort
 import fairylight.core.aware.AwareTiming
 import kotlinx.coroutines.CompletableDeferred
@@ -130,7 +131,7 @@ class AndroidAwarePort(context: Context, private val log: (String) -> Unit) : Aw
         manager.attach(attaching, handler)
         val session = awaitAnswer(attaching.attached, attaching::close) ?: fail("wifi attach failed")
         attachment = attaching
-        maxMessageBytes = manager.characteristics?.maxServiceSpecificInfoLength ?: DEFAULT_MAX_MESSAGE_BYTES
+        maxMessageBytes = awareMessageBytes(manager.characteristics?.maxServiceSpecificInfoLength)
         log("wifi attached")
         return session
     }
@@ -302,11 +303,19 @@ class AndroidAwarePort(context: Context, private val log: (String) -> Unit) : Aw
 
     private companion object {
         const val SERVICE_NAME = "fairylight-mesh"
-        const val DEFAULT_MAX_MESSAGE_BYTES = 255
         const val CALLBACK_TIMEOUT_MILLIS = 5_000L
         const val EVENT_CAPACITY = 256
     }
 }
+
+private const val DEFAULT_MAX_MESSAGE_BYTES = 255
+
+/**
+ * The size of this phone's Wi-Fi Aware messages: what Aware reports, at most 255 bytes; 255 when it
+ * reports nothing or a size that leaves no room for a frame's data.
+ */
+internal fun awareMessageBytes(reported: Int?): Int =
+    reported?.takeIf { it > AwareFrames.HEADER }?.coerceAtMost(DEFAULT_MAX_MESSAGE_BYTES) ?: DEFAULT_MAX_MESSAGE_BYTES
 
 /**
  * Sends waiting for their acknowledgement, by message id. Ids count up, so they are unique while
