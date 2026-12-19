@@ -9,10 +9,12 @@ import androidx.activity.result.ActivityResultRegistryOwner
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.core.app.ActivityOptionsCompat
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import fairylight.sunken.dev.settings.SettingsRepository
@@ -86,6 +88,24 @@ class AskForUwbTest {
 
         assertEquals(listOf<Any?>(Manifest.permission.UWB_RANGING), registry.asked)
         assertFalse(askedBeforeTheAnswer)
+    }
+
+    @Test
+    fun never_asks_once_the_answer_is_stored() {
+        runBlocking { settings.setUwbPermissionAsked(true) }
+        val registry = FakeRegistry()
+        val ask = onUwbPhone(registry)
+        var stored: Boolean? = null
+        rule.setContent {
+            ask()
+            val asked = settings.uwbPermissionAsked.collectAsStateWithLifecycle(initialValue = null).value
+            SideEffect { stored = asked }
+        }
+
+        rule.waitUntil(5_000) { stored == true }
+        rule.waitForIdle()
+
+        assertEquals(emptyList<Any?>(), registry.asked)
     }
 
     @Test
