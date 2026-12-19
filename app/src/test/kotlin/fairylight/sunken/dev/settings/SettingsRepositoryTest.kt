@@ -156,6 +156,7 @@ class SettingsRepositoryTest {
         assertFalse(repo.setupDone.first())
         assertFalse(repo.vendorStepConfirmed.first())
         assertFalse(repo.uwbPermissionAsked.first())
+        assertFalse(repo.wifiPermissionAsked.first())
     }
 
     @Test
@@ -164,11 +165,13 @@ class SettingsRepositoryTest {
             repo.setSetupDone(true)
             repo.setVendorStepConfirmed(true)
             repo.setUwbPermissionAsked(true)
+            repo.setWifiPermissionAsked(true)
         }
         withRepository { repo ->
             assertTrue(repo.setupDone.first())
             assertTrue(repo.vendorStepConfirmed.first())
             assertTrue(repo.uwbPermissionAsked.first())
+            assertTrue(repo.wifiPermissionAsked.first())
         }
     }
 

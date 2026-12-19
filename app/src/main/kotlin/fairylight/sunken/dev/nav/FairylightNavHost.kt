@@ -287,7 +287,7 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                 }
                 val ui by vm.ui.collectAsStateWithLifecycle()
                 val setup = rememberSetupStatus(container.setupChecker, container.settings)
-                fairylight.sunken.dev.ui.setup.AskForUwbOnce(container.setupChecker, container.settings)
+                fairylight.sunken.dev.ui.setup.AskForOptionalRadiosOnce(container.setupChecker, container.settings)
                 val home = viewModel {
                     fairylight.sunken.dev.ui.join.HomeViewModel(
                         mode = container.events.mode,

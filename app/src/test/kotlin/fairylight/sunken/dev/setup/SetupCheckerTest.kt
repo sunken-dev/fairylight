@@ -33,6 +33,9 @@ class SetupCheckerTest {
 
     private fun withUwb(has: Boolean) = shadowOf(app.packageManager).setSystemFeature(PackageManager.FEATURE_UWB, has)
 
+    private fun withWifiAware(has: Boolean) =
+        shadowOf(app.packageManager).setSystemFeature(PackageManager.FEATURE_WIFI_AWARE, has)
+
     @Test
     fun permissions_not_granted_are_missing() {
         val status = SetupChecker(app).status(vendorStepConfirmed = false)
@@ -92,11 +95,61 @@ class SetupCheckerTest {
     }
 
     @Test
-    fun uwb_is_asked_once_when_missing_and_never_again_after() {
-        assertTrue(shouldAskForUwb(alreadyAsked = false, missing = true))
-        assertFalse(shouldAskForUwb(alreadyAsked = true, missing = true))
-        assertFalse(shouldAskForUwb(alreadyAsked = false, missing = false))
-        assertFalse(shouldAskForUwb(alreadyAsked = null, missing = true))
+    fun a_missing_wifi_permission_never_blocks_setup() {
+        runningOn(Build.VERSION_CODES.TIRAMISU)
+        withWifiAware(true)
+        shadowOf(app).grantPermissions(*requiredPermissions(Build.VERSION_CODES.TIRAMISU).toTypedArray())
+        val checker = SetupChecker(app)
+
+        val status = checker.status(vendorStepConfirmed = true)
+
+        assertEquals(emptyList<String>(), status.missingPermissions)
+        assertEquals(listOf(Manifest.permission.NEARBY_WIFI_DEVICES), checker.permissionsToAsk())
+    }
+
+    @Test
+    fun permissions_to_ask_have_no_wifi_without_the_feature_or_below_android_13() {
+        runningOn(Build.VERSION_CODES.TIRAMISU)
+        withWifiAware(false)
+        assertFalse(Manifest.permission.NEARBY_WIFI_DEVICES in SetupChecker(app).permissionsToAsk())
+
+        runningOn(Build.VERSION_CODES.S)
+        withWifiAware(true)
+        assertFalse(Manifest.permission.NEARBY_WIFI_DEVICES in SetupChecker(app).permissionsToAsk())
+    }
+
+    @Test
+    fun wifi_is_missing_only_with_the_feature_on_android_13_without_the_permission() {
+        runningOn(Build.VERSION_CODES.TIRAMISU)
+        withWifiAware(true)
+        assertTrue(SetupChecker(app).wifiPermissionMissing())
+
+        shadowOf(app).grantPermissions(Manifest.permission.NEARBY_WIFI_DEVICES)
+        assertFalse(SetupChecker(app).wifiPermissionMissing())
+    }
+
+    @Test
+    fun wifi_is_not_missing_without_the_feature_or_below_android_13() {
+        runningOn(Build.VERSION_CODES.TIRAMISU)
+        withWifiAware(false)
+        assertFalse(SetupChecker(app).wifiPermissionMissing())
+
+        runningOn(Build.VERSION_CODES.S)
+        withWifiAware(true)
+        assertFalse(SetupChecker(app).wifiPermissionMissing())
+    }
+
+    @Test
+    fun each_optional_radio_permission_is_asked_once_when_missing_and_never_again_after() {
+        val uwb = Manifest.permission.UWB_RANGING
+        val wifi = Manifest.permission.NEARBY_WIFI_DEVICES
+        assertEquals(listOf(uwb), optionalRadioPermissionsToAsk(uwbAsked = false, uwbMissing = true, wifiAsked = true, wifiMissing = true))
+        assertEquals(listOf(wifi), optionalRadioPermissionsToAsk(uwbAsked = true, uwbMissing = true, wifiAsked = false, wifiMissing = true))
+        assertEquals(listOf(uwb, wifi), optionalRadioPermissionsToAsk(uwbAsked = false, uwbMissing = true, wifiAsked = false, wifiMissing = true))
+        assertEquals(emptyList<String>(), optionalRadioPermissionsToAsk(uwbAsked = true, uwbMissing = true, wifiAsked = true, wifiMissing = true))
+        assertEquals(emptyList<String>(), optionalRadioPermissionsToAsk(uwbAsked = false, uwbMissing = false, wifiAsked = false, wifiMissing = false))
+        assertEquals(emptyList<String>(), optionalRadioPermissionsToAsk(uwbAsked = null, uwbMissing = true, wifiAsked = false, wifiMissing = true))
+        assertEquals(emptyList<String>(), optionalRadioPermissionsToAsk(uwbAsked = false, uwbMissing = true, wifiAsked = null, wifiMissing = true))
     }
 
     @Test
