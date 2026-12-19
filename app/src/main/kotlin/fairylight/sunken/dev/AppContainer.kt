@@ -329,6 +329,12 @@ class AppContainer(
         return UwbFinder(uwbPort, radio::exchange, signer::sign, clock, random.asKotlinRandom()).also { uwbFinder = team to it }
     }
 
+    /** The finder holds the event's signing key, so it goes as soon as this phone is no longer a team phone of that event. */
+    @Synchronized
+    private fun forgetUwbFinderUnless(team: TeamCode?) {
+        if (uwbFinder?.first != team) uwbFinder = null
+    }
+
     private val _ready = MutableStateFlow(false)
 
     /**
@@ -343,6 +349,7 @@ class AppContainer(
     init {
         appScope.launch { start(context, io) }
         appScope.launch(start = CoroutineStart.UNDISPATCHED) { events.mode.collectEach(failed("event lifecycle"), lifecycle::onMode) }
+        appScope.launch { events.mode.collect { mode -> forgetUwbFinderUnless((mode as? EventMode.Team)?.team) } }
         // Notifications for team news and for messages to all guests (anchors stay quiet).
         appScope.launch {
             combine(team, anchorZone) { session, anchored -> session.takeIf { anchored == null } }

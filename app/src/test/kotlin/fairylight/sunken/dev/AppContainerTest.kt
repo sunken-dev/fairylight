@@ -284,6 +284,20 @@ class AppContainerTest {
     }
 
     @Test
+    fun leaving_the_event_lets_go_of_its_uwb_finder_and_its_signing_key() = withContainer { container ->
+        val team = container.events.createEvent(info(19))!!
+        runCurrent()
+        val beforeLeaving = container.uwbFinder()
+        container.events.leave()
+        runCurrent()
+        container.events.applyScanned(CodeFormat.encodeTeam(team), deviceSecure = true)
+        runCurrent()
+
+        assertNotNull(beforeLeaving)
+        assertNotSame(beforeLeaving, container.uwbFinder())
+    }
+
+    @Test
     fun leaving_a_team_event_ends_its_session() = withContainer { container ->
         container.events.createEvent(info(12))
         runCurrent()
