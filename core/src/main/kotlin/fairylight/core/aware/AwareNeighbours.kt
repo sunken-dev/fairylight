@@ -7,9 +7,10 @@ import fairylight.core.ble.PresenceAdvert
  * The phones this phone hears over Wi-Fi Aware as neighbours, by peer id, at most
  * [MAX_NEIGHBOURS]. Each keeps its newest presence, the handles it was heard from (newest last,
  * at most [MAX_REFS]) and those of them a presence of this phone got through on, when any frame
- * of it was last heard, and the transfers it is sending this phone. Frames from a handle no neighbour has wait as strays, the newest [MAX_STRAYS] for
- * [STRAY_MILLIS], until a presence ties the handle to a neighbour. Who may be a neighbour is the
- * owner's call; not thread-safe, the owner guards it.
+ * of it was last heard, and the transfers it is sending this phone. Frames from a handle no
+ * neighbour has wait as strays, the newest [MAX_STRAYS] for [STRAY_MILLIS], until a presence ties
+ * the handle to a neighbour. Who may be a neighbour is the owner's call; not thread-safe, the
+ * owner guards it.
  */
 internal class AwareNeighbours<R> {
     class Neighbour<R>(val peer: PeerId, var presence: PresenceAdvert, var lastHeard: Long) {
