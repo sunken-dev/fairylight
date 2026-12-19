@@ -381,6 +381,46 @@ class TeamChatStoreTest {
     }
 
     @Test
+    fun an_early_delete_survives_reactions_and_pins_waiting_for_other_messages() = runTest {
+        val secret = TeamMessage.Broadcast(MessageId(1), 100_000, "Secret words", "Kim", member = 1)
+        val takenBack = TeamMessage.BroadcastDelete(secret.id, 100_010, member = 1)
+        val absent = (2L..TeamChatStore.MAX_MESSAGES + 1L).map(::MessageId)
+        val reactions = absent.map { TeamMessage.BroadcastReaction(it, 60_000, member = 2, name = "Sam", emoji = "👍") }
+        val pins = absent.map { TeamMessage.BroadcastPin(it, 60_000, member = 2, name = "Sam", pinned = true) }
+        val all = listOf(takenBack) + reactions + pins + secret
+        opened().apply { all.forEach { add(party, it) } }
+        afterThePause()
+
+        val plain = key.decrypt(file.readBytes(), "fairylight-team-chat".encodeToByteArray()).toString(Charsets.ISO_8859_1)
+        val kept = store().load(party)
+        assertTrue("live board shows it deleted", board(all).broadcasts.value.single().deleted)
+        assertFalse(plain, plain.contains("Secret words"))
+        assertEquals(board(all).broadcasts.value, board(kept).broadcasts.value)
+    }
+
+    @Test
+    fun reactions_and_pins_wait_for_as_many_messages_as_on_the_board_the_longest_waiting_going_first() = runTest {
+        val last = TeamChatStore.MAX_MESSAGES + 1L
+        val waiting = (1L..last).flatMap {
+            listOf(
+                TeamMessage.BroadcastReaction(MessageId(it), 300, member = 2, name = "Sam", emoji = "👍"),
+                TeamMessage.BroadcastPin(MessageId(it), 300, member = 2, name = "Sam", pinned = true),
+            )
+        }
+        val first = TeamMessage.Broadcast(MessageId(1), 100, "Waited longest", "Kim", member = 1)
+        val newest = TeamMessage.Broadcast(MessageId(last), 200, "Waited shortest", "Kim", member = 1)
+        val all = waiting + first + newest
+        opened().apply { all.forEach { add(party, it) } }
+        afterThePause()
+
+        val restored = board(store().load(party))
+        assertEquals(board(all).broadcasts.value, restored.broadcasts.value)
+        assertEquals(board(all).pinned.value, restored.pinned.value)
+        assertEquals(listOf(1, 0), restored.broadcasts.value.map { it.reactions.size })
+        assertEquals(listOf(newest.id), restored.pinned.value.map { it.id })
+    }
+
+    @Test
     fun changes_wait_for_as_many_messages_as_on_the_board_the_longest_waiting_going_first() = runTest {
         val last = TeamChatStore.MAX_MESSAGES + 1L
         val waiting = (1L..last).map { TeamMessage.BroadcastDelete(MessageId(it), 300, member = 1) }

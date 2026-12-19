@@ -43,8 +43,16 @@ class TeamChatStore(
     /** The event the chat in memory belongs to; null until one is loaded and after [clear]. */
     private var event: EventId? = null
 
-    /** Each chat message by its id, also one whose changes came before it. */
+    /** The chat messages here, in the order they came, as on the board, which drops the first of two equally old ones. */
     private val chats = LinkedHashMap<MessageId, Chat>()
+
+    /**
+     * Changes of messages not here yet, as the board keeps them: edits and deletes, reactions and
+     * pins, each waiting for at most [MAX_MESSAGES] messages, those waiting longest going first.
+     */
+    private val waitingChanges = LinkedHashMap<MessageId, MutableList<TeamMessage>>()
+    private val waitingReactions = LinkedHashMap<MessageId, HashMap<Long, TeamMessage.BroadcastReaction>>()
+    private val waitingPins = LinkedHashMap<MessageId, TeamMessage.BroadcastPin>()
     private var unsaved = false
     private var pendingWrite: Job? = null
 
@@ -75,7 +83,7 @@ class TeamChatStore(
                     pendingWrite = null
                     retryDelayMillis = WRITE_DELAY_MILLIS
                     this.event = event
-                    chats.clear()
+                    forgetAll()
                     unsaved = false
                     // Written within the bounds: checked once, not after every message.
                     restored.forEach(::keep)
@@ -102,7 +110,7 @@ class TeamChatStore(
                 pendingWrite = null
                 retryDelayMillis = WRITE_DELAY_MILLIS
                 event = null
-                chats.clear()
+                forgetAll()
                 unsaved = false
             }
             file.delete()
@@ -110,8 +118,17 @@ class TeamChatStore(
         }
     }
 
-    /** Messages first, so changes never wait for their message when they are read again. */
-    private fun kept(): List<TeamMessage> = chats.values.mapNotNull { it.message } + chats.values.flatMap { it.changes() }
+    private fun forgetAll() {
+        chats.clear()
+        waitingChanges.clear()
+        waitingReactions.clear()
+        waitingPins.clear()
+    }
+
+    /** Messages first, so changes of messages here never wait when they are read again. */
+    private fun kept(): List<TeamMessage> =
+        chats.values.map { it.message } + chats.values.flatMap { it.changes() } +
+            waitingChanges.values.flatten() + waitingReactions.values.flatMap { it.values } + waitingPins.values
 
     /** False when [message] is no chat message or changes nothing the board would show. */
     private fun keep(message: TeamMessage): Boolean = when (message) {
@@ -123,33 +140,33 @@ class TeamChatStore(
         else -> false
     }
 
+    /** Takes over what waited for the message, as the board does. */
     private fun keepMessage(message: TeamMessage.Broadcast): Boolean {
-        val waiting = chats[message.id]
-        if (waiting?.message != null) return false
-        // Messages keep the order they came in, as on the board, which drops the first of two equally old ones.
-        val chat = waiting?.also { chats.remove(message.id) } ?: Chat()
+        if (message.id in chats) return false
+        val chat = Chat(message)
         chats[message.id] = chat
-        chat.message = message
-        val early = chat.early.toList()
-        chat.early.clear()
-        early.forEach { change(chat, it) }
+        waitingChanges.remove(message.id)?.forEach { change(chat, it) }
+        val reactions = waitingReactions.remove(message.id)
+        val pin = waitingPins.remove(message.id)
+        if (chat.delete == null) {
+            reactions?.let(chat.reactions::putAll)
+            chat.pin = pin
+        }
         return true
     }
 
     /** An edit or delete; one for a message not here yet waits for it, as on the board. */
     private fun keepChange(id: MessageId, change: TeamMessage): Boolean {
-        val chat = chats[id]
-        if (chat?.message != null) return change(chat, change)
-        val waiting = chat ?: Chat()
-        if (change in waiting.early || waiting.early.size >= TeamBoard.MAX_EARLY_CHANGES) return false
-        waiting.early += change
-        chats[id] = waiting
+        chats[id]?.let { return change(it, change) }
+        val waiting = waitingChanges.getOrPut(id, ::ArrayList)
+        if (change in waiting || waiting.size >= TeamBoard.MAX_EARLY_CHANGES) return false
+        waiting += change
         return true
     }
 
-    /** Applies an edit or delete to [chat] (its message is here) as TeamBoard does; false when the board ignores it. */
+    /** Applies an edit or delete to [chat] as TeamBoard does; false when the board ignores it. */
     private fun change(chat: Chat, change: TeamMessage): Boolean {
-        val message = chat.message ?: return false
+        val message = chat.message
         if (chat.delete != null) return false
         when (change) {
             is TeamMessage.BroadcastDelete -> {
@@ -174,45 +191,41 @@ class TeamChatStore(
     private fun keepReaction(reaction: TeamMessage.BroadcastReaction): Boolean {
         val chat = chats[reaction.broadcastId]
         if (chat?.delete != null) return false
-        val known = chat?.reactions?.get(reaction.member)
+        val byMember = chat?.reactions ?: waitingReactions.getOrPut(reaction.broadcastId, ::HashMap)
+        val known = byMember[reaction.member]
         if (known != null && (reaction.atWall < known.atWall || reaction.atWall == known.atWall && reaction.emoji.orEmpty() <= known.emoji.orEmpty())) return false
-        chats.getOrPut(reaction.broadcastId, ::Chat).reactions[reaction.member] = reaction
+        byMember[reaction.member] = reaction
         return true
     }
 
     private fun keepPin(pin: TeamMessage.BroadcastPin): Boolean {
         val chat = chats[pin.broadcastId]
         if (chat?.delete != null) return false
-        val known = chat?.pin
+        val known = chat?.pin ?: waitingPins[pin.broadcastId]
         if (known != null && (pin.atWall < known.atWall || pin.atWall == known.atWall && (pin.pinned || !known.pinned))) return false
-        chats.getOrPut(pin.broadcastId, ::Chat).pin = pin
+        if (chat != null) chat.pin = pin else waitingPins[pin.broadcastId] = pin
         return true
     }
 
     /**
-     * As on the board: beyond [MAX_MESSAGES] the oldest message goes with its changes, and changes
-     * wait for at most [MAX_MESSAGES] messages, those waiting longest going first. Beyond
-     * [MAX_CHANGES] reactions and pins of messages not here, the oldest go; edits and deletes are
-     * bounded by the messages they belong to and never go for reactions.
+     * As on the board: beyond [MAX_MESSAGES] the oldest message goes with its changes, and each
+     * kind of waiting change waits for at most [MAX_MESSAGES] messages, those waiting longest going
+     * first. Beyond [MAX_CHANGES] reactions the oldest go; edits, deletes and pins are bounded by the
+     * messages they belong to or wait for and never go for reactions.
      */
     private fun bound() {
-        var messages = chats.values.count { it.message != null }
-        while (messages > MAX_MESSAGES) {
-            chats.remove(chats.values.mapNotNull { it.message }.minBy { it.atWall }.id)
-            messages--
+        while (chats.size > MAX_MESSAGES) chats.remove(chats.values.minBy { it.message.atWall }.message.id)
+        listOf(waitingChanges, waitingReactions, waitingPins).forEach { waiting ->
+            while (waiting.size > MAX_MESSAGES) waiting.remove(waiting.keys.first())
         }
-        var waiting = chats.size - messages
-        while (waiting > MAX_MESSAGES) {
-            chats.remove(chats.entries.first { it.value.message == null }.key)
-            waiting--
-        }
-        var loose = chats.values.sumOf { it.loose() }
-        while (loose > MAX_CHANGES) {
-            val (id, oldest) = chats.entries.flatMap { (id, chat) -> chat.loosePart().map { id to it } }.minBy { it.second.atWall }
-            val chat = chats.getValue(id)
-            if (oldest is TeamMessage.BroadcastReaction) chat.reactions.remove(oldest.member) else chat.pin = null
-            if (chat.isEmpty()) chats.remove(id)
-            loose--
+        var reactions = chats.values.sumOf { it.reactions.size } + waitingReactions.values.sumOf { it.size }
+        while (reactions > MAX_CHANGES) {
+            val oldest = (chats.values.map { it.reactions } + waitingReactions.values)
+                .flatMap { byMember -> byMember.values.map { byMember to it } }
+                .minBy { it.second.atWall }
+            oldest.first.remove(oldest.second.member)
+            if (oldest.first.isEmpty()) waitingReactions.remove(oldest.second.broadcastId)
+            reactions--
         }
     }
 
@@ -283,34 +296,23 @@ class TeamChatStore(
         }
     }
 
-    /** What the board needs of one chat message: the message once it is here and the changes that still count. */
-    private class Chat {
-        var message: TeamMessage.Broadcast? = null
+    /** What the board needs of one chat message that is here: the message and the changes that still count. */
+    private class Chat(var message: TeamMessage.Broadcast) {
         var edit: TeamMessage.BroadcastEdit? = null
         var delete: TeamMessage.BroadcastDelete? = null
         var pin: TeamMessage.BroadcastPin? = null
 
-        /** Edits and deletes that came before the message, checked once it comes. */
-        val early = ArrayList<TeamMessage>()
-
         /** Each member's newest reaction, also one taking an earlier one back. */
         val reactions = HashMap<Long, TeamMessage.BroadcastReaction>()
 
-        fun changes(): List<TeamMessage> = listOfNotNull(edit, delete, pin) + early + reactions.values
-
-        /** What [MAX_CHANGES] bounds: the reactions, and the pin while the message is not here. */
-        fun loosePart(): List<TeamMessage> = reactions.values + listOfNotNull(pin.takeIf { message == null })
-
-        fun loose(): Int = reactions.size + if (message == null && pin != null) 1 else 0
-
-        fun isEmpty(): Boolean = message == null && early.isEmpty() && reactions.isEmpty() && pin == null
+        fun changes(): List<TeamMessage> = listOfNotNull(edit, delete, pin) + reactions.values
     }
 
     companion object {
         /** As many chat messages as the board shows. */
         const val MAX_MESSAGES = TeamBoard.MAX_ENTRIES
 
-        /** Room for about ten reactions per message; also the bound for pins of messages not here yet. */
+        /** Room for about ten reactions per message. */
         const val MAX_CHANGES = 10 * MAX_MESSAGES
 
         const val WRITE_DELAY_MILLIS = 1_000L
