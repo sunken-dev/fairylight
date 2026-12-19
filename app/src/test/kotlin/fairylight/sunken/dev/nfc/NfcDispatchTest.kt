@@ -38,6 +38,7 @@ class NfcDispatchTest {
         for (read in reads) {
             val activity = only(read)
             assertEquals(MainActivity::class.java.name, activity.opens)
+            assertEquals("the entry SharedCode reads NFC through", fairylight.sunken.dev.incoming.SharedCode.NFC_ENTRY, activity.name)
             assertEquals("$read", "android.permission.DISPATCH_NFC_MESSAGE", activity.permission)
         }
     }

@@ -18,19 +18,33 @@ import java.io.IOException
 import kotlin.coroutines.resume
 
 /**
- * Event codes reaching the app from outside: a link that is opened, or a chat message or
- * picture shared to Fairylight (e.g. from WhatsApp). The result is joined like a camera scan.
+ * Event codes reaching the app from outside: a link that is opened, a chat message or picture
+ * shared to Fairylight (e.g. from WhatsApp), or a code read by NFC. The result is joined like a
+ * camera scan.
  */
 object SharedCode {
-    fun isIncoming(intent: Intent): Boolean =
-        intent.action == Intent.ACTION_SEND || intent.action == Intent.ACTION_VIEW || intent.action == NfcAdapter.ACTION_NDEF_DISCOVERED
+    /** The manifest's entry for NFC reads, which only the NFC stack may start (DISPATCH_NFC_MESSAGE). */
+    const val NFC_ENTRY = "fairylight.sunken.dev.ReadByNfc"
+
+    fun isIncoming(intent: Intent): Boolean = when (intent.action) {
+        Intent.ACTION_SEND, Intent.ACTION_VIEW -> true
+        NfcAdapter.ACTION_NDEF_DISCOVERED -> fromNfcStack(intent)
+        else -> false
+    }
+
+    /**
+     * Only a read that came through [NFC_ENTRY] is one: any app may send NDEF_DISCOVERED to the
+     * exported MainActivity itself, but only the NFC stack may start the entry, whose name the
+     * delivered intent then carries.
+     */
+    private fun fromNfcStack(intent: Intent): Boolean = intent.component?.className == NFC_ENTRY
 
     /** A code in the opened link or the shared text, or null. */
     fun fromText(intent: Intent): String? = when (intent.action) {
         Intent.ACTION_VIEW -> intent.dataString?.let(CodeFormat::find)
         Intent.ACTION_SEND -> intent.getStringExtra(Intent.EXTRA_TEXT)?.let(CodeFormat::find)
         // Held against a phone showing its codes (Event codes screen): Fairylight's code record, or a link.
-        NfcAdapter.ACTION_NDEF_DISCOVERED -> intent.dataString?.let(CodeFormat::find) ?: ndefTexts(intent).firstNotNullOfOrNull(CodeFormat::find)
+        NfcAdapter.ACTION_NDEF_DISCOVERED -> if (fromNfcStack(intent)) intent.dataString?.let(CodeFormat::find) ?: ndefTexts(intent).firstNotNullOfOrNull(CodeFormat::find) else null
         else -> null
     }
 
