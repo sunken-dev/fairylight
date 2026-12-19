@@ -50,6 +50,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -411,6 +412,7 @@ private fun PinnedBar(messages: List<ChatMessage>, myMember: Long?, rotates: Boo
         }
     }
     val you = stringResource(R.string.note_chat_me)
+    val lines = messages.map { message -> (if (myMember != null && message.member == myMember) you else message.from) + ": " + message.text }
     val label = if (count > 1) stringResource(R.string.chat_pinned_count, index + 1, count) else stringResource(R.string.chat_pinned)
     val nextLabel = stringResource(R.string.chat_pinned_next)
     Row(
@@ -429,23 +431,29 @@ private fun PinnedBar(messages: List<ChatMessage>, myMember: Long?, rotates: Boo
         Icon(painterResource(R.drawable.ic_pin_filled), contentDescription = null, tint = colors.primary, modifier = Modifier.padding(start = ACCENT_EDGE + 12.dp).size(18.dp))
         Column(Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 6.dp)) {
             Text(label, style = MaterialTheme.typography.labelMedium, color = colors.primary)
-            HorizontalPager(pager) { page ->
-                val message = messages[page % count]
-                Text(
-                    (if (myMember != null && message.member == myMember) you else message.from) + ": " + message.text,
-                    style = MaterialTheme.typography.bodySmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+            Box(Modifier.fillMaxWidth()) {
+                // Every pin, unseen, so the carousel takes the tallest one's height and keeps it while they turn.
+                lines.forEach { PinLine(it, Modifier.alpha(0f).clearAndSetSemantics {}) }
+                HorizontalPager(pager, Modifier.matchParentSize(), verticalAlignment = Alignment.Top) { page ->
                     // Only the one on show is read: the bar is one stop for screen readers.
-                    modifier = Modifier.fillMaxWidth().then(if (page == pager.currentPage) Modifier else Modifier.clearAndSetSemantics {}),
-                )
+                    PinLine(lines[page % count], if (page == pager.currentPage) Modifier else Modifier.clearAndSetSemantics {})
+                }
             }
         }
     }
 }
 
+/** A pinned message with its sender as the pinned bar shows it: up to [PIN_LINES] lines, then an ellipsis. */
+@Composable
+private fun PinLine(line: String, modifier: Modifier) {
+    Text(line, style = MaterialTheme.typography.bodySmall, maxLines = PIN_LINES, overflow = TextOverflow.Ellipsis, modifier = modifier.fillMaxWidth())
+}
+
 /** The coloured edge at the start of the pinned bar, as on the reply and edit bars. */
 private val ACCENT_EDGE = 4.dp
+
+/** At most this many lines of a pinned message are shown. */
+private const val PIN_LINES = 2
 
 /** How long each pinned message stays on show before the next takes its turn. */
 private const val PIN_TURN_MILLIS = 4_000L

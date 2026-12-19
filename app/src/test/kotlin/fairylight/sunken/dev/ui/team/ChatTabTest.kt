@@ -17,6 +17,9 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.DpRect
+import org.robolectric.annotation.GraphicsMode
 import androidx.compose.ui.test.hasClickAction
 import fairylight.sunken.dev.ui.theme.LocalReducedMotion
 import androidx.compose.ui.test.SemanticsNodeInteraction
@@ -1361,6 +1364,73 @@ class ChatTabTest {
             listOf("Pinned message 3 of 3, Kim: Meet at the bar", "Pinned message 2 of 3, Sam: On my way", "Pinned message 1 of 3, Lou: Bring ice", "Pinned message 3 of 3, Kim: Meet at the bar"),
             shown,
         )
+    }
+
+    private val longPin = "Meet at the big oak behind the stage at nine and bring the fairy lights"
+
+    /** A long pin, the newest, and a short one, taking turns unless [reducedMotion]. */
+    private fun pinLongAndShort(fontScale: Float = 1f, reducedMotion: Boolean = false) {
+        ui = ui.copy(pinned = listOf(PinnedMessage(MessageId(2), by = "Sam", atWall = now), PinnedMessage(MessageId(1), by = "Sam", atWall = now - 1)))
+        showChat(message(2, longPin), message(1, "On my way", from = "Sam", member = 4, ago = 2 * minute), fontScale = fontScale, reducedMotion = reducedMotion)
+    }
+
+    private fun pinLayout(line: String): TextLayoutResult {
+        val results = mutableListOf<TextLayoutResult>()
+        rule.onNode(hasText(line), useUnmergedTree = true).fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!.invoke(results)
+        return results.single()
+    }
+
+    /** The pinned [line] on show takes at most two lines, none cut through, all inside the bar, which is on screen. */
+    private fun assertPinFits(line: String, inFull: Boolean = true) {
+        val layout = pinLayout(line)
+        val text = rule.onNode(hasText(line), useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val bar = pinnedBar.getBoundsInRoot()
+        val root = rule.onRoot().getBoundsInRoot()
+        assertTrue("'$line' on ${layout.lineCount} lines or cut through", layout.lineCount <= 2 && layout.multiParagraph.height <= layout.size.height)
+        if (inFull) assertTrue("'$line' cut short", !layout.didOverflowHeight && !layout.isLineEllipsized(layout.lineCount - 1))
+        assertTrue("$text within the bar $bar", text.left >= bar.left && text.right <= bar.right && text.top >= bar.top && text.bottom <= bar.bottom)
+        assertTrue("$bar on screen $root", bar.left >= root.left && bar.right <= root.right && bar.top >= root.top && bar.bottom <= root.bottom)
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun a_long_pin_takes_two_lines_and_the_bar_keeps_its_height_while_the_pins_turn() {
+        pinLongAndShort()
+        rule.mainClock.autoAdvance = false
+        val bar = pinnedBar.getBoundsInRoot()
+        val lines = pinLayout("Kim: $longPin").lineCount
+        assertPinFits("Kim: $longPin")
+
+        rule.mainClock.advanceTimeBy(4_000)
+        val during = mutableListOf<DpRect>()
+        stepUntil { during += pinnedBar.getBoundsInRoot(); inPlace("Sam: On my way") }
+
+        assertEquals(2, lines)
+        assertTrue("the bar moved or changed its height from $bar: ${during.distinct()}", during.all { it == bar })
+        assertPinFits("Sam: On my way")
+    }
+
+    @Test
+    @Config(qualifiers = "w850dp-h400dp-land")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun the_pins_are_shown_in_full_on_a_phone_held_sideways() {
+        pinLongAndShort(reducedMotion = true)
+
+        assertPinFits("Kim: $longPin")
+        swipeToNext()
+        assertPinFits("Sam: On my way")
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun the_pins_stay_readable_with_large_text() {
+        pinLongAndShort(fontScale = 1.5f, reducedMotion = true)
+        val lines = pinLayout("Kim: $longPin").lineCount
+
+        assertPinFits("Kim: $longPin", inFull = false)
+        swipeToNext()
+        assertPinFits("Sam: On my way")
+        assertEquals(2, lines)
     }
 
     @Test
