@@ -39,6 +39,9 @@ class TeamChatStoreTest {
 
     private fun TestScope.store(aead: Aead? = key) = TeamChatStore(file, lazyOf(aead), backgroundScope)
 
+    /** A store with [party] loaded, as a team session opens it. */
+    private fun TestScope.opened(aead: Aead? = key) = store(aead).apply { load(party) }
+
     /** Past the pause a write waits for. */
     private fun TestScope.afterThePause() {
         advanceTimeBy(TeamChatStore.WRITE_DELAY_MILLIS + 1)
@@ -47,7 +50,7 @@ class TeamChatStoreTest {
 
     @Test
     fun the_chat_survives_a_restart_once_each() = runTest {
-        store().apply {
+        opened().apply {
             chat.forEach { add(party, it) }
             add(party, hello)
             add(party, thumbs)
@@ -59,7 +62,7 @@ class TeamChatStoreTest {
 
     @Test
     fun what_is_not_written_yet_is_still_there_for_the_next_session() = runTest {
-        val store = store()
+        val store = opened()
         store.add(party, hello)
 
         assertEquals(listOf(hello), store.load(party))
@@ -67,7 +70,7 @@ class TeamChatStoreTest {
 
     @Test
     fun only_chat_messages_are_kept() = runTest {
-        val store = store()
+        val store = opened()
         store.add(party, hello)
         store.add(party, TeamMessage.Status(member = 2, atWall = 160, name = "Sam", busy = true))
         store.add(party, TeamMessage.AlertResolved(MessageId(9), 170, by = "Sam"))
@@ -78,28 +81,58 @@ class TeamChatStoreTest {
     }
 
     @Test
-    fun it_belongs_to_one_event() = runTest {
-        val store = store()
-        store.add(party, hello)
+    fun it_belongs_to_one_event_and_goes_when_another_one_is_loaded() = runTest {
+        opened().add(party, hello)
+        afterThePause()
 
+        val otherEvent = store().load(EventId(8))
+        val deleted = !file.exists()
+        val again = store().load(party)
+
+        assertEquals(List(2) { emptyList<TeamMessage>() }, listOf(otherEvent, again))
+        assertTrue(deleted)
+    }
+
+    @Test
+    fun nothing_comes_back_after_leaving_also_from_a_late_change() = runTest {
+        val store = opened()
+        store.add(party, hello)
+        afterThePause()
+
+        store.clear()
+        store.add(party, reply)
         store.add(EventId(8), reply)
         afterThePause()
 
+        assertFalse(file.exists())
         assertEquals(emptyList<TeamMessage>(), store().load(party))
-        assertEquals(listOf(reply), store().load(EventId(8)))
+    }
+
+    @Test
+    fun changes_for_an_event_that_is_not_loaded_are_ignored() = runTest {
+        val store = opened()
+        store.add(EventId(8), reply)
+        store().add(party, reply)
+        afterThePause()
+
+        assertFalse(file.exists())
+        assertEquals(emptyList<TeamMessage>(), store.load(party))
     }
 
     @Test
     fun leaving_the_event_clears_it_also_what_is_not_written_yet() = runTest {
-        val store = store()
+        val store = opened()
         store.add(party, hello)
         afterThePause()
         store.add(party, reply)
+        // What a write cut short by a crash may leave.
+        val unfinished = tmp.root.resolve("team-chat.tmp").apply { writeBytes(file.readBytes()) }
 
         store.clear()
         afterThePause()
 
         assertFalse(file.exists())
+        assertFalse(unfinished.exists())
         assertEquals(emptyList<TeamMessage>(), store.load(party))
         assertEquals(emptyList<TeamMessage>(), store().load(party))
     }
@@ -110,7 +143,7 @@ class TeamChatStoreTest {
         file.writeBytes(ByteArray(64) { it.toByte() })
         val damaged = store().load(party)
         val deleted = !file.exists()
-        store(newTestAead()).add(party, hello)
+        opened(newTestAead()).add(party, hello)
         afterThePause()
         val otherKey = store().load(party)
 
@@ -120,7 +153,7 @@ class TeamChatStoreTest {
 
     @Test
     fun without_a_key_nothing_is_written() = runTest {
-        store(aead = null).add(party, hello)
+        opened(aead = null).add(party, hello)
         afterThePause()
 
         assertFalse(file.exists())
@@ -129,7 +162,7 @@ class TeamChatStoreTest {
 
     @Test
     fun the_file_holds_no_plain_text() = runTest {
-        store().apply { chat.forEach { add(party, it) } }
+        opened().apply { chat.forEach { add(party, it) } }
         afterThePause()
 
         // ISO 8859-1 maps every byte to one character, so any plain text would show as it is.
@@ -140,7 +173,7 @@ class TeamChatStoreTest {
     @Test
     fun a_burst_of_changes_is_written_once_after_a_pause() = runTest {
         val counting = CountingAead(key)
-        val store = store(counting)
+        val store = opened(counting)
         store.add(party, hello)
         repeat(20) { store.add(party, TeamMessage.BroadcastReaction(hello.id, 200L + it, member = it.toLong(), name = "Sam", emoji = "👍")) }
 
@@ -156,7 +189,7 @@ class TeamChatStoreTest {
 
     @Test
     fun a_change_after_a_write_is_written_after_another_pause() = runTest {
-        val store = store()
+        val store = opened()
         store.add(party, hello)
         afterThePause()
 
@@ -168,7 +201,7 @@ class TeamChatStoreTest {
 
     @Test
     fun only_the_newest_edit_reaction_and_pin_of_each_are_kept() = runTest {
-        val store = store()
+        val store = opened()
         val laterEdit = edit.copy(atWall = 320, text = "Door 2 only")
         val heart = thumbs.copy(atWall = 300, emoji = "❤️")
         val unpin = pin.copy(atWall = 310, pinned = false)
@@ -189,7 +222,7 @@ class TeamChatStoreTest {
             pin.copy(broadcastId = reply.id, pinned = true),
             TeamMessage.BroadcastPin(reply.id, 150, member = 3, name = "Alex", pinned = true),
         )
-        store().apply { all.shuffled(Random(3)).forEach { add(party, it) } }
+        opened().apply { all.shuffled(Random(3)).forEach { add(party, it) } }
         afterThePause()
 
         val shown = TeamBoard().apply { all.forEach(::onMessage) }
@@ -204,7 +237,7 @@ class TeamChatStoreTest {
             TeamMessage.Broadcast(MessageId(1_000L + it), atWall = 1_000L + it, "Message $it", "Kim", member = 1)
         }
         val oldest = messages.first()
-        val store = store()
+        val store = opened()
         store.add(party, TeamMessage.BroadcastReaction(oldest.id, 5_000, member = 2, name = "Sam", emoji = "👍"))
         store.add(party, TeamMessage.BroadcastPin(oldest.id, 5_001, member = 2, name = "Sam", pinned = true))
 
@@ -219,7 +252,7 @@ class TeamChatStoreTest {
         val reactions = (0..TeamChatStore.MAX_CHANGES).map {
             TeamMessage.BroadcastReaction(hello.id, 1_000L + it, member = it.toLong(), name = "Sam", emoji = "👍")
         }
-        val store = store()
+        val store = opened()
         store.add(party, hello)
 
         reactions.shuffled(Random(2)).forEach { store.add(party, it) }

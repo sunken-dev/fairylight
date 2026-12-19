@@ -565,6 +565,9 @@ class AppContainerTest {
 
                 container.leaveEvent()
                 runCurrent()
+                // A write still pending from the session would land now.
+                advanceTimeBy(TeamChatStore.WRITE_DELAY_MILLIS + 1)
+                runCurrent()
 
                 assertEquals(listOf("Bar is full", "Door 2 is open"), chat.map { it.text })
                 assertEquals(listOf("👍"), chat.first().reactions.map { it.emoji })

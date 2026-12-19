@@ -21,8 +21,8 @@ import java.security.GeneralSecurityException
  * Tonight's team chat with its edits, deletes, reactions and pins, kept across restarts: the mesh
  * holds messages in memory only, so a team phone that restarts with no teammate nearby would show
  * an empty chat. One file for one event, encrypted with the key for data at rest (without a key
- * nothing is kept), cleared with the event. Callers [load] an event before they [add] to it;
- * otherwise the first [add] reads the file.
+ * nothing is kept), cleared with the event. Only [load] chooses the event: changes for another
+ * event, or after [clear], come too late and are ignored, so a left event's chat never comes back.
  *
  * Writes run on [scope] [WRITE_DELAY_MILLIS] after the first change, so a burst of reactions
  * costs one write; the price is that a crash within that pause loses the newest changes.
@@ -35,34 +35,42 @@ class TeamChatStore(
 ) {
     private val aead by aead
 
-    /** The event the chat in memory belongs to; null until one is loaded. */
+    /** The event the chat in memory belongs to; null until one is loaded and after [clear]. */
     private var event: EventId? = null
     private val broadcasts = LinkedHashMap<MessageId, TeamMessage.Broadcast>()
     private val changes = LinkedHashMap<Slot, TeamMessage>()
     private var unsaved = false
     private var pendingWrite: Job? = null
 
-    /** Held while the file is written or deleted, so a write that was under way never brings back a cleared chat. */
+    /** Where a write goes before it replaces [file] at once. */
+    private val tmpFile = File(file.parentFile, file.name + ".tmp")
+
+    /** Held while the file is read, written or deleted, so a write that was under way never brings back a cleared chat. */
     private val fileLock = Any()
 
-    /** The chat kept for [event]; none for another event or when the file cannot be read. */
-    @Synchronized
-    fun load(event: EventId): List<TeamMessage> {
-        if (this.event != event) {
-            this.event = event
-            broadcasts.clear()
-            changes.clear()
-            unsaved = false
-            read(event).forEach(::keep)
+    /**
+     * The chat kept for [event], which changes are kept for from now on; none when the file cannot
+     * be read. A file of another event is deleted.
+     */
+    fun load(event: EventId): List<TeamMessage> = synchronized(fileLock) {
+        synchronized(this) {
+            if (this.event != event) {
+                pendingWrite?.cancel()
+                pendingWrite = null
+                this.event = event
+                broadcasts.clear()
+                changes.clear()
+                unsaved = false
+                read(event).forEach(::keep)
+            }
+            kept()
         }
-        return kept()
     }
 
-    /** Keeps the chat message [message] (any other kind is ignored) for [event]; the chat of another event goes. */
+    /** Keeps the chat message [message] (any other kind is ignored) when [event] is the one loaded. */
     @Synchronized
     fun add(event: EventId, message: TeamMessage) {
-        if (this.event != event) load(event)
-        if (!keep(message)) return
+        if (event != this.event || !keep(message)) return
         unsaved = true
         if (pendingWrite == null) {
             pendingWrite = scope.launch {
@@ -83,6 +91,7 @@ class TeamChatStore(
                 unsaved = false
             }
             file.delete()
+            tmpFile.delete()
         }
     }
 
@@ -124,12 +133,11 @@ class TeamChatStore(
                 event to kept()
             }
             val aead = aead ?: return
-            val tmp = File(file.parentFile, file.name + ".tmp")
             try {
-                tmp.writeBytes(aead.encrypt(encode(event, messages), ASSOCIATED_DATA))
-                if (!tmp.renameTo(file)) {
+                tmpFile.writeBytes(aead.encrypt(encode(event, messages), ASSOCIATED_DATA))
+                if (!tmpFile.renameTo(file)) {
                     file.delete()
-                    tmp.renameTo(file)
+                    tmpFile.renameTo(file)
                 }
             } catch (_: GeneralSecurityException) {
             } catch (_: IOException) {
@@ -137,12 +145,18 @@ class TeamChatStore(
         }
     }
 
-    /** Empty when nothing is kept for [event]; a file that cannot be decrypted is deleted. */
+    /** Empty when nothing is kept for [event]; a file of another event or one that cannot be decrypted is deleted. */
     private fun read(event: EventId): List<TeamMessage> {
         val aead = aead
         if (aead == null || !file.exists()) return emptyList()
         return try {
-            decode(event, aead.decrypt(file.readBytes(), ASSOCIATED_DATA))
+            val (kept, messages) = decode(aead.decrypt(file.readBytes(), ASSOCIATED_DATA))
+            if (kept == event) {
+                messages
+            } else {
+                file.delete()
+                emptyList()
+            }
         } catch (_: GeneralSecurityException) {
             file.delete()
             emptyList()
@@ -199,16 +213,16 @@ class TeamChatStore(
             return bytes.toByteArray()
         }
 
-        private fun decode(event: EventId, plain: ByteArray): List<TeamMessage> {
+        private fun decode(plain: ByteArray): Pair<EventId, List<TeamMessage>> {
             val input = DataInputStream(plain.inputStream())
-            if (input.readInt() != event.value) return emptyList()
+            val event = EventId(input.readInt())
             val messages = ArrayList<TeamMessage>()
             while (input.available() > 0) {
                 val bytes = ByteArray(input.readUnsignedShort())
                 input.readFully(bytes)
                 TeamCodec.decode(bytes)?.let(messages::add)
             }
-            return messages
+            return event to messages
         }
     }
 }
