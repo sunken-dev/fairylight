@@ -144,6 +144,19 @@ class CodesScreenTest {
         assertTrue(fairylight.sunken.dev.nfc.NfcInvite.offered!!.startsWith("https://fairylight.sunken.dev/e#"))
     }
 
+    @Test
+    fun stopping_is_said_to_screen_readers_and_leaves_no_stop_behind() {
+        showWithNfc()
+        val saysStopped = SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion) and androidx.compose.ui.test.hasContentDescription("Sharing by NFC stopped")
+        rule.mainClock.autoAdvance = false
+
+        rule.onNodeWithText("Stop").performClick()
+        rule.mainClock.advanceTimeBy(1_000)
+        rule.onNode(saysStopped).assertExists()
+        rule.mainClock.advanceTimeBy(2_500)
+        rule.onNode(saysStopped).assertDoesNotExist()
+    }
+
     /** With a keyboard, or a screen reader acting on the controls, as touch moves no focus. */
     @Test
     fun focus_goes_to_the_control_that_takes_the_place_of_the_one_pressed() {
@@ -192,8 +205,8 @@ class CodesScreenTest {
         rule.onNodeWithContentDescription("Stop sharing by NFC").assertHasClickAction()
 
         rule.onNodeWithText("Stop").performClick()
-        // The live region stays while empty: screen readers announce a change of a node they know.
-        rule.onNode(live).assertExists()
+        // The popup's live region stays while empty: screen readers announce a change of a node they know.
+        rule.onNode(live and androidx.compose.ui.test.hasAnyDescendant(androidx.compose.ui.test.hasText("Share by NFC"))).assertExists()
         rule.onNodeWithText("Share by NFC").performClick()
         rule.onNode(androidx.compose.ui.test.hasText("Guest code via NFC") and live).assertIsDisplayed()
     }

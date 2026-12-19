@@ -151,6 +151,7 @@
     <string name="codes_nfc_team_on">Team code via NFC</string>
     <string name="codes_nfc_stop">Stop</string>
     <string name="codes_nfc_stop_description">Stop sharing by NFC</string>
+    <string name="codes_nfc_stopped">Sharing by NFC stopped</string>
     <string name="codes_nfc_off">NFC is off</string>
     <string name="codes_nfc_turn_on">Turn on</string>
     <string name="codes_nfc_turn_on_description">Turn on NFC</string>

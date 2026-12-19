@@ -33,6 +33,9 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import fairylight.sunken.dev.ui.common.liveArea
+import fairylight.sunken.dev.ui.common.announces
+import androidx.compose.foundation.layout.height
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.semantics.isTraversalGroup
@@ -169,6 +172,19 @@ fun CodesContent(
         nfcFocus?.requestFocus()
         nfcFocus = null
     }
+    // After Stop the popup is gone and its live region has nothing to say: an announcer line says
+    // that sharing ended, then falls silent, so it leaves no stop for screen readers behind.
+    var nfcStops by remember { mutableIntStateOf(0) }
+    var nfcSaid by remember { mutableStateOf("") }
+    val stoppedSaid = stringResource(R.string.codes_nfc_stopped)
+    LaunchedEffect(nfcStops) {
+        if (nfcStops == 0) return@LaunchedEffect
+        nfcSaid = ""
+        delay(ANNOUNCE_SILENCE_MILLIS)
+        nfcSaid = stoppedSaid
+        delay(ANNOUNCE_HOLD_MILLIS)
+        nfcSaid = ""
+    }
     val entranceText = remember(team) { CodeFormat.encodeEntrance(EventKeys.entranceFor(team)) }
     val teamText = remember(team) { CodeFormat.encodeTeam(team) }
     val expiry = fairylight.sunken.dev.ui.team.dateAndTime(Instant.ofEpochMilli(team.event.expiresAtMillis).atZone(ZoneId.systemDefault()))
@@ -250,7 +266,9 @@ fun CodesContent(
                 onStop = {
                     if (isTeam) teamByNfc = false else guestByNfc = false
                     nfcFocus = nfcStart
+                    nfcStops++
                 },
+                said = nfcSaid,
                 startFocus = nfcStart,
                 stopFocus = nfcStop,
             )
@@ -365,7 +383,8 @@ private fun UprightCodes(room: Dp, tabs: @Composable () -> Unit, code: @Composab
  * turning it on; otherwise the button that starts it. Every form it takes is measured, so it keeps
  * the height of the tallest from the first frame on and nothing moves when one takes the place of
  * another. Screen readers hear the popup politely; the live region stays composed while the button
- * shows, so each popup is announced. [stopFocus] focuses the popup's button.
+ * shows, so each popup is announced; [said] is what its announcer line says. [stopFocus] focuses
+ * the popup's button.
  */
 @Composable
 private fun NfcSlot(
@@ -376,6 +395,7 @@ private fun NfcSlot(
     onStop: () -> Unit,
     startFocus: FocusRequester,
     stopFocus: FocusRequester,
+    said: String,
 ) {
     val stop = NfcAction(stringResource(R.string.codes_nfc_stop), stringResource(R.string.codes_nfc_stop_description), onStop)
     val turnOn = NfcAction(stringResource(R.string.codes_nfc_turn_on), stringResource(R.string.codes_nfc_turn_on_description), onTurnOn)
@@ -387,12 +407,15 @@ private fun NfcSlot(
     Layout(
         contents = listOf(
             {
-                Box(Modifier.liveArea()) {
-                    when {
-                        sharing == null -> NfcStartButton(onStart, Modifier.focusRequester(startFocus))
-                        nfcOn -> NfcPopup(sharing, stop, stopFocus)
-                        else -> NfcPopup(stringResource(R.string.codes_nfc_off), turnOn, stopFocus)
+                Box {
+                    Box(Modifier.liveArea()) {
+                        when {
+                            sharing == null -> NfcStartButton(onStart, Modifier.focusRequester(startFocus))
+                            nfcOn -> NfcPopup(sharing, stop, stopFocus)
+                            else -> NfcPopup(stringResource(R.string.codes_nfc_off), turnOn, stopFocus)
+                        }
                     }
+                    Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(1.dp).announces(said))
                 }
             },
             {
@@ -516,6 +539,12 @@ private fun openNfcSettings(context: Context) {
         context.startActivity(Intent(Settings.ACTION_WIRELESS_SETTINGS))
     }
 }
+
+/** How long the NFC announcer line is silent before it speaks, so the same words again are said again. */
+private const val ANNOUNCE_SILENCE_MILLIS = 500L
+
+/** How long the NFC announcer line holds its words: long enough for screen readers to pick them up. */
+private const val ANNOUNCE_HOLD_MILLIS = 2_000L
 
 /** The team code must never be captured: no screenshots, no recents preview while it is shown. */
 @Composable

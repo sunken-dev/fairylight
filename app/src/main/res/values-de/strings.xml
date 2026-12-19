@@ -150,6 +150,7 @@
     <string name="codes_nfc_team_on">Team-Code per NFC</string>
     <string name="codes_nfc_stop">Beenden</string>
     <string name="codes_nfc_stop_description">Teilen per NFC beenden</string>
+    <string name="codes_nfc_stopped">Teilen per NFC beendet</string>
     <string name="codes_nfc_off">NFC ist aus</string>
     <string name="codes_nfc_turn_on">Einschalten</string>
     <string name="codes_nfc_turn_on_description">NFC einschalten</string>
