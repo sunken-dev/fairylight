@@ -211,3 +211,15 @@ Needs a team phone and a guest phone with an open call; for the UWB checks two p
 - [ ] A phone without UWB (or Android 11 and older) never asks for the UWB permission, and every other check above still works.
 - [ ] Held sideways: **Find** shows the ring on the start side and everything else beside it, without scrolling at normal text size; with the largest text the side beside the ring scrolls and every line is whole. Turn the phone while a sweep result shows: the arrow, the distance and the followed phone stay. In both orientations nothing jumps while lines come and go (busy, calibrate, the way in words, the sweep progress, "Find again"), and in the flat phone held sideways "ahead" is the top edge of the screen as you see it.
 - [ ] Busy and takeover with three phones (A and B team phones, C guest with UWB): A opens **Find** on C and ranges. B opens **Find** on C: B shows "Another team member is finding precisely." and the sweep, retries every 5 seconds, C keeps ranging with A. A leaves **Find**: within about 15 seconds B takes over with arrow and distance.
+
+## Plan 17: Wi-Fi range extender
+
+Needs two phones with Android 13 or later and Wi-Fi Aware (the debug screen says "not supported" on others), both in one event with the setting "Wi-Fi range extender" on (it is on by default); for the last checks a phone of another event.
+
+- [ ] Both phones: Settings shows **Wi-Fi range extender** ("WLAN-Reichweite" in German), on, as guest and as team. On a phone without Wi-Fi Aware or older than Android 13 the setting is not shown. Seven taps on the version open the debug screen: the line reads "wifi: running · neighbours 1 · sent … · failed …" on both phones within about a minute.
+- [ ] Out of Bluetooth range but within Wi-Fi range (or switch Bluetooth off on one phone): the debug line still shows one neighbour. A guest call, a chat message and a status change on one phone still arrive on the other.
+- [ ] Switch Wi-Fi off on one phone: its line says "wifi: Wi-Fi off" and Bluetooth still carries calls, chat and status. Switch Wi-Fi on: the line returns to running and the neighbour is back within about a minute.
+- [ ] Deny "Nearby devices" for Fairylight on one phone: its line says "no permission", setup is never blocked and Bluetooth still works.
+- [ ] Switch the setting off on one phone: its line says "off", the neighbour count on the other phone drops to 0 within about 30 seconds and nothing is sent over Wi-Fi. Switch it on again: the neighbour comes back.
+- [ ] A phone of another event next to these phones never shows up as a neighbour, and none of its calls or messages arrive.
+- [ ] Battery over one hour, screen off, phones side by side: note the drop with the setting on and with it off. The difference stays small, as the summary says ("Uses a little more battery.").
