@@ -230,6 +230,31 @@ class FindScreenTest {
     }
 
     @Test
+    fun a_fresh_sweep_kept_from_its_arrow_by_an_unsure_compass_asks_to_calibrate_not_to_find_again() {
+        show(sweep = clear, arrowDegrees = null, calibrate = true)
+
+        rule.onNodeWithTag("find-arrow").assertDoesNotExist()
+        rule.onNodeWithText("figure eight", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("Find again to point the way", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun a_rough_sweep_kept_from_its_arrow_by_an_unsure_compass_asks_to_calibrate() {
+        show(sweep = rough, arrowDegrees = null, calibrate = true)
+
+        rule.onNodeWithText("figure eight", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("rough direction", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun a_stale_sweep_with_an_unsure_compass_suggests_both_finding_again_and_calibrating() {
+        show(sweep = clear, sweepStale = true, calibrate = true)
+
+        rule.onNodeWithText("Find again to point the way", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("figure eight", substring = true).assertIsDisplayed()
+    }
+
+    @Test
     fun calibrate_is_not_a_nag_after_a_clear_sweep() {
         show(sweep = clear, arrowDegrees = 10f, calibrate = true)
 

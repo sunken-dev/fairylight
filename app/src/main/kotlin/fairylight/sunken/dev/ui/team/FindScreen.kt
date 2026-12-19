@@ -208,11 +208,11 @@ private fun rememberPointsTheWay(relativeDegrees: Float?): Boolean {
     return now
 }
 
-/** The calibration prompt only while turning, or after a result that did not give a clear direction. */
-internal fun asksToCalibrate(calibrate: Boolean, sweep: SweepState): Boolean = calibrate && when (sweep) {
+/** The calibration prompt while turning, or after a sweep whose arrow is not shown, also when only the compass keeps it away. */
+internal fun asksToCalibrate(calibrate: Boolean, sweep: SweepState, arrowShown: Boolean): Boolean = calibrate && when (sweep) {
     SweepState.Idle -> false
     is SweepState.Sweeping -> true
-    is SweepState.Done -> !(sweep.result is SweepResult.Direction && sweep.result.clear)
+    is SweepState.Done -> !arrowShown
 }
 
 /**
@@ -274,6 +274,7 @@ private fun WayWords(relativeDegrees: Float) {
 @Composable
 private fun DirectionPanel(sweep: SweepState, sweepStale: Boolean, arrowDegrees: Float?, uwbDegrees: Float?, calibrate: Boolean, onFindDirection: () -> Unit) {
     val body = MaterialTheme.typography.bodyLarge
+    val arrowShown = arrowDegrees != null && !sweepStale
     Column(Modifier.fillMaxWidth().widthIn(max = 320.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         // Reserved lines: the words change with the sweep, the layout does not.
         Column(Modifier.fillMaxWidth().heightIn(min = 88.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -286,9 +287,11 @@ private fun DirectionPanel(sweep: SweepState, sweepStale: Boolean, arrowDegrees:
                 }
                 sweep is SweepState.Done -> {
                     val direction = sweep.result as? SweepResult.Direction
+                    // A fresh direction still holds; once the compass is calibrated its arrow comes back without a new sweep.
+                    val waitsForCompass = direction != null && !sweepStale && calibrate
                     when {
                         arrowDegrees != null && !sweepStale -> WayWords(arrowDegrees)
-                        direction?.clear == true -> Text(stringResource(R.string.find_again_hint), style = body, textAlign = TextAlign.Center)
+                        direction?.clear == true && !waitsForCompass -> Text(stringResource(R.string.find_again_hint), style = body, textAlign = TextAlign.Center)
                     }
                     when {
                         direction == null -> Text(stringResource(R.string.find_sweep_unclear), style = body, textAlign = TextAlign.Center)
@@ -296,7 +299,7 @@ private fun DirectionPanel(sweep: SweepState, sweepStale: Boolean, arrowDegrees:
                     }
                 }
             }
-            if (uwbDegrees == null && asksToCalibrate(calibrate, sweep)) {
+            if (uwbDegrees == null && asksToCalibrate(calibrate, sweep, arrowShown)) {
                 Text(stringResource(R.string.find_calibrate), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
             }
         }

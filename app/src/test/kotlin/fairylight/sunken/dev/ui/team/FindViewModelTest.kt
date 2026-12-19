@@ -300,6 +300,29 @@ class FindViewModelTest {
     }
 
     @Test
+    fun a_clear_sweep_hides_its_arrow_and_asks_to_calibrate_while_the_compass_is_unsure() = runTest(dispatcher) {
+        val s = Sweeping()
+        with(s) {
+            start()
+            vm.startSweep()
+            runCurrent()
+            turnOnce()
+
+            headings.emit(Heading(45f, reliable = false))
+            runCurrent()
+            val whileUnsure = vm.ui.value
+            headings.emit(Heading(45f, reliable = true))
+            runCurrent()
+
+            assertNull(whileUnsure.arrowDegrees)
+            assertEquals(true, whileUnsure.calibrate)
+            assertNotNull(vm.ui.value.arrowDegrees)
+            assertEquals(false, vm.ui.value.calibrate)
+        }
+        s.vm.viewModelScope.cancel()
+    }
+
+    @Test
     fun a_sweep_that_does_not_finish_a_turn_within_20_seconds_ends_too_few() = runTest(dispatcher) {
         val s = Sweeping()
         with(s) {
