@@ -355,6 +355,66 @@ class FindScreenTest {
     }
 
     @Test
+    fun the_way_in_words_changes_only_6_degrees_past_a_border() {
+        var shown: WayInWords? = null
+        fun at(degrees: Float) = wayInWords(degrees, shown).also { shown = it }
+
+        assertEquals(WayInWords.AHEAD, at(0f))
+        assertEquals(listOf(WayInWords.AHEAD), listOf(18f, 22f, 26f, 19f, 22f).map(::at).distinct())
+        assertEquals(WayInWords.SLIGHT_RIGHT, at(26.5f))
+        assertEquals(listOf(WayInWords.SLIGHT_RIGHT), listOf(22f, 18f, 14.5f, 21f).map(::at).distinct())
+        assertEquals(WayInWords.AHEAD, at(14f))
+        assertEquals(WayInWords.BEHIND, at(-170f))
+        assertEquals(WayInWords.BEHIND, at(-130f))
+        assertEquals(WayInWords.LEFT, at(-128f))
+        assertEquals(WayInWords.LEFT, at(-140f))
+        assertEquals(WayInWords.BEHIND, wayInWords(178f, shown = null))
+    }
+
+    @Test
+    fun the_way_in_words_keep_their_word_while_the_arrow_wobbles_at_a_border() {
+        val degrees = mutableStateOf(0f)
+        rule.setContent { FairylightTheme { FindScreen(Trend.STEADY, -70, null, {}, sweep = clear, arrowDegrees = degrees.value) } }
+        rule.onNodeWithText("Ahead").assertIsDisplayed()
+
+        for (wobble in listOf(18f, 22f, 18f, 22f)) {
+            degrees.value = wobble
+            rule.onNodeWithText("Ahead").assertIsDisplayed()
+        }
+        degrees.value = 30f
+        rule.onNodeWithText("A little to the right").assertIsDisplayed()
+        for (wobble in listOf(22f, 18f, 22f, 18f)) {
+            degrees.value = wobble
+            rule.onNodeWithText("A little to the right").assertIsDisplayed()
+        }
+    }
+
+    @Test
+    fun pointing_the_way_starts_within_15_degrees_and_ends_only_past_21() {
+        assertEquals(listOf(false, true, true, true, false, true), listOf(30f, 15f, 16f, 21f, 21.5f, -14f).runningFold(false) { pointed, degrees -> pointsTheWay(degrees, pointed) }.drop(1))
+        assertEquals(true, pointsTheWay(null, pointed = true))
+        assertEquals(false, pointsTheWay(null, pointed = false))
+    }
+
+    @Test
+    fun the_tick_is_felt_once_while_the_arrow_wobbles_at_15_degrees() {
+        val degrees = mutableStateOf(14f)
+        rule.setContent { FairylightTheme { FindScreen(Trend.STEADY, -70, null, {}, sweep = clear, arrowDegrees = degrees.value) } }
+        rule.waitForIdle()
+        org.junit.Assert.assertArrayEquals(TrendHaptics.ON_TARGET, lastVibration())
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val marker = longArrayOf(0, 1)
+        context.getSystemService(android.os.VibratorManager::class.java).defaultVibrator.vibrate(android.os.VibrationEffect.createWaveform(marker, -1))
+
+        degrees.value = 16f
+        rule.waitForIdle()
+        degrees.value = 14f
+        rule.waitForIdle()
+
+        org.junit.Assert.assertArrayEquals(marker, lastVibration())
+    }
+
+    @Test
     fun a_tick_is_felt_when_the_arrow_comes_within_15_degrees() {
         val degrees = mutableStateOf(80f)
         rule.setContent { FairylightTheme { FindScreen(Trend.STEADY, -70, null, {}, sweep = clear, arrowDegrees = degrees.value) } }

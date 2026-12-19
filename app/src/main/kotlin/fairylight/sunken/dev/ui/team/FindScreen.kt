@@ -107,7 +107,7 @@ fun FindScreen(
     val ranging = uwb as? UwbState.Ranging
     val uwbDegrees = ranging?.azimuthDegrees
     val arrow = uwbDegrees ?: arrowDegrees
-    val onTarget = arrow != null && abs(arrow) <= ON_TARGET_DEGREES
+    val onTarget = rememberPointsTheWay(arrow)
     LaunchedEffect(onTarget) { if (onTarget) haptics.onTarget() }
     Scaffold(
         containerColor = Color.Transparent,
@@ -151,6 +151,9 @@ fun FindScreen(
 
 private const val ON_TARGET_DEGREES = 15f
 
+/** How far past a border the arrow must be before its word or its tick changes. */
+private const val HYSTERESIS_DEGREES = 6f
+
 /** Where the phone is, relative to where this phone points; the borders are the edges of each word. */
 internal enum class WayInWords(val text: Int) {
     AHEAD(R.string.find_way_ahead),
@@ -170,6 +173,37 @@ internal fun wayInWords(relativeDegrees: Float): WayInWords {
         side <= 135f -> if (right) WayInWords.RIGHT else WayInWords.LEFT
         else -> WayInWords.BEHIND
     }
+}
+
+/**
+ * The word for [relativeDegrees] when [shown] is said already: [shown] stays until the angle is
+ * more than [HYSTERESIS_DEGREES] past its edges, so an arrow wobbling at a border is said once.
+ */
+internal fun wayInWords(relativeDegrees: Float, shown: WayInWords?): WayInWords {
+    val plain = wayInWords(relativeDegrees)
+    if (shown == null || plain == shown) return plain
+    val nearShown = wayInWords(relativeDegrees - HYSTERESIS_DEGREES) == shown || wayInWords(relativeDegrees + HYSTERESIS_DEGREES) == shown
+    return if (nearShown) shown else plain
+}
+
+/**
+ * Whether the arrow points the way, given whether it did ([pointed]): from within
+ * [ON_TARGET_DEGREES] until it is more than [HYSTERESIS_DEGREES] past that; unchanged while
+ * there is no arrow.
+ */
+internal fun pointsTheWay(relativeDegrees: Float?, pointed: Boolean): Boolean = when {
+    relativeDegrees == null -> pointed
+    abs(relativeDegrees) <= ON_TARGET_DEGREES -> true
+    abs(relativeDegrees) > ON_TARGET_DEGREES + HYSTERESIS_DEGREES -> false
+    else -> pointed
+}
+
+@Composable
+private fun rememberPointsTheWay(relativeDegrees: Float?): Boolean {
+    val pointed = remember { booleanArrayOf(false) }
+    val now = pointsTheWay(relativeDegrees, pointed[0])
+    SideEffect { pointed[0] = now }
+    return now
 }
 
 /** The calibration prompt only while turning, or after a result that did not give a clear direction. */
@@ -223,8 +257,11 @@ private fun DistanceWord(distance: Distance?, metres: Float?) {
 
 @Composable
 private fun WayWords(relativeDegrees: Float) {
+    val shown = remember { arrayOfNulls<WayInWords>(1) }
+    val word = wayInWords(relativeDegrees, shown[0])
+    SideEffect { shown[0] = word }
     Text(
-        stringResource(wayInWords(relativeDegrees).text),
+        stringResource(word.text),
         style = MaterialTheme.typography.headlineSmall,
         textAlign = TextAlign.Center,
         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
