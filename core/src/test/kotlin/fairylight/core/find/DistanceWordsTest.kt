@@ -46,6 +46,22 @@ class DistanceWordsTest {
     }
 
     @Test
+    fun from_near_far_needs_the_same_margin_as_from_nearby() {
+        val words = DistanceWords()
+        assertEquals(Distance.NEAR, words.update(-50))
+        assertEquals(Distance.NEARBY, words.update(-83))
+        assertEquals(Distance.FAR, words.update(-84))
+    }
+
+    @Test
+    fun from_far_near_needs_the_same_margin_as_from_nearby() {
+        val words = DistanceWords()
+        assertEquals(Distance.FAR, words.update(-95))
+        assertEquals(Distance.NEARBY, words.update(-60))
+        assertEquals(Distance.NEAR, words.update(-59))
+    }
+
+    @Test
     fun a_jump_across_both_borders_changes_the_word_in_one_step() {
         val words = DistanceWords()
         assertEquals(Distance.NEAR, words.update(-50))
