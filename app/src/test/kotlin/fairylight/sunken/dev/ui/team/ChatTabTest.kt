@@ -455,6 +455,46 @@ class ChatTabTest {
         return image[if (fromRight) image.width - 1 - px else px, image.height / 2]
     }
 
+    /**
+     * Needs real text metrics (NATIVE graphics): with Robolectric's legacy ones the outlined field grows by
+     * 2 dp once its label floats, which real fonts do not do.
+     */
+    private fun assertTypingMovesNothing() {
+        val input = rule.onNode(hasSetTextAction())
+        val messages = rule.onNode(hasScrollToIndexAction())
+        val field = input.getBoundsInRoot()
+        val list = messages.getBoundsInRoot()
+
+        input.performClick()
+        val focusedField = input.getBoundsInRoot()
+        val focusedList = messages.getBoundsInRoot()
+        input.performTextInput("On my way")
+        val typedField = input.getBoundsInRoot()
+        val typedList = messages.getBoundsInRoot()
+
+        assertEquals("the input, focused", field, focusedField)
+        assertEquals("the messages, input focused", list, focusedList)
+        assertEquals("the input, with text", field, typedField)
+        assertEquals("the messages, with text", list, typedList)
+    }
+
+    @Test
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun taking_focus_and_text_moves_neither_the_input_nor_the_messages() {
+        showChat(message(1, "Meet at the bar"))
+
+        assertTypingMovesNothing()
+    }
+
+    @Test
+    @Config(qualifiers = "w850dp-h400dp-land")
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun held_sideways_with_large_text_taking_focus_and_text_moves_nothing() {
+        showChat(message(1, "Meet at the bar"), fontScale = 1.5f)
+
+        assertTypingMovesNothing()
+    }
+
     @Test
     @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
     fun a_highlighted_sender_keeps_their_bubble_colour_and_gets_an_accent_edge() {
