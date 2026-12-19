@@ -1,6 +1,9 @@
 package fairylight.core.team
 
 import fairylight.core.MessageId
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -34,6 +37,30 @@ class TeamBoardTest {
     private val kim = 3L
     private val sam = 4L
     private val original = TeamMessage.Broadcast(MessageId(1), 10 * minute, "Meet at the bar", "Kim", member = kim)
+
+    @Test
+    fun a_batch_shows_what_one_message_at_a_time_shows_and_publishes_once() = runTest {
+        val messages = listOf(
+            original,
+            TeamMessage.Broadcast(MessageId(2), 11 * minute, "On my way", "Sam", member = sam, replyTo = original.id),
+            TeamMessage.BroadcastEdit(original.id, 12 * minute, "Meet at the stage", member = kim),
+            TeamMessage.BroadcastReaction(original.id, 13 * minute, member = sam, name = "Sam", emoji = "👍"),
+            TeamMessage.BroadcastPin(original.id, 14 * minute, member = sam, name = "Sam", pinned = true),
+            TeamMessage.Status(member = sam, atWall = 15 * minute, name = "Sam", busy = true),
+            TeamMessage.Missing(MessageId(3), 16 * minute, "Alex", "Red jacket", "Kim"),
+        )
+        val oneByOne = TeamBoard().apply { messages.forEach(::onMessage) }
+        val published = mutableListOf<List<ChatMessage>>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { board.broadcasts.collect { published += it } }
+
+        board.onMessages(messages)
+
+        assertEquals(oneByOne.broadcasts.value, board.broadcasts.value)
+        assertEquals(oneByOne.pinned.value, board.pinned.value)
+        assertEquals(oneByOne.statuses.value, board.statuses.value)
+        assertEquals(oneByOne.missing.value, board.missing.value)
+        assertEquals(2, published.size, "the empty chat, then the whole batch")
+    }
 
     @Test
     fun a_reply_names_the_message_it_answers() {

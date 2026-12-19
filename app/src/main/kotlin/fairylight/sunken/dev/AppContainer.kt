@@ -103,7 +103,7 @@ class AppContainer(
     /** Wall-clock epoch milliseconds, for event times. */
     val wallClock: () -> Long = System::currentTimeMillis,
     settingsStore: DataStore<Preferences> = context.applicationContext.settingsDataStore,
-    /** Where the event, the open call and the taken-back calls are kept. */
+    /** Where the event, the open call, the taken-back and resolved calls and the team chat are kept. */
     filesDir: File = context.filesDir,
     /** The Wi-Fi Aware port of the mesh's second radio; null uses this phone's own ([AndroidAwarePort]). */
     wifiPort: AwarePort<*>? = null,
@@ -128,8 +128,11 @@ class AppContainer(
 
     private val selfId = PeerId(random.nextInt())
 
+    /** The key for data at rest, asked for once and shared by every store that encrypts. */
+    private val storageKey = lazy(storageAead)
+
     val events = EventRepository(
-        EventStore(File(filesDir, "event.bin"), lazy(storageAead)),
+        EventStore(File(filesDir, "event.bin"), storageKey),
         io,
         wallClock,
     )
@@ -235,6 +238,7 @@ class AppContainer(
 
     private val openAlerts = OpenAlertStore(File(filesDir, "open-alert"))
     private val resolvedAlerts = fairylight.sunken.dev.team.ResolvedAlertStore(File(filesDir, "resolved-alerts"))
+    private val teamChat = fairylight.sunken.dev.team.TeamChatStore(File(filesDir, "team-chat"), storageKey, CoroutineScope(appScope.coroutineContext + io))
     private val sentCancels = fairylight.sunken.dev.guest.SentCancelStore(File(filesDir, "sent-cancels"))
 
     /** Name and pronouns from Settings; Loading until storage has been read. */
@@ -329,6 +333,8 @@ class AppContainer(
                     resolvedAlerts.add(code.event.eventId, resolved)
                 },
                 resolvedBefore = resolvedAlerts.load(code.event.eventId),
+                onChat = { teamChat.add(code.event.eventId, it) },
+                chatBefore = teamChat.load(code.event.eventId),
                 neighbours = { radio.peers.value.associateWith { peer -> radio.rssi(peer) ?: NO_SIGNAL_DBM } },
                 onBeaconZone = { zone, at -> appScope.launch { settings.setAnchorZone(code.event.eventId, zone, atWall = at) } },
                 beaconZoneSince = { anchorZoneChangedAt.value },
@@ -342,6 +348,7 @@ class AppContainer(
             // The technical log names messages and phones of the event, so it goes too.
             techLog.clear()
             resolvedAlerts.clear()
+            teamChat.clear()
             leaveReason?.let { techLog.log("event", it) }
             leaveReason = null
             appScope.launch { settings.clearEventData() }

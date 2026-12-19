@@ -115,6 +115,78 @@ class TeamSessionTest {
     }
 
     @Test
+    fun every_chat_message_applied_here_is_handed_on_to_be_kept() = runTest {
+        val world = World(this)
+        val a = world.node(2)
+        val b = world.node(3)
+        world.air.link(PeerId(2), PeerId(3))
+        val keptByKim = mutableListOf<fairylight.core.team.TeamMessage>()
+        val keptBySam = mutableListOf<fairylight.core.team.TeamMessage>()
+        val kim = TeamSession(team, a, backgroundScope, world.clock, reporterName = { "Kim" }, fallbackName = { "Team" }, random = Random(1), memberId = 1,
+            wallClock = { wallStart + testScheduler.currentTime }, onChat = { keptByKim += it })
+        val sam = TeamSession(team, b, backgroundScope, world.clock, reporterName = { "Sam" }, fallbackName = { "Team" }, random = Random(2), memberId = 2,
+            wallClock = { wallStart + testScheduler.currentTime }, onChat = { keptBySam += it })
+        runCurrent()
+
+        kim.broadcast("Bar is full")
+        runCurrent()
+        val id = sam.board.broadcasts.value.single().id
+        kim.editBroadcast(id, "Bar is full, use door 2")
+        sam.react(id, "👍")
+        sam.pin(id, pinned = true)
+        kim.reportSighting("17", ZoneId(1))
+        kim.setBusy(true)
+        runCurrent()
+        kim.deleteBroadcast(id)
+        // A chat message with an implausible time is never applied, so it is not kept either.
+        val cipher = fairylight.sunken.dev.crypto.TinkTeamCipher(team)
+        val future = fairylight.core.team.TeamMessage.Broadcast(fairylight.core.MessageId(5), wallStart + 3_600_000 * 5, "From the future", "Mallory", member = 9)
+        a.send(fairylight.core.TeamPayload(team.event.version, cipher.seal(fairylight.core.team.TeamCodec.encode(future))), eventId)
+        runCurrent()
+
+        assertEquals(listOf("Broadcast", "BroadcastDelete", "BroadcastEdit", "BroadcastPin", "BroadcastReaction"), keptBySam.map { it.javaClass.simpleName }.sorted())
+        assertEquals(keptBySam.toSet(), keptByKim.toSet())
+    }
+
+    @Test
+    fun the_chat_from_before_a_restart_shows_again_without_sending_or_ringing_anything() = runTest {
+        val world = World(this)
+        val teamNode = world.node(2)
+        val hello = fairylight.core.team.TeamMessage.Broadcast(fairylight.core.MessageId(1), 1_000, "Bar is full", "Sam", member = 2)
+        val reply = fairylight.core.team.TeamMessage.Broadcast(fairylight.core.MessageId(2), 1_100, "On my way", "Kim", member = 1, replyTo = hello.id)
+        val wrong = fairylight.core.team.TeamMessage.Broadcast(fairylight.core.MessageId(3), 1_200, "Wrong chat", "Kim", member = 1)
+        val kept = listOf(
+            hello,
+            reply,
+            wrong,
+            fairylight.core.team.TeamMessage.BroadcastEdit(hello.id, 1_300, "Bar is full, use door 2", member = 2),
+            fairylight.core.team.TeamMessage.BroadcastDelete(wrong.id, 1_350, member = 1),
+            fairylight.core.team.TeamMessage.BroadcastReaction(hello.id, 1_400, member = 1, name = "Kim", emoji = "👍"),
+            fairylight.core.team.TeamMessage.BroadcastPin(reply.id, 1_450, member = 2, name = "Sam", pinned = true),
+        )
+        val handedOn = mutableListOf<fairylight.core.team.TeamMessage>()
+
+        val session = TeamSession(team, teamNode, backgroundScope, world.clock, reporterName = { "Kim" }, fallbackName = { "Team" }, random = Random(1), memberId = 1,
+            wallClock = { wallStart + testScheduler.currentTime }, chatBefore = kept, onChat = { handedOn += it })
+        // Notifications take what a new session shows as known, so the kept chat must be shown at once.
+        val notes = TeamNotes(myMember = 1, isOwn = session::isOwn)
+        notes.update(TeamState(session.inbox.alerts.value, broadcasts = session.board.broadcasts.value))
+        runCurrent()
+        val news = notes.update(TeamState(session.inbox.alerts.value, broadcasts = session.board.broadcasts.value))
+
+        val chat = session.board.broadcasts.value
+        assertEquals(listOf(wrong.id to "", reply.id to "On my way", hello.id to "Bar is full, use door 2"), chat.map { it.id to it.text })
+        assertEquals(listOf(true, false, false), chat.map { it.deleted })
+        assertEquals(listOf("👍"), chat.single { it.id == hello.id }.reactions.map { it.emoji })
+        assertEquals(listOf(reply.id), session.board.pinned.value.map { it.id })
+        assertEquals(false, session.inbox.ringing.value)
+        assertEquals(emptyList<NoteChange>(), news)
+        assertEquals(emptyList<fairylight.core.team.TeamMessage>(), handedOn)
+        val sent = teamNode.held().mapNotNull { session.readTeam(it.body) }
+        assertTrue(sent.toString(), sent.all { it is fairylight.core.team.TeamMessage.Status })
+    }
+
+    @Test
     fun a_team_phone_that_already_saw_received_does_not_send_another() = runTest {
         val world = World(this)
         val guestNode = world.node(1)
