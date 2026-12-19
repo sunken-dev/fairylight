@@ -14,6 +14,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -66,6 +67,19 @@ class AndroidAwarePortTest {
 
         assertEquals(1, startedBefore)
         assertEquals("logs " + logs, 2, logs.count { it == "wifi subscription started" })
+    }
+
+    @Test
+    fun publishing_the_same_service_info_again_leaves_the_sessions_alone() = runTest {
+        val port = AndroidAwarePort(context) { logs += it }
+        publishing(port, byteArrayOf(1))
+        val before = logs.toList()
+
+        val again = backgroundScope.launch { port.publish(byteArrayOf(1), TAG) }
+        runCurrent()
+
+        assertTrue(again.isCompleted)
+        assertEquals(before, logs)
     }
 
     @Test

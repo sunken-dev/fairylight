@@ -235,6 +235,22 @@ class AwareLinkTest {
     }
 
     @Test
+    fun only_the_newest_16_frames_from_an_unknown_handle_are_kept() = runTest {
+        val air = air()
+        val a = phone(air, 1)
+        val heard = heardFrom(a, PeerId(7))
+        runCurrent()
+        val pushed = List(20) { envelope(TeamPayload(1, byteArrayOf(it.toByte())), origin = PeerId(7), hops = MAX_HOPS) }
+
+        pushed.forEachIndexed { i, env -> air.inject(to = a.address, from = 700, pushFrames(10 + i, env).single()) }
+        runCurrent()
+        air.inject(to = a.address, from = 700, presenceFrame(PeerId(7), EVENT, 0))
+        runCurrent()
+
+        assertEquals(pushed.takeLast(16).map { it.id }, heard)
+    }
+
+    @Test
     fun frames_from_an_unknown_handle_are_kept_only_briefly() = runTest {
         val air = air()
         val a = phone(air, 1)
