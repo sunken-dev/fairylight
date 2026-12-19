@@ -146,6 +146,7 @@ class SettingsRepositoryTest {
     fun flags_default_false() = withRepository { repo ->
         assertFalse(repo.setupDone.first())
         assertFalse(repo.vendorStepConfirmed.first())
+        assertFalse(repo.uwbPermissionAsked.first())
     }
 
     @Test
@@ -153,10 +154,12 @@ class SettingsRepositoryTest {
         withRepository { repo ->
             repo.setSetupDone(true)
             repo.setVendorStepConfirmed(true)
+            repo.setUwbPermissionAsked(true)
         }
         withRepository { repo ->
             assertTrue(repo.setupDone.first())
             assertTrue(repo.vendorStepConfirmed.first())
+            assertTrue(repo.uwbPermissionAsked.first())
         }
     }
 

@@ -45,9 +45,11 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
 
     val setupDone: Flow<Boolean> = flag(SETUP_DONE)
     val vendorStepConfirmed: Flow<Boolean> = flag(VENDOR_STEP_CONFIRMED)
+    val uwbPermissionAsked: Flow<Boolean> = flag(UWB_PERMISSION_ASKED)
 
     suspend fun setSetupDone(value: Boolean) = set(SETUP_DONE, value)
     suspend fun setVendorStepConfirmed(value: Boolean) = set(VENDOR_STEP_CONFIRMED, value)
+    suspend fun setUwbPermissionAsked(value: Boolean) = set(UWB_PERMISSION_ASKED, value)
 
     /** Background service bookkeeping (lifetime and heartbeat gap detection). */
     val service: Flow<ServicePrefs> = stored.map {
@@ -230,6 +232,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         val GUEST_TOUR_ASKED = intPreferencesKey("guest_tour_asked")
         val TEAM_TOUR_ASKED = intPreferencesKey("team_tour_asked")
         val VENDOR_STEP_CONFIRMED = booleanPreferencesKey("vendor_step_confirmed")
+        val UWB_PERMISSION_ASKED = booleanPreferencesKey("uwb_permission_asked")
         val LAST_USE = longPreferencesKey("last_use_wall")
         val SWITCHED_OFF_UNTIL = longPreferencesKey("switched_off_until")
         val LAST_HEARTBEAT = longPreferencesKey("last_heartbeat_wall")
