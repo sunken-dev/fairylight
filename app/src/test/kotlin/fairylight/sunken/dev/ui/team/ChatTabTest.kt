@@ -1481,6 +1481,22 @@ class ChatTabTest {
     }
 
     @Test
+    @Config(qualifiers = "w850dp-h400dp-land")
+    fun the_pin_on_show_stays_while_the_bar_steps_aside_for_typing() {
+        showThreePinned()
+        val before = swipeToNext()
+
+        keyboardOpen = true
+        rule.waitForIdle()
+        pinnedBar.assertDoesNotExist()
+        keyboardOpen = false
+        rule.waitForIdle()
+
+        assertTrue(before, "2 of 3" in before)
+        assertTrue(shownPin, "Sam: On my way" in shownPin && "2 of 3" in shownPin)
+    }
+
+    @Test
     @Config(qualifiers = "w400dp-h800dp")
     fun while_typing_in_a_tall_window_the_app_bar_pins_and_warnings_stay() {
         pinBoth()

@@ -82,6 +82,7 @@ import fairylight.sunken.dev.R
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.HorizontalPager
 import fairylight.sunken.dev.ui.common.rememberScreenReaderOn
 import androidx.compose.ui.semantics.customActions
@@ -267,8 +268,11 @@ internal fun ChatTab(
             top(Modifier.padding(top = 8.dp))
         }
         val pinnedMessages = pinned.mapNotNull { byId[it.id]?.takeUnless(ChatMessage::deleted) }
+        // Kept here, not in the bar: the pin on show stays while the bar steps aside for typing.
+        val pinPager = rememberPinPager(pinnedMessages.size)
         if (pinnedMessages.isNotEmpty() && !cramped) {
             PinnedBar(
+                pinPager,
                 pinnedMessages,
                 myMember,
                 // Moving text is hard to follow with reduced motion and cannot be read by touch with a screen reader.
@@ -390,13 +394,10 @@ private const val FLASH_MILLIS = 1_500L
  * one is being swiped; screen readers step on with an action. A tap leads to the one on show.
  */
 @Composable
-private fun PinnedBar(messages: List<ChatMessage>, myMember: Long?, rotates: Boolean, onShow: (ChatMessage) -> Unit) {
+private fun PinnedBar(pager: PagerState, messages: List<ChatMessage>, myMember: Long?, rotates: Boolean, onShow: (ChatMessage) -> Unit) {
     val colors = MaterialTheme.colorScheme
     val reducedMotion = LocalReducedMotion.current
     val count = messages.size
-    // A loop: many laps of the pins, starting in the middle at the newest, so swiping past either end goes on.
-    // A fresh state for every number of pins: a state keeps its page, and a single pin's page is the very start.
-    val pager = key(count) { rememberPagerState(initialPage = PIN_LAPS / 2 * count) { if (count > 1) count * PIN_LAPS else 1 } }
     val scope = rememberCoroutineScope()
     val index = pager.currentPage % count
     val next = {
@@ -451,6 +452,15 @@ private fun PinnedBar(messages: List<ChatMessage>, myMember: Long?, rotates: Boo
 private fun PinLine(line: String, modifier: Modifier) {
     Text(line, style = MaterialTheme.typography.bodySmall, maxLines = PIN_LINES, overflow = TextOverflow.Ellipsis, modifier = modifier.fillMaxWidth())
 }
+
+/**
+ * The pinned carousel's place for [count] pins. A loop: many laps of the pins, starting in the middle at the
+ * newest, so swiping past either end goes on. A fresh state for every number of pins: a state keeps its
+ * page, and a single pin's page is the very start.
+ */
+@Composable
+private fun rememberPinPager(count: Int): PagerState =
+    key(count) { rememberPagerState(initialPage = PIN_LAPS / 2 * count) { if (count > 1) count * PIN_LAPS else 1 } }
 
 /** The coloured edge at the start of the pinned bar, as on the reply and edit bars. */
 private val ACCENT_EDGE = 4.dp
