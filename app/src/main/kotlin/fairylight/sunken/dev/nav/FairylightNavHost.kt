@@ -85,7 +85,9 @@ import fairylight.sunken.dev.ui.join.homeFor
 import fairylight.sunken.dev.ui.theme.LocalReducedMotion
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import fairylight.sunken.dev.settings.DEFAULT_REACTIONS
 
@@ -193,6 +195,7 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                         currentPeer = { alertOf()?.origin ?: fairylight.core.PeerId(0) },
                         headings = fairylight.sunken.dev.find.SensorHeadingSource(appContext).headings,
                         uwb = { peer -> finder?.find(peer, alertId) ?: flowOf(null) },
+                        callPhase = phaseOf(container, alertId),
                     )
                 }
                 val find by vm.ui.collectAsStateWithLifecycle()
@@ -722,6 +725,13 @@ private fun rememberCharging(): Boolean {
     }
     return charging
 }
+
+/** The phase of the call [alertId] in this team phone's inbox; null while the inbox does not hold it. */
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+private fun phaseOf(container: AppContainer, alertId: fairylight.core.MessageId) =
+    container.team
+        .flatMapLatest { session -> session?.inbox?.alerts ?: flowOf(emptyList()) }
+        .map { alerts -> alerts.firstOrNull { it.id == alertId }?.phase }
 
 private fun scanViewModel(container: AppContainer, appContext: android.content.Context) = ScanViewModel(
     container.events,

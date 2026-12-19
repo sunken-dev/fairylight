@@ -11,6 +11,7 @@ import fairylight.core.find.Distance
 import fairylight.core.find.DistanceWords
 import fairylight.core.find.SweepResult
 import fairylight.core.find.relativeBearing
+import fairylight.core.team.TeamAlertPhase
 import fairylight.sunken.dev.find.Heading
 import fairylight.sunken.dev.find.UwbState
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -21,9 +22,12 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -61,7 +65,8 @@ data class FindUi(
  * not (in the background) and ends with it. Alerts heard over the advertisement path do not name
  * their phone ([peer] is PeerId(0)); then the nearest phone that advertises an open call is
  * followed instead, until the caller is known. [uwb] is asked for the followed phone, again
- * whenever that changes, and only while the screen is watched.
+ * whenever that changes, and only while the screen is watched and the call ([callPhase]) is
+ * neither resolved nor cancelled, by anyone.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class FindViewModel(
@@ -73,6 +78,7 @@ class FindViewModel(
     private val currentPeer: () -> PeerId = { peer },
     private val headings: Flow<Heading> = emptyFlow(),
     private val uwb: (PeerId) -> Flow<UwbState?> = { flowOf(null) },
+    private val callPhase: Flow<TeamAlertPhase?> = flowOf(null),
 ) : ViewModel() {
     private var meter = Meter(clock)
     private var following: PeerId? = null
@@ -99,8 +105,16 @@ class FindViewModel(
         }
         launch { headings.collect { heading = it; send(refresh()) } }
         launch {
-            // Starts with null, so nothing measured towards the phone followed before is shown for the next one.
-            followed.flatMapLatest { peer -> peer?.let { uwb(it).onStart { emit(null) } } ?: flowOf(null) }
+            val callOver = callPhase.map { it == TeamAlertPhase.RESOLVED || it == TeamAlertPhase.CANCELLED }.distinctUntilChanged()
+            combine(followed, callOver, ::Pair)
+                .flatMapLatest { (peer, over) ->
+                    when {
+                        over -> flowOf(UwbState.Unavailable)
+                        peer == null -> flowOf(null)
+                        // Starts with null, so nothing measured towards the phone followed before is shown for the next one.
+                        else -> uwb(peer).onStart { emit(null) }
+                    }
+                }
                 .collect { uwbState = it; send(refresh()) }
         }
         launch { for (request in sweepRequests) { beginSweep(); send(refresh()) } }

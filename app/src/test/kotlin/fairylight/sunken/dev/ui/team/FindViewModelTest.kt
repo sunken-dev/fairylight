@@ -6,6 +6,7 @@ import fairylight.core.ble.Trend
 import fairylight.core.find.Distance
 import fairylight.core.find.SweepResult
 import fairylight.core.find.relativeBearing
+import fairylight.core.team.TeamAlertPhase
 import fairylight.sunken.dev.find.Heading
 import fairylight.sunken.dev.find.UwbState
 import kotlinx.coroutines.Dispatchers
@@ -14,6 +15,7 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.launch
@@ -168,6 +170,41 @@ class FindViewModelTest {
         assertEquals(listOf(PeerId(5)) to emptyList<PeerId>(), afterARotation)
         assertEquals(listOf(PeerId(5)), stopped)
         vm.viewModelScope.cancel()
+    }
+
+    private fun TestScope.uwbAfterTheCallEnds(over: TeamAlertPhase): Pair<UwbState?, List<PeerId>> {
+        val phase = MutableStateFlow<TeamAlertPhase?>(TeamAlertPhase.COMING)
+        val stopped = mutableListOf<PeerId>()
+        val vm = FindViewModel(
+            MutableSharedFlow(), rssi = { -60 }, peer = PeerId(5), clock = MonotonicClock { testScheduler.currentTime },
+            callPhase = phase,
+            uwb = { peer ->
+                flow<UwbState?> {
+                    emit(UwbState.Ranging(2f, null))
+                    awaitCancellation()
+                }.onCompletion { stopped += peer }
+            },
+        )
+        backgroundScope.launch { vm.ui.collect {} }
+        runCurrent()
+        assertEquals(UwbState.Ranging(2f, null), vm.ui.value.uwb)
+
+        phase.value = over
+        runCurrent()
+
+        val result = vm.ui.value.uwb to stopped.toList()
+        vm.viewModelScope.cancel()
+        return result
+    }
+
+    @Test
+    fun a_call_resolved_by_anyone_stops_uwb_at_once() = runTest(dispatcher) {
+        assertEquals(UwbState.Unavailable to listOf(PeerId(5)), uwbAfterTheCallEnds(TeamAlertPhase.RESOLVED))
+    }
+
+    @Test
+    fun a_call_cancelled_by_the_guest_stops_uwb_at_once() = runTest(dispatcher) {
+        assertEquals(UwbState.Unavailable to listOf(PeerId(5)), uwbAfterTheCallEnds(TeamAlertPhase.CANCELLED))
     }
 
     private inner class Sweeping(reading: () -> Int = { -60 }) {
