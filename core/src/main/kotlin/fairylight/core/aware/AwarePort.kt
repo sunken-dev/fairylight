@@ -5,9 +5,10 @@ import kotlinx.coroutines.flow.Flow
 /**
  * What [AwareLink] needs from Wi-Fi Aware. [R] is the platform's handle of a peer, which is no
  * stable identity: peer ids travel in the presence. [publish] starts or updates this phone's
- * publish and subscribe sessions for [eventTag] with [serviceInfo]; [stop] ends them, and a
- * later [publish] starts them again. [send] returns true once the peer acknowledged the
- * message, false on failure.
+ * publish and subscribe sessions for [eventTag] with [serviceInfo]; the link calls it on every
+ * tick, so it does nothing while both sessions run with this [serviceInfo], and starts again any
+ * session that ended. [stop] ends them, and a later [publish] starts them again. [send] returns
+ * true once the peer acknowledged the message, false on failure.
  *
  * [events] carries discoveries and messages while sessions run. It is one hot flow for the
  * port's whole life, like a SharedFlow: it stays open across [stop] and [publish], does not

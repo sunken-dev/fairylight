@@ -576,6 +576,37 @@ class AwareLinkTest {
     }
 
     @Test
+    fun sessions_that_ended_silently_start_again_within_a_tick() = runTest {
+        val air = air()
+        val a = phone(air, 1)
+        val b = phone(air, 2)
+        runCurrent()
+        link(air, a, b)
+        advanceTimeBy(2_000)
+
+        a.port.loseSessions()
+        advanceTimeBy(1_000)
+        val restarted = a.port.serviceInfo != null
+        val sent = a.sayUrgently()
+        advanceTimeBy(500)
+
+        assertTrue(restarted)
+        assertTrue(sent.id in b.ids())
+    }
+
+    @Test
+    fun a_publish_that_keeps_failing_is_logged_at_most_once_a_minute() = runTest {
+        val air = air()
+        val a = phone(air, 1)
+        runCurrent()
+
+        a.port.publishFails = true
+        advanceTimeBy(150_000)
+
+        assertEquals(3, a.logs.count { "publish" in it }, "logs " + a.logs.distinct())
+    }
+
+    @Test
     fun a_pull_whose_request_cannot_be_sent_ends_at_once() = runTest {
         val air = air()
         val a = phone(air, 1)

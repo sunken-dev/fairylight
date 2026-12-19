@@ -76,11 +76,18 @@ class AndroidAwarePort(context: Context, private val log: (String) -> Unit) : Aw
 
     @Volatile private var subscribing: Discovery? = null
 
+    /** Starts whichever session is not running, the subscription first, so a failing update of the publication never holds it back. */
     override suspend fun publish(serviceInfo: ByteArray, eventTag: Short) = operations.withLock {
         if (eventTag != tag) closeDiscovery()
         tag = eventTag
         val aware = attached()
         val filter = listOf(byteArrayOf((eventTag.toInt() shr 8).toByte(), eventTag.toByte()))
+        if (subscribing?.live == null) {
+            subscribing?.close()
+            subscribing = null
+            subscribing = discovery("subscribe") { aware.subscribe(subscribeConfig(filter), it, handler) }
+            log("wifi sessions started")
+        }
         val publication = publishing?.takeIf { it.live != null }
         if (publication == null) {
             publishing?.close()
@@ -90,12 +97,6 @@ class AndroidAwarePort(context: Context, private val log: (String) -> Unit) : Aw
             publication.update(publishConfig(serviceInfo, filter))
         }
         publishedInfo = serviceInfo.copyOf()
-        if (subscribing?.live == null) {
-            subscribing?.close()
-            subscribing = null
-            subscribing = discovery("subscribe") { aware.subscribe(subscribeConfig(filter), it, handler) }
-            log("wifi sessions started")
-        }
         lastProblem = null
     }
 

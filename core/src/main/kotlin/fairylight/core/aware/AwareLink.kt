@@ -61,8 +61,8 @@ data class AwareStats(
  * and starts again after [RESTART_MILLIS]. Transfer ids start at a value from [random].
  *
  * Confinement: the neighbour table, the senders, the pending pull and the own presence frame
- * are guarded by [lock]; each neighbour's queue by its [AwareSender]; what was last published
- * and announced lives in the tick coroutine alone; the running job is guarded by [jobLock].
+ * are guarded by [lock]; each neighbour's queue by its [AwareSender]; what was last announced
+ * lives in the tick coroutine alone; the running job is guarded by [jobLock].
  */
 class AwareLink<R>(
     private val clock: MonotonicClock,
@@ -181,21 +181,21 @@ class AwareLink<R>(
     }
 
     /**
-     * Publishes the own presence when it changed, tells neighbours on change and every
-     * [AwareTiming.PRESENCE_EVERY_MILLIS], and lets silent ones go. A failing publish is retried on
-     * the next tick and stops none of the rest.
+     * Publishes the own presence on every tick, so the port starts sessions again that ended
+     * unnoticed; tells neighbours on change and every [AwareTiming.PRESENCE_EVERY_MILLIS], and lets
+     * silent ones go. A failing publish is retried on the next tick, logged at most once a minute,
+     * and stops none of the rest.
      */
     private suspend fun tickLoop() {
-        var published: ByteArray? = null
         var announced: ByteArray? = null
         var announcedAt = 0L
+        val publishFailureLoggedAt = AtomicLong(NEVER)
         while (true) {
             contained("tick") {
                 val tag = eventTag(ownEvent())
                 if (tag == NO_EVENT) {
                     if (announced != null) {
                         announced = null
-                        published = null
                         lock.withLock {
                             ownPresence = null
                             leaveAll()
@@ -205,11 +205,12 @@ class AwareLink<R>(
                     return@contained
                 }
                 val presence = Adverts.encode(PresenceAdvert(node.self, tag, node.digest.value, ownAlertOpen(), anchorZone()))
-                if (!presence.contentEquals(published)) {
-                    contained("publish") {
-                        port.publish(presence, tag)
-                        published = presence
-                    }
+                try {
+                    port.publish(presence, tag)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    logAtMostOnceAMinute(publishFailureLoggedAt, "wifi publish failed: " + e.javaClass.simpleName)
                 }
                 val now = clock.nowMillis()
                 val due = !presence.contentEquals(announced) || now - announcedAt >= AwareTiming.PRESENCE_EVERY_MILLIS
@@ -414,11 +415,14 @@ class AwareLink<R>(
     /** Counts a transfer a neighbour's full queue turned away; logs it at most once a minute per neighbour. */
     private fun refused(loggedAt: AtomicLong) {
         _stats.update { it.copy(transfersDropped = it.transfersDropped + 1) }
+        logAtMostOnceAMinute(loggedAt, "wifi queue full, transfer dropped")
+    }
+
+    /** Logs [message] unless [loggedAt], the last time this kind of message was logged, is less than a minute ago. */
+    private fun logAtMostOnceAMinute(loggedAt: AtomicLong, message: String) {
         val now = clock.nowMillis()
         val last = loggedAt.get()
-        if ((last == NEVER || now - last >= REFUSAL_LOG_EVERY_MILLIS) && loggedAt.compareAndSet(last, now)) {
-            log("wifi queue full, transfer dropped")
-        }
+        if ((last == NEVER || now - last >= LOG_EVERY_MILLIS) && loggedAt.compareAndSet(last, now)) log(message)
     }
 
     private fun nextTransfer(): Int = transferIds.getAndIncrement() and (TRANSFER_IDS - 1)
@@ -446,7 +450,7 @@ class AwareLink<R>(
         const val TICK_MILLIS = 1_000L
         const val PULL_CHECK_MILLIS = 2_000L
         const val RESTART_MILLIS = 5_000L
-        const val REFUSAL_LOG_EVERY_MILLIS = 60_000L
+        const val LOG_EVERY_MILLIS = 60_000L
         const val NEVER = Long.MIN_VALUE
         const val TRANSFER_IDS = 0x10000
         const val INCOMING_CAPACITY = 64

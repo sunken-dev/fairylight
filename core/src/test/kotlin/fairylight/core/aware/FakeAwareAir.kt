@@ -104,6 +104,8 @@ class FakeAwareAir(
     inner class Port(val address: Int, override val maxMessageBytes: Int) : AwarePort<Handle> {
         var serviceInfo: ByteArray? = null
             private set
+
+        /** How often the sessions started or their service info changed; a [publish] that changes nothing does not count. */
         var publishes = 0
             private set
         var stops = 0
@@ -124,8 +126,15 @@ class FakeAwareAir(
             inbox.tryEmit(FAILURE)
         }
 
+        /** Ends the sessions without telling the link, as a framework that drops them silently. */
+        fun loseSessions() {
+            serviceInfo = null
+        }
+
+        /** Does nothing while the sessions run with this [serviceInfo]; starts sessions that ended. */
         override suspend fun publish(serviceInfo: ByteArray, eventTag: Short) {
             check(!publishFails) { "Publish failed" }
+            if (serviceInfo.contentEquals(this.serviceInfo)) return
             val starting = this.serviceInfo == null
             this.serviceInfo = serviceInfo.copyOf()
             publishes++
