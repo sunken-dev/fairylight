@@ -26,6 +26,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -107,6 +109,8 @@ fun TeamHomeScreen(
     wallClock: () -> Long = SystemWallClock,
     /** This phone's last-used chat reactions, newest first. */
     recentReactions: List<String> = DEFAULT_REACTIONS,
+    /** Whether the on-screen keyboard is open; the window's own state unless given (tests cannot open one). */
+    keyboardOpen: Boolean = WindowInsets.isImeVisible,
 ) {
     var tab by rememberSaveable { mutableIntStateOf(TeamTab.ALERTS.ordinal) }
     LaunchedEffect(open) {
@@ -326,6 +330,7 @@ fun TeamHomeScreen(
                         say = sayInChat,
                         recentReactions = recentReactions,
                         pinned = ui.pinned,
+                        keyboardOpen = keyboardOpen,
                     )
                     TeamTab.TEAM -> TeamToolsTab(team, shown, actions, warnings)
                     TeamTab.MORE -> MoreTab(team, shown, actions, onShowCodes, warnings)

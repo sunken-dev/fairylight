@@ -32,6 +32,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -96,6 +97,8 @@ class ChatTabTest {
 
     private var ui by mutableStateOf(TeamUi.EMPTY.copy(monoNow = now, wallNow = now, myMember = me))
 
+    private var keyboardOpen by mutableStateOf(false)
+
     /** Opens the chat showing [messages], newest first. */
     private fun showChat(
         vararg messages: ChatMessage,
@@ -119,7 +122,7 @@ class ChatTabTest {
                         fairylight.sunken.dev.ui.emoji.LocalEmojiCatalog provides emojis,
                     ) {
                         back = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
-                        TeamHomeScreen(team = team, deviceSecure = true, ui = ui, actions = actions, onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {}, wallClock = { clock }, held = held, recentReactions = recentReactions)
+                        TeamHomeScreen(team = team, deviceSecure = true, ui = ui, actions = actions, onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {}, wallClock = { clock }, held = held, recentReactions = recentReactions, keyboardOpen = keyboardOpen)
                     }
                 }
             }
@@ -1447,6 +1450,47 @@ class ChatTabTest {
         swipeToNext()
         assertPinFits("Sam: On my way")
         assertEquals(2, lines)
+    }
+
+    private val oldCodeWarning get() = rule.onNodeWithText("old team code", substring = true)
+
+    @Test
+    @Config(qualifiers = "w850dp-h400dp-land")
+    fun while_typing_in_a_short_window_the_pins_and_warnings_step_aside_for_the_messages() {
+        pinBoth()
+        ui = ui.copy(olderCodeSeen = true)
+        showChat(message(2, "On my way", from = "Sam", member = 4), message(1, "Meet at the bar", ago = 2 * minute), reducedMotion = true)
+        pinnedBar.assertIsDisplayed()
+        oldCodeWarning.assertIsDisplayed()
+
+        keyboardOpen = true
+        rule.waitForIdle()
+
+        pinnedBar.assertDoesNotExist()
+        oldCodeWarning.assertIsNotDisplayed()
+        rule.onNode(fairylight.sunken.dev.ui.common.liveAreaSaying("old team code", substring = true)).assertExists()
+        bubble("On my way").assertIsDisplayed()
+        rule.onNode(hasSetTextAction()).assertIsDisplayed()
+
+        keyboardOpen = false
+        rule.waitForIdle()
+
+        pinnedBar.assertIsDisplayed()
+        oldCodeWarning.assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w400dp-h800dp")
+    fun while_typing_in_a_tall_window_the_pins_and_warnings_stay() {
+        pinBoth()
+        ui = ui.copy(olderCodeSeen = true)
+        showChat(message(2, "On my way", from = "Sam", member = 4), message(1, "Meet at the bar", ago = 2 * minute), reducedMotion = true)
+
+        keyboardOpen = true
+        rule.waitForIdle()
+
+        pinnedBar.assertIsDisplayed()
+        oldCodeWarning.assertIsDisplayed()
     }
 
     @Test
