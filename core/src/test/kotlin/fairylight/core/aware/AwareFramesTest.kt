@@ -75,6 +75,41 @@ class AwareFramesTest {
     }
 
     @Test
+    fun split_takes_only_transfer_ids_of_16_bits() {
+        assertFailsWith<IllegalArgumentException> { AwareFrames.split(FrameKind.PUSH, -1, ByteArray(1), 255) }
+        assertFailsWith<IllegalArgumentException> { AwareFrames.split(FrameKind.PUSH, 0x10000, ByteArray(1), 255) }
+        assertEquals(0xFFFF, AwareFrames.parse(AwareFrames.split(FrameKind.PUSH, 0xFFFF, ByteArray(1), 255).single())!!.transfer)
+    }
+
+    @Test
+    fun assembly_drops_a_transfer_with_a_second_last_frame() {
+        val f = frames(Random(8).nextBytes(600))
+        val assembly = FrameAssembly(maxBytes = 4_096)
+        assertNull(assembly.add(f[2]))
+        assertNull(assembly.add(Frame(FrameKind.PUSH, f[1].transfer, seq = 1, last = true, data = f[1].data)))
+        assertNull(assembly.add(f[0]))
+        assertNull(assembly.add(f[1]))
+    }
+
+    @Test
+    fun assembly_drops_a_transfer_with_a_frame_past_its_last() {
+        val f = frames(Random(9).nextBytes(600))
+        val past = Frame(FrameKind.PUSH, f[0].transfer, seq = 3, last = false, data = byteArrayOf(1))
+
+        val pastAfterLast = FrameAssembly(maxBytes = 4_096)
+        assertNull(pastAfterLast.add(f[2]))
+        assertNull(pastAfterLast.add(past))
+        assertNull(pastAfterLast.add(f[0]))
+        assertNull(pastAfterLast.add(f[1]))
+
+        val pastBeforeLast = FrameAssembly(maxBytes = 4_096)
+        assertNull(pastBeforeLast.add(past))
+        assertNull(pastBeforeLast.add(f[0]))
+        assertNull(pastBeforeLast.add(f[1]))
+        assertNull(pastBeforeLast.add(f[2]))
+    }
+
+    @Test
     fun split_rejects_more_than_256_frames() {
         assertFailsWith<IllegalArgumentException> {
             AwareFrames.split(FrameKind.PUSH, 1, ByteArray(257 * 10), 15)

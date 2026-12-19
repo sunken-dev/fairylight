@@ -20,6 +20,7 @@ object AwareFrames {
     private const val MAX_FRAMES = 256
 
     fun split(kind: FrameKind, transfer: Int, payload: ByteArray, maxMessageBytes: Int): List<ByteArray> {
+        require(transfer in 0..0xFFFF) { "Transfer id out of range" }
         require(maxMessageBytes > HEADER) { "Message size too small" }
         val data = maxMessageBytes - HEADER
         val count = maxOf(1, (payload.size + data - 1) / data)
