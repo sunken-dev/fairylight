@@ -6,9 +6,11 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -36,6 +38,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -81,7 +84,9 @@ import kotlin.math.roundToInt
  * [arrowDegrees] relative to where this phone points, faded when the sweep found only a rough
  * direction; without a fresh direction there is no arrow. While [uwb] ranges, its metres replace
  * the distance words and its angle the sweep's arrow; [holdUpright] asks to hold the phone
- * upright in portrait for that angle. Every part keeps its place, so nothing moves while the values change.
+ * upright in portrait for that angle. Held sideways (a window wider than tall) the ring stands on
+ * the start side and everything else beside it. Every line keeps a place as high as its longest
+ * text, so nothing moves while the values change, held either way and at any font size.
  */
 @Composable
 fun FindScreen(
@@ -126,32 +131,73 @@ fun FindScreen(
             )
         },
     ) { padding ->
-        Column(
-            Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
-        ) {
-            ProximityRing(trend, signal, arrow, rough, Modifier.widthIn(max = 260.dp).fillMaxWidth())
-            ZoneChip(zone)
-            // Reserved lines: the hint changes with the trend, the layout does not.
-            Column(Modifier.fillMaxWidth().heightIn(min = 72.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    if (trend == Trend.LOST) {
-                        if (zone != null) stringResource(R.string.find_lost_zone, zone) else stringResource(R.string.find_lost)
-                    } else {
-                        stringResource(R.string.find_hint)
-                    },
-                    style = MaterialTheme.typography.bodyLarge,
-                    textAlign = TextAlign.Center,
-                )
-                if (guessing) {
-                    Text(stringResource(R.string.find_guessing), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+        BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
+            val room = maxHeight
+            val ringPaneWidth = maxWidth * 0.4f
+            val ring = @Composable { modifier: Modifier -> ProximityRing(trend, signal, arrow, rough, modifier.testTag("find-ring")) }
+            val distanceWord = @Composable { DistanceWord(distance, ranging?.metres) }
+            val note = @Composable { UwbNote(busy = uwb == UwbState.Busy, holdUpright = holdUpright) }
+            if (maxWidth > maxHeight) {
+                // Held sideways: the ring as high as the window allows on the start side, everything
+                // else beside it, scrolling only when it does not fit.
+                Row(Modifier.fillMaxSize().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                    Column(
+                        Modifier.fillMaxHeight().widthIn(max = ringPaneWidth).padding(vertical = 8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
+                    ) {
+                        ring(Modifier.weight(1f, fill = false).aspectRatio(1f, matchHeightConstraintsFirst = true))
+                        ZoneChip(zone)
+                        distanceWord()
+                    }
+                    Column(
+                        Modifier.weight(1f).verticalScroll(rememberScrollState()).heightIn(min = room).padding(vertical = 4.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
+                    ) {
+                        HintLines(trend, zone, guessing)
+                        note()
+                        DirectionPanel(sweep, sweepStale, arrowDegrees, uwbDegrees, calibrate, onFindDirection, Modifier.fillMaxWidth())
+                    }
+                }
+            } else {
+                Column(
+                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+                ) {
+                    ring(Modifier.widthIn(max = 260.dp).fillMaxWidth())
+                    ZoneChip(zone)
+                    HintLines(trend, zone, guessing)
+                    note()
+                    distanceWord()
+                    DirectionPanel(sweep, sweepStale, arrowDegrees, uwbDegrees, calibrate, onFindDirection, Modifier.fillMaxWidth().widthIn(max = 320.dp))
                 }
             }
-            UwbNote(busy = uwb == UwbState.Busy, holdUpright = holdUpright)
-            DistanceWord(distance, ranging?.metres)
-            DirectionPanel(sweep, sweepStale, arrowDegrees, uwbDegrees, calibrate, onFindDirection)
         }
+    }
+}
+
+/** Laid out also while hidden, so its place stays and nothing moves when it shows; hidden, it is neither seen nor read. */
+private fun Modifier.shownIf(shown: Boolean): Modifier = if (shown) this else this.alpha(0f).clearAndSetSemantics {}
+
+/** The hint for the trend and the guessing line, each in a place as high as its longest text. */
+@Composable
+private fun HintLines(trend: Trend, zone: String?, guessing: Boolean) {
+    val body = MaterialTheme.typography.bodyLarge
+    val lost = if (zone != null) stringResource(R.string.find_lost_zone, zone) else stringResource(R.string.find_lost)
+    Column(Modifier.fillMaxWidth().testTag("find-hint"), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            Text(stringResource(R.string.find_hint), style = body, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().shownIf(trend != Trend.LOST))
+            Text(lost, style = body, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().shownIf(trend == Trend.LOST))
+        }
+        Text(
+            stringResource(R.string.find_guessing),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().shownIf(guessing),
+        )
     }
 }
 
@@ -257,25 +303,34 @@ private fun QuietLine(text: Int, shown: Boolean) {
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         textAlign = TextAlign.Center,
-        modifier = Modifier.fillMaxWidth().then(if (shown) Modifier else Modifier.alpha(0f).clearAndSetSemantics {}),
+        modifier = Modifier.fillMaxWidth().shownIf(shown),
     )
 }
 
-/** The distance in words from the signal, or in whole metres (at least 1) while UWB measures [metres]. */
+/** The distance in words from the signal, or in whole metres (at least 1) while UWB measures [metres]; its place fits every word. */
 @Composable
 private fun DistanceWord(distance: Distance?, metres: Float?) {
-    // Always laid out, so the screen does not shift when the first word appears.
-    Box(Modifier.fillMaxWidth().heightIn(min = 32.dp), contentAlignment = Alignment.Center) {
-        val text = when {
-            metres != null -> stringResource(R.string.find_distance_metres, metres.roundToInt().coerceAtLeast(1))
-            distance == Distance.NEAR -> stringResource(R.string.find_distance_near)
-            distance == Distance.NEARBY -> stringResource(R.string.find_distance_nearby)
-            distance == Distance.FAR -> stringResource(R.string.find_distance_far)
-            else -> null
+    val words = listOf(
+        stringResource(R.string.find_distance_near),
+        stringResource(R.string.find_distance_nearby),
+        stringResource(R.string.find_distance_far),
+        stringResource(R.string.find_distance_metres, (metres ?: 1f).roundToInt().coerceAtLeast(1)),
+    )
+    val shown = when {
+        metres != null -> METRES
+        distance == Distance.NEAR -> 0
+        distance == Distance.NEARBY -> 1
+        distance == Distance.FAR -> 2
+        else -> null
+    }
+    Box(contentAlignment = Alignment.Center) {
+        words.forEachIndexed { index, word ->
+            Text(word, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center, modifier = Modifier.shownIf(index == shown))
         }
-        if (text != null) Text(text, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
     }
 }
+
+private const val METRES = 3
 
 @Composable
 private fun WayWords(relativeDegrees: Float) {
@@ -290,41 +345,72 @@ private fun WayWords(relativeDegrees: Float) {
     )
 }
 
-/** The sweep step and its result in words; a UWB angle ([uwbDegrees]) needs neither sweep nor compass and is said instead. */
+/**
+ * The sweep step and its result in words; a UWB angle ([uwbDegrees]) needs neither sweep nor
+ * compass and is said instead. Its lines keep fixed places: the way or the turn's progress, the
+ * sweep in words, the calibration prompt and the button, each as high as its longest content.
+ */
 @Composable
-private fun DirectionPanel(sweep: SweepState, sweepStale: Boolean, arrowDegrees: Float?, uwbDegrees: Float?, calibrate: Boolean, onFindDirection: () -> Unit) {
+private fun DirectionPanel(
+    sweep: SweepState,
+    sweepStale: Boolean,
+    arrowDegrees: Float?,
+    uwbDegrees: Float?,
+    calibrate: Boolean,
+    onFindDirection: () -> Unit,
+    modifier: Modifier,
+) {
     val body = MaterialTheme.typography.bodyLarge
     val arrowShown = arrowDegrees != null && !sweepStale
-    Column(Modifier.fillMaxWidth().widthIn(max = 320.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        // Reserved lines: the words change with the sweep, the layout does not.
-        Column(Modifier.fillMaxWidth().heightIn(min = 88.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            when {
-                uwbDegrees != null -> WayWords(uwbDegrees)
-                sweep == SweepState.Idle -> Unit
-                sweep is SweepState.Sweeping -> {
-                    Text(stringResource(R.string.find_sweep_turn), style = body, textAlign = TextAlign.Center)
-                    LinearProgressIndicator(progress = { sweep.progress }, modifier = Modifier.fillMaxWidth(0.6f))
-                }
-                sweep is SweepState.Done -> {
-                    val direction = sweep.result as? SweepResult.Direction
-                    // A fresh direction still holds; once the compass is calibrated its arrow comes back without a new sweep.
-                    val waitsForCompass = direction != null && !sweepStale && calibrate
-                    when {
-                        arrowDegrees != null && !sweepStale -> WayWords(arrowDegrees)
-                        direction?.clear == true && !waitsForCompass -> Text(stringResource(R.string.find_again_hint), style = body, textAlign = TextAlign.Center)
-                    }
-                    when {
-                        direction == null -> Text(stringResource(R.string.find_sweep_unclear), style = body, textAlign = TextAlign.Center)
-                        !direction.clear -> Text(stringResource(R.string.find_sweep_rough), style = body, textAlign = TextAlign.Center)
-                    }
+    val sweepWords = listOf(R.string.find_sweep_turn, R.string.find_sweep_rough, R.string.find_sweep_unclear, R.string.find_again_hint)
+    val saying = if (uwbDegrees != null) null else sweepSaying(sweep, sweepStale, arrowShown, calibrate)
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                WayInWords.entries.forEach { Text(stringResource(it.text), style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center, modifier = Modifier.shownIf(false)) }
+                val way = uwbDegrees ?: arrowDegrees.takeIf { sweep is SweepState.Done && arrowShown }
+                // The UWB angle and the sweep's arrow each keep their own word, so a switch is said at once.
+                if (way != null) key(uwbDegrees != null) { WayWords(way) }
+                LinearProgressIndicator(
+                    progress = { (sweep as? SweepState.Sweeping)?.progress ?: 0f },
+                    modifier = Modifier.fillMaxWidth(0.6f).shownIf(uwbDegrees == null && sweep is SweepState.Sweeping),
+                )
+            }
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                sweepWords.forEach { words ->
+                    Text(stringResource(words), style = body, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().shownIf(words == saying))
                 }
             }
-            if (uwbDegrees == null && asksToCalibrate(calibrate, sweep, arrowShown)) {
-                Text(stringResource(R.string.find_calibrate), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+            Text(
+                stringResource(R.string.find_calibrate),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().shownIf(uwbDegrees == null && asksToCalibrate(calibrate, sweep, arrowShown)),
+            )
+        }
+        Button(onClick = onFindDirection, enabled = sweep !is SweepState.Sweeping, modifier = Modifier.fillMaxWidth().testTag("find-button")) {
+            Box(contentAlignment = Alignment.Center) {
+                Text(stringResource(R.string.find_direction), textAlign = TextAlign.Center, modifier = Modifier.shownIf(sweep !is SweepState.Done))
+                Text(stringResource(R.string.find_again), textAlign = TextAlign.Center, modifier = Modifier.shownIf(sweep is SweepState.Done))
             }
         }
-        Button(onClick = onFindDirection, enabled = sweep !is SweepState.Sweeping, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(if (sweep is SweepState.Done) R.string.find_again else R.string.find_direction))
+    }
+}
+
+/** What the sweep says in words, if anything: turning, a rough or no direction, or to find again. */
+private fun sweepSaying(sweep: SweepState, sweepStale: Boolean, arrowShown: Boolean, calibrate: Boolean): Int? = when (sweep) {
+    SweepState.Idle -> null
+    is SweepState.Sweeping -> R.string.find_sweep_turn
+    is SweepState.Done -> {
+        val direction = sweep.result as? SweepResult.Direction
+        // A fresh direction still holds; once the compass is calibrated its arrow comes back without a new sweep.
+        val waitsForCompass = direction != null && !sweepStale && calibrate
+        when {
+            direction == null -> R.string.find_sweep_unclear
+            !direction.clear -> R.string.find_sweep_rough
+            !arrowShown && !waitsForCompass -> R.string.find_again_hint
+            else -> null
         }
     }
 }
