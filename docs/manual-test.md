@@ -187,7 +187,8 @@ Needs two or three phones on the same build: one guest phone, one or two team ph
 - [ ] Leave event on a team phone: the app is back without the event at once; a teammate sees the member leave within seconds.
 - [ ] Join as guest an event that asks for wristband numbers: the result screen asks for it; enter 17 › Done. Settings › Tonight's event shows "17 · sent with every call". Hold the firefly: the team sees wristband number 17 without typing; the call screen says the number was sent. Leave the event: the number is gone.
 - [ ] Event codes open on phone A, NFC on: hold phone B back to back: B opens Fairylight and joins (guest tab), also on Android 16 and 17, with no browser and no "open link" notice. Without Fairylight on B, no browser opens either: B scans the guest code instead. With the codes screen closed, holding the phones together does nothing.
-- [ ] Team tab: holding the phones together does nothing until "Share by NFC", its warning and a full slide; then B becomes a team phone. "Stop sharing by NFC" or switching to the guest tab ends it.
+- [ ] Guest tab: a "Guest code via NFC" popup with Stop floats above "Go to event" at once, upright and sideways, never over the code, and nothing moves when it comes or goes; TalkBack reads it out. Stop: holding the phones together does nothing, and "Share by NFC" starts it again. Leaving Event codes and opening it again starts it too.
+- [ ] Team tab: holding the phones together does nothing until "Share by NFC", its warning and a full slide; then the "Team code via NFC" popup shows and B becomes a team phone. Stop in the popup or switching to the guest tab ends it.
 
 ## Plan 15: chat, widget, event page, releases
 

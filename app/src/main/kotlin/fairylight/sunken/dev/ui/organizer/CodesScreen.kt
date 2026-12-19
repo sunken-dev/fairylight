@@ -10,7 +10,16 @@ import fairylight.sunken.dev.nfc.NfcInvite
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarDefaults
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import fairylight.sunken.dev.ui.common.liveArea
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.semantics.isTraversalGroup
@@ -130,8 +139,13 @@ fun CodesContent(
     var confirming by rememberSaveable { mutableStateOf(false) }
     var sharingTeam by rememberSaveable { mutableStateOf(false) }
     var confirmingNfc by rememberSaveable { mutableStateOf(false) }
+    // The guest code goes by NFC whenever its tab is shown, until stopped while this screen is open.
+    var guestByNfc by rememberSaveable { mutableStateOf(true) }
     // The team code goes by NFC only once confirmed, and only until stopped or the tab is left.
     var teamByNfc by rememberSaveable { mutableStateOf(false) }
+    // The NFC popup's height, kept once measured: the scrolling content leaves this much room at its
+    // end, so its last button scrolls clear of the popup, whether the popup shows or not.
+    var nfcPopupHeight by remember { mutableStateOf(0.dp) }
     val entranceText = remember(team) { CodeFormat.encodeEntrance(EventKeys.entranceFor(team)) }
     val teamText = remember(team) { CodeFormat.encodeTeam(team) }
     val expiry = fairylight.sunken.dev.ui.team.dateAndTime(Instant.ofEpochMilli(team.event.expiresAtMillis).atZone(ZoneId.systemDefault()))
@@ -139,9 +153,10 @@ fun CodesContent(
 
     val isTeam = tab == 1
     if (isTeam) BlockScreenshots()
+    val byNfc = offerByNfc && if (isTeam) teamByNfc else guestByNfc
     if (offerByNfc) {
         // The public guest code while it is on screen; the team code only after its warning and slide.
-        val offered = if (!isTeam) entranceText else teamText.takeIf { teamByNfc }
+        val offered = if (!byNfc) null else if (isTeam) teamText else entranceText
         // Only while the screen is in front: in the background the phone must not hand out codes.
         LifecycleResumeEffect(offered) {
             NfcInvite.offered = offered
@@ -176,18 +191,16 @@ fun CodesContent(
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        if (offerByNfc && !isTeam) Text(stringResource(R.string.codes_nfc_hint), style = MaterialTheme.typography.bodyMedium)
         if (isTeam) {
             WarningBanner(stringResource(R.string.codes_team_warning))
-            if (teamByNfc) Text(stringResource(R.string.codes_team_nfc_active), style = MaterialTheme.typography.bodyMedium)
             // One tight group, like the tools on the More tab.
             Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
                 OutlinedButton(onClick = { sharingTeam = true }, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.codes_team_share))
                 }
-                if (offerByNfc) {
-                    OutlinedButton(onClick = { if (teamByNfc) teamByNfc = false else confirmingNfc = true }, modifier = Modifier.fillMaxWidth()) {
-                        Text(stringResource(if (teamByNfc) R.string.codes_team_nfc_stop else R.string.codes_team_nfc))
+                if (offerByNfc && !teamByNfc) {
+                    OutlinedButton(onClick = { confirmingNfc = true }, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.codes_nfc_start))
                     }
                 }
                 OutlinedButton(onClick = { confirming = true }, modifier = Modifier.fillMaxWidth()) {
@@ -195,12 +208,28 @@ fun CodesContent(
                 }
             }
         } else {
-            // Secondary to "Go to event", the screen's one main button.
-            FilledTonalButton(onClick = { onShareEntrance(entranceText) }, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.codes_share))
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
+                // Secondary to "Go to event", the screen's one main button.
+                FilledTonalButton(onClick = { onShareEntrance(entranceText) }, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.codes_share))
+                }
+                if (offerByNfc && !guestByNfc) {
+                    OutlinedButton(onClick = { guestByNfc = true }, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.codes_nfc_start))
+                    }
+                }
             }
         }
     }
+    val density = LocalDensity.current
+    val nfcPopup = @Composable { popupModifier: Modifier ->
+        NfcPopup(
+            text = if (!byNfc) null else stringResource(if (isTeam) R.string.codes_nfc_team_on else R.string.codes_nfc_guest_on),
+            onStop = { if (isTeam) teamByNfc = false else guestByNfc = false },
+            modifier = popupModifier.padding(16.dp).onSizeChanged { if (it.height > 0) nfcPopupHeight = with(density) { it.height.toDp() } },
+        )
+    }
+    val belowContent = if (nfcPopupHeight > 0.dp) 16.dp + nfcPopupHeight + 16.dp else 16.dp
 
     BoxWithConstraints(modifier.fillMaxSize()) {
         val room = maxHeight
@@ -213,18 +242,23 @@ fun CodesContent(
                     Modifier.semantics { isTraversalGroup = true }.verticalScroll(rememberScrollState()).heightIn(min = room).padding(16.dp),
                     verticalArrangement = Arrangement.Center,
                 ) { code(Modifier.size(codeSize)) }
-                Column(
-                    Modifier.weight(1f).semantics { isTraversalGroup = true }.verticalScroll(rememberScrollState()).heightIn(min = room).padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    tabs()
-                    details()
+                // The popup floats over this side only, never over the code.
+                Box(Modifier.weight(1f).fillMaxHeight()) {
+                    Column(
+                        Modifier.semantics { isTraversalGroup = true }.verticalScroll(rememberScrollState()).heightIn(min = room)
+                            .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = belowContent),
+                        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        tabs()
+                        details()
+                    }
+                    nfcPopup(Modifier.align(Alignment.BottomCenter))
                 }
             }
         } else {
             Column(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = belowContent),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
@@ -232,6 +266,7 @@ fun CodesContent(
                 code(Modifier.fillMaxWidth().widthIn(max = QR_MAX_SIZE))
                 details()
             }
+            nfcPopup(Modifier.align(Alignment.BottomCenter))
         }
     }
 
@@ -265,6 +300,34 @@ fun CodesContent(
             },
             onDismiss = { confirming = false },
         )
+    }
+}
+
+/**
+ * Floats at the bottom while the code on screen goes by NFC ([text]; null: hidden), with Stop. It
+ * lies over the content rather than in it, so nothing moves when it comes and goes. Screen readers
+ * hear it politely; its live region stays composed while hidden, so each appearance is announced.
+ */
+@Composable
+private fun NfcPopup(text: String?, onStop: () -> Unit, modifier: Modifier = Modifier) {
+    Box(modifier.liveArea()) {
+        if (text != null) {
+            Snackbar(
+                action = {
+                    val stopLabel = stringResource(R.string.codes_nfc_stop_description)
+                    TextButton(
+                        onClick = onStop,
+                        colors = ButtonDefaults.textButtonColors(contentColor = SnackbarDefaults.actionColor),
+                        modifier = Modifier.semantics { contentDescription = stopLabel },
+                    ) { Text(stringResource(R.string.codes_nfc_stop)) }
+                },
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Icon(Icons.Filled.Share, contentDescription = null)
+                    Text(text)
+                }
+            }
+        }
     }
 }
 
