@@ -2,17 +2,17 @@ package fairylight.core.find
 
 enum class Distance { NEAR, NEARBY, FAR }
 
-/** Maps a smoothed signal strength to a distance word; a word only changes once the signal is past its border by the hysteresis. */
+/** Maps a smoothed signal strength to a distance word; a word changes once the signal is the hysteresis past its border. */
 class DistanceWords {
     private var current: Distance? = null
 
     fun update(smoothedRssi: Int): Distance {
         val next = when (current) {
-            Distance.NEAR -> if (smoothedRssi >= NEAR_BORDER_DBM - HYSTERESIS_DB) Distance.NEAR else plain(smoothedRssi)
+            Distance.NEAR -> if (smoothedRssi > NEAR_BORDER_DBM - HYSTERESIS_DB) Distance.NEAR else plain(smoothedRssi)
             Distance.FAR -> if (smoothedRssi < FAR_BORDER_DBM + HYSTERESIS_DB) Distance.FAR else plain(smoothedRssi)
             Distance.NEARBY -> when {
                 smoothedRssi >= NEAR_BORDER_DBM + HYSTERESIS_DB -> Distance.NEAR
-                smoothedRssi < FAR_BORDER_DBM - HYSTERESIS_DB -> Distance.FAR
+                smoothedRssi <= FAR_BORDER_DBM - HYSTERESIS_DB -> Distance.FAR
                 else -> Distance.NEARBY
             }
             null -> plain(smoothedRssi)

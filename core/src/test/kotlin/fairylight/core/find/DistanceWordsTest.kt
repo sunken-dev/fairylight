@@ -26,6 +26,34 @@ class DistanceWordsTest {
     }
 
     @Test
+    fun near_turns_nearby_exactly_4_db_past_its_border_and_back_exactly_4_db_inside() {
+        val words = DistanceWords()
+        assertEquals(Distance.NEAR, words.update(-63))
+        assertEquals(Distance.NEAR, words.update(-66))
+        assertEquals(Distance.NEARBY, words.update(-67))
+        assertEquals(Distance.NEARBY, words.update(-60))
+        assertEquals(Distance.NEAR, words.update(-59))
+    }
+
+    @Test
+    fun nearby_turns_far_exactly_4_db_past_its_border_and_back_exactly_4_db_inside() {
+        val words = DistanceWords()
+        assertEquals(Distance.NEARBY, words.update(-80))
+        assertEquals(Distance.NEARBY, words.update(-83))
+        assertEquals(Distance.FAR, words.update(-84))
+        assertEquals(Distance.FAR, words.update(-77))
+        assertEquals(Distance.NEARBY, words.update(-76))
+    }
+
+    @Test
+    fun a_jump_across_both_borders_changes_the_word_in_one_step() {
+        val words = DistanceWords()
+        assertEquals(Distance.NEAR, words.update(-50))
+        assertEquals(Distance.FAR, words.update(-95))
+        assertEquals(Distance.NEAR, words.update(-50))
+    }
+
+    @Test
     fun it_does_not_flicker_at_the_far_border() {
         val words = DistanceWords()
         assertEquals(Distance.NEARBY, words.update(-79))
