@@ -244,6 +244,59 @@ class TeamHomeWindowSizesTest {
         assertReachable(nothingYet)
     }
 
+    /**
+     * No alerts yet sits in the middle of the room between the zone row and the bottom actions, the
+     * list's room, while it fits there; otherwise it starts below the zone row and scrolls.
+     */
+    private fun assertNoAlertsYetCentred() {
+        val zoneRow = listOf(shown("Your zone", substring = true), shown("Change", substring = false)).maxOf { it.getBoundsInRoot().bottom }
+        val list = rule.onNode(hasScrollToIndexAction() and isPlaced).getBoundsInRoot()
+        val text = shown(nothingYet, substring = false).getUnclippedBoundsInRoot()
+        // The empty state is its 88 dp tile, 16 dp of space and this text.
+        val top = text.top - 104.dp
+        val room = list.bottom - zoneRow
+        if (text.bottom - top <= room) {
+            val offCentre = (top + text.bottom) / 2 - (zoneRow + list.bottom) / 2
+            // Within a few dp: the space below the zone row and the list's padding above the bar differ a little.
+            assertTrue("no alerts yet $top..${text.bottom} off the centre of $zoneRow..${list.bottom} by $offCentre", offCentre.value in -8f..8f)
+        } else {
+            assertTrue("no alerts yet $top below the zone row $zoneRow", top >= zoneRow)
+            assertReachable(nothingYet)
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w400dp-h800dp")
+    fun upright_no_alerts_yet_is_centred_in_the_free_room() {
+        show()
+
+        assertNoAlertsYetCentred()
+    }
+
+    @Test
+    @Config(qualifiers = "w400dp-h800dp")
+    fun upright_with_large_text_no_alerts_yet_is_centred_in_the_free_room() {
+        show(fontScale = 1.5f)
+
+        assertNoAlertsYetCentred()
+    }
+
+    @Test
+    @Config(qualifiers = "w850dp-h400dp-land")
+    fun held_sideways_no_alerts_yet_is_centred_in_the_free_room() {
+        show()
+
+        assertNoAlertsYetCentred()
+    }
+
+    @Test
+    @Config(qualifiers = "w850dp-h400dp-land")
+    fun held_sideways_with_large_text_no_alerts_yet_is_centred_in_the_free_room() {
+        show(fontScale = 1.5f)
+
+        assertNoAlertsYetCentred()
+    }
+
     private fun assertAlertsInReach() {
         assertEveryTextOnScreenInReach()
         listOf("No screen lock", "Your zone", "Bar", "Nobody coming", "I'm coming", "Find", "Resolved", "Missing: Alex", "Found", "Earlier", "Stage", "Cellar")

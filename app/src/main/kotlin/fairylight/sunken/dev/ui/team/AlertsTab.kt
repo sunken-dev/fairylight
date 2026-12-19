@@ -161,9 +161,10 @@ internal fun AlertsTab(team: TeamCode, ui: TeamUi, actions: TeamActions, top: @C
                     FeedFilterRow(filter, onChange = { filter = it })
                 }
             },
-            items = {
+            items = { room ->
                 if (empty) {
-                    item(key = "empty", contentType = "empty") { NoAlertsYet() }
+                    // Centred in the room below the zone row while it fits; with large text it scrolls.
+                    item(key = "empty", contentType = "empty") { NoAlertsYet(Modifier.heightIn(min = room)) }
                 }
                 if (allEarlier.isNotEmpty() && earlier.isEmpty()) {
                     item(key = "filtered-empty", contentType = "hint") {
@@ -202,8 +203,10 @@ internal fun AlertsTab(team: TeamCode, ui: TeamUi, actions: TeamActions, top: @C
 }
 
 @Composable
-private fun NoAlertsYet() {
-    EmptyState(rememberVectorPainter(Icons.Filled.Notifications), stringResource(R.string.alerts_empty), Modifier.padding(top = 8.dp))
+private fun NoAlertsYet(modifier: Modifier = Modifier) {
+    Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        EmptyState(rememberVectorPainter(Icons.Filled.Notifications), stringResource(R.string.alerts_empty))
+    }
 }
 
 @Composable
@@ -214,15 +217,15 @@ private fun FeedCard(team: TeamCode, wallOffset: Long, monoNow: Long, item: Feed
 }
 
 /**
- * The header (zone, open alerts, filter) stays put and only [items] scroll below it. When the
- * header leaves less than [minListHeight] for the list, everything scrolls together instead, so
- * nothing is ever out of reach.
+ * The header (zone, open alerts, filter) stays put and only [items] scroll below it; they get the
+ * list's room, its height inside its padding. When the header leaves less than [minListHeight] for
+ * the list, everything scrolls together instead, so nothing is ever out of reach, and the room is 0.
  */
 @Composable
 private fun PinnedHeaderList(
     modifier: Modifier,
     header: @Composable ColumnScope.() -> Unit,
-    items: LazyListScope.() -> Unit,
+    items: LazyListScope.(room: Dp) -> Unit,
     minListHeight: Dp = 160.dp,
 ) {
     val headerColumn: @Composable () -> Unit = {
@@ -236,8 +239,9 @@ private fun PinnedHeaderList(
         if (probe.height + minListHeight.roundToPx() <= constraints.maxHeight) {
             val head = subcompose("header", headerColumn).single().measure(loose)
             val listHeight = constraints.maxHeight - head.height
+            val room = listHeight.toDp() - listPadding.calculateTopPadding() - listPadding.calculateBottomPadding()
             val list = subcompose("list") {
-                LazyColumn(contentPadding = listPadding, verticalArrangement = Arrangement.spacedBy(12.dp), content = items)
+                LazyColumn(contentPadding = listPadding, verticalArrangement = Arrangement.spacedBy(12.dp)) { items(room) }
             }.single().measure(constraints.copy(minHeight = listHeight, maxHeight = listHeight))
             layout(constraints.maxWidth, constraints.maxHeight) {
                 head.place(0, 0)
@@ -247,7 +251,7 @@ private fun PinnedHeaderList(
             val all = subcompose("all") {
                 LazyColumn(contentPadding = listPadding, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     item(key = "header", contentType = "header") { headerColumn() }
-                    items()
+                    items(0.dp)
                 }
             }.single().measure(constraints)
             layout(constraints.maxWidth, constraints.maxHeight) { all.place(0, 0) }
