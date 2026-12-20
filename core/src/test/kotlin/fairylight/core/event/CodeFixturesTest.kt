@@ -1,6 +1,7 @@
 package fairylight.core.event
 
 import fairylight.core.Fixtures
+import fairylight.core.ZoneId
 import fairylight.core.WireSamples.entrance
 import fairylight.core.WireSamples.event
 import fairylight.core.WireSamples.strictEvent
@@ -13,6 +14,7 @@ import kotlin.test.assertEquals
 class CodeFixturesTest {
     private val current = Fixtures.load("current/event-codes.txt")
     private val v010 = Fixtures.load("v0.1.0/event-codes.txt")
+    private val v020 = Fixtures.load("v0.2.0/event-codes.txt")
 
     private val currentCodes: Map<String, DecodedCode> = mapOf(
         "entrance" to DecodedCode.Entrance(entrance(event)),
@@ -22,6 +24,9 @@ class CodeFixturesTest {
         "team-heartbeat-2-minutes" to DecodedCode.Team(team(event.copy(heartbeatMinutes = 2))),
         "team-loud-alarms" to DecodedCode.Team(team(event.copy(loudAlarms = true))),
         "team-loud-alarms-heartbeat-7-minutes" to DecodedCode.Team(team(event.copy(loudAlarms = true, heartbeatMinutes = 7))),
+        "entrance-help-point" to DecodedCode.Entrance(entrance(event.copy(helpPoint = ZoneId(0)))),
+        "team-help-point" to DecodedCode.Team(team(event.copy(helpPoint = ZoneId(0)))),
+        "team-help-point-loud-alarms-heartbeat-7-minutes" to DecodedCode.Team(team(event.copy(helpPoint = ZoneId(2), loudAlarms = true, heartbeatMinutes = 7))),
     )
 
     private fun encode(code: DecodedCode): String = when (code) {
@@ -47,13 +52,14 @@ class CodeFixturesTest {
     }
 
     @Test
-    fun only_team_codes_with_another_interval_or_loud_alarms_use_a_newer_format() {
+    fun only_codes_with_a_help_point_or_team_codes_with_another_interval_or_loud_alarms_use_a_newer_format() {
         val formats = current.mapValues { (_, text) -> formatOf(text) }
 
         assertEquals(
             mapOf(
                 "entrance" to 3, "entrance-strict" to 3, "team" to 3, "team-strict" to 3,
                 "team-heartbeat-2-minutes" to 4, "team-loud-alarms" to 5, "team-loud-alarms-heartbeat-7-minutes" to 5,
+                "entrance-help-point" to 6, "team-help-point" to 6, "team-help-point-loud-alarms-heartbeat-7-minutes" to 6,
             ),
             formats,
         )
@@ -72,6 +78,19 @@ class CodeFixturesTest {
             ),
             decoded,
         )
+    }
+
+    @Test
+    fun codes_written_by_v0_2_0_still_decode_without_a_help_point() {
+        val decoded = v020.mapValues { (_, text) -> CodeFormat.decode(text) }
+
+        assertEquals(currentCodes.filterKeys { it in v020 }, decoded)    }
+
+    @Test
+    fun codes_without_a_help_point_stay_byte_for_byte_what_v0_2_0_wrote() {
+        val written = currentCodes.filterKeys { it in v020 }.mapValues { (_, code) -> encode(code) }
+
+        assertEquals(v020, written)
     }
 
     @Test
