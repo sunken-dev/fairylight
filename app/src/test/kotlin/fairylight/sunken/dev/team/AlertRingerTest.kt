@@ -124,12 +124,61 @@ class AlertRingerTest {
     }
 
     @Test
-    fun the_channels_that_carried_the_sound_are_removed() {
-        for (id in listOf("alerts", "alerts_vibrate", "alerts_app_sound", "alerts_sound_1a2b")) {
-            manager.createNotificationChannel(android.app.NotificationChannel(id, id, NotificationManager.IMPORTANCE_HIGH))
-        }
+    fun the_old_vibrate_only_channel_is_removed() {
+        manager.createNotificationChannel(android.app.NotificationChannel("alerts_vibrate", "old", NotificationManager.IMPORTANCE_HIGH))
         AlertRinger(app).update(MessageId(1), place = null)
         assertEquals(listOf(shadowOf(manager).allNotifications.single().channelId), manager.notificationChannels.map { it.id })
+    }
+
+    private fun refuseAudioFocus() =
+        shadowOf(app.getSystemService(AudioManager::class.java)).setNextFocusRequestResponse(AudioManager.AUDIOFOCUS_REQUEST_FAILED)
+
+    @Test
+    fun when_android_refuses_audio_focus_the_notification_rings_with_the_sound_instead() {
+        refuseAudioFocus()
+        ringer.update(MessageId(1), place = "Bar")
+        val posted = shadowOf(manager).allNotifications.single()
+        val channel = manager.getNotificationChannel(posted.channelId)
+        assertNull("the app plays nothing, so the sound is never heard twice", sound())
+        assertEquals(AlertRinger.appSound(app), channel.sound)
+        assertEquals(AudioAttributes.USAGE_ALARM, channel.audioAttributes.usage)
+        assertEquals(NotificationManager.IMPORTANCE_HIGH, channel.importance)
+        assertTrue(channel.shouldVibrate())
+        assertTrue("repeats until stopped", posted.flags and Notification.FLAG_INSISTENT != 0)
+    }
+
+    @Test
+    fun the_notification_carries_the_chosen_sound_when_the_app_may_not_play_it() {
+        refuseAudioFocus()
+        var uri = AlertPrefs.PHONE_ALARM
+        val ringer = AlertRinger(app, prefs = { AlertPrefs(soundUri = uri) })
+        ringer.update(MessageId(1), place = null)
+        val phoneChannel = shadowOf(manager).allNotifications.single().channelId
+        assertEquals(phoneAlarm, manager.getNotificationChannel(phoneChannel).sound)
+        ringer.update(null, place = null)
+
+        refuseAudioFocus()
+        uri = chosen.toString()
+        ringer.update(MessageId(2), place = null)
+
+        assertEquals(chosen, manager.getNotificationChannel(shadowOf(manager).allNotifications.single().channelId).sound)
+        assertNull("the channel of the earlier sound is removed", manager.getNotificationChannel(phoneChannel))
+    }
+
+    @Test
+    fun the_notification_rings_with_the_sound_when_no_sound_can_start_in_the_app() {
+        ShadowMediaPlayer.addException(DataSource.toDataSource(app, AlertRinger.appSound(app)), java.io.IOException("unreadable"))
+        ringer.update(MessageId(1), place = null)
+        assertNull(sound())
+        assertEquals(AlertRinger.appSound(app), manager.getNotificationChannel(shadowOf(manager).allNotifications.single().channelId).sound)
+        assertNotNull("the focus asked for is given back", shadowOf(app.getSystemService(AudioManager::class.java)).lastAbandonedAudioFocusRequest)
+    }
+
+    @Test
+    fun with_audio_focus_the_app_plays_and_the_notification_only_vibrates() {
+        ringer.update(MessageId(1), place = null)
+        assertNotNull(sound())
+        assertNull(manager.getNotificationChannel(shadowOf(manager).allNotifications.single().channelId).sound)
     }
 
     @Test

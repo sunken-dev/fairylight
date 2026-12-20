@@ -28,7 +28,8 @@ import fairylight.sunken.dev.R
  * high-importance notification that vibrates until it is cancelled (FLAG_INSISTENT), and the alert
  * sound played by the app itself as an alarm, looping until ringing stops. The app plays the sound so
  * that nothing in the notification system (rate limits, cooldowns, other apps' hints, a channel set
- * to silent) can mute it; Do Not Disturb still decides about alarms. [prefs] decide between sound and
+ * to silent) can mute it; Do Not Disturb still decides about alarms. When Android refuses the app
+ * audio focus, the notification rings with the sound instead (a sound channel, see playSound). [prefs] decide between sound and
  * vibration only, and whether the alarm volume is raised to full while ringing; [escalatedPrefs]
  * apply once nobody has come for a while. An alarm volume of 0 is raised to the lowest step while
  * ringing with sound, as nothing plays on a stream at volume 0. Not a full-screen intent: Android 14+
@@ -62,9 +63,7 @@ class AlertRinger(
     init {
         // A ringing notification left by an earlier process would ring on with nobody to stop it.
         NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID)
-        manager.notificationChannels
-            .filter { it.id in OLD_CHANNEL_IDS || it.id.startsWith(OLD_SOUND_CHANNEL_PREFIX) }
-            .forEach { manager.deleteNotificationChannel(it.id) }
+        manager.deleteNotificationChannel(OLD_VIBRATE_CHANNEL_ID)
     }
 
     /**
@@ -95,12 +94,18 @@ class AlertRinger(
         }
         val choice = if (loud) escalatedPrefs() else prefs()
         val withSound = choice.withSound(phoneSilenced = audio.ringerMode != AudioManager.RINGER_MODE_NORMAL)
-        ensureChannel()
         beforeRinging()
         ringingVolume(withSound, choice.sound)?.let(::raiseVolume) ?: restoreVolume()
+        // A new alert starts the sound from the beginning; one shown again keeps it going.
+        val playedHere = when {
+            !withSound -> false.also { stopSound() }
+            alreadyRung && player != null -> true
+            else -> playSound(soundOf(choice.soundUri))
+        }
+        val channelId = if (withSound && !playedHere) ensureSoundChannel(choice.soundUri) else ensureChannel()
         val open = OpenTarget.TEAM_ALERTS.pendingIntent(context)
         val text = if (place != null) context.getString(R.string.ringing_text, place) else context.getString(R.string.ringing_text_no_zone)
-        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+        val notification = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(R.drawable.ic_launcher_monochrome)
             .setContentTitle(if (teammate != null) context.getString(R.string.ringing_title_team, teammate) else context.getString(R.string.ringing_title))
             .setContentText(text)
@@ -118,12 +123,7 @@ class AlertRinger(
             showingLoud = loud
             rung += key
         } catch (_: SecurityException) {
-            return
-        }
-        when {
-            !withSound -> stopSound()
-            // A new alert starts the sound from the beginning; one shown again keeps it going.
-            !alreadyRung || player == null -> playSound(soundOf(choice.soundUri))
+            stopSound()
         }
     }
 
@@ -162,8 +162,8 @@ class AlertRinger(
         }
     }
 
-    private fun ensureChannel() {
-        if (manager.getNotificationChannel(CHANNEL_ID) != null) return
+    private fun ensureChannel(): String {
+        if (manager.getNotificationChannel(CHANNEL_ID) != null) return CHANNEL_ID
         manager.createNotificationChannel(
             NotificationChannel(CHANNEL_ID, context.getString(R.string.ringing_channel), NotificationManager.IMPORTANCE_HIGH).apply {
                 setSound(null, null)
@@ -172,6 +172,33 @@ class AlertRinger(
                 lockscreenVisibility = Notification.VISIBILITY_PUBLIC
             },
         )
+        return CHANNEL_ID
+    }
+
+    /**
+     * The channel on which Android plays [soundUri] itself, for when the app may not play sound (see
+     * [playSound]). A channel's sound is fixed once it exists, so every chosen sound gets a channel of
+     * its own; channels of earlier choices are removed.
+     */
+    private fun ensureSoundChannel(soundUri: String?): String {
+        val id = when (soundUri) {
+            null -> APP_SOUND_CHANNEL_ID
+            AlertPrefs.PHONE_ALARM -> PHONE_ALARM_CHANNEL_ID
+            else -> SOUND_CHANNEL_PREFIX + Integer.toHexString(soundUri.hashCode())
+        }
+        manager.notificationChannels
+            .filter { (it.id == PHONE_ALARM_CHANNEL_ID || it.id == APP_SOUND_CHANNEL_ID || it.id.startsWith(SOUND_CHANNEL_PREFIX)) && it.id != id }
+            .forEach { manager.deleteNotificationChannel(it.id) }
+        if (manager.getNotificationChannel(id) != null) return id
+        manager.createNotificationChannel(
+            NotificationChannel(id, context.getString(R.string.ringing_channel_backup), NotificationManager.IMPORTANCE_HIGH).apply {
+                setSound(soundOf(soundUri), ALARM)
+                enableVibration(true)
+                vibrationPattern = VIBRATION
+                lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+            },
+        )
+        return id
     }
 
     private fun soundOf(soundUri: String?): Uri = when (soundUri) {
@@ -182,16 +209,22 @@ class AlertRinger(
 
     /**
      * Plays [sound] in a loop as an alarm, from the start; the app's own sound when [sound] cannot be
-     * played (a deleted file, a sound the app may no longer read, no phone alarm sound set).
+     * played (a deleted file, a sound the app may no longer read, no phone alarm sound set). False
+     * when the app plays nothing: no sound could start, or audio focus was refused. Android 17
+     * refuses focus, and silently mutes the app's own sound, while the app may not play sound in the
+     * background (a service restarted by the system); the notification then carries the sound.
      */
-    private fun playSound(sound: Uri) {
+    private fun playSound(sound: Uri): Boolean {
         stopSound()
+        if (audio.requestAudioFocus(focus) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) return false
         val fallback = appSound(context)
         val started = start(sound) ?: if (sound != fallback) start(fallback) else null
-        if (started == null) return
+        if (started == null) {
+            audio.abandonAudioFocusRequest(focus)
+            return false
+        }
         player = started
-        // Alarms ring whether or not focus is granted; asking lets music and videos pause meanwhile.
-        audio.requestAudioFocus(focus)
+        return true
     }
 
     private fun start(sound: Uri): MediaPlayer? {
@@ -234,9 +267,12 @@ class AlertRinger(
 
         /** The app plays the alert sound itself, so this channel only vibrates. */
         private const val CHANNEL_ID = "alert_ringing"
-        /** Alert channels of older app versions, which carried the sound; removed so none is left over. */
-        private val OLD_CHANNEL_IDS = setOf("alerts", "alerts_vibrate", "alerts_app_sound")
-        private const val OLD_SOUND_CHANNEL_PREFIX = "alerts_sound_"
+        /** The vibrate-only channel of older app versions; removed so it is not left over. */
+        private const val OLD_VIBRATE_CHANNEL_ID = "alerts_vibrate"
+        /** Channels with the alert sound, used only when the app may not play it (ensureSoundChannel). */
+        private const val PHONE_ALARM_CHANNEL_ID = "alerts"
+        private const val APP_SOUND_CHANNEL_ID = "alerts_app_sound"
+        private const val SOUND_CHANNEL_PREFIX = "alerts_sound_"
         /** How the alert sound plays: as an alarm, on the alarm volume, heard in silent and vibrate mode. */
         internal val ALARM: AudioAttributes = AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_ALARM)

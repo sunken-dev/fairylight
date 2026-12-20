@@ -306,6 +306,7 @@
     </plurals>
     <string name="my_zone_change_description">Deine Zone ändern</string>
     <string name="ringing_channel">Alarme fürs Team</string>
+    <string name="ringing_channel_backup">Alarme fürs Team (Ersatzton)</string>
     <string name="ringing_title">Jemand braucht Hilfe</string>
     <string name="ringing_title_team">%1$s braucht Unterstützung</string>
     <string name="ringing_text">Zone: %1$s. Tippen zum Öffnen.</string>

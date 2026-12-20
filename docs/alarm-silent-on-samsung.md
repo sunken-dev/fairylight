@@ -9,6 +9,10 @@ someone is coming or the alert is muted or resolved. It plays as an *alarm* (`US
 notification on the channel **Alerts for the team**. That notification has no sound; it only vibrates,
 again and again, and offers **Mute 1 min**. The app uses no full-screen intent.
 
+When Android does not let the app play sound (it refuses the app *audio focus*, see §5), the app plays
+nothing and shows the notification on the channel **Alerts for the team (backup sound)** instead. Android
+then plays the chosen sound itself, as an alarm, until the notification goes away.
+
 Connect the phone and run the checks with `adb`:
 
     adb devices -l                                     # the Samsung must be listed
@@ -21,7 +25,8 @@ differently on other versions (not yet checked on the phone).
 
 ## No longer a cause
 
-Android's notification system does not play the alert sound, so nothing there can mute it:
+While the app plays the alert sound itself, Android's notification system does not play it, so
+nothing there can mute it (with the backup sound of §5 these causes apply again):
 
 - the limit on how often one app may make a sound (this also covered Fairylight's own chat and report
   notes arriving just before an alert),
@@ -80,11 +85,18 @@ play in total silence, nor when alarms are switched off in DND or in a mode (Sle
 
 From Android 17, an app may play sound in the background only from a service that was started while
 the app was on screen or after a tap (ASSUMPTION, unverified on a phone: Fairylight's service counts as
-such when it starts from the app). If Android restarts the service on its own, the sound can stay
-silent without any error; the vibration still works.
+such when it starts from the app). When Android restarts the service on its own, it mutes the app's
+own sound without an error, but it refuses the app audio focus first. The app asks for audio focus
+before it plays, and when it is refused it rings with the backup sound: the notification on
+**Alerts for the team (backup sound)**, played by Android.
 
-- Check: `adb shell dumpsys audio | grep AudioHardening` shows an entry for `fairylight.sunken.dev`.
-- Fix (user): open Fairylight once, so its service starts again from the app.
+- Check: `adb shell dumpsys audio | grep AudioHardening` shows an entry for `fairylight.sunken.dev`;
+  in `notif.txt` the ringing notification is on a channel `alerts_app_sound`, `alerts` or
+  `alerts_sound_…` with `mImportance=4` and an `mSound=` that is not `null`.
+- The backup sound can be muted by everything listed under "No longer a cause", e.g. that channel set
+  to **Silent**. Fix (user): open Fairylight once, so its service starts again from the app and plays
+  the sound itself; or Settings › Notifications › App notifications › Fairylight › **Alerts for the
+  team (backup sound)** › **Alert**, sound on.
 
 ## 6. Ruled out by the code
 
