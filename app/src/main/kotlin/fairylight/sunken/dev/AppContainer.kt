@@ -54,6 +54,7 @@ import fairylight.sunken.dev.service.MeshService
 import fairylight.sunken.dev.service.Redaction
 import fairylight.sunken.dev.service.TechLog
 import fairylight.sunken.dev.ui.debug.MessageRow
+import fairylight.sunken.dev.ui.debug.messageRowOf
 import fairylight.sunken.dev.settings.SettingsRepository
 import fairylight.sunken.dev.settings.settingsCorruptionHandler
 import fairylight.sunken.dev.setup.SetupChecker
@@ -561,12 +562,11 @@ class AppContainer(
 
     private val recent = ArrayDeque<Pair<Long, fairylight.core.Envelope>>()
 
-    /** The last 50 messages heard, newest first, for the debug screen. */
+    /** The last 50 messages heard, newest first, for the debug screen; team-only types only on a team phone. */
     fun recentMessages(): List<MessageRow> = synchronized(recent) {
         val now = clock.nowMillis()
-        recent.map { (at, env) ->
-            MessageRow(env.body.javaClass.simpleName, (env.ageMillis + now - at) / 1_000, env.origin.value, env.hops)
-        }
+        val teamPhone = team.value != null
+        recent.map { (at, env) -> messageRowOf(env, (env.ageMillis + now - at) / 1_000, teamPhone) }
     }
 
     init {

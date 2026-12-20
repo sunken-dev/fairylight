@@ -11,7 +11,19 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import fairylight.core.AlertReply
+import fairylight.core.Envelope
+import fairylight.core.EventId
+import fairylight.core.GuestAlert
+import fairylight.core.GuestCancel
+import fairylight.core.MessageId
 import fairylight.core.PeerId
+import fairylight.core.PublicAlert
+import fairylight.core.PublicAlertWithdrawal
+import fairylight.core.ReplyKind
+import fairylight.core.TeamHeartbeat
+import fairylight.core.TeamPayload
+import fairylight.core.WristNumber
 import fairylight.core.ble.Trend
 import fairylight.core.aware.AwareStats
 import fairylight.sunken.dev.ui.theme.FairylightTheme
@@ -98,6 +110,40 @@ class DebugTest {
     @Test
     fun a_message_shows_only_the_short_id_of_its_origin() {
         assertEquals("TeamPayload · 7s · from abcd · hops 2", MessageRow("TeamPayload", ageSeconds = 7, origin = 0x1234abcd, hops = 2).line())
+    }
+
+    private val everyBody = listOf(
+        GuestAlert(null),
+        GuestCancel(MessageId(1), ByteArray(16)),
+        AlertReply(MessageId(1), ReplyKind.COMING, ByteArray(64)),
+        TeamPayload(1, byteArrayOf(1)),
+        TeamHeartbeat(1, byteArrayOf(1)),
+        PublicAlert(0, "Bar closes at 2", ByteArray(64)),
+        PublicAlertWithdrawal(MessageId(1), ByteArray(64)),
+        WristNumber(MessageId(1), byteArrayOf(1)),
+    )
+
+    private fun rowsOn(teamPhone: Boolean) =
+        everyBody.map { messageRowOf(Envelope(MessageId(9), EventId(1), PeerId(0x1234abcd), 2, 7_000, it), ageSeconds = 7, teamPhone = teamPhone) }
+
+    @Test
+    fun a_guest_phone_sees_every_team_only_message_as_a_team_message() {
+        val lines = rowsOn(teamPhone = false).map { it.line() }
+
+        listOf("TeamPayload", "TeamHeartbeat", "WristNumber").forEach { teamType ->
+            assertTrue(lines.toString(), lines.none { teamType in it })
+        }
+        assertEquals(3, lines.count { it.startsWith("team message · ") })
+        assertEquals("team message · 7s · from abcd · hops 2", lines[3])
+        assertTrue(lines.toString(), listOf("GuestAlert", "GuestCancel", "AlertReply", "PublicAlert", "PublicAlertWithdrawal").all { type -> lines.any { it.startsWith("$type · ") } })
+    }
+
+    @Test
+    fun a_team_phone_sees_the_type_of_every_message() {
+        assertEquals(
+            listOf("GuestAlert", "GuestCancel", "AlertReply", "TeamPayload", "TeamHeartbeat", "PublicAlert", "PublicAlertWithdrawal", "WristNumber"),
+            rowsOn(teamPhone = true).map { it.type },
+        )
     }
 
     @Test
