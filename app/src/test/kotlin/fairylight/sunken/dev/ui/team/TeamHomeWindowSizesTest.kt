@@ -339,7 +339,7 @@ class TeamHomeWindowSizesTest {
 
     private fun assertPeopleInReach() {
         assertEveryTextOnScreenInReach()
-        listOf("No screen lock", "My status", "Teammates", "Kim", "Sam", "Missing persons", "Report a missing person", "Missing: Alex", "Found")
+        listOf("No screen lock", "My status", "Teammates", "Kim", "Sam", "Missing persons", "Report a missing person")
             .forEach { assertReachable(it, substring = true) }
     }
 

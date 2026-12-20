@@ -741,7 +741,7 @@ class TeamHomeScreenTest {
 
     @Test
     @Config(qualifiers = "w411dp-h2400dp")
-    fun team_tab_shows_status_and_missing_persons() {
+    fun team_tab_shows_status_and_reports_missing_persons_without_listing_them() {
         val actions = mutableListOf<String>()
         val ui = TeamUi.EMPTY.copy(
             monoNow = now,
@@ -751,16 +751,17 @@ class TeamHomeScreenTest {
         )
         show(ui, TeamActions(
             setBusy = { actions += "busy:$it" },
-            markFound = { actions += "found:${it.value}" },
             reportMissing = { who, note -> actions += "missing:$who:$note" },
         ))
         rule.onNode(hasText("People") and SemanticsMatcher.expectValue(SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Tab)).performClick()
         rule.onNode(hasText("Kim") and hasText("Busy")).assertExists()
         rule.onNodeWithText("3 min ago", substring = true).assertExists()
-        rule.onNodeWithText("Red jacket", substring = true).performScrollTo().assertIsDisplayed()
-        rule.onNodeWithText("Found").performScrollTo().performClick()
+        rule.onNodeWithText("Report a missing person").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Red jacket", substring = true).assertDoesNotExist()
+        rule.onNodeWithText("Missing: 17").assertDoesNotExist()
+        rule.onNodeWithText("Found").assertDoesNotExist()
         rule.onNode(hasText("Busy") and SemanticsMatcher.expectValue(SemanticsProperties.Role, androidx.compose.ui.semantics.Role.RadioButton)).performScrollTo().performClick()
-        assertTrue(actions.containsAll(listOf("found:9", "busy:true")))
+        assertTrue(actions.contains("busy:true"))
     }
 
     @Test
