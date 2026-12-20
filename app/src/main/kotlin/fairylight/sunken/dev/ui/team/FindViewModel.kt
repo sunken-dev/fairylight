@@ -7,8 +7,6 @@ import fairylight.core.PeerId
 import fairylight.core.ble.Meter
 import fairylight.core.ble.Trend
 import fairylight.core.find.DirectionSweep
-import fairylight.core.find.Distance
-import fairylight.core.find.DistanceWords
 import fairylight.core.find.SweepResult
 import fairylight.core.find.relativeBearing
 import fairylight.core.team.TeamAlertPhase
@@ -45,7 +43,7 @@ sealed interface SweepState {
 
 /**
  * What the Find screen shows: [following] is the phone measured, [guessing] while it is only the nearest open call;
- * [signal] and [distance] only while that phone is heard.
+ * [signal] only while that phone is heard.
  * [arrowDegrees] points to the phone relative to where this phone points, only from a fresh sweep that found a direction, clear or rough;
  * [calibrate] asks for a figure-eight while the compass is unreliable; [sweepStale] suggests a new sweep.
  * [uwb] carries its angle only while this phone is held upright in portrait, as only then it points
@@ -56,7 +54,6 @@ data class FindUi(
     val signal: Int? = null,
     val guessing: Boolean = false,
     val following: PeerId? = null,
-    val distance: Distance? = null,
     val sweep: SweepState = SweepState.Idle,
     val sweepStale: Boolean = false,
     val arrowDegrees: Float? = null,
@@ -87,7 +84,6 @@ class FindViewModel(
 ) : ViewModel() {
     private var meter = Meter(clock)
     private var following: PeerId? = null
-    private var words = DistanceWords()
 
     // The state below is confined to the main thread: the coroutines of [ui] all run there, one at a
     // time, and startSweep reaches them through a channel.
@@ -165,7 +161,6 @@ class FindViewModel(
             following = next
             followed.value = next
             meter = Meter(clock)
-            words = DistanceWords()
             sweepState = SweepState.Idle
             uwbState = null
         }
@@ -185,7 +180,6 @@ class FindViewModel(
             signal = signal,
             guessing = known == null && following != null,
             following = following,
-            distance = signal?.let(words::update),
             sweep = sweepState,
             sweepStale = stale,
             arrowDegrees = if (direction != null && current != null && current.reliable) {
