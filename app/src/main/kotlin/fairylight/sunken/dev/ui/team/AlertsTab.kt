@@ -1,5 +1,8 @@
 package fairylight.sunken.dev.ui.team
 
+import kotlinx.coroutines.delay
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.LaunchedEffect
 import fairylight.sunken.dev.ui.common.StickyBar
 import fairylight.sunken.dev.ui.common.SectionHeader
 import fairylight.sunken.dev.ui.common.ChoiceChips
@@ -372,7 +375,16 @@ private fun AlertCard(team: TeamCode, wallOffset: Long, monoNow: Long, alert: Te
 private fun MuteRow(mutedForMillis: Long?, ringsAgainAt: String?, onMute: () -> Unit) {
     val label = stringResource(if (mutedForMillis != null) R.string.alert_muted else R.string.alert_mute)
     val actionLabel = stringResource(R.string.alert_mute_action)
-    val secondsLeft = mutedForMillis?.let { ((it + 999) / 1000).coerceIn(0, MUTE_MILLIS / 1000).toInt() }
+    // Counts down by itself between the updates that bring [mutedForMillis], on each whole second.
+    var leftMillis by remember(mutedForMillis) { mutableLongStateOf(mutedForMillis ?: 0) }
+    LaunchedEffect(mutedForMillis) {
+        while (mutedForMillis != null && leftMillis > 0) {
+            val toNextSecond = (leftMillis % 1000).let { if (it == 0L) 1000 else it }
+            delay(toNextSecond)
+            leftMillis -= toNextSecond
+        }
+    }
+    val secondsLeft = mutedForMillis?.let { ((leftMillis + 999) / 1000).coerceIn(0, MUTE_MILLIS / 1000).toInt() }
     val ringsAgain = ringsAgainAt?.let { stringResource(R.string.alert_muted_rings_again, it) }
     val content = MaterialTheme.colorScheme.onErrorContainer
     Box(

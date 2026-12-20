@@ -43,6 +43,7 @@ import fairylight.sunken.dev.crypto.EventKeys
 import fairylight.sunken.dev.ui.theme.FairylightTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import androidx.compose.ui.test.onFirst
 import org.junit.Rule
 import fairylight.sunken.dev.ui.common.controlsInLiveRegions
 import fairylight.sunken.dev.ui.common.liveAreaSaying
@@ -623,6 +624,19 @@ class TeamHomeScreenTest {
         rule.waitForIdle()
 
         assertEquals(at130.height, badge.getBoundsInRoot().height)
+    }
+
+    @Test
+    fun the_mute_countdown_counts_down_every_second() {
+        rule.mainClock.autoAdvance = false
+        show(TeamUi.EMPTY.copy(alerts = listOf(alert()), monoNow = now, wallNow = now, muted = mapOf(MessageId(1) to now + 41_200)))
+        rule.onAllNodesWithText("Muted here · 0:42", useUnmergedTree = true).onFirst().assertExists()
+
+        rule.mainClock.advanceTimeBy(1_200)
+        rule.onAllNodesWithText("Muted here · 0:41", useUnmergedTree = true).onFirst().assertExists()
+
+        rule.mainClock.advanceTimeBy(10_000)
+        rule.onAllNodesWithText("Muted here · 0:31", useUnmergedTree = true).onFirst().assertExists()
     }
 
     @Test
