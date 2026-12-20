@@ -111,7 +111,7 @@ class DebugTest {
         showAll(sampleUi.copy(peers = emptyList(), messages = emptyList(), meterPeer = null))
 
         rule.onNodeWithText("No Fairylight device heard in the last 30 seconds.").assertExists()
-        rule.onNodeWithText("No messages yet.").assertExists()
+        rule.onNodeWithText("No message received since the app started.").assertExists()
     }
 
     @Test
