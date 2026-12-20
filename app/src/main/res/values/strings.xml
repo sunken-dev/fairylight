@@ -39,7 +39,7 @@
     <string name="practice_close">Close tour</string>
     <string name="tutorial_hold">Hold the firefly for 2 seconds.</string>
     <string name="tutorial_watch">Watch the status: “Sent”, then “The team got your alert”, then “Someone is coming”. Each step vibrates.</string>
-    <string name="tutorial_wrist">Add your wristband number so the team finds you. Only the team can read it.</string>
+    <string name="tutorial_wrist">Add your wristband number so the team finds you.</string>
     <string name="tutorial_done_title">You\'re ready</string>
     <string name="tutorial_done">Need help? Hold the firefly. No answer? %1$s</string>
     <string name="tutorial_skip">Skip</string>

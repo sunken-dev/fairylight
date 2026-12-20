@@ -38,7 +38,7 @@
     <string name="practice_close">Tour schließen</string>
     <string name="tutorial_hold">Halte das Glühwürmchen 2 Sekunden lang.</string>
     <string name="tutorial_watch">Schau auf den Status: „Gesendet“, dann „Das Team hat deinen Alarm“, dann „Jemand kommt“. Jeder Schritt vibriert.</string>
-    <string name="tutorial_wrist">Gib deine Armbandnummer an, damit dich das Team findet. Nur das Team kann sie lesen.</string>
+    <string name="tutorial_wrist">Gib deine Armbandnummer an, damit dich das Team findet.</string>
     <string name="tutorial_done_title">Du bist bereit</string>
     <string name="tutorial_done">Brauchst du Hilfe? Halte das Glühwürmchen. Keine Antwort? %1$s</string>
     <string name="tutorial_skip">Überspringen</string>

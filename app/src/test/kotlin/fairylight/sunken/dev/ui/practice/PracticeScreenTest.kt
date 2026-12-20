@@ -187,6 +187,14 @@ class PracticeScreenTest {
     }
 
     @Test
+    fun the_wristband_step_asks_for_the_number_without_a_remark_on_who_reads_it() {
+        show(TutorialStep.WRIST_NUMBER, GuestPhase.COMING)
+
+        rule.onNodeWithText("Add your wristband number so the team finds you.").assertExists()
+        assertEquals(0, rule.onAllNodes(androidx.compose.ui.test.hasText("Only the team can read it", substring = true)).fetchSemanticsNodes().size)
+    }
+
+    @Test
     @org.robolectric.annotation.Config(qualifiers = "w411dp-h840dp")
     @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE) // Real text measurement.
     fun held_upright_the_tour_with_an_alert_fits_without_scrolling() {
