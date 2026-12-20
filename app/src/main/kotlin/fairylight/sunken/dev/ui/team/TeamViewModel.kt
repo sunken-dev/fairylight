@@ -6,6 +6,7 @@ import fairylight.core.MessageId
 import fairylight.core.MonotonicClock
 import fairylight.core.ZoneId
 import fairylight.sunken.dev.team.TeamSession
+import fairylight.sunken.dev.team.ringPlan
 import kotlinx.coroutines.delay
 import fairylight.core.ShownPublicAlert
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -60,8 +61,10 @@ class TeamViewModel(
         publicAlerts,
         session.network.devices,
         session.board.pinned,
-        session.muted,
-    ) { part, public, devices, pinned, muted -> part.copy(publicAlerts = public, batteries = batteriesOf(devices), pinned = pinned, muted = muted) }
+        combine(session.muted, session.silenced, ::Pair),
+    ) { part, public, devices, pinned, (muted, silenced) ->
+        part.copy(publicAlerts = public, batteries = batteriesOf(devices), pinned = pinned, muted = muted, silenced = silenced)
+    }
 
     private val empty = TeamUi.EMPTY.copy(monoNow = clock.nowMillis(), wallNow = wallClock())
 
@@ -72,11 +75,12 @@ class TeamViewModel(
     private fun uiOf(session: TeamSession, myZone: StateFlow<ZoneId?>, clock: MonotonicClock, wallClock: () -> Long) =
         combine(session.inbox.alerts, session.sightings.entries, myZone, boardOf(session), ticks) { alerts, entries, zone, part, _ ->
         val wallNow = wallClock()
+        val monoNow = clock.nowMillis()
         TeamUi(
             alerts = alerts,
             sightings = entries.map { SightingRow(it, session.sightings.history(it)) },
             myZone = zone,
-            monoNow = clock.nowMillis(),
+            monoNow = monoNow,
             wallNow = wallNow,
             broadcasts = part.broadcasts,
             statuses = part.statuses,
@@ -88,6 +92,7 @@ class TeamViewModel(
             myMember = session.memberId,
             pinned = part.pinned,
             muted = part.muted,
+            ringingHere = ringPlan(alerts.filter { it.id !in part.muted && it.id !in part.silenced }, monoNow, part.busy)?.alert?.id,
         )
     }
 
@@ -152,6 +157,7 @@ class TeamViewModel(
         val batteries: Map<Long, fairylight.sunken.dev.team.BatteryLevel> = emptyMap(),
         val pinned: List<fairylight.core.team.PinnedMessage> = emptyList(),
         val muted: Set<MessageId> = emptySet(),
+        val silenced: Set<MessageId> = emptySet(),
     )
 
     companion object {

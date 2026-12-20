@@ -146,7 +146,7 @@ internal fun AlertsTab(team: TeamCode, ui: TeamUi, actions: TeamActions, top: @C
             val folded = if (foldedReports.firstOrNull()?.id == item.row.entry.id) foldedReports else emptyList()
             SightingCard(team, item.row, folded = folded, onToggle = { toggleFold(item.row.entry) })
         } else {
-            FeedCard(team, wallOffset, ui.monoNow, item, actions, ui.held, ui.muted)
+            FeedCard(team, wallOffset, ui.monoNow, item, actions, ui.held, ui.muted, ui.ringingHere)
         }
     }
     Column(Modifier.fillMaxSize()) {
@@ -218,8 +218,13 @@ private fun NoAlertsYet(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun FeedCard(team: TeamCode, wallOffset: Long, monoNow: Long, item: FeedItem, actions: TeamActions, held: Held?, muted: Set<MessageId>) = when (item) {
-    is FeedItem.Alert -> AlertCard(team, wallOffset, monoNow, item.alert, actions, pending = held == Held(HeldKind.RESOLVED, item.alert.id), muted = item.alert.id in muted)
+private fun FeedCard(team: TeamCode, wallOffset: Long, monoNow: Long, item: FeedItem, actions: TeamActions, held: Held?, muted: Set<MessageId>, ringingHere: MessageId?) = when (item) {
+    is FeedItem.Alert -> AlertCard(
+        team, wallOffset, monoNow, item.alert, actions,
+        pending = held == Held(HeldKind.RESOLVED, item.alert.id),
+        muted = item.alert.id in muted,
+        ringsHere = item.alert.id == ringingHere,
+    )
     is FeedItem.Sighting -> SightingCard(team, item.row)
     is FeedItem.Missing -> MissingCard(item.person, onFound = { actions.markFound(item.person.id) }, pending = held == Held(HeldKind.FOUND, item.person.id))
 }
@@ -293,7 +298,7 @@ private fun MyZoneRow(team: TeamCode, zone: ZoneId?, onChange: () -> Unit) {
 }
 
 @Composable
-private fun AlertCard(team: TeamCode, wallOffset: Long, monoNow: Long, alert: TeamAlert, actions: TeamActions, pending: Boolean = false, muted: Boolean = false) {
+private fun AlertCard(team: TeamCode, wallOffset: Long, monoNow: Long, alert: TeamAlert, actions: TeamActions, pending: Boolean = false, muted: Boolean = false, ringsHere: Boolean = false) {
     val open = alert.open
     val urgent = alert.rings
     val guest = alert.guest?.let {
@@ -330,7 +335,8 @@ private fun AlertCard(team: TeamCode, wallOffset: Long, monoNow: Long, alert: Te
                         }
                         OutlinedButton(onClick = { actions.resolve(alert.id) }, colors = outlinedColors, border = outlinedBorder, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.alert_resolve)) }
                     }
-                    if (urgent) MuteRow(muted, onMute = { actions.mute(alert.id) })
+                    // Only where muting changes something: this phone rings for the alert, or it is muted.
+                    if (urgent && (ringsHere || muted)) MuteRow(muted, onMute = { actions.mute(alert.id) })
                 }
             }
             open -> {

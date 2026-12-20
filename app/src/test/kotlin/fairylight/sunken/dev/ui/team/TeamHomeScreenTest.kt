@@ -541,7 +541,7 @@ class TeamHomeScreenTest {
     @Config(qualifiers = "w411dp-h2400dp")
     fun a_ringing_alert_can_be_muted_on_this_phone_for_a_minute() {
         val muted = mutableListOf<MessageId>()
-        show(TeamUi.EMPTY.copy(alerts = listOf(alert()), monoNow = now, wallNow = now), TeamActions(mute = { muted += it }))
+        show(TeamUi.EMPTY.copy(alerts = listOf(alert()), monoNow = now, wallNow = now, ringingHere = MessageId(1)), TeamActions(mute = { muted += it }))
         rule.onNode(hasContentDescription("Mute 1 min") and hasClickLabel("on this phone for 1 minute")).assertIsDisplayed().performClick()
         assertEquals(listOf(MessageId(1)), muted)
     }
@@ -553,6 +553,14 @@ class TeamHomeScreenTest {
         rule.onNodeWithContentDescription("Muted here for 1 min").assertIsDisplayed().assertIsNotEnabled()
         rule.onNodeWithContentDescription("Mute 1 min").assertDoesNotExist()
         rule.onNodeWithText("I'm coming").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h2400dp")
+    fun an_alert_this_phone_does_not_ring_for_offers_no_mute() {
+        show(TeamUi.EMPTY.copy(alerts = listOf(alert()), monoNow = now, wallNow = now, busy = true, ringingHere = null))
+        rule.onNodeWithText("I'm coming").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Mute 1 min").assertDoesNotExist()
     }
 
     @Test

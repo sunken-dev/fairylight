@@ -40,6 +40,8 @@ data class TeamUi(
     val held: Held? = null,
     /** Alerts muted on this phone for a minute. */
     val muted: Set<MessageId> = emptySet(),
+    /** The alert this phone rings for now (see ringPlan); null while it rings for none. */
+    val ringingHere: MessageId? = null,
 ) {
     fun wallTimeOf(monoMillis: Long): Long = wallNow - (monoNow - monoMillis)
 
