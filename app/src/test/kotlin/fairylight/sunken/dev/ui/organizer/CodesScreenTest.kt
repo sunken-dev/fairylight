@@ -301,17 +301,14 @@ class CodesScreenTest {
     }
 
     @Test
-    fun the_nfc_off_line_is_announced_politely_and_is_no_dialog() {
+    fun with_nfc_off_there_is_no_nfc_off_line_and_the_button_is_a_plain_one_asking_to_turn_nfc_on() {
         rule.setContent { FairylightTheme { CodesContent(team = team, onShareEntrance = {}, onNewVersion = {}, offerByNfc = true, nfcOn = false) } }
-        val live = SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, androidx.compose.ui.semantics.LiveRegionMode.Polite)
-        rule.onNode(androidx.compose.ui.test.hasText("NFC is off") and live).assertExists()
+        rule.onNodeWithText("NFC is off").assertDoesNotExist()
+        nfcButton().assertDoesNotExist()
+        val turnOn = rule.onNode(androidx.compose.ui.test.hasText("Turn on NFC"))
+        turnOn.assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Button))
+        turnOn.assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.ToggleableState))
         rule.onNode(androidx.compose.ui.test.isDialog()).assertDoesNotExist()
-
-        // Stopping does not take the line away: NFC itself is still off.
-        nfcButton().performScrollTo().performClick()
-        rule.onNode(androidx.compose.ui.test.hasText("NFC is off") and live).assertExists()
-        nfcButton().performClick()
-        rule.onNode(androidx.compose.ui.test.hasText("NFC is off") and live).assertExists()
     }
 
     private val app get() = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
@@ -333,39 +330,59 @@ class CodesScreenTest {
     }
 
     @Test
-    fun with_nfc_off_a_line_below_the_button_says_so_and_leads_to_the_nfc_settings() {
-        var nfcOn by androidx.compose.runtime.mutableStateOf(false)
+    fun with_nfc_off_the_share_button_turns_into_turn_on_nfc_in_the_same_place_and_leads_to_the_nfc_settings() {
+        var nfcOn by androidx.compose.runtime.mutableStateOf(true)
         rule.setContent {
             FairylightTheme { CodesContent(team = team, onShareEntrance = {}, onNewVersion = {}, offerByNfc = true, nfcOn = nfcOn, onTurnOnNfc = { calls += "nfc settings" }) }
         }
 
-        nfcButton().assert(isOn)
         val code = rule.onNodeWithContentDescription("Guest code for Kellerparty").getBoundsInRoot()
-        val nfc = nfcButton().getUnclippedBoundsInRoot()
-        val line = rule.onNodeWithText("NFC is off").getUnclippedBoundsInRoot()
-        assertTrue("the line right below the button: $nfc, $line", line.top >= nfc.bottom && line.top - nfc.bottom < 8.dp)
-        rule.onNodeWithContentDescription("Turn on NFC").assert(androidx.compose.ui.test.hasText("Turn on"))
-            .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        val sharing = nfcButton().assert(isOn).getUnclippedBoundsInRoot()
+        val share = rule.onNodeWithText("Share").getUnclippedBoundsInRoot()
+
+        nfcOn = false
+        rule.onNodeWithText("Sharing by NFC").assertDoesNotExist()
+        val turnOn = rule.onNodeWithText("Turn on NFC")
+        assertEquals("same place and size", sharing, turnOn.getUnclippedBoundsInRoot())
+        turnOn.performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         assertEquals(listOf("nfc settings"), calls)
 
         nfcOn = true
         nfcButton().assert(isOn)
-        rule.onNodeWithText("NFC is off").assertDoesNotExist()
+        rule.onNodeWithText("Turn on NFC").assertDoesNotExist()
+        assertEquals("nothing moves", sharing, nfcButton().getUnclippedBoundsInRoot())
+        assertEquals("nothing moves", share, rule.onNodeWithText("Share").getUnclippedBoundsInRoot())
         assertEquals("nothing moves", code, rule.onNodeWithContentDescription("Guest code for Kellerparty").getBoundsInRoot())
     }
 
     @Test
-    fun the_nfc_off_line_follows_nfc_being_switched_on_and_off_while_the_screen_shows() {
+    fun switching_nfc_on_or_off_while_the_screen_shows_is_announced_politely_but_not_at_the_start() {
+        var nfcOn by androidx.compose.runtime.mutableStateOf(true)
+        rule.setContent { FairylightTheme { CodesContent(team = team, onShareEntrance = {}, onNewVersion = {}, offerByNfc = true, nfcOn = nfcOn) } }
+        val polite = SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, androidx.compose.ui.semantics.LiveRegionMode.Polite)
+        rule.onNode(polite and androidx.compose.ui.test.hasContentDescription("NFC is off")).assertDoesNotExist()
+        rule.onNode(polite and androidx.compose.ui.test.hasContentDescription("NFC is on")).assertDoesNotExist()
+
+        nfcOn = false
+        rule.onNode(polite and androidx.compose.ui.test.hasContentDescription("NFC is off")).assertExists()
+        nfcOn = true
+        rule.onNode(polite and androidx.compose.ui.test.hasContentDescription("NFC is on")).assertExists()
+        nfcButton().assert(isOn)
+    }
+
+    @Test
+    fun the_turn_on_nfc_button_follows_nfc_being_switched_on_and_off_while_the_screen_shows() {
         withNfc(on = false)
         showWholeScreen()
 
-        rule.onNodeWithText("NFC is off").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Turn on NFC").performScrollTo().assertIsDisplayed()
         nfcTurns(on = true)
-        rule.onNodeWithText("NFC is off").assertDoesNotExist()
+        rule.onNodeWithText("Turn on NFC").assertDoesNotExist()
+        nfcButton().assertExists()
         nfcTurns(on = false)
-        rule.onNodeWithText("NFC is off").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Turn on NFC").performScrollTo().assertIsDisplayed()
 
-        rule.onNodeWithText("Turn on").performClick()
+        rule.onNodeWithText("Turn on NFC").performClick()
         val opened = org.robolectric.Shadows.shadowOf(app as android.app.Application).nextStartedActivity
         assertEquals("the NFC panel over the app", android.provider.Settings.Panel.ACTION_NFC, opened?.action)
     }
@@ -392,7 +409,7 @@ class CodesScreenTest {
         org.robolectric.Shadows.shadowOf(app.packageManager).addResolveInfoForIntent(android.content.Intent(android.provider.Settings.ACTION_NFC_SETTINGS), settingsApp)
         showWholeScreen()
 
-        rule.onNodeWithText("Turn on").performScrollTo().performClick()
+        rule.onNodeWithText("Turn on NFC").performScrollTo().performClick()
 
         assertEquals(android.provider.Settings.ACTION_NFC_SETTINGS, shadowApp.nextStartedActivity?.action)
     }
@@ -410,37 +427,32 @@ class CodesScreenTest {
         assertTrue("'$text' clear of the code: $shown, $code", apart)
     }
 
-    private fun the_nfc_button_and_its_off_line_never_cover_the_code(fontScale: Float) {
+    private fun the_turn_on_nfc_button_never_covers_the_code(fontScale: Float) {
         withNfc(on = false)
         showWholeScreen(fontScale)
 
-        assertClearOfTheCode("Sharing by NFC", "Guest code for Kellerparty")
-        assertClearOfTheCode("NFC is off", "Guest code for Kellerparty")
-        assertClearOfTheCode("Turn on", "Guest code for Kellerparty")
+        assertClearOfTheCode("Turn on NFC", "Guest code for Kellerparty")
 
         showTeamCode()
-        nfcButton().performScrollTo().performClick()
-        slideToTheEnd("Slide or hold to share")
-        assertClearOfTheCode("Sharing by NFC", "Team code for Kellerparty")
-        assertClearOfTheCode("NFC is off", "Team code for Kellerparty")
+        assertClearOfTheCode("Turn on NFC", "Team code for Kellerparty")
         assertClearOfTheCode("New team code version", "Team code for Kellerparty")
     }
 
     @Test
     @Config(qualifiers = "w400dp-h800dp")
-    fun upright_the_nfc_button_and_its_off_line_never_cover_the_code() = the_nfc_button_and_its_off_line_never_cover_the_code(1f)
+    fun upright_the_turn_on_nfc_button_never_covers_the_code() = the_turn_on_nfc_button_never_covers_the_code(1f)
 
     @Test
     @Config(qualifiers = "w400dp-h800dp")
-    fun upright_with_large_text_the_nfc_button_and_its_off_line_never_cover_the_code() = the_nfc_button_and_its_off_line_never_cover_the_code(1.5f)
+    fun upright_with_large_text_the_turn_on_nfc_button_never_covers_the_code() = the_turn_on_nfc_button_never_covers_the_code(1.5f)
 
     @Test
     @Config(qualifiers = "w850dp-h400dp-land")
-    fun held_sideways_the_nfc_button_and_its_off_line_never_cover_the_code() = the_nfc_button_and_its_off_line_never_cover_the_code(1f)
+    fun held_sideways_the_turn_on_nfc_button_never_covers_the_code() = the_turn_on_nfc_button_never_covers_the_code(1f)
 
     @Test
     @Config(qualifiers = "w850dp-h400dp-land")
-    fun held_sideways_with_large_text_the_nfc_button_and_its_off_line_never_cover_the_code() = the_nfc_button_and_its_off_line_never_cover_the_code(1.5f)
+    fun held_sideways_with_large_text_the_turn_on_nfc_button_never_covers_the_code() = the_turn_on_nfc_button_never_covers_the_code(1.5f)
 
     @Test
     fun leaving_the_team_tab_ends_sharing_the_team_code_by_nfc() {
@@ -930,8 +942,8 @@ class CodesScreenTest {
         (listOf("Guest code", "Team code") + buttons).map { (if (it == "Share by NFC") nfcButton() else rule.onNodeWithText(it)).getBoundsInRoot() } + rule.onNodeWithContentDescription(codeDescription).getBoundsInRoot()
 
     /** From the first frame on, starting and stopping NFC on either tab moves neither the tabs, the buttons nor the code. */
-    private fun starting_and_stopping_nfc_moves_nothing(fontScale: Float, nfcOn: Boolean = true) {
-        withNfc(on = nfcOn)
+    private fun starting_and_stopping_nfc_moves_nothing(fontScale: Float) {
+        withNfc()
         rule.mainClock.autoAdvance = false
         showWholeScreen(fontScale)
         val firstFrame = placesOf("Guest code for Kellerparty", "Share", "Share by NFC")
@@ -969,14 +981,6 @@ class CodesScreenTest {
     @Test
     @Config(qualifiers = "w850dp-h400dp-land")
     fun held_sideways_with_large_text_starting_and_stopping_nfc_moves_nothing() = starting_and_stopping_nfc_moves_nothing(1.5f)
-
-    @Test
-    @Config(qualifiers = "w400dp-h800dp")
-    fun upright_with_nfc_off_on_the_phone_starting_and_stopping_moves_nothing() = starting_and_stopping_nfc_moves_nothing(1f, nfcOn = false)
-
-    @Test
-    @Config(qualifiers = "w850dp-h400dp-land")
-    fun held_sideways_with_nfc_off_on_the_phone_starting_and_stopping_moves_nothing() = starting_and_stopping_nfc_moves_nothing(1f, nfcOn = false)
 
     private class TestOwner : androidx.lifecycle.LifecycleOwner {
         val registry = androidx.lifecycle.LifecycleRegistry.createUnsafe(this).apply { currentState = androidx.lifecycle.Lifecycle.State.RESUMED }

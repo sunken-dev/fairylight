@@ -46,11 +46,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import fairylight.sunken.dev.ui.theme.LocalReducedMotion
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.LaunchedEffect
+import fairylight.sunken.dev.ui.common.announces
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
-import fairylight.sunken.dev.ui.common.liveArea
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.semantics.isTraversalGroup
@@ -483,24 +483,51 @@ private fun UprightCodes(
 /**
  * The button that hands over the code on screen by NFC: while it goes out ([on]) it is light, reads
  * "Sharing by NFC" with the NFC icon, and pressing it stops; otherwise it starts it. Screen readers hear it as a switch
- * that is on or off. While NFC is switched off on the phone ([nfcOn]), a line below says so and
- * leads to turning it on, whether the button is on or off, so pressing it never moves anything;
- * screen readers hear that line politely. [clickLabel] tells screen readers what a tap does when it
- * does not simply switch.
+ * that is on or off. While NFC is switched off on the phone ([nfcOn]) it is a plain button reading
+ * "Turn on NFC" that leads to the settings; it keeps its size and place either way. [clickLabel] tells
+ * screen readers what a tap does when it does not simply switch.
  */
 @Composable
 private fun NfcShare(on: Boolean, nfcOn: Boolean, onToggle: () -> Unit, onTurnOn: () -> Unit, focus: FocusRequester?, clickLabel: String? = null) {
-    val turnOnDescription = stringResource(R.string.codes_nfc_turn_on_description)
     val state = stringResource(if (on) R.string.codes_nfc_state_on else R.string.codes_nfc_state_off)
-    Column(Modifier.fillMaxWidth()) {
-        OutlinedButton(
-            onClick = onToggle,
-            colors = if (on) {
-                ButtonDefaults.outlinedButtonColors(containerColor = MaterialTheme.colorScheme.onSurface, contentColor = MaterialTheme.colorScheme.surface)
-            } else {
-                ButtonDefaults.outlinedButtonColors()
-            },
-            modifier = Modifier.fillMaxWidth().then(if (focus != null) Modifier.focusRequester(focus) else Modifier).semantics {
+    val sharing = nfcOn && on
+    val switchedOn = stringResource(R.string.codes_nfc_switched_on)
+    val switchedOff = stringResource(R.string.codes_nfc_switched_off)
+    var lastNfcOn by remember { mutableStateOf(nfcOn) }
+    var announcement by remember { mutableStateOf("") }
+    LaunchedEffect(nfcOn) {
+        if (nfcOn != lastNfcOn) {
+            lastNfcOn = nfcOn
+            announcement = if (nfcOn) switchedOn else switchedOff
+        }
+    }
+    // The announcement is a node of its own, so switching sharing on or off says nothing extra.
+    Box(Modifier.fillMaxWidth()) {
+        Box(Modifier.announces(announcement))
+        NfcShareButton(on, nfcOn, sharing, state, onToggle, onTurnOn, focus, clickLabel)
+    }
+}
+
+@Composable
+private fun NfcShareButton(
+    on: Boolean,
+    nfcOn: Boolean,
+    sharing: Boolean,
+    state: String,
+    onToggle: () -> Unit,
+    onTurnOn: () -> Unit,
+    focus: FocusRequester?,
+    clickLabel: String?,
+) {
+    OutlinedButton(
+        onClick = if (nfcOn) onToggle else onTurnOn,
+        colors = if (sharing) {
+            ButtonDefaults.outlinedButtonColors(containerColor = MaterialTheme.colorScheme.onSurface, contentColor = MaterialTheme.colorScheme.surface)
+        } else {
+            ButtonDefaults.outlinedButtonColors()
+        },
+        modifier = Modifier.fillMaxWidth().then(if (focus != null) Modifier.focusRequester(focus) else Modifier).semantics {
+            if (nfcOn) {
                 role = Role.Switch
                 toggleableState = ToggleableState(on)
                 stateDescription = state
@@ -510,45 +537,30 @@ private fun NfcShare(on: Boolean, nfcOn: Boolean, onToggle: () -> Unit, onTurnOn
                         true
                     }
                 }
-            },
-        ) {
-            // Both labels are laid out, so the button keeps its size; only the one that applies shows.
-            Box(contentAlignment = Alignment.Center) {
-                NfcLabel(sharing = true, shown = on)
-                NfcLabel(sharing = false, shown = !on)
             }
-        }
-        // Stays composed while empty: screen readers announce a change of a node they know.
-        Box(Modifier.fillMaxWidth().liveArea()) {
-            if (!nfcOn) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        stringResource(R.string.codes_nfc_off),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.weight(1f).padding(start = 12.dp),
-                    )
-                    TextButton(onClick = onTurnOn, modifier = Modifier.semantics { contentDescription = turnOnDescription }) {
-                        Text(stringResource(R.string.codes_nfc_turn_on))
-                    }
-                }
-            }
+        },
+    ) {
+        // All labels are laid out, so the button keeps its size; only the one that applies shows.
+        Box(contentAlignment = Alignment.Center) {
+            NfcLabel(R.string.codes_nfc_sharing, withIcon = true, shown = sharing)
+            NfcLabel(R.string.codes_nfc_start, withIcon = false, shown = nfcOn && !on)
+            NfcLabel(R.string.codes_nfc_turn_on, withIcon = true, shown = !nfcOn)
         }
     }
 }
 
-/** "Sharing by NFC" with the NFC icon, or "Share by NFC"; when not [shown], it only takes its room. */
+/** A label of the NFC button, with the NFC icon if [withIcon]; when not [shown], it only takes its room. */
 @Composable
-private fun NfcLabel(sharing: Boolean, shown: Boolean) {
+private fun NfcLabel(text: Int, withIcon: Boolean, shown: Boolean) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = if (shown) Modifier else Modifier.alpha(0f).clearAndSetSemantics {},
     ) {
-        if (sharing) {
+        if (withIcon) {
             Icon(painterResource(R.drawable.ic_nfc), contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
             Spacer(Modifier.width(ButtonDefaults.IconSpacing))
         }
-        Text(stringResource(if (sharing) R.string.codes_nfc_sharing else R.string.codes_nfc_start), textAlign = TextAlign.Center)
+        Text(stringResource(text), textAlign = TextAlign.Center)
     }
 }
 

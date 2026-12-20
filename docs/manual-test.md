@@ -202,8 +202,8 @@ Needs two or three phones on the same build: one guest phone, one or two team ph
 - [ ] Leave Event codes and open it again: sharing by NFC is on again.
 - [ ] TalkBack, guest tab: it reads "Share by NFC" with "On" or "Off"; a double tap says the new state.
 - [ ] TalkBack, team tab: on "Share by NFC" it says double tap to read the warning. Slide to share: the button then says "On".
-- [ ] NFC off in the quick settings: below the NFC button a line reads "NFC is off", whether sharing is on or off, and TalkBack reads it out. Tapping the button moves nothing.
-- [ ] "Turn on" opens the NFC panel over the app (the NFC settings before Android 10). Switching NFC on, also from the quick settings, removes the line; switching it off brings it back.
+- [ ] NFC off in the quick settings: the NFC button reads "Turn on NFC" with the NFC icon, as an outlined button of the same size in the same place, whether sharing is on or off, on both tabs. There is no "NFC is off" line, and nothing else moves. TalkBack reads it as a button, not as a switch.
+- [ ] "Turn on NFC" opens the NFC panel over the app (the NFC settings before Android 10). Switching NFC on, also from the quick settings, turns the button back into "Sharing by NFC" or "Share by NFC"; switching it off turns it into "Turn on NFC" again.
 - [ ] Team tab: holding the phones together does nothing until "Share by NFC", its warning and a full slide. Then the button reads "Sharing by NFC" and B becomes a team phone.
 - [ ] Team tab while sharing: tapping the button or going to the guest tab ends it.
 
