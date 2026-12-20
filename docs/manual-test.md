@@ -81,7 +81,7 @@ Use the debug screen (Settings › tap "About" 7 times, on any phone) and tap **
 - [ ] Sync path: phone A holds a message while B is out of range; bring B into range; B receives it through a sync (debug: "synced … seconds ago"). Note the time.
 - [ ] Three phones in a line (A–B–C, A and C out of range of each other): an alert from A reaches C.
 - [ ] Ten hours in a pocket with the screen off: the service still runs (notification present), heartbeats continue in the log, battery use noted (Settings › Battery).
-- [ ] Discovery: time until another phone appears in "Phones in range" after both apps start.
+- [ ] Discovery: time until another phone appears in "Devices in range" after both apps start.
 - [ ] Meter: follow a peer in the debug screen and walk towards and away from it; "Warmer"/"Colder" match, TalkBack reads the change.
 - [ ] Bluetooth off and on while running: the banner shows; the radio resumes; no crash.
 - [ ] "Off until the event ends" in the notification: the radio stops and stays off after toggling Bluetooth; opening the app turns it back on.

@@ -218,7 +218,7 @@ private fun bluetoothLines(bt: BluetoothFacts) = listOfNotNull(
     DebugLine("fast scan", yesNo(bt.fastScan)),
     bt.radio.lastError?.let { DebugLine("last error", Redaction.scrub(it)) },
     DebugLine("transmit failures", bt.transmitFailures.toString()),
-    DebugLine("phones in range", bt.phonesInRange.toString()),
+    DebugLine("devices in range", bt.phonesInRange.toString()),
     DebugLine("messages stored", bt.storedMessages.toString()),
     DebugLine("digest", "%08x".format(bt.digest)),
 )

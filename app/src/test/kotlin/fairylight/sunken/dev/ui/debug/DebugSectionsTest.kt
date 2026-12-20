@@ -111,7 +111,7 @@ class DebugSectionsTest {
         val setup = sections.lines(DebugTopic.SETUP)
 
         assertEquals(listOf("yes", "on", "running", "yes", "yes", "no", "yes", "2", "15", "9", "3", "1", "4"), wifi.values.toList())
-        assertEquals("4", bluetooth["phones in range"])
+        assertEquals("4", bluetooth["devices in range"])
         assertEquals("0000beef", bluetooth["digest"])
         assertEquals("scan failed at <address>", bluetooth["last error"])
         assertEquals("no", setup["NEARBY_WIFI_DEVICES"])
