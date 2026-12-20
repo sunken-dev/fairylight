@@ -118,7 +118,7 @@ class TeamHomeWindowSizesTest {
     /** [text] can be scrolled into view, wherever it is, and is then shown in full. */
     private fun assertReachable(text: String, substring: Boolean = false) {
         if (rule.onAllNodes(hasText(text, substring) and isPlaced, useUnmergedTree = true).fetchSemanticsNodes().isEmpty()) {
-            rule.onNode(hasScrollToIndexAction() and isPlaced).performScrollToNode(hasText(text, substring))
+            rule.onNode((hasScrollToIndexAction() and androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange)) and isPlaced).performScrollToNode(hasText(text, substring))
         }
         val node = shown(text, substring)
         if (!node.inFullView()) node.performScrollTo()
@@ -261,7 +261,7 @@ class TeamHomeWindowSizesTest {
      */
     private fun assertNoAlertsYetCentred() {
         val zoneRow = listOf(shown("Your zone", substring = true), shown("Change", substring = false)).maxOf { it.getBoundsInRoot().bottom }
-        val list = rule.onNode(hasScrollToIndexAction() and isPlaced).getBoundsInRoot()
+        val list = rule.onNode((hasScrollToIndexAction() and androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange)) and isPlaced).getBoundsInRoot()
         // Tile and text with even padding round them, so its middle is theirs.
         val state = rule.onNode(hasTestTag(NO_ALERTS_YET) and isPlaced, useUnmergedTree = true).getUnclippedBoundsInRoot()
         val room = list.bottom - zoneRow
