@@ -101,6 +101,7 @@ fun IconBadge(icon: ImageVector, container: Color, content: Color, modifier: Mod
 fun CenteredColumn(
     modifier: Modifier = Modifier,
     spacing: Dp = 20.dp,
+    padding: Dp = 24.dp,
     content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
 ) {
     BoxWithConstraints(modifier.fillMaxSize()) {
@@ -109,7 +110,7 @@ fun CenteredColumn(
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .heightIn(min = maxHeight)
-                .padding(24.dp),
+                .padding(padding),
             verticalArrangement = Arrangement.spacedBy(spacing, Alignment.CenterVertically),
             horizontalAlignment = Alignment.CenterHorizontally,
             content = content,
