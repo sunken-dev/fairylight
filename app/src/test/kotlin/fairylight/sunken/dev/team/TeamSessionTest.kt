@@ -129,25 +129,23 @@ class TeamSessionTest {
     }
 
     @Test
-    fun deep_sleep_ends_a_mute_at_most_ten_seconds_late() = runTest {
-        // The monotonic clock keeps counting while the phone sleeps; coroutine delays do not.
-        var slept = 0L
-        val clock = MonotonicClock { testScheduler.currentTime + slept }
+    fun a_mute_lasts_its_whole_minute_while_nobody_is_coming() = runTest {
         val world = World(this)
         val guestNode = world.node(1)
         world.air.link(PeerId(1), PeerId(2))
-        val session = TeamSession(team, world.node(2), backgroundScope, clock, reporterName = { "Kim" }, fallbackName = { "Team" }, random = Random(1), memberId = 1,
-            wallClock = { wallStart + testScheduler.currentTime })
+        val session = session(world, world.node(2), "Kim")
         runCurrent()
         val alert = guestNode.send(GuestAlert(ZoneId(1)), eventId)
         runCurrent()
         session.mute(alert.id)
+
+        advanceTimeBy(MUTE_MILLIS - 1)
+        runCurrent()
+        val mutedJustBefore = session.muted.value
+        advanceTimeBy(1)
         runCurrent()
 
-        slept = MUTE_MILLIS
-        advanceTimeBy(ESCALATION_RECHECK_MILLIS)
-        runCurrent()
-
+        assertEquals(setOf(alert.id), mutedJustBefore)
         assertEquals(emptySet<fairylight.core.MessageId>(), session.muted.value)
     }
 

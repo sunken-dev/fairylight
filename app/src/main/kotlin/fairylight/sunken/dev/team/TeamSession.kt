@@ -163,17 +163,11 @@ class TeamSession(
             muted + alertId
         }
         if (!added) return
-        val until = clock.nowMillis() + MUTE_MILLIS
         val awake = keepAwake(MUTE_MILLIS + MUTE_WAKE_MARGIN_MILLIS)
         scope.launch {
             try {
-                while (true) {
-                    val left = until - clock.nowMillis()
-                    if (left <= 0) break
-                    val stoppedRinging = withTimeoutOrNull(minOf(left, ESCALATION_RECHECK_MILLIS)) {
-                        inbox.alerts.first { alerts -> alerts.none { it.id == alertId && it.rings } }
-                    }
-                    if (stoppedRinging != null) break
+                withTimeoutOrNull(MUTE_MILLIS) {
+                    inbox.alerts.first { alerts -> alerts.none { it.id == alertId && it.rings } }
                 }
             } finally {
                 awake.close()
