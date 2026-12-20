@@ -3,7 +3,6 @@ package fairylight.sunken.dev.ui.organizer
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsFocused
-import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.geometry.Offset
@@ -68,7 +67,7 @@ class CodesScreenTest {
                 }
             }
         }
-        rule.onNodeWithText("Guest code via NFC").assertIsDisplayed()
+        nfcButton().assert(isOn)
         assertTrue(fairylight.sunken.dev.nfc.NfcInvite.offered!!.startsWith("https://fairylight.sunken.dev/e#"))
         // In the background (Home pressed, another app in front) nothing is offered.
         rule.runOnIdle { owner.registry.currentState = androidx.lifecycle.Lifecycle.State.STARTED }
@@ -91,6 +90,13 @@ class CodesScreenTest {
         rule.setContent { FairylightTheme { CodesContent(team = team, onShareEntrance = {}, onNewVersion = {}, offerByNfc = true) } }
     }
 
+    private fun nfcButton() = rule.onNodeWithText("Share by NFC")
+
+    private val isOn = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "On") and
+        SemanticsMatcher.expectValue(SemanticsProperties.ToggleableState, androidx.compose.ui.state.ToggleableState.On)
+    private val isOff = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Off") and
+        SemanticsMatcher.expectValue(SemanticsProperties.ToggleableState, androidx.compose.ui.state.ToggleableState.Off)
+
     private fun slideToTheEnd(label: String) {
         val slider = rule.onNodeWithContentDescription(label)
         slider.performTouchInput { swipe(centerLeft + Offset(40f, 0f), center, durationMillis = 400) }
@@ -110,108 +116,54 @@ class CodesScreenTest {
         slideToTheEnd("Slide or hold to share")
 
         assertTrue(fairylight.sunken.dev.nfc.NfcInvite.offered!!.startsWith("FLT1:"))
-        rule.onNodeWithText("Team code via NFC").assertIsDisplayed()
         rule.onNodeWithText("back to back", substring = true).assertDoesNotExist()
-        rule.onNodeWithText("Share by NFC").assertIsNotEnabled()
-        rule.onNodeWithContentDescription("Stop sharing by NFC").assertIsDisplayed().performClick()
+        nfcButton().performScrollTo().assert(isOn).performClick()
         rule.waitForIdle()
         assertEquals(null, fairylight.sunken.dev.nfc.NfcInvite.offered)
-        rule.onNodeWithText("Team code via NFC").assertDoesNotExist()
-        rule.onNodeWithText("Share by NFC").performScrollTo().assertIsDisplayed()
+        nfcButton().assert(isOff)
+        rule.onNodeWithText("Slide or hold to share").assertDoesNotExist()
     }
 
     @Test
     fun the_guest_code_goes_by_nfc_at_once_until_stopped_and_again_on_request() {
         showWithNfc()
-        rule.onNodeWithText("Guest code via NFC").assertIsDisplayed()
+        nfcButton().performScrollTo().assert(isOn)
         rule.onNodeWithText("back to back", substring = true).assertDoesNotExist()
-        rule.onNodeWithText("Share by NFC").assertDoesNotExist()
         assertTrue(fairylight.sunken.dev.nfc.NfcInvite.offered!!.startsWith("https://fairylight.sunken.dev/e#"))
 
-        rule.onNodeWithText("Stop").assertIsDisplayed().performClick()
+        nfcButton().performClick()
         rule.waitForIdle()
-        rule.onNodeWithText("Guest code via NFC").assertDoesNotExist()
+        nfcButton().assert(isOff)
         assertEquals(null, fairylight.sunken.dev.nfc.NfcInvite.offered)
         // Stopped stays stopped while the screen is open, also across the team tab.
         rule.onNodeWithText("Team code").performClick()
         rule.onNodeWithText("Guest code").performClick()
         rule.waitForIdle()
         assertEquals(null, fairylight.sunken.dev.nfc.NfcInvite.offered)
+        nfcButton().performScrollTo().assert(isOff)
 
-        rule.onNodeWithText("Share by NFC").performClick()
+        nfcButton().performClick()
         rule.waitForIdle()
-        rule.onNodeWithText("Guest code via NFC").assertIsDisplayed()
-        rule.onNodeWithText("Share by NFC").assertDoesNotExist()
+        nfcButton().assert(isOn)
         assertTrue(fairylight.sunken.dev.nfc.NfcInvite.offered!!.startsWith("https://fairylight.sunken.dev/e#"))
     }
 
-    private val saysStopped = SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion) and androidx.compose.ui.test.hasContentDescription("Sharing by NFC stopped")
-
-    /** For the next [millis], screen readers never hear that sharing stopped. */
-    private fun assertNeverSaysStopped(millis: Long = 3_000) {
-        repeat((millis / 100).toInt()) {
-            rule.mainClock.advanceTimeBy(100)
-            rule.onNode(saysStopped).assertDoesNotExist()
-        }
-    }
-
     @Test
-    fun sharing_again_right_after_stop_is_never_followed_by_stopped() {
+    fun there_is_no_nfc_bar_only_the_button_below_share() {
         showWithNfc()
-        rule.mainClock.autoAdvance = false
 
-        rule.onNodeWithText("Stop").performClick()
-        rule.mainClock.advanceTimeBy(200)
-        rule.onNodeWithText("Share by NFC").performClick()
-        assertNeverSaysStopped()
-
-        rule.onNodeWithText("Stop").performClick()
-        rule.mainClock.advanceTimeBy(1_000)
-        rule.onNode(saysStopped).assertExists()
-        rule.onNodeWithText("Share by NFC").performClick()
-        rule.mainClock.advanceTimeBy(50)
-        rule.onNode(saysStopped).assertDoesNotExist()
-        assertNeverSaysStopped()
-    }
-
-    @Test
-    fun the_other_tab_never_says_stopped() {
-        showWithNfc()
-        rule.mainClock.autoAdvance = false
-
-        rule.onNodeWithText("Stop").performClick()
-        rule.mainClock.advanceTimeBy(200)
-        rule.onNodeWithText("Team code").performClick()
-        assertNeverSaysStopped()
-
-        rule.onNodeWithText("Guest code").performClick()
-        rule.mainClock.advanceTimeBy(500)
-        rule.onNodeWithText("Share by NFC").performClick()
-        rule.mainClock.advanceTimeBy(500)
-        rule.onNodeWithText("Stop").performClick()
-        rule.mainClock.advanceTimeBy(1_000)
-        rule.onNode(saysStopped).assertExists()
-        rule.onNodeWithText("Team code").performClick()
-        rule.mainClock.advanceTimeBy(50)
-        rule.onNode(saysStopped).assertDoesNotExist()
-        assertNeverSaysStopped()
-    }
-
-    @Test
-    fun stopping_is_said_to_screen_readers_and_leaves_no_stop_behind() {
-        showWithNfc()
-        rule.mainClock.autoAdvance = false
-
-        rule.onNodeWithText("Stop").performClick()
-        rule.mainClock.advanceTimeBy(1_000)
-        rule.onNode(saysStopped).assertExists()
-        rule.mainClock.advanceTimeBy(2_500)
-        rule.onNode(saysStopped).assertDoesNotExist()
+        rule.onNodeWithText("Stop").assertDoesNotExist()
+        nfcButton().performScrollTo()
+        val share = rule.onNodeWithText("Share").getBoundsInRoot()
+        val nfc = nfcButton().getBoundsInRoot()
+        assertTrue("nfc directly below share: $share, $nfc", nfc.top >= share.bottom && nfc.top - share.bottom < 16.dp)
+        assertEquals(share.left, nfc.left)
+        assertEquals(share.right, nfc.right)
     }
 
     /** Keyboard focus only: in touch mode, which TalkBack keeps, no focus moves to a button. */
     @Test
-    fun focus_goes_to_the_control_that_takes_the_place_of_the_one_pressed() {
+    fun after_the_team_codes_warning_focus_goes_back_to_the_nfc_button() {
         val keyboard = object : androidx.compose.ui.input.InputModeManager {
             override val inputMode = androidx.compose.ui.input.InputMode.Keyboard
             override fun requestInputMode(inputMode: androidx.compose.ui.input.InputMode) = true
@@ -222,45 +174,37 @@ class CodesScreenTest {
             }
         }
 
-        rule.onNodeWithText("Stop").performClick()
-        rule.onNodeWithText("Share by NFC").assertIsFocused()
-        rule.onNodeWithText("Share by NFC").performClick()
-        rule.onNodeWithText("Stop").assertIsFocused()
-
         rule.onNodeWithText("Team code").performClick()
-        rule.onNodeWithText("Share by NFC").performScrollTo().performClick()
+        nfcButton().performScrollTo().performClick()
         rule.onNodeWithContentDescription("Slide or hold to share").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
-        rule.onNodeWithText("Team code via NFC").assertIsDisplayed()
-        rule.onNodeWithText("Stop").assertIsFocused()
-        rule.onNodeWithText("Stop").performClick()
-        rule.onNodeWithText("Share by NFC").assertIsFocused()
+        nfcButton().assert(isOn).assertIsFocused()
     }
 
     @Test
     fun stopping_the_guest_code_by_nfc_lasts_through_turning_the_phone() {
         val restoration = androidx.compose.ui.test.junit4.StateRestorationTester(rule)
         restoration.setContent { FairylightTheme { CodesContent(team = team, onShareEntrance = {}, onNewVersion = {}, offerByNfc = true) } }
-        rule.onNodeWithText("Stop").performClick()
+        nfcButton().performScrollTo().performClick()
 
         restoration.emulateSavedInstanceStateRestore()
 
-        rule.onNodeWithText("Guest code via NFC").assertDoesNotExist()
-        rule.onNodeWithText("Share by NFC").assertIsDisplayed()
+        nfcButton().assert(isOff)
+        assertEquals(null, fairylight.sunken.dev.nfc.NfcInvite.offered)
     }
 
     @Test
-    fun the_nfc_popup_is_announced_politely_and_is_no_dialog() {
-        showWithNfc()
+    fun the_nfc_off_line_is_announced_politely_and_is_no_dialog() {
+        rule.setContent { FairylightTheme { CodesContent(team = team, onShareEntrance = {}, onNewVersion = {}, offerByNfc = true, nfcOn = false) } }
         val live = SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, androidx.compose.ui.semantics.LiveRegionMode.Polite)
-        rule.onNode(androidx.compose.ui.test.hasText("Guest code via NFC") and live).assertIsDisplayed()
+        rule.onNode(androidx.compose.ui.test.hasText("NFC is off") and live).assertExists()
         rule.onNode(androidx.compose.ui.test.isDialog()).assertDoesNotExist()
-        rule.onNodeWithContentDescription("Stop sharing by NFC").assertHasClickAction()
 
-        rule.onNodeWithText("Stop").performClick()
-        // The popup's live region stays while empty: screen readers announce a change of a node they know.
-        rule.onNode(live and androidx.compose.ui.test.hasAnyDescendant(androidx.compose.ui.test.hasText("Share by NFC"))).assertExists()
-        rule.onNodeWithText("Share by NFC").performClick()
-        rule.onNode(androidx.compose.ui.test.hasText("Guest code via NFC") and live).assertIsDisplayed()
+        nfcButton().performScrollTo().performClick()
+        // The line's live region stays while empty: screen readers announce a change of a node they know.
+        rule.onNodeWithText("NFC is off").assertDoesNotExist()
+        rule.onNode(live).assertExists()
+        nfcButton().performClick()
+        rule.onNode(androidx.compose.ui.test.hasText("NFC is off") and live).assertExists()
     }
 
     private val app get() = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
@@ -282,34 +226,37 @@ class CodesScreenTest {
     }
 
     @Test
-    fun with_nfc_off_the_popup_says_so_and_leads_to_the_nfc_settings() {
+    fun with_nfc_off_a_line_below_the_button_says_so_and_leads_to_the_nfc_settings() {
         var nfcOn by androidx.compose.runtime.mutableStateOf(false)
         rule.setContent {
             FairylightTheme { CodesContent(team = team, onShareEntrance = {}, onNewVersion = {}, offerByNfc = true, nfcOn = nfcOn, onTurnOnNfc = { calls += "nfc settings" }) }
         }
 
-        rule.onNodeWithText("NFC is off").assertIsDisplayed()
-        rule.onNodeWithText("Guest code via NFC").assertDoesNotExist()
+        nfcButton().assert(isOn)
         val code = rule.onNodeWithContentDescription("Guest code for Kellerparty").getBoundsInRoot()
-        rule.onNodeWithContentDescription("Turn on NFC").assertIsDisplayed().assert(androidx.compose.ui.test.hasText("Turn on")).performClick()
+        val nfc = nfcButton().getUnclippedBoundsInRoot()
+        val line = rule.onNodeWithText("NFC is off").getUnclippedBoundsInRoot()
+        assertTrue("the line right below the button: $nfc, $line", line.top >= nfc.bottom && line.top - nfc.bottom < 8.dp)
+        rule.onNodeWithContentDescription("Turn on NFC").assert(androidx.compose.ui.test.hasText("Turn on"))
+            .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         assertEquals(listOf("nfc settings"), calls)
 
         nfcOn = true
-        rule.onNodeWithText("Guest code via NFC").assertIsDisplayed()
+        nfcButton().assert(isOn)
         rule.onNodeWithText("NFC is off").assertDoesNotExist()
         assertEquals("nothing moves", code, rule.onNodeWithContentDescription("Guest code for Kellerparty").getBoundsInRoot())
     }
 
     @Test
-    fun the_popup_follows_nfc_being_switched_on_and_off_while_the_screen_shows() {
+    fun the_nfc_off_line_follows_nfc_being_switched_on_and_off_while_the_screen_shows() {
         withNfc(on = false)
         showWholeScreen()
 
-        rule.onNodeWithText("NFC is off").assertIsDisplayed()
+        rule.onNodeWithText("NFC is off").performScrollTo().assertIsDisplayed()
         nfcTurns(on = true)
-        rule.onNodeWithText("Guest code via NFC").assertIsDisplayed()
+        rule.onNodeWithText("NFC is off").assertDoesNotExist()
         nfcTurns(on = false)
-        rule.onNodeWithText("NFC is off").assertIsDisplayed()
+        rule.onNodeWithText("NFC is off").performScrollTo().assertIsDisplayed()
 
         rule.onNodeWithText("Turn on").performClick()
         val opened = org.robolectric.Shadows.shadowOf(app as android.app.Application).nextStartedActivity
@@ -338,66 +285,55 @@ class CodesScreenTest {
         org.robolectric.Shadows.shadowOf(app.packageManager).addResolveInfoForIntent(android.content.Intent(android.provider.Settings.ACTION_NFC_SETTINGS), settingsApp)
         showWholeScreen()
 
-        rule.onNodeWithText("Turn on").performClick()
+        rule.onNodeWithText("Turn on").performScrollTo().performClick()
 
         assertEquals(android.provider.Settings.ACTION_NFC_SETTINGS, shadowApp.nextStartedActivity?.action)
     }
 
-    /** The popup sits above "Go to event", over neither the code nor, once scrolled to the end, the last button. */
-    private fun assertPopupClearOfTheCode(popupText: String, codeDescription: String, lastButton: String) {
+    /** [text], scrolled to, shows in full between the top bar and "Go to event" and over none of the code. */
+    private fun assertClearOfTheCode(text: String, codeDescription: String) {
+        val node = rule.onNodeWithText(text).performScrollTo().assertIsDisplayed()
+        val shown = node.getBoundsInRoot()
+        assertEquals("'$text' not cut", node.getUnclippedBoundsInRoot(), shown)
         val topBar = rule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.PaneTitle)).getBoundsInRoot()
         val goToEvent = rule.onNodeWithText("Go to event").assertIsDisplayed().getBoundsInRoot()
-        val popup = rule.onNodeWithText(popupText).assertIsDisplayed().getBoundsInRoot()
-        val stop = rule.onNodeWithText("Stop").assertIsDisplayed().getBoundsInRoot()
-        val code = rule.onNodeWithContentDescription(codeDescription).getBoundsInRoot()
-        assertTrue("popup below the top bar: $popup, $topBar", popup.top >= topBar.bottom)
-        assertTrue("popup above Go to event: $popup, $goToEvent", popup.bottom <= goToEvent.top + 0.5.dp)
-        assertTrue("Stop inside the popup: $stop, $popup", stop.top >= popup.top && stop.bottom <= popup.bottom && stop.right <= popup.right)
-        val apart = code.bottom <= popup.top || code.top >= popup.bottom || code.right <= popup.left || code.left >= popup.right
-        assertTrue("popup clear of the code: $popup, $code", apart)
-
-        rule.onNode(androidx.compose.ui.test.hasScrollAction() and androidx.compose.ui.test.hasAnyDescendant(androidx.compose.ui.test.hasText(lastButton)))
-            .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.ScrollBy) { it(0f, 100_000f) }
-        val last = rule.onNodeWithText(lastButton).assertIsDisplayed().getBoundsInRoot()
-        assertTrue("$lastButton scrolls clear of the popup: $last, $popup", last.bottom <= popup.top)
+        val code = rule.onNodeWithContentDescription(codeDescription).getUnclippedBoundsInRoot()
+        assertTrue("'$text' between the bars: $shown, $topBar, $goToEvent", shown.top >= topBar.bottom - 0.5.dp && shown.bottom <= goToEvent.top + 0.5.dp)
+        val apart = code.bottom <= shown.top || code.top >= shown.bottom || code.right <= shown.left || code.left >= shown.right
+        assertTrue("'$text' clear of the code: $shown, $code", apart)
     }
 
-    private fun the_nfc_popup_never_covers_the_code(fontScale: Float) {
-        withNfc()
+    private fun the_nfc_button_and_its_off_line_never_cover_the_code(fontScale: Float) {
+        withNfc(on = false)
         showWholeScreen(fontScale)
 
-        // Showing and hiding the popup moves nothing: it has a place of its own, as tall as its tallest form.
-        rule.onNodeWithText("Guest code via NFC").assertIsDisplayed()
-        val guestCode = rule.onNodeWithContentDescription("Guest code for Kellerparty").getBoundsInRoot()
-        rule.onNodeWithText("Stop").performClick()
-        rule.onNodeWithText("Guest code via NFC").assertDoesNotExist()
-        assertEquals(guestCode, rule.onNodeWithContentDescription("Guest code for Kellerparty").getBoundsInRoot())
-        rule.onNodeWithText("Share by NFC").assertIsDisplayed().performClick()
-        rule.onNodeWithText("Guest code via NFC").assertIsDisplayed()
-        assertEquals(guestCode, rule.onNodeWithContentDescription("Guest code for Kellerparty").getBoundsInRoot())
-        assertPopupClearOfTheCode("Guest code via NFC", "Guest code for Kellerparty", "Share")
+        assertClearOfTheCode("Share by NFC", "Guest code for Kellerparty")
+        assertClearOfTheCode("NFC is off", "Guest code for Kellerparty")
+        assertClearOfTheCode("Turn on", "Guest code for Kellerparty")
 
         rule.onNodeWithText("Team code").performScrollTo().performClick()
         rule.onNodeWithText("Share by NFC").performScrollTo().performClick()
         slideToTheEnd("Slide or hold to share")
-        assertPopupClearOfTheCode("Team code via NFC", "Team code for Kellerparty", "New team code version")
+        assertClearOfTheCode("Share by NFC", "Team code for Kellerparty")
+        assertClearOfTheCode("NFC is off", "Team code for Kellerparty")
+        assertClearOfTheCode("New team code version", "Team code for Kellerparty")
     }
 
     @Test
     @Config(qualifiers = "w400dp-h800dp")
-    fun upright_the_nfc_popup_never_covers_the_code() = the_nfc_popup_never_covers_the_code(1f)
+    fun upright_the_nfc_button_and_its_off_line_never_cover_the_code() = the_nfc_button_and_its_off_line_never_cover_the_code(1f)
 
     @Test
     @Config(qualifiers = "w400dp-h800dp")
-    fun upright_with_large_text_the_nfc_popup_never_covers_the_code() = the_nfc_popup_never_covers_the_code(1.5f)
+    fun upright_with_large_text_the_nfc_button_and_its_off_line_never_cover_the_code() = the_nfc_button_and_its_off_line_never_cover_the_code(1.5f)
 
     @Test
     @Config(qualifiers = "w850dp-h400dp-land")
-    fun held_sideways_the_nfc_popup_never_covers_the_code() = the_nfc_popup_never_covers_the_code(1f)
+    fun held_sideways_the_nfc_button_and_its_off_line_never_cover_the_code() = the_nfc_button_and_its_off_line_never_cover_the_code(1f)
 
     @Test
     @Config(qualifiers = "w850dp-h400dp-land")
-    fun held_sideways_with_large_text_the_nfc_popup_never_covers_the_code() = the_nfc_popup_never_covers_the_code(1.5f)
+    fun held_sideways_with_large_text_the_nfc_button_and_its_off_line_never_cover_the_code() = the_nfc_button_and_its_off_line_never_cover_the_code(1.5f)
 
     @Test
     fun leaving_the_team_tab_ends_sharing_the_team_code_by_nfc() {
@@ -520,7 +456,7 @@ class CodesScreenTest {
         assertBeside("Guest code for Kellerparty", "Team code")
         assertBeside("Guest code for Kellerparty", "Share")
         if (nfc) {
-            listOf("Guest code", "Team code", "Share", "Guest code via NFC", "Stop").forEach { assertInFullBeside("Guest code for Kellerparty", it) }
+            listOf("Guest code", "Team code", "Share", "Share by NFC").forEach { assertInFullBeside("Guest code for Kellerparty", it) }
         }
         rule.onNodeWithText("Team code").performScrollTo().performClick()
         assertWholeCodeFillsTheHeight("Team code for Kellerparty")
@@ -603,8 +539,8 @@ class CodesScreenTest {
         rule.waitForIdle()
     }
 
-    /** On a short phone below its system bars, the whole code shows between the tabs and the NFC popup, without scrolling. */
-    private fun the_whole_code_shows_above_the_nfc_popup_on_a_short_phone(fontScale: Float) {
+    /** On a short phone below its system bars, the whole code shows between the tabs and "Go to event", without scrolling. */
+    private fun the_whole_code_shows_with_nfc_on_a_short_phone(fontScale: Float) {
         withNfc()
         showWholeScreen(fontScale)
         withSystemBars()
@@ -614,25 +550,24 @@ class CodesScreenTest {
         val root = rule.onRoot().getBoundsInRoot()
         assertTrue("the bars take their room: $topBar, $goToEvent, $root", topBar.bottom >= 64.dp + 24.dp - 0.5.dp && goToEvent.bottom <= root.bottom - 48.dp + 0.5.dp)
         val tabs = rule.onNodeWithText("Team code").getBoundsInRoot()
-        val popup = rule.onNodeWithText("Guest code via NFC").assertIsDisplayed().getBoundsInRoot()
         val code = rule.onNodeWithContentDescription("Guest code for Kellerparty")
         val whole = code.getUnclippedBoundsInRoot()
-        assertTrue("whole code $whole between the tabs $tabs and the popup $popup", whole.top >= tabs.bottom && whole.bottom <= popup.top)
+        assertTrue("whole code $whole between the tabs $tabs and Go to event $goToEvent", whole.top >= tabs.bottom && whole.bottom <= goToEvent.top)
         assertEquals("code not cut", whole.height.value, code.getBoundsInRoot().height.value, 0.5f)
         assertTrue("code at least ${QR_MIN_SIZE}: $whole", whole.height >= QR_MIN_SIZE - 0.5.dp)
     }
 
     @Test
     @Config(qualifiers = "w360dp-h640dp")
-    fun on_a_short_phone_the_whole_code_shows_above_the_nfc_popup() = the_whole_code_shows_above_the_nfc_popup_on_a_short_phone(1f)
+    fun on_a_short_phone_the_whole_code_shows_with_nfc() = the_whole_code_shows_with_nfc_on_a_short_phone(1f)
 
     @Test
     @Config(qualifiers = "w360dp-h640dp")
-    fun on_a_short_phone_with_large_text_the_whole_code_shows_above_the_nfc_popup() = the_whole_code_shows_above_the_nfc_popup_on_a_short_phone(1.5f)
+    fun on_a_short_phone_with_large_text_the_whole_code_shows_with_nfc() = the_whole_code_shows_with_nfc_on_a_short_phone(1.5f)
 
     @Test
     @Config(qualifiers = "w360dp-h640dp")
-    fun on_a_short_phone_with_very_large_text_the_whole_code_shows_above_the_nfc_popup() = the_whole_code_shows_above_the_nfc_popup_on_a_short_phone(2f)
+    fun on_a_short_phone_with_very_large_text_the_whole_code_shows_with_nfc() = the_whole_code_shows_with_nfc_on_a_short_phone(2f)
 
     /** Where the tabs, the tab's [buttons] and the code are. */
     private fun placesOf(codeDescription: String, vararg buttons: String) =
@@ -643,27 +578,28 @@ class CodesScreenTest {
         withNfc()
         rule.mainClock.autoAdvance = false
         showWholeScreen(fontScale)
-        val firstFrame = placesOf("Guest code for Kellerparty", "Share")
+        val firstFrame = placesOf("Guest code for Kellerparty", "Share", "Share by NFC")
         rule.mainClock.advanceTimeBy(1_000)
         rule.mainClock.autoAdvance = true
         rule.waitForIdle()
 
-        val guest = placesOf("Guest code for Kellerparty", "Share")
+        val guest = placesOf("Guest code for Kellerparty", "Share", "Share by NFC")
         assertEquals("after the first frame", firstFrame, guest)
-        rule.onNodeWithText("Stop").performClick()
-        assertEquals("stopped", guest, placesOf("Guest code for Kellerparty", "Share"))
         rule.onNodeWithText("Share by NFC").performClick()
-        assertEquals("started again", guest, placesOf("Guest code for Kellerparty", "Share"))
+        assertEquals("stopped", guest, placesOf("Guest code for Kellerparty", "Share", "Share by NFC"))
+        rule.onNodeWithText("Share by NFC").performClick()
+        assertEquals("started again", guest, placesOf("Guest code for Kellerparty", "Share", "Share by NFC"))
 
         rule.onNodeWithText("Team code").performClick()
         rule.onNodeWithText("Share by NFC").performScrollTo()
-        val team = placesOf("Team code for Kellerparty", "Share or print the team code", "New team code version")
+        val teamButtons = arrayOf("Share or print the team code", "Share by NFC", "New team code version")
+        val team = placesOf("Team code for Kellerparty", *teamButtons)
         rule.onNodeWithText("Share by NFC").performClick()
         slideToTheEnd("Slide or hold to share")
-        rule.onNodeWithText("Team code via NFC").assertIsDisplayed()
-        assertEquals("sharing the team code", team, placesOf("Team code for Kellerparty", "Share or print the team code", "New team code version"))
-        rule.onNodeWithText("Stop").performClick()
-        assertEquals("stopped", team, placesOf("Team code for Kellerparty", "Share or print the team code", "New team code version"))
+        nfcButton().assert(isOn)
+        assertEquals("sharing the team code", team, placesOf("Team code for Kellerparty", *teamButtons))
+        rule.onNodeWithText("Share by NFC").performClick()
+        assertEquals("stopped", team, placesOf("Team code for Kellerparty", *teamButtons))
     }
 
     @Test
