@@ -211,6 +211,16 @@ class TeamHomeWindowSizesTest {
         assertInFullView(nothingYet)
     }
 
+    /** Robolectric draws no system bars: this is the room a Pixel 7 held sideways leaves between its status and navigation bars. */
+    @Test
+    @Config(qualifiers = "w914dp-h357dp-land")
+    fun below_a_pixel_7s_system_bars_no_alerts_yet_shows_in_full() {
+        show()
+
+        assertInFullView(nothingYet)
+        assertInFullView("Report")
+    }
+
     /** Robolectric draws no system bars: this is the room the large phone leaves between its status and navigation bars. */
     @Test
     @Config(qualifiers = "w1100dp-h430dp-land")
