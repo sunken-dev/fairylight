@@ -16,6 +16,20 @@ class EscalationTest {
         TeamAlert(MessageId(id), ZoneId(0), heardAt, phase, comingIsMe = false, guest = null, hasEventCode = true, resolvedBy = null, arrivedAtMillis = arrivedAt)
 
     @Test
+    fun the_muted_alert_shown_is_the_newest_one_that_still_needs_someone() {
+        val older = alert(1, heardAt = 0)
+        val newer = alert(2, heardAt = 1_000)
+        val coming = alert(3, heardAt = 2_000, phase = TeamAlertPhase.COMING)
+        val resolvedHere = alert(4, heardAt = 3_000)
+        val all = listOf(older, newer, coming, resolvedHere)
+        val muted = all.map { it.id }.toSet()
+
+        assertEquals(newer, mutedAlert(all, muted, silenced = setOf(resolvedHere.id)))
+        assertEquals(older, mutedAlert(all, setOf(older.id), silenced = emptySet()))
+        assertNull(mutedAlert(all, emptySet(), silenced = emptySet()))
+    }
+
+    @Test
     fun a_new_call_rings_a_free_member_but_not_a_busy_one() {
         val call = alert(1, heardAt = 0)
         assertEquals(RingPlan(call, escalated = false, loud = false), ringPlan(listOf(call), monoNow = 60_000, busy = false))

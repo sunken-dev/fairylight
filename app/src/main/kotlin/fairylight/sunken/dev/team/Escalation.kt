@@ -48,6 +48,13 @@ fun ringPlan(alerts: List<TeamAlert>, monoNow: Long, busy: Boolean): RingPlan? {
 }
 
 /**
+ * The muted alert a phone that rings for nothing else shows quietly, so a locked phone still shows
+ * it is open: the newest one in [muted] that still needs someone, unless [silenced] here.
+ */
+fun mutedAlert(alerts: List<TeamAlert>, muted: Set<MessageId>, silenced: Set<MessageId>): TeamAlert? =
+    alerts.filter { it.rings && it.id in muted && it.id !in silenced }.maxByOrNull { it.arrivedAtMillis }
+
+/**
  * The longest a ringing phone waits before checking for an escalation again. Coroutine delays stop
  * while the phone is in deep sleep, but the monotonic clock goes on, so long waits could end late.
  */

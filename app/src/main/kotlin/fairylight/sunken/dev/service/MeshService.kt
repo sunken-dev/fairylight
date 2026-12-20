@@ -28,7 +28,10 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import fairylight.sunken.dev.team.AlertRinger
+import fairylight.sunken.dev.team.RingPlan
+import fairylight.sunken.dev.team.mutedAlert
 import fairylight.sunken.dev.team.ringPlans
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
@@ -103,24 +106,39 @@ class MeshService : Service() {
 
     /**
      * Rings while tonight's team session has an alert nobody is coming to (a busy member only once a
-     * call escalates, see ringPlan); stops when the phone leaves team mode.
+     * call escalates, see ringPlan); while it rings for none, shows an alert muted here quietly (see
+     * mutedAlert). Stops when the phone leaves team mode.
      */
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     private suspend fun ringWhileNeeded() {
         combine(container.team, container.anchorZone) { session, anchorZone -> session.takeIf { anchorZone == null } }
             .flatMapLatest { session ->
                 if (session == null) {
-                    flowOf(null to emptySet())
+                    flowOf(Ringing(null, emptySet(), null))
                 } else {
-                    combine(ringPlans(session.inbox.alerts, session.busy, session.quiet, now = container.clock::nowMillis), session.quiet) { plan, quiet -> plan to quiet }
+                    combine(ringPlans(session.inbox.alerts, session.busy, session.quiet, now = container.clock::nowMillis), session.silenced, session.muted, session.inbox.alerts) { plan, silenced, muted, alerts ->
+                        val quietly = if (plan == null) mutedAlert(alerts, muted.keys, silenced) else null
+                        Ringing(plan, silenced + muted.keys, quietly?.let { it to muted.getValue(it.id) })
+                    }
                 }
             }
-            .collect { (plan, quiet) ->
-                val alert = plan?.alert
+            .distinctUntilChanged()
+            .collect { (plan, quiet, muted) ->
                 val zones = container.events.mode.value.event?.zones.orEmpty()
-                ringer.update(alert?.id, place = alert?.zone?.value?.let(zones::getOrNull), teammate = alert?.teammate, escalated = plan?.escalated == true, loud = plan?.loud == true, quiet = quiet)
+                val placeOf = { alert: fairylight.core.team.TeamAlert -> alert.zone?.value?.let(zones::getOrNull) }
+                if (muted != null) {
+                    val (alert, until) = muted
+                    val ringsAgainAt = container.wallClock() + (until - container.clock.nowMillis())
+                    ringer.showMuted(alert.id, placeOf(alert), alert.teammate, ringsAgainAt)
+                    return@collect
+                }
+                val alert = plan?.alert
+                ringer.update(alert?.id, place = alert?.let(placeOf), teammate = alert?.teammate, escalated = plan?.escalated == true, loud = plan?.loud == true, quiet = quiet)
             }
     }
+
+    /** What [ringWhileNeeded] shows: [plan] rings; else [muted] (the alert and its mute's end, monotonic) is shown quietly. */
+    private data class Ringing(val plan: RingPlan?, val quiet: Set<MessageId>, val muted: Pair<fairylight.core.team.TeamAlert, Long>?)
 
     private suspend fun keepAlive() {
         // After a restart by the system the stored event is still being read: no event yet is not the end of one.

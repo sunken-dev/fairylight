@@ -234,6 +234,59 @@ class AlertRingerTest {
     }
 
     @Test
+    fun a_muted_alert_stays_in_the_notifications_quietly_with_its_place_and_when_it_rings_again() {
+        val audio = app.getSystemService(AudioManager::class.java)
+        audio.setStreamVolume(AudioManager.STREAM_ALARM, 2, 0)
+        val ringer = AlertRinger(app, prefs = { AlertPrefs(sound = AlertSound.FULL_VOLUME) })
+        ringer.update(MessageId(1), place = "Bar")
+        val ringsAgainAt = 1_700_000_000_000L
+
+        ringer.showMuted(MessageId(1), place = "Bar", teammate = null, ringsAgainAt = ringsAgainAt)
+
+        val posted = shadowOf(manager).allNotifications.single()
+        val text = shadowOf(posted).contentText.toString()
+        assertTrue(text, text.contains("Bar") && text.contains("Muted here"))
+        assertTrue(text, text.contains(android.text.format.DateFormat.getTimeFormat(app).format(java.util.Date(ringsAgainAt))))
+        assertEquals("no repeating vibration", 0, posted.flags and Notification.FLAG_INSISTENT)
+        assertEquals("silent: no sound or vibration", Notification.GROUP_ALERT_SUMMARY, posted.groupAlertBehavior)
+        assertNotNull(posted.group)
+        assertNull("the app's sound stops", sound())
+        assertEquals("the volume goes back", 2, audio.getStreamVolume(AudioManager.STREAM_ALARM))
+        assertNull(posted.actions)
+    }
+
+    @Test
+    fun a_muted_alert_rings_with_sound_again_when_its_minute_is_over() {
+        ringer.update(MessageId(1), place = "Bar")
+        ringer.showMuted(MessageId(1), place = "Bar", teammate = null, ringsAgainAt = 0)
+
+        ringer.update(MessageId(1), place = "Bar")
+
+        val posted = shadowOf(manager).allNotifications.single()
+        assertTrue(posted.flags and Notification.FLAG_INSISTENT != 0)
+        assertEquals(0, posted.flags and Notification.FLAG_ONLY_ALERT_ONCE)
+        assertNotNull(sound())
+    }
+
+    @Test
+    fun a_muted_alert_shown_again_is_not_posted_again() {
+        ringer.showMuted(MessageId(1), place = "Bar", teammate = null, ringsAgainAt = 60_000)
+        val first = shadowOf(manager).allNotifications.single()
+        ringer.showMuted(MessageId(1), place = "Bar", teammate = null, ringsAgainAt = 60_001)
+        assertTrue(shadowOf(manager).allNotifications.single() === first)
+    }
+
+    @Test
+    fun the_quiet_notification_of_a_muted_alert_goes_when_nothing_is_left_to_show() {
+        ringer.showMuted(MessageId(1), place = null, teammate = "Kim", ringsAgainAt = 0)
+        assertTrue(shadowOf(shadowOf(manager).allNotifications.single()).contentTitle.toString().contains("Kim"))
+
+        ringer.update(null, place = null)
+
+        assertTrue(shadowOf(manager).allNotifications.isEmpty())
+    }
+
+    @Test
     fun an_alert_shown_again_without_having_been_quiet_does_not_ring_twice() {
         ringer.update(MessageId(2), place = "Bar")
         ringer.update(MessageId(1), place = "Garden")

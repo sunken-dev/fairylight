@@ -311,6 +311,8 @@
     <string name="ringing_title_team">%1$s braucht Unterstützung</string>
     <string name="ringing_text">Zone: %1$s. Tippen zum Öffnen.</string>
     <string name="ringing_text_no_zone">Tippen zum Öffnen.</string>
+    <string name="ringing_muted_text">Zone: %1$s. Hier stumm, klingelt wieder um %2$s.</string>
+    <string name="ringing_muted_text_no_zone">Hier stumm, klingelt wieder um %1$s.</string>
     <string name="team_notifications_off">Benachrichtigungen sind aus, das Handy kann nicht klingeln. Schalte sie in den App-Einstellungen ein.</string>
     <string name="profile_title">Dein Name</string>
     <string name="profile_name">Name oder Spitzname</string>

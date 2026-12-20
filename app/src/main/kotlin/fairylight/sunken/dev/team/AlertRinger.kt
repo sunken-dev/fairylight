@@ -62,6 +62,9 @@ class AlertRinger(
     /** What the ringing notification shows, to post it again on a sound channel when the app's sound fails. */
     private var shown: Shown? = null
 
+    /** The muted alert shown quietly ([showMuted]); null while none is. */
+    private var mutedShown: MessageId? = null
+
     private class Shown(val alertId: MessageId, val place: String?, val teammate: String?, val soundUri: String?)
     private val focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT).setAudioAttributes(ALARM).build()
 
@@ -85,6 +88,7 @@ class AlertRinger(
             if (showing != null) NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID)
             showing = null
             shown = null
+            mutedShown = null
             rung.clear()
             stopSound()
             restoreVolume()
@@ -113,7 +117,49 @@ class AlertRinger(
         if (post(ring, channelId, onlyAlertOnce = alreadyRung)) {
             showing = alertId
             showingLoud = loud
+            mutedShown = null
             rung += key
+        }
+    }
+
+    /**
+     * Shows [alertId], muted on this phone, without sound or vibration while nothing else rings: it is
+     * still open and rings again at [ringsAgainAt] (wall clock) if nobody is coming by then. Ringing
+     * stops as for update(null); the alert rings with sound again when it is next updated.
+     */
+    @Synchronized
+    fun showMuted(alertId: MessageId, place: String?, teammate: String?, ringsAgainAt: Long) {
+        if (stopped || mutedShown == alertId) return
+        stopSound()
+        restoreVolume()
+        rung.clear()
+        shown = null
+        // A quiet update could leave the insistent vibration of the ringing notification going.
+        if (showing != null) NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID)
+        showing = null
+        mutedShown = null
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            return
+        }
+        val time = android.text.format.DateFormat.getTimeFormat(context).format(java.util.Date(ringsAgainAt))
+        val text = if (place != null) context.getString(R.string.ringing_muted_text, place, time) else context.getString(R.string.ringing_muted_text_no_zone, time)
+        val notification = NotificationCompat.Builder(context, ensureChannel())
+            .setSmallIcon(R.drawable.ic_launcher_monochrome)
+            .setContentTitle(if (teammate != null) context.getString(R.string.ringing_title_team, teammate) else context.getString(R.string.ringing_title))
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setContentIntent(OpenTarget.TEAM_ALERTS.pendingIntent(context))
+            .setOngoing(true)
+            .setSilent(true)
+            .build()
+        try {
+            NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification)
+            showing = alertId
+            mutedShown = alertId
+        } catch (_: SecurityException) {
+            // Without the permission there is nothing to show.
         }
     }
 
