@@ -4,10 +4,8 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
 import fairylight.sunken.dev.ui.theme.LocalReducedMotion
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
@@ -22,9 +20,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -36,7 +34,8 @@ import fairylight.sunken.dev.ui.theme.PracticeBannerContent
 
 enum class StatusTone { PROGRESS, GOOD, WARNING, INFO, PRACTICE }
 
-private const val STACK_ACTION_FROM_FONT_SCALE = 1.3f
+/** An action wider than this share of the card's content goes below the text, so the text is not squeezed. */
+private const val STACK_ACTION_FROM_WIDTH_SHARE = 0.4f
 
 /**
  * One status line: icon plus text, never color alone, announced when it changes. Inside a
@@ -66,23 +65,42 @@ fun GuestStatusCard(
         shape = MaterialTheme.shapes.card,
         colors = CardDefaults.cardColors(containerColor = container, contentColor = content),
     ) {
-        // With large text the action does not fit beside the status text, so it goes below it.
-        val stacked = action != null && LocalDensity.current.fontScale > STACK_ACTION_FROM_FONT_SCALE
-        Column(Modifier.padding(if (action != null) PaddingValues(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp) else PaddingValues(16.dp))) {
-            Row(
-                // A text button (40 dp) takes the room of the vertical padding, so the card keeps the height it has without one.
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+        if (action == null) {
+            Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(icon, contentDescription = null)
-                Text(
-                    text,
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = if (action != null) Modifier.weight(1f) else Modifier,
-                )
-                if (!stacked) action?.invoke()
+                Text(text, style = MaterialTheme.typography.titleMedium)
             }
-            if (stacked) Box(Modifier.align(Alignment.End)) { action?.invoke() }
+        } else {
+            // A text button (40 dp) takes the room of the vertical padding, so the card keeps the height it has without one.
+            ActionRow(Modifier.padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp)) {
+                Icon(icon, contentDescription = null)
+                Text(text, style = MaterialTheme.typography.titleMedium)
+                Box { action() }
+            }
+        }
+    }
+}
+
+/**
+ * Icon, text and action in a row; the action goes below the text, at the end, when it is wider
+ * than [STACK_ACTION_FROM_WIDTH_SHARE] of the row. Takes exactly the three children in that order.
+ */
+@Composable
+private fun ActionRow(modifier: Modifier, content: @Composable () -> Unit) {
+    Layout(content, modifier) { measurables, constraints ->
+        val gap = 12.dp.roundToPx()
+        val width = constraints.maxWidth
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val icon = measurables[0].measure(loose)
+        val action = measurables[2].measure(loose)
+                val stacked = action.width > width * STACK_ACTION_FROM_WIDTH_SHARE
+        val textRoom = if (stacked) width - icon.width - gap else width - icon.width - action.width - 2 * gap
+        val text = measurables[1].measure(loose.copy(maxWidth = textRoom.coerceAtLeast(0)))
+        val top = if (stacked) maxOf(icon.height, text.height) else maxOf(icon.height, text.height, action.height)
+        layout(width, if (stacked) top + action.height else top) {
+            icon.placeRelative(0, (top - icon.height) / 2)
+            text.placeRelative(icon.width + gap, (top - text.height) / 2)
+            if (stacked) action.placeRelative(width - action.width, top) else action.placeRelative(width - action.width, (top - action.height) / 2)
         }
     }
 }

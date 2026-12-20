@@ -15,14 +15,16 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "w360dp-h640dp")
 class GuestStatusCardTest {
     @get:Rule
     val rule = createComposeRule()
 
-    private fun show(fontScale: Float) {
+    private fun show(fontScale: Float, actionLabel: String = "I'm okay now") {
         rule.setContent {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
@@ -30,7 +32,7 @@ class GuestStatusCardTest {
                     GuestStatusCard(
                         text = "Sent. Waiting for the team.",
                         tone = StatusTone.PROGRESS,
-                        action = { androidx.compose.material3.TextButton(onClick = {}) { Text("I'm okay now") } },
+                        action = { androidx.compose.material3.TextButton(onClick = {}) { Text(actionLabel) } },
                     )
                 }
             }
@@ -44,6 +46,15 @@ class GuestStatusCardTest {
         val text = rule.onNodeWithText("Sent. Waiting for the team.", useUnmergedTree = true).assertIsDisplayed().getBoundsInRoot()
         val action = rule.onNodeWithText("I'm okay now", useUnmergedTree = true).assertIsDisplayed().getBoundsInRoot()
         assertTrue("action $action beside text $text", action.left >= text.right)
+    }
+
+    @Test
+    fun a_long_action_goes_below_the_text_even_at_normal_text_size() {
+        show(fontScale = 1f, actionLabel = "Mir geht es wieder gut, danke")
+
+        val text = rule.onNodeWithText("Sent. Waiting for the team.", useUnmergedTree = true).assertIsDisplayed().getBoundsInRoot()
+        val action = rule.onNodeWithText("Mir geht es wieder gut, danke", useUnmergedTree = true).assertIsDisplayed().getBoundsInRoot()
+        assertTrue("action $action below text $text", action.top >= text.bottom)
     }
 
     @Test
