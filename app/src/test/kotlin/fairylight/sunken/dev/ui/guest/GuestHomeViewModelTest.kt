@@ -129,7 +129,7 @@ class GuestHomeViewModelTest {
 
     @Test
     fun alert_carries_the_zone_of_the_strongest_anchor() = runTest(dispatcher) {
-        val f = Fixture(this, zoneHint = fairylight.core.ZoneId(2))
+        val f = Fixture(this, eventId = EventId(7), zoneHint = fairylight.core.ZoneId(2))
         f.vm.onBulbTriggered()
         runCurrent()
         assertEquals(fairylight.core.ZoneId(2), (f.atTeam.single().body as GuestAlert).zone)
