@@ -1070,6 +1070,36 @@ class TeamHomeScreenTest {
     }
 
     @Test
+    @Config(qualifiers = "w914dp-h411dp-land")
+    fun held_sideways_the_report_just_sent_scrolls_fully_into_view_above_the_buttons_and_beside_the_guide() {
+        var ui by mutableStateOf(TeamUi.EMPTY.copy(monoNow = now, wallNow = now, myZone = ZoneId(0), alerts = listOf(alert(TeamAlertPhase.COMING, comingIsMe = true))))
+        val actions = TeamActions(report = { who, zone, note ->
+            ui = ui.copy(sightings = listOf(SightingRow(SightingEntry(MessageId(9), who, zone, "Kim", now, note), emptyList())))
+        })
+        rule.setContent {
+            FairylightTheme {
+                TeamHomeScreen(
+                    team = team, deviceSecure = true, ui = ui, actions = actions, onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {},
+                    practice = true, onClose = {},
+                    guide = { fairylight.sunken.dev.ui.practice.TeamTourGuide(fairylight.sunken.dev.team.TeamTutorialStep.DONE, onEnd = {}) },
+                )
+            }
+        }
+
+        rule.onNode(hasText("Report") and hasClickAction()).performClick()
+        rule.onNode(hasText("Wristband number") and hasSetTextAction()).performTextInput("42")
+        rule.onNode(hasText("Send") and hasClickAction()).performClick()
+
+        val buttons = rule.onNode(hasText("Report") and hasClickAction()).assertIsDisplayed().getBoundsInRoot()
+        val report = rule.onNode(hasText("Bar · by Kim", substring = true)).assertIsDisplayed().getUnclippedBoundsInRoot()
+        val card = rule.onNode(hasText("Wristband number 42", substring = true)).assertIsDisplayed().getUnclippedBoundsInRoot()
+        val guide = rule.onNodeWithText("You're ready", substring = true).assertIsDisplayed().getBoundsInRoot()
+        assertTrue("report $report above the buttons $buttons", report.bottom <= buttons.top)
+        assertTrue("report $card below the top bar", card.top >= 0.dp)
+        assertTrue("the guide $guide leaves the report $report free", guide.left >= report.right)
+    }
+
+    @Test
     fun practice_shows_the_banner_and_the_guide() {
         var closed = 0
         rule.setContent {

@@ -176,7 +176,7 @@ Needs two or three phones on the same build: one guest phone, one or two team ph
 - [ ] The message is listed under **Showing on guest phones** on every team phone; **Remove** › confirm on one of them takes it off all guest phones and all team lists.
 - [ ] Organizer makes a **New team code version**; one team phone that had the old code scans it, the other doesn't: the updated phone shows "Someone still uses an old team code" while the old one keeps sending.
 - [ ] Change the phone clock by +1 hour on one team phone and report a sighting: the other team phones do not show it (times outside the event or far ahead are refused). Reset the clock afterwards.
-- [ ] Settings › **Team tour** on a team phone: the simulated alert arrives after a few seconds; I'm coming → report a sighting → "You're ready". Nothing appears on the other phones.
+- [ ] Settings › **Team tour** on a team phone: the simulated alert arrives after a few seconds; I'm coming → report a sighting → "You're ready". Nothing appears on the other phones. Held sideways, the sent report scrolls fully into view above **Report** and **Alert the team**, beside the guide.
 
 ## Beacons, zones and finding (plan 5)
 

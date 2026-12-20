@@ -37,6 +37,8 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.DisplayMode
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -393,9 +395,13 @@ fun NewEventScreen(viewModel: NewEventViewModel, deviceSecure: () -> Boolean, on
 
     if (pickDate) {
         val range = remember { viewModel.endDates(zone) }
+        // Held sideways the calendar is taller than the dialog and would open on the month's first weeks,
+        // so the date opens typed, with the switch to the calendar beside it.
+        val window = LocalWindowInfo.current.containerDpSize
         val dateState = rememberDatePickerState(
             initialSelectedDateMillis = end.toLocalDate().atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
             yearRange = range.start.year..range.endInclusive.year,
+            initialDisplayMode = if (window.width > window.height) DisplayMode.Input else DisplayMode.Picker,
             // Only today up to a month ahead can be picked, so there is nothing to refuse later.
             selectableDates = object : SelectableDates {
                 override fun isSelectableDate(utcTimeMillis: Long): Boolean =
