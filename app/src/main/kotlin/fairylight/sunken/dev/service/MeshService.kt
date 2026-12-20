@@ -51,7 +51,7 @@ class MeshService : Service() {
             escalatedPrefs = { container.alertPrefs.value.escalatedWithin(container.events.mode.value.event) },
             muteIntent = ::muteIntent,
             beforeRinging = { container.alarmPreview.stop() },
-            onState = { container.ringingState.value = it },
+            onState = container::ringingState,
         )
     }
 
@@ -85,7 +85,7 @@ class MeshService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        container.serviceRunning.value = true
+        container.serviceRunning(true)
         container.radio.start()
         container.wifiRunner.start()
         if (loop == null) loop = container.appScope.launch { keepAlive() }
@@ -100,7 +100,7 @@ class MeshService : Service() {
         ringing?.cancel()
         ringing = null
         ringer.stop()
-        container.serviceRunning.value = false
+        container.serviceRunning(false)
         container.wifiRunner.stop()
         container.radio.stop()
         container.techLog.log("service", "stopped")

@@ -272,11 +272,23 @@ class AppContainer(
     /** The alert sound preview on the Alert sound page; stopped when an alert starts ringing. */
     val alarmPreview: AlarmPreview by lazy { AlarmPreview(context.applicationContext) }
 
-    /** Whether the background mesh service runs (set by [MeshService]), for the debug screen. */
-    val serviceRunning = MutableStateFlow(false)
+    private val _serviceRunning = MutableStateFlow(false)
 
-    /** How the ringer rings right now (set by the service's ringer), for the debug screen. */
-    val ringingState = MutableStateFlow(fairylight.sunken.dev.team.RingingState())
+    /** Whether the background mesh service runs, for the debug screen; only [MeshService] sets it. */
+    val serviceRunning: StateFlow<Boolean> = _serviceRunning.asStateFlow()
+
+    fun serviceRunning(running: Boolean) {
+        _serviceRunning.value = running
+    }
+
+    private val _ringingState = MutableStateFlow(fairylight.sunken.dev.team.RingingState())
+
+    /** How the ringer rings right now, for the debug screen; only the service's ringer sets it. */
+    val ringingState: StateFlow<fairylight.sunken.dev.team.RingingState> = _ringingState.asStateFlow()
+
+    fun ringingState(state: fairylight.sunken.dev.team.RingingState) {
+        _ringingState.value = state
+    }
 
     /** How alerts ring on this phone; read by the ringer each time it starts ringing. */
     val alertPrefs: StateFlow<AlertPrefs> by lazy {
