@@ -24,6 +24,7 @@ import fairylight.sunken.dev.ui.theme.FairylightTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
+import fairylight.sunken.dev.ui.common.overflow
 import fairylight.sunken.dev.ui.common.said
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -175,16 +176,6 @@ class PracticeScreenTest {
         assertEquals(listOf("close"), calls)
     }
 
-    /** How far the tour can scroll or reaches below the screen, in dp; 0 when everything fits. */
-    private fun overflow(): Float {
-        val dp = rule.density.density
-        val scroll = rule.onAllNodes(androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange)).fetchSemanticsNodes()
-            .maxOfOrNull { it.config[androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange].maxValue() / dp } ?: 0f
-        val screen = rule.onRoot().fetchSemanticsNode().size.height / dp
-        val lowest = rule.onAllNodes(androidx.compose.ui.test.SemanticsMatcher("is placed") { it.layoutInfo.isPlaced }, useUnmergedTree = true).fetchSemanticsNodes()
-            .maxOf { (it.positionInRoot.y + it.size.height) / dp }
-        return maxOf(scroll, lowest - screen, 0f)
-    }
 
     @Test
     fun the_wristband_step_asks_for_the_number_without_a_remark_on_who_reads_it() {
@@ -200,7 +191,7 @@ class PracticeScreenTest {
     fun held_upright_the_tour_with_an_alert_fits_without_scrolling() {
         show(TutorialStep.WRIST_NUMBER, GuestPhase.COMING)
 
-        assertEquals(0f, overflow(), 0.5f)
+        assertEquals(0f, rule.overflow(), 0.5f)
     }
 
     @Test
@@ -209,7 +200,7 @@ class PracticeScreenTest {
     fun held_sideways_the_tour_with_an_alert_fits_without_scrolling() {
         show(TutorialStep.WRIST_NUMBER, GuestPhase.COMING)
 
-        assertEquals(0f, overflow(), 0.5f)
+        assertEquals(0f, rule.overflow(), 0.5f)
     }
 }
 

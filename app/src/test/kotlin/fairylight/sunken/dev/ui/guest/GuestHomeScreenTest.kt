@@ -38,6 +38,7 @@ import fairylight.core.GuestPhase
 import fairylight.core.MessageId
 import fairylight.sunken.dev.ui.theme.FairylightTheme
 import org.junit.Rule
+import fairylight.sunken.dev.ui.common.overflow
 import fairylight.sunken.dev.ui.common.controlsInLiveRegions
 import fairylight.sunken.dev.ui.common.liveAreaSaying
 import fairylight.sunken.dev.ui.common.said
@@ -295,16 +296,6 @@ class GuestHomeScreenTest {
         }.coerceAtLeast(0f)
     }
 
-    /** How far the page can scroll or reaches below the screen, in dp; 0 when everything fits. */
-    private fun overflow(): Float {
-        val dp = rule.density.density
-        val scroll = rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).fetchSemanticsNodes()
-            .maxOfOrNull { it.config[SemanticsProperties.VerticalScrollAxisRange].maxValue() / dp } ?: 0f
-        val screen = rule.onRoot().fetchSemanticsNode().size.height / dp
-        val lowest = rule.onAllNodes(SemanticsMatcher("is placed") { it.layoutInfo.isPlaced }, useUnmergedTree = true).fetchSemanticsNodes()
-            .maxOf { (it.positionInRoot.y + it.size.height) / dp }
-        return maxOf(scroll, lowest - screen, 0f)
-    }
 
     /** The page in every scene, shown one after the other on one screen. */
     private fun everyScene(fontScale: Float = 1f, scenes: List<Scene> = scenes()): Map<String, Seen> {
@@ -324,7 +315,7 @@ class GuestHomeScreenTest {
             scene = next
             rule.waitForIdle()
             rule.mainClock.advanceTimeBy(1_000)
-            next.name to Seen(rule.onNodeWithContentDescription("Alert the awareness team").getBoundsInRoot(), overflow(), cutOff())
+            next.name to Seen(rule.onNodeWithContentDescription("Alert the awareness team").getBoundsInRoot(), rule.overflow(), cutOff())
         }
     }
 
