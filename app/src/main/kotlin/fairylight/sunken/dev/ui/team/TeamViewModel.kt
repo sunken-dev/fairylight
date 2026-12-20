@@ -156,7 +156,7 @@ class TeamViewModel(
         val publicAlerts: List<ShownPublicAlert> = emptyList(),
         val batteries: Map<Long, fairylight.sunken.dev.team.BatteryLevel> = emptyMap(),
         val pinned: List<fairylight.core.team.PinnedMessage> = emptyList(),
-        val muted: Set<MessageId> = emptySet(),
+        val muted: Map<MessageId, Long> = emptyMap(),
         val silenced: Set<MessageId> = emptySet(),
     )
 

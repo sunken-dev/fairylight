@@ -38,8 +38,8 @@ data class TeamUi(
     val batteries: Map<Long, BatteryLevel> = emptyMap(),
     /** The message waiting for its undo window: its card shows it as pending. */
     val held: Held? = null,
-    /** Alerts muted on this phone for a minute. */
-    val muted: Set<MessageId> = emptySet(),
+    /** Alerts muted on this phone for a minute, with when each mute ends on the monotonic clock [monoNow]. */
+    val muted: Map<MessageId, Long> = emptyMap(),
     /** The alert this phone rings for now (see ringPlan); null while it rings for none. */
     val ringingHere: MessageId? = null,
 ) {

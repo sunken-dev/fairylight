@@ -283,7 +283,7 @@
     <string name="alert_resolve">Resolved</string>
     <string name="alert_mute">Mute 1 min</string>
     <string name="alert_mute_action">mute this alert on this phone for 1 minute</string>
-    <string name="alert_muted">Muted here for 1 min</string>
+    <string name="alert_muted">Muted here</string>
     <string name="team_held_resolved">Marked as resolved.</string>
     <string name="team_held_found">Marked as found.</string>
     <string name="team_undo">Undo</string>
@@ -670,6 +670,10 @@
     <string name="guest_okay_keep">Keep alert</string>
     <string name="alert_state_cancelled">Cancelled by the guest.</string>
     <string name="settings_switch_failed">Could not switch. Try again.</string>
+    <plurals name="alert_muted_seconds_left">
+        <item quantity="one">%d second left</item>
+        <item quantity="other">%d seconds left</item>
+    </plurals>
     <plurals name="alert_state_unanswered">
         <item quantity="one">Nobody coming for %d min.</item>
         <item quantity="other">Nobody coming for %d min.</item>

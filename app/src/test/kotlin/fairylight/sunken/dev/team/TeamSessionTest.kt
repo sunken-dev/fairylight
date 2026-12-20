@@ -75,7 +75,7 @@ class TeamSessionTest {
         assertEquals(null, whileMuted)
         assertEquals(null, justBefore)
         assertEquals(alert.id, plans.last()?.alert?.id)
-        assertEquals(emptySet<fairylight.core.MessageId>(), session.muted.value)
+        assertEquals(emptySet<fairylight.core.MessageId>(), session.muted.value.keys)
     }
 
     @Test
@@ -103,7 +103,7 @@ class TeamSessionTest {
 
         assertEquals(TeamAlertPhase.COMING, kim.inbox.alerts.value.first { it.id == coming.id }.phase)
         assertEquals(TeamAlertPhase.RESOLVED, kim.inbox.alerts.value.first { it.id == resolved.id }.phase)
-        assertEquals(emptySet<fairylight.core.MessageId>(), kim.muted.value)
+        assertEquals(emptySet<fairylight.core.MessageId>(), kim.muted.value.keys)
         assertEquals(null, plans.last())
     }
 
@@ -125,7 +125,7 @@ class TeamSessionTest {
         runCurrent()
 
         assertEquals(second.id, plans.last()?.alert?.id)
-        assertEquals(setOf(first.id), session.muted.value)
+        assertEquals(setOf(first.id), session.muted.value.keys)
     }
 
     @Test
@@ -141,12 +141,12 @@ class TeamSessionTest {
 
         advanceTimeBy(MUTE_MILLIS - 1)
         runCurrent()
-        val mutedJustBefore = session.muted.value
+        val mutedJustBefore = session.muted.value.keys
         advanceTimeBy(1)
         runCurrent()
 
         assertEquals(setOf(alert.id), mutedJustBefore)
-        assertEquals(emptySet<fairylight.core.MessageId>(), session.muted.value)
+        assertEquals(emptySet<fairylight.core.MessageId>(), session.muted.value.keys)
     }
 
     @Test
@@ -164,7 +164,7 @@ class TeamSessionTest {
         advanceTimeBy(MUTE_MILLIS - 30_000)
         runCurrent()
 
-        assertEquals(emptySet<fairylight.core.MessageId>(), session.muted.value)
+        assertEquals(emptySet<fairylight.core.MessageId>(), session.muted.value.keys)
     }
 
     /** Wake locks taken by a session: their timeouts, and how many are still held. */
@@ -225,7 +225,7 @@ class TeamSessionTest {
         runCurrent()
 
         assertEquals(0, locks.held)
-        assertEquals(emptySet<fairylight.core.MessageId>(), kim.muted.value)
+        assertEquals(emptySet<fairylight.core.MessageId>(), kim.muted.value.keys)
     }
 
     @Test

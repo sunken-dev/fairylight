@@ -142,13 +142,13 @@ class TeamSession(
     /** Lets this phone ring for [alertId] again if it still needs someone. */
     fun ringAgain(alertId: MessageId) = _silenced.update { it - alertId }
 
-    private val _muted = MutableStateFlow<Set<MessageId>>(emptySet())
+    private val _muted = MutableStateFlow<Map<MessageId, Long>>(emptyMap())
 
-    /** Alerts muted on this phone for [MUTE_MILLIS] ([mute]). */
-    val muted: StateFlow<Set<MessageId>> = _muted.asStateFlow()
+    /** Alerts muted on this phone for [MUTE_MILLIS] ([mute]), with when each mute ends on the monotonic clock. */
+    val muted: StateFlow<Map<MessageId, Long>> = _muted.asStateFlow()
 
     /** Alerts this phone does not ring for right now: [silenced] or [muted]. */
-    val quiet: Flow<Set<MessageId>> = combine(_silenced, _muted) { silenced, muted -> silenced + muted }
+    val quiet: Flow<Set<MessageId>> = combine(_silenced, _muted) { silenced, muted -> silenced + muted.keys }
 
     /**
      * Stops this phone ringing for [alertId] for [MUTE_MILLIS]; the other phones ring on. Afterwards
@@ -160,7 +160,7 @@ class TeamSession(
         var added = false
         _muted.update { muted ->
             added = alertId !in muted
-            muted + alertId
+            if (added) muted + (alertId to clock.nowMillis() + MUTE_MILLIS) else muted
         }
         if (!added) return
         val awake = keepAwake(MUTE_MILLIS + MUTE_WAKE_MARGIN_MILLIS)

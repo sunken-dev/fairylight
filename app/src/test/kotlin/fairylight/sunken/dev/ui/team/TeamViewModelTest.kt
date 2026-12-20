@@ -142,8 +142,8 @@ class TeamViewModelTest {
         vm.mute(call)
         runCurrent()
 
-        assertEquals(setOf(call), session.muted.value)
-        assertEquals(setOf(call), shown.last().muted)
+        assertEquals(mapOf(call to testScheduler.currentTime + fairylight.sunken.dev.team.MUTE_MILLIS), session.muted.value)
+        assertEquals(session.muted.value, shown.last().muted)
         vm.viewModelScope.cancel()
     }
 
