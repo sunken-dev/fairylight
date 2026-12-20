@@ -271,7 +271,7 @@ class NewEventScreenTest {
         val vm = newViewModel(zones = listOf("Meeting point", "Bar"))
         vm.setHelpPoint("Bar")
         rule.setContent { FairylightTheme { NewEventScreen(vm, deviceSecure = { true }, onCreated = {}, onBack = {}) } }
-        rule.onNodeWithText("Guests are told to go here when nobody answers their alert.", substring = true).performScrollTo()
+        rule.onNodeWithText("Guests are told to go here when the team cannot be reached or does not answer.", substring = true).performScrollTo()
         val helpPoint = { name: String -> hasText(name) and SemanticsMatcher.expectValue(SemanticsProperties.Role, androidx.compose.ui.semantics.Role.RadioButton) }
 
         rule.onNode(helpPoint("Bar")).performScrollTo().assertIsSelected()

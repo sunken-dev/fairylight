@@ -28,7 +28,7 @@
     <string name="guest_no_peers">Can\'t reach the team from here right now. An alert goes out by itself once there\'s a connection. Need help now? %1$s</string>
     <string name="guest_fallback">No answer yet. %1$s</string>
     <string name="guest_no_peers_no_answer">No answer yet, and the team can\'t be reached from here right now. %1$s</string>
-    <string name="guest_go_to_help_point">Go to %1$s.</string>
+    <string name="guest_go_to_help_point">Go to the help point: %1$s.</string>
     <string name="guest_find_team">Look for someone from the team.</string>
     <string name="guest_no_code">Scan the guest code to see when the team has your alert.</string>
     <string name="wrist_label">Wristband number (optional)</string>
@@ -116,7 +116,7 @@
     <string name="organizer_end">Event ends</string>
     <string name="organizer_zones">Zones</string>
     <string name="organizer_help_point">Help point</string>
-    <string name="organizer_help_point_hint">Guests are told to go here when nobody answers their alert. Someone from the team should always be there.</string>
+    <string name="organizer_help_point_hint">Guests are told to go here when the team cannot be reached or does not answer. Someone from the team should always be there.</string>
     <string name="organizer_help_point_none">None</string>
     <string name="organizer_remove_zone">Remove zone %1$s</string>
     <string name="organizer_add_zone">New zone</string>

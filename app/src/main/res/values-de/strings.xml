@@ -115,7 +115,7 @@
     <string name="organizer_end">Ende der Veranstaltung</string>
     <string name="organizer_zones">Zonen</string>
     <string name="organizer_help_point">Anlaufstelle</string>
-    <string name="organizer_help_point_hint">Hierhin sollen Gäste gehen, wenn niemand auf ihren Alarm antwortet. Dort sollte immer jemand vom Team sein.</string>
+    <string name="organizer_help_point_hint">Hierhin sollen Gäste gehen, wenn das Team nicht erreichbar ist oder nicht antwortet. Dort sollte immer jemand vom Team sein.</string>
     <string name="organizer_help_point_none">Keine</string>
     <string name="organizer_remove_zone">Zone %1$s entfernen</string>
     <string name="organizer_add_zone">Neue Zone</string>

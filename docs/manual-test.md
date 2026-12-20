@@ -29,7 +29,7 @@ Record device model, Android version and app version for every run.
 - [ ] A confirm vibration is felt when sending; the screen stays dark and silent.
 - [ ] Without other phones: "No phone with the app nearby" is shown at once.
 - [ ] Without the event code: the alert stays at "Sent" and the scan hint is shown.
-- [ ] After 2 minutes without "Received": the hint "Go to <help point>." appears with the help point the organizer picked; for an event without one it says "Look for someone from the team."
+- [ ] After 2 minutes without "Received": the hint "Go to the help point: <name>." appears with the help point the organizer picked; for an event without one it says "Look for someone from the team."
 - [ ] Turning Bluetooth off shows the red banner; "Fix" opens the guide.
 - [ ] Process death: with an alert open, turn on Developer options › "Don't keep activities" (or run `adb shell am kill fairylight.sunken.dev` with the app in the background), return to the app: it still shows "Sent", not the idle screen.
 - [ ] Once the help point hint shows, the light can be held again to send a new alert.

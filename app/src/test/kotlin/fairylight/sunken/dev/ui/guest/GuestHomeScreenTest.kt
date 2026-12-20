@@ -701,13 +701,13 @@ class GuestHomeScreenTest {
     @Test
     fun the_fallback_sends_the_guest_to_the_help_point_of_the_event() {
         show(state(GuestPhase.SENT, fallback = true), helpPoint = "Garden")
-        rule.onNodeWithText("No answer yet. Go to Garden.").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("No answer yet. Go to the help point: Garden.").performScrollTo().assertIsDisplayed()
     }
 
     @Test
     fun without_a_connection_the_guest_is_sent_to_the_help_point_of_the_event() {
         show(state(GuestPhase.IDLE, noPeers = true), helpPoint = "Garden")
-        rule.onNodeWithText("Need help now? Go to Garden.", substring = true).performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Need help now? Go to the help point: Garden.", substring = true).performScrollTo().assertIsDisplayed()
     }
 
     @Test

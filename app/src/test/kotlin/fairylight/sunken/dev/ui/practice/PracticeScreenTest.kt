@@ -98,7 +98,7 @@ class PracticeScreenTest {
 
         val after = regionSaying("You're ready").fetchSemanticsNode()
         assertEquals(before, after.id)
-        assertEquals("You're ready Need help? Hold the firefly. No answer? Go to Bar.", after.said())
+        assertEquals("You're ready Need help? Hold the firefly. No answer? Go to the help point: Bar.", after.said())
     }
 
     @Test
