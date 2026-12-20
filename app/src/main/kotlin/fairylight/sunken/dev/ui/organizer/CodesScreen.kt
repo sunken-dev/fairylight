@@ -28,6 +28,7 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.rememberCoroutineScope
 import fairylight.sunken.dev.ui.theme.LocalReducedMotion
 import kotlinx.coroutines.launch
@@ -200,14 +201,17 @@ fun CodesContent(
     val labels = listOf(stringResource(R.string.codes_entrance), stringResource(R.string.codes_team))
 
     // The team code shows only when asked for: by its tab or its Show button, never by a stray swipe.
+    // Every time the pages come to rest on the guest code, the team code is covered again.
     var teamRevealed by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(pages) {
+        snapshotFlow { !pages.isScrollInProgress && pages.currentPage == 0 }.collect { atRestOnGuest ->
+            if (!atRestOnGuest) return@collect
+            teamByNfc = false
+            teamRevealed = false
+        }
+    }
     // The tab in view once a swipe or a tap has come to rest.
     val shown = pages.settledPage
-    LaunchedEffect(shown) {
-        if (shown != 0) return@LaunchedEffect
-        teamByNfc = false
-        teamRevealed = false
-    }
     val selectTab = { index: Int ->
         if (index == 0) teamByNfc = false else teamRevealed = true
         scope.launch { if (reducedMotion) pages.scrollToPage(index) else pages.animateScrollToPage(index) }

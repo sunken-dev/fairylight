@@ -502,6 +502,22 @@ class CodesScreenTest {
     }
 
     @Test
+    fun tapping_the_team_tab_and_dragging_back_before_it_settles_leaves_the_next_swipe_covered() {
+        show()
+        rule.mainClock.autoAdvance = false
+        tapTab("Team code")
+        rule.mainClock.advanceTimeBy(120)
+        rule.onRoot().performTouchInput { swipe(center, center + Offset(250f, 0f), durationMillis = 800) }
+        rule.mainClock.autoAdvance = true
+        rule.waitForIdle()
+        rule.onNodeWithText("Guest code").assert(selected)
+
+        swipe(-300f)
+        rule.onNodeWithContentDescription("Team code for Kellerparty").assertDoesNotExist()
+        rule.onNodeWithText("Show the team code").assertExists()
+    }
+
+    @Test
     fun a_shown_team_code_stays_shown_through_turning_the_phone() {
         val restoration = androidx.compose.ui.test.junit4.StateRestorationTester(rule)
         restoration.setContent { FairylightTheme { CodesContent(team = team, onShareEntrance = {}, onNewVersion = {}) } }
