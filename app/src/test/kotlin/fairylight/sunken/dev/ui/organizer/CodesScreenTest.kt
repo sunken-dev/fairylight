@@ -518,6 +518,15 @@ class CodesScreenTest {
     }
 
     @Test
+    @Config(qualifiers = "w800dp-h360dp-land")
+    fun held_sideways_screen_readers_reach_the_tabs_first() {
+        showWholeScreen()
+        val first = SemanticsMatcher.expectValue(SemanticsProperties.TraversalIndex, -1f) and
+            androidx.compose.ui.test.hasAnyDescendant(androidx.compose.ui.test.hasText("Team code"))
+        rule.onNode(first).assertExists()
+    }
+
+    @Test
     fun a_shown_team_code_stays_shown_through_turning_the_phone() {
         val restoration = androidx.compose.ui.test.junit4.StateRestorationTester(rule)
         restoration.setContent { FairylightTheme { CodesContent(team = team, onShareEntrance = {}, onNewVersion = {}) } }

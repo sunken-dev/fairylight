@@ -28,6 +28,7 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.derivedStateOf
+import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.rememberCoroutineScope
 import fairylight.sunken.dev.ui.theme.LocalReducedMotion
@@ -381,7 +382,9 @@ private fun SidewaysCodes(
     SubcomposeLayout(Modifier.fillMaxSize()) { constraints ->
         val margin = 16.dp.roundToPx()
         val codeColumn = (codeSize + 32.dp).roundToPx()
-        val shownTabs = subcompose(CodesPart.Tabs, tabs).single().measure(Constraints(maxWidth = constraints.maxWidth - codeColumn - 2 * margin))
+        val shownTabs = subcompose(CodesPart.Tabs) {
+            Box(Modifier.semantics { isTraversalGroup = true; traversalIndex = -1f }) { tabs() }
+        }.single().measure(Constraints(maxWidth = constraints.maxWidth - codeColumn - 2 * margin))
         val belowTabs = (shownTabs.height + margin).toDp()
         val shownPages = subcompose(CodesPart.Pages) {
             HorizontalPager(pages, Modifier.fillMaxSize()) { page ->
