@@ -174,13 +174,13 @@ fun GuestHomeScreen(
             )
         }
         val below = @Composable {
-            status(alert, setupStep, publicAlerts, found = beingFound, wristSent = ui.wristNumberSent, offersOkay = onImOkay != null && alert.canCancel)
+            status(shown = alert, step = setupStep, teamMessages = publicAlerts, found = beingFound, wristSent = ui.wristNumberSent, offersOkay = onImOkay != null && alert.canCancel)
         }
         if (sideways) {
             // Held sideways: the firefly centred on one side, as large as the height allows; the page
             // beside it gets the larger share of the width, so its text needs fewer lines.
-            val fireflySide = (maxWidth * FIREFLY_SHARE).coerceAtLeast(MIN_FIREFLY_SIDE).coerceAtMost((maxWidth - 56.dp) / 2)
-            Row(Modifier.fillMaxSize().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+            val fireflySide = (maxWidth * FIREFLY_SHARE).coerceAtLeast(MIN_FIREFLY_SIDE).coerceAtMost((maxWidth - SIDE_MARGIN * 2 - SIDE_SPACING) / 2)
+            Row(Modifier.fillMaxSize().padding(horizontal = SIDE_MARGIN), horizontalArrangement = Arrangement.spacedBy(SIDE_SPACING)) {
                 // The title sits above the firefly, so the page beside it keeps its height for the alert.
                 BoxWithConstraints(Modifier.width(fireflySide).fillMaxHeight()) {
                     FireflyPage(
@@ -214,9 +214,9 @@ fun GuestHomeScreen(
                 usualAlert = {
                     Box(Modifier.clearAndSetSemantics {}) {
                         status(
-                            GuestAlertState(phase = GuestPhase.SENT, noPeersNearby = true, hasEventCode = alert.hasEventCode),
-                            SetupStep.READY,
-                            emptyList(),
+                            shown = GuestAlertState(phase = GuestPhase.SENT, noPeersNearby = true, hasEventCode = alert.hasEventCode),
+                            step = SetupStep.READY,
+                            teamMessages = emptyList(),
                             found = true,
                             wristSent = false,
                             offersOkay = onImOkay != null,
@@ -406,6 +406,12 @@ private val COMPACT_GAP = 8.dp
 
 /** Held sideways, the firefly's share of the width; the page beside it takes the rest. */
 private const val FIREFLY_SHARE = 0.33f
+
+/** Held sideways, the space at the screen's left and right edges. */
+private val SIDE_MARGIN = 16.dp
+
+/** Held sideways, the space between the firefly's side and the page beside it. */
+private val SIDE_SPACING = 24.dp
 
 /** Held sideways, the firefly's side is never narrower than this. */
 private val MIN_FIREFLY_SIDE = 200.dp
