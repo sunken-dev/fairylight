@@ -5,10 +5,14 @@ import android.media.AudioAttributes
 import android.media.AudioManager
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import android.os.Looper
+import java.time.Duration
 import org.junit.Before
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.util.DataSource
 import org.robolectric.shadows.ShadowMediaPlayer
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -51,6 +55,32 @@ class AlarmPreviewTest {
         assertEquals(3, audio.getStreamVolume(AudioManager.STREAM_ALARM))
         preview.stop()
         assertEquals(3, audio.getStreamVolume(AudioManager.STREAM_ALARM))
+    }
+
+    @Test
+    fun playing_is_reported_until_stopped() {
+        val preview = AlarmPreview(ApplicationProvider.getApplicationContext())
+        assertFalse(preview.playing.value)
+        preview.play()
+        assertTrue(preview.playing.value)
+        assertEquals(0f, preview.progress(), 0f)
+        preview.stop()
+        assertFalse(preview.playing.value)
+    }
+
+    @Test
+    fun the_preview_ends_by_itself_when_the_sound_has_played() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val audio = context.getSystemService(AudioManager::class.java)
+        audio.setStreamVolume(AudioManager.STREAM_ALARM, 0, 0)
+        val preview = AlarmPreview(context)
+        preview.play()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue(preview.playing.value)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(3))
+        preview.progress()
+        assertFalse(preview.playing.value)
+        assertEquals(0, audio.getStreamVolume(AudioManager.STREAM_ALARM))
     }
 
     @Test

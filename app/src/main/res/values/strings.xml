@@ -610,6 +610,7 @@
     <string name="organizer_default_alarm_sound_hint">Phones ring with Fairylight\'s own sound.</string>
     <string name="alert_tone_app">Fairylight sound</string>
     <string name="alert_tone_app_play">Play the Fairylight sound</string>
+    <string name="alert_tone_app_stop">Stop the Fairylight sound</string>
     <string name="alert_tone_phone">Phone\'s alarm sound</string>
     <string name="alert_tone_other">Other sound…</string>
     <string name="alert_tone_other_named">Other: %1$s</string>

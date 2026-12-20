@@ -593,6 +593,8 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                 }
                 val preview = remember { fairylight.sunken.dev.team.AlarmPreview(appContext) }
                 DisposableEffect(Unit) { onDispose { preview.stop() } }
+                val previewPlaying by preview.playing.collectAsStateWithLifecycle()
+                LaunchedEffect(prefs.sound) { if (prefs.sound == fairylight.sunken.dev.team.AlertSound.VIBRATE_ONLY) preview.stop() }
                 AlertSettingsScreen(
                     prefs = prefs,
                     customSoundName = alertUi.customSoundName,
@@ -601,7 +603,9 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                     onUseAppSound = vm::useAppSound,
                     onUsePhoneSound = vm::usePhoneSound,
                     onPickSound = { picker.launch(prefs.soundUri) },
-                    onPreviewAppSound = { preview.play() },
+                    previewPlaying = previewPlaying,
+                    previewProgress = preview::progress,
+                    onPreviewAppSound = { if (previewPlaying) preview.stop() else preview.play() },
                     onBack = { backStack.removeLastOrNull() },
                     ruleNote = ruleNote,
                 )

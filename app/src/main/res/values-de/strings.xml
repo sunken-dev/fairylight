@@ -609,6 +609,7 @@
     <string name="organizer_default_alarm_sound_hint">Handys klingeln mit dem eigenen Ton von Fairylight.</string>
     <string name="alert_tone_app">Fairylight-Ton</string>
     <string name="alert_tone_app_play">Fairylight-Ton abspielen</string>
+    <string name="alert_tone_app_stop">Fairylight-Ton stoppen</string>
     <string name="alert_tone_phone">Wecker-Ton des Handys</string>
     <string name="alert_tone_other">Anderer Ton…</string>
     <string name="alert_tone_other_named">Anderer: %1$s</string>

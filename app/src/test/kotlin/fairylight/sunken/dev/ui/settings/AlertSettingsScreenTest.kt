@@ -16,6 +16,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Assert.assertTrue
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.assertHeightIsEqualTo
+import androidx.compose.ui.test.assertWidthIsEqualTo
+import androidx.compose.ui.unit.dp
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -26,7 +29,7 @@ class AlertSettingsScreenTest {
 
     private val calls = mutableListOf<String>()
 
-    private fun show(prefs: AlertPrefs) {
+    private fun show(prefs: AlertPrefs, previewPlaying: Boolean = false) {
         rule.setContent {
             FairylightTheme {
                 AlertSettingsScreen(
@@ -37,6 +40,8 @@ class AlertSettingsScreenTest {
                     onPickSound = { calls += "pick" },
                     onUseAppSound = { calls += "app sound" },
                     onUsePhoneSound = { calls += "phone sound" },
+                    previewPlaying = previewPlaying,
+                    previewProgress = { 0.5f },
                     onPreviewAppSound = { calls += "preview" },
                     onBack = {},
                 )
@@ -70,6 +75,28 @@ class AlertSettingsScreenTest {
         rule.onNode(hasText("Fairylight sound") and isSelected()).assertExists()
         rule.onNodeWithContentDescription("Play the Fairylight sound").performScrollTo().performClick()
         assertEquals(listOf("preview"), calls)
+    }
+
+    @Test
+    fun the_play_button_becomes_a_stop_button_while_the_sound_plays() {
+        rule.mainClock.autoAdvance = false
+        show(AlertPrefs(), previewPlaying = true)
+        rule.onNodeWithContentDescription("Play the Fairylight sound").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Stop the Fairylight sound").performScrollTo().performClick()
+        assertEquals(listOf("preview"), calls)
+    }
+
+    @Test
+    fun the_play_button_is_a_48_dp_circle() {
+        show(AlertPrefs())
+        rule.onNodeWithContentDescription("Play the Fairylight sound").assertWidthIsEqualTo(48.dp).assertHeightIsEqualTo(48.dp)
+    }
+
+    @Test
+    fun the_stop_button_has_the_same_size_as_the_play_button() {
+        rule.mainClock.autoAdvance = false
+        show(AlertPrefs(), previewPlaying = true)
+        rule.onNodeWithContentDescription("Stop the Fairylight sound").assertWidthIsEqualTo(48.dp).assertHeightIsEqualTo(48.dp)
     }
 
     @Test

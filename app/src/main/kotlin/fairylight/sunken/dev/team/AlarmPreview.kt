@@ -4,6 +4,9 @@ import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioManager
 import android.media.MediaPlayer
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * Plays the app's alarm sound on the Alert sound page. It plays as an alarm, like a real alert:
@@ -14,6 +17,10 @@ class AlarmPreview(private val context: Context) {
     private val audio = context.getSystemService(AudioManager::class.java)
     private var player: MediaPlayer? = null
     private var volumeBefore: Int? = null
+    private val _playing = MutableStateFlow(false)
+
+    /** True from the tap on play until the sound ends or is stopped. */
+    val playing: StateFlow<Boolean> = _playing.asStateFlow()
 
     /** Plays the sound once from the start, stopping a preview still playing. */
     fun play() {
@@ -25,6 +32,7 @@ class AlarmPreview(private val context: Context) {
                 setDataSource(context, AlertRinger.appSound(context))
                 setOnPreparedListener { it.start() }
                 setOnCompletionListener { stop() }
+                setOnErrorListener { _, _, _ -> stop(); true }
                 prepareAsync()
             }
         } catch (_: Exception) {
@@ -32,12 +40,33 @@ class AlarmPreview(private val context: Context) {
             restoreVolume()
             null
         }
+        _playing.value = player != null
     }
 
     fun stop() {
         player?.release()
         player = null
         restoreVolume()
+        _playing.value = false
+    }
+
+    /**
+     * How much of the sound has played, from 0 to 1; 0 until it has started. The preview ends
+     * itself once the sound has played to its end, whether or not the player reports completion.
+     */
+    fun progress(): Float {
+        val current = player ?: return 0f
+        val played = try {
+            val length = current.duration
+            if (length > 0) current.currentPosition.toFloat() / length else 0f
+        } catch (_: IllegalStateException) {
+            0f
+        }
+        if (played >= 1f) {
+            stop()
+            return 0f
+        }
+        return played
     }
 
     private fun raiseSilentVolume() {
