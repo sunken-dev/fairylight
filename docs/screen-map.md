@@ -562,7 +562,7 @@ The form to create an event. It opens only while no event is joined.
 
 <img src="screen-map/date-picker.webp" width="220" alt="Date picker"> <img src="screen-map/date-picker-land.webp" width="440" alt="Date picker, held sideways"> <img src="screen-map/time-picker.webp" width="220" alt="Time picker"> <img src="screen-map/time-picker-land.webp" width="440" alt="Time picker, held sideways">
 
-The date picker and the time picker for "Event ends", each with "OK" and "Cancel". Held sideways, the date picker shows only the calendar, without the big date title, scrolled to the chosen week. The time picker is titled "Event ends" and uses a 24-hour dial; held sideways, the time fields sit beside the dial.
+The date picker and the time picker for "Event ends", each with "OK" and "Cancel". Held sideways, the date picker shows only the calendar, without the big date title: the month, the weekdays and the weeks up to the chosen day; later weeks scroll into view. The time picker is titled "Event ends" and uses a 24-hour dial; held sideways, the time fields sit beside the dial.
 
 | Button or gesture | Leads to | Condition |
 |---|---|---|
