@@ -304,8 +304,8 @@ class NewEventScreenTest {
         rule.onNode(helpPoint("None")).assertIsSelected()
     }
 
-    private fun openEndPicker(button: SemanticsMatcher, end: Long = 3_600_000L) {
-        val vm = newViewModel(end = end)
+    private fun openEndPicker(button: SemanticsMatcher, end: Long = 3_600_000L, now: Long = 0L) {
+        val vm = newViewModel(end = end, now = now)
         rule.setContent { FairylightTheme { NewEventScreen(vm, deviceSecure = { true }, onCreated = {}, onBack = {}) } }
         rule.onNode(button and hasClickAction()).performScrollTo().performClick()
     }
@@ -313,6 +313,9 @@ class NewEventScreenTest {
     private companion object {
         /** Thursday, January 29, 1970, 12:00 UTC: in the month's fifth week. */
         const val LATE_IN_JANUARY = 28 * 86_400_000L + 12 * 3_600_000L
+        const val DECEMBER_1_2026 = 1_796_083_200_000L
+        /** Monday, December 21, 2026, 12:00 UTC: in the month's fourth week. */
+        const val DECEMBER_21_2026 = DECEMBER_1_2026 + 20 * 86_400_000L + 12 * 3_600_000L
     }
 
     private fun assertInside(inner: androidx.compose.ui.unit.DpRect, outer: androidx.compose.ui.unit.DpRect, what: String) {
@@ -332,6 +335,24 @@ class NewEventScreenTest {
     @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
     fun held_sideways_on_a_low_screen_the_chosen_day_still_opens_above_the_buttons() {
         assertChosenDayOpensInViewAboveTheButtons()
+    }
+
+    @Test
+    @org.robolectric.annotation.Config(qualifiers = "w914dp-h411dp-land")
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun held_sideways_a_month_that_fits_opens_unscrolled_with_its_name_and_weekdays() {
+        openEndPicker(hasText("2026", substring = true), end = DECEMBER_21_2026, now = DECEMBER_1_2026)
+
+        val calendar = rule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange) and hasAnyAncestor(isDialog()))
+        val visible = calendar.getBoundsInRoot()
+        val cancel = rule.onNodeWithText("Cancel").getBoundsInRoot()
+        for (part in listOf(hasText("December 2026"), hasContentDescription("Monday"), hasText("December 21, 2026", substring = true) and hasClickAction())) {
+            val node = rule.onNode(part and hasAnyAncestor(isDialog())).fetchSemanticsNode()
+            val top = with(rule.density) { node.positionInRoot.y.toDp() }
+            val bottom = top + with(rule.density) { node.size.height.toDp() }
+            assertTrue("$part from $top to $bottom within $visible", top >= visible.top && bottom <= visible.bottom && bottom <= cancel.top)
+        }
+        rule.onNode(hasContentDescription("Switch to text input mode")).assertIsDisplayed()
     }
 
     private fun assertChosenDayOpensInViewAboveTheButtons() {

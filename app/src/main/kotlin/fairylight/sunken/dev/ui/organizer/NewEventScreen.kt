@@ -434,9 +434,10 @@ fun NewEventScreen(viewModel: NewEventViewModel, deviceSecure: () -> Boolean, on
                     if (scroll.maxValue == 0 || scroll.value != 0) return@LaunchedEffect
                     val day = dateState.selectedDateMillis?.let { Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate() } ?: end.toLocalDate()
                     val cell = (day.withDayOfMonth(1).dayOfWeek.value - firstDayOfWeek.value + 7) % 7 + day.dayOfMonth - 1
-                    // The month grid closes the content and always holds six weeks.
-                    val weekCenter = scroll.maxValue + scroll.viewportSize - (CalendarWeeks - cell / 7) * weekHeight + weekHeight / 2
-                    scroll.scrollTo((weekCenter - scroll.viewportSize / 2).coerceIn(0, scroll.maxValue))
+                    // The month grid closes the content and always holds six weeks. Scrolls only as far as the
+                    // chosen week needs, so the month and the weekdays stay in view whenever they fit beside it.
+                    val weekBottom = scroll.maxValue + scroll.viewportSize - (CalendarWeeks - 1 - cell / 7) * weekHeight
+                    scroll.scrollTo((weekBottom - scroll.viewportSize).coerceIn(0, scroll.maxValue))
                 }
                 DatePicker(state = dateState, modifier = Modifier.verticalScroll(scroll), title = null, headline = null, focusRequester = null)
             } else {
