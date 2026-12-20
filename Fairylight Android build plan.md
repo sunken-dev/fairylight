@@ -6,7 +6,7 @@
 
 Fairylight helps you reach the awareness team, even in a cellar with no reception. See someone wearing a light chain? Talk to them. Can't see one? Hold the light in the app for two seconds, and your alert is passed from phone to phone until it reaches the team. The app tells you when they have it and when someone is coming.
 
-Scan the code at the entrance before you go down. If no answer comes, go to the bar or the meeting point.
+Scan the code at the entrance before you go down. If no answer comes, go to the help point the organizer picked (the bar unless they chose another zone).
 
 ## Scope
 
@@ -21,7 +21,7 @@ Scan the code at the entrance before you go down. If no answer comes, go to the 
 **Guests**
 - One help button, shaped as a glowing bulb, held for two seconds. No login, no settings. Works even without tonight's code, but then only shows "sending".
 - Three states: "sending, not received yet", "team received it", "someone is coming". The last two only after a signed reply.
-- No phone with the app nearby: say so at once. No "received" within two minutes, or nobody coming five minutes later: go to the bar or meeting point.
+- No phone with the app nearby: say so at once. No "received" within two minutes, or nobody coming five minutes later: go to the help point.
 - After sending, guests can add their wrist number (optional, never delays the alert). The team sees it as unverified, since anyone can type any number.
 - Dark, silent screen; replies arrive as vibration, so nobody nearby notices.
 - Shows public alerts from the team.
@@ -119,7 +119,7 @@ A guest phone adds the zone of the strongest anchor it hears to its alert; other
 
 ## Limits to tell the team
 
-- Delivery is not guaranteed; the fallback to the bar or meeting point stays.
+- Delivery is not guaranteed; the fallback to the help point stays.
 - Most guests carry no phone, and only Android phones with the app can alert. The app adds to the rounds, never replaces them.
 - Anyone can send an alert, including a fake one.
 - Report a lost team phone at once. Charge phones; carry a power bank.
