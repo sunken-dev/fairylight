@@ -759,6 +759,7 @@ private fun scanViewModel(container: AppContainer, appContext: android.content.C
     container.events,
     deviceSecure = { isDeviceSecure(appContext) },
     saveWristNumber = container.settings::setWristNumber,
+    leaveEvent = container::leaveEvent,
     writes = container.appScope,
 )
 

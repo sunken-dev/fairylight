@@ -12,7 +12,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -51,6 +53,10 @@ fun ScanResultContent(
     onRetry: () -> Unit,
     onOpenSecuritySettings: () -> Unit,
     modifier: Modifier = Modifier,
+    onLeaveAndRetry: () -> Unit = {},
+    onCancel: () -> Unit = {},
+    /** The event this phone is in; the refusal "in another event" offers to leave it. */
+    activeEvent: OfferedCode? = null,
     /** The wristband number a guest gives right after joining, cleaned; saved for every call tonight. */
     onWristNumber: (String) -> Unit = {},
 ) {
@@ -91,6 +97,28 @@ fun ScanResultContent(
                         Text(stringResource(R.string.scan_set_screen_lock))
                     }
                     OutlinedButton(onClick = onRetry, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.scan_try_again)) }
+                } else if (outcome.reason == RefusalReason.OTHER_EVENT_ACTIVE) {
+                    var confirmLeave by rememberSaveable { mutableStateOf(false) }
+                    Button(onClick = { confirmLeave = true }, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.scan_leave_and_retry))
+                    }
+                    OutlinedButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.bulb_confirm_cancel)) }
+                    if (confirmLeave) {
+                        AlertDialog(
+                            onDismissRequest = { confirmLeave = false },
+                            title = { Text(stringResource(R.string.scan_leave_title, activeEvent?.eventName.orEmpty())) },
+                            text = {
+                                Text(stringResource(if (activeEvent?.team == true) R.string.settings_leave_text_team else R.string.settings_leave_text_guest))
+                            },
+                            confirmButton = {
+                                TextButton(onClick = {
+                                    confirmLeave = false
+                                    onLeaveAndRetry()
+                                }) { Text(stringResource(R.string.settings_leave_confirm)) }
+                            },
+                            dismissButton = { TextButton(onClick = { confirmLeave = false }) { Text(stringResource(R.string.bulb_confirm_cancel)) } },
+                        )
+                    }
                 } else {
                     Button(onClick = onRetry, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.scan_try_again)) }
                 }

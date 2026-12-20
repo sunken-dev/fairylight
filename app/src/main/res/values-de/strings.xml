@@ -99,7 +99,9 @@
     <string name="scan_unsupported">Dieser Code braucht ein neueres Fairylight. Aktualisiere die App.</string>
     <string name="scan_older">Dieser Team-Code ist älter als der auf diesem Handy. Frag das Team nach dem neuesten Code.</string>
     <string name="scan_keys_changed">Dieser Code passt nicht zur heutigen Veranstaltung. Frag jemanden vom Team.</string>
-    <string name="scan_other_event">Dieses Handy ist in einer anderen Veranstaltung. Verlasse sie zuerst in den Einstellungen.</string>
+    <string name="scan_other_event">Dieses Handy ist in einer anderen Veranstaltung.</string>
+    <string name="scan_leave_and_retry">Veranstaltung verlassen und erneut versuchen</string>
+    <string name="scan_leave_title">%1$s verlassen?</string>
     <string name="scan_no_screen_lock">Der Team-Modus braucht eine Displaysperre. Dann kann niemand ein verlorenes Handy nutzen.</string>
     <string name="scan_expired">Dieser Code ist abgelaufen.</string>
     <string name="organizer_new_event">Neue Veranstaltung</string>

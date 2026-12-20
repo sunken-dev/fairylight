@@ -63,6 +63,7 @@ Record device model, Android version and app version for every run.
 - [ ] Leave event asks for confirmation and removes the codes; the app is back without the event at once, and the Fairylight notification disappears at once on guest phones and after about 3 s on team phones (their goodbye status goes out first; teammates see them leave). Settings › **Event history** is empty afterwards, the debug screen's log starts fresh, and the beacon zone and busy choice are gone; name and alert sound settings stay.
 - [ ] After the expiry time the notification disappears within a minute; joining a new event starts it again.
 - [ ] Scanner: first time asks for camera permission; after "Don't allow" it explains and offers app settings; TalkBack reads the result after scanning.
+- [ ] Scanning a code while the phone is in another event: the refusal offers **Leave event and try again** (asks "Leave <event>?", a team phone is told the team code goes too; then the scanner opens again) and **Cancel** (back to where the scan started).
 - [ ] Phone without camera (or emulator without one): the scanner explains instead of showing a black screen.
 
 ## Stored event (debug build)

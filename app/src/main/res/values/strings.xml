@@ -100,7 +100,9 @@
     <string name="scan_unsupported">This code needs a newer Fairylight. Update the app.</string>
     <string name="scan_older">This team code is older than the one on this phone. Ask the team for the newest code.</string>
     <string name="scan_keys_changed">This code does not match tonight\'s event. Ask someone from the team.</string>
-    <string name="scan_other_event">This phone is in another event. Leave it in Settings first.</string>
+    <string name="scan_other_event">This phone is in another event.</string>
+    <string name="scan_leave_and_retry">Leave event and try again</string>
+    <string name="scan_leave_title">Leave %1$s?</string>
     <string name="scan_no_screen_lock">Team mode needs a screen lock. Then nobody else can use a lost phone.</string>
     <string name="scan_expired">This code has expired.</string>
     <string name="organizer_new_event">New event</string>
