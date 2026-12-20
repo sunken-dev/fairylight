@@ -11,9 +11,6 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.Alignment
 import androidx.compose.material3.AlertDialog
@@ -38,6 +35,16 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.flow.first
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.IntrinsicMeasurable
+import androidx.compose.ui.layout.IntrinsicMeasureScope
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.Measurable
+import androidx.compose.ui.layout.MeasureResult
+import androidx.compose.ui.layout.MeasureScope
+import androidx.compose.ui.layout.MultiContentMeasurePolicy
+import androidx.compose.ui.unit.constrainHeight
+import androidx.compose.ui.unit.constrainWidth
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.unit.IntSize
@@ -180,7 +187,6 @@ fun BulbButton(
         modifier
             .fillMaxWidth()
             .widthIn(max = TOUCH_WIDTH)
-            .heightIn(min = TOUCH_HEIGHT)
             .semantics {
                 contentDescription = label
                 role = Role.Button
@@ -249,13 +255,15 @@ fun BulbButton(
             },
         contentAlignment = Alignment.Center,
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Canvas(Modifier.size(280.dp)) {
-                val look = bulbLook(progress = maxOf(progress, flash.value), pulse = pulse.value)
-                drawBulb(layers, look, enabled = enabled, progress = progress, flap = flap, focused = focused)
-            }
-            caption?.invoke()
-        }
+        FireflyAndCaption(
+            firefly = {
+                Canvas(Modifier) {
+                    val look = bulbLook(progress = maxOf(progress, flash.value), pulse = pulse.value)
+                    drawBulb(layers, look, enabled = enabled, progress = progress, flap = flap, focused = focused)
+                }
+            },
+            caption = { caption?.invoke() },
+        )
     }
 
     if (confirming) {
@@ -276,6 +284,49 @@ fun BulbButton(
         )
     }
 }
+
+/**
+ * The firefly drawn as a square of at most [MAX_FIREFLY] with the caption below it, together no
+ * taller than the height offered: the caption keeps its size, the firefly takes what is left, but
+ * not less than [MIN_FIREFLY]; their smallest height together is the min intrinsic height. Where
+ * there is room the two are centred in a touch area of at least [TOUCH_HEIGHT].
+ */
+@Composable
+private fun FireflyAndCaption(firefly: @Composable () -> Unit, caption: @Composable () -> Unit) {
+    Layout(contents = listOf(firefly, caption), measurePolicy = FireflyAndCaptionPolicy)
+}
+
+private object FireflyAndCaptionPolicy : MultiContentMeasurePolicy {
+    override fun MeasureScope.measure(measurables: List<List<Measurable>>, constraints: Constraints): MeasureResult {
+        val (fireflies, captions) = measurables
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val captionPlaced = captions.map { it.measure(loose) }
+        val captionHeight = captionPlaced.sumOf { it.height }
+        val side = minOf(MAX_FIREFLY.roundToPx(), constraints.maxWidth, constraints.maxHeight - captionHeight)
+            .coerceAtLeast(minOf(MIN_FIREFLY.roundToPx(), constraints.maxWidth))
+        val fireflyPlaced = fireflies.map { it.measure(Constraints.fixed(side, side)) }
+        val width = constraints.constrainWidth(maxOf(side, captionPlaced.maxOfOrNull { it.width } ?: 0))
+        val height = constraints.constrainHeight(maxOf(side + captionHeight, TOUCH_HEIGHT.roundToPx()))
+        return layout(width, height) {
+            var y = ((height - side - captionHeight) / 2).coerceAtLeast(0)
+            fireflyPlaced.forEach { it.placeRelative((width - side) / 2, y) }
+            y += side
+            for (placeable in captionPlaced) {
+                placeable.placeRelative((width - placeable.width) / 2, y)
+                y += placeable.height
+            }
+        }
+    }
+
+    override fun IntrinsicMeasureScope.minIntrinsicHeight(measurables: List<List<IntrinsicMeasurable>>, width: Int): Int =
+        minOf(MIN_FIREFLY.roundToPx(), width) + measurables[1].sumOf { it.minIntrinsicHeight(width) }
+}
+
+/** The firefly's size wherever there is room for it. */
+private val MAX_FIREFLY = 280.dp
+
+/** The smallest the firefly gets where there is little room. */
+internal val MIN_FIREFLY = 56.dp
 
 /** How the firefly looks while resting ([pulse] 0..1) or held ([progress] 0..1 until it fires). */
 @Immutable

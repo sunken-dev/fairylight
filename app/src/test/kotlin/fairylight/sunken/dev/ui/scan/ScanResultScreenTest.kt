@@ -91,7 +91,7 @@ class ScanResultScreenTest {
     @Test
     fun a_guest_can_save_the_wristband_number_right_after_joining() {
         show(ScanOutcome.Joined(guest, clockWarning = false))
-        rule.onNodeWithText("Sent with every alert. Only the team can read it.").performScrollTo()
+        rule.onNodeWithText("Sent with every alert.").performScrollTo()
         rule.onNodeWithText("Wristband number (optional)").performScrollTo().performTextInput("17")
         rule.onNodeWithText("Done").performScrollTo().performClick()
         assertEquals(listOf("number 17", "done"), calls)

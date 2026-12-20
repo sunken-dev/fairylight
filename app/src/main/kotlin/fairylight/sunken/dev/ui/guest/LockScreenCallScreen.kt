@@ -101,7 +101,7 @@ fun LockScreenCallScreen(
             }
             BoxWithConstraints(Modifier.fillMaxSize().padding(24.dp)) {
                 if (maxWidth > maxHeight) {
-                    // Held sideways: the call's progress beside the firefly, which keeps its full size.
+                    // Held sideways: the alert's progress beside the firefly, as large as the height allows.
                     Row(
                         Modifier.fillMaxSize(),
                         horizontalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterHorizontally),

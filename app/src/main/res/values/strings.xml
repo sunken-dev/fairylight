@@ -32,15 +32,14 @@
     <string name="guest_find_team">Look for someone from the team.</string>
     <string name="guest_no_code">Scan the guest code to see when the team has your alert.</string>
     <string name="wrist_label">Wristband number (optional)</string>
-    <string name="wrist_hint">Only the team can read it.</string>
-    <string name="wrist_ahead_hint">Sent with every alert. Only the team can read it.</string>
+    <string name="wrist_ahead_hint">Sent with every alert.</string>
     <string name="wrist_send">Send number</string>
     <string name="wrist_sent">Wristband number sent</string>
     <string name="practice_banner">Nothing is sent</string>
     <string name="practice_close">Close tour</string>
     <string name="tutorial_hold">Hold the firefly for 2 seconds.</string>
     <string name="tutorial_watch">Watch the status: “Sent”, then “The team got your alert”, then “Someone is coming”. Each step vibrates.</string>
-    <string name="tutorial_wrist">Add your wristband number so the team finds you. Only the team can read it.</string>
+    <string name="tutorial_wrist">Add your wristband number so the team finds you.</string>
     <string name="tutorial_done_title">You\'re ready</string>
     <string name="tutorial_done">Need help? Hold the firefly. No answer? %1$s</string>
     <string name="tutorial_skip">Skip</string>

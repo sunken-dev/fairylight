@@ -24,6 +24,7 @@ import fairylight.sunken.dev.ui.theme.FairylightTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
+import fairylight.sunken.dev.ui.common.overflow
 import fairylight.sunken.dev.ui.common.said
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -173,6 +174,33 @@ class PracticeScreenTest {
         show(TutorialStep.SANDBOX)
         rule.onNodeWithContentDescriptionText("Close tour").performClick()
         assertEquals(listOf("close"), calls)
+    }
+
+
+    @Test
+    fun the_wristband_step_asks_for_the_number_without_a_remark_on_who_reads_it() {
+        show(TutorialStep.WRIST_NUMBER, GuestPhase.COMING)
+
+        rule.onNodeWithText("Add your wristband number so the team finds you.").assertExists()
+        assertEquals(0, rule.onAllNodes(androidx.compose.ui.test.hasText("Only the team can read it", substring = true)).fetchSemanticsNodes().size)
+    }
+
+    @Test
+    @org.robolectric.annotation.Config(qualifiers = "w411dp-h840dp")
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE) // Real text measurement.
+    fun held_upright_the_tour_with_an_alert_fits_without_scrolling() {
+        show(TutorialStep.WRIST_NUMBER, GuestPhase.COMING)
+
+        assertEquals(0f, rule.overflow(), 0.5f)
+    }
+
+    @Test
+    @org.robolectric.annotation.Config(qualifiers = "w914dp-h371dp-land")
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE) // Real text measurement.
+    fun held_sideways_the_tour_with_an_alert_fits_without_scrolling() {
+        show(TutorialStep.WRIST_NUMBER, GuestPhase.COMING)
+
+        assertEquals(0f, rule.overflow(), 0.5f)
     }
 }
 

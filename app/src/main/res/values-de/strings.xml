@@ -31,15 +31,14 @@
     <string name="guest_find_team">Such jemanden vom Team.</string>
     <string name="guest_no_code">Scanne den Gäste-Code, um zu sehen, wann das Team deinen Alarm hat.</string>
     <string name="wrist_label">Armbandnummer (optional)</string>
-    <string name="wrist_hint">Nur das Team kann sie lesen.</string>
-    <string name="wrist_ahead_hint">Wird bei jedem Alarm mitgeschickt. Nur das Team kann sie lesen.</string>
+    <string name="wrist_ahead_hint">Wird bei jedem Alarm mitgeschickt.</string>
     <string name="wrist_send">Nummer senden</string>
     <string name="wrist_sent">Armbandnummer gesendet</string>
     <string name="practice_banner">Es wird nichts gesendet</string>
     <string name="practice_close">Tour schließen</string>
     <string name="tutorial_hold">Halte das Glühwürmchen 2 Sekunden lang.</string>
     <string name="tutorial_watch">Schau auf den Status: „Gesendet“, dann „Das Team hat deinen Alarm“, dann „Jemand kommt“. Jeder Schritt vibriert.</string>
-    <string name="tutorial_wrist">Gib deine Armbandnummer an, damit dich das Team findet. Nur das Team kann sie lesen.</string>
+    <string name="tutorial_wrist">Gib deine Armbandnummer an, damit dich das Team findet.</string>
     <string name="tutorial_done_title">Du bist bereit</string>
     <string name="tutorial_done">Brauchst du Hilfe? Halte das Glühwürmchen. Keine Antwort? %1$s</string>
     <string name="tutorial_skip">Überspringen</string>
