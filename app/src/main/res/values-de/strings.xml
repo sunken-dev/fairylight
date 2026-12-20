@@ -106,11 +106,15 @@
     <string name="organizer_default_name">Party am %1$s</string>
     <string-array name="organizer_default_zones">
         <item>Treffpunkt</item>
-        <item>Bar</item>
+        <item>@string/organizer_default_zone_bar</item>
         <item>Hauptraum</item>
     </string-array>
+    <string name="organizer_default_zone_bar">Bar</string>
     <string name="organizer_end">Ende der Veranstaltung</string>
     <string name="organizer_zones">Zonen</string>
+    <string name="organizer_help_point">Anlaufstelle</string>
+    <string name="organizer_help_point_hint">Hierhin sollen Gäste gehen, wenn niemand auf ihren Alarm antwortet. Dort sollte immer jemand vom Team sein.</string>
+    <string name="organizer_help_point_none">Keine</string>
     <string name="organizer_remove_zone">Zone %1$s entfernen</string>
     <string name="organizer_add_zone">Neue Zone</string>
     <string name="organizer_add">Hinzufügen</string>

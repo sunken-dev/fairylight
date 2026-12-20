@@ -138,7 +138,7 @@ class CopyTest {
     private fun texts(folder: String): Map<String, String> {
         val document = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(File("src/main/res/$folder/strings.xml"))
         val root = document.documentElement
-        return buildMap {
+        val raw = buildMap {
             for (i in 0 until root.childNodes.length) {
                 val node = root.childNodes.item(i) as? Element ?: continue
                 if (node.getAttribute("translatable") == "false") continue
@@ -151,5 +151,6 @@ class CopyTest {
                 }
             }
         }
+        return raw.mapValues { (_, text) -> if (text.startsWith("@string/")) raw.getValue(text.removePrefix("@string/")) else text }
     }
 }
