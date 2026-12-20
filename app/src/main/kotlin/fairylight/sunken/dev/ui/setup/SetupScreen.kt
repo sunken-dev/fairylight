@@ -45,6 +45,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
@@ -179,7 +181,10 @@ fun SetupGuideContent(
     }
 }
 
-/** One step's page, centred both ways; scrolls when the text does not fit (long texts, large fonts). */
+/**
+ * One step's page, centred both ways; scrolls when the text does not fit (long texts, large fonts).
+ * Wider than tall (held sideways), the icon sits beside the text, so the text keeps the height.
+ */
 @Composable
 private fun StepPage(
     step: SetupStep,
@@ -189,29 +194,58 @@ private fun StepPage(
     actions: @Composable ColumnScope.() -> Unit,
 ) {
     val content = stepContent(step, permissionsPermanentlyDenied)
-    CenteredColumn(spacing = 16.dp) {
+    val icon = @Composable {
         IconBadge(
             content.icon,
             container = MaterialTheme.colorScheme.primaryContainer,
             content = MaterialTheme.colorScheme.primary,
             size = 72.dp,
         )
-        Text(
-            stringResource(content.title),
-            style = MaterialTheme.typography.titleLarge,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.semantics { heading() },
-        )
-        if (step != SetupStep.READY) StepState(done)
-        Text(
-            stringResource(content.text),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
-        if (step == SetupStep.VENDOR) VendorInstructions(vendor)
-        actions()
     }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        if (maxWidth > maxHeight) {
+            Row(
+                Modifier.fillMaxSize().padding(horizontal = 48.dp),
+                horizontalArrangement = Arrangement.spacedBy(32.dp, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                icon()
+                CenteredColumn(Modifier.weight(1f, fill = false).widthIn(max = 560.dp), spacing = 12.dp, padding = 16.dp) {
+                    StepText(step, content, done, vendor, actions)
+                }
+            }
+        } else {
+            CenteredColumn(spacing = 16.dp) {
+                icon()
+                StepText(step, content, done, vendor, actions)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ColumnScope.StepText(
+    step: SetupStep,
+    content: StepContent,
+    done: Boolean,
+    vendor: VendorFamily,
+    actions: @Composable ColumnScope.() -> Unit,
+) {
+    Text(
+        stringResource(content.title),
+        style = MaterialTheme.typography.titleLarge,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.semantics { heading() },
+    )
+    if (step != SetupStep.READY) StepState(done)
+    Text(
+        stringResource(content.text),
+        style = MaterialTheme.typography.bodyLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+    )
+    if (step == SetupStep.VENDOR) VendorInstructions(vendor)
+    actions()
 }
 
 /**

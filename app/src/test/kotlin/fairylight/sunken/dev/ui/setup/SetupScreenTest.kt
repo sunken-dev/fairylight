@@ -27,6 +27,9 @@ import fairylight.sunken.dev.setup.guideSteps
 import fairylight.sunken.dev.setup.VendorFamily
 import fairylight.sunken.dev.ui.theme.FairylightTheme
 import org.junit.Assert.assertEquals
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.unit.dp
+import fairylight.sunken.dev.R
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -150,6 +153,49 @@ class SetupScreenTest {
         rule.onNodeWithText("Step 3 of 4").assertIsDisplayed()
         rule.onNodeWithText("Still to do").assertIsDisplayed()
     }
+
+    @Test
+    // A phone held sideways, less the status and navigation bars the test screen does not have.
+    @org.robolectric.annotation.Config(qualifiers = "w891dp-h340dp-land")
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE) // Real text measurement: texts take their real room.
+    fun held_sideways_each_step_shows_its_whole_text() {
+        var current by mutableStateOf(steps.first())
+        rule.setContent {
+            FairylightTheme {
+                SetupGuideContent(
+                    steps = steps,
+                    current = current,
+                    done = steps.takeWhile { it != current }.toSet(),
+                    permissionsPermanentlyDenied = false,
+                    vendor = VendorFamily.SAMSUNG,
+                    onPrimary = {},
+                    onOpenAppSettings = {},
+                    onOpenHelp = {},
+                )
+            }
+        }
+        val texts = mapOf(
+            SetupStep.PERMISSIONS to R.string.setup_permissions_text,
+            SetupStep.BLUETOOTH to R.string.setup_bluetooth_text,
+            SetupStep.BATTERY to R.string.setup_battery_text,
+            SetupStep.VENDOR to R.string.setup_vendor_text,
+            SetupStep.READY to R.string.setup_ready_text,
+        )
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+
+        val cutOff = steps.associateWith { step ->
+            current = step
+            rule.mainClock.advanceTimeBy(2_000)
+            rule.waitForIdle()
+            val pageBottom = rule.onNodeWithTag(PAGES).getBoundsInRoot().bottom
+            val text = rule.onNode(hasText(context.getString(texts.getValue(step))) and isPlaced()).fetchSemanticsNode()
+            with(rule.density) { (text.positionInRoot.y + text.size.height).toDp() } - pageBottom
+        }.filterValues { it > 0.dp }
+
+        assertEquals(emptyMap<SetupStep, androidx.compose.ui.unit.Dp>(), cutOff)
+    }
+
+    private fun isPlaced() = SemanticsMatcher("is placed") { it.layoutInfo.isPlaced }
 
     @Test
     fun once_ready_every_page_offers_continue() {
