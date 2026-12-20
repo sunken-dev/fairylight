@@ -43,7 +43,12 @@ fun qrMatrix(text: String): BitMatrix = QRCodeWriter().encode(
 /** Always dark on white, whatever the theme, so every scanner can read it. */
 @Composable
 fun QrCodeImage(text: String, contentDescription: String, modifier: Modifier = Modifier) {
-    val matrix = remember(text) { qrMatrix(text) }
+    QrCodeImage(remember(text) { qrMatrix(text) }, contentDescription, modifier)
+}
+
+/** [QrCodeImage] of a [matrix] already made, for a screen that switches between codes. */
+@Composable
+fun QrCodeImage(matrix: BitMatrix, contentDescription: String, modifier: Modifier = Modifier) {
     Canvas(
         modifier
             .aspectRatio(1f)

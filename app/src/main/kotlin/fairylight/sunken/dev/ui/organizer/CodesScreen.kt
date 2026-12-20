@@ -83,6 +83,7 @@ import fairylight.core.event.TeamCode
 import fairylight.sunken.dev.R
 import fairylight.sunken.dev.crypto.EventKeys
 import fairylight.sunken.dev.ui.codes.QrCodeImage
+import fairylight.sunken.dev.ui.codes.qrMatrix
 import fairylight.sunken.dev.ui.codes.shareEntranceQr
 import fairylight.sunken.dev.ui.codes.shareTeamQr
 import fairylight.sunken.dev.ui.common.SlideToConfirm
@@ -184,6 +185,9 @@ fun CodesContent(
     }
     val entranceText = remember(team) { CodeFormat.encodeEntrance(EventKeys.entranceFor(team)) }
     val teamText = remember(team) { CodeFormat.encodeTeam(team) }
+    // Made once per screen, so switching tabs does not encode them again; the team code's only once shown.
+    val entranceMatrix = remember(entranceText) { qrMatrix(entranceText) }
+    val teamMatrix = remember(teamText) { lazy { qrMatrix(teamText) } }
     val expiry = fairylight.sunken.dev.ui.team.dateAndTime(Instant.ofEpochMilli(team.event.expiresAtMillis).atZone(ZoneId.systemDefault()))
     val labels = listOf(stringResource(R.string.codes_entrance), stringResource(R.string.codes_team))
 
@@ -217,7 +221,7 @@ fun CodesContent(
     }
     val code = @Composable { codeModifier: Modifier ->
         QrCodeImage(
-            text = if (isTeam) teamText else entranceText,
+            matrix = if (isTeam) teamMatrix.value else entranceMatrix,
             contentDescription = stringResource(if (isTeam) R.string.codes_team_description else R.string.codes_entrance_description, team.event.name),
             modifier = codeModifier,
         )
