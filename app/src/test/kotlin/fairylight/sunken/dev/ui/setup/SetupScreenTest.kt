@@ -1,6 +1,7 @@
 package fairylight.sunken.dev.ui.setup
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -107,6 +108,26 @@ class SetupScreenTest {
         rule.onNodeWithText("Samsung", substring = true).performScrollTo().assertIsDisplayed()
         rule.onNodeWithText("Done").performClick()
         assertEquals(listOf("primary"), calls)
+    }
+
+    @Test
+    fun vendor_step_offers_the_app_settings_and_more_help() {
+        showStep(SetupStep.VENDOR)
+        rule.onNodeWithText("Open app settings").performScrollTo().performClick()
+        rule.onNodeWithText("More help on dontkillmyapp.com").performScrollTo().performClick()
+        assertEquals(listOf("appSettings", "help"), calls)
+    }
+
+    @Test
+    fun the_pages_keep_their_size_when_swiping_away_from_the_makers_battery_setting() {
+        showStep(SetupStep.VENDOR)
+        val before = rule.onNodeWithTag(PAGES).getBoundsInRoot()
+
+        swipeToEarlier()
+
+        rule.onNodeWithText("Battery").assertIsDisplayed()
+        rule.onNodeWithText("Open app settings").assertDoesNotExist()
+        assertEquals(before, rule.onNodeWithTag(PAGES).getBoundsInRoot())
     }
 
     @Test

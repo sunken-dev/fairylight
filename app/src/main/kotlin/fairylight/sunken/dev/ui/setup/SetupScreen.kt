@@ -3,6 +3,7 @@ package fairylight.sunken.dev.ui.setup
 import fairylight.sunken.dev.ui.common.StickyBar
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -141,25 +142,33 @@ fun SetupGuideContent(
                         BigButton(stringResource(R.string.setup_open_app_settings), onOpenAppSettings)
                     else -> BigButton(stringResource(stepContent(current, permissionsPermanentlyDenied).action), onPrimary)
                 }
-                if (inView == current && current == SetupStep.VENDOR) {
+            }
+        },
+    ) { padding ->
+        HorizontalPager(pager, Modifier.padding(padding).fillMaxSize().testTag(PAGES)) { page ->
+            val step = pages[page]
+            StepPage(step, done = step in done, permissionsPermanentlyDenied, vendor) {
+                // On the page, not in the bar, so the bar keeps its height on every page.
+                if (step == SetupStep.VENDOR && step == current) {
                     OutlinedButton(onClick = onOpenAppSettings, modifier = Modifier.fillMaxWidth()) {
                         Text(stringResource(R.string.setup_open_app_settings))
                     }
                     TextButton(onClick = onOpenHelp) { Text(stringResource(R.string.setup_vendor_help)) }
                 }
             }
-        },
-    ) { padding ->
-        HorizontalPager(pager, Modifier.padding(padding).fillMaxSize().testTag(PAGES)) { page ->
-            val step = pages[page]
-            StepPage(step, done = step in done, permissionsPermanentlyDenied, vendor)
         }
     }
 }
 
 /** One step's page, centred both ways; scrolls when the text does not fit (long texts, large fonts). */
 @Composable
-private fun StepPage(step: SetupStep, done: Boolean, permissionsPermanentlyDenied: Boolean, vendor: VendorFamily) {
+private fun StepPage(
+    step: SetupStep,
+    done: Boolean,
+    permissionsPermanentlyDenied: Boolean,
+    vendor: VendorFamily,
+    actions: @Composable ColumnScope.() -> Unit,
+) {
     val content = stepContent(step, permissionsPermanentlyDenied)
     CenteredColumn(spacing = 16.dp) {
         IconBadge(
@@ -182,6 +191,7 @@ private fun StepPage(step: SetupStep, done: Boolean, permissionsPermanentlyDenie
             textAlign = TextAlign.Center,
         )
         if (step == SetupStep.VENDOR) VendorInstructions(vendor)
+        actions()
     }
 }
 
