@@ -47,6 +47,11 @@ class AlertRinger(
     /** The alarm volume before ringing at full volume; restored when ringing stops. */
     private var volumeBefore: Int? = null
 
+    init {
+        // A ringing notification left by an earlier process would ring on with nobody to stop it.
+        NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID)
+    }
+
     /**
      * Rings for [alertId] (null: stop); [teammate] names a team member's call. A new alert rings
      * again even after the sound was silenced by opening the shade, and so does a call once it is

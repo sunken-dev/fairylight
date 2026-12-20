@@ -226,6 +226,15 @@ class AlertRingerTest {
     }
 
     @Test
+    fun a_ringing_notification_left_from_before_a_restart_is_removed() {
+        AlertRinger(app).update(MessageId(1), place = "Bar")
+
+        AlertRinger(app)
+
+        assertTrue(shadowOf(manager).allNotifications.isEmpty())
+    }
+
+    @Test
     fun stops_when_nobody_needs_to_ring_and_stays_off_once_stopped() {
         ringer.update(MessageId(1), place = "Bar")
         ringer.update(null, place = null)
