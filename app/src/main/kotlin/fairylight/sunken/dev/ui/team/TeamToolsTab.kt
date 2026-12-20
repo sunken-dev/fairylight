@@ -55,7 +55,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.material.icons.filled.AccountCircle
 
-/** Team tab: own status, the teammates with their status, and missing persons; [top] as in [AlertsTab]. */
+/** Team tab: own status, the teammates with their status, and missing persons when the event has them; [top] as in [AlertsTab]. */
 @Composable
 internal fun TeamToolsTab(team: TeamCode, ui: TeamUi, actions: TeamActions, top: @Composable (gap: Modifier) -> Unit = {}) {
     var reportingMissing by rememberSaveable { mutableStateOf(false) }
@@ -79,10 +79,12 @@ internal fun TeamToolsTab(team: TeamCode, ui: TeamUi, actions: TeamActions, top:
         item { SectionTitle(stringResource(R.string.team_status_title)) }
         if (ui.statuses.isEmpty()) item { EmptyState(rememberVectorPainter(Icons.Filled.AccountCircle), stringResource(R.string.team_status_empty), compact = true) }
         items(ui.statuses, key = { "s" + it.member }) { status -> TeammateRow(status, ui.wallNow, ui.batteries[status.member]) }
-        item { SectionTitle(stringResource(R.string.missing_title)) }
-        item { OutlinedButton(onClick = { reportingMissing = true }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.missing_report)) } }
-        items(ui.missing, key = { "m" + it.id.value }) { person ->
-            MissingCard(person, onFound = { actions.markFound(person.id) }, pending = ui.held == Held(HeldKind.FOUND, person.id))
+        if (team.event.missingPersons) {
+            item { SectionTitle(stringResource(R.string.missing_title)) }
+            item { OutlinedButton(onClick = { reportingMissing = true }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.missing_report)) } }
+            items(ui.missing, key = { "m" + it.id.value }) { person ->
+                MissingCard(person, onFound = { actions.markFound(person.id) }, pending = ui.held == Held(HeldKind.FOUND, person.id))
+            }
         }
     }
     if (reportingMissing) MissingDialog(onSend = { who, note -> reportingMissing = false; actions.reportMissing(who, note) }, onDismiss = { reportingMissing = false })

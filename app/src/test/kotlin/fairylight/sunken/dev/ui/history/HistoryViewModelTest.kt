@@ -124,6 +124,28 @@ class HistoryViewModelTest {
     }
 
     @Test
+    fun team_messages_the_event_does_not_take_in_are_no_rows() = runTest(dispatcher) {
+        val missing = TeamMessage.Missing(MessageId(8), now, "17", "", "Kim")
+        held += env(3, TeamPayload(1, byteArrayOf(1)))
+        held += env(4, TeamPayload(1, byteArrayOf(2)))
+        val vm = HistoryViewModel(
+            held = { held.toList() },
+            delivered = delivered,
+            keys = keys,
+            readTeam = { body -> if ((body as TeamPayload).ciphertext.single() == 1.toByte()) chat else missing },
+            readWrist = { null },
+            wallClock = { now },
+            work = StandardTestDispatcher(testScheduler),
+            allowed = { it !is TeamMessage.Missing },
+        )
+        backgroundScope.launch { vm.items.collect {} }
+        runCurrent()
+
+        assertEquals(setOf(1L, 3L), vm.items.value.map { it.id }.toSet())
+        vm.viewModelScope.cancel()
+    }
+
+    @Test
     fun chat_edits_and_deletes_show_through_the_message_they_change() = runTest(dispatcher) {
         val delete = TeamMessage.BroadcastDelete(chat.id, now, member = 3)
         held += env(3, TeamPayload(1, byteArrayOf(1)))

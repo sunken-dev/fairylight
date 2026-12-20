@@ -762,6 +762,21 @@ class TeamHomeScreenTest {
 
     @Test
     @Config(qualifiers = "w411dp-h2400dp")
+    fun the_team_tab_has_nothing_about_missing_persons_when_the_event_has_them_off() {
+        val without = fairylight.core.event.TeamCode(team.event.copy(missingPersons = false), team.teamKey, team.signingKey, team.wristPrivateKey)
+        rule.setContent {
+            FairylightTheme {
+                TeamHomeScreen(team = without, deviceSecure = true, ui = TeamUi.EMPTY.copy(monoNow = now, wallNow = now), onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {})
+            }
+        }
+        rule.onNode(hasText("People") and SemanticsMatcher.expectValue(SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Tab)).performClick()
+        rule.onNodeWithText("Free").assertExists()
+        rule.onNodeWithText("Missing persons").assertDoesNotExist()
+        rule.onNodeWithText("Report a missing person").assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h2400dp")
     fun more_opens_beacon_assignment_and_the_network() {
         val opened = mutableListOf<String>()
         show(actions = TeamActions(assignBeacon = { opened += "assign" }, openNetwork = { opened += "network" }))
