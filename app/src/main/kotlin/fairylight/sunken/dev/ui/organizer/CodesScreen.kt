@@ -22,22 +22,33 @@ import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Snackbar
-import androidx.compose.material3.SnackbarDefaults
-import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.SubcomposeLayout
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathOperation
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.semantics.traversalIndex
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.rememberCoroutineScope
+import fairylight.sunken.dev.ui.theme.LocalReducedMotion
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import fairylight.sunken.dev.ui.common.liveArea
-import fairylight.sunken.dev.ui.common.announces
-import androidx.compose.foundation.layout.height
-import kotlinx.coroutines.delay
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.semantics.isTraversalGroup
@@ -70,7 +81,6 @@ import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -86,12 +96,29 @@ import fairylight.core.event.TeamCode
 import fairylight.sunken.dev.R
 import fairylight.sunken.dev.crypto.EventKeys
 import fairylight.sunken.dev.ui.codes.QrCodeImage
+import fairylight.sunken.dev.ui.codes.qrMatrix
 import fairylight.sunken.dev.ui.codes.shareEntranceQr
 import fairylight.sunken.dev.ui.codes.shareTeamQr
 import fairylight.sunken.dev.ui.common.SlideToConfirm
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import fairylight.sunken.dev.ui.common.WarningBanner
 import java.time.Instant
 import java.time.ZoneId
@@ -153,11 +180,14 @@ fun CodesContent(
     onShareTeam: (String) -> Unit = {},
     /** Whether this phone can hand over the code on screen by NFC (host card emulation). */
     offerByNfc: Boolean = false,
-    /** Whether NFC is switched on; while it is off, nothing goes out and the popup says so. */
+    /** Whether NFC is switched on; while it is off, nothing goes out and a line below the Share by NFC button says so. */
     nfcOn: Boolean = true,
     onTurnOnNfc: () -> Unit = {},
 ) {
-    var tab by rememberSaveable { mutableIntStateOf(0) }
+    // One page per tab: swiping sideways turns them under the finger, the tabs follow.
+    val pages = rememberPagerState { 2 }
+    val scope = rememberCoroutineScope()
+    val reducedMotion = LocalReducedMotion.current
     var confirming by rememberSaveable { mutableStateOf(false) }
     var sharingTeam by rememberSaveable { mutableStateOf(false) }
     var confirmingNfc by rememberSaveable { mutableStateOf(false) }
@@ -165,46 +195,44 @@ fun CodesContent(
     var guestByNfc by rememberSaveable { mutableStateOf(true) }
     // The team code goes by NFC only once confirmed, and only until stopped or the tab is left.
     var teamByNfc by rememberSaveable { mutableStateOf(false) }
-    // Starting or stopping replaces the control pressed: keyboard and d-pad focus goes to the one in
-    // its place. Touch, which TalkBack keeps, moves no focus; there the live regions say what changed.
-    val nfcStart = remember { FocusRequester() }
-    val nfcStop = remember { FocusRequester() }
-    var nfcFocus by remember { mutableStateOf<FocusRequester?>(null) }
-    LaunchedEffect(nfcFocus) {
-        nfcFocus?.requestFocus()
-        nfcFocus = null
+    // After the team code's warning, keyboard and d-pad focus goes back to the NFC button.
+    val nfcButton = remember { FocusRequester() }
+    var focusNfcButton by remember { mutableStateOf(false) }
+    LaunchedEffect(focusNfcButton) {
+        if (!focusNfcButton) return@LaunchedEffect
+        nfcButton.requestFocus()
+        focusNfcButton = false
     }
-    // After Stop the popup is gone and its live region has nothing to say: an announcer line says
-    // that sharing ended, then falls silent, so it leaves no stop for screen readers behind.
-    // [stoppedOn] is the tab Stop was pressed on, until that is said or overtaken.
-    var stoppedOn by remember { mutableStateOf<Int?>(null) }
-    var nfcSaid by remember { mutableStateOf("") }
-    val stoppedSaid = stringResource(R.string.codes_nfc_stopped)
     val entranceText = remember(team) { CodeFormat.encodeEntrance(EventKeys.entranceFor(team)) }
     val teamText = remember(team) { CodeFormat.encodeTeam(team) }
+    // Made once per screen, so switching tabs does not encode them again; the team code's only once shown.
+    val entranceMatrix = remember(entranceText) { qrMatrix(entranceText) }
+    val teamMatrix = remember(teamText) { lazy { qrMatrix(teamText) } }
     val expiry = fairylight.sunken.dev.ui.team.dateAndTime(Instant.ofEpochMilli(team.event.expiresAtMillis).atZone(ZoneId.systemDefault()))
     val labels = listOf(stringResource(R.string.codes_entrance), stringResource(R.string.codes_team))
 
-    val isTeam = tab == 1
-    if (isTeam) BlockScreenshots()
-    val byNfc = offerByNfc && if (isTeam) teamByNfc else guestByNfc
-    // Sharing again or another tab overtakes it: the words go at once, never after the new state.
-    LaunchedEffect(stoppedOn, byNfc, tab) {
-        nfcSaid = ""
-        if (stoppedOn == null) return@LaunchedEffect
-        if (byNfc || tab != stoppedOn) {
-            stoppedOn = null
-            return@LaunchedEffect
+    // The team code shows only when asked for: by its tab or its Show button, never by a stray swipe.
+    // Every time the pages come to rest on the guest code, the team code is covered again.
+    var teamRevealed by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(pages) {
+        snapshotFlow { !pages.isScrollInProgress && pages.currentPage == 0 }.collect { atRestOnGuest ->
+            if (!atRestOnGuest) return@collect
+            teamByNfc = false
+            teamRevealed = false
         }
-        delay(ANNOUNCE_SILENCE_MILLIS)
-        nfcSaid = stoppedSaid
-        delay(ANNOUNCE_HOLD_MILLIS)
-        nfcSaid = ""
-        stoppedOn = null
     }
+    // The tab in view once a swipe or a tap has come to rest.
+    val shown = pages.settledPage
+    val selectTab = { index: Int ->
+        if (index == 0) teamByNfc = false else teamRevealed = true
+        scope.launch { if (reducedMotion) pages.scrollToPage(index) else pages.animateScrollToPage(index) }
+    }
+    val teamInView by remember { derivedStateOf { pages.currentPage == 1 || pages.currentPageOffsetFraction != 0f } }
+    if (teamInView) BlockScreenshots()
+    val byNfc = offerByNfc && if (shown == 1) teamByNfc else guestByNfc
     if (offerByNfc) {
         // The public guest code while it is on screen; the team code only after its warning and slide.
-        val offered = if (!byNfc) null else if (isTeam) teamText else entranceText
+        val offered = if (!byNfc) null else if (shown == 1) teamText else entranceText
         // Only while the screen is in front: in the background the phone must not hand out codes.
         LifecycleResumeEffect(offered) {
             NfcInvite.offered = offered
@@ -215,108 +243,83 @@ fun CodesContent(
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
             labels.forEachIndexed { index, label ->
                 SegmentedButton(
-                    selected = tab == index,
-                    onClick = {
-                        tab = index
-                        teamByNfc = false
-                    },
+                    selected = pages.currentPage == index,
+                    onClick = { selectTab(index) },
                     shape = SegmentedButtonDefaults.itemShape(index, labels.size),
                     icon = {},
                 ) { Text(label) }
             }
         }
     }
-    val code = @Composable { codeModifier: Modifier ->
-        QrCodeImage(
-            text = if (isTeam) teamText else entranceText,
-            contentDescription = stringResource(if (isTeam) R.string.codes_team_description else R.string.codes_entrance_description, team.event.name),
-            modifier = codeModifier,
-        )
+    val code = @Composable { page: Int, codeModifier: Modifier ->
+        val isTeam = page == 1
+        if (isTeam && !teamRevealed) {
+            TeamCodeCover(onShow = { teamRevealed = true }, modifier = codeModifier.ignoringSidewaysDrags())
+        } else {
+            QrCodeImage(
+                matrix = if (isTeam) teamMatrix.value else entranceMatrix,
+                contentDescription = stringResource(if (isTeam) R.string.codes_team_description else R.string.codes_entrance_description, team.event.name),
+                modifier = codeModifier.ignoringSidewaysDrags(),
+            )
+        }
     }
-    val details = @Composable {
+    val nfc = @Composable { page: Int ->
+        if (offerByNfc) {
+            val isTeam = page == 1
+            val on = if (isTeam) teamByNfc else guestByNfc
+            NfcShare(
+                on = on,
+                nfcOn = nfcOn,
+                onToggle = {
+                    when {
+                        on -> if (isTeam) teamByNfc = false else guestByNfc = false
+                        isTeam -> confirmingNfc = true
+                        else -> guestByNfc = true
+                    }
+                },
+                onTurnOn = onTurnOnNfc,
+                focus = nfcButton.takeIf { isTeam },
+                clickLabel = if (isTeam && !on) stringResource(R.string.codes_nfc_read_warning) else null,
+            )
+        }
+    }
+    val details = @Composable { page: Int ->
         Text(
             stringResource(R.string.codes_info, team.event.version, expiry),
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        if (isTeam) {
+        if (page == 1) {
             WarningBanner(stringResource(R.string.codes_team_warning))
             // One tight group, like the tools on the More tab.
             Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
                 OutlinedButton(onClick = { sharingTeam = true }, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.codes_team_share))
                 }
+                nfc(page)
                 OutlinedButton(onClick = { confirming = true }, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.codes_new_version))
                 }
             }
         } else {
-            // Secondary to "Go to event", the screen's one main button.
-            FilledTonalButton(onClick = { onShareEntrance(entranceText) }, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.codes_share))
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
+                // Secondary to "Go to event", the screen's one main button.
+                FilledTonalButton(onClick = { onShareEntrance(entranceText) }, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.codes_share))
+                }
+                nfc(page)
             }
         }
     }
-    // Below the codes and their buttons, never over them: upright below everything, sideways below the tabs and buttons.
-    val nfc = @Composable {
-        if (offerByNfc) {
-            NfcSlot(
-                sharing = if (!byNfc) null else stringResource(if (isTeam) R.string.codes_nfc_team_on else R.string.codes_nfc_guest_on),
-                nfcOn = nfcOn,
-                onTurnOn = onTurnOnNfc,
-                onStart = {
-                    if (isTeam) {
-                        confirmingNfc = true
-                    } else {
-                        guestByNfc = true
-                        nfcFocus = nfcStop
-                    }
-                },
-                onStop = {
-                    if (isTeam) teamByNfc = false else guestByNfc = false
-                    nfcFocus = nfcStart
-                    stoppedOn = tab
-                },
-                said = nfcSaid,
-                startFocus = nfcStart,
-                stopFocus = nfcStop,
-            )
-        }
-    }
-
     BoxWithConstraints(modifier.fillMaxSize()) {
         val room = maxHeight
         if (maxWidth > maxHeight) {
             // Held sideways: the whole code as large as the height allows, everything else beside it.
             // Only below its smallest readable size does the code's side scroll.
             val codeSize = minOf(room - 32.dp, maxWidth / 2, QR_MAX_SIZE).coerceAtLeast(QR_MIN_SIZE)
-            Row(Modifier.fillMaxSize()) {
-                Column(
-                    Modifier.semantics { isTraversalGroup = true }.verticalScroll(rememberScrollState()).heightIn(min = room).padding(16.dp),
-                    verticalArrangement = Arrangement.Center,
-                ) { code(Modifier.size(codeSize)) }
-                Column(Modifier.weight(1f).fillMaxHeight()) {
-                    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-                        val side = maxHeight
-                        Column(
-                            Modifier.semantics { isTraversalGroup = true }.verticalScroll(rememberScrollState()).heightIn(min = side).padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            tabs()
-                            details()
-                        }
-                    }
-                    nfc()
-                }
-            }
+            SidewaysCodes(room = room, codeSize = codeSize, pages = pages, tabs = tabs, code = code, details = details)
         } else {
-            Column(Modifier.fillMaxSize()) {
-                BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-                    UprightCodes(room = maxHeight, tabs = tabs, code = code, details = details)
-                }
-                nfc()
-            }
+            UprightCodes(pages = pages, tabs = tabs, code = code, details = details)
         }
     }
 
@@ -337,7 +340,7 @@ fun CodesContent(
             onShare = {
                 confirmingNfc = false
                 teamByNfc = true
-                nfcFocus = nfcStop
+                focusNfcButton = true
             },
             onDismiss = { confirmingNfc = false },
         )
@@ -354,121 +357,182 @@ fun CodesContent(
     }
 }
 
-/**
- * Upright: the tabs, the code and the details one below the other in [room], scrolling when they do
- * not fit. The code is as wide as the screen allows but no taller than leaves it whole below the
- * tabs, so it shows in full without scrolling; never below its smallest readable size.
- */
+/** Sideways drags that start here do nothing: a hand holding out a code never turns the page. */
+private fun Modifier.ignoringSidewaysDrags(): Modifier = pointerInput(Unit) {
+    detectHorizontalDragGestures { change, _ -> change.consume() }
+}
+
+/** In the team code's place until asked for, so a swipe alone never puts the event's master key on screen. */
 @Composable
-private fun UprightCodes(room: Dp, tabs: @Composable () -> Unit, code: @Composable (Modifier) -> Unit, details: @Composable () -> Unit) {
-    Layout(
-        contents = listOf(
-            tabs,
-            { code(Modifier) },
-            { Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp), horizontalAlignment = Alignment.CenterHorizontally) { details() } },
-        ),
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-    ) { (tabsPart, codePart, detailsPart), constraints ->
-        val gap = 16.dp.roundToPx()
-        val loose = constraints.copy(minWidth = 0, minHeight = 0)
-        val shownTabs = tabsPart.single().measure(loose)
-        val byWidth = minOf(constraints.maxWidth, QR_MAX_SIZE.roundToPx())
-        val byHeight = (room - 32.dp).roundToPx() - shownTabs.height - gap
-        val size = minOf(byWidth, maxOf(byHeight, QR_MIN_SIZE.roundToPx()))
-        val shownCode = codePart.single().measure(Constraints.fixed(size, size))
-        val shownDetails = detailsPart.single().measure(loose)
-        val height = shownTabs.height + gap + size + gap + shownDetails.height
-        layout(constraints.maxWidth, maxOf(height, constraints.minHeight)) {
-            shownTabs.place(0, 0)
-            shownCode.place((constraints.maxWidth - size) / 2, shownTabs.height + gap)
-            shownDetails.place(0, shownTabs.height + gap + size + gap)
+private fun TeamCodeCover(onShow: () -> Unit, modifier: Modifier = Modifier) {
+    Box(
+        modifier.background(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.medium).padding(16.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Icon(Icons.Filled.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            OutlinedButton(onClick = onShow) { Text(stringResource(R.string.codes_team_show), textAlign = TextAlign.Center) }
         }
     }
 }
 
 /**
- * Where the code on screen is handed over by NFC, below it and its buttons: while the code goes out
- * ([sharing]: what goes), a popup with Stop, or, while NFC is off, one that says so and leads to
- * turning it on; otherwise the button that starts it. Every form it takes is measured, so it keeps
- * the height of the tallest from the first frame on and nothing moves when one takes the place of
- * another. Screen readers hear the popup politely; the live region stays composed while the button
- * shows, so each popup is announced; [said] is what its announcer line says. [stopFocus] focuses
- * the popup's button.
+ * Held sideways: on each page the whole code of [codeSize] on the left, the details on the right
+ * below the [tabs], which stay put while the pages turn. Each side scrolls on its own in [room].
  */
 @Composable
-private fun NfcSlot(
-    sharing: String?,
-    nfcOn: Boolean,
-    onTurnOn: () -> Unit,
-    onStart: () -> Unit,
-    onStop: () -> Unit,
-    startFocus: FocusRequester,
-    stopFocus: FocusRequester,
-    said: String,
+private fun SidewaysCodes(
+    room: Dp,
+    codeSize: Dp,
+    pages: PagerState,
+    tabs: @Composable () -> Unit,
+    code: @Composable (page: Int, Modifier) -> Unit,
+    details: @Composable (page: Int) -> Unit,
 ) {
-    val stop = NfcAction(stringResource(R.string.codes_nfc_stop), stringResource(R.string.codes_nfc_stop_description), onStop)
-    val turnOn = NfcAction(stringResource(R.string.codes_nfc_turn_on), stringResource(R.string.codes_nfc_turn_on_description), onTurnOn)
-    val forms = listOf(
-        stringResource(R.string.codes_nfc_guest_on) to stop,
-        stringResource(R.string.codes_nfc_team_on) to stop,
-        stringResource(R.string.codes_nfc_off) to turnOn,
-    )
-    Layout(
-        contents = listOf(
-            {
-                Box {
-                    Box(Modifier.liveArea()) {
-                        when {
-                            sharing == null -> NfcStartButton(onStart, Modifier.focusRequester(startFocus))
-                            nfcOn -> NfcPopup(sharing, stop, stopFocus)
-                            else -> NfcPopup(stringResource(R.string.codes_nfc_off), turnOn, stopFocus)
-                        }
+    SubcomposeLayout(Modifier.fillMaxSize()) { constraints ->
+        val margin = 16.dp.roundToPx()
+        val codeColumn = (codeSize + 32.dp).roundToPx()
+        val shownTabs = subcompose(CodesPart.Tabs) {
+            Box(Modifier.semantics { isTraversalGroup = true; traversalIndex = -1f }) { tabs() }
+        }.single().measure(Constraints(maxWidth = constraints.maxWidth - codeColumn - 2 * margin))
+        val belowTabs = (shownTabs.height + margin).toDp()
+        val tabsArea = Rect(
+            Offset((codeColumn + margin).toFloat(), margin.toFloat()),
+            Size(shownTabs.width.toFloat(), shownTabs.height.toFloat()),
+        )
+        val shownPages = subcompose(CodesPart.Pages) {
+            HorizontalPager(pages, Modifier.fillMaxSize().clip(ExceptArea(tabsArea))) { page ->
+                Row(Modifier.fillMaxSize()) {
+                    Column(
+                        Modifier.semantics { isTraversalGroup = true }.verticalScroll(rememberScrollState()).heightIn(min = room).padding(16.dp),
+                        verticalArrangement = Arrangement.Center,
+                    ) { code(page, Modifier.size(codeSize)) }
+                    Column(
+                        Modifier.weight(1f).padding(top = belowTabs).semantics { isTraversalGroup = true }.verticalScroll(rememberScrollState()).padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) { details(page) }
+                }
+            }
+        }.single().measure(Constraints.fixed(constraints.maxWidth, constraints.maxHeight))
+        layout(constraints.maxWidth, constraints.maxHeight) {
+            shownPages.place(0, 0)
+            shownTabs.place(codeColumn + margin, margin)
+        }
+    }
+}
+
+private enum class CodesPart { Tabs, Pages }
+
+/** The whole of a layer but [hole], so a page sliding in is cut off where the fixed tabs sit. */
+internal class ExceptArea(private val hole: Rect) : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+        val whole = Path().apply { addRect(Rect(Offset.Zero, size)) }
+        val cut = Path().apply { addRect(hole) }
+        return Outline.Generic(Path.combine(PathOperation.Difference, whole, cut))
+    }
+}
+
+/**
+ * Upright: the [tabs], then pages with the code and the details one below the other, each page
+ * scrolling on its own when they do not fit. The code is as wide as the screen allows but no taller
+ * than leaves it whole below the tabs, so it shows in full without scrolling; never below its
+ * smallest readable size.
+ */
+@Composable
+private fun UprightCodes(
+    pages: PagerState,
+    tabs: @Composable () -> Unit,
+    code: @Composable (page: Int, Modifier) -> Unit,
+    details: @Composable (page: Int) -> Unit,
+) {
+    Column(Modifier.fillMaxSize()) {
+        Box(Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp)) { tabs() }
+        BoxWithConstraints(Modifier.weight(1f)) {
+            val size = minOf(maxWidth - 32.dp, QR_MAX_SIZE, (maxHeight - 32.dp).coerceAtLeast(QR_MIN_SIZE))
+            HorizontalPager(pages, Modifier.fillMaxSize(), verticalAlignment = Alignment.Top) { page ->
+                Column(
+                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    code(page, Modifier.size(size))
+                    details(page)
+                }
+            }
+        }
+    }
+}
+
+/**
+ * The button that hands over the code on screen by NFC: while it goes out ([on]) it is light, reads
+ * "Sharing by NFC" with the NFC icon, and pressing it stops; otherwise it starts it. Screen readers hear it as a switch
+ * that is on or off. While NFC is switched off on the phone ([nfcOn]), a line below says so and
+ * leads to turning it on, whether the button is on or off, so pressing it never moves anything;
+ * screen readers hear that line politely. [clickLabel] tells screen readers what a tap does when it
+ * does not simply switch.
+ */
+@Composable
+private fun NfcShare(on: Boolean, nfcOn: Boolean, onToggle: () -> Unit, onTurnOn: () -> Unit, focus: FocusRequester?, clickLabel: String? = null) {
+    val turnOnDescription = stringResource(R.string.codes_nfc_turn_on_description)
+    val state = stringResource(if (on) R.string.codes_nfc_state_on else R.string.codes_nfc_state_off)
+    Column(Modifier.fillMaxWidth()) {
+        OutlinedButton(
+            onClick = onToggle,
+            colors = if (on) {
+                ButtonDefaults.outlinedButtonColors(containerColor = MaterialTheme.colorScheme.onSurface, contentColor = MaterialTheme.colorScheme.surface)
+            } else {
+                ButtonDefaults.outlinedButtonColors()
+            },
+            modifier = Modifier.fillMaxWidth().then(if (focus != null) Modifier.focusRequester(focus) else Modifier).semantics {
+                role = Role.Switch
+                toggleableState = ToggleableState(on)
+                stateDescription = state
+                if (clickLabel != null) {
+                    onClick(label = clickLabel) {
+                        onToggle()
+                        true
                     }
-                    Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(1.dp).announces(said))
                 }
             },
-            {
-                // Measured only: never placed, never read.
-                forms.forEach { (text, action) -> Box(Modifier.clearAndSetSemantics {}) { NfcPopup(text, action) } }
-                Box(Modifier.clearAndSetSemantics {}) { NfcStartButton(onClick = {}) }
-            },
-        ),
-        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
-    ) { (shownPart, formParts), constraints ->
-        val loose = constraints.copy(minHeight = 0)
-        val tallest = formParts.maxOf { it.measure(loose).height }
-        val shown = shownPart.single().measure(loose)
-        val height = maxOf(tallest, shown.height)
-        layout(constraints.maxWidth, height) { shown.place(0, (height - shown.height) / 2) }
-    }
-}
-
-/** The popup's one button: [label] on show, [description] for screen readers. */
-private class NfcAction(val label: String, val description: String, val onClick: () -> Unit)
-
-/** What goes out by NFC right now, or that NFC is off ([text]), with its [action], which [focus] can focus. */
-@Composable
-private fun NfcPopup(text: String, action: NfcAction, focus: FocusRequester? = null) {
-    Snackbar(
-        action = {
-            TextButton(
-                onClick = action.onClick,
-                colors = ButtonDefaults.textButtonColors(contentColor = SnackbarDefaults.actionColor),
-                modifier = (if (focus != null) Modifier.focusRequester(focus) else Modifier).semantics { contentDescription = action.description },
-            ) { Text(action.label) }
-        },
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Icon(Icons.Filled.Share, contentDescription = null)
-            Text(text)
+        ) {
+            // Both labels are laid out, so the button keeps its size; only the one that applies shows.
+            Box(contentAlignment = Alignment.Center) {
+                NfcLabel(sharing = true, shown = on)
+                NfcLabel(sharing = false, shown = !on)
+            }
+        }
+        // Stays composed while empty: screen readers announce a change of a node they know.
+        Box(Modifier.fillMaxWidth().liveArea()) {
+            if (!nfcOn) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        stringResource(R.string.codes_nfc_off),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f).padding(start = 12.dp),
+                    )
+                    TextButton(onClick = onTurnOn, modifier = Modifier.semantics { contentDescription = turnOnDescription }) {
+                        Text(stringResource(R.string.codes_nfc_turn_on))
+                    }
+                }
+            }
         }
     }
 }
 
+/** "Sharing by NFC" with the NFC icon, or "Share by NFC"; when not [shown], it only takes its room. */
 @Composable
-private fun NfcStartButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    OutlinedButton(onClick = onClick, modifier = modifier.fillMaxWidth()) {
-        Text(stringResource(R.string.codes_nfc_start))
+private fun NfcLabel(sharing: Boolean, shown: Boolean) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = if (shown) Modifier else Modifier.alpha(0f).clearAndSetSemantics {},
+    ) {
+        if (sharing) {
+            Icon(painterResource(R.drawable.ic_nfc), contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
+            Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+        }
+        Text(stringResource(if (sharing) R.string.codes_nfc_sharing else R.string.codes_nfc_start), textAlign = TextAlign.Center)
     }
 }
 
@@ -562,12 +626,6 @@ private fun openNfcSettings(context: Context) {
         }
     }
 }
-
-/** How long the NFC announcer line is silent before it speaks, so the same words again are said again. */
-private const val ANNOUNCE_SILENCE_MILLIS = 500L
-
-/** How long the NFC announcer line holds its words: long enough for screen readers to pick them up. */
-private const val ANNOUNCE_HOLD_MILLIS = 2_000L
 
 /** The team code must never be captured: no screenshots, no recents preview while it is shown. */
 @Composable

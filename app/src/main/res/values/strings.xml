@@ -153,11 +153,11 @@
     <string name="codes_team_warning">Anyone with the code acts as the team.</string>
     <string name="codes_team_share">Share or print the team code</string>
     <string name="codes_nfc_start">Share by NFC</string>
-    <string name="codes_nfc_guest_on">Guest code via NFC</string>
-    <string name="codes_nfc_team_on">Team code via NFC</string>
-    <string name="codes_nfc_stop">Stop</string>
-    <string name="codes_nfc_stop_description">Stop sharing by NFC</string>
-    <string name="codes_nfc_stopped">Sharing by NFC stopped</string>
+    <string name="codes_nfc_sharing">Sharing by NFC</string>
+    <string name="codes_team_show">Show the team code</string>
+    <string name="codes_nfc_read_warning">Read the warning</string>
+    <string name="codes_nfc_state_on">On</string>
+    <string name="codes_nfc_state_off">Off</string>
     <string name="codes_nfc_off">NFC is off</string>
     <string name="codes_nfc_turn_on">Turn on</string>
     <string name="codes_nfc_turn_on_description">Turn on NFC</string>
