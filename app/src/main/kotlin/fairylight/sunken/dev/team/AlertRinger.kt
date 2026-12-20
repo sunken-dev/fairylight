@@ -115,10 +115,7 @@ class AlertRinger(
         else -> null
     }
 
-    private fun lowestAudibleAlarmVolume(): Int {
-        val min = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) audio.getStreamMinVolume(AudioManager.STREAM_ALARM) else 0
-        return min.coerceAtLeast(1)
-    }
+    private fun lowestAudibleAlarmVolume(): Int = lowestAudibleAlarmVolume(audio)
 
     private fun raiseVolume(volume: Int) {
         if (volumeBefore == null) volumeBefore = audio.getStreamVolume(AudioManager.STREAM_ALARM)
@@ -191,4 +188,10 @@ class AlertRinger(
         private val VIBRATION = longArrayOf(0, 600, 300, 600, 300, 600)
         private const val NOTIFICATION_ID = 4
     }
+}
+
+/** The quietest alarm volume step that still makes a sound. */
+internal fun lowestAudibleAlarmVolume(audio: AudioManager): Int {
+    val min = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) audio.getStreamMinVolume(AudioManager.STREAM_ALARM) else 0
+    return min.coerceAtLeast(1)
 }
