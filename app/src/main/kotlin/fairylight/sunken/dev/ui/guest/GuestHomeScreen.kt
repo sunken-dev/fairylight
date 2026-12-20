@@ -1,5 +1,6 @@
 package fairylight.sunken.dev.ui.guest
 
+import androidx.compose.runtime.mutableIntStateOf
 import fairylight.sunken.dev.ui.common.screenTitle
 import androidx.compose.ui.semantics.heading
 import fairylight.sunken.dev.ui.common.transparentBarColors
@@ -404,10 +405,14 @@ private fun StatusArea(
     }
 }
 
-/** Where [MessagesAndWarning] last left room for what is laid over it, from its top. */
+/**
+ * Where [MessagesAndWarning] last left room for what is laid over it, from its top. State, so the
+ * status area places those again whenever it moves them, also when only it was measured again
+ * (a status card that grows).
+ */
 private class StatusPlaces {
-    var aboveTop = 0
-    var middleTop = 0
+    var aboveTop by mutableIntStateOf(0)
+    var middleTop by mutableIntStateOf(0)
 }
 
 /**
