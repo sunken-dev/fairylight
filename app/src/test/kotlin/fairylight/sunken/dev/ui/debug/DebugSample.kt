@@ -14,6 +14,7 @@ import fairylight.sunken.dev.setup.SetupStatus
 import fairylight.sunken.dev.setup.VendorFamily
 import fairylight.sunken.dev.team.AlertPrefs
 import fairylight.sunken.dev.team.AlertSound
+import fairylight.sunken.dev.team.AudioFocus
 import fairylight.sunken.dev.team.RingingHow
 import fairylight.sunken.dev.team.RingingState
 import fairylight.sunken.dev.wifi.AwareSessions
@@ -52,7 +53,7 @@ internal object DebugSample {
         power = PowerFacts(batteryPercent = 54, charging = false, powerSave = true, deviceIdle = false, standbyBucket = 10, backgroundRestricted = false),
         alarm = AlarmFacts(
             prefs = AlertPrefs(sound = AlertSound.ALARM_VOLUME, soundUri = "content://media/internal/audio/media/11"),
-            ringing = RingingState(RingingHow.NOTIFICATION_SOUND, audioFocusGranted = false),
+            ringing = RingingState(RingingHow.NOTIFICATION_SOUND, audioFocus = AudioFocus.REFUSED),
             alarmVolume = 3,
             alarmVolumeMax = 7,
             ringerMode = AudioManager.RINGER_MODE_VIBRATE,

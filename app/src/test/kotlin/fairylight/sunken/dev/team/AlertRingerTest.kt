@@ -211,6 +211,24 @@ class AlertRingerTest {
     }
 
     @Test
+    fun it_tells_when_it_got_audio_focus_but_no_sound_could_start() {
+        ShadowMediaPlayer.addException(DataSource.toDataSource(app, AlertRinger.appSound(app)), java.io.IOException("unreadable"))
+        var state = RingingState()
+        AlertRinger(app, onState = { state = it }).update(MessageId(1), place = null)
+        assertEquals(RingingState(RingingHow.NOTIFICATION_SOUND, audioFocus = AudioFocus.GRANTED_NOTHING_PLAYED), state)
+    }
+
+    @Test
+    fun it_tells_when_it_got_audio_focus_but_every_sound_failed_while_playing() {
+        var state = RingingState()
+        AlertRinger(app, prefs = { AlertPrefs(soundUri = chosen.toString()) }, onState = { state = it }).update(MessageId(1), place = null)
+        players.single().invokeErrorListener(MediaPlayer.MEDIA_ERROR_UNKNOWN, 0)
+        assertEquals(AudioFocus.GRANTED, state.audioFocus)
+        sound()!!.invokeErrorListener(MediaPlayer.MEDIA_ERROR_UNKNOWN, 0)
+        assertEquals(RingingState(RingingHow.NOTIFICATION_SOUND, audioFocus = AudioFocus.GRANTED_NOTHING_PLAYED), state)
+    }
+
+    @Test
     fun with_audio_focus_the_app_plays_and_the_notification_only_vibrates() {
         ringer.update(MessageId(1), place = null)
         assertNotNull(sound())
@@ -318,14 +336,14 @@ class AlertRingerTest {
         val ringer = AlertRinger(app, onState = { states += it })
 
         ringer.update(MessageId(1), place = "Bar")
-        assertEquals(RingingState(RingingHow.APP_SOUND, audioFocusGranted = true), states.last())
+        assertEquals(RingingState(RingingHow.APP_SOUND, audioFocus = AudioFocus.GRANTED), states.last())
 
         ringer.showMuted(MessageId(1), place = "Bar", teammate = null, ringsAgainAt = 0L)
         assertEquals(RingingHow.MUTED, states.last().how)
 
         refuseAudioFocus()
         ringer.update(MessageId(2), place = "Bar")
-        assertEquals(RingingState(RingingHow.NOTIFICATION_SOUND, audioFocusGranted = false), states.last())
+        assertEquals(RingingState(RingingHow.NOTIFICATION_SOUND, audioFocus = AudioFocus.REFUSED), states.last())
 
         ringer.update(null, place = null)
         assertEquals(RingingHow.QUIET, states.last().how)
@@ -351,7 +369,7 @@ class AlertRingerTest {
     fun it_tells_when_it_only_vibrates() {
         var state = RingingState()
         AlertRinger(app, prefs = { AlertPrefs(sound = AlertSound.VIBRATE_ONLY) }, onState = { state = it }).update(MessageId(1), place = "Bar")
-        assertEquals(RingingState(RingingHow.VIBRATION, audioFocusGranted = null), state)
+        assertEquals(RingingState(RingingHow.VIBRATION, audioFocus = null), state)
     }
 
     @Test

@@ -14,6 +14,7 @@ import fairylight.sunken.dev.setup.SetupStatus
 import fairylight.sunken.dev.setup.VendorFamily
 import fairylight.sunken.dev.team.AlertPrefs
 import fairylight.sunken.dev.team.AlertSound
+import fairylight.sunken.dev.team.AudioFocus
 import fairylight.sunken.dev.team.RingingHow
 import fairylight.sunken.dev.team.RingingState
 import fairylight.sunken.dev.wifi.AwareSessions
@@ -101,6 +102,14 @@ class DebugSectionsTest {
         assertEquals("vibrate", alarm["ringer mode"])
         assertEquals("alarms only", alarm["do not disturb"])
         assertEquals("alert_ringing low, alerts_app_sound high", alarm["ringing channels"])
+    }
+
+    @Test
+    fun the_alarm_part_tells_when_audio_focus_was_granted_but_nothing_played() {
+        val sample = facts()
+        val ringing = RingingState(RingingHow.NOTIFICATION_SOUND, audioFocus = AudioFocus.GRANTED_NOTHING_PLAYED)
+        val alarm = debugSections(sample.copy(alarm = sample.alarm.copy(ringing = ringing))).lines(DebugTopic.ALARM)
+        assertEquals("granted, nothing played", alarm["audio focus"])
     }
 
     @Test

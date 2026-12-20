@@ -314,16 +314,19 @@ class AlertRinger(
      */
     private fun playSound(sound: Uri): Boolean {
         stopSound()
-        val granted = audio.requestAudioFocus(focus) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
-        report(state.copy(audioFocusGranted = granted))
-        if (!granted) return false
+        if (audio.requestAudioFocus(focus) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
+            report(state.copy(audioFocus = AudioFocus.REFUSED))
+            return false
+        }
         val fallback = appSound(context)
         val started = start(sound) ?: if (sound != fallback) start(fallback) else null
         if (started == null) {
             audio.abandonAudioFocusRequest(focus)
+            report(state.copy(audioFocus = AudioFocus.GRANTED_NOTHING_PLAYED))
             return false
         }
         player = started
+        report(state.copy(audioFocus = AudioFocus.GRANTED))
         return true
     }
 
@@ -355,6 +358,7 @@ class AlertRinger(
         val fallback = appSound(context)
         if (playingSound != fallback && playSound(fallback)) return
         stopSound()
+        if (state.audioFocus == AudioFocus.GRANTED) report(state.copy(audioFocus = AudioFocus.GRANTED_NOTHING_PLAYED))
         val ring = shown ?: return
         if (post(ring, ensureSoundChannel(ring.soundUri), onlyAlertOnce = false)) report(state.copy(how = RingingHow.NOTIFICATION_SOUND))
     }
@@ -416,8 +420,18 @@ enum class RingingHow {
     NOT_ALLOWED,
 }
 
-/** What [AlertRinger] does, for the debug screen; [audioFocusGranted] is the answer to its last request, null before the first. */
-data class RingingState(val how: RingingHow = RingingHow.QUIET, val audioFocusGranted: Boolean? = null)
+/** What [AlertRinger] does, for the debug screen; [audioFocus] is how its last try to play the sound went, null before the first. */
+data class RingingState(val how: RingingHow = RingingHow.QUIET, val audioFocus: AudioFocus? = null)
+
+/** How the app's last try to play the alert sound itself went. */
+enum class AudioFocus {
+    GRANTED,
+
+    /** Android granted audio focus, but no sound could play, so the notification carries the sound. */
+    GRANTED_NOTHING_PLAYED,
+
+    REFUSED,
+}
 
 /** The quietest alarm volume step that still makes a sound. */
 internal fun lowestAudibleAlarmVolume(audio: AudioManager): Int {
