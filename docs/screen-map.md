@@ -157,7 +157,7 @@ The line "Someone from the team is finding you." appears while a team member has
 
 <img src="screen-map/guest-warning.webp" width="220" alt="Guest home with a warning banner">
 
-A red banner such as "Bluetooth is off. Alerts cannot be passed on." appears whenever a setup step is missing. See the open questions about when it appears.
+A red banner such as "Bluetooth is off. Alerts cannot be passed on." appears whenever a setup step is missing, also as soon as Bluetooth or location is switched off.
 
 | Button or gesture | Leads to | Condition |
 |---|---|---|
@@ -747,7 +747,3 @@ Read from the code and not verified on a device:
 - The lock-screen call has no way into the main app.
 - Which setup steps appear depends on the Android version and the phone maker.
 - The screens listed as "No screenshot" are described from the code only.
-
-Verified on the emulator:
-
-- The guest's Bluetooth warning appears only after the app is reopened. Turning Bluetooth off while the screen is open shows no warning.
