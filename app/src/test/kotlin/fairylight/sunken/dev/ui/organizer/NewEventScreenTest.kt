@@ -28,8 +28,6 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
-import androidx.compose.ui.test.hasAnyChild
-import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.hasClickAction
@@ -306,10 +304,15 @@ class NewEventScreenTest {
         rule.onNode(helpPoint("None")).assertIsSelected()
     }
 
-    private fun openEndPicker(button: SemanticsMatcher) {
-        val vm = newViewModel()
+    private fun openEndPicker(button: SemanticsMatcher, end: Long = 3_600_000L) {
+        val vm = newViewModel(end = end)
         rule.setContent { FairylightTheme { NewEventScreen(vm, deviceSecure = { true }, onCreated = {}, onBack = {}) } }
         rule.onNode(button and hasClickAction()).performScrollTo().performClick()
+    }
+
+    private companion object {
+        /** Thursday, January 29, 1970, 12:00 UTC: in the month's fifth week. */
+        const val LATE_IN_JANUARY = 28 * 86_400_000L + 12 * 3_600_000L
     }
 
     private fun assertInside(inner: androidx.compose.ui.unit.DpRect, outer: androidx.compose.ui.unit.DpRect, what: String) {
@@ -320,13 +323,37 @@ class NewEventScreenTest {
     @Test
     @org.robolectric.annotation.Config(qualifiers = "w914dp-h411dp-land")
     @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
-    fun held_sideways_the_end_date_opens_as_a_typed_date_of_the_chosen_day_above_the_buttons() {
-        openEndPicker(hasText("1970", substring = true))
+    fun held_sideways_the_end_date_opens_as_a_calendar_scrolled_to_the_chosen_day_above_the_buttons() {
+        assertChosenDayOpensInViewAboveTheButtons()
+    }
+
+    @Test
+    @org.robolectric.annotation.Config(qualifiers = "w914dp-h357dp-land")
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun held_sideways_on_a_low_screen_the_chosen_day_still_opens_above_the_buttons() {
+        assertChosenDayOpensInViewAboveTheButtons()
+    }
+
+    private fun assertChosenDayOpensInViewAboveTheButtons() {
+        openEndPicker(hasText("1970", substring = true), end = LATE_IN_JANUARY)
 
         val cancel = rule.onNodeWithText("Cancel").assertIsDisplayed().getBoundsInRoot()
-        val typed = rule.onNode(hasSetTextAction() and hasAnyAncestor(isDialog()) and hasText("01/01/1970", substring = true)).assertIsDisplayed().getBoundsInRoot()
-        assertTrue("$typed above $cancel", typed.bottom <= cancel.top)
-        rule.onNode(hasContentDescription("Switch to calendar input mode")).assertIsDisplayed()
+        val chosen = rule.onNode(hasText("January 29, 1970", substring = true) and hasClickAction()).assertIsDisplayed().getBoundsInRoot()
+        assertTrue("$chosen above $cancel", chosen.bottom <= cancel.top)
+        rule.onNode(hasSetTextAction() and hasAnyAncestor(isDialog())).assertDoesNotExist()
+        rule.onNodeWithText("Select date").assertDoesNotExist()
+        rule.onNode(hasContentDescription("Switch to text input mode")).assertExists()
+    }
+
+    @Test
+    @org.robolectric.annotation.Config(qualifiers = "w914dp-h411dp-land")
+    fun held_sideways_switching_to_typing_waits_for_a_tap_on_the_field() {
+        openEndPicker(hasText("1970", substring = true))
+
+        rule.onNode(hasContentDescription("Switch to text input mode")).performScrollTo().performClick()
+
+        rule.onNode(hasSetTextAction() and hasAnyAncestor(isDialog())).assertExists()
+        rule.onNode(hasSetTextAction() and hasAnyAncestor(isDialog()) and isFocused()).assertDoesNotExist()
     }
 
     @Test
@@ -343,10 +370,9 @@ class NewEventScreenTest {
     @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
     fun held_sideways_the_last_week_of_the_month_scrolls_clear_of_the_date_buttons() {
         openEndPicker(hasText("1970", substring = true))
-        rule.onNode(hasContentDescription("Switch to calendar input mode")).performClick()
 
         val cancel = rule.onNodeWithText("Cancel").assertIsDisplayed().getBoundsInRoot()
-        val calendar = rule.onNode(hasScrollAction() and hasAnyChild(hasText("Select date")))
+        val calendar = rule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange) and hasAnyAncestor(isDialog()))
         assertTrue("the calendar ends above the buttons", calendar.getBoundsInRoot().bottom <= cancel.top)
         calendar.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 10_000f) }
         val lastDay = rule.onNode(hasText("January 31, 1970", substring = true) and hasClickAction()).assertIsDisplayed().getBoundsInRoot()
