@@ -25,6 +25,7 @@ import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -85,6 +86,38 @@ class SetupStatusHolderTest {
         holder.refresh()
 
         assertEquals(SetupStep.READY, holder.step)
+    }
+
+    @Test
+    fun losing_focus_reads_nothing_but_a_confirmed_vendor_step_does() {
+        val holder = holderWithEverythingElseDone()
+        power.setIgnoringBatteryOptimizations(app.packageName, true)
+        holder.refreshIfStale(windowFocused = false, vendorStepConfirmed = false)
+        assertEquals(SetupStep.READY, holder.step)
+        power.setIgnoringBatteryOptimizations(app.packageName, false)
+
+        holder.refreshIfStale(windowFocused = false, vendorStepConfirmed = false)
+        assertEquals(SetupStep.READY, holder.step)
+        holder.refreshIfStale(windowFocused = false, vendorStepConfirmed = true)
+
+        assertEquals(SetupStep.BATTERY, holder.step)
+    }
+
+    @Test
+    fun the_status_is_read_at_once_even_before_the_window_has_focus() {
+        everythingElseDone()
+        val checker = SetupChecker(app)
+        lateinit var holder: SetupStatusHolder
+        rule.setContent {
+            val window = LocalWindowInfo.current
+            val unfocused = remember(window) { object : WindowInfo by window { override val isWindowFocused get() = false } }
+            CompositionLocalProvider(LocalWindowInfo provides unfocused) {
+                holder = rememberSetupStatus(checker, settings)
+            }
+        }
+        rule.waitForIdle()
+
+        assertNotNull(holder.status)
     }
 
     @Test
