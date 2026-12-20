@@ -145,11 +145,11 @@ class AppContainer(
     private val ownAlertOpen: () -> Boolean = { advertisesOpenCall(realTracker.state.value, clock.nowMillis()) }
     private val ownAnchorZone: () -> ZoneId? = { anchorZone.value }
 
-    /** Logs a radio's line to logcat and to the technical log under [area]. */
+    /** Logs a radio's line to logcat and to the technical log under [area], scrubbed once for both. */
     private fun radioLog(area: String): (String) -> Unit = { line ->
         val safe = Redaction.scrub(line)
         Log.i(LOG_TAG, safe)
-        techLog.log(area, safe)
+        techLog.logScrubbed(area, safe)
     }
 
     /** The phone's Bluetooth radio; idle until [startRadio] (setup done, permissions granted). */

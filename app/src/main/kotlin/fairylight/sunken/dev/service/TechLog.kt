@@ -27,10 +27,19 @@ class TechLog(
     private val previous = File(dir, "tech.1.log")
     private val scope = CoroutineScope(SupervisorJob() + writer)
 
+    /** Logs [message] after [Redaction.scrub], which runs on the writer, not on the caller's thread. */
     fun log(tag: String, message: String) {
-        val line = "${Instant.ofEpochMilli(wallClock())} $tag ${Redaction.scrub(message)}\n"
-        scope.launch { append(line) }
+        val at = wallClock()
+        scope.launch { append(line(at, tag, Redaction.scrub(message))) }
     }
+
+    /** Logs [message] that has already passed [Redaction.scrub] as it is. */
+    fun logScrubbed(tag: String, message: String) {
+        val at = wallClock()
+        scope.launch { append(line(at, tag, message)) }
+    }
+
+    private fun line(at: Long, tag: String, message: String) = "${Instant.ofEpochMilli(at)} $tag $message\n"
 
     /** Deletes the log, e.g. when the phone leaves its event (it names messages and phones of it). */
     fun clear() {
