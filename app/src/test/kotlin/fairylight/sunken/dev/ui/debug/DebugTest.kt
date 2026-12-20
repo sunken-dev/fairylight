@@ -27,6 +27,7 @@ import fairylight.core.ble.Trend
 import fairylight.sunken.dev.ui.theme.FairylightTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.requiredHeight
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
@@ -111,6 +112,18 @@ class DebugTest {
 
         rule.onNodeWithText("No Fairylight device heard in the last 30 seconds.").assertExists()
         rule.onNodeWithText("No messages yet.").assertExists()
+    }
+
+    @Test
+    fun held_sideways_the_technical_state_is_beside_the_live_tools() {
+        rule.setContent {
+            FairylightTheme { Box(Modifier.requiredSize(900.dp, 400.dp)) { DebugContent(sampleUi, onFollow = {}, sharing = false, onShare = {}) } }
+        }
+
+        val live = rule.onNodeWithText("Devices in range").fetchSemanticsNode().boundsInRoot
+        val technical = rule.onNodeWithText("This phone").fetchSemanticsNode().boundsInRoot
+        assertTrue(technical.left >= live.right)
+        assertTrue(technical.top < live.bottom)
     }
 
     @Test

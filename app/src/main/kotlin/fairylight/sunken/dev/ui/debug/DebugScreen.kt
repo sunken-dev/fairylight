@@ -8,11 +8,14 @@ import android.Manifest
 import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -98,27 +101,55 @@ fun DebugScreen(viewModel: DebugViewModel, techLog: TechLog, onBack: () -> Unit)
     }
 }
 
-/** The live tools first (devices in range, the meter, the last messages), then this phone's technical state. */
+/**
+ * The live tools (devices in range, the meter, the last messages) first, then this phone's technical
+ * state; held sideways, the two side by side.
+ */
 @Composable
 internal fun DebugContent(ui: DebugUi, onFollow: (PeerId) -> Unit, sharing: Boolean, onShare: () -> Unit, modifier: Modifier = Modifier) {
     // Nothing until the first read, so the parts do not jump down when the technical state arrives.
     if (ui.sections.isEmpty()) return
-    LazyColumn(modifier, contentPadding = PaddingValues(16.dp)) {
-        item { Section(stringResource(R.string.debug_peers)) }
-        if (ui.peers.isEmpty()) item { Line(stringResource(R.string.debug_no_peers)) }
-        items(ui.peers, key = { it.peer.value }) { row -> PeerItem(row, onFollow = { onFollow(row.peer) }) }
-        ui.meterPeer?.let { peer ->
-            item { Section(stringResource(R.string.debug_meter, Redaction.shortId(peer.value))) }
-            item { MeterCard(trend = ui.trend, rssi = ui.peers.firstOrNull { it.peer == peer }?.rssi) }
-        }
-        item {
-            Block(stringResource(R.string.debug_messages), ui.messages.map(MessageRow::line).ifEmpty { listOf(stringResource(R.string.debug_no_messages)) })
-        }
-        items(ui.sections, key = { it.topic }) { section -> SectionBlock(section) }
-        item {
-            Button(onClick = onShare, enabled = !sharing, modifier = Modifier.padding(vertical = 16.dp)) {
-                Text(stringResource(R.string.debug_export))
+    val padding = PaddingValues(16.dp)
+    BoxWithConstraints(modifier) {
+        if (maxWidth > maxHeight) {
+            Row(Modifier.fillMaxSize()) {
+                LazyColumn(Modifier.weight(1f), contentPadding = padding) {
+                    liveTools(ui, onFollow)
+                    shareButton(sharing, onShare)
+                }
+                LazyColumn(Modifier.weight(1f), contentPadding = padding) { technicalState(ui) }
             }
+        } else {
+            LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
+                liveTools(ui, onFollow)
+                technicalState(ui)
+                shareButton(sharing, onShare)
+            }
+        }
+    }
+}
+
+private fun LazyListScope.liveTools(ui: DebugUi, onFollow: (PeerId) -> Unit) {
+    item { Section(stringResource(R.string.debug_peers)) }
+    if (ui.peers.isEmpty()) item { Line(stringResource(R.string.debug_no_peers)) }
+    items(ui.peers, key = { it.peer.value }) { row -> PeerItem(row, onFollow = { onFollow(row.peer) }) }
+    ui.meterPeer?.let { peer ->
+        item { Section(stringResource(R.string.debug_meter, Redaction.shortId(peer.value))) }
+        item { MeterCard(trend = ui.trend, rssi = ui.peers.firstOrNull { it.peer == peer }?.rssi) }
+    }
+    item {
+        Block(stringResource(R.string.debug_messages), ui.messages.map(MessageRow::line).ifEmpty { listOf(stringResource(R.string.debug_no_messages)) })
+    }
+}
+
+private fun LazyListScope.technicalState(ui: DebugUi) {
+    items(ui.sections, key = { it.topic }) { section -> SectionBlock(section) }
+}
+
+private fun LazyListScope.shareButton(sharing: Boolean, onShare: () -> Unit) {
+    item {
+        Button(onClick = onShare, enabled = !sharing, modifier = Modifier.padding(vertical = 16.dp)) {
+            Text(stringResource(R.string.debug_export))
         }
     }
 }
