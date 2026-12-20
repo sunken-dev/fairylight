@@ -152,9 +152,13 @@ class SetupScreenTest {
     }
 
     @Test
-    fun you_are_ready_counts_once_reached() {
+    fun you_are_ready_is_not_counted_as_a_step() {
         showStep(SetupStep.READY)
-        rule.onNodeWithText("Step 5 of 5").assertIsDisplayed()
+        rule.onNodeWithText("All steps done").assertIsDisplayed()
+
+        swipeToEarlier()
+
+        rule.onNodeWithText("Step 4 of 4").assertIsDisplayed()
     }
 
     @Test
