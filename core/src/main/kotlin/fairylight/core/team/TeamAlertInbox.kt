@@ -147,7 +147,8 @@ class TeamAlertInbox(
         if (env.id in byId) return
         var alert = TeamAlert(
             id = env.id,
-            zone = body.zone,
+            // Zone numbers count in the sender's event; without an event code that may not be this one.
+            zone = body.zone.takeIf { env.eventId != null },
             heardAtMillis = clock.nowMillis() - env.ageMillis,
             arrivedAtMillis = clock.nowMillis(),
             phase = TeamAlertPhase.NEW,

@@ -98,6 +98,12 @@ class TeamAlertInboxTest {
     }
 
     @Test
+    fun an_alert_without_event_code_gets_no_zone_name_of_this_event() {
+        inbox.onDelivered(guestAlert(1, eventId = null, zone = 2))
+        assertNull(only().zone, "its zone number may belong to another event")
+    }
+
+    @Test
     fun alert_without_event_code_is_listed_but_does_not_ring() {
         inbox.onDelivered(guestAlert(1, eventId = null))
         assertFalse(only().hasEventCode)
