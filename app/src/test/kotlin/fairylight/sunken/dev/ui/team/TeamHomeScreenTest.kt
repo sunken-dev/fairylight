@@ -355,11 +355,14 @@ class TeamHomeScreenTest {
     @Test
     @Config(qualifiers = "de-w360dp-h640dp")
     @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
-    fun the_free_or_busy_choice_keeps_its_whole_label_with_large_text() {
+    fun the_free_and_busy_choice_stays_half_and_half_with_large_text() {
         showLargeText(TeamUi.EMPTY.copy(monoNow = now))
         rule.onNode(hasText("Personen") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)).performClick()
 
-        assertNotCut("Beschäftigt")
+        val free = rule.onNodeWithText("Frei").getUnclippedBoundsInRoot()
+        val busy = rule.onNodeWithText("Beschäftigt").getUnclippedBoundsInRoot()
+        assertEquals((free.right - free.left).value, (busy.right - busy.left).value, 0.5f)
+        rule.onNodeWithText("Beschäftigt").assertIsDisplayed()
     }
 
     private fun largeText(content: @androidx.compose.runtime.Composable () -> Unit) {

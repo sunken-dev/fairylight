@@ -74,6 +74,7 @@ internal fun TeamToolsTab(team: TeamCode, ui: TeamUi, actions: TeamActions, top:
                 label = { busy -> stringResource(if (busy) R.string.team_busy else R.string.team_free) },
                 onSelect = actions.setBusy,
                 modifier = Modifier.fillMaxWidth(),
+                equalWidth = true,
             )
         }
         item { SectionTitle(stringResource(R.string.team_status_title)) }
