@@ -21,6 +21,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.core.app.ActivityCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -34,7 +35,10 @@ import fairylight.sunken.dev.setup.SetupStep
 import fairylight.sunken.dev.setup.nextStep
 import kotlinx.coroutines.launch
 
-/** Current setup status, re-checked on every resume and every minute while the app is in front. */
+/**
+ * Current setup status, read from Android each time: on every resume, whenever the window regains
+ * focus (after the notification shade or a pop-up over the app) and every minute while the app is in front.
+ */
 class SetupStatusHolder(private val checker: SetupChecker) {
     var status by mutableStateOf<SetupStatus?>(null)
         private set
@@ -55,6 +59,10 @@ fun rememberSetupStatus(checker: SetupChecker, settings: SettingsRepository): Se
     LifecycleResumeEffect(holder, vendorConfirmed) {
         holder.refresh(vendorConfirmed)
         onPauseOrDispose { }
+    }
+    val windowFocused = LocalWindowInfo.current.isWindowFocused
+    LaunchedEffect(holder, vendorConfirmed, windowFocused) {
+        if (windowFocused) holder.refresh(vendorConfirmed)
     }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(holder, vendorConfirmed, lifecycle) {
