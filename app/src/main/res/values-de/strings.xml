@@ -603,7 +603,7 @@
     </string-array>
     <string name="call_teammates_button">Alarm geben</string>
     <string name="tab_new">Neu</string>
-    <string name="settings_alert_settings">Alarmton</string>
+    <string name="settings_alert_settings">Ton für Alarme</string>
     <string name="settings_alert_settings_summary">Ton, Lautstärke und Lautlos-Modus</string>
     <string name="settings_alert_tone">Ton</string>
     <string name="settings_silent_mode">Lautlos-Modus</string>
