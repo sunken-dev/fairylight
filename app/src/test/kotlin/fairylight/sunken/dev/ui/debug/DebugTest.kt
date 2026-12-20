@@ -88,6 +88,19 @@ class DebugTest {
     }
 
     @Test
+    fun a_phone_in_range_shows_only_a_short_id() {
+        rule.setContent { FairylightTheme { PeerItem(PeerRow(PeerId(0x1234abcd), rssi = -61, secondsSinceSync = null), onFollow = {}) } }
+
+        rule.onNodeWithText("Device abcd").assertIsDisplayed()
+        rule.onNodeWithText("1234abcd", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun a_message_shows_only_the_short_id_of_its_origin() {
+        assertEquals("TeamPayload · 7s · from abcd · hops 2", MessageRow("TeamPayload", ageSeconds = 7, origin = 0x1234abcd, hops = 2).line())
+    }
+
+    @Test
     fun meter_card_says_the_trend_in_words() {
         val texts = mapOf(
             Trend.WARMER to "Warmer, getting closer",
@@ -115,7 +128,7 @@ class DebugTest {
             }
         }
 
-        rule.onNodeWithText("Device 0000002a").assertIsDisplayed()
+        rule.onNodeWithText("Device 002a").assertIsDisplayed()
         rule.onNodeWithText("-61 dBm · synced 12 seconds ago").assertIsDisplayed()
         rule.onNodeWithText("? dBm · never synced").assertIsDisplayed()
     }

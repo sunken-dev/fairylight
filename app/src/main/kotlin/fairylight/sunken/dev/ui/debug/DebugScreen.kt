@@ -43,6 +43,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fairylight.sunken.dev.BuildConfig
 import fairylight.sunken.dev.R
 import fairylight.core.aware.AwareStats
+import fairylight.sunken.dev.service.Redaction
 import fairylight.sunken.dev.service.TechLog
 import fairylight.sunken.dev.setup.hasUwb
 import fairylight.sunken.dev.setup.requiredPermissions
@@ -84,11 +85,11 @@ fun DebugScreen(viewModel: DebugViewModel, techLog: TechLog, onBack: () -> Unit)
             if (ui.peers.isEmpty()) item { Line(stringResource(R.string.debug_no_peers)) }
             items(ui.peers, key = { it.peer.value }) { row -> PeerItem(row, onFollow = { viewModel.followWithMeter(row.peer) }) }
             ui.meterPeer?.let { peer ->
-                item { Section(stringResource(R.string.debug_meter, "%08x".format(peer.value))) }
+                item { Section(stringResource(R.string.debug_meter, Redaction.shortId(peer.value))) }
                 item { MeterCard(trend = ui.trend, rssi = ui.peers.firstOrNull { it.peer == peer }?.rssi) }
             }
             item { Section(stringResource(R.string.debug_messages)) }
-            items(ui.messages) { m -> Line("${m.type} · ${m.ageSeconds}s · from %08x · hops ${m.hops}".format(m.origin)) }
+            items(ui.messages) { m -> Line(m.line()) }
             item { Section(stringResource(R.string.debug_device)) }
             item { Line(deviceInfo(context)) }
             item {
@@ -142,7 +143,7 @@ private suspend fun shareLog(context: Context, techLog: TechLog) {
 @Suppress("unused")
 private val keepManifestImport = Manifest.permission.BLUETOOTH
 
-/** One phone in range: its id, signal and when it last synced; tapping follows it with the meter. */
+/** One phone in range: its short id, signal and when it last synced; tapping follows it with the meter. */
 @Composable
 internal fun PeerItem(row: PeerRow, onFollow: () -> Unit) {
     val signal = row.rssi?.toString() ?: "?"
@@ -154,5 +155,5 @@ internal fun PeerItem(row: PeerRow, onFollow: () -> Unit) {
             )
         },
         modifier = Modifier.clickable(role = Role.Button, onClickLabel = stringResource(R.string.debug_follow), onClick = onFollow),
-    ) { Text(stringResource(R.string.debug_peer, "%08x".format(row.peer.value))) }
+    ) { Text(stringResource(R.string.debug_peer, Redaction.shortId(row.peer.value))) }
 }
