@@ -342,6 +342,7 @@ class AppContainer(
                 onBusy = { busy -> settings.setTeamBusy(code.event.eventId, busy) },
                 // Read from storage each time: the stored choice must count even for the first heartbeat after a start.
                 battery = { if (settings.shareBattery.first()) fairylight.sunken.dev.team.readBattery(context) else null },
+                keepAwake = { timeout -> fairylight.sunken.dev.team.keepAwake(context, timeout) },
             )
         },
         onEventLeft = {

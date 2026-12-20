@@ -134,10 +134,14 @@ class TeamSessionTest {
         var slept = 0L
         val clock = MonotonicClock { testScheduler.currentTime + slept }
         val world = World(this)
+        val guestNode = world.node(1)
+        world.air.link(PeerId(1), PeerId(2))
         val session = TeamSession(team, world.node(2), backgroundScope, clock, reporterName = { "Kim" }, fallbackName = { "Team" }, random = Random(1), memberId = 1,
             wallClock = { wallStart + testScheduler.currentTime })
-        val alert = fairylight.core.MessageId(5)
-        session.mute(alert)
+        runCurrent()
+        val alert = guestNode.send(GuestAlert(ZoneId(1)), eventId)
+        runCurrent()
+        session.mute(alert.id)
         runCurrent()
 
         slept = MUTE_MILLIS
@@ -150,15 +154,99 @@ class TeamSessionTest {
     @Test
     fun muting_again_while_muted_keeps_the_first_minute() = runTest {
         val world = World(this)
+        val guestNode = world.node(1)
+        world.air.link(PeerId(1), PeerId(2))
         val session = session(world, world.node(2), "Kim")
-        val alert = fairylight.core.MessageId(5)
-        session.mute(alert)
+        runCurrent()
+        val alert = guestNode.send(GuestAlert(ZoneId(1)), eventId)
+        runCurrent()
+        session.mute(alert.id)
         advanceTimeBy(30_000)
-        session.mute(alert)
+        session.mute(alert.id)
         advanceTimeBy(MUTE_MILLIS - 30_000)
         runCurrent()
 
         assertEquals(emptySet<fairylight.core.MessageId>(), session.muted.value)
+    }
+
+    /** Wake locks taken by a session: their timeouts, and how many are still held. */
+    private class Locks {
+        val timeouts = mutableListOf<Long>()
+        var held = 0
+        fun take(timeout: Long): AutoCloseable {
+            timeouts += timeout
+            held++
+            var open = true
+            return AutoCloseable { if (open) { open = false; held-- } }
+        }
+    }
+
+    private fun TestScope.mutingSession(world: World, locks: Locks, seed: Int = 1, name: String = "Kim") =
+        TeamSession(team, world.node(1 + seed), backgroundScope, world.clock, reporterName = { name }, fallbackName = { "Team" }, random = Random(seed), memberId = seed.toLong(),
+            wallClock = { wallStart + testScheduler.currentTime }, keepAwake = locks::take)
+
+    @Test
+    fun the_phone_stays_awake_while_muted_and_lets_go_when_it_rings_again() = runTest {
+        val world = World(this)
+        val guestNode = world.node(1)
+        world.air.link(PeerId(1), PeerId(2))
+        val locks = Locks()
+        val session = mutingSession(world, locks)
+        runCurrent()
+        val alert = guestNode.send(GuestAlert(ZoneId(1)), eventId)
+        runCurrent()
+
+        session.mute(alert.id)
+        runCurrent()
+        val heldWhileMuted = locks.held
+        advanceTimeBy(MUTE_MILLIS)
+        runCurrent()
+
+        assertEquals(1, heldWhileMuted)
+        assertTrue("the lock times out on its own a little after the minute", locks.timeouts.single() in MUTE_MILLIS..MUTE_MILLIS + 10_000)
+        assertEquals(0, locks.held)
+    }
+
+    @Test
+    fun a_mute_ends_at_once_and_lets_the_phone_sleep_when_someone_is_coming() = runTest {
+        val world = World(this)
+        val guestNode = world.node(1)
+        world.air.link(PeerId(1), PeerId(2))
+        world.air.link(PeerId(1), PeerId(3))
+        world.air.link(PeerId(2), PeerId(3))
+        val locks = Locks()
+        val kim = mutingSession(world, locks, seed = 1)
+        val sam = session(world, world.node(3), "Sam", seed = 2)
+        runCurrent()
+        val alert = guestNode.send(GuestAlert(ZoneId(1)), eventId)
+        runCurrent()
+        kim.mute(alert.id)
+        runCurrent()
+
+        sam.imComing(alert.id)
+        runCurrent()
+
+        assertEquals(0, locks.held)
+        assertEquals(emptySet<fairylight.core.MessageId>(), kim.muted.value)
+    }
+
+    @Test
+    fun closing_the_session_lets_the_phone_sleep() = runTest {
+        val world = World(this)
+        val guestNode = world.node(1)
+        world.air.link(PeerId(1), PeerId(2))
+        val locks = Locks()
+        val session = mutingSession(world, locks)
+        runCurrent()
+        val alert = guestNode.send(GuestAlert(ZoneId(1)), eventId)
+        runCurrent()
+        session.mute(alert.id)
+        runCurrent()
+
+        session.close()
+        runCurrent()
+
+        assertEquals(0, locks.held)
     }
 
     @Test

@@ -46,6 +46,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.flow.first
 import java.security.SecureRandom
 import kotlin.random.Random
 import kotlin.random.asKotlinRandom
@@ -82,6 +84,8 @@ class TeamSession(
     private val onBusy: suspend (Boolean) -> Unit = {},
     /** This phone's battery for its heartbeat; null when unknown or not shared (Settings). */
     private val battery: suspend () -> BatteryLevel? = { null },
+    /** Keeps the CPU running for at most the given time or until closed, so a timer also ends on time with the screen off. */
+    private val keepAwake: (timeoutMillis: Long) -> AutoCloseable = { AutoCloseable {} },
     /** Phones this one hears right now, with signal strength, for the network heartbeat. */
     private val neighbours: () -> Map<PeerId, Int> = { emptyMap() },
     /** An anchor got a new zone from a team member (via its beacon code), assigned at the given sender time. */
@@ -149,8 +153,8 @@ class TeamSession(
     /**
      * Stops this phone ringing for [alertId] for [MUTE_MILLIS]; the other phones ring on. Afterwards
      * it rings again only if the alert still needs someone (open and nobody coming, see ringPlans).
-     * Timed on [clock], which counts on in deep sleep, so the wait ends at most
-     * [ESCALATION_RECHECK_MILLIS] after the phone wakes past the minute.
+     * The CPU is kept awake ([keepAwake]) while the mute lasts, so the minute also ends on time with
+     * the screen off; the mute ends early once the alert no longer rings (someone is coming, resolved).
      */
     fun mute(alertId: MessageId) {
         var added = false
@@ -160,13 +164,21 @@ class TeamSession(
         }
         if (!added) return
         val until = clock.nowMillis() + MUTE_MILLIS
+        val awake = keepAwake(MUTE_MILLIS + MUTE_WAKE_MARGIN_MILLIS)
         scope.launch {
-            while (true) {
-                val left = until - clock.nowMillis()
-                if (left <= 0) break
-                delay(minOf(left, ESCALATION_RECHECK_MILLIS))
+            try {
+                while (true) {
+                    val left = until - clock.nowMillis()
+                    if (left <= 0) break
+                    val stoppedRinging = withTimeoutOrNull(minOf(left, ESCALATION_RECHECK_MILLIS)) {
+                        inbox.alerts.first { alerts -> alerts.none { it.id == alertId && it.rings } }
+                    }
+                    if (stoppedRinging != null) break
+                }
+            } finally {
+                awake.close()
+                _muted.update { it - alertId }
             }
-            _muted.update { it - alertId }
         }
     }
 
@@ -564,5 +576,6 @@ class TeamSession(
         const val HEARTBEAT_JITTER_MILLIS = 30_000L
         const val FIRST_HEARTBEAT_JITTER_MILLIS = 10_000L
         const val SECOND_HEARTBEAT_MILLIS = 90_000L
+        const val MUTE_WAKE_MARGIN_MILLIS = 5_000L
     }
 }

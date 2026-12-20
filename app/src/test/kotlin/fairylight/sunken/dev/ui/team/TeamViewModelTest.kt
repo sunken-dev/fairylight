@@ -125,11 +125,19 @@ class TeamViewModelTest {
 
     @Test
     fun mute_quiets_this_phone_for_the_alert_and_the_screen_shows_it() = runTest(dispatcher) {
-        val (session, _) = sessionWithNode(eventId = 8)
+        val clock = MonotonicClock { testScheduler.currentTime }
+        val air = InMemoryAir()
+        val node = MeshNode(PeerId(1), air.radioFor(PeerId(1)), MeshStore(clock), backgroundScope)
+        val guest = MeshNode(PeerId(2), air.radioFor(PeerId(2)), MeshStore(clock), backgroundScope)
+        air.link(PeerId(1), PeerId(2))
+        val team = EventKeys.newEvent(EventInfo(EventId(8), "Party", 0, 10 * hour, 1, listOf("Bar")))
+        val session = TeamSession(team, node, backgroundScope, clock, reporterName = { "Kim" }, fallbackName = { "Team" }, memberId = 11L)
         val vm = holdingViewModel(session, backgroundScope)
         val shown = mutableListOf<TeamUi>()
         backgroundScope.launch { vm.ui.collect { shown += it } }
-        val call = fairylight.core.MessageId(9)
+        runCurrent()
+        val call = guest.send(fairylight.core.GuestAlert(ZoneId(0)), EventId(8)).id
+        runCurrent()
 
         vm.mute(call)
         runCurrent()
