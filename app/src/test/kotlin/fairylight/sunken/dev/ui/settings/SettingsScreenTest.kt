@@ -243,7 +243,7 @@ class SettingsScreenTest {
     @Config(qualifiers = "de")
     fun in_german_the_wifi_toggle_says_phones_reach_phones_further_away() {
         show(EventSettingsState.GUEST, wifiRangeExtender = SwitchSetting(true))
-        rule.onNodeWithText("Handys geben Alarme auch über WLAN weiter und erreichen so Handys, die weiter weg sind. Braucht etwas mehr Akku.")
+        rule.onNodeWithText("Reicht weiter. Braucht etwas mehr Akku.")
             .performScrollTo().assertExists()
     }
 
@@ -264,7 +264,7 @@ class SettingsScreenTest {
     @Test
     fun the_wifi_toggle_has_the_text_of_the_other_rows() {
         show(EventSettingsState.TEAM, shareBattery = SwitchSetting(true), wifiRangeExtender = SwitchSetting(true))
-        rule.onNodeWithText("Phones also pass alerts on over Wi-Fi and reach further. Uses a little more battery.").performScrollTo().assertExists()
+        rule.onNodeWithText("Reaches further. Uses a bit more battery.").performScrollTo().assertExists()
         val battery = rule.onNodeWithText("Share battery level", useUnmergedTree = true).performScrollTo().getBoundsInRoot().left
         val wifi = rule.onNodeWithText("Wi-Fi range extender", useUnmergedTree = true).performScrollTo().getBoundsInRoot().left
         val other = rule.onNodeWithText("Share the code", useUnmergedTree = true).performScrollTo().getBoundsInRoot().left
