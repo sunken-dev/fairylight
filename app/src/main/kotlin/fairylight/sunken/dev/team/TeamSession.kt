@@ -41,6 +41,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.security.SecureRandom
@@ -123,6 +124,17 @@ class TeamSession(
     val beaconId: Long get() = memberId
 
     @Volatile private var lastBeaconZoneAt = 0L
+
+    private val _silenced = MutableStateFlow<Set<MessageId>>(emptySet())
+
+    /** Calls this phone no longer rings for, though the team may not know yet; the other phones ring on. */
+    val silenced: StateFlow<Set<MessageId>> = _silenced.asStateFlow()
+
+    /** Stops this phone ringing for [alertId] at once, e.g. on the tap that resolves it. */
+    fun silence(alertId: MessageId) = _silenced.update { it + alertId }
+
+    /** Lets this phone ring for [alertId] again if it still needs someone. */
+    fun ringAgain(alertId: MessageId) = _silenced.update { it - alertId }
 
     private val _busy = MutableStateFlow(false)
     val busy: StateFlow<Boolean> = _busy.asStateFlow()

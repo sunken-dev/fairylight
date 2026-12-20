@@ -100,7 +100,7 @@ class MeshService : Service() {
                 if (session == null) {
                     flowOf(null)
                 } else {
-                    ringPlans(session.inbox.alerts, session.busy, now = container.clock::nowMillis)
+                    ringPlans(session.inbox.alerts, session.busy, session.silenced, now = container.clock::nowMillis)
                 }
             }
             .collect { plan ->

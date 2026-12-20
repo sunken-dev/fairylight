@@ -68,7 +68,7 @@ class EscalationTest {
         val alerts = MutableStateFlow(listOf(alert(1, heardAt = 0)))
         val busy = MutableStateFlow(true)
         val plans = mutableListOf<RingPlan?>()
-        backgroundScope.launch { ringPlans(alerts, busy, now = { testScheduler.currentTime }).collect { plans += it } }
+        backgroundScope.launch { ringPlans(alerts, busy, MutableStateFlow(emptySet()), now = { testScheduler.currentTime }).collect { plans += it } }
         testScheduler.runCurrent()
         assertEquals(listOf<RingPlan?>(null), plans)
         testScheduler.advanceTimeBy(ESCALATE_AFTER_MILLIS - 1)
@@ -83,12 +83,35 @@ class EscalationTest {
     }
 
     @Test
+    fun a_silenced_call_stops_ringing_at_once_while_other_calls_ring_on() = runTest {
+        val older = alert(1, heardAt = 0)
+        val newer = alert(2, heardAt = 1_000)
+        val silenced = MutableStateFlow(emptySet<MessageId>())
+        val plans = mutableListOf<RingPlan?>()
+        backgroundScope.launch { ringPlans(MutableStateFlow(listOf(older, newer)), MutableStateFlow(false), silenced, now = { testScheduler.currentTime }).collect { plans += it } }
+        testScheduler.runCurrent()
+        assertEquals(newer, plans.last()?.alert)
+
+        silenced.value = setOf(newer.id)
+        testScheduler.runCurrent()
+        assertEquals("the other open call rings on", older, plans.last()?.alert)
+
+        silenced.value = setOf(newer.id, older.id)
+        testScheduler.runCurrent()
+        assertNull(plans.last())
+
+        silenced.value = setOf(older.id)
+        testScheduler.runCurrent()
+        assertEquals("rings again once no longer silenced", newer, plans.last()?.alert)
+    }
+
+    @Test
     fun deep_sleep_delays_an_escalation_by_at_most_ten_seconds() = runTest {
         // The monotonic clock keeps counting while the phone sleeps; coroutine delays do not.
         var slept = 0L
         val alerts = MutableStateFlow(listOf(alert(1, heardAt = 0)))
         val plans = mutableListOf<RingPlan?>()
-        backgroundScope.launch { ringPlans(alerts, MutableStateFlow(true), now = { testScheduler.currentTime + slept }).collect { plans += it } }
+        backgroundScope.launch { ringPlans(alerts, MutableStateFlow(true), MutableStateFlow(emptySet()), now = { testScheduler.currentTime + slept }).collect { plans += it } }
         testScheduler.runCurrent()
         slept = ESCALATE_AFTER_MILLIS
         testScheduler.advanceTimeBy(ESCALATION_RECHECK_MILLIS)

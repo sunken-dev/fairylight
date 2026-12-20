@@ -1,5 +1,6 @@
 package fairylight.sunken.dev.team
 
+import fairylight.core.MessageId
 import fairylight.core.team.TeamAlert
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
@@ -49,9 +50,13 @@ fun ringPlan(alerts: List<TeamAlert>, monoNow: Long, busy: Boolean): RingPlan? {
  */
 const val ESCALATION_RECHECK_MILLIS = 10_000L
 
-/** [ringPlan] for the calls as they change, re-checked by the next escalation at the latest every [ESCALATION_RECHECK_MILLIS]; nothing runs while no call rings. */
-fun ringPlans(alerts: Flow<List<TeamAlert>>, busy: Flow<Boolean>, now: () -> Long): Flow<RingPlan?> =
-    combine(alerts, busy) { list, isBusy -> list to isBusy }
+/**
+ * [ringPlan] for the calls as they change, re-checked by the next escalation at the latest every
+ * [ESCALATION_RECHECK_MILLIS]; nothing runs while no call rings. Calls in [silenced] never ring on
+ * this phone, whatever the other phones do.
+ */
+fun ringPlans(alerts: Flow<List<TeamAlert>>, busy: Flow<Boolean>, silenced: Flow<Set<MessageId>>, now: () -> Long): Flow<RingPlan?> =
+    combine(alerts, busy, silenced) { list, isBusy, quiet -> list.filter { it.id !in quiet } to isBusy }
         .flatMapLatest { (list, isBusy) ->
             if (list.none { it.rings }) {
                 flowOf<RingPlan?>(null)
