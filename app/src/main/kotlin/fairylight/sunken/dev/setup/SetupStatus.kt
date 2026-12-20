@@ -70,7 +70,7 @@ fun guideSteps(sdkInt: Int, vendor: VendorFamily): List<SetupStep> = SetupStep.e
 /** Whether [step] needs nothing more; [SetupStep.READY] once every other step is done. */
 fun SetupStatus.isDone(step: SetupStep, sdkInt: Int): Boolean = when (step) {
     SetupStep.PERMISSIONS -> missingPermissions.isEmpty()
-    SetupStep.LOCATION -> locationOn
+    SetupStep.LOCATION -> locationOn || sdkInt > Build.VERSION_CODES.R
     SetupStep.BLUETOOTH -> bluetoothOn
     SetupStep.BATTERY -> batteryUnrestricted
     SetupStep.VENDOR -> !vendorStepNeeded

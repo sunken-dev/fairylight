@@ -117,6 +117,11 @@ class SetupStatusTest {
     }
 
     @Test
+    fun location_needs_nothing_where_android_does_not_ask_for_it() {
+        assertTrue(ok.copy(locationOn = false).isDone(SetupStep.LOCATION, 31))
+    }
+
+    @Test
     fun ready_is_done_once_nothing_else_is_missing() {
         assertTrue(ok.isDone(SetupStep.READY, 37))
         assertTrue(ok.copy(locationOn = false).isDone(SetupStep.READY, 31))
