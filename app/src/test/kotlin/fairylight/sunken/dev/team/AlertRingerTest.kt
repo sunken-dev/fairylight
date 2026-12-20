@@ -154,6 +154,18 @@ class AlertRingerTest {
         assertEquals(listOf(shadowOf(manager).allNotifications.single().channelId), manager.notificationChannels.map { it.id })
     }
 
+    @Test
+    fun sound_channels_left_from_an_earlier_version_get_the_current_name_and_keep_their_sound() {
+        manager.createNotificationChannel(
+            android.app.NotificationChannel("alerts", "Rufe fürs Team", NotificationManager.IMPORTANCE_HIGH).apply { setSound(phoneAlarm, AlertRinger.ALARM) },
+        )
+        AlertRinger(app)
+        val channel = manager.getNotificationChannel("alerts")
+        assertEquals("Alerts for the team (backup sound)", channel.name)
+        assertEquals(phoneAlarm, channel.sound)
+        assertEquals(NotificationManager.IMPORTANCE_HIGH, channel.importance)
+    }
+
     private fun refuseAudioFocus() =
         shadowOf(app.getSystemService(AudioManager::class.java)).setNextFocusRequestResponse(AudioManager.AUDIOFOCUS_REQUEST_FAILED)
 

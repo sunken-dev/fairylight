@@ -82,6 +82,19 @@ class AlertRinger(
         // A ringing notification left by an earlier process would ring on with nobody to stop it.
         NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID)
         manager.deleteNotificationChannel(OLD_VIBRATE_CHANNEL_ID)
+        renameSoundChannels()
+    }
+
+    /**
+     * Gives the sound channels on this phone the current backup name, so none keeps a name from an
+     * earlier app version or language. Android changes only the name of an existing channel and
+     * keeps its sound and the user's settings.
+     */
+    private fun renameSoundChannels() {
+        val name = context.getString(R.string.ringing_channel_backup)
+        manager.notificationChannels
+            .filter { isSoundChannel(it.id) && it.name != name }
+            .forEach { manager.createNotificationChannel(NotificationChannel(it.id, name, it.importance)) }
     }
 
     /**
@@ -272,7 +285,7 @@ class AlertRinger(
             else -> SOUND_CHANNEL_PREFIX + Integer.toHexString(soundUri.hashCode())
         }
         manager.notificationChannels
-            .filter { (it.id == PHONE_ALARM_CHANNEL_ID || it.id == APP_SOUND_CHANNEL_ID || it.id.startsWith(SOUND_CHANNEL_PREFIX)) && it.id != id }
+            .filter { isSoundChannel(it.id) && it.id != id }
             .forEach { manager.deleteNotificationChannel(it.id) }
         if (manager.getNotificationChannel(id) != null) return id
         manager.createNotificationChannel(
@@ -360,8 +373,10 @@ class AlertRinger(
 
         /** The ringing channels that exist on this phone, by id, with the importance each has now (the user may lower it). */
         fun channelImportances(manager: NotificationManager): Map<String, Int> = manager.notificationChannels
-            .filter { it.id == CHANNEL_ID || it.id == PHONE_ALARM_CHANNEL_ID || it.id == APP_SOUND_CHANNEL_ID || it.id.startsWith(SOUND_CHANNEL_PREFIX) }
+            .filter { it.id == CHANNEL_ID || isSoundChannel(it.id) }
             .associate { it.id to it.importance }
+
+        private fun isSoundChannel(id: String) = id == PHONE_ALARM_CHANNEL_ID || id == APP_SOUND_CHANNEL_ID || id.startsWith(SOUND_CHANNEL_PREFIX)
 
         /** The app plays the alert sound itself, so this channel only vibrates. */
         private const val CHANNEL_ID = "alert_ringing"
