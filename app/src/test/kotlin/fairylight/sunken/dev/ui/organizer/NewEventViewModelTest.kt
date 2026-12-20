@@ -116,6 +116,15 @@ class NewEventViewModelTest {
     }
 
     @Test
+    fun missing_persons_are_on_by_default_and_can_be_switched_off() {
+        vm.setName("Party")
+        assertEquals(true, vm.state.value.missingPersons)
+        vm.setMissingPersons(false)
+        vm.createNow(deviceSecure = true)
+        assertEquals(false, (repo.mode.value as EventMode.Team).team.event.missingPersons)
+    }
+
+    @Test
     fun alarm_rules_are_off_by_default_and_silent_overrides_the_sound_rule() {
         vm.setName("Party")
         assertEquals(false, vm.state.value.silentAlarms)

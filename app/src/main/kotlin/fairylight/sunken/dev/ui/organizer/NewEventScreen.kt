@@ -271,6 +271,16 @@ fun NewEventScreen(viewModel: NewEventViewModel, deviceSecure: () -> Boolean, on
                 Switch(checked = state.teamChat, onCheckedChange = null)
             }
             Row(
+                Modifier.fillMaxWidth().toggleable(value = state.missingPersons, role = Role.Switch, onValueChange = viewModel::setMissingPersons),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.organizer_missing_persons), style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.organizer_missing_persons_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Switch(checked = state.missingPersons, onCheckedChange = null)
+            }
+            Row(
                 Modifier.fillMaxWidth().toggleable(value = state.silentAlarms, role = Role.Switch, onValueChange = viewModel::setSilentAlarms),
                 verticalAlignment = Alignment.CenterVertically,
             ) {

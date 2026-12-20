@@ -32,6 +32,7 @@ data class NewEventState(
     /** Off by default: a message to every guest phone can cause panic, so the organizer opts in. */
     val publicAlerts: Boolean = false,
     val teamChat: Boolean = true,
+    val missingPersons: Boolean = true,
     val silentAlarms: Boolean = false,
     /** Excludes [silentAlarms]: switching one on switches the other off. */
     val loudAlarms: Boolean = false,
@@ -81,6 +82,8 @@ class NewEventViewModel(
     fun setPublicAlerts(allowed: Boolean) = change { it.copy(publicAlerts = allowed) }
 
     fun setTeamChat(on: Boolean) = change { it.copy(teamChat = on) }
+
+    fun setMissingPersons(on: Boolean) = change { it.copy(missingPersons = on) }
 
     fun setSilentAlarms(on: Boolean) = change { it.copy(silentAlarms = on, loudAlarms = it.loudAlarms && !on) }
 
@@ -152,6 +155,7 @@ class NewEventViewModel(
                 reporterPicksZone = current.reporterPicksZone,
                 publicAlerts = current.publicAlerts,
                 teamChat = current.teamChat,
+                missingPersons = current.missingPersons,
                 silentAlarms = current.silentAlarms,
                 loudAlarms = current.loudAlarms && !current.silentAlarms,
                 // With silent alarms there is no sound to fix.
