@@ -24,6 +24,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.ui.layout.Layout
+import kotlin.math.abs
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -180,6 +185,10 @@ fun CodesContent(
     val labels = listOf(stringResource(R.string.codes_entrance), stringResource(R.string.codes_team))
 
     val isTeam = tab == 1
+    val selectTab = { index: Int ->
+        tab = index
+        teamByNfc = false
+    }
     if (isTeam) BlockScreenshots()
     val byNfc = offerByNfc && if (isTeam) teamByNfc else guestByNfc
     if (offerByNfc) {
@@ -196,10 +205,7 @@ fun CodesContent(
             labels.forEachIndexed { index, label ->
                 SegmentedButton(
                     selected = tab == index,
-                    onClick = {
-                        tab = index
-                        teamByNfc = false
-                    },
+                    onClick = { selectTab(index) },
                     shape = SegmentedButtonDefaults.itemShape(index, labels.size),
                     icon = {},
                 ) { Text(label) }
@@ -258,7 +264,7 @@ fun CodesContent(
             }
         }
     }
-    BoxWithConstraints(modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier.fillMaxSize().swipeBetweenTabs(tab, labels.size, LocalLayoutDirection.current, selectTab)) {
         val room = maxHeight
         if (maxWidth > maxHeight) {
             // Held sideways: the whole code as large as the height allows, everything else beside it.
@@ -314,6 +320,32 @@ fun CodesContent(
             },
             onDismiss = { confirming = false },
         )
+    }
+}
+
+/** A flick at least this far left or right goes to the next or previous tab. */
+private val SWIPE_DISTANCE = 64.dp
+
+/**
+ * Swiping sideways anywhere on the screen goes to the tab beside [tab], like turning a page: towards
+ * the start of the line moves on to the next tab, towards its end goes back. Vertical scrolling is
+ * left alone.
+ */
+private fun Modifier.swipeBetweenTabs(tab: Int, count: Int, direction: LayoutDirection, onSelect: (Int) -> Unit): Modifier {
+    val forward = if (direction == LayoutDirection.Rtl) 1f else -1f
+    return pointerInput(tab, count, forward) {
+        var dragged = 0f
+        detectHorizontalDragGestures(
+            onDragStart = { dragged = 0f },
+            onDragEnd = {
+                if (abs(dragged) < SWIPE_DISTANCE.toPx()) return@detectHorizontalDragGestures
+                val next = tab + if (dragged * forward > 0) 1 else -1
+                if (next in 0 until count) onSelect(next)
+            },
+        ) { change, amount ->
+            change.consume()
+            dragged += amount
+        }
     }
 }
 

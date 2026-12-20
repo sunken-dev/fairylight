@@ -430,6 +430,81 @@ class CodesScreenTest {
         rule.onNodeWithText("Share by NFC").assertExists()
     }
 
+    private fun swipe(dx: Float) {
+        rule.onNodeWithContentDescription("code for Kellerparty", substring = true).performTouchInput {
+            swipe(center, center + Offset(dx, 0f), durationMillis = 200)
+        }
+        rule.waitForIdle()
+    }
+
+    private val selected = SemanticsMatcher.expectValue(SemanticsProperties.Selected, true)
+
+    @Test
+    fun swiping_left_shows_the_team_code_and_swiping_right_the_guest_code_with_the_tabs_following() {
+        show()
+
+        swipe(-300f)
+        rule.onNodeWithContentDescription("Team code for Kellerparty").assertExists()
+        rule.onNodeWithText("Team code").assert(selected)
+        rule.onNodeWithText("Anyone with the code acts as the team", substring = true).assertExists()
+        swipe(-300f)
+        rule.onNodeWithContentDescription("Team code for Kellerparty").assertExists()
+
+        swipe(300f)
+        rule.onNodeWithContentDescription("Guest code for Kellerparty").assertExists()
+        rule.onNodeWithText("Guest code").assert(selected)
+        swipe(300f)
+        rule.onNodeWithContentDescription("Guest code for Kellerparty").assertExists()
+    }
+
+    @Test
+    fun a_short_sideways_drag_keeps_the_code() {
+        show()
+        swipe(-60f)
+        rule.onNodeWithContentDescription("Guest code for Kellerparty").assertExists()
+    }
+
+    @Test
+    fun in_right_to_left_languages_swiping_right_shows_the_team_code() {
+        rule.setContent {
+            CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Rtl) {
+                FairylightTheme { CodesContent(team = team, onShareEntrance = {}, onNewVersion = {}) }
+            }
+        }
+        swipe(-300f)
+        rule.onNodeWithContentDescription("Guest code for Kellerparty").assertExists()
+        swipe(300f)
+        rule.onNodeWithContentDescription("Team code for Kellerparty").assertExists()
+    }
+
+    @Test
+    fun swiping_away_from_the_team_code_ends_sharing_it_by_nfc() {
+        showWithNfc()
+        swipe(-300f)
+        rule.onNodeWithText("Share by NFC").performScrollTo().performClick()
+        slideToTheEnd("Slide or hold to share")
+        assertTrue(fairylight.sunken.dev.nfc.NfcInvite.offered!!.startsWith("FLT1:"))
+
+        swipe(300f)
+        swipe(-300f)
+
+        assertEquals(null, fairylight.sunken.dev.nfc.NfcInvite.offered)
+        nfcButton().assert(isOff)
+    }
+
+    @Test
+    fun sliding_to_share_the_team_code_stays_on_the_team_code() {
+        show()
+        swipe(-300f)
+        rule.onNodeWithText("Share or print the team code").performScrollTo().performClick()
+        val slider = rule.onNodeWithContentDescription("Slide or hold to share")
+        slider.performTouchInput { swipe(centerLeft + Offset(40f, 0f), centerRight + Offset(40f, 0f), durationMillis = 400) }
+        rule.waitForIdle()
+
+        assertEquals(1, calls.size)
+        rule.onNodeWithText("Team code").assert(selected)
+    }
+
     @Test
     fun entrance_tab_shows_code_and_share_without_warning() {
         show()
