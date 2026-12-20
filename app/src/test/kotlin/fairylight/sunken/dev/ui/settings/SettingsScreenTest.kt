@@ -241,7 +241,7 @@ class SettingsScreenTest {
 
     @Test
     @Config(qualifiers = "de")
-    fun in_german_the_wifi_toggle_says_phones_reach_phones_further_away() {
+    fun in_german_the_wifi_toggle_says_it_reaches_further_and_uses_a_bit_more_battery() {
         show(EventSettingsState.GUEST, wifiRangeExtender = SwitchSetting(true))
         rule.onNodeWithText("Reicht weiter. Braucht etwas mehr Akku.")
             .performScrollTo().assertExists()
