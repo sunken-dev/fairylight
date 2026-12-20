@@ -19,7 +19,7 @@
     <string name="bulb_action">Awareness-Team alarmieren</string>
     <string name="bulb_confirm_title">Awareness-Team alarmieren?</string>
     <string name="bulb_confirm_text">Dein Alarm wird über Fairylight-Geräte in der Nähe ans Team weitergegeben. Niemand in der Nähe merkt etwas.</string>
-    <string name="bulb_confirm_ok">Jetzt alarmieren</string>
+    <string name="bulb_confirm_ok">Jetzt Alarm geben</string>
     <string name="bulb_confirm_cancel">Abbrechen</string>
     <string name="guest_state_sent">Gesendet. Warte auf das Team.</string>
     <string name="guest_state_received">Das Team hat deinen Alarm.</string>
@@ -253,7 +253,7 @@
     <string name="feed_earlier">Früher</string>
     <string name="report_button">Melden</string>
     <string name="call_team_title">Alarm geben</string>
-    <string name="call_team_send">Jetzt alarmieren</string>
+    <string name="call_team_send">Jetzt Alarm geben</string>
     <string name="team_call_mine">Du hast das Team alarmiert</string>
     <string name="team_call_waiting">Noch kommt niemand.</string>
     <string name="team_call_coming_by">%1$s kommt.</string>
