@@ -6,11 +6,11 @@
 
 Fairylight helps guests at parties and events reach the awareness team quietly – even where there is no mobile reception.
 
-Guests scan the event's code once. If they need help, they hold the firefly on their screen: the call travels from phone to phone over Bluetooth until it reaches a team member, who sees where help is needed and can reply "Someone is coming". Nobody nearby notices.
+Guests scan the event's code once. If they need help, they hold the firefly on their screen: the alert travels from phone to phone over Bluetooth until it reaches a team member, who sees where help is needed and can reply "Someone is coming". Nobody nearby notices.
 
 ## What it offers
 
-- **For guests:** a discreet call for help and a reply when someone is on the way.
+- **For guests:** a discreet alert for help and a reply when someone is on the way.
 - **For the awareness team:** alerts that ring until someone answers, reports, a team chat, and a view of who is reachable.
 - **For organizers:** an event set up in a minute, with codes for guests and for the team.
 
