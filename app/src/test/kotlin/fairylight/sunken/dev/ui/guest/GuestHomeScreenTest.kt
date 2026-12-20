@@ -798,6 +798,17 @@ class GuestHomeScreenTest {
         assertNearTheBottom(warning.bottom)
     }
 
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun during_an_alert_the_status_and_the_wristband_field_sit_at_the_bottom() {
+        show(state(GuestPhase.RECEIVED))
+
+        val status = rule.onNode(placedText("The team got your alert", substring = true), useUnmergedTree = true).getBoundsInRoot()
+        val field = rule.onNode(placedText("Wristband number (optional)"), useUnmergedTree = true).getBoundsInRoot()
+        assertTrue("field at ${field.top}, status ends at ${status.bottom}", field.top > status.bottom)
+        assertNearTheBottom(field.bottom)
+    }
+
     private fun assertNearTheBottom(bottom: androidx.compose.ui.unit.Dp) {
         val screen = with(rule.density) { rule.onRoot().fetchSemanticsNode().size.height.toDp() }
         assertTrue("ends at $bottom of $screen", screen - bottom < 64.dp)
