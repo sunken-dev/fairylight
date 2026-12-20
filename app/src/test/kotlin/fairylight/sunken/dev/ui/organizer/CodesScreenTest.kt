@@ -112,7 +112,7 @@ class CodesScreenTest {
     @Test
     fun the_team_code_goes_by_nfc_only_after_the_warning_and_a_full_slide_until_stopped() {
         showWithNfc()
-        rule.onNodeWithText("Team code").performClick()
+        showTeamCode()
 
         nfcButton().performScrollTo().performClick()
         rule.onNodeWithText("Hold your phone only to the phone of someone you trust", substring = true).assertIsDisplayed()
@@ -139,7 +139,7 @@ class CodesScreenTest {
         nfcButton().assert(isOff)
         assertEquals(null, fairylight.sunken.dev.nfc.NfcInvite.offered)
         // Stopped stays stopped while the screen is open, also across the team tab.
-        rule.onNodeWithText("Team code").performClick()
+        showTeamCode()
         rule.onNodeWithText("Guest code").performClick()
         rule.waitForIdle()
         assertEquals(null, fairylight.sunken.dev.nfc.NfcInvite.offered)
@@ -214,6 +214,12 @@ class CodesScreenTest {
         rule.onNodeWithText(label).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
     }
 
+    /** Turns to the team code and taps its cover, as an organizer does to hold the code out. */
+    private fun showTeamCode() {
+        rule.onNodeWithText("Team code").performClick()
+        rule.onNodeWithText("Tap to show the team code").performClick()
+    }
+
     @Test
     fun sharing_again_right_after_stop_is_never_followed_by_off() {
         showWithNfc()
@@ -276,7 +282,7 @@ class CodesScreenTest {
             }
         }
 
-        rule.onNodeWithText("Team code").performClick()
+        showTeamCode()
         nfcButton().performScrollTo().performClick()
         rule.onNodeWithContentDescription("Slide or hold to share").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         nfcButton().assert(isOn).assertIsFocused()
@@ -412,7 +418,7 @@ class CodesScreenTest {
         assertClearOfTheCode("NFC is off", "Guest code for Kellerparty")
         assertClearOfTheCode("Turn on", "Guest code for Kellerparty")
 
-        rule.onNodeWithText("Team code").performClick()
+        showTeamCode()
         nfcButton().performScrollTo().performClick()
         slideToTheEnd("Slide or hold to share")
         assertClearOfTheCode("Sharing by NFC", "Team code for Kellerparty")
@@ -439,14 +445,14 @@ class CodesScreenTest {
     @Test
     fun leaving_the_team_tab_ends_sharing_the_team_code_by_nfc() {
         showWithNfc()
-        rule.onNodeWithText("Team code").performClick()
+        showTeamCode()
         nfcButton().performScrollTo().performClick()
         slideToTheEnd("Slide or hold to share")
 
         rule.onNodeWithText("Guest code").performClick()
         rule.waitForIdle()
         val offered = fairylight.sunken.dev.nfc.NfcInvite.offered
-        rule.onNodeWithText("Team code").performClick()
+        showTeamCode()
         rule.waitForIdle()
 
         assertTrue("the guest code instead: ${offered}", offered!!.startsWith("https://fairylight.sunken.dev/e#"))
@@ -472,7 +478,7 @@ class CodesScreenTest {
         rule.onNodeWithText("Team code").assert(selected)
         rule.onNodeWithContentDescription("Team code for Kellerparty").assertDoesNotExist()
         rule.onNodeWithText("Anyone with the code acts as the team", substring = true).assertExists()
-        rule.onNodeWithText("Show the team code").assertIsDisplayed().performClick()
+        rule.onNodeWithText("Tap to show the team code").assertIsDisplayed().performClick()
         rule.onNodeWithContentDescription("Team code for Kellerparty").assertIsDisplayed()
         swipe(-300f)
         rule.onNodeWithContentDescription("Team code for Kellerparty").assertExists()
@@ -486,7 +492,7 @@ class CodesScreenTest {
         // Shown once is not shown for good: the next swipe covers it again.
         swipe(-300f)
         rule.onNodeWithContentDescription("Team code for Kellerparty").assertDoesNotExist()
-        rule.onNodeWithText("Show the team code").assertExists()
+        rule.onNodeWithText("Tap to show the team code").assertExists()
     }
 
     @Test
@@ -494,26 +500,47 @@ class CodesScreenTest {
         show()
         swipe(-300f)
 
-        val cover = rule.onNode(hasText("Show the team code") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
-        val label = rule.onNodeWithText("Show the team code", useUnmergedTree = true).getBoundsInRoot()
-        // On the lock above the label, away from the button drawn inside the cover.
+        val cover = rule.onNode(hasText("Tap to show the team code") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
+        val label = rule.onNodeWithText("Tap to show the team code", useUnmergedTree = true).getBoundsInRoot()
+        // On the lock above the label.
         cover.performTouchInput { click(Offset(width / 2f, with(density) { label.top.toPx() } - top - 40.dp.toPx())) }
 
         rule.onNodeWithContentDescription("Team code for Kellerparty").assertIsDisplayed()
     }
 
     @Test
-    fun tapping_the_team_code_tab_shows_the_code_at_once_also_after_a_swipe() {
+    fun tapping_the_team_code_tab_shows_the_code_covered_too() {
         show()
         tapTab("Team code")
+        rule.onNodeWithText("Team code").assert(selected)
+        rule.onNodeWithContentDescription("Team code for Kellerparty").assertDoesNotExist()
+        rule.onNodeWithText("Tap to show the team code").performClick()
         rule.onNodeWithContentDescription("Team code for Kellerparty").assertIsDisplayed()
-        rule.onNodeWithText("Show the team code").assertDoesNotExist()
 
         tapTab("Guest code")
-        swipe(-300f)
-        rule.onNodeWithText("Show the team code").assertExists()
         tapTab("Team code")
+        rule.onNodeWithContentDescription("Team code for Kellerparty").assertDoesNotExist()
+        rule.onNodeWithText("Tap to show the team code").assertIsDisplayed()
+    }
+
+    @Test
+    fun a_shown_team_code_is_covered_again_once_the_screen_is_left() {
+        val owner = TestOwner()
+        rule.setContent {
+            CompositionLocalProvider(androidx.lifecycle.compose.LocalLifecycleOwner provides owner) {
+                FairylightTheme { CodesContent(team = team, onShareEntrance = {}, onNewVersion = {}) }
+            }
+        }
+        tapTab("Team code")
+        rule.onNodeWithText("Tap to show the team code").performClick()
         rule.onNodeWithContentDescription("Team code for Kellerparty").assertIsDisplayed()
+
+        rule.runOnIdle { owner.registry.currentState = androidx.lifecycle.Lifecycle.State.CREATED }
+        rule.runOnIdle { owner.registry.currentState = androidx.lifecycle.Lifecycle.State.RESUMED }
+
+        rule.onNodeWithText("Team code").assert(selected)
+        rule.onNodeWithContentDescription("Team code for Kellerparty").assertDoesNotExist()
+        rule.onNodeWithText("Tap to show the team code").assertIsDisplayed()
     }
 
     @Test
@@ -529,7 +556,7 @@ class CodesScreenTest {
 
         swipe(-300f)
         rule.onNodeWithContentDescription("Team code for Kellerparty").assertDoesNotExist()
-        rule.onNodeWithText("Show the team code").assertExists()
+        rule.onNodeWithText("Tap to show the team code").assertExists()
     }
 
     @Test
@@ -546,7 +573,7 @@ class CodesScreenTest {
         val restoration = androidx.compose.ui.test.junit4.StateRestorationTester(rule)
         restoration.setContent { FairylightTheme { CodesContent(team = team, onShareEntrance = {}, onNewVersion = {}) } }
         swipe(-300f)
-        rule.onNodeWithText("Show the team code").performClick()
+        rule.onNodeWithText("Tap to show the team code").performClick()
 
         restoration.emulateSavedInstanceStateRestore()
 
@@ -559,7 +586,7 @@ class CodesScreenTest {
         showWholeScreen(fontScale = 2f)
         swipe(-300f)
 
-        val button = rule.onNodeWithText("Show the team code").assertIsDisplayed()
+        val button = rule.onNodeWithText("Tap to show the team code").assertIsDisplayed()
         assertEquals("not cut", button.getUnclippedBoundsInRoot(), button.getBoundsInRoot())
     }
 
@@ -585,7 +612,7 @@ class CodesScreenTest {
         }
         rule.waitForIdle()
         val guest = rule.onNodeWithContentDescription("Guest code for Kellerparty").getUnclippedBoundsInRoot()
-        val team = rule.onNodeWithText("Show the team code").getUnclippedBoundsInRoot()
+        val team = rule.onNodeWithText("Tap to show the team code").getUnclippedBoundsInRoot()
         assertTrue("the guest code moves with the finger: $guest", guest.left < 0.dp)
         assertTrue("the covered team code follows on the right: $guest, $team", team.left > guest.right && team.left < rule.onRoot().getBoundsInRoot().right + 100.dp)
 
@@ -599,7 +626,7 @@ class CodesScreenTest {
     }
 
     @Test
-    fun with_animations_off_a_tab_shows_its_code_at_once() {
+    fun with_animations_off_a_tab_shows_its_page_at_once() {
         rule.setContent {
             FairylightTheme {
                 CompositionLocalProvider(fairylight.sunken.dev.ui.theme.LocalReducedMotion provides true) {
@@ -612,7 +639,7 @@ class CodesScreenTest {
         rule.mainClock.advanceTimeByFrame()
         rule.mainClock.advanceTimeByFrame()
 
-        rule.onNodeWithContentDescription("Team code for Kellerparty").assertIsDisplayed()
+        rule.onNodeWithText("Tap to show the team code").assertIsDisplayed()
         rule.onNodeWithContentDescription("Guest code for Kellerparty").assertDoesNotExist()
     }
 
@@ -649,7 +676,7 @@ class CodesScreenTest {
         rule.onNodeWithContentDescription("Guest code for Kellerparty").assertExists()
         swipe(300f)
         rule.onNodeWithText("Team code").assert(selected)
-        rule.onNodeWithText("Show the team code").assertExists()
+        rule.onNodeWithText("Tap to show the team code").assertExists()
     }
 
     @Test
@@ -692,7 +719,7 @@ class CodesScreenTest {
     @Test
     fun team_code_is_shared_only_after_reading_the_warning_and_sliding_to_the_end() {
         show()
-        rule.onNodeWithText("Team code").performClick()
+        showTeamCode()
         rule.onNodeWithText("Share or print the team code").performScrollTo().performClick()
         rule.onNodeWithText("Anyone with this code acts as your awareness team", substring = true).assertIsDisplayed()
         val slider = rule.onNodeWithContentDescription("Slide or hold to share")
@@ -718,7 +745,7 @@ class CodesScreenTest {
     @Test
     fun a_new_version_needs_the_lock_out_warning_and_a_full_slide() {
         show()
-        rule.onNodeWithText("Team code").performClick()
+        showTeamCode()
         rule.onNodeWithText("Anyone with the code acts as the team", substring = true).performScrollTo().assertIsDisplayed()
         rule.onNodeWithText("Share").assertDoesNotExist()
         rule.onNodeWithText("Version 1", substring = true).performScrollTo().assertIsDisplayed()
@@ -787,7 +814,7 @@ class CodesScreenTest {
         if (nfc) {
             listOf("Guest code", "Team code", "Share", "Sharing by NFC").forEach { assertInFullBeside("Guest code for Kellerparty", it) }
         }
-        rule.onNodeWithText("Team code").performClick()
+        showTeamCode()
         assertWholeCodeFillsTheHeight("Team code for Kellerparty")
         rule.onNodeWithText("Anyone with the code acts as the team", substring = true).performScrollTo().assertIsDisplayed()
         assertBeside("Team code for Kellerparty", "Share or print the team code")
@@ -829,7 +856,7 @@ class CodesScreenTest {
     @Test
     fun the_team_codes_nfc_button_sits_directly_below_share_or_print_and_is_as_wide() {
         showWithNfc()
-        rule.onNodeWithText("Team code").performClick()
+        showTeamCode()
 
         nfcButton().performScrollTo()
         val share = rule.onNodeWithText("Share or print the team code").getBoundsInRoot()
@@ -919,7 +946,7 @@ class CodesScreenTest {
         nfcButton().performClick()
         assertEquals("started again", guest, placesOf("Guest code for Kellerparty", "Share", "Share by NFC"))
 
-        rule.onNodeWithText("Team code").performClick()
+        showTeamCode()
         nfcButton().performScrollTo()
         val teamButtons = arrayOf("Share or print the team code", "Share by NFC", "New team code version")
         val team = placesOf("Team code for Kellerparty", *teamButtons)

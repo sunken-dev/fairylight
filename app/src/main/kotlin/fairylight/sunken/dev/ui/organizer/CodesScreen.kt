@@ -17,6 +17,8 @@ import android.provider.Settings
 import androidx.core.content.ContextCompat
 import android.view.WindowManager
 import fairylight.sunken.dev.nfc.NfcInvite
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Arrangement
@@ -102,10 +104,8 @@ import fairylight.sunken.dev.ui.codes.shareTeamQr
 import fairylight.sunken.dev.ui.common.SlideToConfirm
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.material3.Surface
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
@@ -122,7 +122,6 @@ import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentHeight
 import fairylight.sunken.dev.ui.common.WarningBanner
 import java.time.Instant
 import java.time.ZoneId
@@ -215,9 +214,10 @@ fun CodesContent(
     val expiry = fairylight.sunken.dev.ui.team.dateAndTime(Instant.ofEpochMilli(team.event.expiresAtMillis).atZone(ZoneId.systemDefault()))
     val labels = listOf(stringResource(R.string.codes_entrance), stringResource(R.string.codes_team))
 
-    // The team code shows only when asked for: by its tab or its Show button, never by a stray swipe.
-    // Every time the pages come to rest on the guest code, the team code is covered again.
+    // The team code shows only after a tap on its cover, never just by turning to its page.
+    // Every time the pages come to rest on the guest code or the screen is left, it is covered again.
     var teamRevealed by rememberSaveable { mutableStateOf(false) }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { teamRevealed = false }
     LaunchedEffect(pages) {
         snapshotFlow { !pages.isScrollInProgress && pages.currentPage == 0 }.collect { atRestOnGuest ->
             if (!atRestOnGuest) return@collect
@@ -228,7 +228,7 @@ fun CodesContent(
     // The tab in view once a swipe or a tap has come to rest.
     val shown = pages.settledPage
     val selectTab = { index: Int ->
-        if (index == 0) teamByNfc = false else teamRevealed = true
+        if (index == 0) teamByNfc = false
         scope.launch { if (reducedMotion) pages.scrollToPage(index) else pages.animateScrollToPage(index) }
     }
     val teamInView by remember { derivedStateOf { pages.currentPage == 1 || pages.currentPageOffsetFraction != 0f } }
@@ -368,7 +368,7 @@ private fun Modifier.ignoringSidewaysDrags(): Modifier = pointerInput(Unit) {
 
 /**
  * In the team code's place until asked for, so a swipe alone never puts the event's master key on screen.
- * A tap anywhere on it shows the code; the button inside only marks it as tappable.
+ * A tap anywhere on it shows the code.
  */
 @Composable
 private fun TeamCodeCover(onShow: () -> Unit, modifier: Modifier = Modifier) {
@@ -382,19 +382,12 @@ private fun TeamCodeCover(onShow: () -> Unit, modifier: Modifier = Modifier) {
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Icon(Icons.Filled.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            Surface(
-                shape = ButtonDefaults.outlinedShape,
-                color = Color.Transparent,
-                contentColor = MaterialTheme.colorScheme.primary,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-            ) {
-                Text(
-                    stringResource(R.string.codes_team_show),
-                    style = MaterialTheme.typography.labelLarge,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.heightIn(min = ButtonDefaults.MinHeight).padding(ButtonDefaults.ContentPadding).wrapContentHeight(),
-                )
-            }
+            Text(
+                stringResource(R.string.codes_team_show),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
         }
     }
 }
