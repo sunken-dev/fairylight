@@ -18,6 +18,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.DpRect
 import org.robolectric.annotation.GraphicsMode
@@ -464,7 +465,7 @@ class ChatTabTest {
      */
     private fun assertTypingMovesNothing() {
         val input = rule.onNode(hasSetTextAction())
-        val messages = rule.onNode(hasScrollToIndexAction())
+        val messages = rule.onNode((hasScrollToIndexAction() and androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange)))
         val field = input.getBoundsInRoot()
         val list = messages.getBoundsInRoot()
 
@@ -575,12 +576,15 @@ class ChatTabTest {
     }
 
     @Test
-    fun swiping_away_from_the_middle_does_not_reply() {
+    fun swiping_away_from_the_middle_does_not_reply_but_turns_to_the_next_tab() {
         showChat(message(1, "Meet at the bar"))
 
-        bubble("Meet at the bar").performTouchInput { swipeLeft(startX = right - 1f, endX = right - 150.dp.toPx()) }
+        // Starts on the bubble and goes on across the screen, as a thumb does.
+        bubble("Meet at the bar").performTouchInput { swipe(centerRight - Offset(1f, 0f), centerRight - Offset(300.dp.toPx(), 0f), durationMillis = 300) }
+        rule.waitForIdle()
 
         replyBar.assertDoesNotExist()
+        rule.onNodeWithText("People").assert(SemanticsMatcher.expectValue(SemanticsProperties.Selected, true))
     }
 
     @Test
@@ -1624,7 +1628,7 @@ class ChatTabTest {
 
     private val settingsButton get() = rule.onNodeWithContentDescription("Settings")
 
-    private val messageList get() = rule.onNode(hasScrollToIndexAction())
+    private val messageList get() = rule.onNode((hasScrollToIndexAction() and androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange)))
 
     @Test
     @Config(qualifiers = "w850dp-h400dp-land")

@@ -9,6 +9,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.drop
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -160,7 +164,7 @@ fun TeamHomeScreen(
     )
     val newLabel = stringResource(R.string.tab_new)
     val openAlertsLabel = pluralStringResource(R.plurals.team_open_alerts, openAlerts, openAlerts)
-    val shownTabs = TeamTab.entries.filter { it != TeamTab.CHAT || team.event.teamChat }
+    val shownTabs = remember(team.event.teamChat) { TeamTab.entries.filter { it != TeamTab.CHAT || team.event.teamChat } }
     // Badge and dot are drawn in the icon; TalkBack hears them as the tab's state ("2 open alerts", "new").
     val tabState = { entry: TeamTab ->
         val states = listOfNotNull(
@@ -175,6 +179,29 @@ fun TeamHomeScreen(
             news[entry] == true -> BadgedBox(badge = { Badge(containerColor = MaterialTheme.colorScheme.primary) }) { TabIcon(entry) }
             else -> TabIcon(entry)
         }
+    }
+    // The tabs turn with a sideways swipe too, round and round: past the last comes the first again.
+    // Many pages, so the loop has no end in practice; page modulo the tab count is the tab.
+    val tabAt = { page: Int -> shownTabs[page.mod(shownTabs.size)] }
+    val pages = rememberPagerState(initialPage = shownTabs.size * (LOOP_ROUNDS / 2) + shownTabs.indexOf(current).coerceAtLeast(0)) {
+        shownTabs.size * LOOP_ROUNDS
+    }
+    // The page jumped to for a tapped tab or a notification: its settling says nothing new and must not undo a later request.
+    var jumpedTo by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(pages, shownTabs) {
+        // Only pages turned since: the first one is where the pager started, which a notification may already have changed.
+        snapshotFlow { pages.settledPage }.drop(1).collect {
+            if (it == jumpedTo) jumpedTo = null else tab = tabAt(it).ordinal
+        }
+    }
+    // A tapped tab, a notification or a report asks for a tab: it shows at once, on the nearest page that has it.
+    LaunchedEffect(current, shownTabs) {
+        if (current !in shownTabs || tabAt(pages.settledPage) == current) return@LaunchedEffect
+        val from = pages.currentPage
+        val ahead = (shownTabs.indexOf(current) - from.mod(shownTabs.size)).mod(shownTabs.size)
+        val target = if (ahead <= shownTabs.size / 2) from + ahead else from + ahead - shownTabs.size
+        jumpedTo = target
+        pages.scrollToPage(target)
     }
     // Chat search: null while not searching; the position counts from the newest match.
     var chatQuery by rememberSaveable { mutableStateOf<String?>(null) }
@@ -338,10 +365,14 @@ fun TeamHomeScreen(
                     }
                 }
                 val shown = ui.copy(held = held)
-                when (TeamTab.entries.getOrElse(tab) { TeamTab.ALERTS }) {
-                    TeamTab.ALERTS -> AlertsTab(team, shown, actions, warnings, snackbar)
+                HorizontalPager(pages, Modifier.fillMaxSize(), verticalAlignment = Alignment.Top) { page ->
+                    val entry = tabAt(page)
+                    // Only the tab in front hosts the snackbars, so a swipe never shows them twice.
+                    val pageSnackbar = if (entry == current) snackbar else NoSnackbar
+                    when (entry) {
+                    TeamTab.ALERTS -> AlertsTab(team, shown, actions, warnings, pageSnackbar)
                     TeamTab.CHAT -> ChatTab(
-                        ui.broadcasts, ui.myMember, actions, warnings, snackbar,
+                        ui.broadcasts, ui.myMember, actions, warnings, pageSnackbar,
                         searchQuery = chatQuery?.takeIf { it.isNotBlank() },
                         currentMatch = chatMatches.getOrNull(matchPosition),
                         wallNow = wallClock,
@@ -355,8 +386,9 @@ fun TeamHomeScreen(
                         scope.launch { notices.showSnackbar(missingReported) }
                     })
                     TeamTab.MORE -> MoreTab(team, shown, actions, onShowCodes, warnings)
+                    }
                 }
-                if (tab == TeamTab.TEAM.ordinal || tab == TeamTab.MORE.ordinal) {
+                if (current == TeamTab.TEAM || current == TeamTab.MORE) {
                     Box(Modifier.align(Alignment.BottomCenter)) { snackbar() }
                 }
             }
@@ -368,6 +400,11 @@ fun TeamHomeScreen(
         }
     }
 }
+
+/** Rounds of tabs the pager holds; it starts in the middle, so it never reaches an end by swiping. */
+private const val LOOP_ROUNDS = 1000
+
+private val NoSnackbar: @Composable () -> Unit = {}
 
 /** One instance for every call, so the chat sees the same clock each time and is skipped. */
 private val SystemWallClock: () -> Long = { System.currentTimeMillis() }

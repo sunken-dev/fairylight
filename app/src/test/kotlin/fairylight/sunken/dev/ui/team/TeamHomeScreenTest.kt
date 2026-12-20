@@ -26,6 +26,9 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -76,6 +79,52 @@ class TeamHomeScreenTest {
                 TeamHomeScreen(team = team, deviceSecure = deviceSecure, ui = ui, actions = actions, onShowCodes = onShowCodes, onOpenSettings = {}, onSetScreenLock = onSetScreenLock)
             }
         }
+    }
+
+    private val selected = SemanticsMatcher.expectValue(SemanticsProperties.Selected, true)
+
+    private fun swipeTabs(towardsLeft: Boolean) {
+        rule.onRoot().performTouchInput {
+            val far = androidx.compose.ui.geometry.Offset(width * 0.35f, 0f)
+            if (towardsLeft) swipe(center + far, center - far, durationMillis = 300) else swipe(center - far, center + far, durationMillis = 300)
+        }
+        rule.waitForIdle()
+    }
+
+    @Test
+    fun swiping_turns_the_tabs_round_and_round() {
+        show()
+        rule.onNodeWithText("Alerts").assert(selected)
+
+        listOf("Chat", "People", "More", "Alerts").forEach {
+            swipeTabs(towardsLeft = true)
+            rule.onNodeWithText(it).assert(selected)
+        }
+        swipeTabs(towardsLeft = false)
+        rule.onNodeWithText("More").assert(selected)
+        rule.onNodeWithText("Show codes").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun without_the_team_chat_swiping_skips_it() {
+        val noChat = EventKeys.newEvent(EventInfo(EventId(2), "Quiet", 0, 3_600_000, 1, listOf("Bar"), teamChat = false))
+        rule.setContent { FairylightTheme { TeamHomeScreen(team = noChat, deviceSecure = true, onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {}) } }
+
+        swipeTabs(towardsLeft = true)
+        rule.onNodeWithText("People").assert(selected)
+        swipeTabs(towardsLeft = false)
+        swipeTabs(towardsLeft = false)
+        rule.onNodeWithText("More").assert(selected)
+    }
+
+    @Test
+    fun a_tapped_tab_still_shows_at_once_and_swiping_goes_on_from_it() {
+        show()
+        rule.onNodeWithText("More").performClick()
+        rule.onNodeWithText("More").assert(selected)
+
+        swipeTabs(towardsLeft = true)
+        rule.onNodeWithText("Alerts").assert(selected)
     }
 
     @Test
@@ -476,7 +525,8 @@ class TeamHomeScreenTest {
         show(TeamUi.EMPTY.copy(monoNow = now, wallNow = now, publicAlerts = alerts))
         rule.onNodeWithText("More").performClick()
 
-        rule.onAllNodes(androidx.compose.ui.test.hasScrollAction()).assertCountEquals(1)
+        // One that scrolls up and down; the tabs themselves turn sideways.
+        rule.onAllNodes(androidx.compose.ui.test.hasScrollAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).assertCountEquals(1)
         rule.onNodeWithText("Message 12").performScrollTo().assertIsDisplayed()
     }
 
@@ -1137,7 +1187,7 @@ class TeamHomeScreenTest {
         openChat()
 
         val warning = rule.onNodeWithText("No screen lock", substring = true)
-            .assert(androidx.compose.ui.test.hasAnyAncestor(hasScrollToIndexAction()).not())
+            .assert(androidx.compose.ui.test.hasAnyAncestor((hasScrollToIndexAction() and androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange))).not())
             .assertIsDisplayed()
             .getBoundsInRoot()
         val newest = rule.onNodeWithText("Message 1").assertIsDisplayed().getBoundsInRoot()

@@ -161,6 +161,7 @@ Needs two or three phones on the same build: one guest phone, one or two team ph
 - [ ] A guest alert rings; once someone is coming the alarm stops and a quiet "Someone needs help · Zone – Kim is coming." stays until **Resolved**, then disappears by itself. The same for a teammate's backup alert.
 - [ ] A missing person's notification disappears when someone taps **Found**; reports go when Alerts is opened, chat when Chat is opened.
 - [ ] Nothing pops up for the tab that is open on screen, and no burst of old news appears on joining or after a restart.
+- [ ] Team home: swipe left and right anywhere on a tab: it follows the finger to the next or previous tab, upright and sideways, and goes round (left from **More** is **Alerts**, right from **Alerts** is **More**). In the chat, swiping a message towards the middle still replies; the other way turns the tab. Without team chat, swiping skips it.
 - [ ] Guest phone: a message to all guests shows a notification; **Remove** on a team phone makes it disappear. Leaving the event removes all of them.
 
 ## Team tools (plan 4b)
