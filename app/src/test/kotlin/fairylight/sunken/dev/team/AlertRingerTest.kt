@@ -114,13 +114,37 @@ class AlertRingerTest {
     }
 
     @Test
-    fun a_sound_that_fails_while_playing_falls_back_to_the_apps_own_sound() {
-        AlertRinger(app, prefs = { AlertPrefs(soundUri = chosen.toString()) }).update(MessageId(1), place = null)
+    fun a_sound_that_fails_while_playing_falls_back_to_the_apps_own_sound_and_then_to_the_notification() {
+        AlertRinger(app, prefs = { AlertPrefs(soundUri = chosen.toString()) }).update(MessageId(1), place = "Bar")
         players.single().invokeErrorListener(MediaPlayer.MEDIA_ERROR_UNKNOWN, 0)
         assertEquals(AlertRinger.appSound(app), sound()!!.sourceUri)
         sound()!!.invokeErrorListener(MediaPlayer.MEDIA_ERROR_UNKNOWN, 0)
-        assertNull("the app's own sound failing too ends the sound, the notification still vibrates", sound())
-        assertEquals(1, shadowOf(manager).allNotifications.size)
+
+        assertNull("the app plays nothing, so the sound is never heard twice", sound())
+        val posted = shadowOf(manager).allNotifications.single()
+        assertEquals("Android plays the chosen sound instead", chosen, manager.getNotificationChannel(posted.channelId).sound)
+        assertEquals("it rings, not only updates", 0, posted.flags and Notification.FLAG_ONLY_ALERT_ONCE)
+        assertTrue(posted.flags and Notification.FLAG_INSISTENT != 0)
+        assertTrue(shadowOf(posted).contentText.toString().contains("Bar"))
+    }
+
+    @Test
+    fun the_notification_carries_the_sound_when_the_app_sound_fails_and_cannot_start_again() {
+        val ringer = AlertRinger(app, prefs = { AlertPrefs(soundUri = chosen.toString()) })
+        ringer.update(MessageId(1), place = null)
+        refuseAudioFocus()
+        players.single().invokeErrorListener(MediaPlayer.MEDIA_ERROR_UNKNOWN, 0)
+        assertNull(sound())
+        assertEquals(chosen, manager.getNotificationChannel(shadowOf(manager).allNotifications.single().channelId).sound)
+    }
+
+    @Test
+    fun a_sound_failing_after_ringing_stopped_posts_nothing() {
+        ringer.update(MessageId(1), place = null)
+        val failing = players.single()
+        ringer.update(null, place = null)
+        failing.invokeErrorListener(MediaPlayer.MEDIA_ERROR_UNKNOWN, 0)
+        assertTrue(shadowOf(manager).allNotifications.isEmpty())
     }
 
     @Test

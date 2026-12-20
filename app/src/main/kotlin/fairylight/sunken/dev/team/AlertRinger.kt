@@ -29,7 +29,7 @@ import fairylight.sunken.dev.R
  * sound played by the app itself as an alarm, looping until ringing stops. The app plays the sound so
  * that nothing in the notification system (rate limits, cooldowns, other apps' hints, a channel set
  * to silent) can mute it; Do Not Disturb still decides about alarms. When Android refuses the app
- * audio focus, the notification rings with the sound instead (a sound channel, see playSound). [prefs] decide between sound and
+ * audio focus, or no sound plays in the app, the notification rings with the sound instead (a sound channel, see playSound and onSoundFailed). [prefs] decide between sound and
  * vibration only, and whether the alarm volume is raised to full while ringing; [escalatedPrefs]
  * apply once nobody has come for a while. An alarm volume of 0 is raised to the lowest step while
  * ringing with sound, as nothing plays on a stream at volume 0. Not a full-screen intent: Android 14+
@@ -58,6 +58,11 @@ class AlertRinger(
     /** The looping alert sound while ringing with sound, and the sound it plays. */
     private var player: MediaPlayer? = null
     private var playingSound: Uri? = null
+
+    /** What the ringing notification shows, to post it again on a sound channel when the app's sound fails. */
+    private var shown: Shown? = null
+
+    private class Shown(val alertId: MessageId, val place: String?, val teammate: String?, val soundUri: String?)
     private val focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT).setAudioAttributes(ALARM).build()
 
     init {
@@ -79,6 +84,7 @@ class AlertRinger(
         if (alertId == null || stopped) {
             if (showing != null) NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID)
             showing = null
+            shown = null
             rung.clear()
             stopSound()
             restoreVolume()
@@ -103,27 +109,37 @@ class AlertRinger(
             else -> playSound(soundOf(choice.soundUri))
         }
         val channelId = if (withSound && !playedHere) ensureSoundChannel(choice.soundUri) else ensureChannel()
+        val ring = Shown(alertId, place, teammate, choice.soundUri)
+        if (post(ring, channelId, onlyAlertOnce = alreadyRung)) {
+            showing = alertId
+            showingLoud = loud
+            rung += key
+        }
+    }
+
+    /** Posts the ringing notification for [ring] on [channelId]; false (and no sound) when Android refuses it. */
+    private fun post(ring: Shown, channelId: String, onlyAlertOnce: Boolean): Boolean {
         val open = OpenTarget.TEAM_ALERTS.pendingIntent(context)
-        val text = if (place != null) context.getString(R.string.ringing_text, place) else context.getString(R.string.ringing_text_no_zone)
+        val text = if (ring.place != null) context.getString(R.string.ringing_text, ring.place) else context.getString(R.string.ringing_text_no_zone)
         val notification = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(R.drawable.ic_launcher_monochrome)
-            .setContentTitle(if (teammate != null) context.getString(R.string.ringing_title_team, teammate) else context.getString(R.string.ringing_title))
+            .setContentTitle(if (ring.teammate != null) context.getString(R.string.ringing_title_team, ring.teammate) else context.getString(R.string.ringing_title))
             .setContentText(text)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setContentIntent(open)
             .setOngoing(true)
-            .setOnlyAlertOnce(alreadyRung)
-            .apply { muteIntent(alertId)?.let { addAction(0, context.getString(R.string.alert_mute), it) } }
+            .setOnlyAlertOnce(onlyAlertOnce)
+            .apply { muteIntent(ring.alertId)?.let { addAction(0, context.getString(R.string.alert_mute), it) } }
             .build()
             .apply { flags = flags or Notification.FLAG_INSISTENT }
-        try {
+        return try {
             NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification)
-            showing = alertId
-            showingLoud = loud
-            rung += key
+            shown = ring
+            true
         } catch (_: SecurityException) {
             stopSound()
+            false
         }
     }
 
@@ -245,12 +261,18 @@ class AlertRinger(
         }
     }
 
-    /** A sound that fails while playing is replaced by the app's own sound, or ends when that fails too. */
+    /**
+     * A sound that fails while playing is replaced by the app's own sound; when that cannot play
+     * either, the notification is posted again on a sound channel, so Android plays the sound.
+     */
     @Synchronized
     private fun onSoundFailed(failed: MediaPlayer) {
         if (failed !== player) return
         val fallback = appSound(context)
-        if (playingSound != fallback) playSound(fallback) else stopSound()
+        if (playingSound != fallback && playSound(fallback)) return
+        stopSound()
+        val ring = shown ?: return
+        post(ring, ensureSoundChannel(ring.soundUri), onlyAlertOnce = false)
     }
 
     private fun stopSound() {
