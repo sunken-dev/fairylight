@@ -410,6 +410,7 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                         ui = ui,
                         practiceBanner = false,
                         eventName = currentMode.event?.name,
+                        helpPoint = currentMode.event?.helpPointName,
                         myName = homeUi.profile?.display,
                         publicAlerts = publicAlerts,
                         onBulbTriggered = vm::onBulbTriggered,
@@ -461,6 +462,7 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
             entry<Route.NewEvent> {
                 val nameTemplate = stringResource(R.string.organizer_default_name)
                 val defaultZones = stringArrayResource(R.array.organizer_default_zones).toList()
+                val defaultHelpPoint = stringResource(R.string.organizer_default_zone_bar)
                 val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
                 val vm = viewModel {
                     val now = System.currentTimeMillis()
@@ -468,6 +470,7 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                         container.events,
                         wallClock = System::currentTimeMillis,
                         defaultZones = defaultZones,
+                        preferredHelpPoint = defaultHelpPoint,
                         defaultName = NewEventViewModel.partyName(nameTemplate, now, java.time.ZoneId.systemDefault(), locale),
                         draft = container.newEventDraft,
                         saved = createSavedStateHandle(),

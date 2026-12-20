@@ -196,7 +196,7 @@ class TeamHomeScreenTest {
         showLargeText(TeamUi.EMPTY.copy(alerts = listOf(alert()), monoNow = now, olderCodeSeen = true), deviceSecure = false, notificationsAllowed = false)
 
         rule.onNodeWithText("Ich komme").performScrollTo().assertIsDisplayed()
-        rule.onNodeWithText("Team rufen").assertIsDisplayed()
+        rule.onNodeWithText("Alarm geben").assertIsDisplayed()
         rule.onNodeWithText("Keine Displaysperre", substring = true).performScrollTo().assertIsDisplayed()
     }
 
@@ -263,7 +263,7 @@ class TeamHomeScreenTest {
         showHeld(Held(HeldKind.RESOLVED, MessageId(1)))
 
         val undo = rule.onNodeWithText("Marked as resolved", substring = true).getBoundsInRoot()
-        val call = rule.onNodeWithText("Call the team").assertIsDisplayed().getBoundsInRoot()
+        val call = rule.onNodeWithText("Alert the team").assertIsDisplayed().getBoundsInRoot()
         assertTrue("$undo above $call", undo.bottom <= call.top)
     }
 
@@ -347,7 +347,7 @@ class TeamHomeScreenTest {
     fun the_team_buttons_keep_their_whole_label_with_large_text() {
         showLargeText(TeamUi.EMPTY.copy(monoNow = now, alerts = listOf(alert(TeamAlertPhase.RESOLVED)), sightings = listOf(SightingRow(SightingEntry(MessageId(3), "42", ZoneId(1), "Sam", now - 2 * minute), emptyList()))))
 
-        assertNotCut("Team rufen")
+        assertNotCut("Alarm geben")
         assertNotCut("Melden")
         assertNotCut("Meldungen")
     }
@@ -532,7 +532,7 @@ class TeamHomeScreenTest {
     fun my_own_call_shows_who_is_coming_without_answer_buttons() {
         val call = alert(TeamAlertPhase.COMING).copy(teammate = "Me", mine = true, comingBy = "Sam")
         show(TeamUi.EMPTY.copy(alerts = listOf(call), monoNow = now))
-        rule.onNodeWithText("You called the team · Bar").assertIsDisplayed()
+        rule.onNodeWithText("You alerted the team · Bar").assertIsDisplayed()
         rule.onNodeWithText("Sam is coming.").assertIsDisplayed()
         rule.onNodeWithText("I'm coming").assertDoesNotExist()
     }
@@ -549,8 +549,8 @@ class TeamHomeScreenTest {
     fun report_button_calls_the_team_to_my_zone() {
         val called = mutableListOf<ZoneId>()
         show(TeamUi.EMPTY.copy(monoNow = now, myZone = ZoneId(1)), TeamActions(callTeam = { called += it }))
-        rule.onNodeWithText("Call the team").performClick()
-        rule.onNodeWithText("Call now").performClick()
+        rule.onNodeWithText("Alert the team").performClick()
+        rule.onNodeWithText("Alert now").performClick()
         assertEquals(listOf(ZoneId(1)), called)
     }
 
@@ -645,10 +645,10 @@ class TeamHomeScreenTest {
                 TeamHomeScreen(team = big, deviceSecure = true, ui = TeamUi.EMPTY.copy(monoNow = now), actions = TeamActions(callTeam = { called += it }), onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {})
             }
         }
-        rule.onNodeWithText("Call the team").performClick()
+        rule.onNodeWithText("Alert the team").performClick()
         rule.onNodeWithText("Zone 1").assertIsDisplayed()
         rule.onNodeWithText("Zone 20").assertIsDisplayed().performClick()
-        rule.onNodeWithText("Call now").assertIsDisplayed().performClick()
+        rule.onNodeWithText("Alert now").assertIsDisplayed().performClick()
         assertEquals(listOf(ZoneId(19)), called)
     }
 
@@ -826,7 +826,7 @@ class TeamHomeScreenTest {
 
         val guide = rule.onNodeWithText("An alert arrives", substring = true).assertIsDisplayed().getBoundsInRoot()
         val zone = rule.onNodeWithText("Your zone", substring = true).assertIsDisplayed().getBoundsInRoot()
-        val call = rule.onNodeWithText("Call the team").assertIsDisplayed().getBoundsInRoot()
+        val call = rule.onNodeWithText("Alert the team").assertIsDisplayed().getBoundsInRoot()
         assertTrue("guide $guide beside the tab's buttons $call", guide.left >= call.right)
         assertTrue("the tab starts beside the guide, not below it: $zone, $guide", zone.top < guide.bottom)
         rule.onNodeWithText("Skip").assertIsDisplayed()
@@ -1165,6 +1165,21 @@ class TeamHomeScreenTest {
         rule.onNode(tab("Alerts") and SemanticsMatcher.expectValue(SemanticsProperties.Selected, true)).assertExists()
         request = fairylight.sunken.dev.OpenRequest(fairylight.sunken.dev.OpenTarget.TEAM_CHAT, 2)
         rule.onNode(tab("Chat") and SemanticsMatcher.expectValue(SemanticsProperties.Selected, true)).assertExists()
+    }
+
+    @Test
+    fun more_tells_the_team_where_guests_are_sent_when_the_event_has_a_help_point() {
+        val withHelpPoint = EventKeys.newEvent(EventInfo(EventId(2), "Quiet", 0, 3_600_000, 1, listOf("Bar", "Garden"), helpPoint = ZoneId(1)))
+        rule.setContent { FairylightTheme { TeamHomeScreen(team = withHelpPoint, deviceSecure = true, ui = TeamUi.EMPTY.copy(monoNow = now), actions = TeamActions(), onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {}) } }
+        rule.onNodeWithText("More").performClick()
+        rule.onNodeWithText("Help point: Garden").assertIsDisplayed()
+    }
+
+    @Test
+    fun more_says_nothing_about_a_help_point_when_the_event_has_none() {
+        show()
+        rule.onNodeWithText("More").performClick()
+        rule.onNodeWithText("Help point", substring = true).assertDoesNotExist()
     }
 
     @Test

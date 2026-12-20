@@ -23,6 +23,9 @@ enum class CallProblem {
  * [setup] is what the mesh still needs on this phone, [call] what is wrong with the call.
  */
 data class GuestWarning(val setup: SetupStep?, val call: CallProblem?) {
+    /** The call's sentence among [texts]; its one argument says where to go for help. */
+    val callText: Int? get() = call?.let(::homeText)
+
     /** Only what the mesh needs can be fixed here (the setup guide). */
     val fixable: Boolean get() = setup != null
 
@@ -33,7 +36,6 @@ data class GuestWarning(val setup: SetupStep?, val call: CallProblem?) {
     val texts: List<Int>
         get() {
             val setupText = setup?.let(::setupBannerText)
-            val callText = call?.let(::homeText)
             return if (setup in STOPS_CALLS) listOfNotNull(setupText, callText) else listOfNotNull(callText, setupText)
         }
 

@@ -4,7 +4,7 @@
 
 **Look for the lights, or press the light.**
 
-Fairylight helps you reach the awareness team, even in a cellar with no reception. See someone wearing a light chain? Talk to them. Can't see one? Hold the light in the app for two seconds, and your call is passed from phone to phone until it reaches the team. The app tells you when they have it and when someone is coming.
+Fairylight helps you reach the awareness team, even in a cellar with no reception. See someone wearing a light chain? Talk to them. Can't see one? Hold the light in the app for two seconds, and your alert is passed from phone to phone until it reaches the team. The app tells you when they have it and when someone is coming.
 
 Scan the code at the entrance before you go down. If no answer comes, go to the bar or the meeting point.
 

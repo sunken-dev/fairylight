@@ -92,7 +92,7 @@ class SettingsScreenTest {
     @Test
     fun a_saved_number_is_shown_and_the_section_is_hidden_without_one_to_give() {
         show(EventSettingsState.GUEST, wristIdentity = fairylight.core.event.GuestIdentity.WRIST_NUMBER, wristNumber = "17")
-        rule.onNodeWithText("17 · sent with every call").performScrollTo()
+        rule.onNodeWithText("17 · sent with every alert").performScrollTo()
     }
 
     @Test
@@ -129,7 +129,7 @@ class SettingsScreenTest {
         rule.onNodeWithText("Show codes").assertDoesNotExist()
         assertEquals(listOf("scan"), calls)
         rule.onNodeWithText("Leave event").performScrollTo().performClick()
-        rule.onNodeWithText("can no longer call the team", substring = true).assertExists()
+        rule.onNodeWithText("can no longer alert the team", substring = true).assertExists()
     }
 
     @Test
@@ -243,7 +243,7 @@ class SettingsScreenTest {
     @Config(qualifiers = "de")
     fun in_german_the_wifi_toggle_says_phones_reach_phones_further_away() {
         show(EventSettingsState.GUEST, wifiRangeExtender = SwitchSetting(true))
-        rule.onNodeWithText("Handys geben Rufe auch über WLAN weiter und erreichen so Handys, die weiter weg sind. Braucht etwas mehr Akku.")
+        rule.onNodeWithText("Reicht weiter. Braucht etwas mehr Akku.")
             .performScrollTo().assertExists()
     }
 
@@ -264,7 +264,7 @@ class SettingsScreenTest {
     @Test
     fun the_wifi_toggle_has_the_text_of_the_other_rows() {
         show(EventSettingsState.TEAM, shareBattery = SwitchSetting(true), wifiRangeExtender = SwitchSetting(true))
-        rule.onNodeWithText("Phones also pass calls on over Wi-Fi and reach further. Uses a little more battery.").performScrollTo().assertExists()
+        rule.onNodeWithText("Reaches further. Uses a bit more battery.").performScrollTo().assertExists()
         val battery = rule.onNodeWithText("Share battery level", useUnmergedTree = true).performScrollTo().getBoundsInRoot().left
         val wifi = rule.onNodeWithText("Wi-Fi range extender", useUnmergedTree = true).performScrollTo().getBoundsInRoot().left
         val other = rule.onNodeWithText("Share the code", useUnmergedTree = true).performScrollTo().getBoundsInRoot().left

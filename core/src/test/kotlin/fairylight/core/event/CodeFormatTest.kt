@@ -1,6 +1,7 @@
 package fairylight.core.event
 
 import fairylight.core.EventId
+import fairylight.core.ZoneId
 import java.util.Base64
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -117,6 +118,49 @@ class CodeFormatTest {
             val broken = other.copyOf().also { it[at] = bad.toByte() }
             assertEquals(DecodedCode.Invalid(InvalidReason.MALFORMED), CodeFormat.decode("FLT1:" + b64(broken)))
         }
+    }
+
+    @Test
+    fun the_help_point_round_trips_in_entrance_and_team_codes_and_is_none_unless_set() {
+        assertEquals(null, info.helpPoint)
+        listOf(ZoneId(0), ZoneId(31)).forEach { zone ->
+            val event = info.copy(helpPoint = zone)
+            val guest = EntranceCode(event, entrance.verifyKey, entrance.wristKey)
+            val staff = TeamCode(event, team.teamKey, team.signingKey, team.wristPrivateKey)
+            assertEquals(DecodedCode.Entrance(guest), CodeFormat.decode(CodeFormat.encodeEntrance(guest)))
+            assertEquals(DecodedCode.Team(staff), CodeFormat.decode(CodeFormat.encodeTeam(staff)))
+        }
+    }
+
+    @Test
+    fun codes_with_a_help_point_use_a_new_format_so_older_apps_ask_for_an_update() {
+        val event = info.copy(helpPoint = ZoneId(1))
+        val guest = payload(CodeFormat.encodeEntrance(EntranceCode(event, entrance.verifyKey, entrance.wristKey)))
+        val staff = payload(CodeFormat.encodeTeam(TeamCode(event, team.teamKey, team.signingKey, team.wristPrivateKey)))
+        assertEquals(6, guest[0].toInt())
+        assertEquals(6, staff[0].toInt())
+        assertEquals(3, payload(CodeFormat.encodeEntrance(entrance))[0].toInt())
+    }
+
+    @Test
+    fun a_help_point_keeps_the_interval_and_loud_alarms_in_team_codes_and_out_of_guest_codes() {
+        val event = info.copy(helpPoint = ZoneId(1), heartbeatMinutes = 2, loudAlarms = true)
+        val staff = TeamCode(event, team.teamKey, team.signingKey, team.wristPrivateKey)
+        val guest = CodeFormat.decode(CodeFormat.encodeEntrance(EntranceCode(event, entrance.verifyKey, entrance.wristKey)))
+        assertEquals(DecodedCode.Team(staff), CodeFormat.decode(CodeFormat.encodeTeam(staff)))
+        assertEquals(info.copy(helpPoint = ZoneId(1)), (guest as DecodedCode.Entrance).code.event)
+    }
+
+    @Test
+    fun a_help_point_that_is_no_zone_cannot_be_encoded_or_decoded() {
+        val few = info.copy(zones = listOf("Bar", "Garden"))
+        kotlin.test.assertFailsWith<IllegalArgumentException> {
+            CodeFormat.encodeEntrance(EntranceCode(few.copy(helpPoint = ZoneId(2)), entrance.verifyKey, entrance.wristKey))
+        }
+        fun bytesWith(zone: Int) = payload(CodeFormat.encodeEntrance(EntranceCode(few.copy(helpPoint = ZoneId(zone)), entrance.verifyKey, entrance.wristKey)))
+        val bytes = bytesWith(1)
+        val at = bytes.indices.first { bytes[it] != bytesWith(0)[it] }
+        assertEquals(DecodedCode.Invalid(InvalidReason.MALFORMED), CodeFormat.decode(entranceText(bytes.copyOf().also { it[at] = 3 })))
     }
 
     @Test

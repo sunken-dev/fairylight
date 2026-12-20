@@ -82,7 +82,7 @@ class EventHistoryTest {
     fun the_screen_lists_what_was_received_and_says_what_is_encrypted() {
         val items = historyOf(held, nowWall = now, readTeam = { null }, readWrist = { null })
         rule.setContent { FairylightTheme { EventHistoryScreen(items, zones = listOf("Bar"), onBack = {}) } }
-        rule.onNodeWithText("Call for help").assertIsDisplayed()
+        rule.onNodeWithText("Help alert").assertIsDisplayed()
         rule.onNodeWithText("Encrypted · team only").assertIsDisplayed()
         rule.onNodeWithText("Bar closes at 2").assertIsDisplayed()
     }

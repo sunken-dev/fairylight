@@ -270,4 +270,89 @@ class NewEventViewModelTest {
         assertEquals(false, vm.createNow(deviceSecure = true))
         assertEquals(EventMode.None, repo.mode.value)
     }
+
+    private fun withBar() = NewEventViewModel(repo, wallClock = { now }, defaultZones = zones, preferredHelpPoint = "Bar", defaultEnd = now + 6 * hour)
+
+    @Test
+    fun the_bar_is_the_help_point_unless_it_is_not_among_the_zones_then_the_first_zone_is() {
+        val withoutBar = NewEventViewModel(repo, wallClock = { now }, defaultZones = listOf("Garden", "Stage"), preferredHelpPoint = "Bar", defaultEnd = now + 6 * hour)
+
+        assertEquals("Bar", withBar().state.value.helpPoint)
+        assertEquals("Garden", withoutBar.state.value.helpPoint)
+    }
+
+    @Test
+    fun the_organizer_can_pick_another_zone_or_none_but_nothing_else() {
+        val vm = withBar()
+
+        vm.setHelpPoint("Main room")
+        assertEquals("Main room", vm.state.value.helpPoint)
+        vm.setHelpPoint("Somewhere")
+        assertEquals("Main room", vm.state.value.helpPoint)
+        vm.setHelpPoint(null)
+        assertEquals(null, vm.state.value.helpPoint)
+    }
+
+    @Test
+    fun removing_the_help_point_falls_back_to_the_default_and_removing_another_zone_keeps_it() {
+        val vm = withBar()
+        vm.setHelpPoint("Main room")
+
+        vm.removeZone("Meeting point")
+        assertEquals("Main room", vm.state.value.helpPoint)
+        vm.removeZone("Main room")
+        assertEquals("Bar", vm.state.value.helpPoint)
+        vm.removeZone("Bar")
+        assertEquals(null, vm.state.value.helpPoint)
+        vm.addZone("Garden")
+        assertEquals("Garden", vm.state.value.helpPoint)
+    }
+
+    @Test
+    fun none_stays_none_while_zones_change() {
+        val vm = withBar()
+        vm.setHelpPoint(null)
+
+        vm.addZone("Garden")
+        vm.removeZone("Bar")
+
+        assertEquals(null, vm.state.value.helpPoint)
+    }
+
+    @Test
+    fun none_stays_none_even_when_the_last_zone_is_removed_and_another_added() {
+        val vm = withBar()
+        vm.setHelpPoint(null)
+
+        vm.state.value.zones.forEach(vm::removeZone)
+        vm.addZone("Garden")
+
+        assertEquals(null, vm.state.value.helpPoint)
+        vm.setHelpPoint("Garden")
+        assertEquals("Garden", vm.state.value.helpPoint)
+    }
+
+    @Test
+    fun the_event_names_its_help_point_by_zone() {
+        val vm = withBar()
+        vm.setName("Kellerparty")
+        vm.removeZone("Meeting point")
+        vm.setHelpPoint("Main room")
+
+        assertEquals(true, vm.createNow(deviceSecure = true))
+
+        val event = (repo.mode.value as EventMode.Team).team.event
+        assertEquals("Main room", event.zones[event.helpPoint!!.value])
+    }
+
+    @Test
+    fun an_event_without_a_help_point_has_none() {
+        val vm = withBar()
+        vm.setName("Kellerparty")
+        vm.setHelpPoint(null)
+
+        assertEquals(true, vm.createNow(deviceSecure = true))
+
+        assertEquals(null, (repo.mode.value as EventMode.Team).team.event.helpPoint)
+    }
 }

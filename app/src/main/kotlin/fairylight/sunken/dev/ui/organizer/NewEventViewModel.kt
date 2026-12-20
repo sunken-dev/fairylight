@@ -37,6 +37,10 @@ data class NewEventState(
     val loudAlarms: Boolean = false,
     val defaultAlarmSound: Boolean = false,
     val heartbeatMinutes: Int = EventInfo.DEFAULT_HEARTBEAT_MINUTES,
+    /** One of [zones], where guests are sent when nobody answers; null when the organizer picked none. */
+    val helpPoint: String? = null,
+    /** The organizer chose "none" on purpose, so adding a zone does not pick one for them. */
+    val helpPointNone: Boolean = false,
 ) : java.io.Serializable {
     val expiresAtMillis: Long get() = EventRules.defaultExpiry(endMillis)
 }
@@ -47,6 +51,8 @@ class NewEventViewModel(
     private val wallClock: () -> Long,
     /** The zones a new event starts with, in the phone's language. */
     defaultZones: List<String>,
+    /** The zone that becomes the help point while it is among the zones (the bar); otherwise the first zone does. */
+    private val preferredHelpPoint: String? = null,
     defaultEnd: Long = nextFourAm(wallClock()),
     defaultName: String = partyName("Party on %1\$s", wallClock(), ZoneId.systemDefault(), java.util.Locale.getDefault()),
     /** Kept outside this screen, so leaving and coming back keeps what was entered until the event is created. */
@@ -55,7 +61,7 @@ class NewEventViewModel(
     private val saved: SavedStateHandle? = null,
 ) : ViewModel() {
     private val _state = MutableStateFlow(
-        validate(draft.value ?: saved?.get<NewEventState>(SAVED_DRAFT) ?: NewEventState(defaultName, defaultEnd, defaultZones, emptySet())),
+        validate(draft.value ?: saved?.get<NewEventState>(SAVED_DRAFT) ?: NewEventState(defaultName, defaultEnd, defaultZones, emptySet(), helpPoint = defaultHelpPoint(defaultZones))),
     )
     val state: StateFlow<NewEventState> = _state.asStateFlow()
     private val _created = MutableStateFlow(false)
@@ -96,11 +102,20 @@ class NewEventViewModel(
             zones.size >= EventInfo.MAX_NEW_ZONES -> ZoneProblem.TOO_MANY
             else -> null
         }
-        if (problem == null) change { it.copy(zones = it.zones + name) }
+        if (problem == null) change { it.copy(zones = it.zones + name, helpPoint = if (it.zones.isEmpty() && !it.helpPointNone) name else it.helpPoint) }
         return problem
     }
 
-    fun removeZone(zone: String) = change { it.copy(zones = it.zones - zone) }
+    /** Removing the help point makes the default one the help point again. */
+    fun removeZone(zone: String) = change {
+        val zones = it.zones - zone
+        it.copy(zones = zones, helpPoint = if (it.helpPoint == zone) defaultHelpPoint(zones) else it.helpPoint)
+    }
+
+    /** [zone] is one of the zones, or null for none. */
+    fun setHelpPoint(zone: String?) = change { if (zone == null || zone in it.zones) it.copy(helpPoint = zone, helpPointNone = zone == null) else it }
+
+    private fun defaultHelpPoint(zones: List<String>): String? = zones.firstOrNull { it == preferredHelpPoint } ?: zones.firstOrNull()
 
     /** Creates the event in the background; then [created] turns true, otherwise the reasons are in [state]. */
     fun create(deviceSecure: Boolean) {
@@ -142,6 +157,7 @@ class NewEventViewModel(
                 // With silent alarms there is no sound to fix.
                 defaultAlarmSound = current.defaultAlarmSound && !current.silentAlarms,
                 heartbeatMinutes = current.heartbeatMinutes,
+                helpPoint = current.helpPoint?.let { current.zones.indexOf(it) }?.takeIf { it >= 0 }?.let { fairylight.core.ZoneId(it) },
             ),
         )
         if (created == null) {

@@ -1,6 +1,7 @@
 package fairylight.core.event
 
 import fairylight.core.EventId
+import fairylight.core.ZoneId
 
 /** What every phone knows about tonight's event. Times are wall-clock epoch milliseconds. */
 data class EventInfo(
@@ -25,7 +26,12 @@ data class EventInfo(
     val defaultAlarmSound: Boolean = false,
     /** How often team phones and beacons report to the network view; shorter shows problems sooner but costs battery. */
     val heartbeatMinutes: Int = DEFAULT_HEARTBEAT_MINUTES,
+    /** The zone guests are sent to when the team cannot be reached or nobody answers; null when the organizer picked none. */
+    val helpPoint: ZoneId? = null,
 ) {
+    /** The name of the [helpPoint] zone; null when there is none. */
+    val helpPointName: String? get() = helpPoint?.let { zones.getOrNull(it.value) }
+
     companion object {
         const val DEFAULT_HEARTBEAT_MINUTES = 5
         val HEARTBEAT_MINUTES = 1..10

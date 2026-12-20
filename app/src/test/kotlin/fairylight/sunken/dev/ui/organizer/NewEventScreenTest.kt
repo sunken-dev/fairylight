@@ -265,4 +265,19 @@ class NewEventScreenTest {
         rule.onNodeWithText("Reporters can change the zone").performScrollTo()
         rule.onNodeWithText("Otherwise a report gets the reporter's last zone.").performScrollTo()
     }
+
+    @Test
+    fun the_help_point_is_one_choice_among_the_zones_or_none() {
+        val vm = newViewModel(zones = listOf("Meeting point", "Bar"))
+        vm.setHelpPoint("Bar")
+        rule.setContent { FairylightTheme { NewEventScreen(vm, deviceSecure = { true }, onCreated = {}, onBack = {}) } }
+        rule.onNodeWithText("Guests are told to go here when the team cannot be reached or does not answer.", substring = true).performScrollTo()
+        val helpPoint = { name: String -> hasText(name) and SemanticsMatcher.expectValue(SemanticsProperties.Role, androidx.compose.ui.semantics.Role.RadioButton) }
+
+        rule.onNode(helpPoint("Bar")).performScrollTo().assertIsSelected()
+        rule.onNode(helpPoint("None")).performScrollTo().performClick()
+
+        org.junit.Assert.assertEquals(null, vm.state.value.helpPoint)
+        rule.onNode(helpPoint("None")).assertIsSelected()
+    }
 }

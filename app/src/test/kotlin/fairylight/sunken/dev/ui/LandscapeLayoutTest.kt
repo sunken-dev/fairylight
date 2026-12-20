@@ -63,7 +63,7 @@ class LandscapeLayoutTest {
             FairylightTheme { GuestHomeScreen(sent, practiceBanner = false, onBulbTriggered = {}, onWristNumberSubmitted = {}, onOpenSettings = {}) }
         }
 
-        assertFullyOnScreen("Call the awareness team")
+        assertFullyOnScreen("Alert the awareness team")
         rule.onNodeWithText("Sent", substring = true).performScrollTo().assertIsDisplayed()
     }
 
@@ -78,7 +78,7 @@ class LandscapeLayoutTest {
             }
         }
 
-        assertFullyOnScreen("Call the awareness team")
+        assertFullyOnScreen("Alert the awareness team")
         rule.onNodeWithText("Sent", substring = true).assertIsDisplayed()
     }
 
@@ -92,7 +92,7 @@ class LandscapeLayoutTest {
         }
 
         rule.onNodeWithText("I'm coming").performScrollTo().assertIsDisplayed()
-        val callTeam = rule.onNodeWithText("Call the team").assertIsDisplayed().getBoundsInRoot()
+        val callTeam = rule.onNodeWithText("Alert the team").assertIsDisplayed().getBoundsInRoot()
         val alertsTab = rule.onNodeWithText("Alerts").assertIsDisplayed().getBoundsInRoot()
         assertTrue("the tabs sit beside the content, not below it: $alertsTab, $callTeam", alertsTab.bottom < callTeam.top)
     }
@@ -126,9 +126,9 @@ class LandscapeLayoutTest {
             FairylightTheme { GuestHomeScreen(sentUi, practiceBanner = false, onBulbTriggered = {}, onWristNumberSubmitted = {}, onOpenSettings = {}, eventName = "Kellerparty") }
         }
 
-        assertFullyOnScreen("Call the awareness team")
+        assertFullyOnScreen("Alert the awareness team")
         assertWhollyOnScreen("Sent. Waiting for the team.")
-        val firefly = rule.onNodeWithContentDescription("Call the awareness team").getBoundsInRoot()
+        val firefly = rule.onNodeWithContentDescription("Alert the awareness team").getBoundsInRoot()
         val status = rule.onNodeWithText("Sent. Waiting for the team.").getBoundsInRoot()
         assertTrue("$firefly beside $status", firefly.right <= status.left)
     }
@@ -143,7 +143,7 @@ class LandscapeLayoutTest {
             }
         }
 
-        assertFullyOnScreen("Call the awareness team")
+        assertFullyOnScreen("Alert the awareness team")
         rule.onNodeWithText("Wristband number (optional)").performScrollTo().assertIsDisplayed()
     }
 

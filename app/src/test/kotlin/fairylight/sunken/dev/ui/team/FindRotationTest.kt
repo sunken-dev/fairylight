@@ -86,7 +86,7 @@ class FindRotationTest {
 
         rule.onNodeWithTag("find-arrow").assertExists()
         rule.onNodeWithText("Find again").assertIsDisplayed()
-        rule.onNodeWithText("Following the nearest phone with an open call.").assertIsDisplayed()
+        rule.onNodeWithText("Following the nearest phone with an open alert.").assertIsDisplayed()
         rule.onNodeWithText("About 3 m").assertIsDisplayed()
         assertEquals(listOf(PeerId(5)), uwbAsked)
         assertTrue(viewModels.size > 1)

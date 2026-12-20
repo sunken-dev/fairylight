@@ -69,6 +69,14 @@ internal fun MoreTab(team: TeamCode, ui: TeamUi, actions: TeamActions, onShowCod
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
+        event.helpPointName?.let { helpPoint ->
+            Text(
+                stringResource(R.string.team_help_point, helpPoint),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+        }
         Text(
             stringResource(R.string.team_identity, stringResource(identityLabel(event.identity))),
             style = MaterialTheme.typography.bodyMedium,

@@ -8,6 +8,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.material3.Slider
 import kotlin.math.roundToInt
 import fairylight.sunken.dev.ui.common.StickyBar
+import fairylight.sunken.dev.ui.common.ChoiceChips
 import fairylight.sunken.dev.ui.common.SectionHeader
 import androidx.compose.ui.draw.alpha
 import androidx.compose.runtime.remember
@@ -368,6 +369,15 @@ fun NewEventScreen(viewModel: NewEventViewModel, deviceSecure: () -> Boolean, on
                     )
                 }
             }
+            SectionHeader(stringResource(R.string.organizer_help_point))
+            Text(stringResource(R.string.organizer_help_point_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            ChoiceChips(
+                options = state.zones + null,
+                selected = state.helpPoint,
+                label = { it ?: stringResource(R.string.organizer_help_point_none) },
+                onSelect = viewModel::setHelpPoint,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
     }
 

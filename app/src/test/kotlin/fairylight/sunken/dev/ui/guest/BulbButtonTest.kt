@@ -46,7 +46,7 @@ class BulbButtonTest {
     val rule = createComposeRule()
 
     private var triggered = 0
-    private val label = "Call the awareness team"
+    private val label = "Alert the awareness team"
 
     private fun show(enabled: Boolean = true) {
         rule.mainClock.autoAdvance = false
@@ -146,7 +146,7 @@ class BulbButtonTest {
         bulb().performSemanticsAction(SemanticsActions.OnClick)
         rule.mainClock.advanceTimeBy(500)
         assertEquals(0, triggered)
-        rule.onNodeWithText("Call now").performClick()
+        rule.onNodeWithText("Alert now").performClick()
         rule.mainClock.advanceTimeBy(500)
         assertEquals(1, triggered)
     }
@@ -257,7 +257,7 @@ class BulbButtonTest {
         bulb().assertIsFocused()
         bulb().performKeyInput { pressKey(Key.Enter) }
         rule.mainClock.advanceTimeBy(500)
-        rule.onNodeWithText("Call now").assertIsDisplayed()
+        rule.onNodeWithText("Alert now").assertIsDisplayed()
         assertEquals(0, triggered)
     }
 
@@ -276,7 +276,7 @@ class BulbButtonTest {
         rule.mainClock.advanceTimeBy(500)
         enabled = false
         rule.mainClock.advanceTimeBy(500)
-        rule.onNodeWithText("Call now").assertDoesNotExist()
+        rule.onNodeWithText("Alert now").assertDoesNotExist()
         assertEquals(0, triggered)
     }
 
@@ -284,7 +284,7 @@ class BulbButtonTest {
     fun talkback_hears_what_double_tap_does() {
         show()
         val action = bulb().fetchSemanticsNode().config[SemanticsActions.OnClick]
-        assertEquals("Call the awareness team", action.label)
+        assertEquals("Alert the awareness team", action.label)
     }
 
     @Test

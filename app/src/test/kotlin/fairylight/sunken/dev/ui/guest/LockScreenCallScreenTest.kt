@@ -58,7 +58,7 @@ class LockScreenCallScreenTest {
         }
     }
 
-    private fun firefly() = rule.onNodeWithContentDescription("Call the awareness team")
+    private fun firefly() = rule.onNodeWithContentDescription("Alert the awareness team")
 
     @Test
     fun it_closes_when_no_hold_starts_within_three_seconds() {
@@ -258,7 +258,7 @@ class LockScreenCallScreenTest {
         show(start = GuestAlertState(phase = GuestPhase.RECEIVED), canCall = false)
         rule.mainClock.advanceTimeBy(10_000)
         assertEquals(0, closed)
-        rule.onNodeWithText("The team got your call").assertExists()
+        rule.onNodeWithText("The team got your alert").assertExists()
     }
 
     @Test

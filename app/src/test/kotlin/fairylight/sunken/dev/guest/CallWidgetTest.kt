@@ -69,8 +69,8 @@ class CallWidgetTest {
         val statuses = listOf(TileMode.READY, TileMode.TEAM).map { mode -> shown(mode).text(R.id.call_widget_status) }
 
         assertEquals(listOf("Tap, then hold the firefly", "Only on guest phones"), statuses)
-        assertEquals("Call the team", shown(TileMode.READY).text(R.id.call_widget_label))
-        assertEquals("Call the team", shown(TileMode.TEAM).text(R.id.call_widget_label))
+        assertEquals("Alert the team", shown(TileMode.READY).text(R.id.call_widget_label))
+        assertEquals("Alert the team", shown(TileMode.TEAM).text(R.id.call_widget_label))
     }
 
     @Test
@@ -103,7 +103,7 @@ class CallWidgetTest {
     fun talkback_reads_the_call_and_its_status_as_one() {
         val view = shown(TileMode.READY)
 
-        assertEquals("Call the team. Tap, then hold the firefly", view.findViewById<View>(R.id.call_widget).contentDescription)
+        assertEquals("Alert the team. Tap, then hold the firefly", view.findViewById<View>(R.id.call_widget).contentDescription)
     }
 
     @Test
@@ -153,7 +153,7 @@ class CallWidgetTest {
             val afterLeaving = widgetLabel(widget)
 
             assertEquals("Join an event", withoutEvent)
-            assertEquals("Call the team", asGuest)
+            assertEquals("Alert the team", asGuest)
             assertEquals("Join an event", afterLeaving)
         } finally {
             job.cancel()
