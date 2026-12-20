@@ -89,6 +89,7 @@ import fairylight.sunken.dev.ui.common.SlideToConfirm
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.semantics.semantics
@@ -226,7 +227,7 @@ fun CodesContent(
             NfcShare(
                 on = byNfc,
                 nfcOn = nfcOn,
-                onClick = {
+                onToggle = {
                     when {
                         byNfc -> if (isTeam) teamByNfc = false else guestByNfc = false
                         isTeam -> confirmingNfc = true
@@ -235,6 +236,7 @@ fun CodesContent(
                 },
                 onTurnOn = onTurnOnNfc,
                 focus = nfcButton,
+                clickLabel = if (isTeam && !byNfc) stringResource(R.string.codes_nfc_read_warning) else null,
             )
         }
     }
@@ -388,15 +390,16 @@ private fun UprightCodes(room: Dp, tabs: @Composable () -> Unit, code: @Composab
  * "Sharing by NFC" with the NFC icon, and pressing it stops; otherwise it starts it. Screen readers hear it as a switch
  * that is on or off. While NFC is switched off on the phone ([nfcOn]), a line below says so and
  * leads to turning it on, whether the button is on or off, so pressing it never moves anything;
- * screen readers hear that line politely.
+ * screen readers hear that line politely. [clickLabel] tells screen readers what a tap does when it
+ * does not simply switch.
  */
 @Composable
-private fun NfcShare(on: Boolean, nfcOn: Boolean, onClick: () -> Unit, onTurnOn: () -> Unit, focus: FocusRequester) {
+private fun NfcShare(on: Boolean, nfcOn: Boolean, onToggle: () -> Unit, onTurnOn: () -> Unit, focus: FocusRequester, clickLabel: String? = null) {
     val turnOnDescription = stringResource(R.string.codes_nfc_turn_on_description)
     val state = stringResource(if (on) R.string.codes_nfc_state_on else R.string.codes_nfc_state_off)
     Column(Modifier.fillMaxWidth()) {
         OutlinedButton(
-            onClick = onClick,
+            onClick = onToggle,
             colors = if (on) {
                 ButtonDefaults.outlinedButtonColors(containerColor = MaterialTheme.colorScheme.onSurface, contentColor = MaterialTheme.colorScheme.surface)
             } else {
@@ -406,6 +409,12 @@ private fun NfcShare(on: Boolean, nfcOn: Boolean, onClick: () -> Unit, onTurnOn:
                 role = Role.Switch
                 toggleableState = ToggleableState(on)
                 stateDescription = state
+                if (clickLabel != null) {
+                    onClick(label = clickLabel) {
+                        onToggle()
+                        true
+                    }
+                }
             },
         ) {
             // Both labels are laid out, so the button keeps its size; only the one that applies shows.

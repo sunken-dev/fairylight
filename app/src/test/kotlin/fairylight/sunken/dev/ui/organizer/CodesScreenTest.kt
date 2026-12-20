@@ -172,6 +172,24 @@ class CodesScreenTest {
     @Config(qualifiers = "de")
     fun in_german_the_nfc_button_says_sharing_while_on_and_keeps_its_size() = the_nfc_button_says_sharing_while_on_and_keeps_its_size("Wird per NFC geteilt", "Per NFC teilen")
 
+    private fun clickLabel(label: String?) = SemanticsMatcher("click label $label") {
+        it.config.getOrElseNullable(androidx.compose.ui.semantics.SemanticsActions.OnClick) { null }?.label == label
+    }
+
+    @Test
+    fun screen_readers_hear_that_the_team_codes_nfc_button_opens_the_warning() {
+        showWithNfc()
+        nfcButton().assert(clickLabel(null))
+
+        tapTab("Team code")
+        nfcButton().assert(clickLabel("Read the warning"))
+        tapNfc()
+        rule.onNodeWithText("Hold your phone only to the phone of someone you trust", substring = true).assertExists()
+        rule.onNodeWithContentDescription("Slide or hold to share").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+
+        nfcButton().assert(isOn and clickLabel(null))
+    }
+
     @Test
     fun there_is_no_nfc_bar_only_the_button_below_share() {
         showWithNfc()
