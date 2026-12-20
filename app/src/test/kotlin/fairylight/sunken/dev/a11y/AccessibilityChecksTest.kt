@@ -14,6 +14,7 @@ import fairylight.core.GuestPhase
 import fairylight.core.MessageId
 import fairylight.sunken.dev.setup.SetupStep
 import fairylight.sunken.dev.setup.VendorFamily
+import fairylight.sunken.dev.setup.guideSteps
 import fairylight.sunken.dev.ui.guest.GuestHomeScreen
 import fairylight.sunken.dev.ui.guest.GuestUi
 import fairylight.sunken.dev.ui.practice.PracticeScreen
@@ -83,7 +84,7 @@ class AccessibilityChecksTest {
 
     @Test
     fun setup_vendor_step() = check {
-        val steps = fairylight.sunken.dev.setup.guideSteps(36, VendorFamily.XIAOMI)
+        val steps = guideSteps(36, VendorFamily.XIAOMI)
         SetupGuideContent(steps, SetupStep.VENDOR, steps.takeWhile { it != SetupStep.VENDOR }.toSet(), false, VendorFamily.XIAOMI, {}, {}, {})
     }
 
