@@ -109,9 +109,9 @@ internal fun DebugContent(ui: DebugUi, onFollow: (PeerId) -> Unit, sharing: Bool
             item { Section(stringResource(R.string.debug_meter, Redaction.shortId(peer.value))) }
             item { MeterCard(trend = ui.trend, rssi = ui.peers.firstOrNull { it.peer == peer }?.rssi) }
         }
-        item { Section(stringResource(R.string.debug_messages)) }
-        if (ui.messages.isEmpty()) item { Line(stringResource(R.string.debug_no_messages)) }
-        items(ui.messages) { m -> Line(m.line()) }
+        item {
+            Block(stringResource(R.string.debug_messages), ui.messages.map(MessageRow::line).ifEmpty { listOf(stringResource(R.string.debug_no_messages)) })
+        }
         items(ui.sections, key = { it.topic }) { section -> SectionBlock(section) }
         item {
             Button(onClick = onShare, enabled = !sharing, modifier = Modifier.padding(vertical = 16.dp)) {
@@ -133,9 +133,15 @@ private fun Section(text: String) {
 /** One part of the phone's state: its heading and a line per value. */
 @Composable
 internal fun SectionBlock(section: DebugSection) {
-    Column {
-        Section(stringResource(section.topic.title))
-        section.lines.forEach { Line(it.toString()) }
+    Block(stringResource(section.topic.title), section.lines.map(DebugLine::toString))
+}
+
+/** A heading and its lines, read by TalkBack as one item so that a part is one stop, not one per line. */
+@Composable
+private fun Block(heading: String, lines: List<String>) {
+    Column(Modifier.semantics(mergeDescendants = true) {}) {
+        Section(heading)
+        lines.forEach { Line(it) }
     }
 }
 

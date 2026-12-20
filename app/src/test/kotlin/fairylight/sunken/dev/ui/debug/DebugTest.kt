@@ -5,6 +5,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -78,9 +80,7 @@ class DebugTest {
         val section = DebugSection(DebugTopic.WIFI, listOf(DebugLine("state", "running"), DebugLine("frames received", "9")))
         rule.setContent { FairylightTheme { SectionBlock(section) } }
 
-        rule.onNodeWithText("Wi-Fi Aware").assertIsDisplayed()
-        rule.onNodeWithText("state: running").assertIsDisplayed()
-        rule.onNodeWithText("frames received: 9").assertIsDisplayed()
+        rule.onNode(hasText("Wi-Fi Aware") and hasText("state: running") and hasText("frames received: 9") and isHeading()).assertIsDisplayed()
     }
 
     private val sampleUi = DebugUi(
@@ -111,6 +111,13 @@ class DebugTest {
 
         rule.onNodeWithText("No Fairylight device heard in the last 30 seconds.").assertExists()
         rule.onNodeWithText("No messages yet.").assertExists()
+    }
+
+    @Test
+    fun the_last_messages_are_one_item_for_talkback() {
+        showAll(sampleUi)
+
+        rule.onNode(hasText("Last messages") and hasText("GuestAlert · 5s · from 5678 · hops 1")).assertExists()
     }
 
     @Test
