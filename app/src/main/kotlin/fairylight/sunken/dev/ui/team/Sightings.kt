@@ -16,19 +16,15 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -138,13 +134,7 @@ internal fun ReportDialog(team: TeamCode, lastZone: ZoneId?, onSend: (who: Strin
 
 @Composable
 internal fun MyZoneDialog(team: TeamCode, current: ZoneId?, onSelect: (ZoneId) -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.my_zone_title)) },
-        text = { ZonePicker(team.event.zones, current?.value, onSelect = { onSelect(ZoneId(it)) }, modifier = Modifier.verticalScroll(rememberScrollState())) },
-        confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.bulb_confirm_cancel)) } },
-    )
+    ZoneDialog(stringResource(R.string.my_zone_title), team.event.zones, current?.value, onSelect = { onSelect(ZoneId(it)) }, onDismiss = onDismiss)
 }
 
 /** Calls the team to the reporter's last known zone, or to a picked one under the same rules as a sighting. */
