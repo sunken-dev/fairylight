@@ -248,6 +248,29 @@ class TeamSessionTest {
     }
 
     @Test
+    fun ending_the_scope_the_session_runs_in_lets_the_phone_sleep() = runTest {
+        val world = World(this)
+        val guestNode = world.node(1)
+        world.air.link(PeerId(1), PeerId(2))
+        val locks = Locks()
+        val sessionScope = kotlinx.coroutines.CoroutineScope(backgroundScope.coroutineContext + kotlinx.coroutines.Job(backgroundScope.coroutineContext[kotlinx.coroutines.Job]))
+        val session = TeamSession(team, world.node(2), sessionScope, world.clock, reporterName = { "Kim" }, fallbackName = { "Team" }, random = Random(1), memberId = 1,
+            wallClock = { wallStart + testScheduler.currentTime }, keepAwake = locks::take)
+        runCurrent()
+        val alert = guestNode.send(GuestAlert(ZoneId(1)), eventId)
+        runCurrent()
+        session.mute(alert.id)
+        runCurrent()
+        val heldWhileMuted = locks.held
+
+        sessionScope.coroutineContext[kotlinx.coroutines.Job]!!.cancel()
+        runCurrent()
+
+        assertEquals(1, heldWhileMuted)
+        assertEquals(0, locks.held)
+    }
+
+    @Test
     fun first_team_phone_confirms_receipt_and_coming_reaches_the_guest() = runTest {
         val world = World(this)
         val guestNode = world.node(1)
