@@ -506,7 +506,7 @@ class GuestHomeScreenTest {
         val name = rule.onNodeWithText("Kellerparty", useUnmergedTree = true).assertIsDisplayed().getBoundsInRoot()
         val firefly = rule.onNodeWithContentDescription("Alert the awareness team").getBoundsInRoot()
         val status = rule.onNode(placedText("Sent. Waiting for the team."), useUnmergedTree = true).getBoundsInRoot()
-        val warning = rule.onNodeWithText("Bluetooth is off", substring = true, useUnmergedTree = true).getBoundsInRoot()
+        val warning = rule.onNode(placedText("Bluetooth is off", substring = true), useUnmergedTree = true).getBoundsInRoot()
 
         assertEquals("welcome at the page's left edge", 16f, welcome.left.value, 0.5f)
         assertEquals("name at the page's left edge", 16f, name.left.value, 0.5f)
@@ -777,6 +777,30 @@ class GuestHomeScreenTest {
                 GuestHomeScreen(ui = ui, practiceBanner = false, onBulbTriggered = {}, onWristNumberSubmitted = {}, onOpenSettings = {}, setupStep = step, eventName = eventName)
             }
         }
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun a_warning_sits_at_the_bottom_of_the_screen() {
+        showWithSetup(state(GuestPhase.IDLE), fairylight.sunken.dev.setup.SetupStep.BATTERY)
+
+        assertNearTheBottom(rule.onNode(placedText("Fix"), useUnmergedTree = true).getBoundsInRoot().bottom)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun during_an_alert_the_warning_sits_at_the_bottom_below_the_wristband_field() {
+        show(state(GuestPhase.SENT, noPeers = true))
+
+        val field = rule.onNode(placedText("Wristband number (optional)"), useUnmergedTree = true).getBoundsInRoot()
+        val warning = rule.onNode(placedText("Can't reach the team", substring = true), useUnmergedTree = true).getBoundsInRoot()
+        assertTrue("warning at ${warning.top}, field ends at ${field.bottom}", warning.top > field.bottom)
+        assertNearTheBottom(warning.bottom)
+    }
+
+    private fun assertNearTheBottom(bottom: androidx.compose.ui.unit.Dp) {
+        val screen = with(rule.density) { rule.onRoot().fetchSemanticsNode().size.height.toDp() }
+        assertTrue("ends at $bottom of $screen", screen - bottom < 64.dp)
     }
 
     @Test
