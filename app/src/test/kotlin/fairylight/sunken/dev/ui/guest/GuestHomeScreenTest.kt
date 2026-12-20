@@ -194,7 +194,7 @@ class GuestHomeScreenTest {
         val middle = (firefly.top + firefly.bottom) / 2
         val height = root.bottom - root.top
         // Above the middle of the screen: below it stays room for the status and the wristband field of an alert.
-        assertTrue("firefly centre at ${middle / height} of the screen", middle > height * 0.3f && middle < height * 0.5f)
+        assertTrue("firefly centre at ${middle / height} of the screen", middle > height * 0.37f && middle < height * 0.45f)
     }
 
     @Test
@@ -993,26 +993,29 @@ class GuestHomeScreenTest {
     }
 
     private fun fireflyTop(fontScale: Float, withOkay: Boolean): Float {
+        // "I'm okay now" shows once the alert can be taken back.
         val offered = androidx.compose.runtime.mutableStateOf(false)
         rule.setContent {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
                 FairylightTheme {
                     GuestHomeScreen(
-                        ui = state(GuestPhase.RECEIVED),
+                        ui = state(GuestPhase.RECEIVED).let { if (offered.value) it else it.copy(alert = it.alert.copy(calls = emptyList())) },
                         practiceBanner = false,
                         onBulbTriggered = {},
                         onWristNumberSubmitted = {},
                         onOpenSettings = {},
-                        onImOkay = if (offered.value) ({ okay++ }) else null,
+                        onImOkay = { okay++ },
                     )
                 }
             }
         }
+        rule.onNodeWithText("I'm okay now").assertDoesNotExist()
         val without = rule.onNodeWithContentDescription("Alert the awareness team").getBoundsInRoot().top.value
         offered.value = withOkay
         rule.waitForIdle()
         rule.mainClock.advanceTimeBy(1_000)
+        if (withOkay) rule.onNodeWithText("I'm okay now").assertExists()
         val with = rule.onNodeWithContentDescription("Alert the awareness team").getBoundsInRoot().top.value
         assertEquals("the firefly keeps its place", without, with, 0.5f)
         return with

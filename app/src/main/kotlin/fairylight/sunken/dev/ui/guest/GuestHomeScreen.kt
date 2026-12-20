@@ -358,7 +358,7 @@ private fun Boolean.thenText(text: Int): String? = if (this) stringResource(text
 /**
  * The firefly's part of the guest home (all of it held upright): [title] at the top, [below] at the
  * bottom of the firefly, and the firefly in the room between them (on tall screens at most [MAX_AIR]
- * more than it needs).
+ * more than it needs), a little below the top of that room so it sits nearer the screen's middle.
  * That room leaves out what shows below during a usual alert ([plainAlert]) and, where the firefly
  * still keeps [KEPT_FIREFLY] beside it, the warning that can come right with it ([usualAlert]); both
  * are measured, never shown. So through a usual alert the firefly's place and size depend only on
@@ -395,10 +395,12 @@ private fun FireflyPage(
         )
         fun roomFor(belowHeight: Int) = if (belowHeight > 0) belowHeight + 2 * gap else 0
         val free = room - titleHeight - roomFor(maxOf(belowHeight, reserve))
-        val fireflyPlaced = fireflies.map { it.measure(fill.copy(maxHeight = maxOf(free, fireflyLeast))) }
+        val usualFree = room - titleHeight - roomFor(reserve)
+        val lift = minOf((reserve * LIFT_SHARE).toInt(), usualFree - fireflyKept, free - fireflyLeast).coerceAtLeast(0)
+        val fireflyPlaced = fireflies.map { it.measure(fill.copy(maxHeight = maxOf(free - lift, fireflyLeast))) }
         val fireflyHeight = fireflyPlaced.maxOfOrNull { it.height } ?: 0
-        val fireflyRoom = maxOf(fireflyHeight, minOf(free, fireflyHeight + MAX_AIR.roundToPx()))
-        val fireflyTop = titleHeight
+        val fireflyRoom = maxOf(fireflyHeight, minOf(free - lift, fireflyHeight + MAX_AIR.roundToPx()))
+        val fireflyTop = titleHeight + lift
         val belowTop = fireflyTop + fireflyRoom + gap
         val height = if (belowHeight > 0 || reserve > 0) belowTop + belowHeight + gap else fireflyTop + fireflyRoom
         layout(width, maxOf(height, room)) {
@@ -443,6 +445,9 @@ private val MAX_AIR = 300.dp
 
 /** The firefly's least size where the page keeps room for the warning that can come with an alert. */
 private val KEPT_FIREFLY = 160.dp
+
+/** Of the room kept for an alert, the share the firefly sits lower, nearer the screen's middle, and smaller for it. */
+private const val LIFT_SHARE = 0.25f
 
 private fun sentText(identity: GuestIdentity): Int = when (identity) {
     GuestIdentity.NAME -> R.string.name_sent
