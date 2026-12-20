@@ -105,6 +105,25 @@ class TeamViewModelTest {
     }
 
     @Test
+    fun resolved_silences_this_phone_at_once_and_undo_lets_it_ring_again() = runTest(dispatcher) {
+        val (session, _) = sessionWithNode(eventId = 7)
+        val vm = holdingViewModel(session, backgroundScope)
+        val call = fairylight.core.MessageId(9)
+
+        vm.resolve(call)
+        val silencedOnTap = session.silenced.value
+        vm.undo()
+        val afterUndo = session.silenced.value
+        vm.resolve(call)
+        advanceTimeBy(TeamViewModel.UNDO_MILLIS + 1)
+
+        assertEquals(setOf(call), silencedOnTap)
+        assertEquals(emptySet<fairylight.core.MessageId>(), afterUndo)
+        assertEquals("stays quiet once the resolution went out", setOf(call), session.silenced.value)
+        vm.viewModelScope.cancel()
+    }
+
+    @Test
     fun undo_keeps_found_from_ever_going_out() = runTest(dispatcher) {
         val (session, node) = sessionWithNode(eventId = 4)
         val vm = holdingViewModel(session, backgroundScope)

@@ -168,10 +168,13 @@ class TeamViewModel(
 
     /**
      * Held back for [undoMillis] with an undo offer ([held], [undo]), then sent: a resolved call
-     * closes on every team phone and cannot be taken back, so a mis-tap must be undoable.
+     * closes on every team phone and cannot be taken back, so a mis-tap must be undoable. This
+     * phone stops ringing for it at once; an undo lets it ring again.
      */
     fun resolve(alertId: MessageId) {
-        hold(Held(HeldKind.RESOLVED, alertId)) { session -> session.resolve(alertId) }
+        val session = sessions.value ?: return
+        session.silence(alertId)
+        hold(Held(HeldKind.RESOLVED, alertId), onUndo = { session.ringAgain(alertId) }) { it.resolve(alertId) }
     }
 
     private val _held = MutableStateFlow<Held?>(null)
@@ -182,6 +185,7 @@ class TeamViewModel(
     private val holdLock = Any()
     private var holding: Job? = null
     private var heldSend: (suspend () -> Unit)? = null
+    private var heldUndo: () -> Unit = {}
 
     /** Keeps the held message from going out. */
     fun undo() {
@@ -190,10 +194,12 @@ class TeamViewModel(
             holding = null
             heldSend = null
             _held.value = null
+            heldUndo()
+            heldUndo = {}
         }
     }
 
-    private fun hold(held: Held, send: suspend (TeamSession) -> Unit) {
+    private fun hold(held: Held, onUndo: () -> Unit = {}, send: suspend (TeamSession) -> Unit) {
         val session = sessions.value ?: return
         val scope = sends ?: viewModelScope
         synchronized(holdLock) {
@@ -203,12 +209,14 @@ class TeamViewModel(
             heldSend?.let { earlier -> scope.launch { earlier() } }
             val thisSend: suspend () -> Unit = { send(session) }
             heldSend = thisSend
+            heldUndo = onUndo
             _held.value = held
             holding = scope.launch {
                 delay(undoMillis)
                 val due = synchronized(holdLock) {
                     if (heldSend !== thisSend) return@launch
                     heldSend = null
+                    heldUndo = {}
                     holding = null
                     _held.value = null
                     thisSend
