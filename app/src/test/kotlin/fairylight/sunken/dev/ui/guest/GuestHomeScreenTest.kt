@@ -56,7 +56,7 @@ class GuestHomeScreenTest {
     private var scanned = 0
 
     /** A text on the page, not in what the page only measures (the usual alert below the firefly). */
-    private fun placedText(text: String) = hasText(text) and SemanticsMatcher("is placed") { it.layoutInfo.isPlaced }
+    private fun placedText(text: String, substring: Boolean = false) = hasText(text, substring) and SemanticsMatcher("is placed") { it.layoutInfo.isPlaced }
 
     private var okay = 0
 
@@ -277,8 +277,19 @@ class GuestHomeScreenTest {
         ),
     )
 
-    /** Where the firefly is and how far the page scrolls, in dp. */
-    private class Seen(val firefly: androidx.compose.ui.unit.DpRect, val scroll: Float)
+    /** Where the firefly is and how much of the page does not fit on the screen, in dp. */
+    private class Seen(val firefly: androidx.compose.ui.unit.DpRect, val overflow: Float)
+
+    /** How far the page can scroll or reaches below the screen, in dp; 0 when everything fits. */
+    private fun overflow(): Float {
+        val dp = rule.density.density
+        val scroll = rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).fetchSemanticsNodes()
+            .maxOfOrNull { it.config[SemanticsProperties.VerticalScrollAxisRange].maxValue() / dp } ?: 0f
+        val screen = rule.onRoot().fetchSemanticsNode().size.height / dp
+        val lowest = rule.onAllNodes(SemanticsMatcher("is placed") { it.layoutInfo.isPlaced }, useUnmergedTree = true).fetchSemanticsNodes()
+            .maxOf { (it.positionInRoot.y + it.size.height) / dp }
+        return maxOf(scroll, lowest - screen, 0f)
+    }
 
     /** The page in every scene, shown one after the other on one screen. */
     private fun everyScene(fontScale: Float = 1f, scenes: List<Scene> = scenes()): Map<String, Seen> {
@@ -298,9 +309,7 @@ class GuestHomeScreenTest {
             scene = next
             rule.waitForIdle()
             rule.mainClock.advanceTimeBy(1_000)
-            val scroll = rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).fetchSemanticsNodes()
-                .maxOfOrNull { it.config[SemanticsProperties.VerticalScrollAxisRange].maxValue() / rule.density.density } ?: 0f
-            next.name to Seen(rule.onNodeWithContentDescription("Alert the awareness team").getBoundsInRoot(), scroll)
+            next.name to Seen(rule.onNodeWithContentDescription("Alert the awareness team").getBoundsInRoot(), overflow())
         }
     }
 
@@ -314,11 +323,13 @@ class GuestHomeScreenTest {
         assertEquals("idle at $first", emptyMap<String, androidx.compose.ui.unit.DpRect>(), bounds.filterValues { !it.sameAs(first) })
     }
 
-    private fun assertNothingScrolls(fontScale: Float, scenes: List<Scene>) {
-        val scrolled = everyScene(fontScale, scenes).mapValues { it.value.scroll }.filterValues { it > 0.5f }
+    private fun assertEverythingFits(fontScale: Float, scenes: List<Scene>) {
+        val overflowing = everyScene(fontScale, scenes).mapValues { it.value.overflow }.filterValues { it > 0.5f }
 
-        assertEquals(emptyMap<String, Float>(), scrolled)
+        assertEquals(emptyMap<String, Float>(), overflowing)
     }
+
+    private fun named(vararg names: String) = scenes().filter { it.name in names }
 
     @Test
     @Config(qualifiers = "w360dp-h740dp")
@@ -340,20 +351,50 @@ class GuestHomeScreenTest {
 
         val moved = seen.filterValues { kotlin.math.abs((it.top - idle.top).value) > 0.5f || !it.copy(top = idle.top, bottom = idle.bottom).sameAs(idle) || it.bottom > idle.bottom + Dp(0.5f) }
         assertEquals("idle at $idle", emptyMap<String, androidx.compose.ui.unit.DpRect>(), moved)
-        assertTrue("a warning makes the firefly smaller: ${seen.getValue("every warning")}", seen.getValue("every warning").bottom < idle.bottom)
+        assertTrue("more than a usual alert makes the firefly smaller: ${seen.getValue("everything at once")}", seen.getValue("everything at once").bottom < idle.bottom)
     }
 
-    // A Pixel 7 held upright, without its status bar and navigation bar.
+    // A Pixel 7 without its status bar and navigation bar, upright and sideways.
     @Test
     @Config(qualifiers = "w411dp-h840dp")
-    fun held_upright_the_page_does_not_scroll() {
-        assertNothingScrolls(1f, scenes().filter { it.name != "everything at once" })
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE) // Real text measurement: texts take their real room.
+    fun held_upright_everything_fits_without_scrolling() {
+        assertEverythingFits(1f, scenes())
     }
 
     @Test
     @Config(qualifiers = "w411dp-h840dp")
-    fun held_upright_with_large_text_the_page_does_not_scroll_during_a_usual_alert() {
-        assertNothingScrolls(2f, scenes().filter { it.usual || it.name == "no answer" })
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE) // Real text measurement: texts take their real room.
+    fun held_upright_with_large_text_a_usual_alert_fits_without_scrolling() {
+        assertEverythingFits(2f, scenes().filter { it.usual })
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp")
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE) // Real text measurement: texts take their real room.
+    fun on_a_small_phone_an_alert_with_a_warning_fits_without_scrolling() {
+        assertEverythingFits(1f, scenes().filter { it.usual } + named("not reachable", "no answer", "every warning", "public message"))
+    }
+
+    @Test
+    @Config(qualifiers = "w914dp-h371dp-land")
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE) // Real text measurement: texts take their real room.
+    fun held_sideways_an_alert_with_a_warning_fits_without_scrolling() {
+        assertEverythingFits(1f, scenes().filter { it.usual } + named("not reachable", "no answer", "every warning", "battery hint", "public message"))
+    }
+
+    @Test
+    @Config(qualifiers = "w914dp-h371dp-land")
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE) // Real text measurement: texts take their real room.
+    fun held_sideways_with_large_text_a_usual_alert_fits_without_scrolling() {
+        assertEverythingFits(2f, scenes().filter { it.usual })
+    }
+
+    @Test
+    @Config(qualifiers = "w640dp-h360dp-land")
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE) // Real text measurement: texts take their real room.
+    fun held_sideways_on_a_small_phone_a_usual_alert_fits_without_scrolling() {
+        assertEverythingFits(1f, scenes().filter { it.usual } + named("no answer", "public message"))
     }
 
     @Test
@@ -393,7 +434,7 @@ class GuestHomeScreenTest {
     @Test
     @Config(qualifiers = "w800dp-h360dp-land")
     @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE) // Real text measurement: texts have their widths.
-    fun held_sideways_the_welcome_is_a_left_aligned_title_beside_the_firefly() {
+    fun held_sideways_the_welcome_is_a_left_aligned_title_above_the_firefly() {
         showWithSetup(state(GuestPhase.SENT), fairylight.sunken.dev.setup.SetupStep.READY, eventName = "Kellerparty")
 
         val welcome = rule.onNodeWithText("Welcome to", useUnmergedTree = true).assertIsDisplayed().getBoundsInRoot()
@@ -401,9 +442,10 @@ class GuestHomeScreenTest {
         val firefly = rule.onNodeWithContentDescription("Alert the awareness team").getBoundsInRoot()
         val status = rule.onNode(placedText("Sent. Waiting for the team."), useUnmergedTree = true).getBoundsInRoot()
 
-        assertTrue("$welcome beside $firefly", welcome.left >= firefly.right)
+        assertTrue("$welcome above $firefly", name.bottom <= firefly.top)
         assertEquals("welcome and name start at one edge", welcome.left.value, name.left.value, 0.5f)
-        assertTrue("the title is above the status", name.bottom <= status.top)
+        assertEquals("the title starts where the firefly's side does", firefly.left.value, welcome.left.value, 0.5f)
+        assertTrue("the status is beside the firefly", status.left >= firefly.right)
     }
 
     private fun showMessages(ui: GuestUi, alerts: List<fairylight.core.ShownPublicAlert>) = rule.setContent {
@@ -666,8 +708,8 @@ class GuestHomeScreenTest {
         showWithSetup(state(GuestPhase.SENT, noPeers = true, fallback = true), fairylight.sunken.dev.setup.SetupStep.BLUETOOTH)
 
         rule.onNodeWithText("Bluetooth is off. Alerts cannot be passed on. No answer yet. Look for someone from the team.").performScrollTo().assertIsDisplayed()
-        assertEquals(1, rule.onAllNodesWithText("Bluetooth is off", substring = true, useUnmergedTree = true).fetchSemanticsNodes().size)
-        assertEquals(1, rule.onAllNodesWithText("Look for someone", substring = true, useUnmergedTree = true).fetchSemanticsNodes().size)
+        assertEquals(1, rule.onAllNodes(placedText("Bluetooth is off", substring = true), useUnmergedTree = true).fetchSemanticsNodes().size)
+        assertEquals(1, rule.onAllNodes(placedText("Look for someone", substring = true), useUnmergedTree = true).fetchSemanticsNodes().size)
         rule.onNodeWithText("Fix").assertExists()
     }
 

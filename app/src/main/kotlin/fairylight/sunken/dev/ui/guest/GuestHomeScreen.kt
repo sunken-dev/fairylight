@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -43,7 +44,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import fairylight.core.GuestAlertState
@@ -98,7 +98,8 @@ fun GuestHomeScreen(
     val prefix = if (practiceBanner) stringResource(R.string.practice_prefix) else null
     // Held sideways the guide sits beside the firefly instead of taking the little height there is.
     BoxWithConstraints {
-    val guideBeside = guide != null && maxWidth > maxHeight
+    val sideways = maxWidth > maxHeight
+    val guideBeside = guide != null && sideways
     Scaffold(
         containerColor = Color.Transparent,
         topBar = {
@@ -126,12 +127,18 @@ fun GuestHomeScreen(
             }
         },
     ) { padding ->
+        BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
+        val gap = if (sideways) COMPACT_GAP else STATUS_GAP
         val title: (@Composable () -> Unit)? = eventName?.let { name ->
             {
                 // The page's title, read as one heading: tonight's event.
                 Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { heading() }) {
-                    Text(stringResource(R.string.guest_welcome_to), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(name, style = MaterialTheme.typography.headlineMedium)
+                    Text(
+                        stringResource(R.string.guest_welcome_to),
+                        style = if (sideways) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(name, style = if (sideways) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineMedium)
                 }
             }
         }
@@ -139,7 +146,7 @@ fun GuestHomeScreen(
             BulbButton(onTriggered = onBulbTriggered, enabled = canCall, caption = {
                 Text(
                     stringResource(R.string.bulb_label),
-                    style = MaterialTheme.typography.headlineSmall,
+                    style = if (sideways) MaterialTheme.typography.titleMedium else MaterialTheme.typography.headlineSmall,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth().clearAndSetSemantics {},
                 )
@@ -158,7 +165,7 @@ fun GuestHomeScreen(
                 canAddWristNumber = ui.canAddWristNumber,
                 helpPoint = helpPoint,
                 prefix = prefix,
-                gap = STATUS_GAP,
+                gap = gap,
                 myName = myName,
                 onScanCode = onScanCode,
                 onFixSetup = onFixSetup,
@@ -167,37 +174,48 @@ fun GuestHomeScreen(
             )
         }
         val below = @Composable {
-            status(alert, setupStep, publicAlerts, beingFound, ui.wristNumberSent, onImOkay != null && alert.canCancel)
+            status(alert, setupStep, publicAlerts, found = beingFound, wristSent = ui.wristNumberSent, offersOkay = onImOkay != null && alert.canCancel)
         }
-        // What shows below the firefly during a usual alert, measured but never shown: the firefly
-        // keeps room for it, so it stays in place from before the alert until after it.
-        val usualAlert = @Composable {
-            Box(Modifier.clearAndSetSemantics {}) {
-                status(GuestAlertState(phase = GuestPhase.SENT, hasEventCode = alert.hasEventCode), SetupStep.READY, emptyList(), true, false, onImOkay != null)
-            }
-        }
-        BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
-        val room = maxHeight
-        if (maxWidth > maxHeight) {
-            // Held sideways: the firefly centred on one side, as large as the height allows, the page beside it.
+        if (sideways) {
+            // Held sideways: the firefly centred on one side, as large as the height allows; the page
+            // beside it gets the larger share of the width, so its text needs fewer lines.
+            val fireflySide = (maxWidth * FIREFLY_SHARE).coerceAtLeast(MIN_FIREFLY_SIDE).coerceAtMost((maxWidth - 56.dp) / 2)
             Row(Modifier.fillMaxSize().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) { firefly() }
+                // The title sits above the firefly, so the page beside it keeps its height for the alert.
+                Column(Modifier.width(fireflySide).fillMaxHeight().padding(vertical = COMPACT_GAP), verticalArrangement = Arrangement.spacedBy(COMPACT_GAP)) {
+                    title?.invoke()
+                    Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) { firefly() }
+                }
+                // Scrolls only as a last resort, when the page is taller than the screen even so.
                 Column(
-                    Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(PAGE_GAP),
+                    Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(vertical = COMPACT_GAP),
+                    verticalArrangement = Arrangement.spacedBy(gap),
                 ) {
                     if (guideBeside) guide?.invoke()
-                    title?.invoke()
                     below()
                 }
             }
         } else {
             UprightPage(
-                room = room,
+                room = maxHeight,
                 title = title,
                 firefly = firefly,
                 below = below,
-                usualAlert = usualAlert,
+                // What shows below the firefly during a usual alert, including the warning that can
+                // come right with it, measured but never shown: the firefly keeps room for it, so it
+                // stays in place from before the alert until after it.
+                usualAlert = {
+                    Box(Modifier.clearAndSetSemantics {}) {
+                        status(
+                            GuestAlertState(phase = GuestPhase.SENT, noPeersNearby = true, hasEventCode = alert.hasEventCode),
+                            SetupStep.READY,
+                            emptyList(),
+                            found = true,
+                            wristSent = false,
+                            offersOkay = onImOkay != null,
+                        )
+                    }
+                },
                 modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
             )
         }
@@ -224,8 +242,9 @@ fun GuestHomeScreen(
  * Everything but the title and the firefly, left-aligned under the firefly (beside it when held
  * sideways), the team's messages first, so they stay in view also during an alert. Its messages,
  * the warning too, are the page's one live region, always there, so each status is announced, also
- * the first; the team's messages (announced by their own card), the scan card and the wristband
- * field are not part of it.
+ * the first; the team's messages (announced by their own card), the scan card, the wristband field
+ * and the quiet line that someone is finding the guest are not part of it. That line comes last,
+ * so nothing moves when it comes or goes.
  */
 @Composable
 private fun StatusArea(
@@ -294,22 +313,21 @@ private fun StatusArea(
             }
             wristInfo?.let { GuestStatusCard(it, StatusTone.INFO, inLiveArea = true) }
         }
-        // Laid out during an alert also while hidden, so the wristband field does not move when it appears.
-        if (beingFound || alert.phase != GuestPhase.IDLE) {
+        val above = onScanCode != null || hasStatus || hasAlerts
+        if (asksForWrist) {
+            WristNumberField(
+                onSubmit = onWristNumberSubmitted,
+                modifier = Modifier.fillMaxWidth().then(if (above) Modifier.padding(top = gap) else Modifier),
+                identity = identity,
+                initial = myName,
+            )
+        }
+        if (beingFound) {
             Text(
                 stringResource(R.string.guest_being_found),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.fillMaxWidth().padding(top = gap)
-                    .then(if (beingFound) Modifier else Modifier.alpha(0f).clearAndSetSemantics {}),
-            )
-        }
-        if (asksForWrist) {
-            WristNumberField(
-                onSubmit = onWristNumberSubmitted,
-                modifier = Modifier.fillMaxWidth().then(if (onScanCode != null || hasStatus || hasAlerts) Modifier.padding(top = gap) else Modifier),
-                identity = identity,
-                initial = myName,
+                modifier = Modifier.fillMaxWidth().then(if (above || asksForWrist) Modifier.padding(top = gap) else Modifier),
             )
         }
     }
@@ -321,10 +339,11 @@ private fun Boolean.thenText(text: Int): String? = if (this) stringResource(text
 /**
  * The guest home held upright: [title] at the top, [below] at the bottom of the firefly, and the
  * firefly centred in the room between them (on tall screens at most [MAX_AIR] more than it needs).
- * That room leaves out what shows below during a usual alert ([usualAlert], measured, never
- * shown), so through a usual alert the firefly's place and size depend only on the screen, the
- * text size and the title. When [below] is taller, the firefly gives way, first its air, then its
- * size down to its smallest, so the page does not scroll; only what does not fit even then scrolls.
+ * That room leaves out what shows below during a usual alert with its warning ([usualAlert],
+ * measured, never shown), so through a usual alert the firefly's place and size depend only on
+ * the screen, the text size and the title. When [below] is taller, the firefly gives way, first
+ * its air, then its size down to its smallest, so the page does not scroll; only when even that is
+ * not enough (very large text with several messages) the page scrolls rather than cut text off.
  */
 @Composable
 private fun UprightPage(
@@ -349,8 +368,7 @@ private fun UprightPage(
         val fireflyHeight = fireflyPlaced.maxOfOrNull { it.height } ?: 0
         val fireflyRoom = maxOf(fireflyHeight, minOf(free, fireflyHeight + MAX_AIR.roundToPx()))
         val belowTop = titleHeight + fireflyRoom + gap
-        // At least as tall as offered: a smaller page would be centred in a full-screen parent and move.
-        layout(width, maxOf(belowTop + belowHeight + gap, constraints.minHeight)) {
+        layout(width, maxOf(belowTop + belowHeight + gap, room.roundToPx())) {
             var y = 0
             for (placeable in titlePlaced) {
                 placeable.placeRelative(0, y)
@@ -371,6 +389,15 @@ private val PAGE_GAP = 16.dp
 
 /** Between the cards of the status area. */
 private val STATUS_GAP = 16.dp
+
+/** Between the parts of the page held sideways, where height is short. */
+private val COMPACT_GAP = 8.dp
+
+/** Held sideways, the firefly's share of the width; the page beside it takes the rest. */
+private const val FIREFLY_SHARE = 0.33f
+
+/** Held sideways, the firefly's side is never narrower than this. */
+private val MIN_FIREFLY_SIDE = 200.dp
 
 /** Most room around the firefly beyond its own height, so on tall screens what is below it stays in view. */
 private val MAX_AIR = 300.dp
