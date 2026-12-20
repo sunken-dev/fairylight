@@ -28,7 +28,17 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.derivedStateOf
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathOperation
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.semantics.traversalIndex
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.rememberCoroutineScope
 import fairylight.sunken.dev.ui.theme.LocalReducedMotion
@@ -386,8 +396,12 @@ private fun SidewaysCodes(
             Box(Modifier.semantics { isTraversalGroup = true; traversalIndex = -1f }) { tabs() }
         }.single().measure(Constraints(maxWidth = constraints.maxWidth - codeColumn - 2 * margin))
         val belowTabs = (shownTabs.height + margin).toDp()
+        val tabsArea = Rect(
+            Offset((codeColumn + margin).toFloat(), margin.toFloat()),
+            Size(shownTabs.width.toFloat(), shownTabs.height.toFloat()),
+        )
         val shownPages = subcompose(CodesPart.Pages) {
-            HorizontalPager(pages, Modifier.fillMaxSize()) { page ->
+            HorizontalPager(pages, Modifier.fillMaxSize().clip(ExceptArea(tabsArea))) { page ->
                 Row(Modifier.fillMaxSize()) {
                     Column(
                         Modifier.semantics { isTraversalGroup = true }.verticalScroll(rememberScrollState()).heightIn(min = room).padding(16.dp),
@@ -409,6 +423,15 @@ private fun SidewaysCodes(
 }
 
 private enum class CodesPart { Tabs, Pages }
+
+/** The whole of a layer but [hole], so a page sliding in is cut off where the fixed tabs sit. */
+internal class ExceptArea(private val hole: Rect) : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+        val whole = Path().apply { addRect(Rect(Offset.Zero, size)) }
+        val cut = Path().apply { addRect(hole) }
+        return Outline.Generic(Path.combine(PathOperation.Difference, whole, cut))
+    }
+}
 
 /**
  * Upright: the [tabs], then pages with the code and the details one below the other, each page
