@@ -112,7 +112,7 @@ class AppContainer(
     wifiPort: AwarePort<*>? = null,
 ) {
     private val announceEventEnded: (String) -> Unit = onEventEnded ?: EventEndedNotifier(context.applicationContext)::show
-    val techLog = TechLog(File(context.noBackupFilesDir, "tech"), writer = io.limitedParallelism(1))
+    val techLog = TechLog(File(context.noBackupFilesDir, "tech"), exportDir = File(context.cacheDir, "logs"), writer = io.limitedParallelism(1))
 
     /** A failure in one of the app's background jobs is logged; it never ends the app, which may be a guest's only way to call. */
     val appScope = CoroutineScope(

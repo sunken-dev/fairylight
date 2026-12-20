@@ -34,7 +34,7 @@ class TechLogTest {
         log.log("radio", "first")
         log.log("radio", "second")
 
-        val export = log.export(tmp.newFolder("out"))!!.readText()
+        val export = log.export()!!.readText()
 
         assertTrue(export, export.contains("radio first") && export.indexOf("radio second") > export.indexOf("radio first"))
     }
@@ -44,7 +44,7 @@ class TechLogTest {
         val log = TechLog(tmp.newFolder(), writer = StandardTestDispatcher(testScheduler))
         log.log("radio", "connect not permitted: 4C:2E:FE:01:9A:BC")
 
-        val export = log.export(tmp.newFolder("out"))!!.readText()
+        val export = log.export()!!.readText()
 
         assertTrue(export, export.contains("radio connect not permitted: <address>"))
         assertFalse(export, export.contains("4C:2E"))
@@ -55,7 +55,7 @@ class TechLogTest {
         val log = TechLog(tmp.newFolder(), writer = StandardTestDispatcher(testScheduler))
         log.logScrubbed("wifi", "attach failed: ${Redaction.ADDRESS}")
 
-        val export = log.export(tmp.newFolder("out"))!!.readText()
+        val export = log.export()!!.readText()
 
         assertTrue(export, export.contains("wifi attach failed: <address>"))
     }
@@ -74,12 +74,42 @@ class TechLogTest {
     }
 
     @Test
+    fun clearing_deletes_the_shared_report() = runTest {
+        val out = tmp.newFolder("out")
+        val log = TechLog(tmp.newFolder(), exportDir = out, writer = StandardTestDispatcher(testScheduler))
+        log.log("radio", "started")
+        val report = log.export()!!
+
+        log.clear()
+        runCurrent()
+
+        assertFalse(report.exists())
+    }
+
+    @Test
+    fun a_report_shared_over_an_hour_before_the_app_starts_is_deleted_and_a_newer_one_kept() = runTest {
+        val out = tmp.newFolder("out")
+        val report = File(out, "fairylight-debug.txt").apply { writeText("old") }
+        val olderVersionsReport = File(out, "fairylight-tech-log.txt").apply { writeText("old") }
+        val now = report.lastModified()
+
+        TechLog(tmp.newFolder(), exportDir = out, wallClock = { now + 30 * 60_000L }, writer = StandardTestDispatcher(testScheduler))
+        runCurrent()
+        assertTrue("shared half an hour ago, maybe still being sent", report.exists())
+        assertFalse(olderVersionsReport.exists())
+
+        TechLog(tmp.newFolder(), exportDir = out, wallClock = { now + 61 * 60_000L }, writer = StandardTestDispatcher(testScheduler))
+        runCurrent()
+        assertFalse(report.exists())
+    }
+
+    @Test
     fun a_log_that_cannot_be_written_loses_the_line_without_failing() = runTest {
         val blocked = tmp.newFile("not-a-folder")
         val log = TechLog(blocked, writer = StandardTestDispatcher(testScheduler))
 
         log.log("radio", "started")
-        val export = log.export(File(blocked, "out"))
+        val export = log.export()
 
         assertEquals(null, export)
     }

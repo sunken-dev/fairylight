@@ -239,7 +239,7 @@ class AppContainerTest {
         runCurrent()
 
         assertTrue(stillRunning.isCompleted)
-        val log = container.techLog.export(tmp.newFolder("log"))!!.readText()
+        val log = container.techLog.export()!!.readText()
         assertTrue(log, log.contains("uncaught IllegalStateException"))
     }
 
@@ -493,7 +493,7 @@ class AppContainerTest {
             container.wipeIfExpired()
             runCurrent()
 
-            val log = container.techLog.export(tmp.newFolder("log"))!!.readText()
+            val log = container.techLog.export()!!.readText()
             assertTrue(log, log.contains("ended and left automatically"))
             assertFalse(log, log.contains("peer 1234 synced"))
         }
@@ -600,7 +600,7 @@ class AppContainerTest {
         container.leaveEvent()
         runCurrent()
 
-        val log = container.techLog.export(tmp.newFolder("log"))!!.readText()
+        val log = container.techLog.export()!!.readText()
         assertFalse(log, log.contains("peer 1234 synced"))
     }
 
@@ -657,7 +657,7 @@ class AppContainerTest {
             container.wipeIfExpired()
             runCurrent()
 
-            val log = container.techLog.export(tmp.newFolder("log"))!!.readText()
+            val log = container.techLog.export()!!.readText()
             assertFalse(log, log.contains("peer 1234 synced"))
             assertNull(container.settings.wristNumber(EventId(25)).first())
             assertEquals(0, container.realNode.storedCount)
