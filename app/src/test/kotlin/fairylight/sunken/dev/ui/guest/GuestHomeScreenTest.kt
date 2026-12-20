@@ -276,6 +276,9 @@ class GuestHomeScreenTest {
         val step: fairylight.sunken.dev.setup.SetupStep = fairylight.sunken.dev.setup.SetupStep.READY,
         val alerts: List<fairylight.core.ShownPublicAlert> = emptyList(),
         val usual: Boolean = true,
+        val beingFound: Boolean = false,
+        /** Shows the warning that can come right with a usual alert; with very large text it may move the firefly. */
+        val warns: Boolean = false,
     )
 
     private val longMessage = "Please use the side exit next to the bar because the main stairs are being cleaned right now. ".repeat(2).trim()
@@ -287,6 +290,7 @@ class GuestHomeScreenTest {
         Scene("coming", state(GuestPhase.COMING)),
         Scene("wristband number sent", state(GuestPhase.RECEIVED).copy(wristNumberSent = true)),
         Scene("call taken back", state(GuestPhase.IDLE).let { it.copy(alert = it.alert.copy(cancelledAtMillis = 5)) }),
+        Scene("sent, can't reach the team, being found", state(GuestPhase.SENT, noPeers = true), beingFound = true, warns = true),
         Scene("not reachable", state(GuestPhase.IDLE, noPeers = true), usual = false),
         Scene("no answer", state(GuestPhase.SENT, fallback = true), usual = false),
         Scene("every warning", state(GuestPhase.SENT, noPeers = true, fallback = true), fairylight.sunken.dev.setup.SetupStep.BLUETOOTH, usual = false),
@@ -329,7 +333,7 @@ class GuestHomeScreenTest {
                 FairylightTheme {
                     GuestHomeScreen(
                         ui = scene.ui, practiceBanner = false, onBulbTriggered = {}, onWristNumberSubmitted = {}, onOpenSettings = {},
-                        eventName = "Kellerparty", setupStep = scene.step, publicAlerts = scene.alerts, onImOkay = {},
+                        eventName = "Kellerparty", setupStep = scene.step, publicAlerts = scene.alerts, onImOkay = {}, beingFound = scene.beingFound,
                     )
                 }
             }
@@ -360,6 +364,16 @@ class GuestHomeScreenTest {
 
     private fun named(vararg names: String) = scenes().filter { it.name in names }
 
+    /** The usual alert's states without the warning that can come with it: they never move the firefly, also with very large text. */
+    private fun plainScenes() = scenes().filter { it.usual && !it.warns }
+
+    /** How big the firefly is drawn, in dp: its touch area without the caption below it. */
+    private fun fireflySide(): Float {
+        val bulb = rule.onNodeWithContentDescription("Alert the awareness team", useUnmergedTree = true).fetchSemanticsNode()
+        val caption = bulb.children.sumOf { it.size.height }
+        return (bulb.size.height - caption) / rule.density.density
+    }
+
     private fun assertNothingIsCutOff(fontScale: Float) {
         val cut = everyScene(fontScale, scenes()).mapValues { it.value.cutOff }.filterValues { it > 0.5f }
 
@@ -375,7 +389,7 @@ class GuestHomeScreenTest {
     @Test
     @Config(qualifiers = "w360dp-h740dp")
     fun the_firefly_never_moves_during_a_usual_alert_with_large_text() {
-        assertFireflyNeverMoves(fontScale = 2f, scenes = scenes().filter { it.usual })
+        assertFireflyNeverMoves(fontScale = 2f, scenes = plainScenes())
     }
 
     @Test
@@ -401,7 +415,22 @@ class GuestHomeScreenTest {
     @Config(qualifiers = "w411dp-h840dp")
     @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE) // Real text measurement: texts take their real room.
     fun held_upright_with_large_text_a_usual_alert_fits_without_scrolling() {
-        assertEverythingFits(2f, scenes().filter { it.usual })
+        assertEverythingFits(2f, plainScenes())
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h840dp")
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE) // Real text measurement: texts take their real room.
+    fun held_upright_with_large_text_the_waiting_firefly_keeps_a_good_size() {
+        everyScene(2f, named("idle"))
+
+        assertTrue("firefly side ${fireflySide()} dp", fireflySide() >= 159.5f)
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h740dp")
+    fun held_upright_a_message_to_all_guests_or_a_lost_connection_does_not_move_the_waiting_firefly() {
+        assertFireflyNeverMoves(scenes = named("idle", "public message", "not reachable"))
     }
 
     @Test
@@ -422,14 +451,14 @@ class GuestHomeScreenTest {
     @Config(qualifiers = "w914dp-h371dp-land")
     @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE) // Real text measurement: texts take their real room.
     fun held_sideways_with_large_text_a_usual_alert_fits_without_scrolling() {
-        assertEverythingFits(2f, scenes().filter { it.usual })
+        assertEverythingFits(2f, plainScenes())
     }
 
     @Test
     @Config(qualifiers = "w640dp-h360dp-land")
     @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE) // Real text measurement: texts take their real room.
     fun held_sideways_on_a_small_phone_a_usual_alert_fits_without_scrolling() {
-        assertEverythingFits(1f, scenes().filter { it.usual } + named("no answer", "public message"))
+        assertEverythingFits(1f, plainScenes() + named("no answer", "public message"))
     }
 
     // Where the text is taller than the screen even with the smallest firefly, it scrolls; it is never cut off.

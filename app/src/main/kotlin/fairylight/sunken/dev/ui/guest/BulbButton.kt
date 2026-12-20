@@ -326,7 +326,7 @@ private object FireflyAndCaptionPolicy : MultiContentMeasurePolicy {
 private val MAX_FIREFLY = 280.dp
 
 /** The smallest the firefly gets where there is little room. */
-private val MIN_FIREFLY = 56.dp
+internal val MIN_FIREFLY = 56.dp
 
 /** How the firefly looks while resting ([pulse] 0..1) or held ([progress] 0..1 until it fires). */
 @Immutable

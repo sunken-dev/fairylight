@@ -193,6 +193,7 @@ fun GuestHomeScreen(
                     title = title,
                     firefly = firefly,
                     below = {},
+                    plainAlert = {},
                     usualAlert = {},
                     gap = COMPACT_GAP,
                     modifier = Modifier.width(fireflySide).fillMaxHeight().verticalScroll(rememberScrollState()),
@@ -207,27 +208,28 @@ fun GuestHomeScreen(
                 }
             }
         } else {
+            // What shows below the firefly during a usual alert, measured but never shown. It follows
+            // the guest's event code: guests with the code (nearly all) keep no room for the no-code
+            // card; a guest without it who scans the code during an alert sees the firefly grow.
+            @Composable
+            fun measuredAlert(noPeersNearby: Boolean, found: Boolean) = Box(Modifier.clearAndSetSemantics {}) {
+                status(
+                    shown = GuestAlertState(phase = GuestPhase.SENT, noPeersNearby = noPeersNearby, hasEventCode = alert.hasEventCode),
+                    step = SetupStep.READY,
+                    teamMessages = emptyList(),
+                    found = found,
+                    wristSent = false,
+                    offersOkay = onImOkay != null,
+                    measuredOnly = true,
+                )
+            }
             FireflyPage(
                 room = maxHeight,
                 title = title,
                 firefly = firefly,
                 below = below,
-                // What shows below the firefly during a usual alert, including the warning that can
-                // come right with it, measured but never shown: the firefly keeps room for it, so it
-                // stays in place from before the alert until after it.
-                usualAlert = {
-                    Box(Modifier.clearAndSetSemantics {}) {
-                        status(
-                            shown = GuestAlertState(phase = GuestPhase.SENT, noPeersNearby = true, hasEventCode = alert.hasEventCode),
-                            step = SetupStep.READY,
-                            teamMessages = emptyList(),
-                            found = true,
-                            wristSent = false,
-                            offersOkay = onImOkay != null,
-                            measuredOnly = true,
-                        )
-                    }
-                },
+                plainAlert = { measuredAlert(noPeersNearby = false, found = false) },
+                usualAlert = { measuredAlert(noPeersNearby = true, found = true) },
                 gap = PAGE_GAP,
                 modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
             )
@@ -354,13 +356,16 @@ private fun StatusArea(
 private fun Boolean.thenText(text: Int): String? = if (this) stringResource(text) else null
 
 /**
- * The firefly's part of the guest home (all of it held upright): [title] at the top, [below] at the bottom of the firefly, and the
- * firefly centred in the room between them (on tall screens at most [MAX_AIR] more than it needs).
- * That room leaves out what shows below during a usual alert with its warning ([usualAlert],
- * measured, never shown), so through a usual alert the firefly's place and size depend only on
- * the screen, the text size and the title. When [below] is taller, the firefly gives way, first
- * its air, then its size down to its smallest, so the page does not scroll; only when even that is
- * not enough (very large text with several messages) the page scrolls rather than cut text off.
+ * The firefly's part of the guest home (all of it held upright): [title] at the top, [below] at the
+ * bottom of the firefly, and the firefly in the room between them (on tall screens at most [MAX_AIR]
+ * more than it needs).
+ * That room leaves out what shows below during a usual alert ([plainAlert]) and, where the firefly
+ * still keeps [KEPT_FIREFLY] beside it, the warning that can come right with it ([usualAlert]); both
+ * are measured, never shown. So through a usual alert the firefly's place and size depend only on
+ * the screen, the text size and the title; with very large text the warning may move it. When
+ * [below] is taller, the firefly gives way, first its air, then its size down to its smallest, so
+ * the page does not scroll; only when even that is not enough (very large text with several
+ * messages) the page scrolls rather than cut text off.
  */
 @Composable
 private fun FireflyPage(
@@ -368,33 +373,41 @@ private fun FireflyPage(
     title: (@Composable () -> Unit)?,
     firefly: @Composable () -> Unit,
     below: @Composable () -> Unit,
+    plainAlert: @Composable () -> Unit,
     usualAlert: @Composable () -> Unit,
     gap: Dp,
     modifier: Modifier = Modifier,
 ) {
-    Layout(contents = listOf({ if (title != null) title() }, firefly, below, usualAlert), modifier = modifier) { (titles, fireflies, belows, usual), constraints ->
+    Layout(contents = listOf({ if (title != null) title() }, firefly, below, plainAlert, usualAlert), modifier = modifier) { (titles, fireflies, belows, plain, usual), constraints ->
         val width = constraints.maxWidth
         val fill = Constraints.fixedWidth(width)
         val gap = gap.roundToPx()
+        val room = room.roundToPx()
         val titlePlaced = titles.map { it.measure(fill) }
         val titleHeight = titlePlaced.sumOf { it.height }.let { if (it > 0) it + gap else 0 }
         val belowPlaced = belows.map { it.measure(fill) }
         val belowHeight = belowPlaced.sumOf { it.height }
-        val usualHeight = usual.sumOf { it.measure(fill).height }
-        val belowRoom = maxOf(belowHeight, usualHeight).let { if (it > 0) it + 2 * gap else 0 }
-        val free = room.roundToPx() - titleHeight - belowRoom
-        val fireflyPlaced = fireflies.map { it.measure(fill.copy(maxHeight = maxOf(free, it.minIntrinsicHeight(width)))) }
+        val fireflyLeast = fireflies.maxOfOrNull { it.minIntrinsicHeight(width) } ?: 0
+        val fireflyKept = fireflyLeast + (KEPT_FIREFLY - MIN_FIREFLY).roundToPx()
+        val reserve = maxOf(
+            plain.sumOf { it.measure(fill).height },
+            minOf(usual.sumOf { it.measure(fill).height }, room - titleHeight - fireflyKept - 2 * gap),
+        )
+        fun roomFor(belowHeight: Int) = if (belowHeight > 0) belowHeight + 2 * gap else 0
+        val free = room - titleHeight - roomFor(maxOf(belowHeight, reserve))
+        val fireflyPlaced = fireflies.map { it.measure(fill.copy(maxHeight = maxOf(free, fireflyLeast))) }
         val fireflyHeight = fireflyPlaced.maxOfOrNull { it.height } ?: 0
         val fireflyRoom = maxOf(fireflyHeight, minOf(free, fireflyHeight + MAX_AIR.roundToPx()))
-        val belowTop = titleHeight + fireflyRoom + gap
-        val height = if (belowRoom > 0) belowTop + belowHeight + gap else titleHeight + fireflyRoom
-        layout(width, maxOf(height, room.roundToPx())) {
+        val fireflyTop = titleHeight
+        val belowTop = fireflyTop + fireflyRoom + gap
+        val height = if (belowHeight > 0 || reserve > 0) belowTop + belowHeight + gap else fireflyTop + fireflyRoom
+        layout(width, maxOf(height, room)) {
             var y = 0
             for (placeable in titlePlaced) {
                 placeable.placeRelative(0, y)
                 y += placeable.height
             }
-            fireflyPlaced.forEach { it.placeRelative(0, titleHeight + (fireflyRoom - it.height) / 2) }
+            fireflyPlaced.forEach { it.placeRelative(0, fireflyTop + (fireflyRoom - it.height) / 2) }
             y = belowTop
             for (placeable in belowPlaced) {
                 placeable.placeRelative(0, y)
@@ -427,6 +440,9 @@ private val MIN_FIREFLY_SIDE = 200.dp
 
 /** Most room around the firefly beyond its own height, so on tall screens what is below it stays in view. */
 private val MAX_AIR = 300.dp
+
+/** The firefly's least size where the page keeps room for the warning that can come with an alert. */
+private val KEPT_FIREFLY = 160.dp
 
 private fun sentText(identity: GuestIdentity): Int = when (identity) {
     GuestIdentity.NAME -> R.string.name_sent
