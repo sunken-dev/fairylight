@@ -159,7 +159,7 @@ fun CodesContent(
     onShareTeam: (String) -> Unit = {},
     /** Whether this phone can hand over the code on screen by NFC (host card emulation). */
     offerByNfc: Boolean = false,
-    /** Whether NFC is switched on; while it is off, nothing goes out and the popup says so. */
+    /** Whether NFC is switched on; while it is off, nothing goes out and a line below the Share by NFC button says so. */
     nfcOn: Boolean = true,
     onTurnOnNfc: () -> Unit = {},
 ) {
@@ -384,8 +384,9 @@ private fun UprightCodes(room: Dp, tabs: @Composable () -> Unit, code: @Composab
 /**
  * The button that hands over the code on screen by NFC: while it goes out ([on]) it is white with
  * the NFC icon, and pressing it stops; otherwise it starts it. Screen readers hear it as a switch
- * that is on or off. While it is on and NFC is switched off on the phone ([nfcOn]), a line below
- * says so and leads to turning it on; screen readers hear that line politely.
+ * that is on or off. While NFC is switched off on the phone ([nfcOn]), a line below says so and
+ * leads to turning it on, whether the button is on or off, so pressing it never moves anything;
+ * screen readers hear that line politely.
  */
 @Composable
 private fun NfcShare(on: Boolean, nfcOn: Boolean, onClick: () -> Unit, onTurnOn: () -> Unit, focus: FocusRequester) {
@@ -409,7 +410,7 @@ private fun NfcShare(on: Boolean, nfcOn: Boolean, onClick: () -> Unit, onTurnOn:
         }
         // Stays composed while empty: screen readers announce a change of a node they know.
         Box(Modifier.fillMaxWidth().liveArea()) {
-            if (on && !nfcOn) {
+            if (!nfcOn) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         stringResource(R.string.codes_nfc_off),

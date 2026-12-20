@@ -276,10 +276,9 @@ class CodesScreenTest {
         rule.onNode(androidx.compose.ui.test.hasText("NFC is off") and live).assertExists()
         rule.onNode(androidx.compose.ui.test.isDialog()).assertDoesNotExist()
 
+        // Stopping does not take the line away: NFC itself is still off.
         nfcButton().performScrollTo().performClick()
-        // The line's live region stays while empty: screen readers announce a change of a node they know.
-        rule.onNodeWithText("NFC is off").assertDoesNotExist()
-        rule.onNode(live).assertExists()
+        rule.onNode(androidx.compose.ui.test.hasText("NFC is off") and live).assertExists()
         nfcButton().performClick()
         rule.onNode(androidx.compose.ui.test.hasText("NFC is off") and live).assertExists()
     }
@@ -726,8 +725,8 @@ class CodesScreenTest {
         (listOf("Guest code", "Team code") + buttons).map { rule.onNodeWithText(it).getBoundsInRoot() } + rule.onNodeWithContentDescription(codeDescription).getBoundsInRoot()
 
     /** From the first frame on, starting and stopping NFC on either tab moves neither the tabs, the buttons nor the code. */
-    private fun starting_and_stopping_nfc_moves_nothing(fontScale: Float) {
-        withNfc()
+    private fun starting_and_stopping_nfc_moves_nothing(fontScale: Float, nfcOn: Boolean = true) {
+        withNfc(on = nfcOn)
         rule.mainClock.autoAdvance = false
         showWholeScreen(fontScale)
         val firstFrame = placesOf("Guest code for Kellerparty", "Share", "Share by NFC")
@@ -765,6 +764,14 @@ class CodesScreenTest {
     @Test
     @Config(qualifiers = "w850dp-h400dp-land")
     fun held_sideways_with_large_text_starting_and_stopping_nfc_moves_nothing() = starting_and_stopping_nfc_moves_nothing(1.5f)
+
+    @Test
+    @Config(qualifiers = "w400dp-h800dp")
+    fun upright_with_nfc_off_on_the_phone_starting_and_stopping_moves_nothing() = starting_and_stopping_nfc_moves_nothing(1f, nfcOn = false)
+
+    @Test
+    @Config(qualifiers = "w850dp-h400dp-land")
+    fun held_sideways_with_nfc_off_on_the_phone_starting_and_stopping_moves_nothing() = starting_and_stopping_nfc_moves_nothing(1f, nfcOn = false)
 
     private class TestOwner : androidx.lifecycle.LifecycleOwner {
         val registry = androidx.lifecycle.LifecycleRegistry.createUnsafe(this).apply { currentState = androidx.lifecycle.Lifecycle.State.RESUMED }
