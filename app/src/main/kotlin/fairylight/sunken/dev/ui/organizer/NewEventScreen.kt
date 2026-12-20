@@ -37,8 +37,9 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.DisplayMode
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -94,6 +95,7 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import java.time.temporal.WeekFields
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -395,13 +397,11 @@ fun NewEventScreen(viewModel: NewEventViewModel, deviceSecure: () -> Boolean, on
 
     if (pickDate) {
         val range = remember { viewModel.endDates(zone) }
-        // Held sideways the calendar is taller than the dialog and would open on the month's first weeks,
-        // so the date opens typed, with the switch to the calendar beside it.
         val window = LocalWindowInfo.current.containerDpSize
+        val sideways = window.width > window.height
         val dateState = rememberDatePickerState(
             initialSelectedDateMillis = end.toLocalDate().atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
             yearRange = range.start.year..range.endInclusive.year,
-            initialDisplayMode = if (window.width > window.height) DisplayMode.Input else DisplayMode.Picker,
             // Only today up to a month ahead can be picked, so there is nothing to refuse later.
             selectableDates = object : SelectableDates {
                 override fun isSelectableDate(utcTimeMillis: Long): Boolean =
@@ -424,7 +424,24 @@ fun NewEventScreen(viewModel: NewEventViewModel, deviceSecure: () -> Boolean, on
             dismissButton = { TextButton(onClick = { pickDate = false }) { Text(stringResource(R.string.bulb_confirm_cancel)) } },
         ) {
             // Scrolls where the dialog is lower than the calendar (held sideways), so no week hides under the buttons.
-            DatePicker(state = dateState, modifier = Modifier.verticalScroll(rememberScrollState()))
+            val scroll = rememberScrollState()
+            if (sideways) {
+                // Held sideways the calendar goes without the big title and date, and opens scrolled to the
+                // chosen week. Typing the date waits for a tap, so no keyboard covers the dialog by itself.
+                val firstDayOfWeek = WeekFields.of(LocalConfiguration.current.locales[0]).firstDayOfWeek
+                val weekHeight = with(LocalDensity.current) { CalendarWeekHeight.roundToPx() }
+                LaunchedEffect(scroll.maxValue) {
+                    if (scroll.maxValue == 0 || scroll.value != 0) return@LaunchedEffect
+                    val day = dateState.selectedDateMillis?.let { Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate() } ?: end.toLocalDate()
+                    val cell = (day.withDayOfMonth(1).dayOfWeek.value - firstDayOfWeek.value + 7) % 7 + day.dayOfMonth - 1
+                    // The month grid closes the content and always holds six weeks.
+                    val weekCenter = scroll.maxValue + scroll.viewportSize - (CalendarWeeks - cell / 7) * weekHeight + weekHeight / 2
+                    scroll.scrollTo((weekCenter - scroll.viewportSize / 2).coerceIn(0, scroll.maxValue))
+                }
+                DatePicker(state = dateState, modifier = Modifier.verticalScroll(scroll), title = null, headline = null, focusRequester = null)
+            } else {
+                DatePicker(state = dateState, modifier = Modifier.verticalScroll(scroll))
+            }
         }
     }
 
@@ -470,5 +487,9 @@ private fun zoneProblemText(problem: ZoneProblem): String = when (problem) {
     ZoneProblem.TOO_LONG -> pluralStringResource(R.plurals.organizer_zone_long, EventInfo.MAX_NEW_ZONE_LENGTH, EventInfo.MAX_NEW_ZONE_LENGTH)
     ZoneProblem.TOO_MANY -> pluralStringResource(R.plurals.organizer_zone_many, EventInfo.MAX_NEW_ZONES, EventInfo.MAX_NEW_ZONES)
 }
+
+/** Material's date picker: each week of the month grid is this tall, and the grid always holds this many weeks. */
+private val CalendarWeekHeight = 48.dp
+private const val CalendarWeeks = 6
 
 private val EXPIRY_HOURS = (fairylight.core.event.EventRules.EXPIRY_AFTER_END / 3_600_000L).toInt()
