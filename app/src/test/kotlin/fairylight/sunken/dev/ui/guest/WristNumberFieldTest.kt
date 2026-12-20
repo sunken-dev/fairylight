@@ -6,6 +6,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -41,7 +42,7 @@ class WristNumberFieldTest {
         rule.onNode(hasSetTextAction()).performTextInput("1234")
         val sendActions = rule.onAllNodesWithText("Send number").fetchSemanticsNodes().size + 
             rule.onAllNodes(androidx.compose.ui.test.hasContentDescription("Send number")).fetchSemanticsNodes().size
-        rule.onNodeWithText("Send number").performClick()
+        rule.onNodeWithContentDescription("Send number").performClick()
 
         assertEquals(1, sendActions)
         assertEquals(listOf("1234"), sent)

@@ -1,11 +1,13 @@
 package fairylight.sunken.dev.ui.guest
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import fairylight.sunken.dev.ui.common.liftAboveKeyboard
 import androidx.compose.material3.OutlinedTextField
@@ -20,7 +22,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.unit.dp
 import fairylight.core.event.GuestIdentity
 import fairylight.sunken.dev.R
 
@@ -40,8 +41,8 @@ fun WristNumberField(
         GuestIdentity.WRIST_NUMBER -> R.string.wrist_label to R.string.wrist_send
         GuestIdentity.NAME_OR_NUMBER -> R.string.name_or_number_label to R.string.name_or_number_send
     }
-    // Field and its one Send button rise together above the keyboard.
-    Column(modifier.liftAboveKeyboard(MaterialTheme.colorScheme.surfaceContainerHigh), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    // The field with its send arrow rises above the keyboard.
+    Box(modifier.liftAboveKeyboard(MaterialTheme.colorScheme.surfaceContainerHigh)) {
         OutlinedTextField(
             value = value,
             onValueChange = { value = typed(identity, it) },
@@ -54,11 +55,13 @@ fun WristNumberField(
                 KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Send)
             },
             keyboardActions = KeyboardActions(onSend = { submit() }),
+            trailingIcon = {
+                IconButton(onClick = submit, enabled = value.isNotBlank()) {
+                    Icon(Icons.AutoMirrored.Filled.Send, contentDescription = stringResource(sendText))
+                }
+            },
             modifier = Modifier.fillMaxWidth(),
         )
-        FilledTonalButton(onClick = submit, enabled = value.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(sendText))
-        }
     }
 }
 

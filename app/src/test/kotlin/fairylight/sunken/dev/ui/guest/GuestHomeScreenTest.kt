@@ -555,7 +555,7 @@ class GuestHomeScreenTest {
         show(state(GuestPhase.SENT).copy(identity = GuestIdentity.NAME))
         rule.onNodeWithText("Name (optional)").performScrollTo().performTextInput("Alex B.")
         rule.onNodeWithText("Alex B.").assertIsDisplayed()
-        rule.onNodeWithText("Send name").performScrollTo().assertIsEnabled()
+        rule.onNodeWithContentDescription("Send name").performScrollTo().assertIsEnabled()
     }
 
     private val ownCall = fairylight.core.CancelProof.newSecret(kotlin.random.Random(1)).let { fairylight.core.OwnCall(fairylight.core.CancelProof.alertIdFor(it), it) }
