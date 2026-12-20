@@ -4,6 +4,7 @@ import android.app.NotificationManager
 import android.app.usage.UsageStatsManager
 import android.media.AudioManager
 import androidx.annotation.StringRes
+import androidx.compose.runtime.Immutable
 import fairylight.core.ZoneId
 import fairylight.core.aware.AwareStats
 import fairylight.core.event.EventInfo
@@ -35,10 +36,13 @@ enum class DebugTopic(@param:StringRes val title: Int) {
 }
 
 /** One technical value, shown as "name: value"; names and values are not translated. */
+@Immutable
 data class DebugLine(val name: String, val value: String) {
     override fun toString(): String = "$name: $value"
 }
 
+/** Immutable, so the screen redraws a section only when its lines changed. */
+@Immutable
 data class DebugSection(val topic: DebugTopic, val lines: List<DebugLine>)
 
 /** This phone's technical state as the debug screen shows it; [debugSections] turns it into lines. */
