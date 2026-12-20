@@ -411,13 +411,9 @@
     <string name="find_guessing">Folgt dem nächsten Handy mit offenem Alarm.</string>
     <string name="find_warmer">Wärmer</string>
     <string name="find_colder">Kälter</string>
-    <string name="find_steady">Gleich weit</string>
+    <string name="find_steady">Gleich</string>
     <string name="find_not_heard">Nicht gehört</string>
     <string name="find_closeness">Nähe: %1$d %%</string>
-    <string name="find_distance_near">Nah</string>
-    <string name="find_distance_nearby">In der Nähe</string>
-    <string name="find_distance_far">Weit weg</string>
-    <string name="find_distance_metres">Etwa %1$d m</string>
     <string name="find_uwb_busy">Jemand anderes aus dem Team ortet gerade genau.</string>
     <string name="find_hold_upright">Halte dein Handy aufrecht im Hochformat, dann zeigt der Pfeil die Richtung.</string>
     <string name="find_direction">Richtung finden</string>

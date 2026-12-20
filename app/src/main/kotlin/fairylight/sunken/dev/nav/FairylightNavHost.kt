@@ -211,7 +211,6 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                     find.trend, find.signal, zone,
                     onBack = { backStack.removeLastOrNull() },
                     guessing = find.guessing,
-                    distance = find.distance,
                     sweep = find.sweep,
                     sweepStale = find.sweepStale,
                     arrowDegrees = find.arrowDegrees,
