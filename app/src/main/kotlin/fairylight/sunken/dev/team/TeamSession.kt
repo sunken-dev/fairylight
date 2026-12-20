@@ -25,6 +25,7 @@ import fairylight.core.team.TeamBoard
 import fairylight.core.team.TeamCodec
 import fairylight.core.team.TeamMessage
 import fairylight.core.team.TeamTime
+import fairylight.core.team.allows
 import fairylight.sunken.dev.crypto.EventKeys
 import fairylight.sunken.dev.crypto.HpkeWristOpener
 import fairylight.sunken.dev.crypto.TinkPublicAlertSigner
@@ -276,14 +277,16 @@ class TeamSession(
     /** Tells the teammates this member switched to guest mode, so they stop listing them. */
     suspend fun announceGuestMode() = announceStatus(offDuty = true)
 
+    /** False without sending anything while the event has missing persons switched off. */
     suspend fun reportMissing(who: String, note: String): Boolean {
+        if (!team.event.missingPersons) return false
         // Free text: a name, a number or what the person looks like, whatever the event asks guests for.
         val cleaned = fairylight.core.event.GuestIdentity.NAME.limit(who).take(TeamMessage.MAX_WHO_LENGTH)
         if (cleaned.isEmpty()) return false
         return sendAndApply(TeamMessage.Missing(MessageId(random.nextLong()), wallClock(), cleaned, note.trim().take(TeamMessage.MAX_NOTE_LENGTH), plainName()))
     }
 
-    suspend fun markFound(missingId: MessageId): Boolean = sendAndApply(TeamMessage.Found(missingId, wallClock(), plainName()))
+    suspend fun markFound(missingId: MessageId): Boolean = team.event.missingPersons && sendAndApply(TeamMessage.Found(missingId, wallClock(), plainName()))
 
     /** Sends a signed message to every guest phone of this event. */
     suspend fun sendPublicAlert(text: String): Boolean {
@@ -408,6 +411,7 @@ class TeamSession(
     }
 
     private fun apply(message: TeamMessage) {
+        if (!team.event.allows(message)) return
         when (message) {
             is TeamMessage.AlertResolved -> {
                 inbox.onTeamMessage(message)

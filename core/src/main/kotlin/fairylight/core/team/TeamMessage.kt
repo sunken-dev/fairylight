@@ -2,6 +2,7 @@ package fairylight.core.team
 
 import fairylight.core.MessageId
 import fairylight.core.ZoneId
+import fairylight.core.event.EventInfo
 
 /**
  * What team phones tell each other, readable only with the team key. Every message carries
@@ -118,3 +119,7 @@ sealed interface TeamMessage {
         const val MAX_SIGHTING_NOTE_LENGTH = 80
     }
 }
+
+/** Whether team phones of this event take [message] in: missing persons only while the organizer has them on. */
+fun EventInfo.allows(message: TeamMessage): Boolean =
+    missingPersons || (message !is TeamMessage.Missing && message !is TeamMessage.Found)
