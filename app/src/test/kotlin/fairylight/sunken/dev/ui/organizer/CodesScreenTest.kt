@@ -32,6 +32,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onRoot
@@ -485,6 +487,19 @@ class CodesScreenTest {
         swipe(-300f)
         rule.onNodeWithContentDescription("Team code for Kellerparty").assertDoesNotExist()
         rule.onNodeWithText("Show the team code").assertExists()
+    }
+
+    @Test
+    fun a_tap_anywhere_on_the_cover_shows_the_team_code_and_screen_readers_hear_one_button() {
+        show()
+        swipe(-300f)
+
+        val cover = rule.onNode(hasText("Show the team code") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
+        val label = rule.onNodeWithText("Show the team code", useUnmergedTree = true).getBoundsInRoot()
+        // On the lock above the label, away from the button drawn inside the cover.
+        cover.performTouchInput { click(Offset(width / 2f, with(density) { label.top.toPx() } - top - 40.dp.toPx())) }
+
+        rule.onNodeWithContentDescription("Team code for Kellerparty").assertIsDisplayed()
     }
 
     @Test
