@@ -85,6 +85,8 @@ import androidx.compose.material.icons.filled.Warning
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.res.painterResource
@@ -168,7 +170,8 @@ fun CodesContent(
     val nfcButton = remember { FocusRequester() }
     var focusNfcButton by remember { mutableStateOf(false) }
     LaunchedEffect(focusNfcButton) {
-        if (focusNfcButton) nfcButton.requestFocus()
+        if (!focusNfcButton) return@LaunchedEffect
+        nfcButton.requestFocus()
         focusNfcButton = false
     }
     val entranceText = remember(team) { CodeFormat.encodeEntrance(EventKeys.entranceFor(team)) }
@@ -361,6 +364,7 @@ private fun NfcShare(on: Boolean, nfcOn: Boolean, onClick: () -> Unit, onTurnOn:
             onClick = onClick,
             colors = if (on) ButtonDefaults.outlinedButtonColors(containerColor = Color.White, contentColor = Ink) else ButtonDefaults.outlinedButtonColors(),
             modifier = Modifier.fillMaxWidth().focusRequester(focus).semantics {
+                role = Role.Switch
                 toggleableState = ToggleableState(on)
                 stateDescription = state
             },

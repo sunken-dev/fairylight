@@ -161,6 +161,83 @@ class CodesScreenTest {
         assertEquals(share.right, nfc.right)
     }
 
+    private fun tapNfc() {
+        nfcButton().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+    }
+
+    private fun tapTab(label: String) {
+        rule.onNodeWithText(label).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+    }
+
+    /** For the next [millis], the NFC button keeps telling screen readers [state] ("On" or "Off"). */
+    private fun assertStaysSaying(state: SemanticsMatcher, millis: Long = 3_000) {
+        repeat((millis / 100).toInt()) {
+            rule.mainClock.advanceTimeBy(100)
+            nfcButton().assert(state)
+        }
+    }
+
+    @Test
+    fun sharing_again_right_after_stop_is_never_followed_by_off() {
+        showWithNfc()
+
+        tapNfc()
+        rule.mainClock.advanceTimeBy(200)
+        tapNfc()
+        assertStaysSaying(isOn)
+
+        tapNfc()
+        rule.mainClock.advanceTimeBy(1_000)
+        nfcButton().assert(isOff)
+        tapNfc()
+        rule.mainClock.advanceTimeBy(50)
+        nfcButton().assert(isOn)
+        assertStaysSaying(isOn)
+    }
+
+    @Test
+    fun the_other_tab_says_its_own_nfc_state() {
+        showWithNfc()
+
+        tapNfc()
+        rule.mainClock.advanceTimeBy(200)
+        tapTab("Team code")
+        assertStaysSaying(isOff)
+
+        tapTab("Guest code")
+        rule.mainClock.advanceTimeBy(500)
+        tapNfc()
+        rule.mainClock.advanceTimeBy(500)
+        nfcButton().assert(isOn)
+        tapTab("Team code")
+        rule.mainClock.advanceTimeBy(50)
+        nfcButton().assert(isOff)
+        assertStaysSaying(isOff)
+    }
+
+    @Test
+    fun stopping_is_said_to_screen_readers_by_the_button_and_leaves_no_stop_behind() {
+        showWithNfc()
+        val live = SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion)
+        val switch = SemanticsMatcher.expectValue(SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Switch)
+
+        nfcButton().assert(isOn and switch)
+        tapNfc()
+        nfcButton().assert(isOff and switch)
+        rule.onNodeWithText("Stop").assertDoesNotExist()
+        rule.onNode(live and androidx.compose.ui.test.hasContentDescription("Sharing by NFC stopped")).assertDoesNotExist()
+
+        // Also after the team code's warning closes: the button says On, and Off once stopped.
+        tapTab("Team code")
+        nfcButton().assert(isOff)
+        tapNfc()
+        rule.onNodeWithContentDescription("Slide or hold to share").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        nfcButton().assert(isOn)
+        tapNfc()
+        nfcButton().assert(isOff)
+        rule.onNodeWithText("Stop").assertDoesNotExist()
+    }
+
     /** Keyboard focus only: in touch mode, which TalkBack keeps, no focus moves to a button. */
     @Test
     fun after_the_team_codes_warning_focus_goes_back_to_the_nfc_button() {
