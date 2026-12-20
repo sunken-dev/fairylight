@@ -38,6 +38,8 @@ import fairylight.core.GuestPhase
 import fairylight.core.MessageId
 import fairylight.sunken.dev.ui.theme.FairylightTheme
 import org.junit.Rule
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.unit.dp
 import fairylight.sunken.dev.ui.common.overflow
 import fairylight.sunken.dev.ui.common.controlsInLiveRegions
 import fairylight.sunken.dev.ui.common.liveAreaSaying
@@ -193,6 +195,27 @@ class GuestHomeScreenTest {
         val height = root.bottom - root.top
         // Above the middle of the screen: below it stays room for the status and the wristband field of an alert.
         assertTrue("firefly centre at ${middle / height} of the screen", middle > height * 0.3f && middle < height * 0.5f)
+    }
+
+    @Test
+    @Config(qualifiers = "w900dp-h900dp")
+    fun a_typed_wristband_number_stays_when_the_phone_is_turned() {
+        var sideways by androidx.compose.runtime.mutableStateOf(false)
+        val restoration = androidx.compose.ui.test.junit4.StateRestorationTester(rule)
+        restoration.setContent {
+            FairylightTheme {
+                androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.size(if (sideways) 800.dp else 400.dp, if (sideways) 400.dp else 800.dp)) {
+                    GuestHomeScreen(ui = state(GuestPhase.SENT), practiceBanner = false, onBulbTriggered = {}, onWristNumberSubmitted = {}, onOpenSettings = {})
+                }
+            }
+        }
+        rule.onNode(placedText("Wristband number (optional)"), useUnmergedTree = true).performScrollTo()
+        rule.onNode(hasSetTextAction() and SemanticsMatcher("is placed") { it.layoutInfo.isPlaced }).performTextInput("1234")
+
+        sideways = true
+        restoration.emulateSavedInstanceStateRestore()
+
+        rule.onNode(hasSetTextAction() and SemanticsMatcher("is placed") { it.layoutInfo.isPlaced }).assert(hasText("1234"))
     }
 
     @Test

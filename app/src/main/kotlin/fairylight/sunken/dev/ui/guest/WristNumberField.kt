@@ -13,10 +13,6 @@ import fairylight.sunken.dev.ui.common.liftAboveKeyboard
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
@@ -25,15 +21,18 @@ import androidx.compose.ui.text.input.KeyboardType
 import fairylight.core.event.GuestIdentity
 import fairylight.sunken.dev.R
 
-/** Optional wrist number or name after an alert, as the event asks; it never delays the alert itself. */
+/**
+ * Optional wrist number or name after an alert, as the event asks; it never delays the alert itself.
+ * The caller keeps [value], so what is typed outlives the field.
+ */
 @Composable
 fun WristNumberField(
+    value: String,
+    onValueChange: (String) -> Unit,
     onSubmit: (String) -> Unit,
     modifier: Modifier = Modifier,
     identity: GuestIdentity = GuestIdentity.WRIST_NUMBER,
-    initial: String? = null,
 ) {
-    var value by rememberSaveable { mutableStateOf(if (identity.allowsName) identity.limit(initial ?: "") else "") }
     val submit = { if (value.isNotBlank()) onSubmit(value) }
     val byName = identity.allowsName
     val (labelText, sendText) = when (identity) {
@@ -45,7 +44,7 @@ fun WristNumberField(
     Box(modifier.liftAboveKeyboard(MaterialTheme.colorScheme.surfaceContainerHigh)) {
         OutlinedTextField(
             value = value,
-            onValueChange = { value = typed(identity, it) },
+            onValueChange = { onValueChange(typed(identity, it)) },
             label = { Text(stringResource(labelText)) },
             singleLine = true,
             keyboardOptions = if (byName) {

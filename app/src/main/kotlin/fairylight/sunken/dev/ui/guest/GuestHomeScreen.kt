@@ -92,6 +92,9 @@ fun GuestHomeScreen(
     helpPoint: String? = null,
 ) {
     var confirmOkay by rememberSaveable { mutableStateOf(false) }
+    // Kept here, not in the field, so what is typed stays when turning the phone moves the field.
+    var wristTyped by rememberSaveable { mutableStateOf<String?>(null) }
+    val wristValue = wristTyped ?: if (ui.identity.allowsName) ui.identity.limit(myName ?: "") else ""
     val alert = ui.alert
     val open = alert.phase == GuestPhase.SENT || alert.phase == GuestPhase.RECEIVED
     val canCall = !open || alert.showFallback
@@ -166,7 +169,8 @@ fun GuestHomeScreen(
                 helpPoint = helpPoint,
                 prefix = prefix,
                 gap = gap,
-                myName = myName,
+                wristValue = wristValue,
+                onWristValueChange = { wristTyped = it },
                 onScanCode = onScanCode,
                 onFixSetup = onFixSetup,
                 onAskOkay = { confirmOkay = true },
@@ -267,7 +271,8 @@ private fun StatusArea(
     helpPoint: String?,
     prefix: String?,
     gap: Dp,
-    myName: String?,
+    wristValue: String,
+    onWristValueChange: (String) -> Unit,
     onScanCode: (() -> Unit)?,
     onFixSetup: () -> Unit,
     onAskOkay: () -> Unit,
@@ -324,10 +329,11 @@ private fun StatusArea(
         val above = onScanCode != null || hasStatus || hasAlerts
         if (asksForWrist) {
             WristNumberField(
+                value = wristValue,
+                onValueChange = onWristValueChange,
                 onSubmit = onWristNumberSubmitted,
                 modifier = Modifier.fillMaxWidth().then(if (above) Modifier.padding(top = gap) else Modifier),
                 identity = identity,
-                initial = myName,
             )
         }
         if (beingFound) {
