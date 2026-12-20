@@ -26,6 +26,17 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasAnyChild
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.unit.dp
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -293,5 +304,44 @@ class NewEventScreenTest {
 
         org.junit.Assert.assertEquals(null, vm.state.value.helpPoint)
         rule.onNode(helpPoint("None")).assertIsSelected()
+    }
+
+    private fun openEndPicker(button: SemanticsMatcher) {
+        val vm = newViewModel()
+        rule.setContent { FairylightTheme { NewEventScreen(vm, deviceSecure = { true }, onCreated = {}, onBack = {}) } }
+        rule.onNode(button and hasClickAction()).performScrollTo().performClick()
+    }
+
+    private fun assertInside(inner: androidx.compose.ui.unit.DpRect, outer: androidx.compose.ui.unit.DpRect, what: String) {
+        val slack = 0.5.dp
+        assertTrue("$what: $inner inside $outer", inner.left >= outer.left - slack && inner.right <= outer.right + slack && inner.top >= outer.top - slack && inner.bottom <= outer.bottom + slack)
+    }
+
+    @Test
+    @org.robolectric.annotation.Config(qualifiers = "w914dp-h411dp-land")
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun held_sideways_the_last_week_of_the_month_scrolls_clear_of_the_date_buttons() {
+        openEndPicker(hasText("1970", substring = true))
+
+        val cancel = rule.onNodeWithText("Cancel").assertIsDisplayed().getBoundsInRoot()
+        val calendar = rule.onNode(hasScrollAction() and hasAnyChild(hasText("Select date")))
+        assertTrue("the calendar ends above the buttons", calendar.getBoundsInRoot().bottom <= cancel.top)
+        calendar.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 10_000f) }
+        val lastDay = rule.onNode(hasText("January 31, 1970", substring = true) and hasClickAction()).assertIsDisplayed().getBoundsInRoot()
+        assertTrue("$lastDay above $cancel", lastDay.bottom <= cancel.top)
+    }
+
+    @Test
+    @org.robolectric.annotation.Config(qualifiers = "w914dp-h411dp-land")
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun held_sideways_the_time_picker_shows_the_time_and_the_whole_clock() {
+        openEndPicker(hasText(":", substring = true) and hasSetTextAction().not())
+
+        val dialog = rule.onNode(isDialog()).getBoundsInRoot()
+        rule.onNode(hasText("Event ends") and hasAnyAncestor(isDialog())).assertIsDisplayed()
+        for (part in listOf("Select hour", "Select minutes", "3 hours", "9 hours")) {
+            assertInside(rule.onNode(hasContentDescription(part, substring = part.startsWith("Select"))).assertIsDisplayed().getBoundsInRoot(), dialog, part)
+        }
+        assertInside(rule.onNode(hasText("OK") and hasAnyAncestor(isDialog())).assertIsDisplayed().getBoundsInRoot(), dialog, "OK")
     }
 }
