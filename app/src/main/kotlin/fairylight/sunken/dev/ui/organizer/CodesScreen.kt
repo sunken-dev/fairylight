@@ -360,7 +360,7 @@ private fun TeamCodeCover(onShow: () -> Unit, modifier: Modifier = Modifier) {
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Icon(Icons.Filled.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            Button(onClick = onShow) { Text(stringResource(R.string.codes_team_show), textAlign = TextAlign.Center) }
+            OutlinedButton(onClick = onShow) { Text(stringResource(R.string.codes_team_show), textAlign = TextAlign.Center) }
         }
     }
 }
