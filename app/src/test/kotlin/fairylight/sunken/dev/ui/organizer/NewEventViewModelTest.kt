@@ -320,6 +320,19 @@ class NewEventViewModelTest {
     }
 
     @Test
+    fun none_stays_none_even_when_the_last_zone_is_removed_and_another_added() {
+        val vm = withBar()
+        vm.setHelpPoint(null)
+
+        vm.state.value.zones.forEach(vm::removeZone)
+        vm.addZone("Garden")
+
+        assertEquals(null, vm.state.value.helpPoint)
+        vm.setHelpPoint("Garden")
+        assertEquals("Garden", vm.state.value.helpPoint)
+    }
+
+    @Test
     fun the_event_names_its_help_point_by_zone() {
         val vm = withBar()
         vm.setName("Kellerparty")

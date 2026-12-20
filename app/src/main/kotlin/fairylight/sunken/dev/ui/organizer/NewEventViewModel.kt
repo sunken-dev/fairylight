@@ -39,6 +39,8 @@ data class NewEventState(
     val heartbeatMinutes: Int = EventInfo.DEFAULT_HEARTBEAT_MINUTES,
     /** One of [zones], where guests are sent when nobody answers; null when the organizer picked none. */
     val helpPoint: String? = null,
+    /** The organizer chose "none" on purpose, so adding a zone does not pick one for them. */
+    val helpPointNone: Boolean = false,
 ) : java.io.Serializable {
     val expiresAtMillis: Long get() = EventRules.defaultExpiry(endMillis)
 }
@@ -100,7 +102,7 @@ class NewEventViewModel(
             zones.size >= EventInfo.MAX_NEW_ZONES -> ZoneProblem.TOO_MANY
             else -> null
         }
-        if (problem == null) change { it.copy(zones = it.zones + name, helpPoint = if (it.zones.isEmpty()) name else it.helpPoint) }
+        if (problem == null) change { it.copy(zones = it.zones + name, helpPoint = if (it.zones.isEmpty() && !it.helpPointNone) name else it.helpPoint) }
         return problem
     }
 
@@ -111,7 +113,7 @@ class NewEventViewModel(
     }
 
     /** [zone] is one of the zones, or null for none. */
-    fun setHelpPoint(zone: String?) = change { if (zone == null || zone in it.zones) it.copy(helpPoint = zone) else it }
+    fun setHelpPoint(zone: String?) = change { if (zone == null || zone in it.zones) it.copy(helpPoint = zone, helpPointNone = zone == null) else it }
 
     private fun defaultHelpPoint(zones: List<String>): String? = zones.firstOrNull { it == preferredHelpPoint } ?: zones.firstOrNull()
 
