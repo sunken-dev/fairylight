@@ -146,4 +146,28 @@ class SetupStatusHolderTest {
 
         assertEquals(SetupStep.BATTERY, holder.step)
     }
+
+    @Test
+    fun switching_bluetooth_off_is_seen_at_once_with_the_window_in_focus() {
+        everythingElseDone()
+        power.setIgnoringBatteryOptimizations(app.packageName, true)
+        val checker = SetupChecker(app)
+        lateinit var holder: SetupStatusHolder
+        rule.setContent {
+            val window = LocalWindowInfo.current
+            val focused = remember(window) { object : WindowInfo by window { override val isWindowFocused get() = true } }
+            CompositionLocalProvider(LocalWindowInfo provides focused) {
+                holder = rememberSetupStatus(checker, settings)
+            }
+        }
+        rule.waitForIdle()
+        assertEquals(SetupStep.READY, holder.step)
+
+        shadowOf(app.getSystemService(android.bluetooth.BluetoothManager::class.java).adapter).setState(android.bluetooth.BluetoothAdapter.STATE_OFF)
+        app.sendBroadcast(android.content.Intent(android.bluetooth.BluetoothAdapter.ACTION_STATE_CHANGED).setPackage(app.packageName))
+        shadowOf(android.os.Looper.getMainLooper()).idle()
+        rule.waitForIdle()
+
+        assertEquals(SetupStep.BLUETOOTH, holder.step)
+    }
 }
