@@ -157,9 +157,7 @@
     <string name="codes_nfc_read_warning">Read the warning</string>
     <string name="codes_nfc_state_on">On</string>
     <string name="codes_nfc_state_off">Off</string>
-    <string name="codes_nfc_off">NFC is off</string>
-    <string name="codes_nfc_turn_on">Turn on</string>
-    <string name="codes_nfc_turn_on_description">Turn on NFC</string>
+    <string name="codes_nfc_turn_on">Turn on NFC</string>
     <string name="codes_team_nfc_title">Share the team code by NFC?</string>
     <string name="codes_team_nfc_warning">Anyone with this code acts as your awareness team: they read all team messages and can send messages to guests.\n\nYou can\'t take it back. Hold your phone only to the phone of someone you trust.</string>
     <string name="team_share_title">Share the team code?</string>
