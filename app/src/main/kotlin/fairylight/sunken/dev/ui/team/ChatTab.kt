@@ -281,15 +281,6 @@ internal fun ChatTab(
             )
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            if (broadcasts.isEmpty()) {
-                // Centred in the room below the warnings while it fits; with large text it scrolls.
-                BoxWithConstraints(Modifier.fillMaxSize()) {
-                    val room = maxHeight
-                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).heightIn(min = room), verticalArrangement = Arrangement.Center) {
-                        EmptyState(painterResource(R.drawable.ic_tab_chat), stringResource(R.string.chat_empty))
-                    }
-                }
-            }
             // Newest first, drawn from the bottom up, so the chat opens at the latest message.
             LazyColumn(
                 Modifier.fillMaxSize(),
@@ -331,6 +322,16 @@ internal fun ChatTab(
                         onShowReactions = { chat.showReactions(broadcast.id) },
                         pinned = pinned.any { it.id == broadcast.id },
                     )
+                }
+            }
+            if (broadcasts.isEmpty()) {
+                // Centred in the room below the warnings while it fits; with large text it scrolls.
+                // Drawn over the empty list, so screen readers find it: what a later sibling covers is hidden from them.
+                BoxWithConstraints(Modifier.fillMaxSize()) {
+                    val room = maxHeight
+                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).heightIn(min = room), verticalArrangement = Arrangement.Center) {
+                        EmptyState(painterResource(R.drawable.ic_tab_chat), stringResource(R.string.chat_empty))
+                    }
                 }
             }
             // The announcer line, at the list's bottom edge, so the list itself is no live region.
