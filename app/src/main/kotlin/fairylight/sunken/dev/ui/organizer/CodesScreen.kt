@@ -17,6 +17,8 @@ import android.provider.Settings
 import androidx.core.content.ContextCompat
 import android.view.WindowManager
 import fairylight.sunken.dev.nfc.NfcInvite
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Arrangement
@@ -212,9 +214,10 @@ fun CodesContent(
     val expiry = fairylight.sunken.dev.ui.team.dateAndTime(Instant.ofEpochMilli(team.event.expiresAtMillis).atZone(ZoneId.systemDefault()))
     val labels = listOf(stringResource(R.string.codes_entrance), stringResource(R.string.codes_team))
 
-    // The team code shows only when asked for: by its tab or its Show button, never by a stray swipe.
-    // Every time the pages come to rest on the guest code, the team code is covered again.
+    // The team code shows only after a tap on its cover, never just by turning to its page.
+    // Every time the pages come to rest on the guest code or the screen is left, it is covered again.
     var teamRevealed by rememberSaveable { mutableStateOf(false) }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { teamRevealed = false }
     LaunchedEffect(pages) {
         snapshotFlow { !pages.isScrollInProgress && pages.currentPage == 0 }.collect { atRestOnGuest ->
             if (!atRestOnGuest) return@collect
@@ -225,7 +228,7 @@ fun CodesContent(
     // The tab in view once a swipe or a tap has come to rest.
     val shown = pages.settledPage
     val selectTab = { index: Int ->
-        if (index == 0) teamByNfc = false else teamRevealed = true
+        if (index == 0) teamByNfc = false
         scope.launch { if (reducedMotion) pages.scrollToPage(index) else pages.animateScrollToPage(index) }
     }
     val teamInView by remember { derivedStateOf { pages.currentPage == 1 || pages.currentPageOffsetFraction != 0f } }
