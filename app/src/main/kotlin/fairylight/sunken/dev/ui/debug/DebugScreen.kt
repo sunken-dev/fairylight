@@ -101,6 +101,8 @@ fun DebugScreen(viewModel: DebugViewModel, techLog: TechLog, onBack: () -> Unit)
 /** The live tools first (devices in range, the meter, the last messages), then this phone's technical state. */
 @Composable
 internal fun DebugContent(ui: DebugUi, onFollow: (PeerId) -> Unit, sharing: Boolean, onShare: () -> Unit, modifier: Modifier = Modifier) {
+    // Nothing until the first read, so the parts do not jump down when the technical state arrives.
+    if (ui.sections.isEmpty()) return
     LazyColumn(modifier, contentPadding = PaddingValues(16.dp)) {
         item { Section(stringResource(R.string.debug_peers)) }
         if (ui.peers.isEmpty()) item { Line(stringResource(R.string.debug_no_peers)) }

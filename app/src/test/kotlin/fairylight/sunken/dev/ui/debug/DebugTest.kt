@@ -114,6 +114,13 @@ class DebugTest {
     }
 
     @Test
+    fun nothing_shows_before_the_first_read() {
+        showAll(DebugUi())
+
+        rule.onNodeWithText("Devices in range").assertDoesNotExist()
+    }
+
+    @Test
     fun the_last_messages_are_one_item_for_talkback() {
         showAll(sampleUi)
 
