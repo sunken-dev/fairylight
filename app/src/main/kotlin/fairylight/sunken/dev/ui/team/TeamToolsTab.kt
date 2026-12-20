@@ -55,9 +55,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.material.icons.filled.AccountCircle
 
-/** Team tab: own status, the teammates with their status, and missing persons; [top] as in [AlertsTab]. */
+/** Team tab: own status, the button to report a missing person when the event has them (they show up as alerts; [onReportedMissing] follows a report), and the teammates with their status; [top] as in [AlertsTab]. */
 @Composable
-internal fun TeamToolsTab(team: TeamCode, ui: TeamUi, actions: TeamActions, top: @Composable (gap: Modifier) -> Unit = {}) {
+internal fun TeamToolsTab(team: TeamCode, ui: TeamUi, actions: TeamActions, top: @Composable (gap: Modifier) -> Unit = {}, onReportedMissing: () -> Unit = {}) {
     var reportingMissing by rememberSaveable { mutableStateOf(false) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
@@ -74,18 +74,18 @@ internal fun TeamToolsTab(team: TeamCode, ui: TeamUi, actions: TeamActions, top:
                 label = { busy -> stringResource(if (busy) R.string.team_busy else R.string.team_free) },
                 onSelect = actions.setBusy,
                 modifier = Modifier.fillMaxWidth(),
+                equalWidth = true,
             )
+        }
+        if (team.event.missingPersons) {
+            item { SectionTitle(stringResource(R.string.missing_title)) }
+            item { OutlinedButton(onClick = { reportingMissing = true }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.missing_report)) } }
         }
         item { SectionTitle(stringResource(R.string.team_status_title)) }
         if (ui.statuses.isEmpty()) item { EmptyState(rememberVectorPainter(Icons.Filled.AccountCircle), stringResource(R.string.team_status_empty), compact = true) }
         items(ui.statuses, key = { "s" + it.member }) { status -> TeammateRow(status, ui.wallNow, ui.batteries[status.member]) }
-        item { SectionTitle(stringResource(R.string.missing_title)) }
-        item { OutlinedButton(onClick = { reportingMissing = true }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.missing_report)) } }
-        items(ui.missing, key = { "m" + it.id.value }) { person ->
-            MissingCard(person, onFound = { actions.markFound(person.id) }, pending = ui.held == Held(HeldKind.FOUND, person.id))
-        }
     }
-    if (reportingMissing) MissingDialog(onSend = { who, note -> reportingMissing = false; actions.reportMissing(who, note) }, onDismiss = { reportingMissing = false })
+    if (reportingMissing) MissingDialog(onSend = { who, note -> reportingMissing = false; actions.reportMissing(who, note); onReportedMissing() }, onDismiss = { reportingMissing = false })
 }
 
 /** One teammate: name with pronouns, free or busy, when the status was last updated and the phone's battery. */

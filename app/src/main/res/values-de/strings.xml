@@ -337,7 +337,7 @@
         <item quantity="one">Zonen: %1$d / %2$d · max. %3$d Zeichen</item>
         <item quantity="other">Zonen: %1$d / %2$d · max. %3$d Zeichen</item>
     </plurals>
-    <string name="team_tab_team">Personen</string>
+    <string name="team_tab_team">Team</string>
     <string name="team_my_status">Mein Status</string>
     <string name="team_free">Frei</string>
     <string name="team_busy">Beschäftigt</string>
@@ -350,6 +350,7 @@
     <string name="team_last_heard">aktualisiert %1$s</string>
     <string name="missing_title">Vermisste Personen</string>
     <string name="missing_report">Vermisste Person melden</string>
+    <string name="team_missing_reported">Vermisste Person gemeldet. Du siehst sie unter Alarme.</string>
     <string name="missing_note">Kurze Notiz (optional)</string>
     <string name="missing_found">Gefunden</string>
     <string name="missing_found_by">Gefunden von %1$s</string>
@@ -591,6 +592,8 @@
     <string name="network_legend_broken">Verbindung unterbrochen</string>
     <string name="organizer_team_chat">Team-Chat</string>
     <string name="organizer_team_chat_hint">Team-Handys können sich gegenseitig schreiben.</string>
+    <string name="organizer_missing_persons">Vermisste Personen</string>
+    <string name="organizer_missing_persons_hint">Team-Handys können vermisste Personen melden.</string>
     <plurals name="organizer_expiry">
         <item quantity="one">Der Code gilt noch %1$d Stunde nach dem Ende der Veranstaltung.</item>
         <item quantity="other">Der Code gilt noch %1$d Stunden nach dem Ende der Veranstaltung.</item>
@@ -647,7 +650,7 @@
     <string name="settings_guest_mode">Zum Gäste-Modus wechseln</string>
     <string name="settings_guest_mode_summary">Pause vom Team</string>
     <string name="settings_guest_mode_title">Zum Gäste-Modus wechseln?</string>
-    <string name="settings_guest_mode_text">Dieses Handy klingelt nicht mehr und verschwindet aus der Personen-Liste. Der Team-Code bleibt, du kannst zurückwechseln.</string>
+    <string name="settings_guest_mode_text">Dieses Handy klingelt nicht mehr und verschwindet aus der Team-Liste. Der Team-Code bleibt, du kannst zurückwechseln.</string>
     <string name="settings_guest_mode_confirm">Wechseln</string>
     <string name="settings_team_mode">Zurück zum Team-Modus</string>
     <string name="settings_team_mode_summary">Wieder bei Alarmen klingeln</string>

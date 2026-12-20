@@ -32,6 +32,8 @@ class HistoryViewModel(
     private val readWrist: (WristNumber) -> String?,
     private val wallClock: () -> Long,
     private val work: CoroutineDispatcher = Dispatchers.Default,
+    /** Team messages the event takes in; the others (e.g. missing persons while they are off) are no rows. */
+    private val allowed: (TeamMessage) -> Boolean,
 ) : ViewModel() {
     private val opened = HashMap<Long, HistoryItem>()
 
@@ -57,7 +59,7 @@ class HistoryViewModel(
         current.map { env ->
             val item = opened.getOrPut(env.id.value) { historyItemOf(env, now, readTeam, readWrist) }
             item.copy(atWall = now - env.ageMillis)
-        }.sortedByDescending { it.atWall }.let(::withChatState)
+        }.filter { item -> item.team?.let(allowed) != false }.sortedByDescending { it.atWall }.let(::withChatState)
     }
 
     private companion object {

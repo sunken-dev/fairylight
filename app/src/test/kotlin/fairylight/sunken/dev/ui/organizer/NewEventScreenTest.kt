@@ -20,6 +20,8 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.SemanticsMatcher
@@ -203,6 +205,18 @@ class NewEventScreenTest {
         rule.onNodeWithText("Loud alerts").performScrollTo().performClick()
         org.junit.Assert.assertEquals(false, vm.state.value.silentAlarms)
         org.junit.Assert.assertEquals(true, vm.state.value.loudAlarms)
+    }
+
+    @Test
+    fun missing_persons_are_a_switch_that_is_on_until_turned_off() {
+        val aead = KeysetHandle.generateNew(PredefinedAeadParameters.AES256_GCM, EventKeys.config).getPrimitive(EventKeys.config, Aead::class.java)
+        val vm = NewEventViewModel(EventRepository(EventStore(null, aead)) { 0L }, wallClock = { 0L }, defaultZones = listOf("Meeting point", "Bar", "Main room"), defaultEnd = 3_600_000L)
+        rule.setContent { FairylightTheme { NewEventScreen(vm, deviceSecure = { true }, onCreated = {}, onBack = {}) } }
+        val row = hasText("Missing persons") and SemanticsMatcher.expectValue(SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Switch)
+        rule.onNodeWithText("Team phones can report missing people.").performScrollTo()
+        rule.onNode(row).assertIsOn().performClick()
+        rule.onNode(row).assertIsOff()
+        org.junit.Assert.assertEquals(false, vm.state.value.missingPersons)
     }
 
     @Test

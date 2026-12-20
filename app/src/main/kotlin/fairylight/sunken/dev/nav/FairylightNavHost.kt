@@ -40,6 +40,7 @@ import fairylight.sunken.dev.ui.debug.DebugViewModel
 import fairylight.sunken.dev.ui.debug.TapCounter
 import fairylight.sunken.dev.haptics.NoReplyHaptics
 import fairylight.sunken.dev.event.event
+import fairylight.core.team.allows
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.verticalScroll
 import fairylight.sunken.dev.service.MeshService
@@ -557,6 +558,7 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                         readTeam = { body -> container.team.value?.readTeam(body) },
                         readWrist = { body -> container.team.value?.readWrist(body) },
                         wallClock = System::currentTimeMillis,
+                        allowed = { message -> container.events.mode.value.event?.allows(message) != false },
                     )
                 }
                 val items by history.items.collectAsStateWithLifecycle()

@@ -175,8 +175,8 @@ class TeamHomeWindowSizesTest {
         tab("People").performClick()
 
         tab("People").assertIsSelected()
-        tab("Alerts").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "1 open alert"))
-        assertInFullView("1")
+        tab("Alerts").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "2 open alerts"))
+        assertInFullView("2")
     }
 
     /** The keyboard of a dialog's field shows in the team home's window too, behind the dialog. */
@@ -339,7 +339,7 @@ class TeamHomeWindowSizesTest {
 
     private fun assertPeopleInReach() {
         assertEveryTextOnScreenInReach()
-        listOf("No screen lock", "My status", "Teammates", "Kim", "Sam", "Missing persons", "Report a missing person", "Missing: Alex", "Found")
+        listOf("No screen lock", "My status", "Teammates", "Kim", "Sam", "Missing persons", "Report a missing person")
             .forEach { assertReachable(it, substring = true) }
     }
 

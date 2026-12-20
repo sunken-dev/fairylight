@@ -409,6 +409,33 @@ class TeamSessionTest {
     }
 
     @Test
+    fun without_missing_persons_a_phone_neither_reports_nor_takes_them_in() = runTest {
+        val world = World(this)
+        val a = world.node(2)
+        val b = world.node(3)
+        world.air.link(PeerId(2), PeerId(3))
+        // Same keys, so only the event's switch keeps Sam from showing what Kim sends.
+        val without = fairylight.core.event.TeamCode(team.event.copy(missingPersons = false), team.teamKey, team.signingKey, team.wristPrivateKey)
+        val kim = session(world, a, "Kim", seed = 1)
+        val sam = session(world, b, "Sam", seed = 2, code = without)
+        runCurrent()
+
+        kim.reportMissing("17", "Red jacket")
+        kim.broadcast("Meet at the bar")
+        runCurrent()
+        val reported = kim.board.missing.value.single()
+
+        assertEquals(emptyList<fairylight.core.team.MissingPerson>(), sam.board.missing.value)
+        assertEquals("other messages still arrive", "Meet at the bar", sam.board.broadcasts.value.single().text)
+        assertEquals(false, sam.reportMissing("18", ""))
+        assertEquals(false, sam.markFound(reported.id))
+        runCurrent()
+        assertEquals("nothing was sent", listOf(reported.id), kim.board.missing.value.map { it.id })
+        assertEquals(null, kim.board.missing.value.single().foundBy)
+        assertEquals(emptyList<fairylight.core.team.MissingPerson>(), sam.board.missing.value)
+    }
+
+    @Test
     fun a_reply_an_edit_and_a_delete_reach_the_other_phone() = runTest {
         val world = World(this)
         val a = world.node(2)

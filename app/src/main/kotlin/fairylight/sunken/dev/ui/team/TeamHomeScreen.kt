@@ -56,6 +56,8 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -67,6 +69,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.TextOverflow
 import fairylight.core.event.TeamCode
 import fairylight.sunken.dev.R
 import fairylight.sunken.dev.settings.DEFAULT_REACTIONS
@@ -135,7 +138,7 @@ fun TeamHomeScreen(
         onVisibleTab(visible)
         onPauseOrDispose { onVisibleTab(null) }
     }
-    val openAlerts = ui.alerts.count { it.open && !it.mine }
+    val openAlerts = ui.alerts.count { it.open && !it.mine } + ui.missing.count { it.open }
     // What was on each tab when it was last open; anything beyond that gets a dot.
     val content = remember(ui.alerts, ui.sightings, ui.missing, ui.broadcasts, ui.statuses, ui.myMember) { TabContent.of(ui) }
     var seenAlerts by rememberSaveable { mutableStateOf(content.alerts.toTypedArray()) }
@@ -187,6 +190,8 @@ fun TeamHomeScreen(
     val notices = remember { SnackbarHostState() }
     // Stable for the chat, so the clock tick and other changes of the home pass it by.
     val sayInChat: suspend (String) -> Unit = remember(notices) { { notices.showSnackbar(it) } }
+    val scope = rememberCoroutineScope()
+    val missingReported = stringResource(R.string.team_missing_reported)
     val heldText = held?.let { stringResource(if (it.kind == HeldKind.RESOLVED) R.string.team_held_resolved else R.string.team_held_found) }
     val undoLabel = stringResource(R.string.team_undo)
     // Shown as long as the message is held; the view model ends the wait, an undo ends it early.
@@ -267,7 +272,7 @@ fun TeamHomeScreen(
                             selected = tab == entry.ordinal,
                             onClick = { tab = entry.ordinal },
                             icon = { tabIcon(entry) },
-                            label = { Text(stringResource(entry.label)) },
+                            label = { Text(stringResource(entry.label), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
                         )
                     }
                 }
@@ -319,7 +324,7 @@ fun TeamHomeScreen(
                             selected = tab == entry.ordinal,
                             onClick = { tab = entry.ordinal },
                             icon = { tabIcon(entry) },
-                            label = { Text(stringResource(entry.label)) },
+                            label = { Text(stringResource(entry.label), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
                         )
                     }
                 }
@@ -345,7 +350,10 @@ fun TeamHomeScreen(
                         pinned = ui.pinned,
                         cramped = cramped,
                     )
-                    TeamTab.TEAM -> TeamToolsTab(team, shown, actions, warnings)
+                    TeamTab.TEAM -> TeamToolsTab(team, shown, actions, warnings, onReportedMissing = {
+                        tab = TeamTab.ALERTS.ordinal
+                        scope.launch { notices.showSnackbar(missingReported) }
+                    })
                     TeamTab.MORE -> MoreTab(team, shown, actions, onShowCodes, warnings)
                 }
                 if (tab == TeamTab.TEAM.ordinal || tab == TeamTab.MORE.ordinal) {

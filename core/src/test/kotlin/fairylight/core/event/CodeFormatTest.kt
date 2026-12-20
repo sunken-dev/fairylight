@@ -151,6 +151,34 @@ class CodeFormatTest {
         assertEquals(info.copy(helpPoint = ZoneId(1)), (guest as DecodedCode.Entrance).code.event)
     }
 
+    private fun teamWithout(event: EventInfo) = TeamCode(event.copy(missingPersons = false), team.teamKey, team.signingKey, team.wristPrivateKey)
+
+    @Test
+    fun missing_persons_are_on_unless_switched_off_and_round_trip_in_team_codes() {
+        assertTrue(info.missingPersons)
+        listOf(info, info.copy(helpPoint = ZoneId(1)), info.copy(loudAlarms = true, heartbeatMinutes = 7), info.copy(helpPoint = ZoneId(0), loudAlarms = true)).forEach { event ->
+            val code = teamWithout(event)
+            assertEquals(DecodedCode.Team(code), CodeFormat.decode(CodeFormat.encodeTeam(code)))
+        }
+    }
+
+    @Test
+    fun team_codes_without_missing_persons_use_a_new_format_so_older_apps_ask_for_an_update() {
+        listOf(info, info.copy(helpPoint = ZoneId(1)), info.copy(loudAlarms = true), info.copy(heartbeatMinutes = 2)).forEach { event ->
+            assertEquals(7, payload(CodeFormat.encodeTeam(teamWithout(event)))[0].toInt())
+        }
+        // With missing persons on, nothing changes.
+        assertEquals(3, payload(CodeFormat.encodeTeam(team))[0].toInt())
+    }
+
+    @Test
+    fun guest_codes_never_carry_the_missing_persons_switch() {
+        val guest = EntranceCode(info.copy(missingPersons = false), entrance.verifyKey, entrance.wristKey)
+        val text = CodeFormat.encodeEntrance(guest)
+        assertEquals(CodeFormat.encodeEntrance(entrance), text)
+        assertTrue((CodeFormat.decode(text) as DecodedCode.Entrance).code.event.missingPersons)
+    }
+
     @Test
     fun a_help_point_that_is_no_zone_cannot_be_encoded_or_decoded() {
         val few = info.copy(zones = listOf("Bar", "Garden"))
@@ -198,7 +226,7 @@ class CodeFormatTest {
 
     @Test
     fun unknown_event_flags_are_malformed() {
-        val bytes = payload(CodeFormat.encodeEntrance(entrance)).also { it[flagsIndex()] = 0x7F }
+        val bytes = payload(CodeFormat.encodeEntrance(entrance)).also { it[flagsIndex()] = 0xFF.toByte() }
         assertEquals(DecodedCode.Invalid(InvalidReason.MALFORMED), CodeFormat.decode(entranceText(bytes)))
     }
 
