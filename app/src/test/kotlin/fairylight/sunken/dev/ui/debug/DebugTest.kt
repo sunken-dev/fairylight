@@ -22,6 +22,10 @@ import fairylight.core.TeamPayload
 import fairylight.core.WristNumber
 import fairylight.core.ble.Trend
 import fairylight.sunken.dev.ui.theme.FairylightTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.requiredHeight
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -76,6 +80,28 @@ class DebugTest {
         rule.onNodeWithText("Wi-Fi Aware").assertIsDisplayed()
         rule.onNodeWithText("state: running").assertIsDisplayed()
         rule.onNodeWithText("frames received: 9").assertIsDisplayed()
+    }
+
+    private val sampleUi = DebugUi(
+        sections = debugSections(DebugSample.facts(DebugSample.guest)),
+        peers = listOf(PeerRow(PeerId(0x2a), rssi = -61, secondsSinceSync = 12)),
+        messages = listOf(MessageRow("GuestAlert", 5, origin = 0x12345678, hops = 1)),
+        meterPeer = PeerId(0x2a),
+        trend = Trend.WARMER,
+    )
+
+    private fun showAll(ui: DebugUi) = rule.setContent {
+        FairylightTheme { Box(Modifier.requiredHeight(6_000.dp)) { DebugContent(ui, onFollow = {}, onShare = {}) } }
+    }
+
+    private fun top(text: String) = rule.onNodeWithText(text).fetchSemanticsNode().boundsInRoot.top
+
+    @Test
+    fun the_live_tools_come_before_the_technical_state() {
+        showAll(sampleUi)
+
+        val order = listOf("Devices in range", "Meter for 002a", "Last messages", "This phone", "Alarm").map(::top)
+        assertEquals(order.sorted(), order)
     }
 
     @Test

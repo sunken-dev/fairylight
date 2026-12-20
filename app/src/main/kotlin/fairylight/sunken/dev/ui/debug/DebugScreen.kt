@@ -37,6 +37,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import fairylight.core.PeerId
 import fairylight.sunken.dev.R
 import fairylight.sunken.dev.service.Redaction
 import fairylight.sunken.dev.service.TechLog
@@ -69,21 +70,32 @@ fun DebugScreen(viewModel: DebugViewModel, techLog: TechLog, onBack: () -> Unit)
             )
         },
     ) { padding ->
-        LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(16.dp)) {
-            items(ui.sections, key = { it.topic }) { section -> SectionBlock(section) }
-            item { Section(stringResource(R.string.debug_peers)) }
-            if (ui.peers.isEmpty()) item { Line(stringResource(R.string.debug_no_peers)) }
-            items(ui.peers, key = { it.peer.value }) { row -> PeerItem(row, onFollow = { viewModel.followWithMeter(row.peer) }) }
-            ui.meterPeer?.let { peer ->
-                item { Section(stringResource(R.string.debug_meter, Redaction.shortId(peer.value))) }
-                item { MeterCard(trend = ui.trend, rssi = ui.peers.firstOrNull { it.peer == peer }?.rssi) }
-            }
-            item { Section(stringResource(R.string.debug_messages)) }
-            items(ui.messages) { m -> Line(m.line()) }
-            item {
-                Button(onClick = { scope.launch { shareReport(context, techLog, ui, headings) } }, modifier = Modifier.padding(vertical = 16.dp)) {
-                    Text(stringResource(R.string.debug_export))
-                }
+        DebugContent(
+            ui,
+            onFollow = viewModel::followWithMeter,
+            onShare = { scope.launch { shareReport(context, techLog, ui, headings) } },
+            modifier = Modifier.fillMaxSize().padding(padding),
+        )
+    }
+}
+
+/** The live tools first (devices in range, the meter, the last messages), then this phone's technical state. */
+@Composable
+internal fun DebugContent(ui: DebugUi, onFollow: (PeerId) -> Unit, onShare: () -> Unit, modifier: Modifier = Modifier) {
+    LazyColumn(modifier, contentPadding = PaddingValues(16.dp)) {
+        item { Section(stringResource(R.string.debug_peers)) }
+        if (ui.peers.isEmpty()) item { Line(stringResource(R.string.debug_no_peers)) }
+        items(ui.peers, key = { it.peer.value }) { row -> PeerItem(row, onFollow = { onFollow(row.peer) }) }
+        ui.meterPeer?.let { peer ->
+            item { Section(stringResource(R.string.debug_meter, Redaction.shortId(peer.value))) }
+            item { MeterCard(trend = ui.trend, rssi = ui.peers.firstOrNull { it.peer == peer }?.rssi) }
+        }
+        item { Section(stringResource(R.string.debug_messages)) }
+        items(ui.messages) { m -> Line(m.line()) }
+        items(ui.sections, key = { it.topic }) { section -> SectionBlock(section) }
+        item {
+            Button(onClick = onShare, modifier = Modifier.padding(vertical = 16.dp)) {
+                Text(stringResource(R.string.debug_export))
             }
         }
     }
