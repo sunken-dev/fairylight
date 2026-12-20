@@ -3,6 +3,8 @@ package fairylight.sunken.dev.ui.guest
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
 import fairylight.sunken.dev.ui.theme.LocalReducedMotion
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.PaddingValues
@@ -22,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -32,6 +35,8 @@ import fairylight.sunken.dev.ui.common.liveArea
 import fairylight.sunken.dev.ui.theme.PracticeBannerContent
 
 enum class StatusTone { PROGRESS, GOOD, WARNING, INFO, PRACTICE }
+
+private const val STACK_ACTION_FROM_FONT_SCALE = 1.3f
 
 /**
  * One status line: icon plus text, never color alone, announced when it changes. Inside a
@@ -61,19 +66,23 @@ fun GuestStatusCard(
         shape = MaterialTheme.shapes.card,
         colors = CardDefaults.cardColors(containerColor = container, contentColor = content),
     ) {
-        Row(
-            // A text button (40 dp) takes the room of the vertical padding, so the card keeps the height it has without one.
-            Modifier.padding(if (action != null) PaddingValues(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp) else PaddingValues(16.dp)),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(icon, contentDescription = null)
-            Text(
-                text,
-                style = MaterialTheme.typography.titleMedium,
-                modifier = if (action != null) Modifier.weight(1f) else Modifier,
-            )
-            action?.invoke()
+        // With large text the action does not fit beside the status text, so it goes below it.
+        val stacked = action != null && LocalDensity.current.fontScale > STACK_ACTION_FROM_FONT_SCALE
+        Column(Modifier.padding(if (action != null) PaddingValues(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp) else PaddingValues(16.dp))) {
+            Row(
+                // A text button (40 dp) takes the room of the vertical padding, so the card keeps the height it has without one.
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(icon, contentDescription = null)
+                Text(
+                    text,
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = if (action != null) Modifier.weight(1f) else Modifier,
+                )
+                if (!stacked) action?.invoke()
+            }
+            if (stacked) Box(Modifier.align(Alignment.End)) { action?.invoke() }
         }
     }
 }
