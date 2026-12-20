@@ -139,6 +139,23 @@ class AwareLinkTest {
     }
 
     @Test
+    fun every_frame_heard_is_counted() = runTest {
+        val air = air()
+        val a = phone(air, 1)
+        val b = phone(air, 2)
+        runCurrent()
+        link(air, a, b)
+        advanceTimeBy(2_000)
+
+        a.sayUrgently()
+        advanceTimeBy(500)
+
+        val heard = air.transmissions.count { it.to == b.address && it.delivered && it.frame != null }
+        assertTrue(heard > 0)
+        assertEquals(heard, b.link.stats.value.framesReceived)
+    }
+
+    @Test
     fun a_message_that_is_not_urgent_is_pulled_at_once_instead_of_pushed() = runTest {
         val air = air()
         val a = phone(air, 1)
@@ -258,6 +275,7 @@ class AwareLinkTest {
 
         assertEquals(emptyList<MessageId>(), beforePresence)
         assertEquals(listOf(pushed.id), heard)
+        assertEquals(2, a.link.stats.value.framesReceived)
     }
 
     @Test

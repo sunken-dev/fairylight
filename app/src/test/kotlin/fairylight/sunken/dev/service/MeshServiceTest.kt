@@ -124,6 +124,18 @@ class MeshServiceTest {
     }
 
     @Test
+    fun the_container_knows_while_the_service_runs() = withService { container, service ->
+        container.joinAsGuest()
+        assertFalse(container.serviceRunning.value)
+
+        service.create().startCommand(0, 1)
+        assertTrue(container.serviceRunning.value)
+
+        service.destroy()
+        assertFalse(container.serviceRunning.value)
+    }
+
+    @Test
     fun leaving_the_event_stops_the_mesh() = withService { container, service ->
         container.joinAsGuest()
         service.create().startCommand(0, 1)

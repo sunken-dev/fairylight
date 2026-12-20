@@ -40,6 +40,27 @@ class TechLogTest {
     }
 
     @Test
+    fun addresses_never_reach_the_log() = runTest {
+        val log = TechLog(tmp.newFolder(), writer = StandardTestDispatcher(testScheduler))
+        log.log("radio", "connect not permitted: 4C:2E:FE:01:9A:BC")
+
+        val export = log.export(tmp.newFolder("out"))!!.readText()
+
+        assertTrue(export, export.contains("radio connect not permitted: <address>"))
+        assertFalse(export, export.contains("4C:2E"))
+    }
+
+    @Test
+    fun a_line_already_scrubbed_is_logged_as_it_is() = runTest {
+        val log = TechLog(tmp.newFolder(), writer = StandardTestDispatcher(testScheduler))
+        log.logScrubbed("wifi", "attach failed: ${Redaction.ADDRESS}")
+
+        val export = log.export(tmp.newFolder("out"))!!.readText()
+
+        assertTrue(export, export.contains("wifi attach failed: <address>"))
+    }
+
+    @Test
     fun clearing_deletes_every_log_file() = runTest {
         val dir = tmp.newFolder()
         val log = TechLog(dir, maxBytes = 40, writer = StandardTestDispatcher(testScheduler))

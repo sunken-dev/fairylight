@@ -75,13 +75,13 @@ The key for stored data is wrapped by the Android Keystore, which Robolectric ca
 
 ## Radio (two or more phones)
 
-Use the debug screen (Settings › tap "About" 7 times, on any phone) and export the technical log after each run.
+Use the debug screen (Settings › tap "About" 7 times, on any phone) and tap **Share report** after each run: it shares everything on the screen and the technical log as one text file. The headings follow the phone's language; the technical lines under them stay in English on every phone, so all reports read the same.
 
 - [ ] Fast path: phone A sends an alert with both screens off; phone B's debug screen lists it within a few seconds. Note the time.
-- [ ] Sync path: phone A holds a message while B is out of range; bring B into range; B receives it through a sync (debug: "sync … s ago"). Note the time.
+- [ ] Sync path: phone A holds a message while B is out of range; bring B into range; B receives it through a sync (debug: "synced … seconds ago"). Note the time.
 - [ ] Three phones in a line (A–B–C, A and C out of range of each other): an alert from A reaches C.
 - [ ] Ten hours in a pocket with the screen off: the service still runs (notification present), heartbeats continue in the log, battery use noted (Settings › Battery).
-- [ ] Discovery: time until another phone appears in "Phones in range" after both apps start.
+- [ ] Discovery: time until another phone appears in "Devices in range" after both apps start.
 - [ ] Meter: follow a peer in the debug screen and walk towards and away from it; "Warmer"/"Colder" match, TalkBack reads the change.
 - [ ] Bluetooth off and on while running: the banner shows; the radio resumes; no crash.
 - [ ] "Off until the event ends" in the notification: the radio stops and stays off after toggling Bluetooth; opening the app turns it back on.
@@ -232,17 +232,17 @@ Needs a team phone and a guest phone with an open alert; for the UWB checks two 
 
 ## Plan 17: Wi-Fi range extender
 
-Needs two phones with Android 13 or later and Wi-Fi Aware (the debug screen says "not supported" on others), both in one event with the setting "Wi-Fi range extender" on (it is on by default); for some checks a phone of another event, and where at hand a phone of another make and five or more phones. Use the debug screen (Settings › tap "About" 7 times) to see the Wi-Fi line.
+Needs two phones with Android 13 or later and Wi-Fi Aware (on others the debug screen's **Wi-Fi Aware** part says "state: not supported"), both in one event with the setting "Wi-Fi range extender" on (it is on by default); for some checks a phone of another event, and where at hand a phone of another make and five or more phones. Use the debug screen (Settings › tap "About" 7 times) and its **Wi-Fi Aware** part.
 
-- [ ] Both phones: Settings shows **Wi-Fi range extender** ("WLAN-Reichweite" in German), on, as guest and as team. On a phone without Wi-Fi Aware or older than Android 13 the setting is not shown. On the debug screen the line reads "wifi: running · neighbours 1 · sent … · failed … · pulls failed … · dropped …" on both phones within about a minute.
-- [ ] Out of Bluetooth range but within Wi-Fi range (or switch Bluetooth off on one phone): the debug line still shows one neighbour. A guest alert, a chat message and a status change on one phone still arrive on the other.
+- [ ] Both phones: Settings shows **Wi-Fi range extender** ("WLAN-Reichweite" in German), on, as guest and as team. On a phone without Wi-Fi Aware or older than Android 13 the setting is not shown. On both phones the debug screen shows "state: running" and "neighbours: 1" within about a minute.
+- [ ] Out of Bluetooth range but within Wi-Fi range (or switch Bluetooth off on one phone): the debug screen still shows "neighbours: 1". A guest alert, a chat message and a status change on one phone still arrive on the other.
 - [ ] Both screens off and Bluetooth off on one phone, phones within Wi-Fi range: a guest alert from one phone still arrives on the other, over Wi-Fi alone. Note how long it takes.
-- [ ] Bluetooth off on one phone and the phones out of Wi-Fi range of each other (or the setting off on one of them): send a chat message on one phone. Bring the phones together (or switch the setting on again): the message arrives within about 10 seconds of the debug line showing the neighbour.
-- [ ] Switch Wi-Fi off on one phone: its line says "wifi: unavailable" and Bluetooth still carries alerts, chat and status. Switch Wi-Fi on: the line returns to running and the neighbour is back within about a minute.
-- [ ] "Nearby devices" is one permission group for Bluetooth and Wi-Fi, so denying it in the system settings takes Bluetooth away as well; the line's "no permission" state comes only on a phone where the tester revoked the Wi-Fi part alone (`adb shell pm revoke fairylight.sunken.dev android.permission.NEARBY_WIFI_DEVICES`) or on a phone updated from a version without the range extender, before the one-time ask. There the line says "no permission", setup is never blocked and Bluetooth still carries alerts, chat and status.
-- [ ] Switch the setting off on one phone: its line says "off", the neighbour count on the other phone drops to 0 within about a minute and nothing is sent over Wi-Fi. Switch it on again: the neighbour comes back.
+- [ ] Bluetooth off on one phone and the phones out of Wi-Fi range of each other (or the setting off on one of them): send a chat message on one phone. Bring the phones together (or switch the setting on again): the message arrives within about 10 seconds of the debug screen showing the neighbour.
+- [ ] Switch Wi-Fi off on one phone: its debug screen says "state: unavailable" and Bluetooth still carries alerts, chat and status. Switch Wi-Fi on: the state returns to "running" and the neighbour is back within about a minute.
+- [ ] "Nearby devices" is one permission group for Bluetooth and Wi-Fi, so denying it in the system settings takes Bluetooth away as well; the state "no permission" comes only on a phone where the tester revoked the Wi-Fi part alone (`adb shell pm revoke fairylight.sunken.dev android.permission.NEARBY_WIFI_DEVICES`) or on a phone updated from a version without the range extender, before the one-time ask. There the state says "no permission", setup is never blocked and Bluetooth still carries alerts, chat and status.
+- [ ] Switch the setting off on one phone: its state says "off", the neighbour count on the other phone drops to 0 within about a minute and nothing is sent over Wi-Fi. Switch it on again: the neighbour comes back.
 - [ ] Both phones in Bluetooth range: time a guest alert from sending until the team phone rings, once with the setting on on both phones and once with it off on both. With the setting on it is no slower.
 - [ ] A phone of another event next to these phones never shows up as a neighbour, and none of its alerts or messages arrive.
 - [ ] If a phone of another make is at hand (for example a Pixel and a Samsung): repeat the first four checks with that pair.
-- [ ] If five or more phones are at hand, all in one event and side by side for ten minutes: every debug line shows the others as neighbours, "dropped" stays at 0 or close to it, and a guest alert from one phone reaches every team phone about as fast as with two phones.
+- [ ] If five or more phones are at hand, all in one event and side by side for ten minutes: every debug screen counts the others as neighbours, "transfers dropped" stays at 0 or close to it, and a guest alert from one phone reaches every team phone about as fast as with two phones.
 - [ ] Battery over one hour, screen off, phones side by side: note the drop with the setting on and with it off. The difference stays small, as the summary says ("Uses a little more battery.").

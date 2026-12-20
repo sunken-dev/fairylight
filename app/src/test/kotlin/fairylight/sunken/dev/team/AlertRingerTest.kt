@@ -301,6 +301,62 @@ class AlertRingerTest {
     }
 
     @Test
+    fun it_tells_how_it_rings_and_whether_it_got_audio_focus() {
+        val states = mutableListOf<RingingState>()
+        val ringer = AlertRinger(app, onState = { states += it })
+
+        ringer.update(MessageId(1), place = "Bar")
+        assertEquals(RingingState(RingingHow.APP_SOUND, audioFocusGranted = true), states.last())
+
+        ringer.showMuted(MessageId(1), place = "Bar", teammate = null, ringsAgainAt = 0L)
+        assertEquals(RingingHow.MUTED, states.last().how)
+
+        refuseAudioFocus()
+        ringer.update(MessageId(2), place = "Bar")
+        assertEquals(RingingState(RingingHow.NOTIFICATION_SOUND, audioFocusGranted = false), states.last())
+
+        ringer.update(null, place = null)
+        assertEquals(RingingHow.QUIET, states.last().how)
+        assertEquals("only changes are told", states.distinct(), states)
+    }
+
+    @Test
+    fun it_tells_when_android_does_not_let_it_ring() {
+        val states = mutableListOf<RingingState>()
+        val ringer = AlertRinger(app, onState = { states += it })
+        ringer.update(MessageId(1), place = "Bar")
+        assertEquals(RingingHow.APP_SOUND, states.last().how)
+
+        shadowOf(app).denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        ringer.update(MessageId(2), place = "Bar")
+        assertEquals(RingingHow.NOT_ALLOWED, states.last().how)
+
+        ringer.showMuted(MessageId(2), place = "Bar", teammate = null, ringsAgainAt = 0L)
+        assertEquals(RingingHow.NOT_ALLOWED, states.last().how)
+    }
+
+    @Test
+    fun it_tells_when_it_only_vibrates() {
+        var state = RingingState()
+        AlertRinger(app, prefs = { AlertPrefs(sound = AlertSound.VIBRATE_ONLY) }, onState = { state = it }).update(MessageId(1), place = "Bar")
+        assertEquals(RingingState(RingingHow.VIBRATION, audioFocusGranted = null), state)
+    }
+
+    @Test
+    fun the_ringing_channels_are_listed_with_their_importance() {
+        assertEquals(emptyMap<String, Int>(), AlertRinger.channelImportances(manager))
+        ringer.update(MessageId(1), place = "Bar")
+        ringer.update(null, place = null)
+        refuseAudioFocus()
+        ringer.update(MessageId(2), place = "Bar")
+
+        assertEquals(
+            mapOf("alert_ringing" to NotificationManager.IMPORTANCE_HIGH, "alerts_app_sound" to NotificationManager.IMPORTANCE_HIGH),
+            AlertRinger.channelImportances(manager),
+        )
+    }
+
+    @Test
     fun vibrate_only_plays_no_sound() {
         AlertRinger(app, prefs = { AlertPrefs(sound = AlertSound.VIBRATE_ONLY) }).update(MessageId(1), place = "Bar")
         assertEquals(1, shadowOf(manager).allNotifications.size)

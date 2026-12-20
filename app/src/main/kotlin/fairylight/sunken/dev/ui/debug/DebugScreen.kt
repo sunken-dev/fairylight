@@ -7,14 +7,15 @@ import androidx.compose.ui.graphics.Color
 import android.Manifest
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
-import android.os.BatteryManager
-import android.os.Build
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -28,7 +29,12 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
@@ -37,16 +43,12 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import fairylight.sunken.dev.BuildConfig
+import fairylight.core.PeerId
 import fairylight.sunken.dev.R
-import fairylight.core.aware.AwareStats
+import fairylight.sunken.dev.service.Redaction
 import fairylight.sunken.dev.service.TechLog
-import fairylight.sunken.dev.setup.hasUwb
-import fairylight.sunken.dev.setup.requiredPermissions
-import fairylight.sunken.dev.wifi.hasWifiAware
 import java.io.File
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -55,8 +57,20 @@ fun DebugScreen(viewModel: DebugViewModel, techLog: TechLog, onBack: () -> Unit)
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val snackbars = remember { SnackbarHostState() }
+    var sharing by remember { mutableStateOf(false) }
+    val shareFailed = stringResource(R.string.debug_export_failed)
+    val headings = ReportHeadings(
+        topics = DebugTopic.entries.associateWith { stringResource(it.title) },
+        peers = stringResource(R.string.debug_peers),
+        noPeers = stringResource(R.string.debug_no_peers),
+        messages = stringResource(R.string.debug_messages),
+        noMessages = stringResource(R.string.debug_no_messages),
+        log = stringResource(R.string.debug_tech_log),
+    )
     Scaffold(
         containerColor = Color.Transparent,
+        snackbarHost = { SnackbarHost(snackbars) },
         topBar = {
             CenterAlignedTopAppBar(
                 colors = transparentBarColors(),
@@ -70,32 +84,72 @@ fun DebugScreen(viewModel: DebugViewModel, techLog: TechLog, onBack: () -> Unit)
             )
         },
     ) { padding ->
-        LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(16.dp)) {
-            item { Section(stringResource(R.string.debug_radio)) }
-            item {
-                Line(
-                    "running=${ui.radio.running} bluetooth=${ui.radio.bluetoothOn} advertise=${ui.radio.canAdvertise} " +
-                        "secondSet=${ui.radio.secondAdvertisingSet} failures=${ui.transmitFailures}",
-                )
-            }
-            item { WifiLine(ui.wifiState, ui.wifi) }
-            item { Line("messages=${ui.storedMessages} digest=${"%08x".format(ui.digest)}") }
-            item { Section(stringResource(R.string.debug_peers)) }
-            if (ui.peers.isEmpty()) item { Line(stringResource(R.string.debug_no_peers)) }
-            items(ui.peers, key = { it.peer.value }) { row -> PeerItem(row, onFollow = { viewModel.followWithMeter(row.peer) }) }
-            ui.meterPeer?.let { peer ->
-                item { Section(stringResource(R.string.debug_meter, "%08x".format(peer.value))) }
-                item { MeterCard(trend = ui.trend, rssi = ui.peers.firstOrNull { it.peer == peer }?.rssi) }
-            }
-            item { Section(stringResource(R.string.debug_messages)) }
-            items(ui.messages) { m -> Line("${m.type} · ${m.ageSeconds}s · from %08x · hops ${m.hops}".format(m.origin)) }
-            item { Section(stringResource(R.string.debug_device)) }
-            item { Line(deviceInfo(context)) }
-            item {
-                Button(onClick = { scope.launch { shareLog(context, techLog) } }, modifier = Modifier.padding(vertical = 16.dp)) {
-                    Text(stringResource(R.string.debug_export))
+        DebugContent(
+            ui,
+            onFollow = viewModel::followWithMeter,
+            sharing = sharing,
+            onShare = {
+                sharing = true
+                scope.launch {
+                    val shared = shareReport(context, techLog, ui, headings)
+                    sharing = false
+                    if (!shared) snackbars.showSnackbar(shareFailed)
                 }
+            },
+            modifier = Modifier.fillMaxSize().padding(padding),
+        )
+    }
+}
+
+/**
+ * The live tools (devices in range, the meter, the last messages) first, then this phone's technical
+ * state; held sideways, the two side by side.
+ */
+@Composable
+internal fun DebugContent(ui: DebugUi, onFollow: (PeerId) -> Unit, sharing: Boolean, onShare: () -> Unit, modifier: Modifier = Modifier) {
+    // Nothing until the first read, so the parts do not jump down when the technical state arrives.
+    if (ui.sections.isEmpty()) return
+    val padding = PaddingValues(16.dp)
+    BoxWithConstraints(modifier) {
+        if (maxWidth > maxHeight) {
+            Row(Modifier.fillMaxSize()) {
+                LazyColumn(Modifier.weight(1f), contentPadding = padding) {
+                    liveTools(ui, onFollow)
+                    shareButton(sharing, onShare)
+                }
+                LazyColumn(Modifier.weight(1f), contentPadding = padding) { technicalState(ui) }
             }
+        } else {
+            LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
+                liveTools(ui, onFollow)
+                technicalState(ui)
+                shareButton(sharing, onShare)
+            }
+        }
+    }
+}
+
+private fun LazyListScope.liveTools(ui: DebugUi, onFollow: (PeerId) -> Unit) {
+    item { Section(stringResource(R.string.debug_peers)) }
+    if (ui.peers.isEmpty()) item { Line(stringResource(R.string.debug_no_peers)) }
+    items(ui.peers, key = { it.peer.value }) { row -> PeerItem(row, onFollow = { onFollow(row.peer) }) }
+    ui.meterPeer?.let { peer ->
+        item { Section(stringResource(R.string.debug_meter, Redaction.shortId(peer.value))) }
+        item { MeterCard(trend = ui.trend, rssi = ui.peers.firstOrNull { it.peer == peer }?.rssi) }
+    }
+    item {
+        Block(stringResource(R.string.debug_messages), ui.messages.map(MessageRow::line).ifEmpty { listOf(stringResource(R.string.debug_no_messages)) })
+    }
+}
+
+private fun LazyListScope.technicalState(ui: DebugUi) {
+    items(ui.sections, key = { it.topic }) { section -> SectionBlock(section) }
+}
+
+private fun LazyListScope.shareButton(sharing: Boolean, onShare: () -> Unit) {
+    item {
+        Button(onClick = onShare, enabled = !sharing, modifier = Modifier.padding(vertical = 16.dp)) {
+            Text(stringResource(R.string.debug_export))
         }
     }
 }
@@ -109,13 +163,19 @@ private fun Section(text: String) {
     )
 }
 
-/** The Wi-Fi link in one line: the runner's state and the link's counters ([AwareStats]). */
+/** One part of the phone's state: its heading and a line per value. */
 @Composable
-internal fun WifiLine(state: String, stats: AwareStats) {
-    Line(
-        "wifi: $state · neighbours ${stats.neighbours} · sent ${stats.framesSent} · failed ${stats.framesFailed} · " +
-            "pulls failed ${stats.pullsFailed} · dropped ${stats.transfersDropped}",
-    )
+internal fun SectionBlock(section: DebugSection) {
+    Block(stringResource(section.topic.title), section.lines.map(DebugLine::toString))
+}
+
+/** A heading and its lines, read by TalkBack as one item so that a part is one stop, not one per line. */
+@Composable
+private fun Block(heading: String, lines: List<String>) {
+    Column(Modifier.semantics(mergeDescendants = true) {}) {
+        Section(heading)
+        lines.forEach { Line(it) }
+    }
 }
 
 @Composable
@@ -123,26 +183,19 @@ private fun Line(text: String) {
     Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 2.dp))
 }
 
-internal fun deviceInfo(context: Context): String {
-    val battery = context.getSystemService(BatteryManager::class.java)?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
-    val permissions = requiredPermissions(Build.VERSION.SDK_INT, hasUwb(context.packageManager), hasWifiAware(context.packageManager)).joinToString { permission ->
-        val granted = ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
-        permission.removePrefix("android.permission.") + if (granted) "=yes" else "=no"
-    }
-    return "${Build.MANUFACTURER} ${Build.MODEL} · Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) · app ${BuildConfig.VERSION_NAME} · battery ${battery ?: "?"}% · $permissions"
-}
-
-private suspend fun shareLog(context: Context, techLog: TechLog) {
-    val file = techLog.export(File(context.cacheDir, "logs")) ?: return
+/** Opens the share sheet with the report; false when the report could not be written. */
+private suspend fun shareReport(context: Context, techLog: TechLog, ui: DebugUi, headings: ReportHeadings): Boolean {
+    val file = techLog.export(File(context.cacheDir, "logs"), debugReport(ui, headings)) ?: return false
     val uri = FileProvider.getUriForFile(context, "${context.packageName}.codes", file)
     val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     context.startActivity(Intent.createChooser(send, null))
+    return true
 }
 
 @Suppress("unused")
 private val keepManifestImport = Manifest.permission.BLUETOOTH
 
-/** One phone in range: its id, signal and when it last synced; tapping follows it with the meter. */
+/** One phone in range: its short id, signal and when it last synced; tapping follows it with the meter. */
 @Composable
 internal fun PeerItem(row: PeerRow, onFollow: () -> Unit) {
     val signal = row.rssi?.toString() ?: "?"
@@ -154,5 +207,5 @@ internal fun PeerItem(row: PeerRow, onFollow: () -> Unit) {
             )
         },
         modifier = Modifier.clickable(role = Role.Button, onClickLabel = stringResource(R.string.debug_follow), onClick = onFollow),
-    ) { Text(stringResource(R.string.debug_peer, "%08x".format(row.peer.value))) }
+    ) { Text(stringResource(R.string.debug_peer, Redaction.shortId(row.peer.value))) }
 }

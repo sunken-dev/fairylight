@@ -40,6 +40,8 @@ class AwareRef internal constructor(internal val session: DiscoverySession, inte
     override fun hashCode(): Int = 31 * System.identityHashCode(session) + handle.hashCode()
 }
 
+data class AwareSessions(val attached: Boolean, val publishing: Boolean, val subscribing: Boolean)
+
 /**
  * [AwarePort] over Android's Wi-Fi Aware. The first [publish] attaches; then this phone
  * publishes (unsolicited) and subscribes (passively) on [SERVICE_NAME] with the event tag as the
@@ -69,7 +71,7 @@ class AndroidAwarePort(context: Context, private val log: (String) -> Unit) : Aw
 
     /** One [publish] or [stop] at a time; it guards the fields below. [send] reads the sessions without it. */
     private val operations = Mutex()
-    private var attachment: Attachment? = null
+    @Volatile private var attachment: Attachment? = null
     private var tag: Short? = null
     private var publishedInfo: ByteArray? = null
     private var lastProblem: String? = null
@@ -123,6 +125,10 @@ class AndroidAwarePort(context: Context, private val log: (String) -> Unit) : Aw
         } catch (e: Exception) {
             e
         }
+
+    /** Which Wi-Fi Aware sessions are live right now, for the debug screen. */
+    val sessions: AwareSessions
+        get() = AwareSessions(attached = attachment?.live != null, publishing = publishing?.live != null, subscribing = subscribing?.live != null)
 
     /** True once [to] acknowledged [message]; false on failure, without an answer in time, or when [to]'s session is gone. */
     override suspend fun send(to: AwareRef, message: ByteArray): Boolean {

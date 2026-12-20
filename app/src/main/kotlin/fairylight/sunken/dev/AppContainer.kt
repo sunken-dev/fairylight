@@ -51,8 +51,10 @@ import fairylight.sunken.dev.haptics.VibratorReplyHaptics
 import fairylight.sunken.dev.guest.openAlertOf
 import fairylight.sunken.dev.guest.restoreOpenAlert
 import fairylight.sunken.dev.service.MeshService
+import fairylight.sunken.dev.service.Redaction
 import fairylight.sunken.dev.service.TechLog
 import fairylight.sunken.dev.ui.debug.MessageRow
+import fairylight.sunken.dev.ui.debug.messageRowOf
 import fairylight.sunken.dev.settings.SettingsRepository
 import fairylight.sunken.dev.settings.settingsCorruptionHandler
 import fairylight.sunken.dev.setup.SetupChecker
@@ -143,10 +145,11 @@ class AppContainer(
     private val ownAlertOpen: () -> Boolean = { advertisesOpenCall(realTracker.state.value, clock.nowMillis()) }
     private val ownAnchorZone: () -> ZoneId? = { anchorZone.value }
 
-    /** Logs a radio's line to logcat and to the technical log under [area]. */
-    private fun radioLog(area: String): (String) -> Unit = {
-        Log.i(LOG_TAG, it)
-        techLog.log(area, it)
+    /** Logs a radio's line to logcat and to the technical log under [area], scrubbed once for both. */
+    private fun radioLog(area: String): (String) -> Unit = { line ->
+        val safe = Redaction.scrub(line)
+        Log.i(LOG_TAG, safe)
+        techLog.logScrubbed(area, safe)
     }
 
     /** The phone's Bluetooth radio; idle until [startRadio] (setup done, permissions granted). */
@@ -179,7 +182,12 @@ class AppContainer(
         return Wifi(link, WifiAwareRunner(context.applicationContext, link, settings.wifiRangeExtender, appScope, log = radioLog("wifi")))
     }
 
-    private val wifi: Wifi<*> = wifiOver(wifiPort ?: AndroidAwarePort(context.applicationContext, radioLog("wifi")), context)
+    private val androidWifiPort: AndroidAwarePort? = if (wifiPort == null) AndroidAwarePort(context.applicationContext, radioLog("wifi")) else null
+
+    private val wifi: Wifi<*> = wifiOver(wifiPort ?: checkNotNull(androidWifiPort), context)
+
+    /** The live Wi-Fi Aware sessions of this phone's own port; null with a port given for tests. */
+    fun wifiSessions(): fairylight.sunken.dev.wifi.AwareSessions? = androidWifiPort?.sessions
 
     /** The mesh's Wi-Fi radio, beside [radio]; idle until [wifiRunner] (or a test) starts it. */
     val wifiLink: AwareLink<*> get() = wifi.link
@@ -263,6 +271,24 @@ class AppContainer(
 
     /** The alert sound preview on the Alert sound page; stopped when an alert starts ringing. */
     val alarmPreview: AlarmPreview by lazy { AlarmPreview(context.applicationContext) }
+
+    private val _serviceRunning = MutableStateFlow(false)
+
+    /** Whether the background mesh service runs, for the debug screen; only [MeshService] sets it. */
+    val serviceRunning: StateFlow<Boolean> = _serviceRunning.asStateFlow()
+
+    fun serviceRunning(running: Boolean) {
+        _serviceRunning.value = running
+    }
+
+    private val _ringingState = MutableStateFlow(fairylight.sunken.dev.team.RingingState())
+
+    /** How the ringer rings right now, for the debug screen; only the service's ringer sets it. */
+    val ringingState: StateFlow<fairylight.sunken.dev.team.RingingState> = _ringingState.asStateFlow()
+
+    fun ringingState(state: fairylight.sunken.dev.team.RingingState) {
+        _ringingState.value = state
+    }
 
     /** How alerts ring on this phone; read by the ringer each time it starts ringing. */
     val alertPrefs: StateFlow<AlertPrefs> by lazy {
@@ -361,10 +387,7 @@ class AppContainer(
     )
 
     /** This phone's UWB; null on phones without it. */
-    private val uwbPort = androidUwbPort(context.applicationContext) {
-        Log.i(LOG_TAG, it)
-        techLog.log("uwb", it)
-    }
+    private val uwbPort = androidUwbPort(context.applicationContext, radioLog("uwb"))
 
     /** The guest phone's side of finding by UWB; [UwbResponder.beingFound] tells the guest a team phone is finding them. */
     val uwbResponder = UwbResponder(
@@ -562,12 +585,11 @@ class AppContainer(
 
     private val recent = ArrayDeque<Pair<Long, fairylight.core.Envelope>>()
 
-    /** The last 50 messages heard, newest first, for the debug screen. */
+    /** The last 50 messages heard, newest first, for the debug screen; team-only types only on a team phone. */
     fun recentMessages(): List<MessageRow> = synchronized(recent) {
         val now = clock.nowMillis()
-        recent.map { (at, env) ->
-            MessageRow(env.body.javaClass.simpleName, (env.ageMillis + now - at) / 1_000, env.origin.value, env.hops)
-        }
+        val teamPhone = team.value != null
+        recent.map { (at, env) -> messageRowOf(env, (env.ageMillis + now - at) / 1_000, teamPhone) }
     }
 
     init {

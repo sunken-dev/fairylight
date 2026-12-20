@@ -70,6 +70,22 @@ class AndroidAwarePortTest {
     }
 
     @Test
+    fun the_sessions_show_what_is_live() = runTest {
+        val port = AndroidAwarePort(context) { logs += it }
+        assertEquals(AwareSessions(attached = false, publishing = false, subscribing = false), port.sessions)
+
+        publishing(port, byteArrayOf(1))
+        assertEquals(AwareSessions(attached = true, publishing = true, subscribing = true), port.sessions)
+
+        port.subscriptionTerminated()
+        assertEquals(AwareSessions(attached = true, publishing = true, subscribing = false), port.sessions)
+
+        backgroundScope.launch { port.stop() }
+        runCurrent()
+        assertEquals(AwareSessions(attached = false, publishing = false, subscribing = false), port.sessions)
+    }
+
+    @Test
     fun publishing_the_same_service_info_again_leaves_the_sessions_alone() = runTest {
         val port = AndroidAwarePort(context) { logs += it }
         publishing(port, byteArrayOf(1))

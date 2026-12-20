@@ -4,39 +4,31 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import fairylight.core.MonotonicClock
 import fairylight.core.PeerId
-import fairylight.core.aware.AwareStats
 import fairylight.core.ble.Meter
 import fairylight.core.ble.Trend
 import fairylight.sunken.dev.ble.BleRadio
-import fairylight.sunken.dev.ble.RadioState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.isActive
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 data class DebugUi(
-    val radio: RadioState = RadioState(),
-    val wifiState: String = "",
-    val wifi: AwareStats = AwareStats(),
-    val transmitFailures: Int = 0,
-    val storedMessages: Int = 0,
-    val digest: Int = 0,
+    val sections: List<DebugSection> = emptyList(),
     val peers: List<PeerRow> = emptyList(),
     val messages: List<MessageRow> = emptyList(),
     val meterPeer: PeerId? = null,
     val trend: Trend = Trend.LOST,
 )
 
-/** Snapshot of the mesh for field tests, refreshed twice a second. */
+/** Snapshot of this phone's state and the mesh for field tests, refreshed twice a second while it is on screen. */
 class DebugViewModel(
     private val radio: BleRadio,
-    private val wifiState: StateFlow<String>,
-    private val wifiStats: StateFlow<AwareStats>,
-    private val stored: () -> Int,
-    private val digest: () -> Int,
+    private val facts: suspend () -> DebugFacts,
     private val messages: () -> List<MessageRow>,
     private val clock: MonotonicClock,
 ) : ViewModel() {
@@ -46,23 +38,26 @@ class DebugViewModel(
     private var meterJob: kotlinx.coroutines.Job? = null
 
     init {
+        // Only while the screen collects [ui] (it is started): nothing is read with the app in the background.
         viewModelScope.launch {
-            while (isActive) {
-                val now = clock.nowMillis()
-                _ui.value = _ui.value.copy(
-                    radio = radio.state.value,
-                    wifiState = wifiState.value,
-                    wifi = wifiStats.value,
-                    transmitFailures = radio.transmitFailures.value,
-                    storedMessages = stored(),
-                    digest = digest(),
-                    peers = peerRows(radio.peers.value, radio::rssi, radio.lastSync.value, now),
-                    messages = messages(),
-                    trend = if (_ui.value.meterPeer == null) Trend.LOST else meter.trend(),
-                )
-                delay(REFRESH_MILLIS)
+            _ui.subscriptionCount.map { it > 0 }.distinctUntilChanged().collectLatest { shown ->
+                while (shown) {
+                    refresh()
+                    delay(REFRESH_MILLIS)
+                }
             }
         }
+    }
+
+    private suspend fun refresh() {
+        val now = clock.nowMillis()
+        val sections = debugSections(facts())
+        _ui.value = _ui.value.copy(
+            sections = sections,
+            peers = peerRows(radio.peers.value, radio::rssi, radio.lastSync.value, now),
+            messages = messages(),
+            trend = if (_ui.value.meterPeer == null) Trend.LOST else meter.trend(),
+        )
     }
 
     fun followWithMeter(peer: PeerId) {
