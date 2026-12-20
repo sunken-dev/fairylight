@@ -32,6 +32,8 @@ import fairylight.sunken.dev.setup.DONT_KILL_MY_APP_URL
 import fairylight.sunken.dev.setup.SetupChecker
 import fairylight.sunken.dev.setup.SetupStatus
 import fairylight.sunken.dev.setup.SetupStep
+import fairylight.sunken.dev.setup.guideSteps
+import fairylight.sunken.dev.setup.isDone
 import fairylight.sunken.dev.setup.nextStep
 import kotlinx.coroutines.launch
 
@@ -102,8 +104,11 @@ fun SetupRoute(checker: SetupChecker, settings: SettingsRepository, onBack: (() 
         }
     }
 
-    SetupStepContent(
-        step = step,
+    val steps = guideSteps(Build.VERSION.SDK_INT)
+    SetupGuideContent(
+        steps = steps,
+        current = step,
+        done = steps.filterTo(mutableSetOf()) { status.isDone(it, Build.VERSION.SDK_INT) },
         permissionsPermanentlyDenied = permanentlyDenied,
         vendor = checker.vendor,
         onPrimary = {

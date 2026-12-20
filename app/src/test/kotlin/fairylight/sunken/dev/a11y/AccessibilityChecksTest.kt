@@ -21,7 +21,7 @@ import fairylight.sunken.dev.ui.practice.TutorialStep
 import fairylight.sunken.dev.ui.settings.EventSettingsState
 import fairylight.sunken.dev.ui.settings.SettingsScreen
 import fairylight.sunken.dev.ui.setup.SetupBanner
-import fairylight.sunken.dev.ui.setup.SetupStepContent
+import fairylight.sunken.dev.ui.setup.SetupGuideContent
 import fairylight.sunken.dev.ui.theme.FairylightTheme
 import fairylight.sunken.dev.ui.welcome.WelcomeScreen
 import org.junit.Assert.assertTrue
@@ -83,7 +83,8 @@ class AccessibilityChecksTest {
 
     @Test
     fun setup_vendor_step() = check {
-        SetupStepContent(SetupStep.VENDOR, false, VendorFamily.XIAOMI, {}, {}, {})
+        val steps = fairylight.sunken.dev.setup.guideSteps(36)
+        SetupGuideContent(steps, SetupStep.VENDOR, steps.takeWhile { it != SetupStep.VENDOR }.toSet(), false, VendorFamily.XIAOMI, {}, {}, {})
     }
 
     @Test

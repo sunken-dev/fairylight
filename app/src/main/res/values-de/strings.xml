@@ -563,6 +563,11 @@
     <string name="sighting_where_by">%1$s · von %2$s</string>
     <string name="missing_reported_by">Gemeldet von %1$s</string>
     <string name="setup_step_of">Schritt %1$d von %2$d</string>
+    <string name="setup_step_done">Fertig</string>
+    <string name="setup_step_to_do">Noch zu tun</string>
+    <string name="setup_go_to_step">Zu Schritt %1$d</string>
+    <string name="setup_previous_step">Vorheriger Schritt</string>
+    <string name="setup_next_step">Nächster Schritt</string>
     <string name="public_alert_showing_hint">Wird gerade auf allen Gäste-Handys dieser Veranstaltung gezeigt. Entferne eine, um sie überall zu entfernen.</string>
     <string name="settings_group_alerts">Alarme</string>
     <string name="settings_ring_silent">Auch im Lautlos-Modus klingeln</string>

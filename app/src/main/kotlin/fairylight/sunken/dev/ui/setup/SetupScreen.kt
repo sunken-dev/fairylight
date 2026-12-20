@@ -41,14 +41,37 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import fairylight.sunken.dev.ui.common.IconBadge
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import fairylight.sunken.dev.ui.theme.LocalReducedMotion
+import kotlinx.coroutines.launch
+import androidx.compose.ui.platform.testTag
 import fairylight.sunken.dev.R
 import fairylight.sunken.dev.setup.SetupStep
 import fairylight.sunken.dev.setup.VendorFamily
 
-/** One setup step: a title, one sentence and one main button (plan: setup guide). */
+/**
+ * The setup guide (plan: setup guide): one page per step with a title, one sentence and one main
+ * button. It opens on [current], the first step still to do, and follows it as steps get done.
+ * Swiping sideways shows the other steps, each marked done or still to do; only [current] offers
+ * its buttons, the others lead back to it. "You're ready" is the last page once reached.
+ */
 @Composable
-fun SetupStepContent(
-    step: SetupStep,
+fun SetupGuideContent(
+    steps: List<SetupStep>,
+    current: SetupStep,
+    done: Set<SetupStep>,
     permissionsPermanentlyDenied: Boolean,
     vendor: VendorFamily,
     onPrimary: () -> Unit,
@@ -58,9 +81,26 @@ fun SetupStepContent(
     /** Opened on top of another screen (Settings, a warning's Fix): a back arrow leads there. */
     onBack: (() -> Unit)? = null,
 ) {
-    val content = stepContent(step, permissionsPermanentlyDenied)
-    val stepNumber = step.ordinal + 1
-    val steps = SetupStep.entries.size
+    val pages = if (current == SetupStep.READY) steps else steps - SetupStep.READY
+    val currentPage = pages.indexOf(current).coerceAtLeast(0)
+    val pager = rememberPagerState(initialPage = currentPage) { pages.size }
+    val scope = rememberCoroutineScope()
+    val reducedMotion = LocalReducedMotion.current
+    val turnTo = { page: Int ->
+        scope.launch { if (reducedMotion) pager.scrollToPage(page) else pager.animateScrollToPage(page) }
+    }
+    // When a step gets done, the guide moves on to the next one, wherever the pages were.
+    var followedPage by rememberSaveable { mutableIntStateOf(currentPage) }
+    LaunchedEffect(currentPage) {
+        if (currentPage != followedPage) {
+            followedPage = currentPage
+            turnTo(currentPage)
+        }
+    }
+    val inView = pages[pager.currentPage.coerceIn(pages.indices)]
+    val stepNumber = steps.indexOf(inView) + 1
+    val previousLabel = stringResource(R.string.setup_previous_step)
+    val nextLabel = stringResource(R.string.setup_next_step)
     // Same frame as the other screens: title bar with the progress right under it, the step in
     // the middle, and its buttons at the bottom.
     Scaffold(
@@ -77,23 +117,31 @@ fun SetupStepContent(
                     },
                 )
                 Column(Modifier.padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    LinearProgressIndicator(progress = { stepNumber.toFloat() / steps }, modifier = Modifier.fillMaxWidth().clearAndSetSemantics {})
+                    LinearProgressIndicator(progress = { stepNumber.toFloat() / steps.size }, modifier = Modifier.fillMaxWidth().clearAndSetSemantics {})
+                    // Screen readers turn the pages from here, as swiping does.
                     Text(
-                        stringResource(R.string.setup_step_of, stepNumber, steps),
+                        stringResource(R.string.setup_step_of, stepNumber, steps.size),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.semantics {
+                            customActions = buildList {
+                                if (pager.currentPage > 0) add(CustomAccessibilityAction(previousLabel) { turnTo(pager.currentPage - 1); true })
+                                if (pager.currentPage < pages.lastIndex) add(CustomAccessibilityAction(nextLabel) { turnTo(pager.currentPage + 1); true })
+                            }
+                        },
                     )
                 }
             }
         },
         bottomBar = {
             StickyBar {
-                if (step == SetupStep.PERMISSIONS && permissionsPermanentlyDenied) {
-                    BigButton(stringResource(R.string.setup_open_app_settings), onOpenAppSettings)
-                } else {
-                    BigButton(stringResource(content.action), onPrimary)
+                when {
+                    inView != current -> BigButton(stringResource(R.string.setup_go_to_step, steps.indexOf(current) + 1), { turnTo(currentPage) })
+                    current == SetupStep.PERMISSIONS && permissionsPermanentlyDenied ->
+                        BigButton(stringResource(R.string.setup_open_app_settings), onOpenAppSettings)
+                    else -> BigButton(stringResource(stepContent(current, permissionsPermanentlyDenied).action), onPrimary)
                 }
-                if (step == SetupStep.VENDOR) {
+                if (inView == current && current == SetupStep.VENDOR) {
                     OutlinedButton(onClick = onOpenAppSettings, modifier = Modifier.fillMaxWidth()) {
                         Text(stringResource(R.string.setup_open_app_settings))
                     }
@@ -102,28 +150,52 @@ fun SetupStepContent(
             }
         },
     ) { padding ->
-        // Centred both ways; scrolls when the text does not fit (long texts, large fonts).
-        CenteredColumn(Modifier.padding(padding), spacing = 16.dp) {
-            IconBadge(
-                content.icon,
-                container = MaterialTheme.colorScheme.primaryContainer,
-                content = MaterialTheme.colorScheme.primary,
-                size = 72.dp,
-            )
-            Text(
-                stringResource(content.title),
-                style = MaterialTheme.typography.titleLarge,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.semantics { heading() },
-            )
-            Text(
-                stringResource(content.text),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
-            if (step == SetupStep.VENDOR) VendorInstructions(vendor)
+        HorizontalPager(pager, Modifier.padding(padding).fillMaxSize().testTag(PAGES)) { page ->
+            val step = pages[page]
+            StepPage(step, done = step in done, permissionsPermanentlyDenied, vendor)
         }
+    }
+}
+
+/** One step's page, centred both ways; scrolls when the text does not fit (long texts, large fonts). */
+@Composable
+private fun StepPage(step: SetupStep, done: Boolean, permissionsPermanentlyDenied: Boolean, vendor: VendorFamily) {
+    val content = stepContent(step, permissionsPermanentlyDenied)
+    CenteredColumn(spacing = 16.dp) {
+        IconBadge(
+            content.icon,
+            container = MaterialTheme.colorScheme.primaryContainer,
+            content = MaterialTheme.colorScheme.primary,
+            size = 72.dp,
+        )
+        Text(
+            stringResource(content.title),
+            style = MaterialTheme.typography.titleLarge,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.semantics { heading() },
+        )
+        if (step != SetupStep.READY) StepState(done)
+        Text(
+            stringResource(content.text),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+        if (step == SetupStep.VENDOR) VendorInstructions(vendor)
+    }
+}
+
+/** "Done" with a tick, or "Still to do". */
+@Composable
+private fun StepState(done: Boolean) {
+    val color = if (done) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (done) Icon(Icons.Filled.Check, contentDescription = null, tint = color, modifier = Modifier.size(18.dp))
+        Text(
+            stringResource(if (done) R.string.setup_step_done else R.string.setup_step_to_do),
+            style = MaterialTheme.typography.labelLarge,
+            color = color,
+        )
     }
 }
 
@@ -145,6 +217,8 @@ private fun VendorInstructions(vendor: VendorFamily) {
         Text(stringResource(path), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(16.dp))
     }
 }
+
+internal const val PAGES = "setup_pages"
 
 private class StepContent(val icon: ImageVector, val title: Int, val text: Int, val action: Int)
 

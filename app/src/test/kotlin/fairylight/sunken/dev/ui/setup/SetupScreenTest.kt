@@ -7,7 +7,18 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
 import fairylight.sunken.dev.setup.SetupStep
+import fairylight.sunken.dev.setup.guideSteps
 import fairylight.sunken.dev.setup.VendorFamily
 import fairylight.sunken.dev.ui.theme.FairylightTheme
 import org.junit.Assert.assertEquals
@@ -22,11 +33,20 @@ class SetupScreenTest {
 
     private val calls = mutableListOf<String>()
 
-    private fun showStep(step: SetupStep, permanentlyDenied: Boolean = false) {
+    private val steps = guideSteps(36)
+
+    /** The guide on [current], with every step before it done unless [done] says otherwise. */
+    private fun showStep(
+        step: SetupStep,
+        permanentlyDenied: Boolean = false,
+        done: Set<SetupStep> = steps.takeWhile { it != step }.toSet(),
+    ) {
         rule.setContent {
             FairylightTheme {
-                SetupStepContent(
-                    step = step,
+                SetupGuideContent(
+                    steps = steps,
+                    current = step,
+                    done = done,
                     permissionsPermanentlyDenied = permanentlyDenied,
                     vendor = VendorFamily.SAMSUNG,
                     onPrimary = { calls += "primary" },
@@ -41,8 +61,10 @@ class SetupScreenTest {
     fun opened_on_top_of_another_screen_it_has_a_back_arrow() {
         rule.setContent {
             FairylightTheme {
-                SetupStepContent(
-                    step = SetupStep.BLUETOOTH,
+                SetupGuideContent(
+                    steps = steps,
+                    current = SetupStep.BLUETOOTH,
+                    done = setOf(SetupStep.PERMISSIONS),
                     permissionsPermanentlyDenied = false,
                     vendor = VendorFamily.SAMSUNG,
                     onPrimary = {},
@@ -93,6 +115,105 @@ class SetupScreenTest {
         rule.onNodeWithText("You're ready").performScrollTo().assertIsDisplayed()
         rule.onNodeWithText("Continue").performClick()
         assertEquals(listOf("primary"), calls)
+    }
+
+    @Test
+    fun opens_on_the_current_step_and_counts_only_the_steps_this_phone_shows() {
+        showStep(SetupStep.BATTERY)
+        rule.onNodeWithText("Battery").assertIsDisplayed()
+        rule.onNodeWithText("Step 3 of 5").assertIsDisplayed()
+        rule.onNodeWithText("Still to do").assertIsDisplayed()
+    }
+
+    @Test
+    fun swiping_shows_earlier_steps_as_done_and_leads_back_to_the_current_one() {
+        showStep(SetupStep.BATTERY)
+
+        swipeToEarlier()
+
+        rule.onNodeWithText("Bluetooth").assertIsDisplayed()
+        rule.onNodeWithText("Step 2 of 5").assertIsDisplayed()
+        rule.onNodeWithText("Done").assertIsDisplayed()
+        rule.onNodeWithText("Turn on Bluetooth").assertDoesNotExist()
+        rule.onNodeWithText("Go to step 3").performClick()
+        rule.onNodeWithText("Battery").assertIsDisplayed()
+        rule.onNodeWithText("Allow").performClick()
+        assertEquals(listOf("primary"), calls)
+    }
+
+    @Test
+    fun later_steps_show_what_is_still_to_do_without_their_buttons() {
+        showStep(SetupStep.PERMISSIONS, done = setOf(SetupStep.BLUETOOTH))
+
+        swipeToLater()
+        rule.onNodeWithText("Bluetooth").assertIsDisplayed()
+        rule.onNodeWithText("Done").assertIsDisplayed()
+        swipeToLater()
+        rule.onNodeWithText("Battery").assertIsDisplayed()
+        rule.onNodeWithText("Still to do").assertIsDisplayed()
+        rule.onNodeWithText("Allow").assertDoesNotExist()
+        rule.onNodeWithText("Go to step 1").assertIsDisplayed()
+    }
+
+    @Test
+    fun the_ends_do_not_wrap_around_and_you_are_ready_shows_only_once_reached() {
+        showStep(SetupStep.PERMISSIONS)
+        swipeToEarlier()
+        rule.onNodeWithText("Nearby devices").assertIsDisplayed()
+
+        repeat(4) { swipeToLater() }
+        rule.onNodeWithText("Your phone's battery setting").assertIsDisplayed()
+        rule.onNodeWithText("You're ready").assertDoesNotExist()
+    }
+
+    @Test
+    fun the_guide_follows_the_current_step_when_one_gets_done() {
+        var current by mutableStateOf(SetupStep.BLUETOOTH)
+        rule.setContent {
+            FairylightTheme {
+                SetupGuideContent(steps, current, steps.takeWhile { it != current }.toSet(), false, VendorFamily.SAMSUNG, {}, {}, {})
+            }
+        }
+        swipeToEarlier()
+        rule.onNodeWithText("Nearby devices").assertIsDisplayed()
+
+        current = SetupStep.BATTERY
+
+        rule.onNodeWithText("Battery").assertIsDisplayed()
+        rule.onNodeWithText("Allow").assertIsDisplayed()
+    }
+
+    @Test
+    fun screen_readers_turn_the_pages_from_the_step_count() {
+        showStep(SetupStep.BLUETOOTH)
+
+        customAction("Step 2 of 5", "Previous step")
+        rule.onNodeWithText("Nearby devices").assertIsDisplayed()
+        customAction("Step 1 of 5", "Next step")
+        rule.onNodeWithText("Bluetooth").assertIsDisplayed()
+    }
+
+    @Test
+    fun screen_readers_offer_no_page_past_either_end() {
+        showStep(SetupStep.PERMISSIONS)
+        rule.onNodeWithText("Step 1 of 5")
+            .assert(SemanticsMatcher("only Next step") { node -> node.config[SemanticsActions.CustomActions].map { it.label } == listOf("Next step") })
+    }
+
+    private fun customAction(on: String, label: String) {
+        val node = rule.onNodeWithText(on).fetchSemanticsNode()
+        rule.runOnIdle { node.config[SemanticsActions.CustomActions].single { it.label == label }.action() }
+        rule.waitForIdle()
+    }
+
+    private fun swipeToEarlier() {
+        rule.onNodeWithTag(PAGES).performTouchInput { swipeRight() }
+        rule.waitForIdle()
+    }
+
+    private fun swipeToLater() {
+        rule.onNodeWithTag(PAGES).performTouchInput { swipeLeft() }
+        rule.waitForIdle()
     }
 
     @Test

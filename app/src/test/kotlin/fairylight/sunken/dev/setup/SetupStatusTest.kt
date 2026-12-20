@@ -86,6 +86,36 @@ class SetupStatusTest {
     }
 
     @Test
+    fun the_guide_shows_location_only_up_to_api_30() {
+        assertEquals(SetupStep.entries, guideSteps(30))
+        assertEquals(
+            listOf(SetupStep.PERMISSIONS, SetupStep.BLUETOOTH, SetupStep.BATTERY, SetupStep.VENDOR, SetupStep.READY),
+            guideSteps(31),
+        )
+    }
+
+    @Test
+    fun each_step_is_done_on_its_own() {
+        val status = ok.copy(missingPermissions = listOf("x"), batteryUnrestricted = false)
+        assertFalse(status.isDone(SetupStep.PERMISSIONS, 37))
+        assertTrue(status.isDone(SetupStep.LOCATION, 37))
+        assertTrue(status.isDone(SetupStep.BLUETOOTH, 37))
+        assertFalse(status.isDone(SetupStep.BATTERY, 37))
+        assertTrue(status.isDone(SetupStep.VENDOR, 37))
+        assertFalse(ok.copy(vendorStepNeeded = true).isDone(SetupStep.VENDOR, 37))
+        assertFalse(ok.copy(bluetoothOn = false).isDone(SetupStep.BLUETOOTH, 37))
+        assertFalse(ok.copy(locationOn = false).isDone(SetupStep.LOCATION, 30))
+    }
+
+    @Test
+    fun ready_is_done_once_nothing_else_is_missing() {
+        assertTrue(ok.isDone(SetupStep.READY, 37))
+        assertTrue(ok.copy(locationOn = false).isDone(SetupStep.READY, 31))
+        assertFalse(ok.copy(locationOn = false).isDone(SetupStep.READY, 30))
+        assertFalse(ok.copy(vendorStepNeeded = true).isDone(SetupStep.READY, 37))
+    }
+
+    @Test
     fun vendor_list_case_insensitive() {
         assertTrue(vendorNeedsExtraStep("samsung"))
         assertTrue(vendorNeedsExtraStep("Xiaomi"))

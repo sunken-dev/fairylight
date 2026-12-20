@@ -14,6 +14,7 @@ Record device model, Android version and app version for every run.
 
 - [ ] Splash shows the Fairylight icon on the night background; the launcher icon is not clipped (round, squircle and themed/monochrome icon).
 - [ ] Welcome → Start setup → setup guide shows one sentence and one main button per step.
+- [ ] Setup guide: swiping sideways shows the other steps, each marked Done or Still to do, and stops at the first and last step; "Go to step N" leads back to the current one. With TalkBack, the step count offers Previous step / Next step.
 - [ ] Each step opens the right Android dialog or settings page and the guide moves on when you come back.
 - [ ] Deny the permission twice: the guide offers "Open app settings" and explains why.
 - [ ] Vendor step: the menu path shown matches the phone (paths are unverified assumptions; note corrections).

@@ -54,3 +54,17 @@ fun nextStep(status: SetupStatus, sdkInt: Int): SetupStep = when {
     status.vendorStepNeeded -> SetupStep.VENDOR
     else -> SetupStep.READY
 }
+
+/** The steps the setup guide shows on [sdkInt], in order: location only where Android needs it to find devices. */
+fun guideSteps(sdkInt: Int): List<SetupStep> =
+    SetupStep.entries.filter { it != SetupStep.LOCATION || sdkInt <= Build.VERSION_CODES.R }
+
+/** Whether [step] needs nothing more; [SetupStep.READY] once every other step is done. */
+fun SetupStatus.isDone(step: SetupStep, sdkInt: Int): Boolean = when (step) {
+    SetupStep.PERMISSIONS -> missingPermissions.isEmpty()
+    SetupStep.LOCATION -> locationOn
+    SetupStep.BLUETOOTH -> bluetoothOn
+    SetupStep.BATTERY -> batteryUnrestricted
+    SetupStep.VENDOR -> !vendorStepNeeded
+    SetupStep.READY -> nextStep(this, sdkInt) == SetupStep.READY
+}
