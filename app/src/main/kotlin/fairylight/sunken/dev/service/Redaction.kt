@@ -1,9 +1,9 @@
 package fairylight.sunken.dev.service
 
 /**
- * What the debug screen and the technical log may show of a phone and its people (plan D5): no
- * names, wristband numbers, chat or note texts, event names, keys or Bluetooth/Wi-Fi addresses.
- * Ids appear only as [shortId]s.
+ * The masking the debug screen and the technical log share (plan D5): ids shown only as
+ * [shortId]s, and Bluetooth/Wi-Fi addresses written with ':' or '-' masked by [scrub]. It does
+ * not find names or texts; what is shown or logged must not contain them in the first place.
  */
 object Redaction {
     /** Four hex digits of [id]: enough to tell nearby phones apart, too few to recover a radio address from. */

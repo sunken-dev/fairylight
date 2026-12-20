@@ -51,6 +51,7 @@ import fairylight.sunken.dev.haptics.VibratorReplyHaptics
 import fairylight.sunken.dev.guest.openAlertOf
 import fairylight.sunken.dev.guest.restoreOpenAlert
 import fairylight.sunken.dev.service.MeshService
+import fairylight.sunken.dev.service.Redaction
 import fairylight.sunken.dev.service.TechLog
 import fairylight.sunken.dev.ui.debug.MessageRow
 import fairylight.sunken.dev.settings.SettingsRepository
@@ -144,9 +145,10 @@ class AppContainer(
     private val ownAnchorZone: () -> ZoneId? = { anchorZone.value }
 
     /** Logs a radio's line to logcat and to the technical log under [area]. */
-    private fun radioLog(area: String): (String) -> Unit = {
-        Log.i(LOG_TAG, it)
-        techLog.log(area, it)
+    private fun radioLog(area: String): (String) -> Unit = { line ->
+        val safe = Redaction.scrub(line)
+        Log.i(LOG_TAG, safe)
+        techLog.log(area, safe)
     }
 
     /** The phone's Bluetooth radio; idle until [startRadio] (setup done, permissions granted). */
@@ -361,10 +363,7 @@ class AppContainer(
     )
 
     /** This phone's UWB; null on phones without it. */
-    private val uwbPort = androidUwbPort(context.applicationContext) {
-        Log.i(LOG_TAG, it)
-        techLog.log("uwb", it)
-    }
+    private val uwbPort = androidUwbPort(context.applicationContext, radioLog("uwb"))
 
     /** The guest phone's side of finding by UWB; [UwbResponder.beingFound] tells the guest a team phone is finding them. */
     val uwbResponder = UwbResponder(

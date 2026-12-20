@@ -12,7 +12,8 @@ import java.time.Instant
 
 /**
  * Technical log for field tests: radio, service and sync events only — never names, wrist
- * numbers or message contents; every line passes [Redaction.scrub]. Two rotating files, deleted when the phone leaves its event.
+ * numbers or message contents; every line passes [Redaction.scrub]. Two rotating files,
+ * deleted when the phone leaves its event.
  * One background [writer] does all file work in call order, so logging never blocks its caller;
  * a log that cannot be written (full disk) loses lines and never fails.
  */
