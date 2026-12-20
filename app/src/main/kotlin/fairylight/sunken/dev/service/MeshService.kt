@@ -104,15 +104,15 @@ class MeshService : Service() {
         combine(container.team, container.anchorZone) { session, anchorZone -> session.takeIf { anchorZone == null } }
             .flatMapLatest { session ->
                 if (session == null) {
-                    flowOf(null)
+                    flowOf(null to emptySet())
                 } else {
-                    ringPlans(session.inbox.alerts, session.busy, session.quiet, now = container.clock::nowMillis)
+                    combine(ringPlans(session.inbox.alerts, session.busy, session.quiet, now = container.clock::nowMillis), session.quiet) { plan, quiet -> plan to quiet }
                 }
             }
-            .collect { plan ->
+            .collect { (plan, quiet) ->
                 val alert = plan?.alert
                 val zones = container.events.mode.value.event?.zones.orEmpty()
-                ringer.update(alert?.id, place = alert?.zone?.value?.let(zones::getOrNull), teammate = alert?.teammate, escalated = plan?.escalated == true, loud = plan?.loud == true)
+                ringer.update(alert?.id, place = alert?.zone?.value?.let(zones::getOrNull), teammate = alert?.teammate, escalated = plan?.escalated == true, loud = plan?.loud == true, quiet = quiet)
             }
     }
 

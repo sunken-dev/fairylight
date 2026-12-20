@@ -50,10 +50,13 @@ class AlertRinger(
     /**
      * Rings for [alertId] (null: stop); [teammate] names a team member's call. A new alert rings
      * again even after the sound was silenced by opening the shade, and so does a call once it is
-     * [escalated]. [loud]: rings with [escalatedPrefs] (some call has escalated).
+     * [escalated]. [loud]: rings with [escalatedPrefs] (some call has escalated). Alerts in [quiet]
+     * (silenced or muted on this phone) other than [alertId] ring with sound again when shown next,
+     * as when they first arrived.
      */
     @Synchronized
-    fun update(alertId: MessageId?, place: String?, teammate: String? = null, escalated: Boolean = false, loud: Boolean = escalated) {
+    fun update(alertId: MessageId?, place: String?, teammate: String? = null, escalated: Boolean = false, loud: Boolean = escalated, quiet: Set<MessageId> = emptySet()) {
+        rung.removeAll { it.first in quiet && it.first != alertId }
         if (alertId == null || stopped) {
             if (showing != null) NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID)
             showing = null

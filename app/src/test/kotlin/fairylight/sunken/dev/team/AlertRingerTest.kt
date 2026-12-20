@@ -54,6 +54,31 @@ class AlertRingerTest {
     }
 
     @Test
+    fun a_muted_alert_rings_with_sound_again_after_another_alert_rang_meanwhile() {
+        val muted = MessageId(2)
+        val other = MessageId(1)
+        ringer.update(muted, place = "Bar")
+        val first = shadowOf(manager).allNotifications.single()
+        ringer.update(muted, place = "Bar", quiet = setOf(muted))
+        val mutingDidNotAlert = shadowOf(manager).allNotifications.single() === first
+        ringer.update(other, place = "Garden", quiet = setOf(muted))
+        ringer.update(other, place = "Garden")
+
+        ringer.update(muted, place = "Bar")
+
+        assertTrue("the alert still shown while Mute is tapped is not posted again", mutingDidNotAlert)
+        assertEquals(0, shadowOf(manager).allNotifications.single().flags and Notification.FLAG_ONLY_ALERT_ONCE)
+    }
+
+    @Test
+    fun an_alert_shown_again_without_having_been_quiet_does_not_ring_twice() {
+        ringer.update(MessageId(2), place = "Bar")
+        ringer.update(MessageId(1), place = "Garden")
+        ringer.update(MessageId(2), place = "Bar")
+        assertTrue(shadowOf(manager).allNotifications.single().flags and Notification.FLAG_ONLY_ALERT_ONCE != 0)
+    }
+
+    @Test
     fun without_a_mute_intent_the_ringing_notification_has_no_action() {
         ringer.update(MessageId(1), place = "Bar")
         assertNull(shadowOf(manager).allNotifications.single().actions)
