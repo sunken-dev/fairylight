@@ -72,7 +72,7 @@
     <string name="vendor_vivo">vivo: Einstellungen › Akku › Stromverbrauch im Hintergrund › Fairylight › Erlauben.</string>
     <string name="vendor_other">Öffne die App-Einstellungen. Achte darauf, dass nichts Fairylight im Hintergrund stoppt.</string>
     <string name="setup_ready_title">Du bist bereit</string>
-    <string name="setup_ready_text">Lass Bluetooth während der Party an. Schalte auch NFC ein, um Veranstaltungscodes von Handy zu Handy weiterzugeben. Um vom Sperrbildschirm aus Alarm zu geben, füg das Widget oder die Schnelleinstellung „Alarm geben“ hinzu.</string>
+    <string name="setup_ready_text">Viel Spaß auf der Party.</string>
     <string name="setup_ready_action">Weiter</string>
     <string name="banner_permissions">Eine Berechtigung fehlt. Alarme werden nicht weitergegeben.</string>
     <string name="banner_location">Der Standort ist aus. Alarme werden nicht weitergegeben.</string>

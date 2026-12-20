@@ -367,4 +367,12 @@ class SetupScreenTest {
             assertEquals("$locale", emptyList<String>(), unbroken)
         }
     }
+
+    @Test
+    fun you_are_ready_says_enjoy_the_party_with_a_done_tick() {
+        showStep(SetupStep.READY)
+        rule.onNodeWithText("Enjoy the party.").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Done").assertIsDisplayed()
+        rule.onNodeWithText("Keep Bluetooth on", substring = true).assertDoesNotExist()
+    }
 }

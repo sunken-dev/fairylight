@@ -76,7 +76,7 @@ import fairylight.sunken.dev.setup.VendorFamily
  * button. It opens on [current], the first step still to do, and follows it as steps get done.
  * Swiping sideways shows the other steps, each marked done or still to do; only [current] offers
  * its buttons, the others lead back to it; once every step is done, each page offers to continue.
- * "You're ready" is the last page once reached; it is not a
+ * "You're ready" is the last page once reached and always shows as done; it is not a
  * step, so the step count and the dots never include it.
  */
 @Composable
@@ -168,7 +168,7 @@ fun SetupGuideContent(
     ) { padding ->
         HorizontalPager(pager, Modifier.padding(padding).fillMaxSize().testTag(PAGES)) { page ->
             val step = pages[page]
-            StepPage(step, done = step in done, permissionsPermanentlyDenied, vendor) {
+            StepPage(step, done = step in done || step == SetupStep.READY, permissionsPermanentlyDenied, vendor) {
                 // On the page, not in the bar, so the bar keeps its height on every page.
                 if (step == SetupStep.VENDOR && step == current) {
                     OutlinedButton(onClick = onOpenAppSettings, modifier = Modifier.fillMaxWidth()) {
@@ -237,7 +237,7 @@ private fun ColumnScope.StepText(
         textAlign = TextAlign.Center,
         modifier = Modifier.semantics { heading() },
     )
-    if (step != SetupStep.READY) StepState(done)
+    StepState(done)
     Text(
         stringResource(content.text),
         style = MaterialTheme.typography.bodyLarge,
