@@ -45,6 +45,7 @@ data class AwareStats(
     val running: Boolean = false,
     val neighbours: Int = 0,
     val framesSent: Int = 0,
+    val framesReceived: Int = 0,
     val framesFailed: Int = 0,
     val pullsFailed: Int = 0,
     val transfersDropped: Int = 0,
@@ -340,6 +341,7 @@ class AwareLink<R>(
     }
 
     private suspend fun onFrame(ref: R, frame: Frame) {
+        _stats.update { it.copy(framesReceived = it.framesReceived + 1) }
         if (frame.kind == FrameKind.PRESENCE) {
             (Adverts.decode(frame.data) as? PresenceAdvert)?.let { heard(ref, it) }
             return
