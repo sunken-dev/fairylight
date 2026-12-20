@@ -75,9 +75,9 @@
     <string name="setup_ready_title">You\'re ready</string>
     <string name="setup_ready_text">Keep Bluetooth on during the party. Turn on NFC too to hand over event codes phone to phone. To alert from the lock screen, add the “Alert the team” widget or tile.</string>
     <string name="setup_ready_action">Continue</string>
-    <string name="banner_permissions">A permission is missing. Alerts cannot be passed on.</string>
-    <string name="banner_location">Location is off. Alerts cannot be passed on.</string>
-    <string name="banner_bluetooth">Bluetooth is off. Alerts cannot be passed on.</string>
+    <string name="banner_permissions">A permission is missing. Alerts are not passed on.</string>
+    <string name="banner_location">Location is off. Alerts are not passed on.</string>
+    <string name="banner_bluetooth">Bluetooth is off. Alerts are not passed on.</string>
     <string name="banner_battery">Battery saving may stop Fairylight in your pocket.</string>
     <string name="banner_vendor">Check your phone\'s battery setting for Fairylight.</string>
     <string name="banner_fix">Fix</string>

@@ -340,7 +340,7 @@ class SetupScreenTest {
         rule.setContent {
             FairylightTheme { SetupBanner(step = SetupStep.BLUETOOTH, onFix = { calls += "fix" }) }
         }
-        rule.onNodeWithText("Bluetooth is off. Alerts cannot be passed on.").assertIsDisplayed()
+        rule.onNodeWithText("Bluetooth is off. Alerts are not passed on.").assertIsDisplayed()
         rule.onNodeWithText("Fix").performClick()
         assertEquals(listOf("fix"), calls)
     }

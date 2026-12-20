@@ -851,7 +851,7 @@ class GuestHomeScreenTest {
     fun a_setup_problem_and_the_calls_problem_show_as_one_message_with_its_fix() {
         showWithSetup(state(GuestPhase.SENT, noPeers = true, fallback = true), fairylight.sunken.dev.setup.SetupStep.BLUETOOTH)
 
-        rule.onNodeWithText("Bluetooth is off. Alerts cannot be passed on. No answer yet. Look for someone from the team.").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Bluetooth is off. Alerts are not passed on. No answer yet. Look for someone from the team.").performScrollTo().assertIsDisplayed()
         assertEquals(1, rule.onAllNodes(placedText("Bluetooth is off", substring = true), useUnmergedTree = true).fetchSemanticsNodes().size)
         assertEquals(1, rule.onAllNodes(placedText("Look for someone", substring = true), useUnmergedTree = true).fetchSemanticsNodes().size)
         rule.onNodeWithText("Fix").assertExists()
@@ -864,7 +864,7 @@ class GuestHomeScreenTest {
         val regions = rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion)).fetchSemanticsNodes()
 
         assertEquals(1, regions.size)
-        assertEquals("Sent. Waiting for the team. Bluetooth is off. Alerts cannot be passed on. No answer yet. Look for someone from the team.", regions.single().said())
+        assertEquals("Sent. Waiting for the team. Bluetooth is off. Alerts are not passed on. No answer yet. Look for someone from the team.", regions.single().said())
     }
 
     @Test

@@ -157,7 +157,7 @@ The line "Someone from the team is finding you." appears while a team member has
 
 <img src="screen-map/guest-warning.webp" width="220" alt="Guest home with a warning banner">
 
-A red banner such as "Bluetooth is off. Alerts cannot be passed on." appears whenever a setup step is missing, also as soon as Bluetooth or location is switched off.
+A red banner such as "Bluetooth is off. Alerts are not passed on." appears whenever a setup step is missing, also as soon as Bluetooth or location is switched off.
 
 | Button or gesture | Leads to | Condition |
 |---|---|---|
