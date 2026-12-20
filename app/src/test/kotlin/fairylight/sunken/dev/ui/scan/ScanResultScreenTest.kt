@@ -1,6 +1,10 @@
 package fairylight.sunken.dev.ui.scan
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertHeightIsEqualTo
+import androidx.compose.ui.test.assertWidthIsEqualTo
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -107,6 +111,18 @@ class ScanResultScreenTest {
     }
 
     @Test
+    fun the_result_icon_is_as_large_as_the_setup_guide_icons() {
+        show(ScanOutcome.Joined(guest, clockWarning = false))
+        rule.onNodeWithTag(RESULT_ICON_TAG).assertWidthIsEqualTo(72.dp).assertHeightIsEqualTo(72.dp)
+    }
+
+    @Test
+    fun a_refusal_shows_its_icon_in_a_circle_too() {
+        show(ScanOutcome.Refused(RefusalReason.EXPIRED))
+        rule.onNodeWithTag(RESULT_ICON_TAG).assertWidthIsEqualTo(72.dp)
+    }
+
+    @Test
     fun clock_warning_is_shown() {
         show(ScanOutcome.Joined(guest, clockWarning = true))
         rule.onNodeWithText("Your phone's clock looks wrong", substring = true).performScrollTo().assertIsDisplayed()
@@ -117,10 +133,49 @@ class ScanResultScreenTest {
         RefusalReason.entries.forEach { reason ->
             assertEquals(reason.name, true, refusalText(reason) != 0)
         }
-        show(ScanOutcome.Refused(RefusalReason.OTHER_EVENT_ACTIVE))
-        rule.onNodeWithText("in another event", substring = true).assertIsDisplayed()
+        show(ScanOutcome.Refused(RefusalReason.EXPIRED))
         rule.onNodeWithText("Try again").performClick()
         assertEquals(listOf("retry"), calls)
+    }
+
+    private fun showOtherEvent(team: Boolean) {
+        rule.setContent {
+            FairylightTheme {
+                ScanResultContent(
+                    outcome = ScanOutcome.Refused(RefusalReason.OTHER_EVENT_ACTIVE),
+                    onDone = {},
+                    onRetry = { calls += "retry" },
+                    onOpenSecuritySettings = {},
+                    onLeaveAndRetry = { calls += "leave" },
+                    onCancel = { calls += "cancel" },
+                    activeEvent = OfferedCode("Sommernacht", team),
+                )
+            }
+        }
+    }
+
+    @Test
+    fun a_phone_in_another_event_can_leave_it_after_confirming_or_cancel() {
+        showOtherEvent(team = false)
+
+        rule.onNodeWithText("This phone is in another event.").assertIsDisplayed()
+        rule.onNodeWithText("Try again").assertDoesNotExist()
+        rule.onNodeWithText("Leave event and try again").performClick()
+        rule.onNodeWithText("Leave Sommernacht?").assertIsDisplayed()
+        assertEquals(emptyList<String>(), calls)
+        rule.onNodeWithText("Leave", substring = false).performClick()
+        rule.onNodeWithText("Cancel").performClick()
+
+        assertEquals(listOf("leave", "cancel"), calls)
+    }
+
+    @Test
+    fun the_leave_question_on_a_team_phone_says_the_team_code_goes_too() {
+        showOtherEvent(team = true)
+
+        rule.onNodeWithText("Leave event and try again").performClick()
+
+        rule.onNodeWithText("Scan the team code to join again.", substring = true).assertIsDisplayed()
     }
 
     @Test

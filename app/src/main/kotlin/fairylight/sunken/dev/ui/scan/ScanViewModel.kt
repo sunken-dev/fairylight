@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import fairylight.core.EventId
 import fairylight.core.event.CodeFormat
 import fairylight.core.event.DecodedCode
+import fairylight.sunken.dev.event.EventMode
 import fairylight.sunken.dev.event.EventRepository
 import fairylight.sunken.dev.event.event
 import kotlinx.coroutines.CoroutineScope
@@ -23,6 +24,7 @@ class ScanViewModel(
     private val repository: EventRepository,
     private val deviceSecure: () -> Boolean,
     private val saveWristNumber: suspend (EventId, String) -> Unit,
+    private val leaveEvent: suspend () -> Unit,
     private val writes: CoroutineScope,
 ) : ViewModel() {
     private val _outcome = MutableStateFlow<ScanOutcome?>(null)
@@ -80,6 +82,18 @@ class ScanViewModel(
     fun onWristNumber(number: String) {
         val event = repository.mode.value.event?.eventId ?: return
         writes.launch { saveWristNumber(event, number) }
+    }
+
+    /** The event this phone is in now, for the refusal that asks to leave it; null without one. [OfferedCode.team]: the phone holds a team code, also in guest mode. */
+    val activeEvent: OfferedCode?
+        get() = repository.mode.value.let { mode -> mode.event?.let { OfferedCode(it.name, team = mode is EventMode.Team || (mode as? EventMode.Guest)?.keptTeam != null) } }
+
+    /** Leaves the current event, then opens the scanner again; the leaving finishes even when the screen closes. */
+    fun leaveAndRetry() {
+        writes.launch {
+            leaveEvent()
+            retry()
+        }
     }
 
     fun retry() {

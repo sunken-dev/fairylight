@@ -38,6 +38,7 @@ class ScanViewModelTest {
     private val team = EventKeys.newEvent(EventInfo(EventId(1), "Party", now - 1_000, now + 3_600_000, 1, listOf("Bar")))
     private val repo = EventRepository(EventStore(null, aead), io = dispatcher) { now }
     private var secure = true
+    private var left = 0
     private val savedNumbers = mutableListOf<Pair<EventId, String>>()
     private val writes = kotlinx.coroutines.CoroutineScope(dispatcher + kotlinx.coroutines.Job())
     private val vm by lazy { newViewModel() }
@@ -46,6 +47,7 @@ class ScanViewModelTest {
         repo,
         deviceSecure = { secure },
         saveWristNumber = { event, number -> savedNumbers += event to number },
+        leaveEvent = { left++; repo.leave() },
         writes = writes,
     )
 
@@ -83,6 +85,35 @@ class ScanViewModelTest {
         vm.onScanned(CodeFormat.encodeEntrance(EventKeys.entranceFor(team)))
         runCurrent()
         assertTrue(vm.outcome.value is ScanOutcome.Joined)
+    }
+
+    @Test
+    fun leaving_after_the_refusal_forgets_the_event_and_opens_the_scanner_again() = runTest(dispatcher) {
+        val other = EventKeys.newEvent(EventInfo(EventId(2), "Other", now - 1_000, now + 3_600_000, 1, listOf("Bar")))
+        vm.onScanned(CodeFormat.encodeEntrance(EventKeys.entranceFor(team)))
+        runCurrent()
+        vm.retry()
+        vm.onScanned(CodeFormat.encodeEntrance(EventKeys.entranceFor(other)))
+        runCurrent()
+        assertEquals(ScanOutcome.Refused(RefusalReason.OTHER_EVENT_ACTIVE), vm.outcome.value)
+        assertEquals(OfferedCode("Party", team = false), vm.activeEvent)
+
+        vm.leaveAndRetry()
+        runCurrent()
+
+        assertEquals(1, left)
+        assertEquals(EventMode.None, repo.mode.value)
+        assertNull(vm.outcome.value)
+    }
+
+    @Test
+    fun a_team_phone_in_guest_mode_still_holds_the_team_code_to_lose_on_leaving() = runTest(dispatcher) {
+        repo.createEvent(team.event)
+        repo.switchToGuest()
+        runCurrent()
+
+        assertTrue(repo.mode.value is EventMode.Guest)
+        assertEquals(OfferedCode("Party", team = true), vm.activeEvent)
     }
 
     @Test
