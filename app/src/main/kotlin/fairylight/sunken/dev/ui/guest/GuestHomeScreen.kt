@@ -145,88 +145,35 @@ fun GuestHomeScreen(
                 )
             })
         }
-        val helpSentence = goForHelp(helpPoint)
-        // Everything but the title and the firefly, left-aligned under the firefly (beside it when
-        // held sideways), the team's messages first, so they stay in view also during an alert. Its
-        // messages, the warning too, are the page's one live region, always there, so each status
-        // is announced, also the first; the team's messages (announced by their own card), the
-        // scan card and the wristband field are not part of it.
-        val statusArea = @Composable { shown: GuestAlertState, step: SetupStep, teamMessages: List<ShownPublicAlert>, found: Boolean, wristSent: Boolean, offersOkay: Boolean ->
-            val shownOpen = shown.phase == GuestPhase.SENT || shown.phase == GuestPhase.RECEIVED
-            val phaseText = stateText(shown.phase)?.let { (text, tone) -> stringResource(text) to tone }
-            val takenBack = (shown.phase == GuestPhase.IDLE && shown.cancelledAtMillis != null).thenText(R.string.guest_okay_sent)
-            val noCode = (shownOpen && !shown.hasEventCode).thenText(R.string.guest_no_code)
-            // Setup and alert problems are one message (GuestWarning), never two warnings at once.
-            val warning = GuestWarning.of(step, shown)
-            val warningText = warning?.texts?.map { if (it == warning.callText) stringResource(it, helpSentence) else stringResource(it) }?.joinToString(" ")
-            val wristInfo = when {
-                shown.phase == GuestPhase.IDLE -> null
-                wristSent -> stringResource(sentText(ui.identity))
-                !ui.canAddWristNumber -> stringResource(R.string.wrist_needs_code)
-                else -> null
-            }
-            val hasStatus = listOfNotNull(phaseText, takenBack, noCode, warningText, wristInfo).isNotEmpty()
-            val asksForWrist = shown.phase != GuestPhase.IDLE && wristInfo == null
-            val hasAlerts = teamMessages.isNotEmpty()
-            Column(Modifier.fillMaxWidth()) {
-                PublicAlerts(teamMessages)
-                if (onScanCode != null) Box(if (hasAlerts) Modifier.padding(top = STATUS_GAP) else Modifier) { ScanCodeCard(onScanCode) }
-                Column(
-                    Modifier.fillMaxWidth()
-                        .then(if ((onScanCode != null || hasAlerts) && hasStatus) Modifier.padding(top = STATUS_GAP) else Modifier)
-                        .liveArea(
-                            if (shown.phase == GuestPhase.COMING || shown.showFallback) LiveRegionMode.Assertive else LiveRegionMode.Polite,
-                            prefix = prefix.takeIf { hasStatus },
-                        ),
-                    verticalArrangement = Arrangement.spacedBy(STATUS_GAP),
-                ) {
-                    phaseText?.let { (text, tone) ->
-                        GuestStatusCard(
-                            text = text,
-                            tone = tone,
-                            inLiveArea = true,
-                            action = if (offersOkay) { { TextButton(onClick = { confirmOkay = true }) { Text(stringResource(R.string.guest_im_okay)) } } } else null,
-                        )
-                    }
-                    takenBack?.let { GuestStatusCard(it, StatusTone.GOOD, inLiveArea = true) }
-                    noCode?.let { GuestStatusCard(it, StatusTone.INFO, inLiveArea = true) }
-                    if (warning != null && warningText != null) {
-                        if (warning.fixable) {
-                            WarningBanner(warningText, actionLabel = stringResource(R.string.banner_fix), onAction = onFixSetup, inLiveArea = true)
-                        } else {
-                            WarningBanner(warningText, inLiveArea = true)
-                        }
-                    }
-                    wristInfo?.let { GuestStatusCard(it, StatusTone.INFO, inLiveArea = true) }
-                }
-                // Laid out during an alert also while hidden, so the wristband field does not move when it appears.
-                if (found || shown.phase != GuestPhase.IDLE) {
-                    Text(
-                        stringResource(R.string.guest_being_found),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.fillMaxWidth().padding(top = STATUS_GAP)
-                            .then(if (found) Modifier else Modifier.alpha(0f).clearAndSetSemantics {}),
-                    )
-                }
-                if (asksForWrist) {
-                    WristNumberField(
-                        onSubmit = onWristNumberSubmitted,
-                        modifier = Modifier.fillMaxWidth().then(if (onScanCode != null || hasStatus || hasAlerts) Modifier.padding(top = STATUS_GAP) else Modifier),
-                        identity = ui.identity,
-                        initial = myName,
-                    )
-                }
-            }
+        @Composable
+        fun status(shown: GuestAlertState, step: SetupStep, teamMessages: List<ShownPublicAlert>, found: Boolean, wristSent: Boolean, offersOkay: Boolean) {
+            StatusArea(
+                alert = shown,
+                setupStep = step,
+                publicAlerts = teamMessages,
+                beingFound = found,
+                wristNumberSent = wristSent,
+                offersOkay = offersOkay,
+                identity = ui.identity,
+                canAddWristNumber = ui.canAddWristNumber,
+                helpPoint = helpPoint,
+                prefix = prefix,
+                gap = STATUS_GAP,
+                myName = myName,
+                onScanCode = onScanCode,
+                onFixSetup = onFixSetup,
+                onAskOkay = { confirmOkay = true },
+                onWristNumberSubmitted = onWristNumberSubmitted,
+            )
         }
         val below = @Composable {
-            statusArea(alert, setupStep, publicAlerts, beingFound, ui.wristNumberSent, onImOkay != null && alert.canCancel)
+            status(alert, setupStep, publicAlerts, beingFound, ui.wristNumberSent, onImOkay != null && alert.canCancel)
         }
         // What shows below the firefly during a usual alert, measured but never shown: the firefly
         // keeps room for it, so it stays in place from before the alert until after it.
         val usualAlert = @Composable {
             Box(Modifier.clearAndSetSemantics {}) {
-                statusArea(GuestAlertState(phase = GuestPhase.SENT, hasEventCode = alert.hasEventCode), SetupStep.READY, emptyList(), true, false, onImOkay != null)
+                status(GuestAlertState(phase = GuestPhase.SENT, hasEventCode = alert.hasEventCode), SetupStep.READY, emptyList(), true, false, onImOkay != null)
             }
         }
         BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
@@ -270,6 +217,101 @@ fun GuestHomeScreen(
             },
             dismissButton = { TextButton(onClick = { confirmOkay = false }) { Text(stringResource(R.string.guest_okay_keep)) } },
         )
+    }
+}
+
+/**
+ * Everything but the title and the firefly, left-aligned under the firefly (beside it when held
+ * sideways), the team's messages first, so they stay in view also during an alert. Its messages,
+ * the warning too, are the page's one live region, always there, so each status is announced, also
+ * the first; the team's messages (announced by their own card), the scan card and the wristband
+ * field are not part of it.
+ */
+@Composable
+private fun StatusArea(
+    alert: GuestAlertState,
+    setupStep: SetupStep,
+    publicAlerts: List<ShownPublicAlert>,
+    beingFound: Boolean,
+    wristNumberSent: Boolean,
+    offersOkay: Boolean,
+    identity: GuestIdentity,
+    canAddWristNumber: Boolean,
+    helpPoint: String?,
+    prefix: String?,
+    gap: Dp,
+    myName: String?,
+    onScanCode: (() -> Unit)?,
+    onFixSetup: () -> Unit,
+    onAskOkay: () -> Unit,
+    onWristNumberSubmitted: (String) -> Unit,
+) {
+    val open = alert.phase == GuestPhase.SENT || alert.phase == GuestPhase.RECEIVED
+    val phaseText = stateText(alert.phase)?.let { (text, tone) -> stringResource(text) to tone }
+    val takenBack = (alert.phase == GuestPhase.IDLE && alert.cancelledAtMillis != null).thenText(R.string.guest_okay_sent)
+    val noCode = (open && !alert.hasEventCode).thenText(R.string.guest_no_code)
+    // Setup and alert problems are one message (GuestWarning), never two warnings at once.
+    val warning = GuestWarning.of(setupStep, alert)
+    val helpSentence = goForHelp(helpPoint)
+    val warningText = warning?.texts?.map { if (it == warning.callText) stringResource(it, helpSentence) else stringResource(it) }?.joinToString(" ")
+    val wristInfo = when {
+        alert.phase == GuestPhase.IDLE -> null
+        wristNumberSent -> stringResource(sentText(identity))
+        !canAddWristNumber -> stringResource(R.string.wrist_needs_code)
+        else -> null
+    }
+    val hasStatus = listOfNotNull(phaseText, takenBack, noCode, warningText, wristInfo).isNotEmpty()
+    val asksForWrist = alert.phase != GuestPhase.IDLE && wristInfo == null
+    val hasAlerts = publicAlerts.isNotEmpty()
+    Column(Modifier.fillMaxWidth()) {
+        PublicAlerts(publicAlerts)
+        if (onScanCode != null) Box(if (hasAlerts) Modifier.padding(top = gap) else Modifier) { ScanCodeCard(onScanCode) }
+        Column(
+            Modifier.fillMaxWidth()
+                .then(if ((onScanCode != null || hasAlerts) && hasStatus) Modifier.padding(top = gap) else Modifier)
+                .liveArea(
+                    if (alert.phase == GuestPhase.COMING || alert.showFallback) LiveRegionMode.Assertive else LiveRegionMode.Polite,
+                    prefix = prefix.takeIf { hasStatus },
+                ),
+            verticalArrangement = Arrangement.spacedBy(gap),
+        ) {
+            phaseText?.let { (text, tone) ->
+                GuestStatusCard(
+                    text = text,
+                    tone = tone,
+                    inLiveArea = true,
+                    action = if (offersOkay) { { TextButton(onClick = onAskOkay) { Text(stringResource(R.string.guest_im_okay)) } } } else null,
+                )
+            }
+            takenBack?.let { GuestStatusCard(it, StatusTone.GOOD, inLiveArea = true) }
+            noCode?.let { GuestStatusCard(it, StatusTone.INFO, inLiveArea = true) }
+            if (warning != null && warningText != null) {
+                if (warning.fixable) {
+                    WarningBanner(warningText, actionLabel = stringResource(R.string.banner_fix), onAction = onFixSetup, inLiveArea = true)
+                } else {
+                    WarningBanner(warningText, inLiveArea = true)
+                }
+            }
+            wristInfo?.let { GuestStatusCard(it, StatusTone.INFO, inLiveArea = true) }
+        }
+        // Laid out during an alert also while hidden, so the wristband field does not move when it appears.
+        if (beingFound || alert.phase != GuestPhase.IDLE) {
+            Text(
+                stringResource(R.string.guest_being_found),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.fillMaxWidth().padding(top = gap)
+                    .then(if (beingFound) Modifier else Modifier.alpha(0f).clearAndSetSemantics {}),
+            )
+        }
+        if (asksForWrist) {
+            WristNumberField(
+                onSubmit = onWristNumberSubmitted,
+                modifier = Modifier.fillMaxWidth().then(if (onScanCode != null || hasStatus || hasAlerts) Modifier.padding(top = gap) else Modifier),
+                identity = identity,
+                initial = myName,
+            )
+        }
     }
 }
 
