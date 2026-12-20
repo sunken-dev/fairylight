@@ -1,5 +1,10 @@
 package fairylight.sunken.dev.ui.setup
 
+import androidx.core.content.ContextCompat
+import androidx.compose.runtime.DisposableEffect
+import android.location.LocationManager
+import android.content.IntentFilter
+import android.content.BroadcastReceiver
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothAdapter
 import android.content.ActivityNotFoundException
@@ -38,7 +43,8 @@ import kotlinx.coroutines.launch
 
 /**
  * Current setup status, read from Android each time the window gains focus (back from the system
- * settings, after the notification shade or a pop-up over the app) and every minute while the app is in front.
+ * settings, after the notification shade or a pop-up over the app), when Bluetooth or location is switched,
+ * and every minute while the app is in front.
  */
 class SetupStatusHolder(private val checker: SetupChecker) {
     var status by mutableStateOf<SetupStatus?>(null)
@@ -70,7 +76,25 @@ fun rememberSetupStatus(checker: SetupChecker, settings: SettingsRepository): Se
     LaunchedEffect(holder, vendorConfirmed, lifecycle) {
         lifecycle.everyWhileStarted(RECHECK_MILLIS) { holder.refresh(vendorConfirmed) }
     }
+    RecheckOnSwitches(holder)
     return holder
+}
+
+/** Reads the status again as soon as Bluetooth or location is switched, also while the window keeps its focus. */
+@Composable
+private fun RecheckOnSwitches(holder: SetupStatusHolder) {
+    val context = LocalContext.current
+    DisposableEffect(holder) {
+        val switched = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) = holder.refresh()
+        }
+        val filter = IntentFilter().apply {
+            addAction(BluetoothAdapter.ACTION_STATE_CHANGED)
+            addAction(LocationManager.PROVIDERS_CHANGED_ACTION)
+        }
+        ContextCompat.registerReceiver(context, switched, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        onDispose { context.unregisterReceiver(switched) }
+    }
 }
 
 @Composable

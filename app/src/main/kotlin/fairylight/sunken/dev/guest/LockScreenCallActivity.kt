@@ -1,11 +1,5 @@
 package fairylight.sunken.dev.guest
 
-import android.bluetooth.BluetoothAdapter
-import android.content.BroadcastReceiver
-import android.content.Context
-import android.content.Intent
-import android.content.IntentFilter
-import android.location.LocationManager
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
@@ -13,10 +7,7 @@ import android.view.accessibility.AccessibilityManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.platform.LocalContext
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fairylight.sunken.dev.AppContainer
 import fairylight.sunken.dev.FairylightApp
@@ -26,7 +17,6 @@ import fairylight.sunken.dev.ui.guest.HOLD_START_MILLIS
 import fairylight.sunken.dev.ui.guest.LockScreenCallScreen
 import fairylight.sunken.dev.ui.theme.FairylightTheme
 import fairylight.sunken.dev.ui.theme.enableDarkEdgeToEdge
-import fairylight.sunken.dev.ui.setup.SetupStatusHolder
 import fairylight.sunken.dev.ui.setup.rememberSetupStatus
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -56,7 +46,6 @@ class LockScreenCallActivity : ComponentActivity() {
                 val radio by container.radio.state.collectAsStateWithLifecycle()
                 val ready by container.ready.collectAsStateWithLifecycle()
                 val setup = rememberSetupStatus(container.setupChecker, container.settings)
-                RecheckOnSwitches(setup)
                 LockScreenCallScreen(
                     call = call,
                     // Right after a cold start the firefly takes the hold already; the call waits until the stored event is read.
@@ -73,22 +62,6 @@ class LockScreenCallActivity : ComponentActivity() {
     }
 }
 
-/** Checks the setup again as soon as Bluetooth or location is switched, e.g. in Quick Settings over this screen. */
-@Composable
-private fun RecheckOnSwitches(setup: SetupStatusHolder) {
-    val context = LocalContext.current
-    DisposableEffect(setup) {
-        val switched = object : BroadcastReceiver() {
-            override fun onReceive(context: Context, intent: Intent) = setup.refresh()
-        }
-        val filter = IntentFilter().apply {
-            addAction(BluetoothAdapter.ACTION_STATE_CHANGED)
-            addAction(LocationManager.PROVIDERS_CHANGED_ACTION)
-        }
-        ContextCompat.registerReceiver(context, switched, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
-        onDispose { context.unregisterReceiver(switched) }
-    }
-}
 
 /**
  * The call from the lock screen. The mesh only runs in its service, which a phone restart, the
