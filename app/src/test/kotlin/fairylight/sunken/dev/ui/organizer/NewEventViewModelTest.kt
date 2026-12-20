@@ -54,6 +54,24 @@ class NewEventViewModelTest {
     }
 
     @Test
+    fun untouched_defaults_follow_a_language_change_and_changed_ones_stay() {
+        val vm = NewEventViewModel(repo, wallClock = { now }, defaultZones = zones, preferredHelpPoint = "Bar", defaultEnd = now + 6 * hour, defaultName = "Party on Sunday")
+
+        vm.useDefaults(listOf("Treffpunkt", "Bar", "Hauptraum"), helpPoint = "Bar", name = "Party am Sonntag")
+
+        assertEquals(listOf("Treffpunkt", "Bar", "Hauptraum"), vm.state.value.zones)
+        assertEquals("Bar", vm.state.value.helpPoint)
+        assertEquals("Party am Sonntag", vm.state.value.name)
+
+        vm.setName("Sommernacht")
+        vm.addZone("Garten")
+        vm.useDefaults(zones, helpPoint = "Bar", name = "Party on Sunday")
+
+        assertEquals("Sommernacht", vm.state.value.name)
+        assertEquals(listOf("Treffpunkt", "Bar", "Hauptraum", "Garten"), vm.state.value.zones)
+    }
+
+    @Test
     fun the_default_zones_are_the_ones_given_in_the_phones_language() {
         val german = listOf("Treffpunkt", "Bar", "Hauptraum")
 

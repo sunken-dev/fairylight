@@ -469,18 +469,21 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                 val defaultZones = stringArrayResource(R.array.organizer_default_zones).toList()
                 val defaultHelpPoint = stringResource(R.string.organizer_default_zone_bar)
                 val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+                val defaultName = remember(nameTemplate, locale) {
+                    NewEventViewModel.partyName(nameTemplate, System.currentTimeMillis(), java.time.ZoneId.systemDefault(), locale)
+                }
                 val vm = viewModel {
-                    val now = System.currentTimeMillis()
                     NewEventViewModel(
                         container.events,
                         wallClock = System::currentTimeMillis,
                         defaultZones = defaultZones,
                         preferredHelpPoint = defaultHelpPoint,
-                        defaultName = NewEventViewModel.partyName(nameTemplate, now, java.time.ZoneId.systemDefault(), locale),
+                        defaultName = defaultName,
                         draft = container.newEventDraft,
                         saved = createSavedStateHandle(),
                     )
                 }
+                LaunchedEffect(vm, defaultZones, defaultHelpPoint, defaultName) { vm.useDefaults(defaultZones, defaultHelpPoint, defaultName) }
                 NewEventScreen(
                     viewModel = vm,
                     deviceSecure = { isDeviceSecure(appContext) },
