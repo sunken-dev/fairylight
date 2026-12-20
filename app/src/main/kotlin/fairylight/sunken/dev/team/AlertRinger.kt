@@ -23,7 +23,9 @@ import fairylight.sunken.dev.R
  * Rings a team phone while a guest alert or a teammate's call is open and nobody is coming: a high-importance
  * notification with the alarm sound and vibration, repeated until it is cancelled
  * (FLAG_INSISTENT). [prefs] decide between sound and vibration only, and whether the alarm volume
- * is raised to full while ringing; [escalatedPrefs] apply once nobody has come for a while. Not a full-screen
+ * is raised to full while ringing; [escalatedPrefs] apply once nobody has come for a while. An alarm
+ * volume of 0 is raised to the lowest step while ringing with sound, as Android plays no notification
+ * sound on a stream at volume 0. Not a full-screen
  * intent: Android 14+ keeps those for calling and alarm apps.
  */
 class AlertRinger(
@@ -68,7 +70,7 @@ class AlertRinger(
         val withSound = choice.withSound(phoneSilenced = audio.ringerMode != AudioManager.RINGER_MODE_NORMAL)
         val channelId = if (withSound) ensureSoundChannel(choice.soundUri) else VIBRATE_CHANNEL_ID
         ensureVibrateChannel()
-        if (withSound && choice.sound == AlertSound.FULL_VOLUME) raiseVolume() else restoreVolume()
+        ringingVolume(withSound, choice.sound)?.let(::raiseVolume) ?: restoreVolume()
         val open = OpenTarget.TEAM_ALERTS.pendingIntent(context)
         val text = if (place != null) context.getString(R.string.ringing_text, place) else context.getString(R.string.ringing_text_no_zone)
         val notification = NotificationCompat.Builder(context, channelId)
@@ -98,9 +100,22 @@ class AlertRinger(
         update(null, null)
     }
 
-    private fun raiseVolume() {
+    /** The alarm volume to ring at, or null to ring at the phone's own alarm volume. */
+    private fun ringingVolume(withSound: Boolean, sound: AlertSound): Int? = when {
+        !withSound -> null
+        sound == AlertSound.FULL_VOLUME -> audio.getStreamMaxVolume(AudioManager.STREAM_ALARM)
+        (volumeBefore ?: audio.getStreamVolume(AudioManager.STREAM_ALARM)) == 0 -> lowestAudibleAlarmVolume()
+        else -> null
+    }
+
+    private fun lowestAudibleAlarmVolume(): Int {
+        val min = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) audio.getStreamMinVolume(AudioManager.STREAM_ALARM) else 0
+        return min.coerceAtLeast(1)
+    }
+
+    private fun raiseVolume(volume: Int) {
         if (volumeBefore == null) volumeBefore = audio.getStreamVolume(AudioManager.STREAM_ALARM)
-        setAlarmVolume(audio.getStreamMaxVolume(AudioManager.STREAM_ALARM))
+        setAlarmVolume(volume)
     }
 
     private fun restoreVolume() {

@@ -7,7 +7,7 @@ enum class AlertSound {
     /** The alarm sound at full alarm volume while ringing; the volume is restored afterwards. The default. */
     FULL_VOLUME,
 
-    /** The alarm sound at the phone's alarm volume. */
+    /** The alarm sound at the phone's alarm volume, raised to the lowest step if it is 0. */
     ALARM_VOLUME,
 
     /** No sound, vibration only. */

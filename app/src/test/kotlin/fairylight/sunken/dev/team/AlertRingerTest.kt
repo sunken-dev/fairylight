@@ -72,6 +72,27 @@ class AlertRingerTest {
     }
 
     @Test
+    fun alarm_volume_at_zero_is_raised_to_the_lowest_step_while_ringing_and_restored() {
+        val audio = app.getSystemService(AudioManager::class.java)
+        audio.setStreamVolume(AudioManager.STREAM_ALARM, 0, 0)
+        val ringer = AlertRinger(app, prefs = { AlertPrefs(sound = AlertSound.ALARM_VOLUME) })
+        ringer.update(MessageId(1), place = null)
+        assertEquals("Android plays no notification sound at volume 0", 1, audio.getStreamVolume(AudioManager.STREAM_ALARM))
+        ringer.update(MessageId(2), place = null)
+        assertEquals("a second alert keeps it audible", 1, audio.getStreamVolume(AudioManager.STREAM_ALARM))
+        ringer.update(null, place = null)
+        assertEquals(0, audio.getStreamVolume(AudioManager.STREAM_ALARM))
+    }
+
+    @Test
+    fun vibrate_only_leaves_an_alarm_volume_of_zero_alone() {
+        val audio = app.getSystemService(AudioManager::class.java)
+        audio.setStreamVolume(AudioManager.STREAM_ALARM, 0, 0)
+        AlertRinger(app, prefs = { AlertPrefs(sound = AlertSound.VIBRATE_ONLY) }).update(MessageId(1), place = null)
+        assertEquals(0, audio.getStreamVolume(AudioManager.STREAM_ALARM))
+    }
+
+    @Test
     fun a_chosen_sound_rings_on_its_own_channel_and_the_old_one_goes() {
         val first = android.net.Uri.parse("content://media/internal/audio/media/11")
         val second = android.net.Uri.parse("content://media/internal/audio/media/12")
