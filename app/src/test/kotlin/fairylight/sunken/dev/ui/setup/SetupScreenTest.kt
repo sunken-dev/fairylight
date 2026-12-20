@@ -143,8 +143,14 @@ class SetupScreenTest {
     fun opens_on_the_current_step_and_counts_only_the_steps_this_phone_shows() {
         showStep(SetupStep.BATTERY)
         rule.onNodeWithText("Battery").assertIsDisplayed()
-        rule.onNodeWithText("Step 3 of 5").assertIsDisplayed()
+        rule.onNodeWithText("Step 3 of 4").assertIsDisplayed()
         rule.onNodeWithText("Still to do").assertIsDisplayed()
+    }
+
+    @Test
+    fun you_are_ready_counts_once_reached() {
+        showStep(SetupStep.READY)
+        rule.onNodeWithText("Step 5 of 5").assertIsDisplayed()
     }
 
     @Test
@@ -154,7 +160,7 @@ class SetupScreenTest {
         swipeToEarlier()
 
         rule.onNodeWithText("Bluetooth").assertIsDisplayed()
-        rule.onNodeWithText("Step 2 of 5").assertIsDisplayed()
+        rule.onNodeWithText("Step 2 of 4").assertIsDisplayed()
         rule.onNodeWithText("Done").assertIsDisplayed()
         rule.onNodeWithText("Turn on Bluetooth").assertDoesNotExist()
         rule.onNodeWithText("Go to step 3").performClick()
@@ -224,16 +230,16 @@ class SetupScreenTest {
     fun screen_readers_turn_the_pages_from_the_step_count() {
         showStep(SetupStep.BLUETOOTH)
 
-        customAction("Step 2 of 5", "Previous step")
+        customAction("Step 2 of 4", "Previous step")
         rule.onNodeWithText("Nearby devices").assertIsDisplayed()
-        customAction("Step 1 of 5", "Next step")
+        customAction("Step 1 of 4", "Next step")
         rule.onNodeWithText("Bluetooth").assertIsDisplayed()
     }
 
     @Test
     fun screen_readers_offer_no_page_past_either_end() {
         showStep(SetupStep.PERMISSIONS)
-        rule.onNodeWithText("Step 1 of 5")
+        rule.onNodeWithText("Step 1 of 4")
             .assert(SemanticsMatcher("only Next step") { node -> node.config[SemanticsActions.CustomActions].map { it.label } == listOf("Next step") })
     }
 

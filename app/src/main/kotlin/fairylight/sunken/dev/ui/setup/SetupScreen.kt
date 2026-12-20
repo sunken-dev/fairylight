@@ -16,7 +16,6 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -43,6 +42,10 @@ import fairylight.sunken.dev.ui.common.IconBadge
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -100,7 +103,7 @@ fun SetupGuideContent(
     }
     // The page a swipe ended on: the step count and the bottom button do not change mid-drag.
     val inView = pages[pager.settledPage.coerceIn(pages.indices)]
-    val stepNumber = steps.indexOf(inView) + 1
+    val stepNumber = pages.indexOf(inView) + 1
     val previousLabel = stringResource(R.string.setup_previous_step)
     val nextLabel = stringResource(R.string.setup_next_step)
     // Same frame as the other screens: title bar with the progress right under it, the step in
@@ -119,10 +122,10 @@ fun SetupGuideContent(
                     },
                 )
                 Column(Modifier.padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    LinearProgressIndicator(progress = { stepNumber.toFloat() / steps.size }, modifier = Modifier.fillMaxWidth().clearAndSetSemantics {})
+                    StepDots(pages, inView = pager.currentPage, done)
                     // Screen readers turn the pages from here, as swiping does.
                     Text(
-                        stringResource(R.string.setup_step_of, stepNumber, steps.size),
+                        stringResource(R.string.setup_step_of, stepNumber, pages.size),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.semantics {
@@ -193,6 +196,26 @@ private fun StepPage(
         )
         if (step == SetupStep.VENDOR) VendorInstructions(vendor)
         actions()
+    }
+}
+
+/**
+ * One dot per page, filled once its step is done; the page in view is drawn wide and follows the
+ * finger. Shows at a glance that the guide can be swiped. Hidden from screen readers: the step count
+ * and each page say the same in words.
+ */
+@Composable
+private fun StepDots(pages: List<SetupStep>, inView: Int, done: Set<SetupStep>) {
+    val doneColor = MaterialTheme.colorScheme.primary
+    val toDoColor = MaterialTheme.colorScheme.onSurfaceVariant
+    Row(Modifier.clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        pages.forEachIndexed { page, step ->
+            Box(
+                Modifier
+                    .size(width = if (page == inView) 24.dp else 8.dp, height = 8.dp)
+                    .then(if (step in done) Modifier.background(doneColor, CircleShape) else Modifier.border(1.5.dp, toDoColor, CircleShape)),
+            )
+        }
     }
 }
 
