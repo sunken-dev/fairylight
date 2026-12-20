@@ -67,8 +67,8 @@ class AlertSettingsScreenTest {
     @Test
     fun the_apps_own_sound_is_the_default_and_can_be_heard() {
         show(AlertPrefs())
-        rule.onNode(hasText("Fairylight alarm") and isSelected()).assertExists()
-        rule.onNodeWithContentDescription("Play the Fairylight alarm").performScrollTo().performClick()
+        rule.onNode(hasText("Fairylight sound") and isSelected()).assertExists()
+        rule.onNodeWithContentDescription("Play the Fairylight sound").performScrollTo().performClick()
         assertEquals(listOf("preview"), calls)
     }
 
