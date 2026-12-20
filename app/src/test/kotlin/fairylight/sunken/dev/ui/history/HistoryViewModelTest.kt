@@ -51,6 +51,7 @@ class HistoryViewModelTest {
         readWrist = { null },
         wallClock = { now },
         work = StandardTestDispatcher(testScheduler),
+        allowed = { true },
     )
 
     @Before
@@ -158,6 +159,7 @@ class HistoryViewModelTest {
             readWrist = { null },
             wallClock = { now },
             work = StandardTestDispatcher(testScheduler),
+            allowed = { true },
         )
         backgroundScope.launch { vm.items.collect {} }
         runCurrent()

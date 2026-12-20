@@ -33,7 +33,7 @@ class HistoryViewModel(
     private val wallClock: () -> Long,
     private val work: CoroutineDispatcher = Dispatchers.Default,
     /** Team messages the event takes in; the others (e.g. missing persons while they are off) are no rows. */
-    private val allowed: (TeamMessage) -> Boolean = { true },
+    private val allowed: (TeamMessage) -> Boolean,
 ) : ViewModel() {
     private val opened = HashMap<Long, HistoryItem>()
 
