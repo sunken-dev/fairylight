@@ -49,7 +49,8 @@ class GuestCaller(
         try {
             val secret = CancelProof.newSecret(random)
             val event = eventId()
-            val sent = node.send(GuestAlert(zone = zoneHint()), eventId = event, id = CancelProof.alertIdFor(secret))
+            // A zone number only means something within its event.
+            val sent = node.send(GuestAlert(zone = event?.let { zoneHint() }), eventId = event, id = CancelProof.alertIdFor(secret))
             tracker.onSent(sent, secret)
             val alertId = sent.id
             // Saved ahead, so the guest need not type it now; sealed to this call like a typed one.
