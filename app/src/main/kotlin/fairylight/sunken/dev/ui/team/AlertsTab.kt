@@ -340,7 +340,7 @@ private fun AlertCard(team: TeamCode, wallOffset: Long, monoNow: Long, alert: Te
                         OutlinedButton(onClick = { actions.resolve(alert.id) }, colors = outlinedColors, border = outlinedBorder, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.alert_resolve)) }
                     }
                     // Only where muting changes something: this phone rings for the alert, or it is muted.
-                    if (urgent && (ringsHere || mutedUntil != null)) MuteRow(mutedUntil?.let { it - monoNow }, onMute = { actions.mute(alert.id) })
+                    if (urgent && (ringsHere || mutedUntil != null)) MuteRow(mutedUntil?.let { it - monoNow }, ringsAgainAt = mutedUntil?.let { clockTime(it + wallOffset) }, onMute = { actions.mute(alert.id) })
                 }
             }
             open -> {
@@ -354,22 +354,23 @@ private fun AlertCard(team: TeamCode, wallOffset: Long, monoNow: Long, alert: Te
 /**
  * Mutes a ringing alert on this phone only. While muted ([mutedForMillis] not null) the same place
  * shows a status instead, with the time left, so the card keeps its size; one live region for both,
- * so TalkBack says when the mute starts.
+ * so TalkBack says when the mute starts and ends. TalkBack hears the clock time it rings again
+ * ([ringsAgainAt]), which stays the same while muted, not the countdown, which would be read anew at every step.
  */
 @Composable
-private fun MuteRow(mutedForMillis: Long?, onMute: () -> Unit) {
+private fun MuteRow(mutedForMillis: Long?, ringsAgainAt: String?, onMute: () -> Unit) {
     val label = stringResource(if (mutedForMillis != null) R.string.alert_muted else R.string.alert_mute)
     val actionLabel = stringResource(R.string.alert_mute_action)
     val secondsLeft = mutedForMillis?.let { ((it + 999) / 1000).coerceIn(0, MUTE_MILLIS / 1000).toInt() }
-    val left = secondsLeft?.let { pluralStringResource(R.plurals.alert_muted_seconds_left, it, it) }
+    val ringsAgain = ringsAgainAt?.let { stringResource(R.string.alert_muted_rings_again, it) }
     val content = MaterialTheme.colorScheme.onErrorContainer
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clearAndSetSemantics {
             contentDescription = label
             liveRegion = LiveRegionMode.Polite
-            if (left != null) {
-                stateDescription = left
+            if (ringsAgain != null) {
+                stateDescription = ringsAgain
             } else {
                 role = Role.Button
                 onClick(actionLabel) { onMute(); true }
