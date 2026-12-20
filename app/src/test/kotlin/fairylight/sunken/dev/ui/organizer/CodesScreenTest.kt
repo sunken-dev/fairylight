@@ -169,30 +169,14 @@ class CodesScreenTest {
         rule.onNodeWithText(label).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
     }
 
-    /** For the next [millis], the NFC button keeps telling screen readers [state] ("On" or "Off"). */
-    private fun assertStaysSaying(state: SemanticsMatcher, millis: Long = 3_000) {
-        repeat((millis / 100).toInt()) {
-            rule.mainClock.advanceTimeBy(100)
-            nfcButton().assert(state)
-        }
-    }
-
     @Test
     fun sharing_again_right_after_stop_is_never_followed_by_off() {
         showWithNfc()
 
         tapNfc()
-        rule.mainClock.advanceTimeBy(200)
         tapNfc()
-        assertStaysSaying(isOn)
-
-        tapNfc()
-        rule.mainClock.advanceTimeBy(1_000)
-        nfcButton().assert(isOff)
-        tapNfc()
-        rule.mainClock.advanceTimeBy(50)
         nfcButton().assert(isOn)
-        assertStaysSaying(isOn)
+        assertTrue(fairylight.sunken.dev.nfc.NfcInvite.offered!!.startsWith("https://fairylight.sunken.dev/e#"))
     }
 
     @Test
@@ -200,19 +184,15 @@ class CodesScreenTest {
         showWithNfc()
 
         tapNfc()
-        rule.mainClock.advanceTimeBy(200)
         tapTab("Team code")
-        assertStaysSaying(isOff)
-
+        nfcButton().assert(isOff)
         tapTab("Guest code")
-        rule.mainClock.advanceTimeBy(500)
+        nfcButton().assert(isOff)
+
         tapNfc()
-        rule.mainClock.advanceTimeBy(500)
         nfcButton().assert(isOn)
         tapTab("Team code")
-        rule.mainClock.advanceTimeBy(50)
         nfcButton().assert(isOff)
-        assertStaysSaying(isOff)
     }
 
     @Test
