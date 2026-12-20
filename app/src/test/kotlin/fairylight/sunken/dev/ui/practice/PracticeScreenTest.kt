@@ -82,7 +82,7 @@ class PracticeScreenTest {
         val titles = mapOf(
             TutorialStep.HOLD_BULB to "Hold the firefly",
             TutorialStep.WATCH_STATES to "Watch the status",
-            TutorialStep.WRIST_NUMBER to "Your wristband",
+            TutorialStep.WRIST_NUMBER to "Your wristband number",
             TutorialStep.DONE to "You're ready",
         )
         var step by mutableStateOf(TutorialStep.HOLD_BULB)

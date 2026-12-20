@@ -41,7 +41,7 @@
     <string name="tutorial_hold">Hold the firefly for 2 seconds.</string>
     <string name="tutorial_watch_title">Watch the status</string>
     <string name="tutorial_watch">Watch the status: “Sent”, then “The team got your alert”, then “Someone is coming”. Each step vibrates.</string>
-    <string name="tutorial_wrist_title">Your wristband</string>
+    <string name="tutorial_wrist_title">Your wristband number</string>
     <string name="tutorial_wrist">Add your wristband number so the team finds you.</string>
     <string name="tutorial_done_title">You\'re ready</string>
     <string name="tutorial_done">Need help? Hold the firefly. No answer? %1$s</string>
@@ -419,7 +419,7 @@
     <string name="find_guessing">Following the nearest phone with an open alert.</string>
     <string name="find_warmer">Warmer</string>
     <string name="find_colder">Colder</string>
-    <string name="find_steady">Same</string>
+    <string name="find_steady">Steady</string>
     <string name="find_not_heard">Not heard</string>
     <string name="find_closeness">Closeness: %1$d%%</string>
     <string name="find_uwb_busy">Another team member is finding precisely.</string>
