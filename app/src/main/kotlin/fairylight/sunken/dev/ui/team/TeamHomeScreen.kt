@@ -135,7 +135,7 @@ fun TeamHomeScreen(
         onVisibleTab(visible)
         onPauseOrDispose { onVisibleTab(null) }
     }
-    val openAlerts = ui.alerts.count { it.open && !it.mine }
+    val openAlerts = ui.alerts.count { it.open && !it.mine } + ui.missing.count { it.open }
     // What was on each tab when it was last open; anything beyond that gets a dot.
     val content = remember(ui.alerts, ui.sightings, ui.missing, ui.broadcasts, ui.statuses, ui.myMember) { TabContent.of(ui) }
     var seenAlerts by rememberSaveable { mutableStateOf(content.alerts.toTypedArray()) }

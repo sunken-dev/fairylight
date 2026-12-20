@@ -462,6 +462,16 @@ class TeamHomeScreenTest {
     }
 
     @Test
+    fun the_alerts_tab_counts_open_missing_persons_with_the_open_alerts() {
+        val open = fairylight.core.team.MissingPerson(MessageId(9), "Alex", "", "Sam", now - minute)
+        val found = fairylight.core.team.MissingPerson(MessageId(10), "Kim", "", "Sam", now - minute, foundBy = "Lee", foundAtWall = now)
+        show(TeamUi.EMPTY.copy(alerts = listOf(alert()), missing = listOf(open, found), monoNow = now, wallNow = now))
+
+        rule.onNode(hasText("Alerts") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab) and SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "2 open alerts"))
+            .assertExists()
+    }
+
+    @Test
     fun the_alerts_tab_says_how_many_alerts_are_open() {
         show(TeamUi.EMPTY.copy(alerts = listOf(alert()), monoNow = now))
 
