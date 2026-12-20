@@ -64,7 +64,12 @@ class MeshService : Service() {
         }
         // "Mute 1 min" on the ringing notification; the service then carries on as on any start.
         if (intent?.action == ACTION_MUTE && intent.hasExtra(EXTRA_ALERT_ID)) {
-            container.team.value?.mute(MessageId(intent.getLongExtra(EXTRA_ALERT_ID, 0)))
+            val alertId = MessageId(intent.getLongExtra(EXTRA_ALERT_ID, 0))
+            // After a restart by the system the team session may still be on its way.
+            container.appScope.launch {
+                container.awaitReady()
+                container.team.value?.mute(alertId)
+            }
         }
         try {
             val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE else 0
