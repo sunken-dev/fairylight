@@ -69,6 +69,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.TextOverflow
 import fairylight.core.event.TeamCode
 import fairylight.sunken.dev.R
 import fairylight.sunken.dev.settings.DEFAULT_REACTIONS
@@ -271,7 +272,7 @@ fun TeamHomeScreen(
                             selected = tab == entry.ordinal,
                             onClick = { tab = entry.ordinal },
                             icon = { tabIcon(entry) },
-                            label = { Text(stringResource(entry.label)) },
+                            label = { Text(stringResource(entry.label), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
                         )
                     }
                 }
@@ -323,7 +324,7 @@ fun TeamHomeScreen(
                             selected = tab == entry.ordinal,
                             onClick = { tab = entry.ordinal },
                             icon = { tabIcon(entry) },
-                            label = { Text(stringResource(entry.label)) },
+                            label = { Text(stringResource(entry.label), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
                         )
                     }
                 }

@@ -357,7 +357,7 @@ class TeamHomeScreenTest {
     @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
     fun the_free_and_busy_choice_stays_half_and_half_with_large_text() {
         showLargeText(TeamUi.EMPTY.copy(monoNow = now))
-        rule.onNode(hasText("Personen") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)).performClick()
+        rule.onNode(hasText("Team") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)).performClick()
 
         val free = rule.onNodeWithText("Frei").getUnclippedBoundsInRoot()
         val busy = rule.onNodeWithText("Beschäftigt").getUnclippedBoundsInRoot()
