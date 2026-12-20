@@ -267,6 +267,9 @@ class AppContainer(
     /** The alert sound preview on the Alert sound page; stopped when an alert starts ringing. */
     val alarmPreview: AlarmPreview by lazy { AlarmPreview(context.applicationContext) }
 
+    /** How the ringer rings right now (set by the service's ringer), for the debug screen. */
+    val ringingState = MutableStateFlow(fairylight.sunken.dev.team.RingingState())
+
     /** How alerts ring on this phone; read by the ringer each time it starts ringing. */
     val alertPrefs: StateFlow<AlertPrefs> by lazy {
         settings.alertPrefs.stateIn(appScope, SharingStarted.Eagerly, AlertPrefs())

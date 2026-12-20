@@ -51,6 +51,7 @@ class MeshService : Service() {
             escalatedPrefs = { container.alertPrefs.value.escalatedWithin(container.events.mode.value.event) },
             muteIntent = ::muteIntent,
             beforeRinging = { container.alarmPreview.stop() },
+            onState = { container.ringingState.value = it },
         )
     }
 

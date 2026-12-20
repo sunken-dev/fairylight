@@ -43,6 +43,8 @@ class AlertRinger(
     private val muteIntent: (MessageId) -> PendingIntent? = { null },
     /** Called before ringing changes the alarm volume, so nothing else saves or restores it meanwhile. */
     private val beforeRinging: () -> Unit = {},
+    /** Told every change of [RingingState], for the debug screen. */
+    private val onState: (RingingState) -> Unit = {},
 ) {
     private val manager = context.getSystemService(NotificationManager::class.java)
     private val audio = context.getSystemService(AudioManager::class.java)
@@ -66,6 +68,14 @@ class AlertRinger(
     private var mutedShown: MessageId? = null
 
     private class Shown(val alertId: MessageId, val place: String?, val teammate: String?, val soundUri: String?)
+
+    private var state = RingingState()
+
+    private fun report(next: RingingState) {
+        if (next == state) return
+        state = next
+        onState(next)
+    }
     private val focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT).setAudioAttributes(ALARM).build()
 
     init {
@@ -92,6 +102,7 @@ class AlertRinger(
             rung.clear()
             stopSound()
             restoreVolume()
+            report(state.copy(how = RingingHow.QUIET))
             return
         }
         val key = alertId to escalated
@@ -119,6 +130,12 @@ class AlertRinger(
             showingLoud = loud
             mutedShown = null
             rung += key
+            val how = when {
+                !withSound -> RingingHow.VIBRATION
+                playedHere -> RingingHow.APP_SOUND
+                else -> RingingHow.NOTIFICATION_SOUND
+            }
+            report(state.copy(how = how))
         }
     }
 
@@ -158,6 +175,7 @@ class AlertRinger(
             NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification)
             showing = alertId
             mutedShown = alertId
+            report(state.copy(how = RingingHow.MUTED))
         } catch (_: SecurityException) {
             // Without the permission there is nothing to show.
         }
@@ -278,7 +296,9 @@ class AlertRinger(
      */
     private fun playSound(sound: Uri): Boolean {
         stopSound()
-        if (audio.requestAudioFocus(focus) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) return false
+        val granted = audio.requestAudioFocus(focus) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+        report(state.copy(audioFocusGranted = granted))
+        if (!granted) return false
         val fallback = appSound(context)
         val started = start(sound) ?: if (sound != fallback) start(fallback) else null
         if (started == null) {
@@ -318,7 +338,7 @@ class AlertRinger(
         if (playingSound != fallback && playSound(fallback)) return
         stopSound()
         val ring = shown ?: return
-        post(ring, ensureSoundChannel(ring.soundUri), onlyAlertOnce = false)
+        if (post(ring, ensureSoundChannel(ring.soundUri), onlyAlertOnce = false)) report(state.copy(how = RingingHow.NOTIFICATION_SOUND))
     }
 
     private fun stopSound() {
@@ -332,6 +352,11 @@ class AlertRinger(
     companion object {
         /** The app's own alarm sound, the same on every phone. */
         fun appSound(context: Context): Uri = "android.resource://${context.packageName}/${R.raw.fairylight_alarm}".toUri()
+
+        /** The ringing channels that exist on this phone, by id, with the importance each has now (the user may lower it). */
+        fun channelImportances(manager: NotificationManager): Map<String, Int> = manager.notificationChannels
+            .filter { it.id == CHANNEL_ID || it.id == PHONE_ALARM_CHANNEL_ID || it.id == APP_SOUND_CHANNEL_ID || it.id.startsWith(SOUND_CHANNEL_PREFIX) }
+            .associate { it.id to it.importance }
 
         /** The app plays the alert sound itself, so this channel only vibrates. */
         private const val CHANNEL_ID = "alert_ringing"
@@ -350,6 +375,26 @@ class AlertRinger(
         private const val NOTIFICATION_ID = 4
     }
 }
+
+/** How an alert rings on this phone right now. */
+enum class RingingHow {
+    QUIET,
+
+    /** The app plays the sound itself; the notification only vibrates. */
+    APP_SOUND,
+
+    /** The notification's sound channel plays the sound, as the app may not play it. */
+    NOTIFICATION_SOUND,
+
+    /** Vibration only, by the alert settings or the phone's silent mode. */
+    VIBRATION,
+
+    /** An alert muted on this phone is shown quietly. */
+    MUTED,
+}
+
+/** What [AlertRinger] does, for the debug screen; [audioFocusGranted] is the answer to its last request, null before the first. */
+data class RingingState(val how: RingingHow = RingingHow.QUIET, val audioFocusGranted: Boolean? = null)
 
 /** The quietest alarm volume step that still makes a sound. */
 internal fun lowestAudibleAlarmVolume(audio: AudioManager): Int {
