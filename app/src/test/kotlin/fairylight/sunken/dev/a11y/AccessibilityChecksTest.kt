@@ -83,7 +83,7 @@ class AccessibilityChecksTest {
 
     @Test
     fun setup_vendor_step() = check {
-        val steps = fairylight.sunken.dev.setup.guideSteps(36)
+        val steps = fairylight.sunken.dev.setup.guideSteps(36, VendorFamily.XIAOMI)
         SetupGuideContent(steps, SetupStep.VENDOR, steps.takeWhile { it != SetupStep.VENDOR }.toSet(), false, VendorFamily.XIAOMI, {}, {}, {})
     }
 

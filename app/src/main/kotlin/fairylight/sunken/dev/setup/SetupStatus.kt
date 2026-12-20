@@ -55,9 +55,17 @@ fun nextStep(status: SetupStatus, sdkInt: Int): SetupStep = when {
     else -> SetupStep.READY
 }
 
-/** The steps the setup guide shows on [sdkInt], in order: location only where Android needs it to find devices. */
-fun guideSteps(sdkInt: Int): List<SetupStep> =
-    SetupStep.entries.filter { it != SetupStep.LOCATION || sdkInt <= Build.VERSION_CODES.R }
+/**
+ * The steps the setup guide shows on [sdkInt] and a phone by [vendor], in order: location only where
+ * Android needs it to find devices, the maker's battery setting only on phones that have one.
+ */
+fun guideSteps(sdkInt: Int, vendor: VendorFamily): List<SetupStep> = SetupStep.entries.filter {
+    when (it) {
+        SetupStep.LOCATION -> sdkInt <= Build.VERSION_CODES.R
+        SetupStep.VENDOR -> vendor != VendorFamily.OTHER
+        else -> true
+    }
+}
 
 /** Whether [step] needs nothing more; [SetupStep.READY] once every other step is done. */
 fun SetupStatus.isDone(step: SetupStep, sdkInt: Int): Boolean = when (step) {

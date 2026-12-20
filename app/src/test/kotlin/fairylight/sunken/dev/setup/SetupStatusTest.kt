@@ -87,11 +87,20 @@ class SetupStatusTest {
 
     @Test
     fun the_guide_shows_location_only_up_to_api_30() {
-        assertEquals(SetupStep.entries, guideSteps(30))
+        assertEquals(SetupStep.entries, guideSteps(30, VendorFamily.SAMSUNG))
         assertEquals(
             listOf(SetupStep.PERMISSIONS, SetupStep.BLUETOOTH, SetupStep.BATTERY, SetupStep.VENDOR, SetupStep.READY),
-            guideSteps(31),
+            guideSteps(31, VendorFamily.SAMSUNG),
         )
+    }
+
+    @Test
+    fun the_guide_shows_the_makers_battery_setting_only_on_phones_that_have_one() {
+        assertEquals(
+            listOf(SetupStep.PERMISSIONS, SetupStep.BLUETOOTH, SetupStep.BATTERY, SetupStep.READY),
+            guideSteps(36, VendorFamily.OTHER),
+        )
+        assertTrue(SetupStep.VENDOR in guideSteps(36, VendorFamily.XIAOMI))
     }
 
     @Test

@@ -33,7 +33,7 @@ class SetupScreenTest {
 
     private val calls = mutableListOf<String>()
 
-    private val steps = guideSteps(36)
+    private val steps = guideSteps(36, VendorFamily.SAMSUNG)
 
     /** The guide on [current], with every step before it done unless [done] says otherwise. */
     private fun showStep(

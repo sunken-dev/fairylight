@@ -104,7 +104,7 @@ fun SetupRoute(checker: SetupChecker, settings: SettingsRepository, onBack: (() 
         }
     }
 
-    val steps = guideSteps(Build.VERSION.SDK_INT)
+    val steps = guideSteps(Build.VERSION.SDK_INT, checker.vendor)
     SetupGuideContent(
         steps = steps,
         current = step,
