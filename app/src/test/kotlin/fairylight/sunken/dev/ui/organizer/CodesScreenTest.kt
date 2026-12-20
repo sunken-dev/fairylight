@@ -8,6 +8,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.swipe
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.performTouchInput
 import org.junit.Assert.assertTrue
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -409,7 +410,7 @@ class CodesScreenTest {
         assertClearOfTheCode("NFC is off", "Guest code for Kellerparty")
         assertClearOfTheCode("Turn on", "Guest code for Kellerparty")
 
-        rule.onNodeWithText("Team code").performScrollTo().performClick()
+        rule.onNodeWithText("Team code").performClick()
         nfcButton().performScrollTo().performClick()
         slideToTheEnd("Slide or hold to share")
         assertClearOfTheCode("Sharing by NFC", "Team code for Kellerparty")
@@ -440,10 +441,10 @@ class CodesScreenTest {
         nfcButton().performScrollTo().performClick()
         slideToTheEnd("Slide or hold to share")
 
-        rule.onNodeWithText("Guest code").performScrollTo().performClick()
+        rule.onNodeWithText("Guest code").performClick()
         rule.waitForIdle()
         val offered = fairylight.sunken.dev.nfc.NfcInvite.offered
-        rule.onNodeWithText("Team code").performScrollTo().performClick()
+        rule.onNodeWithText("Team code").performClick()
         rule.waitForIdle()
 
         assertTrue("the guest code instead: ${offered}", offered!!.startsWith("https://fairylight.sunken.dev/e#"))
@@ -451,8 +452,9 @@ class CodesScreenTest {
         nfcButton().assertExists()
     }
 
+    /** A sideways swipe by [dx] starting on the details below the code. */
     private fun swipe(dx: Float) {
-        rule.onNodeWithContentDescription("code for Kellerparty", substring = true).performTouchInput {
+        rule.onNodeWithText("Version 1", substring = true).performScrollTo().performTouchInput {
             swipe(center, center + Offset(dx, 0f), durationMillis = 200)
         }
         rule.waitForIdle()
@@ -476,6 +478,61 @@ class CodesScreenTest {
         rule.onNodeWithText("Guest code").assert(selected)
         swipe(300f)
         rule.onNodeWithContentDescription("Guest code for Kellerparty").assertExists()
+    }
+
+    @Test
+    fun the_team_code_comes_in_under_the_finger_while_dragging() {
+        show()
+        rule.onNodeWithText("Version 1", substring = true).performTouchInput {
+            down(center)
+            moveBy(Offset(-40f, 0f))
+            moveBy(Offset(-60f, 0f))
+        }
+        rule.waitForIdle()
+        val guest = rule.onNodeWithContentDescription("Guest code for Kellerparty").getBoundsInRoot()
+        val team = rule.onNodeWithContentDescription("Team code for Kellerparty").getBoundsInRoot()
+        assertTrue("the team code follows on the right: $guest, $team", team.left > guest.right && team.left < rule.onRoot().getBoundsInRoot().right)
+
+        rule.onRoot().performTouchInput {
+            moveBy(Offset(100f, 0f), delayMillis = 200)
+            up()
+        }
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("Guest code for Kellerparty").assertExists()
+        rule.onNodeWithText("Guest code").assert(selected)
+    }
+
+    @Test
+    fun with_animations_off_a_tab_shows_its_code_at_once() {
+        rule.setContent {
+            FairylightTheme {
+                CompositionLocalProvider(fairylight.sunken.dev.ui.theme.LocalReducedMotion provides true) {
+                    CodesContent(team = team, onShareEntrance = {}, onNewVersion = {})
+                }
+            }
+        }
+        rule.mainClock.autoAdvance = false
+        tapTab("Team code")
+        rule.mainClock.advanceTimeByFrame()
+        rule.mainClock.advanceTimeByFrame()
+
+        rule.onNodeWithContentDescription("Team code for Kellerparty").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Guest code for Kellerparty").assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp")
+    fun dragging_up_scrolls_the_details_and_keeps_the_tab() {
+        showWholeScreen(fontScale = 2f)
+        val version = rule.onNodeWithText("Version 1", substring = true)
+        val before = version.getUnclippedBoundsInRoot()
+
+        version.performTouchInput { swipeUp(startY = bottom - 1f, endY = bottom - 300f, durationMillis = 300) }
+        rule.waitForIdle()
+
+        assertTrue("scrolled up: $before, ${version.getUnclippedBoundsInRoot()}", version.getUnclippedBoundsInRoot().top < before.top - 50.dp)
+        rule.onNodeWithText("Guest code").assert(selected)
+        rule.onNodeWithContentDescription("Team code for Kellerparty").assertDoesNotExist()
     }
 
     @Test
@@ -603,7 +660,9 @@ class CodesScreenTest {
 
     private fun assertBeside(description: String, button: String) {
         val code = rule.onNodeWithContentDescription(description).getBoundsInRoot()
-        val target = rule.onNodeWithText(button).performScrollTo().assertIsDisplayed().getBoundsInRoot()
+        val node = rule.onNodeWithText(button)
+        if (node.getBoundsInRoot().height < node.getUnclippedBoundsInRoot().height - 0.5.dp) node.performScrollTo()
+        val target = node.assertIsDisplayed().getBoundsInRoot()
         assertTrue("$button right of the code: $code, $target", code.right <= target.left)
     }
 
@@ -631,7 +690,7 @@ class CodesScreenTest {
         if (nfc) {
             listOf("Guest code", "Team code", "Share", "Sharing by NFC").forEach { assertInFullBeside("Guest code for Kellerparty", it) }
         }
-        rule.onNodeWithText("Team code").performScrollTo().performClick()
+        rule.onNodeWithText("Team code").performClick()
         assertWholeCodeFillsTheHeight("Team code for Kellerparty")
         rule.onNodeWithText("Anyone with the code acts as the team", substring = true).performScrollTo().assertIsDisplayed()
         assertBeside("Team code for Kellerparty", "Share or print the team code")

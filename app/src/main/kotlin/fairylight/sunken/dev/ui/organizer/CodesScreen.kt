@@ -23,12 +23,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.ui.layout.Layout
-import kotlin.math.abs
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.layout.SubcomposeLayout
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import fairylight.sunken.dev.ui.theme.LocalReducedMotion
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -67,7 +69,6 @@ import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -167,7 +168,10 @@ fun CodesContent(
     nfcOn: Boolean = true,
     onTurnOnNfc: () -> Unit = {},
 ) {
-    var tab by rememberSaveable { mutableIntStateOf(0) }
+    // One page per tab: swiping sideways turns them under the finger, the tabs follow.
+    val pages = rememberPagerState { 2 }
+    val scope = rememberCoroutineScope()
+    val reducedMotion = LocalReducedMotion.current
     var confirming by rememberSaveable { mutableStateOf(false) }
     var sharingTeam by rememberSaveable { mutableStateOf(false) }
     var confirmingNfc by rememberSaveable { mutableStateOf(false) }
@@ -191,16 +195,21 @@ fun CodesContent(
     val expiry = fairylight.sunken.dev.ui.team.dateAndTime(Instant.ofEpochMilli(team.event.expiresAtMillis).atZone(ZoneId.systemDefault()))
     val labels = listOf(stringResource(R.string.codes_entrance), stringResource(R.string.codes_team))
 
-    val isTeam = tab == 1
-    val selectTab = { index: Int ->
-        tab = index
-        teamByNfc = false
+    // The tab in view once a swipe or a tap has come to rest.
+    val shown = pages.settledPage
+    LaunchedEffect(shown) {
+        if (shown == 0) teamByNfc = false
     }
-    if (isTeam) BlockScreenshots()
-    val byNfc = offerByNfc && if (isTeam) teamByNfc else guestByNfc
+    val selectTab = { index: Int ->
+        if (index == 0) teamByNfc = false
+        scope.launch { if (reducedMotion) pages.scrollToPage(index) else pages.animateScrollToPage(index) }
+    }
+    val teamInView by remember { derivedStateOf { pages.currentPage == 1 || pages.currentPageOffsetFraction != 0f } }
+    if (teamInView) BlockScreenshots()
+    val byNfc = offerByNfc && if (shown == 1) teamByNfc else guestByNfc
     if (offerByNfc) {
         // The public guest code while it is on screen; the team code only after its warning and slide.
-        val offered = if (!byNfc) null else if (isTeam) teamText else entranceText
+        val offered = if (!byNfc) null else if (shown == 1) teamText else entranceText
         // Only while the screen is in front: in the background the phone must not hand out codes.
         LifecycleResumeEffect(offered) {
             NfcInvite.offered = offered
@@ -211,7 +220,7 @@ fun CodesContent(
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
             labels.forEachIndexed { index, label ->
                 SegmentedButton(
-                    selected = tab == index,
+                    selected = pages.currentPage == index,
                     onClick = { selectTab(index) },
                     shape = SegmentedButtonDefaults.itemShape(index, labels.size),
                     icon = {},
@@ -219,45 +228,48 @@ fun CodesContent(
             }
         }
     }
-    val code = @Composable { codeModifier: Modifier ->
+    val code = @Composable { page: Int, codeModifier: Modifier ->
+        val isTeam = page == 1
         QrCodeImage(
             matrix = if (isTeam) teamMatrix.value else entranceMatrix,
             contentDescription = stringResource(if (isTeam) R.string.codes_team_description else R.string.codes_entrance_description, team.event.name),
             modifier = codeModifier,
         )
     }
-    val nfc = @Composable {
+    val nfc = @Composable { page: Int ->
         if (offerByNfc) {
+            val isTeam = page == 1
+            val on = if (isTeam) teamByNfc else guestByNfc
             NfcShare(
-                on = byNfc,
+                on = on,
                 nfcOn = nfcOn,
                 onToggle = {
                     when {
-                        byNfc -> if (isTeam) teamByNfc = false else guestByNfc = false
+                        on -> if (isTeam) teamByNfc = false else guestByNfc = false
                         isTeam -> confirmingNfc = true
                         else -> guestByNfc = true
                     }
                 },
                 onTurnOn = onTurnOnNfc,
-                focus = nfcButton,
-                clickLabel = if (isTeam && !byNfc) stringResource(R.string.codes_nfc_read_warning) else null,
+                focus = nfcButton.takeIf { isTeam },
+                clickLabel = if (isTeam && !on) stringResource(R.string.codes_nfc_read_warning) else null,
             )
         }
     }
-    val details = @Composable {
+    val details = @Composable { page: Int ->
         Text(
             stringResource(R.string.codes_info, team.event.version, expiry),
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        if (isTeam) {
+        if (page == 1) {
             WarningBanner(stringResource(R.string.codes_team_warning))
             // One tight group, like the tools on the More tab.
             Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
                 OutlinedButton(onClick = { sharingTeam = true }, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.codes_team_share))
                 }
-                nfc()
+                nfc(page)
                 OutlinedButton(onClick = { confirming = true }, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.codes_new_version))
                 }
@@ -268,32 +280,19 @@ fun CodesContent(
                 FilledTonalButton(onClick = { onShareEntrance(entranceText) }, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.codes_share))
                 }
-                nfc()
+                nfc(page)
             }
         }
     }
-    BoxWithConstraints(modifier.fillMaxSize().swipeBetweenTabs(tab, labels.size, LocalLayoutDirection.current, selectTab)) {
+    BoxWithConstraints(modifier.fillMaxSize()) {
         val room = maxHeight
         if (maxWidth > maxHeight) {
             // Held sideways: the whole code as large as the height allows, everything else beside it.
             // Only below its smallest readable size does the code's side scroll.
             val codeSize = minOf(room - 32.dp, maxWidth / 2, QR_MAX_SIZE).coerceAtLeast(QR_MIN_SIZE)
-            Row(Modifier.fillMaxSize()) {
-                Column(
-                    Modifier.semantics { isTraversalGroup = true }.verticalScroll(rememberScrollState()).heightIn(min = room).padding(16.dp),
-                    verticalArrangement = Arrangement.Center,
-                ) { code(Modifier.size(codeSize)) }
-                Column(
-                    Modifier.weight(1f).semantics { isTraversalGroup = true }.verticalScroll(rememberScrollState()).heightIn(min = room).padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    tabs()
-                    details()
-                }
-            }
+            SidewaysCodes(room = room, codeSize = codeSize, pages = pages, tabs = tabs, code = code, details = details)
         } else {
-            UprightCodes(room = room, tabs = tabs, code = code, details = details)
+            UprightCodes(pages = pages, tabs = tabs, code = code, details = details)
         }
     }
 
@@ -331,60 +330,75 @@ fun CodesContent(
     }
 }
 
-/** A flick at least this far left or right goes to the next or previous tab. */
-private val SWIPE_DISTANCE = 64.dp
-
 /**
- * Swiping sideways anywhere on the screen goes to the tab beside [tab], like turning a page: towards
- * the start of the line moves on to the next tab, towards its end goes back. Vertical scrolling is
- * left alone.
+ * Held sideways: on each page the whole code of [codeSize] on the left, the details on the right
+ * below the [tabs], which stay put while the pages turn. Each side scrolls on its own in [room].
  */
-private fun Modifier.swipeBetweenTabs(tab: Int, count: Int, direction: LayoutDirection, onSelect: (Int) -> Unit): Modifier {
-    val forward = if (direction == LayoutDirection.Rtl) 1f else -1f
-    return pointerInput(tab, count, forward) {
-        var dragged = 0f
-        detectHorizontalDragGestures(
-            onDragStart = { dragged = 0f },
-            onDragEnd = {
-                if (abs(dragged) < SWIPE_DISTANCE.toPx()) return@detectHorizontalDragGestures
-                val next = tab + if (dragged * forward > 0) 1 else -1
-                if (next in 0 until count) onSelect(next)
-            },
-        ) { change, amount ->
-            change.consume()
-            dragged += amount
+@Composable
+private fun SidewaysCodes(
+    room: Dp,
+    codeSize: Dp,
+    pages: PagerState,
+    tabs: @Composable () -> Unit,
+    code: @Composable (page: Int, Modifier) -> Unit,
+    details: @Composable (page: Int) -> Unit,
+) {
+    SubcomposeLayout(Modifier.fillMaxSize()) { constraints ->
+        val margin = 16.dp.roundToPx()
+        val codeColumn = (codeSize + 32.dp).roundToPx()
+        val shownTabs = subcompose(CodesPart.Tabs, tabs).single().measure(Constraints(maxWidth = constraints.maxWidth - codeColumn - 2 * margin))
+        val belowTabs = (shownTabs.height + margin).toDp()
+        val shownPages = subcompose(CodesPart.Pages) {
+            HorizontalPager(pages, Modifier.fillMaxSize()) { page ->
+                Row(Modifier.fillMaxSize()) {
+                    Column(
+                        Modifier.semantics { isTraversalGroup = true }.verticalScroll(rememberScrollState()).heightIn(min = room).padding(16.dp),
+                        verticalArrangement = Arrangement.Center,
+                    ) { code(page, Modifier.size(codeSize)) }
+                    Column(
+                        Modifier.weight(1f).padding(top = belowTabs).semantics { isTraversalGroup = true }.verticalScroll(rememberScrollState()).padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) { details(page) }
+                }
+            }
+        }.single().measure(Constraints.fixed(constraints.maxWidth, constraints.maxHeight))
+        layout(constraints.maxWidth, constraints.maxHeight) {
+            shownPages.place(0, 0)
+            shownTabs.place(codeColumn + margin, margin)
         }
     }
 }
 
+private enum class CodesPart { Tabs, Pages }
+
 /**
- * Upright: the tabs, the code and the details one below the other in [room], scrolling when they do
- * not fit. The code is as wide as the screen allows but no taller than leaves it whole below the
- * tabs, so it shows in full without scrolling; never below its smallest readable size.
+ * Upright: the [tabs], then pages with the code and the details one below the other, each page
+ * scrolling on its own when they do not fit. The code is as wide as the screen allows but no taller
+ * than leaves it whole below the tabs, so it shows in full without scrolling; never below its
+ * smallest readable size.
  */
 @Composable
-private fun UprightCodes(room: Dp, tabs: @Composable () -> Unit, code: @Composable (Modifier) -> Unit, details: @Composable () -> Unit) {
-    Layout(
-        contents = listOf(
-            tabs,
-            { code(Modifier) },
-            { Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp), horizontalAlignment = Alignment.CenterHorizontally) { details() } },
-        ),
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-    ) { (tabsPart, codePart, detailsPart), constraints ->
-        val gap = 16.dp.roundToPx()
-        val loose = constraints.copy(minWidth = 0, minHeight = 0)
-        val shownTabs = tabsPart.single().measure(loose)
-        val byWidth = minOf(constraints.maxWidth, QR_MAX_SIZE.roundToPx())
-        val byHeight = (room - 32.dp).roundToPx() - shownTabs.height - gap
-        val size = minOf(byWidth, maxOf(byHeight, QR_MIN_SIZE.roundToPx()))
-        val shownCode = codePart.single().measure(Constraints.fixed(size, size))
-        val shownDetails = detailsPart.single().measure(loose)
-        val height = shownTabs.height + gap + size + gap + shownDetails.height
-        layout(constraints.maxWidth, maxOf(height, constraints.minHeight)) {
-            shownTabs.place(0, 0)
-            shownCode.place((constraints.maxWidth - size) / 2, shownTabs.height + gap)
-            shownDetails.place(0, shownTabs.height + gap + size + gap)
+private fun UprightCodes(
+    pages: PagerState,
+    tabs: @Composable () -> Unit,
+    code: @Composable (page: Int, Modifier) -> Unit,
+    details: @Composable (page: Int) -> Unit,
+) {
+    Column(Modifier.fillMaxSize()) {
+        Box(Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp)) { tabs() }
+        BoxWithConstraints(Modifier.weight(1f)) {
+            val size = minOf(maxWidth - 32.dp, QR_MAX_SIZE, (maxHeight - 32.dp).coerceAtLeast(QR_MIN_SIZE))
+            HorizontalPager(pages, Modifier.fillMaxSize(), verticalAlignment = Alignment.Top) { page ->
+                Column(
+                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    code(page, Modifier.size(size))
+                    details(page)
+                }
+            }
         }
     }
 }
@@ -398,7 +412,7 @@ private fun UprightCodes(room: Dp, tabs: @Composable () -> Unit, code: @Composab
  * does not simply switch.
  */
 @Composable
-private fun NfcShare(on: Boolean, nfcOn: Boolean, onToggle: () -> Unit, onTurnOn: () -> Unit, focus: FocusRequester, clickLabel: String? = null) {
+private fun NfcShare(on: Boolean, nfcOn: Boolean, onToggle: () -> Unit, onTurnOn: () -> Unit, focus: FocusRequester?, clickLabel: String? = null) {
     val turnOnDescription = stringResource(R.string.codes_nfc_turn_on_description)
     val state = stringResource(if (on) R.string.codes_nfc_state_on else R.string.codes_nfc_state_off)
     Column(Modifier.fillMaxWidth()) {
@@ -409,7 +423,7 @@ private fun NfcShare(on: Boolean, nfcOn: Boolean, onToggle: () -> Unit, onTurnOn
             } else {
                 ButtonDefaults.outlinedButtonColors()
             },
-            modifier = Modifier.fillMaxWidth().focusRequester(focus).semantics {
+            modifier = Modifier.fillMaxWidth().then(if (focus != null) Modifier.focusRequester(focus) else Modifier).semantics {
                 role = Role.Switch
                 toggleableState = ToggleableState(on)
                 stateDescription = state
