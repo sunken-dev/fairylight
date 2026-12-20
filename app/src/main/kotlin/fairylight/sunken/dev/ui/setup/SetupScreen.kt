@@ -58,6 +58,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import fairylight.sunken.dev.ui.theme.LocalReducedMotion
 import kotlinx.coroutines.launch
 import androidx.compose.ui.platform.testTag
@@ -123,12 +126,16 @@ fun SetupGuideContent(
                 )
                 Column(Modifier.padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     StepDots(pages, inView = pager.currentPage, done)
-                    // Screen readers turn the pages from here, as swiping does.
+                    // Screen readers turn the pages from here, as swiping does, and hear the step they land on.
+                    val count = stringResource(R.string.setup_step_of, stepNumber, pages.size)
+                    val title = stringResource(stepContent(inView, permissionsPermanentlyDenied).title)
                     Text(
-                        stringResource(R.string.setup_step_of, stepNumber, pages.size),
+                        count,
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.semantics {
+                            contentDescription = "$count, $title"
+                            liveRegion = LiveRegionMode.Polite
                             customActions = buildList {
                                 if (pager.currentPage > 0) add(CustomAccessibilityAction(previousLabel) { turnTo(pager.currentPage - 1); true })
                                 if (pager.currentPage < pages.lastIndex) add(CustomAccessibilityAction(nextLabel) { turnTo(pager.currentPage + 1); true })

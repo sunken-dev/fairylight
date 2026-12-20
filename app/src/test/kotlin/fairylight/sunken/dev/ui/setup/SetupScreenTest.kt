@@ -12,7 +12,10 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.onNodeWithTag
@@ -234,6 +237,17 @@ class SetupScreenTest {
         rule.onNodeWithText("Nearby devices").assertIsDisplayed()
         customAction("Step 1 of 4", "Next step")
         rule.onNodeWithText("Bluetooth").assertIsDisplayed()
+    }
+
+    @Test
+    fun screen_readers_hear_the_step_they_turned_to() {
+        showStep(SetupStep.BLUETOOTH)
+
+        customAction("Step 2 of 4", "Previous step")
+
+        rule.onNodeWithText("Step 1 of 4")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
+            .assert(hasContentDescription("Step 1 of 4, Nearby devices"))
     }
 
     @Test
