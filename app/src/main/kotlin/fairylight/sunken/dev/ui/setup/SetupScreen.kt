@@ -3,6 +3,7 @@ package fairylight.sunken.dev.ui.setup
 import fairylight.sunken.dev.ui.common.StickyBar
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -15,7 +16,6 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -41,14 +41,45 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import fairylight.sunken.dev.ui.common.IconBadge
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import fairylight.sunken.dev.ui.theme.LocalReducedMotion
+import kotlinx.coroutines.launch
+import androidx.compose.ui.platform.testTag
 import fairylight.sunken.dev.R
 import fairylight.sunken.dev.setup.SetupStep
 import fairylight.sunken.dev.setup.VendorFamily
 
-/** One setup step: a title, one sentence and one main button (plan: setup guide). */
+/**
+ * The setup guide (plan: setup guide): one page per step with a title, one sentence and one main
+ * button. It opens on [current], the first step still to do, and follows it as steps get done.
+ * Swiping sideways shows the other steps, each marked done or still to do; only [current] offers
+ * its buttons, the others lead back to it. "You're ready" is the last page once reached.
+ */
 @Composable
-fun SetupStepContent(
-    step: SetupStep,
+fun SetupGuideContent(
+    steps: List<SetupStep>,
+    current: SetupStep,
+    done: Set<SetupStep>,
     permissionsPermanentlyDenied: Boolean,
     vendor: VendorFamily,
     onPrimary: () -> Unit,
@@ -58,9 +89,27 @@ fun SetupStepContent(
     /** Opened on top of another screen (Settings, a warning's Fix): a back arrow leads there. */
     onBack: (() -> Unit)? = null,
 ) {
-    val content = stepContent(step, permissionsPermanentlyDenied)
-    val stepNumber = step.ordinal + 1
-    val steps = SetupStep.entries.size
+    val pages = remember(steps, current) { if (current == SetupStep.READY) steps else steps - SetupStep.READY }
+    val currentPage = pages.indexOf(current).coerceAtLeast(0)
+    val pager = rememberPagerState(initialPage = currentPage) { pages.size }
+    val scope = rememberCoroutineScope()
+    val reducedMotion = LocalReducedMotion.current
+    val turnTo = { page: Int ->
+        scope.launch { if (reducedMotion) pager.scrollToPage(page) else pager.animateScrollToPage(page) }
+    }
+    // When a step gets done, the guide moves on to the next one, wherever the pages were.
+    var followedPage by rememberSaveable { mutableIntStateOf(currentPage) }
+    LaunchedEffect(currentPage) {
+        if (currentPage != followedPage) {
+            followedPage = currentPage
+            turnTo(currentPage)
+        }
+    }
+    // The page a swipe ended on: the step count and the bottom button do not change mid-drag.
+    val inView = pages[pager.settledPage.coerceIn(pages.indices)]
+    val stepNumber = pages.indexOf(inView) + 1
+    val previousLabel = stringResource(R.string.setup_previous_step)
+    val nextLabel = stringResource(R.string.setup_next_step)
     // Same frame as the other screens: title bar with the progress right under it, the step in
     // the middle, and its buttons at the bottom.
     Scaffold(
@@ -77,53 +126,118 @@ fun SetupStepContent(
                     },
                 )
                 Column(Modifier.padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    LinearProgressIndicator(progress = { stepNumber.toFloat() / steps }, modifier = Modifier.fillMaxWidth().clearAndSetSemantics {})
+                    StepDots(pages, inView = pager.currentPage, done)
+                    // Screen readers turn the pages from here, as swiping does, and hear the step they land on.
+                    val count = stringResource(R.string.setup_step_of, stepNumber, pages.size)
+                    val title = stringResource(stepContent(inView, permissionsPermanentlyDenied).title)
                     Text(
-                        stringResource(R.string.setup_step_of, stepNumber, steps),
+                        count,
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.semantics {
+                            contentDescription = "$count, $title"
+                            liveRegion = LiveRegionMode.Polite
+                            customActions = buildList {
+                                if (pager.currentPage > 0) add(CustomAccessibilityAction(previousLabel) { turnTo(pager.currentPage - 1); true })
+                                if (pager.currentPage < pages.lastIndex) add(CustomAccessibilityAction(nextLabel) { turnTo(pager.currentPage + 1); true })
+                            }
+                        },
                     )
                 }
             }
         },
         bottomBar = {
             StickyBar {
-                if (step == SetupStep.PERMISSIONS && permissionsPermanentlyDenied) {
-                    BigButton(stringResource(R.string.setup_open_app_settings), onOpenAppSettings)
-                } else {
-                    BigButton(stringResource(content.action), onPrimary)
+                when {
+                    inView != current -> BigButton(stringResource(R.string.setup_go_to_step, steps.indexOf(current) + 1), { turnTo(currentPage) })
+                    current == SetupStep.PERMISSIONS && permissionsPermanentlyDenied ->
+                        BigButton(stringResource(R.string.setup_open_app_settings), onOpenAppSettings)
+                    else -> BigButton(stringResource(stepContent(current, permissionsPermanentlyDenied).action), onPrimary)
                 }
-                if (step == SetupStep.VENDOR) {
+            }
+        },
+    ) { padding ->
+        HorizontalPager(pager, Modifier.padding(padding).fillMaxSize().testTag(PAGES)) { page ->
+            val step = pages[page]
+            StepPage(step, done = step in done, permissionsPermanentlyDenied, vendor) {
+                // On the page, not in the bar, so the bar keeps its height on every page.
+                if (step == SetupStep.VENDOR && step == current) {
                     OutlinedButton(onClick = onOpenAppSettings, modifier = Modifier.fillMaxWidth()) {
                         Text(stringResource(R.string.setup_open_app_settings))
                     }
                     TextButton(onClick = onOpenHelp) { Text(stringResource(R.string.setup_vendor_help)) }
                 }
             }
-        },
-    ) { padding ->
-        // Centred both ways; scrolls when the text does not fit (long texts, large fonts).
-        CenteredColumn(Modifier.padding(padding), spacing = 16.dp) {
-            IconBadge(
-                content.icon,
-                container = MaterialTheme.colorScheme.primaryContainer,
-                content = MaterialTheme.colorScheme.primary,
-                size = 72.dp,
-            )
-            Text(
-                stringResource(content.title),
-                style = MaterialTheme.typography.titleLarge,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.semantics { heading() },
-            )
-            Text(
-                stringResource(content.text),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
-            if (step == SetupStep.VENDOR) VendorInstructions(vendor)
         }
+    }
+}
+
+/** One step's page, centred both ways; scrolls when the text does not fit (long texts, large fonts). */
+@Composable
+private fun StepPage(
+    step: SetupStep,
+    done: Boolean,
+    permissionsPermanentlyDenied: Boolean,
+    vendor: VendorFamily,
+    actions: @Composable ColumnScope.() -> Unit,
+) {
+    val content = stepContent(step, permissionsPermanentlyDenied)
+    CenteredColumn(spacing = 16.dp) {
+        IconBadge(
+            content.icon,
+            container = MaterialTheme.colorScheme.primaryContainer,
+            content = MaterialTheme.colorScheme.primary,
+            size = 72.dp,
+        )
+        Text(
+            stringResource(content.title),
+            style = MaterialTheme.typography.titleLarge,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.semantics { heading() },
+        )
+        if (step != SetupStep.READY) StepState(done)
+        Text(
+            stringResource(content.text),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+        if (step == SetupStep.VENDOR) VendorInstructions(vendor)
+        actions()
+    }
+}
+
+/**
+ * One dot per page, filled once its step is done; the page in view is drawn wide and follows the
+ * finger. Shows at a glance that the guide can be swiped. Hidden from screen readers: the step count
+ * and each page say the same in words.
+ */
+@Composable
+private fun StepDots(pages: List<SetupStep>, inView: Int, done: Set<SetupStep>) {
+    val doneColor = MaterialTheme.colorScheme.primary
+    val toDoColor = MaterialTheme.colorScheme.onSurfaceVariant
+    Row(Modifier.clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        pages.forEachIndexed { page, step ->
+            Box(
+                Modifier
+                    .size(width = if (page == inView) 24.dp else 8.dp, height = 8.dp)
+                    .then(if (step in done) Modifier.background(doneColor, CircleShape) else Modifier.border(1.5.dp, toDoColor, CircleShape)),
+            )
+        }
+    }
+}
+
+/** "Done" with a tick, or "Still to do". */
+@Composable
+private fun StepState(done: Boolean) {
+    val color = if (done) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (done) Icon(Icons.Filled.Check, contentDescription = null, tint = color, modifier = Modifier.size(18.dp))
+        Text(
+            stringResource(if (done) R.string.setup_step_done else R.string.setup_step_to_do),
+            style = MaterialTheme.typography.labelLarge,
+            color = color,
+        )
     }
 }
 
@@ -145,6 +259,8 @@ private fun VendorInstructions(vendor: VendorFamily) {
         Text(stringResource(path), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(16.dp))
     }
 }
+
+internal const val PAGES = "setup_pages"
 
 private class StepContent(val icon: ImageVector, val title: Int, val text: Int, val action: Int)
 

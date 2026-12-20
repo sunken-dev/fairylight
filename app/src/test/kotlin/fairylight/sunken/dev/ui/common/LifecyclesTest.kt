@@ -38,7 +38,8 @@ class LifecyclesTest {
         owner.registry.currentState = Lifecycle.State.STARTED
         backgroundScope.launch { owner.lifecycle.everyWhileStarted(periodMillis = 1_000) { runs++ } }
         runCurrent()
-        advanceTimeBy(1_001)
+        val runsAtStart = runs
+        advanceTimeBy(2_001)
         val runsWhileStarted = runs
 
         owner.registry.currentState = Lifecycle.State.CREATED
@@ -46,9 +47,13 @@ class LifecyclesTest {
         val runsWhileStopped = runs
         owner.registry.currentState = Lifecycle.State.STARTED
         runCurrent()
+        val runsComingBack = runs
+        advanceTimeBy(1_001)
 
+        assertEquals("nothing at once", 0, runsAtStart)
         assertEquals(2, runsWhileStarted)
         assertEquals(2, runsWhileStopped)
-        assertEquals("coming back runs it at once", 3, runs)
+        assertEquals("coming back waits a period", 2, runsComingBack)
+        assertEquals(3, runs)
     }
 }

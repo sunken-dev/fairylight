@@ -86,6 +86,50 @@ class SetupStatusTest {
     }
 
     @Test
+    fun the_guide_shows_location_only_up_to_api_30() {
+        assertEquals(SetupStep.entries, guideSteps(30, VendorFamily.SAMSUNG))
+        assertEquals(
+            listOf(SetupStep.PERMISSIONS, SetupStep.BLUETOOTH, SetupStep.BATTERY, SetupStep.VENDOR, SetupStep.READY),
+            guideSteps(31, VendorFamily.SAMSUNG),
+        )
+    }
+
+    @Test
+    fun the_guide_shows_the_makers_battery_setting_only_on_phones_that_have_one() {
+        assertEquals(
+            listOf(SetupStep.PERMISSIONS, SetupStep.BLUETOOTH, SetupStep.BATTERY, SetupStep.READY),
+            guideSteps(36, VendorFamily.OTHER),
+        )
+        assertTrue(SetupStep.VENDOR in guideSteps(36, VendorFamily.XIAOMI))
+    }
+
+    @Test
+    fun each_step_is_done_on_its_own() {
+        val status = ok.copy(missingPermissions = listOf("x"), batteryUnrestricted = false)
+        assertFalse(status.isDone(SetupStep.PERMISSIONS, 37))
+        assertTrue(status.isDone(SetupStep.LOCATION, 37))
+        assertTrue(status.isDone(SetupStep.BLUETOOTH, 37))
+        assertFalse(status.isDone(SetupStep.BATTERY, 37))
+        assertTrue(status.isDone(SetupStep.VENDOR, 37))
+        assertFalse(ok.copy(vendorStepNeeded = true).isDone(SetupStep.VENDOR, 37))
+        assertFalse(ok.copy(bluetoothOn = false).isDone(SetupStep.BLUETOOTH, 37))
+        assertFalse(ok.copy(locationOn = false).isDone(SetupStep.LOCATION, 30))
+    }
+
+    @Test
+    fun location_needs_nothing_where_android_does_not_ask_for_it() {
+        assertTrue(ok.copy(locationOn = false).isDone(SetupStep.LOCATION, 31))
+    }
+
+    @Test
+    fun ready_is_done_once_nothing_else_is_missing() {
+        assertTrue(ok.isDone(SetupStep.READY, 37))
+        assertTrue(ok.copy(locationOn = false).isDone(SetupStep.READY, 31))
+        assertFalse(ok.copy(locationOn = false).isDone(SetupStep.READY, 30))
+        assertFalse(ok.copy(vendorStepNeeded = true).isDone(SetupStep.READY, 37))
+    }
+
+    @Test
     fun vendor_list_case_insensitive() {
         assertTrue(vendorNeedsExtraStep("samsung"))
         assertTrue(vendorNeedsExtraStep("Xiaomi"))

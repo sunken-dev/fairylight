@@ -47,8 +47,8 @@
     <string name="tutorial_keep">Keep trying</string>
     <string name="tutorial_finish">Finish</string>
     <string name="welcome_title">Hold the firefly\nand get help.</string>
-    <string name="welcome_text">Feeling unsafe or need support? The awareness team comes to you.</string>
-    <string name="welcome_start">Start</string>
+    <string name="welcome_text">The awareness team comes to you.</string>
+    <string name="welcome_start">Start setup</string>
     <string name="setup_permissions_title">Nearby devices</string>
     <string name="setup_permissions_text">Fairylight passes your alert on to the team through Fairylight devices nearby.</string>
     <string name="setup_permissions_denied">A permission is off. Turn it on in the app settings.</string>
@@ -65,7 +65,7 @@
     <string name="setup_battery_action">Allow</string>
     <string name="setup_vendor_title">Your phone\'s battery setting</string>
     <string name="setup_vendor_text">Your phone has its own battery saver. Change this too:</string>
-    <string name="setup_vendor_action">Done</string>
+    <string name="setup_vendor_action">I changed it</string>
     <string name="setup_vendor_help">More help on dontkillmyapp.com</string>
     <string name="vendor_samsung">Samsung: Settings › Apps › Fairylight › Battery › Unrestricted.</string>
     <string name="vendor_xiaomi">Xiaomi, Redmi, POCO: Settings › Apps › Fairylight › Battery saver › No restrictions. Also turn on Autostart.</string>
@@ -564,6 +564,11 @@
     <string name="sighting_where_by">%1$s · by %2$s</string>
     <string name="missing_reported_by">Reported by %1$s</string>
     <string name="setup_step_of">Step %1$d of %2$d</string>
+    <string name="setup_step_done">Done</string>
+    <string name="setup_step_to_do">Still to do</string>
+    <string name="setup_go_to_step">Go to step %1$d</string>
+    <string name="setup_previous_step">Previous step</string>
+    <string name="setup_next_step">Next step</string>
     <string name="public_alert_showing_hint">Shown right now on every guest phone of this event. Remove one to take it off all of them.</string>
     <string name="settings_group_alerts">Alerts</string>
     <string name="settings_ring_silent">Ring in silent mode</string>

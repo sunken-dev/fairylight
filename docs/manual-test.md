@@ -13,10 +13,11 @@ Record device model, Android version and app version for every run.
 ## First start
 
 - [ ] Splash shows the Fairylight icon on the night background; the launcher icon is not clipped (round, squircle and themed/monochrome icon).
-- [ ] Welcome → Start → setup guide shows one sentence and one main button per step.
+- [ ] Welcome → Start setup → setup guide shows one sentence and one main button per step.
+- [ ] Setup guide: swiping sideways shows the other steps, each marked Done or Still to do, and stops at the first and last step; "Go to step N" leads back to the current one. The dots under the title show one dot per step, filled when done, the wide one follows the finger; the count says "of 4" (or "of 3" on a phone without its own battery saver) until "You're ready" is reached. With TalkBack, the step count offers Previous step / Next step, and after each one TalkBack says the new step, e.g. "Step 1 of 4, Nearby devices".
 - [ ] Each step opens the right Android dialog or settings page and the guide moves on when you come back.
 - [ ] Deny the permission twice: the guide offers "Open app settings" and explains why.
-- [ ] Vendor step: the menu path shown matches the phone (paths are unverified assumptions; note corrections).
+- [ ] Vendor step: the menu path shown matches the phone (paths are unverified assumptions; note corrections). "Open app settings" and the help link sit on the step's page; "I changed it" moves on. A Google phone never shows this step.
 - [ ] "You're ready" leads to the start screen, which asks once **Take a quick tour?**; **Start tour** opens the guest tour, **Not now** never asks again (until a tour version is raised). The start screen only offers **Scan the code**; organizing is in Settings.
 - [ ] Joining as a team member the first time (after setting the name) asks once for the **team tour**.
 - [ ] Settings › Help has **Guest tour**; team phones also have **Team tour**.

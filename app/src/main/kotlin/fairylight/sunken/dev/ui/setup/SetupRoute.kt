@@ -21,8 +21,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.core.app.ActivityCompat
-import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fairylight.sunken.dev.settings.SettingsRepository
@@ -31,10 +31,15 @@ import fairylight.sunken.dev.setup.DONT_KILL_MY_APP_URL
 import fairylight.sunken.dev.setup.SetupChecker
 import fairylight.sunken.dev.setup.SetupStatus
 import fairylight.sunken.dev.setup.SetupStep
+import fairylight.sunken.dev.setup.guideSteps
+import fairylight.sunken.dev.setup.isDone
 import fairylight.sunken.dev.setup.nextStep
 import kotlinx.coroutines.launch
 
-/** Current setup status, re-checked on every resume and every minute while the app is in front. */
+/**
+ * Current setup status, read from Android each time the window gains focus (back from the system
+ * settings, after the notification shade or a pop-up over the app) and every minute while the app is in front.
+ */
 class SetupStatusHolder(private val checker: SetupChecker) {
     var status by mutableStateOf<SetupStatus?>(null)
         private set
@@ -45,6 +50,11 @@ class SetupStatusHolder(private val checker: SetupChecker) {
         status = checker.status(vendorStepConfirmed)
     }
 
+    /** Reads the status again unless nothing can have changed: only the window lost focus. */
+    fun refreshIfStale(windowFocused: Boolean, vendorStepConfirmed: Boolean) {
+        if (windowFocused || status == null || vendorStepConfirmed != vendorConfirmed) refresh(vendorStepConfirmed)
+    }
+
     val step: SetupStep get() = status?.let { nextStep(it, Build.VERSION.SDK_INT) } ?: SetupStep.READY
 }
 
@@ -52,9 +62,9 @@ class SetupStatusHolder(private val checker: SetupChecker) {
 fun rememberSetupStatus(checker: SetupChecker, settings: SettingsRepository): SetupStatusHolder {
     val holder = remember(checker) { SetupStatusHolder(checker) }
     val vendorConfirmed by settings.vendorStepConfirmed.collectAsStateWithLifecycle(initialValue = false)
-    LifecycleResumeEffect(holder, vendorConfirmed) {
-        holder.refresh(vendorConfirmed)
-        onPauseOrDispose { }
+    val windowFocused = LocalWindowInfo.current.isWindowFocused
+    LaunchedEffect(holder, vendorConfirmed, windowFocused) {
+        holder.refreshIfStale(windowFocused, vendorConfirmed)
     }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(holder, vendorConfirmed, lifecycle) {
@@ -74,13 +84,14 @@ fun SetupRoute(checker: SetupChecker, settings: SettingsRepository, onBack: (() 
     val step = holder.step
     var askedForPermissions by rememberSaveable { mutableStateOf(false) }
 
+    // Read at once, with the answer: the focus that follows would come a frame after askedForPermissions,
+    // and the old status would briefly count the just-granted permissions as denied for good.
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         askedForPermissions = true
         holder.refresh()
     }
-    val settingsLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        holder.refresh()
-    }
+    // Coming back from the system settings gives the window focus again, which reads the status.
+    val settingsLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {}
     val permanentlyDenied = activity != null &&
         permissionsDeniedForGood(askedForPermissions, status.missingPermissions) { ActivityCompat.shouldShowRequestPermissionRationale(activity, it) }
 
@@ -94,8 +105,12 @@ fun SetupRoute(checker: SetupChecker, settings: SettingsRepository, onBack: (() 
         }
     }
 
-    SetupStepContent(
-        step = step,
+    val steps = remember(checker) { guideSteps(Build.VERSION.SDK_INT, checker.vendor) }
+    val done = remember(steps, status) { steps.filterTo(mutableSetOf()) { status.isDone(it, Build.VERSION.SDK_INT) } }
+    SetupGuideContent(
+        steps = steps,
+        current = step,
+        done = done,
         permissionsPermanentlyDenied = permanentlyDenied,
         vendor = checker.vendor,
         onPrimary = {
