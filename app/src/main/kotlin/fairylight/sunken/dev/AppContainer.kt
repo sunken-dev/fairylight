@@ -182,7 +182,12 @@ class AppContainer(
         return Wifi(link, WifiAwareRunner(context.applicationContext, link, settings.wifiRangeExtender, appScope, log = radioLog("wifi")))
     }
 
-    private val wifi: Wifi<*> = wifiOver(wifiPort ?: AndroidAwarePort(context.applicationContext, radioLog("wifi")), context)
+    private val androidWifiPort: AndroidAwarePort? = if (wifiPort == null) AndroidAwarePort(context.applicationContext, radioLog("wifi")) else null
+
+    private val wifi: Wifi<*> = wifiOver(wifiPort ?: checkNotNull(androidWifiPort), context)
+
+    /** The live Wi-Fi Aware sessions of this phone's own port; null with a port given for tests. */
+    fun wifiSessions(): fairylight.sunken.dev.wifi.AwareSessions? = androidWifiPort?.sessions
 
     /** The mesh's Wi-Fi radio, beside [radio]; idle until [wifiRunner] (or a test) starts it. */
     val wifiLink: AwareLink<*> get() = wifi.link
