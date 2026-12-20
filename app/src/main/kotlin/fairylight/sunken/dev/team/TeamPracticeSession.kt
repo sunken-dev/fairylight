@@ -36,6 +36,8 @@ class TeamPracticeSession(
     zones: List<String>,
     /** What this phone goes by in practice, in the phone's language. */
     fallbackName: String,
+    /** The name this phone uses for reports; [fallbackName] while it has none. */
+    reporterName: () -> String? = { null },
     wallClock: () -> Long = System::currentTimeMillis,
 ) : AutoCloseable {
     private val job = SupervisorJob(parent.coroutineContext[Job])
@@ -54,7 +56,7 @@ class TeamPracticeSession(
             zones = zones,
         ),
     )
-    val session = TeamSession(team, teamNode, scope, clock, reporterName = { null }, fallbackName = { fallbackName }, wallClock = wallClock)
+    val session = TeamSession(team, teamNode, scope, clock, reporterName = reporterName, fallbackName = { fallbackName }, wallClock = wallClock)
 
     val step: StateFlow<TeamTutorialStep> = combine(session.inbox.alerts, session.sightings.entries) { alerts, sightings ->
         val alert = alerts.firstOrNull()

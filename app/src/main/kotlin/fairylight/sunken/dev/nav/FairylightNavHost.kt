@@ -34,6 +34,7 @@ import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import fairylight.sunken.dev.AppContainer
 import fairylight.sunken.dev.R
+import fairylight.sunken.dev.profile.ProfileState
 import fairylight.sunken.dev.ui.debug.DebugReader
 import fairylight.sunken.dev.ui.debug.DebugScreen
 import fairylight.sunken.dev.ui.codes.shareEntranceQr
@@ -224,7 +225,10 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                 val eventName = stringResource(R.string.team_tour_event_name)
                 val zones = stringArrayResource(R.array.team_tour_zones).toList()
                 val fallbackName = stringResource(R.string.team_fallback_name)
-                val holder = viewModel { TeamPracticeHolder(TeamPracticeSession(container.appScope, container.clock, eventName, zones, fallbackName)) }
+                val holder = viewModel { TeamPracticeHolder(TeamPracticeSession(
+                    container.appScope, container.clock, eventName, zones, fallbackName,
+                    reporterName = { (container.userProfileState.value as? ProfileState.Loaded)?.profile?.display },
+                )) }
                 val practiceVm = viewModel(key = "team-practice") {
                     TeamViewModel(
                         sessions = MutableStateFlow(holder.practice.session),
