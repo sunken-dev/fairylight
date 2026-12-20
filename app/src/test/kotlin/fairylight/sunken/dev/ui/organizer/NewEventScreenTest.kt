@@ -320,8 +320,30 @@ class NewEventScreenTest {
     @Test
     @org.robolectric.annotation.Config(qualifiers = "w914dp-h411dp-land")
     @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun held_sideways_the_end_date_opens_as_a_typed_date_of_the_chosen_day_above_the_buttons() {
+        openEndPicker(hasText("1970", substring = true))
+
+        val cancel = rule.onNodeWithText("Cancel").assertIsDisplayed().getBoundsInRoot()
+        val typed = rule.onNode(hasSetTextAction() and hasAnyAncestor(isDialog()) and hasText("01/01/1970", substring = true)).assertIsDisplayed().getBoundsInRoot()
+        assertTrue("$typed above $cancel", typed.bottom <= cancel.top)
+        rule.onNode(hasContentDescription("Switch to calendar input mode")).assertIsDisplayed()
+    }
+
+    @Test
+    @org.robolectric.annotation.Config(qualifiers = "w411dp-h914dp-port")
+    fun upright_the_end_date_opens_as_a_calendar() {
+        openEndPicker(hasText("1970", substring = true))
+
+        rule.onNode(hasText("January 1, 1970", substring = true) and hasClickAction()).assertIsDisplayed()
+        rule.onNode(hasSetTextAction() and hasAnyAncestor(isDialog())).assertDoesNotExist()
+    }
+
+    @Test
+    @org.robolectric.annotation.Config(qualifiers = "w914dp-h411dp-land")
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
     fun held_sideways_the_last_week_of_the_month_scrolls_clear_of_the_date_buttons() {
         openEndPicker(hasText("1970", substring = true))
+        rule.onNode(hasContentDescription("Switch to calendar input mode")).performClick()
 
         val cancel = rule.onNodeWithText("Cancel").assertIsDisplayed().getBoundsInRoot()
         val calendar = rule.onNode(hasScrollAction() and hasAnyChild(hasText("Select date")))
