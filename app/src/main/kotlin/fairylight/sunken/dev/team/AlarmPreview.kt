@@ -31,8 +31,11 @@ class AlarmPreview(private val context: Context) {
                 setAudioAttributes(ATTRIBUTES)
                 setDataSource(context, AlertRinger.appSound(context))
                 setOnPreparedListener { it.start() }
-                setOnCompletionListener { stop() }
-                setOnErrorListener { _, _, _ -> stop(); true }
+                setOnCompletionListener { this@AlarmPreview.stop() }
+                setOnErrorListener { _, _, _ ->
+                    this@AlarmPreview.stop()
+                    true
+                }
                 prepareAsync()
             }
         } catch (_: Exception) {

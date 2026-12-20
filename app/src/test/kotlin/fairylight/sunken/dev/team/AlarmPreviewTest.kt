@@ -68,6 +68,13 @@ class AlarmPreviewTest {
         assertFalse(preview.playing.value)
     }
 
+    private val players = mutableListOf<ShadowMediaPlayer>()
+
+    @Before
+    fun collectPlayers() {
+        ShadowMediaPlayer.setCreateListener { _, shadow -> players += shadow }
+    }
+
     @Test
     fun the_preview_ends_by_itself_when_the_sound_has_played() {
         val context = ApplicationProvider.getApplicationContext<Context>()
@@ -77,8 +84,7 @@ class AlarmPreviewTest {
         preview.play()
         shadowOf(Looper.getMainLooper()).idle()
         assertTrue(preview.playing.value)
-        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(3))
-        preview.progress()
+        players.single().invokeCompletionListener()
         assertFalse(preview.playing.value)
         assertEquals(0, audio.getStreamVolume(AudioManager.STREAM_ALARM))
     }
@@ -89,5 +95,13 @@ class AlarmPreviewTest {
         preview.play()
         preview.play()
         preview.stop()
+    }
+
+    @Test
+    fun a_sound_that_cannot_play_ends_the_preview() {
+        val preview = AlarmPreview(ApplicationProvider.getApplicationContext())
+        preview.play()
+        players.single().invokeErrorListener(android.media.MediaPlayer.MEDIA_ERROR_UNKNOWN, 0)
+        assertFalse(preview.playing.value)
     }
 }
