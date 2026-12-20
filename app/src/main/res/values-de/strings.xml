@@ -561,7 +561,6 @@
     <string name="missing_reported_by">Gemeldet von %1$s</string>
     <string name="setup_step_of">Schritt %1$d von %2$d</string>
     <string name="public_alert_showing_hint">Wird gerade auf allen Gäste-Handys dieser Veranstaltung gezeigt. Entferne eine, um sie überall zu entfernen.</string>
-    <string name="ringing_channel_vibrate">Alarme fürs Team (nur Vibration)</string>
     <string name="settings_group_alerts">Alarme</string>
     <string name="settings_ring_silent">Auch im Lautlos-Modus klingeln</string>
     <string name="settings_ring_silent_summary">Klingelt auch, wenn das Handy lautlos ist.</string>

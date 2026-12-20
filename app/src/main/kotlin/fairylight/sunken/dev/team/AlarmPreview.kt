@@ -90,9 +90,6 @@ class AlarmPreview(private val context: Context) {
     }
 
     companion object {
-        val ATTRIBUTES: AudioAttributes = AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_ALARM)
-            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-            .build()
+        val ATTRIBUTES: AudioAttributes = AlertRinger.ALARM
     }
 }
