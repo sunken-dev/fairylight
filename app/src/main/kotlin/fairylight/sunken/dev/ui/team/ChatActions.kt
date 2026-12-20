@@ -69,14 +69,26 @@ import fairylight.core.team.Reaction
 import fairylight.sunken.dev.R
 
 /**
- * Where the long-press popup goes, in window pixels: [gap] above [anchor] (the held message), or
- * below it when it would reach above [top]; lined up with the message's right edge when [atEnd],
- * its left edge otherwise; always inside [window].
+ * Where the long-press popup goes, in window pixels. Where it fits beside [anchor] (the held message),
+ * on the side towards the middle, it sits there [gap] away, centred on the message's row, so it covers
+ * no other message (a phone held sideways). Otherwise [gap] above the message, or below it when it would
+ * reach above [top], lined up with the message's right edge when [atEnd], its left edge otherwise.
+ * Always inside [window] and below [top].
  */
 internal fun popupPosition(anchor: IntRect, popup: IntSize, window: IntSize, gap: Int, top: Int, atEnd: Boolean): IntOffset {
-    val x = if (atEnd) anchor.right - popup.width else anchor.left
+    val besideX = if (atEnd) anchor.left - gap - popup.width else anchor.right + gap
+    val fitsBeside = besideX >= 0 && besideX + popup.width <= window.width
+    val x = when {
+        fitsBeside -> besideX
+        atEnd -> anchor.right - popup.width
+        else -> anchor.left
+    }
     val above = anchor.top - gap - popup.height
-    val y = if (above >= top) above else anchor.bottom + gap
+    val y = when {
+        fitsBeside -> maxOf(top, anchor.center.y - popup.height / 2)
+        above >= top -> above
+        else -> anchor.bottom + gap
+    }
     return IntOffset(x.coerceIn(0, maxOf(0, window.width - popup.width)), y.coerceIn(0, maxOf(0, window.height - popup.height)))
 }
 
