@@ -88,6 +88,9 @@ import fairylight.sunken.dev.ui.codes.shareTeamQr
 import fairylight.sunken.dev.ui.common.SlideToConfirm
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.Role
@@ -381,8 +384,8 @@ private fun UprightCodes(room: Dp, tabs: @Composable () -> Unit, code: @Composab
 }
 
 /**
- * The button that hands over the code on screen by NFC: while it goes out ([on]) it is white with
- * the NFC icon, and pressing it stops; otherwise it starts it. Screen readers hear it as a switch
+ * The button that hands over the code on screen by NFC: while it goes out ([on]) it is light, reads
+ * "Sharing by NFC" with the NFC icon, and pressing it stops; otherwise it starts it. Screen readers hear it as a switch
  * that is on or off. While NFC is switched off on the phone ([nfcOn]), a line below says so and
  * leads to turning it on, whether the button is on or off, so pressing it never moves anything;
  * screen readers hear that line politely.
@@ -405,11 +408,11 @@ private fun NfcShare(on: Boolean, nfcOn: Boolean, onClick: () -> Unit, onTurnOn:
                 stateDescription = state
             },
         ) {
-            if (on) {
-                Icon(painterResource(R.drawable.ic_nfc), contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
-                Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+            // Both labels are laid out, so the button keeps its size; only the one that applies shows.
+            Box(contentAlignment = Alignment.Center) {
+                NfcLabel(sharing = true, shown = on)
+                NfcLabel(sharing = false, shown = !on)
             }
-            Text(stringResource(R.string.codes_nfc_start))
         }
         // Stays composed while empty: screen readers announce a change of a node they know.
         Box(Modifier.fillMaxWidth().liveArea()) {
@@ -427,6 +430,21 @@ private fun NfcShare(on: Boolean, nfcOn: Boolean, onClick: () -> Unit, onTurnOn:
                 }
             }
         }
+    }
+}
+
+/** "Sharing by NFC" with the NFC icon, or "Share by NFC"; when not [shown], it only takes its room. */
+@Composable
+private fun NfcLabel(sharing: Boolean, shown: Boolean) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = if (shown) Modifier else Modifier.alpha(0f).clearAndSetSemantics {},
+    ) {
+        if (sharing) {
+            Icon(painterResource(R.drawable.ic_nfc), contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
+            Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+        }
+        Text(stringResource(if (sharing) R.string.codes_nfc_sharing else R.string.codes_nfc_start), textAlign = TextAlign.Center)
     }
 }
 

@@ -152,6 +152,7 @@
     <string name="codes_team_warning">Wer den Code hat, tritt als Team auf.</string>
     <string name="codes_team_share">Team-Code teilen oder drucken</string>
     <string name="codes_nfc_start">Per NFC teilen</string>
+    <string name="codes_nfc_sharing">Wird per NFC geteilt</string>
     <string name="codes_nfc_state_on">An</string>
     <string name="codes_nfc_state_off">Aus</string>
     <string name="codes_nfc_off">NFC ist aus</string>
