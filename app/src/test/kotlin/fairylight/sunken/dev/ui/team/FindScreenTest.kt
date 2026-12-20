@@ -95,10 +95,10 @@ class FindScreenTest {
     }
 
     @Test
-    fun steady_says_same_so_the_helper_keeps_walking() {
+    fun steady_says_steady_so_the_helper_keeps_walking() {
         rule.setContent { FairylightTheme { FindScreen(Trend.STEADY, signal = -70, zone = "Bar", onBack = {}) } }
 
-        rule.onNodeWithTag("find-word").assertTextEquals("Same")
+        rule.onNodeWithTag("find-word").assertTextEquals("Steady")
     }
 
     @Test
@@ -360,12 +360,12 @@ class FindScreenTest {
         val uwb = mutableStateOf<UwbState?>(UwbState.Unavailable)
         rule.setContent { FairylightTheme { FindScreen(Trend.STEADY, -70, null, {}, uwb = uwb.value) } }
         fun top(text: String) = rule.onNodeWithText(text).getUnclippedBoundsInRoot().top
-        val before = listOf(top("Same"), top("Find the direction"))
+        val before = listOf(top("Steady"), top("Find the direction"))
 
         uwb.value = UwbState.Busy
         rule.onNodeWithText("Another team member is finding precisely.").assertIsDisplayed()
 
-        assertEquals(before, listOf(top("Same"), top("Find the direction")))
+        assertEquals(before, listOf(top("Steady"), top("Find the direction")))
     }
 
     @Test
@@ -378,13 +378,13 @@ class FindScreenTest {
         }
         fun top(text: String) = rule.onNodeWithText(text).getUnclippedBoundsInRoot().top
         rule.onNodeWithText("Hold your phone upright", substring = true).assertDoesNotExist()
-        val before = listOf(top("Same"), top("To your right"), top("Find again"))
+        val before = listOf(top("Steady"), top("To your right"), top("Find again"))
 
         flat.value = true
 
         rule.onNodeWithText("Hold your phone upright in portrait to see where they are.").assertIsDisplayed()
         rule.onNodeWithTag("find-arrow").assertExists()
-        assertEquals(before, listOf(top("Same"), top("To your right"), top("Find again")))
+        assertEquals(before, listOf(top("Steady"), top("To your right"), top("Find again")))
     }
 
     @Test
@@ -393,14 +393,14 @@ class FindScreenTest {
         val flat = mutableStateOf(false)
         rule.setContent { FairylightTheme { FindScreen(Trend.STEADY, -70, null, {}, uwb = uwb.value, holdUpright = flat.value) } }
         val busyTop = rule.onNodeWithText("Another team member is finding precisely.").getUnclippedBoundsInRoot().top
-        val wordTop = rule.onNodeWithText("Same").getUnclippedBoundsInRoot().top
+        val wordTop = rule.onNodeWithText("Steady").getUnclippedBoundsInRoot().top
 
         uwb.value = UwbState.Ranging(null, null)
         flat.value = true
 
         rule.onNodeWithText("Another team member", substring = true).assertDoesNotExist()
         assertEquals(busyTop, rule.onNodeWithText("Hold your phone upright", substring = true).getUnclippedBoundsInRoot().top)
-        assertEquals(wordTop, rule.onNodeWithText("Same").getUnclippedBoundsInRoot().top)
+        assertEquals(wordTop, rule.onNodeWithText("Steady").getUnclippedBoundsInRoot().top)
     }
 
     @Test
