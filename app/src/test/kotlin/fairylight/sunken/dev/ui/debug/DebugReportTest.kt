@@ -60,7 +60,7 @@ class DebugReportTest {
         val log = TechLog(tmp.newFolder("log"), writer = StandardTestDispatcher(testScheduler))
         log.log("radio", "connect not permitted: 4C:2E:FE:01:9A:BC")
 
-        val export = log.export(tmp.newFolder("out"), debugReport(ui, headings))!!.readText()
+        val export = log.export(debugReport(ui, headings))!!.readText()
 
         assertTrue(export, export.contains("radio connect not permitted: <address>"))
         val secrets = listOf(

@@ -185,7 +185,7 @@ private fun Line(text: String) {
 
 /** Opens the share sheet with the report; false when the report could not be written. */
 private suspend fun shareReport(context: Context, techLog: TechLog, ui: DebugUi, headings: ReportHeadings): Boolean {
-    val file = techLog.export(File(context.cacheDir, "logs"), debugReport(ui, headings)) ?: return false
+    val file = techLog.export(debugReport(ui, headings)) ?: return false
     val uri = FileProvider.getUriForFile(context, "${context.packageName}.codes", file)
     val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     context.startActivity(Intent.createChooser(send, null))

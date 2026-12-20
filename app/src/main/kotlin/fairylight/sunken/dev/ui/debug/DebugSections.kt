@@ -18,6 +18,7 @@ import fairylight.sunken.dev.setup.SetupStatus
 import fairylight.sunken.dev.setup.VendorFamily
 import fairylight.sunken.dev.setup.nextStep
 import fairylight.sunken.dev.team.AlertPrefs
+import fairylight.sunken.dev.team.AudioFocus
 import fairylight.sunken.dev.team.RingingState
 import fairylight.sunken.dev.wifi.AwareSessions
 
@@ -273,7 +274,12 @@ private fun alarmLines(alarm: AlarmFacts, event: EventInfo?, team: TeamFacts?): 
         DebugLine("setting", prefsText(alarm.prefs)),
         DebugLine("with the event's rules", prefsText(applied)),
         DebugLine("ringing", alarm.ringing.how.name.lowercase().replace('_', ' ')),
-        DebugLine("audio focus", alarm.ringing.audioFocusGranted?.let { if (it) "granted" else "refused" } ?: "not asked yet"),
+        DebugLine("audio focus", when (alarm.ringing.audioFocus) {
+            AudioFocus.GRANTED -> "granted"
+            AudioFocus.GRANTED_NOTHING_PLAYED -> "granted, nothing played"
+            AudioFocus.REFUSED -> "refused"
+            null -> "not asked yet"
+        }),
         DebugLine("alarm volume", "${alarm.alarmVolume} of ${alarm.alarmVolumeMax}"),
         DebugLine("ringer mode", ringerModeName(alarm.ringerMode)),
         DebugLine("do not disturb", interruptionFilterName(alarm.interruptionFilter)),

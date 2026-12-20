@@ -173,7 +173,7 @@ internal fun AlertsTab(team: TeamCode, ui: TeamUi, actions: TeamActions, top: @C
             items = { room ->
                 if (empty) {
                     // Centred in the room below the zone row while it fits; with large text it scrolls.
-                    item(key = "empty", contentType = "empty") { NoAlertsYet(Modifier.heightIn(min = room)) }
+                    item(key = "empty", contentType = "empty") { NoAlertsYet(room) }
                 }
                 if (allEarlier.isNotEmpty() && earlier.isEmpty()) {
                     item(key = "filtered-empty", contentType = "hint") {
@@ -214,10 +214,21 @@ internal fun AlertsTab(team: TeamCode, ui: TeamUi, actions: TeamActions, top: @C
 /** The empty state's tag, for tests that measure it. */
 internal const val NO_ALERTS_YET = "no-alerts-yet"
 
+/** Centred in [room]; in its compact form, tile beside the text, where the full one does not fit (a phone held sideways). */
 @Composable
-private fun NoAlertsYet(modifier: Modifier = Modifier) {
-    Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        EmptyState(rememberVectorPainter(Icons.Filled.Notifications), stringResource(R.string.alerts_empty), Modifier.testTag(NO_ALERTS_YET))
+private fun NoAlertsYet(room: Dp) {
+    val icon = rememberVectorPainter(Icons.Filled.Notifications)
+    val text = stringResource(R.string.alerts_empty)
+    SubcomposeLayout(Modifier.fillMaxWidth()) { constraints ->
+        val loose = constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity)
+        // Measured only, never placed or announced: it decides which form fits.
+        val full = subcompose("probe") { Box(Modifier.clearAndSetSemantics {}) { EmptyState(icon, text) } }.single().measure(loose)
+        val compact = full.height > room.roundToPx()
+        val shown = subcompose(compact) {
+            EmptyState(icon, text, Modifier.testTag(NO_ALERTS_YET).then(if (compact) Modifier.padding(horizontal = 24.dp) else Modifier), compact = compact)
+        }.single().measure(loose)
+        val height = maxOf(shown.height, room.roundToPx())
+        layout(constraints.maxWidth, height) { shown.place((constraints.maxWidth - shown.width) / 2, (height - shown.height) / 2) }
     }
 }
 
@@ -340,7 +351,7 @@ private fun AlertCard(team: TeamCode, wallOffset: Long, monoNow: Long, alert: Te
                         OutlinedButton(onClick = { actions.resolve(alert.id) }, colors = outlinedColors, border = outlinedBorder, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.alert_resolve)) }
                     }
                     // Only where muting changes something: this phone rings for the alert, or it is muted.
-                    if (urgent && (ringsHere || mutedUntil != null)) MuteRow(mutedUntil?.let { it - monoNow }, onMute = { actions.mute(alert.id) })
+                    if (urgent && (ringsHere || mutedUntil != null)) MuteRow(mutedUntil?.let { it - monoNow }, ringsAgainAt = mutedUntil?.let { clockTime(it + wallOffset) }, onMute = { actions.mute(alert.id) })
                 }
             }
             open -> {
@@ -354,22 +365,23 @@ private fun AlertCard(team: TeamCode, wallOffset: Long, monoNow: Long, alert: Te
 /**
  * Mutes a ringing alert on this phone only. While muted ([mutedForMillis] not null) the same place
  * shows a status instead, with the time left, so the card keeps its size; one live region for both,
- * so TalkBack says when the mute starts.
+ * so TalkBack says when the mute starts and ends. TalkBack hears the clock time it rings again
+ * ([ringsAgainAt]), which stays the same while muted, not the countdown, which would be read anew at every step.
  */
 @Composable
-private fun MuteRow(mutedForMillis: Long?, onMute: () -> Unit) {
+private fun MuteRow(mutedForMillis: Long?, ringsAgainAt: String?, onMute: () -> Unit) {
     val label = stringResource(if (mutedForMillis != null) R.string.alert_muted else R.string.alert_mute)
     val actionLabel = stringResource(R.string.alert_mute_action)
     val secondsLeft = mutedForMillis?.let { ((it + 999) / 1000).coerceIn(0, MUTE_MILLIS / 1000).toInt() }
-    val left = secondsLeft?.let { pluralStringResource(R.plurals.alert_muted_seconds_left, it, it) }
+    val ringsAgain = ringsAgainAt?.let { stringResource(R.string.alert_muted_rings_again, it) }
     val content = MaterialTheme.colorScheme.onErrorContainer
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clearAndSetSemantics {
             contentDescription = label
             liveRegion = LiveRegionMode.Polite
-            if (left != null) {
-                stateDescription = left
+            if (ringsAgain != null) {
+                stateDescription = ringsAgain
             } else {
                 role = Role.Button
                 onClick(actionLabel) { onMute(); true }

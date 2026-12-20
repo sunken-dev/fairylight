@@ -82,6 +82,19 @@ class AlertRinger(
         // A ringing notification left by an earlier process would ring on with nobody to stop it.
         NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID)
         manager.deleteNotificationChannel(OLD_VIBRATE_CHANNEL_ID)
+        renameSoundChannels()
+    }
+
+    /**
+     * Gives the sound channels on this phone the current backup name, so none keeps a name from an
+     * earlier app version or language. Android changes only the name of an existing channel and
+     * keeps its sound and the user's settings.
+     */
+    private fun renameSoundChannels() {
+        val name = context.getString(R.string.ringing_channel_backup)
+        manager.notificationChannels
+            .filter { isSoundChannel(it.id) && it.name != name }
+            .forEach { manager.createNotificationChannel(NotificationChannel(it.id, name, it.importance)) }
     }
 
     /**
@@ -272,7 +285,7 @@ class AlertRinger(
             else -> SOUND_CHANNEL_PREFIX + Integer.toHexString(soundUri.hashCode())
         }
         manager.notificationChannels
-            .filter { (it.id == PHONE_ALARM_CHANNEL_ID || it.id == APP_SOUND_CHANNEL_ID || it.id.startsWith(SOUND_CHANNEL_PREFIX)) && it.id != id }
+            .filter { isSoundChannel(it.id) && it.id != id }
             .forEach { manager.deleteNotificationChannel(it.id) }
         if (manager.getNotificationChannel(id) != null) return id
         manager.createNotificationChannel(
@@ -301,16 +314,19 @@ class AlertRinger(
      */
     private fun playSound(sound: Uri): Boolean {
         stopSound()
-        val granted = audio.requestAudioFocus(focus) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
-        report(state.copy(audioFocusGranted = granted))
-        if (!granted) return false
+        if (audio.requestAudioFocus(focus) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
+            report(state.copy(audioFocus = AudioFocus.REFUSED))
+            return false
+        }
         val fallback = appSound(context)
         val started = start(sound) ?: if (sound != fallback) start(fallback) else null
         if (started == null) {
             audio.abandonAudioFocusRequest(focus)
+            report(state.copy(audioFocus = AudioFocus.GRANTED_NOTHING_PLAYED))
             return false
         }
         player = started
+        report(state.copy(audioFocus = AudioFocus.GRANTED))
         return true
     }
 
@@ -342,6 +358,7 @@ class AlertRinger(
         val fallback = appSound(context)
         if (playingSound != fallback && playSound(fallback)) return
         stopSound()
+        if (state.audioFocus == AudioFocus.GRANTED) report(state.copy(audioFocus = AudioFocus.GRANTED_NOTHING_PLAYED))
         val ring = shown ?: return
         if (post(ring, ensureSoundChannel(ring.soundUri), onlyAlertOnce = false)) report(state.copy(how = RingingHow.NOTIFICATION_SOUND))
     }
@@ -360,8 +377,10 @@ class AlertRinger(
 
         /** The ringing channels that exist on this phone, by id, with the importance each has now (the user may lower it). */
         fun channelImportances(manager: NotificationManager): Map<String, Int> = manager.notificationChannels
-            .filter { it.id == CHANNEL_ID || it.id == PHONE_ALARM_CHANNEL_ID || it.id == APP_SOUND_CHANNEL_ID || it.id.startsWith(SOUND_CHANNEL_PREFIX) }
+            .filter { it.id == CHANNEL_ID || isSoundChannel(it.id) }
             .associate { it.id to it.importance }
+
+        private fun isSoundChannel(id: String) = id == PHONE_ALARM_CHANNEL_ID || id == APP_SOUND_CHANNEL_ID || id.startsWith(SOUND_CHANNEL_PREFIX)
 
         /** The app plays the alert sound itself, so this channel only vibrates. */
         private const val CHANNEL_ID = "alert_ringing"
@@ -401,8 +420,18 @@ enum class RingingHow {
     NOT_ALLOWED,
 }
 
-/** What [AlertRinger] does, for the debug screen; [audioFocusGranted] is the answer to its last request, null before the first. */
-data class RingingState(val how: RingingHow = RingingHow.QUIET, val audioFocusGranted: Boolean? = null)
+/** What [AlertRinger] does, for the debug screen; [audioFocus] is how its last try to play the sound went, null before the first. */
+data class RingingState(val how: RingingHow = RingingHow.QUIET, val audioFocus: AudioFocus? = null)
+
+/** How the app's last try to play the alert sound itself went. */
+enum class AudioFocus {
+    GRANTED,
+
+    /** Android granted audio focus, but no sound could play, so the notification carries the sound. */
+    GRANTED_NOTHING_PLAYED,
+
+    REFUSED,
+}
 
 /** The quietest alarm volume step that still makes a sound. */
 internal fun lowestAudibleAlarmVolume(audio: AudioManager): Int {

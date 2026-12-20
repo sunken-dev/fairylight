@@ -154,6 +154,18 @@ class AlertRingerTest {
         assertEquals(listOf(shadowOf(manager).allNotifications.single().channelId), manager.notificationChannels.map { it.id })
     }
 
+    @Test
+    fun sound_channels_left_from_an_earlier_version_get_the_current_name_and_keep_their_sound() {
+        manager.createNotificationChannel(
+            android.app.NotificationChannel("alerts", "Rufe fürs Team", NotificationManager.IMPORTANCE_HIGH).apply { setSound(phoneAlarm, AlertRinger.ALARM) },
+        )
+        AlertRinger(app)
+        val channel = manager.getNotificationChannel("alerts")
+        assertEquals("Alerts for the team (backup sound)", channel.name)
+        assertEquals(phoneAlarm, channel.sound)
+        assertEquals(NotificationManager.IMPORTANCE_HIGH, channel.importance)
+    }
+
     private fun refuseAudioFocus() =
         shadowOf(app.getSystemService(AudioManager::class.java)).setNextFocusRequestResponse(AudioManager.AUDIOFOCUS_REQUEST_FAILED)
 
@@ -196,6 +208,24 @@ class AlertRingerTest {
         assertNull(sound())
         assertEquals(AlertRinger.appSound(app), manager.getNotificationChannel(shadowOf(manager).allNotifications.single().channelId).sound)
         assertNotNull("the focus asked for is given back", shadowOf(app.getSystemService(AudioManager::class.java)).lastAbandonedAudioFocusRequest)
+    }
+
+    @Test
+    fun it_tells_when_it_got_audio_focus_but_no_sound_could_start() {
+        ShadowMediaPlayer.addException(DataSource.toDataSource(app, AlertRinger.appSound(app)), java.io.IOException("unreadable"))
+        var state = RingingState()
+        AlertRinger(app, onState = { state = it }).update(MessageId(1), place = null)
+        assertEquals(RingingState(RingingHow.NOTIFICATION_SOUND, audioFocus = AudioFocus.GRANTED_NOTHING_PLAYED), state)
+    }
+
+    @Test
+    fun it_tells_when_it_got_audio_focus_but_every_sound_failed_while_playing() {
+        var state = RingingState()
+        AlertRinger(app, prefs = { AlertPrefs(soundUri = chosen.toString()) }, onState = { state = it }).update(MessageId(1), place = null)
+        players.single().invokeErrorListener(MediaPlayer.MEDIA_ERROR_UNKNOWN, 0)
+        assertEquals(AudioFocus.GRANTED, state.audioFocus)
+        sound()!!.invokeErrorListener(MediaPlayer.MEDIA_ERROR_UNKNOWN, 0)
+        assertEquals(RingingState(RingingHow.NOTIFICATION_SOUND, audioFocus = AudioFocus.GRANTED_NOTHING_PLAYED), state)
     }
 
     @Test
@@ -306,14 +336,14 @@ class AlertRingerTest {
         val ringer = AlertRinger(app, onState = { states += it })
 
         ringer.update(MessageId(1), place = "Bar")
-        assertEquals(RingingState(RingingHow.APP_SOUND, audioFocusGranted = true), states.last())
+        assertEquals(RingingState(RingingHow.APP_SOUND, audioFocus = AudioFocus.GRANTED), states.last())
 
         ringer.showMuted(MessageId(1), place = "Bar", teammate = null, ringsAgainAt = 0L)
         assertEquals(RingingHow.MUTED, states.last().how)
 
         refuseAudioFocus()
         ringer.update(MessageId(2), place = "Bar")
-        assertEquals(RingingState(RingingHow.NOTIFICATION_SOUND, audioFocusGranted = false), states.last())
+        assertEquals(RingingState(RingingHow.NOTIFICATION_SOUND, audioFocus = AudioFocus.REFUSED), states.last())
 
         ringer.update(null, place = null)
         assertEquals(RingingHow.QUIET, states.last().how)
@@ -339,7 +369,7 @@ class AlertRingerTest {
     fun it_tells_when_it_only_vibrates() {
         var state = RingingState()
         AlertRinger(app, prefs = { AlertPrefs(sound = AlertSound.VIBRATE_ONLY) }, onState = { state = it }).update(MessageId(1), place = "Bar")
-        assertEquals(RingingState(RingingHow.VIBRATION, audioFocusGranted = null), state)
+        assertEquals(RingingState(RingingHow.VIBRATION, audioFocus = null), state)
     }
 
     @Test

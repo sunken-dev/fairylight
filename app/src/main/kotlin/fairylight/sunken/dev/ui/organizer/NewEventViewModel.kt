@@ -42,7 +42,7 @@ data class NewEventState(
     val helpPoint: String? = null,
     /** The organizer chose "none" on purpose, so adding a zone does not pick one for them. */
     val helpPointNone: Boolean = false,
-) : java.io.Serializable {
+) {
     val expiresAtMillis: Long get() = EventRules.defaultExpiry(endMillis)
 }
 
@@ -62,7 +62,7 @@ class NewEventViewModel(
     private val saved: SavedStateHandle? = null,
 ) : ViewModel() {
     private val _state = MutableStateFlow(
-        validate(draft.value ?: saved?.get<NewEventState>(SAVED_DRAFT) ?: NewEventState(defaultName, defaultEnd, defaultZones, emptySet(), helpPoint = defaultHelpPoint(defaultZones))),
+        validate(draft.value ?: saved?.restoreDraft(::defaultHelpPoint) ?: NewEventState(defaultName, defaultEnd, defaultZones, emptySet(), helpPoint = defaultHelpPoint(defaultZones))),
     )
     val state: StateFlow<NewEventState> = _state.asStateFlow()
     private val _created = MutableStateFlow(false)
@@ -175,7 +175,7 @@ class NewEventViewModel(
     private fun change(transform: (NewEventState) -> NewEventState) {
         _state.update { validate(transform(it)) }
         draft.value = _state.value
-        saved?.set(SAVED_DRAFT, _state.value)
+        saved?.saveDraft(_state.value)
     }
 
     private fun validate(state: NewEventState): NewEventState {
@@ -196,7 +196,52 @@ class NewEventViewModel(
 
     companion object {
         private val random = SecureRandom()
-        private const val SAVED_DRAFT = "draft"
+        /**
+         * Each field of the draft is kept under its own key, as plain values only: a draft kept by
+         * another app version then still loads, and a field it lacks gets its default.
+         */
+        private const val DRAFT = "draft."
+
+        private fun SavedStateHandle.saveDraft(state: NewEventState) {
+            set(DRAFT + "name", state.name)
+            set(DRAFT + "endMillis", state.endMillis)
+            set(DRAFT + "zones", ArrayList(state.zones))
+            set(DRAFT + "identity", state.identity.name)
+            set(DRAFT + "reporterPicksZone", state.reporterPicksZone)
+            set(DRAFT + "publicAlerts", state.publicAlerts)
+            set(DRAFT + "teamChat", state.teamChat)
+            set(DRAFT + "missingPersons", state.missingPersons)
+            set(DRAFT + "silentAlarms", state.silentAlarms)
+            set(DRAFT + "loudAlarms", state.loudAlarms)
+            set(DRAFT + "defaultAlarmSound", state.defaultAlarmSound)
+            set(DRAFT + "heartbeatMinutes", state.heartbeatMinutes)
+            set(DRAFT + "helpPoint", state.helpPoint)
+            set(DRAFT + "helpPointNone", state.helpPointNone)
+        }
+
+        /** The draft kept by [saveDraft], or null when there is none; without a help point choice it gets [defaultHelpPoint]. */
+        private fun SavedStateHandle.restoreDraft(defaultHelpPoint: (List<String>) -> String?): NewEventState? {
+            val defaults = NewEventState(
+                name = get<String>(DRAFT + "name") ?: return null,
+                endMillis = get<Long>(DRAFT + "endMillis") ?: return null,
+                zones = get<ArrayList<String>>(DRAFT + "zones") ?: return null,
+                errors = emptySet(),
+            )
+            val helpPointNone = get<Boolean>(DRAFT + "helpPointNone") ?: defaults.helpPointNone
+            return defaults.copy(
+                identity = GuestIdentity.entries.firstOrNull { it.name == get<String>(DRAFT + "identity") } ?: defaults.identity,
+                reporterPicksZone = get<Boolean>(DRAFT + "reporterPicksZone") ?: defaults.reporterPicksZone,
+                publicAlerts = get<Boolean>(DRAFT + "publicAlerts") ?: defaults.publicAlerts,
+                teamChat = get<Boolean>(DRAFT + "teamChat") ?: defaults.teamChat,
+                missingPersons = get<Boolean>(DRAFT + "missingPersons") ?: defaults.missingPersons,
+                silentAlarms = get<Boolean>(DRAFT + "silentAlarms") ?: defaults.silentAlarms,
+                loudAlarms = get<Boolean>(DRAFT + "loudAlarms") ?: defaults.loudAlarms,
+                defaultAlarmSound = get<Boolean>(DRAFT + "defaultAlarmSound") ?: defaults.defaultAlarmSound,
+                heartbeatMinutes = get<Int>(DRAFT + "heartbeatMinutes") ?: defaults.heartbeatMinutes,
+                helpPoint = get<String>(DRAFT + "helpPoint")?.takeIf { it in defaults.zones } ?: if (helpPointNone) null else defaultHelpPoint(defaults.zones),
+                helpPointNone = helpPointNone,
+            )
+        }
 
         /** The earliest end date the picker offers: today. */
         fun firstEndDate(now: Long, zone: ZoneId): java.time.LocalDate = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()

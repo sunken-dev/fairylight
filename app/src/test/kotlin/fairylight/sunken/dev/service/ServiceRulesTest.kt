@@ -69,7 +69,7 @@ class ServiceRulesTest {
     fun tech_log_rotates_and_caps_size() = kotlinx.coroutines.test.runTest {
         val log = TechLog(tmp.root, maxBytes = 1_000, wallClock = { 0L }, writer = kotlinx.coroutines.test.StandardTestDispatcher(testScheduler))
         repeat(200) { log.log("radio", "message number $it with some padding") }
-        val export = log.export(tmp.newFolder("out"))!!
+        val export = log.export()!!
         val files = tmp.root.listFiles()!!.filter { it.name.startsWith("tech") }
         assertTrue(files.sumOf { it.length() } <= 2_000 + 200)
         assertTrue(export.readText().contains("message number 199"))

@@ -687,10 +687,7 @@
     <string name="guest_okay_keep">Keep alert</string>
     <string name="alert_state_cancelled">Cancelled by the guest.</string>
     <string name="settings_switch_failed">Could not switch. Try again.</string>
-    <plurals name="alert_muted_seconds_left">
-        <item quantity="one">%d second left</item>
-        <item quantity="other">%d seconds left</item>
-    </plurals>
+    <string name="alert_muted_rings_again">Rings again at %1$s</string>
     <plurals name="alert_state_unanswered">
         <item quantity="one">Nobody coming for %d min.</item>
         <item quantity="other">Nobody coming for %d min.</item>

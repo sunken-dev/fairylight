@@ -551,9 +551,46 @@ class TeamHomeScreenTest {
     @Config(qualifiers = "w411dp-h2400dp")
     fun a_muted_alert_says_so_where_its_mute_button_was() {
         show(TeamUi.EMPTY.copy(alerts = listOf(alert()), monoNow = now, wallNow = now, muted = mapOf(MessageId(1) to now + 41_200)))
-        rule.onNode(hasContentDescription("Muted here") and hasStateDescription("42 seconds left")).assertIsDisplayed().assert(!hasClickAction())
+        rule.onNode(hasContentDescription("Muted here") and hasStateDescription("Rings again at " + clockTime(now + 41_200))).assertIsDisplayed().assert(!hasClickAction())
         rule.onNodeWithContentDescription("Mute 1 min").assertDoesNotExist()
         rule.onNodeWithText("I'm coming").assertIsDisplayed()
+    }
+
+    @Test
+    fun the_open_alerts_badge_stops_growing_with_large_text_so_it_never_covers_the_bell() {
+        var fontScale by mutableStateOf(1.3f)
+        val ui = TeamUi.EMPTY.copy(alerts = listOf(alert()), monoNow = now, wallNow = now)
+        rule.setContent {
+            val density = androidx.compose.ui.platform.LocalDensity.current
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(density.density, fontScale)) {
+                FairylightTheme { TeamHomeScreen(team = team, deviceSecure = true, ui = ui, actions = TeamActions(), onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {}) }
+            }
+        }
+        val badge = rule.onNodeWithText("1", useUnmergedTree = true)
+        val at130 = badge.getBoundsInRoot()
+
+        fontScale = 2f
+        rule.waitForIdle()
+
+        assertEquals(at130.height, badge.getBoundsInRoot().height)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h2400dp")
+    fun talkback_hears_the_mute_countdown_only_when_it_starts_and_ends() {
+        var ui by mutableStateOf(TeamUi.EMPTY.copy(alerts = listOf(alert()), monoNow = now, wallNow = now, muted = mapOf(MessageId(1) to now + 41_200)))
+        rule.setContent { FairylightTheme { TeamHomeScreen(team = team, deviceSecure = true, ui = ui, actions = TeamActions(), onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {}) } }
+        val live = rule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion) and SemanticsMatcher.keyIsDefined(SemanticsProperties.ContentDescription))
+        fun read() = live.fetchSemanticsNode().config.let { it.getOrNull(SemanticsProperties.ContentDescription) to it.getOrNull(SemanticsProperties.StateDescription) }
+        val before = read()
+
+        ui = ui.copy(monoNow = now + 10_000, wallNow = now + 10_000)
+        rule.waitForIdle()
+
+        assertEquals("nothing TalkBack reads changes while the countdown runs", before, read())
+        ui = ui.copy(muted = emptyMap(), ringingHere = MessageId(1))
+        rule.waitForIdle()
+        assertEquals(listOf("Mute 1 min"), read().first)
     }
 
     @Test
