@@ -15,6 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.remember
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -178,9 +179,10 @@ fun GuestHomeScreen(
                 onWristNumberSubmitted = onWristNumberSubmitted,
             )
         }
-        val below = @Composable {
-            status(shown = alert, step = setupStep, teamMessages = publicAlerts, found = beingFound, wristSent = ui.wristNumberSent, offersOkay = onImOkay != null && alert.canCancel)
-        }
+        @Composable
+        fun shownStatus(measuredOnly: Boolean = false) =
+            status(shown = alert, step = setupStep, teamMessages = publicAlerts, found = beingFound, wristSent = ui.wristNumberSent, offersOkay = onImOkay != null && alert.canCancel, measuredOnly = measuredOnly)
+        val below = @Composable { shownStatus() }
         if (sideways) {
             // Held sideways: the firefly centred on one side, as large as the height allows; the page
             // beside it gets the larger share of the width, so its text needs fewer lines.
@@ -193,18 +195,27 @@ fun GuestHomeScreen(
                     title = title,
                     firefly = firefly,
                     below = {},
+                    belowProbe = {},
                     plainAlert = {},
                     usualAlert = {},
                     gap = COMPACT_GAP,
                     modifier = Modifier.width(fireflySide).fillMaxHeight().verticalScroll(rememberScrollState()),
                 )
                 // Scrolls only as a last resort, when the page is taller than the screen even so.
-                Column(
-                    Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(vertical = COMPACT_GAP),
-                    verticalArrangement = Arrangement.spacedBy(gap),
-                ) {
-                    if (guideBeside) guide?.invoke()
-                    below()
+                // What is below the guide reaches down to the bottom, so its warning sits there as held upright.
+                Layout(
+                    contents = listOf({ if (guideBeside) guide?.invoke() }, below),
+                    modifier = Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(vertical = COMPACT_GAP),
+                ) { (guides, belows), constraints ->
+                    val loose = Constraints(maxWidth = constraints.maxWidth)
+                    val guidePlaced = guides.map { it.measure(loose) }
+                    val guideHeight = guidePlaced.sumOf { it.height }.let { if (it > 0) it + gap.roundToPx() else 0 }
+                    val room = (pageHeight - COMPACT_GAP * 2).roundToPx()
+                    val belowPlaced = belows.map { it.measure(loose.copy(minHeight = (room - guideHeight).coerceAtLeast(0))) }
+                    layout(constraints.maxWidth, guideHeight + belowPlaced.sumOf { it.height }) {
+                        guidePlaced.forEach { it.placeRelative(0, 0) }
+                        belowPlaced.forEach { it.placeRelative(0, guideHeight) }
+                    }
                 }
             }
         } else {
@@ -228,6 +239,7 @@ fun GuestHomeScreen(
                 title = title,
                 firefly = firefly,
                 below = below,
+                belowProbe = { Box(Modifier.clearAndSetSemantics {}) { shownStatus(measuredOnly = true) } },
                 plainAlert = { measuredAlert(noPeersNearby = false, found = false) },
                 usualAlert = { measuredAlert(noPeersNearby = true, found = true) },
                 gap = PAGE_GAP,
@@ -299,46 +311,17 @@ private fun StatusArea(
     val hasStatus = listOfNotNull(phaseText, takenBack, noCode, warningText, wristInfo).isNotEmpty()
     val asksForWrist = alert.phase != GuestPhase.IDLE && wristInfo == null
     val hasAlerts = publicAlerts.isNotEmpty()
-    Column(Modifier.fillMaxWidth()) {
-        PublicAlerts(publicAlerts)
-        if (onScanCode != null) Box(if (hasAlerts) Modifier.padding(top = gap) else Modifier) { ScanCodeCard(onScanCode) }
-        Column(
-            Modifier.fillMaxWidth()
-                .then(if ((onScanCode != null || hasAlerts) && hasStatus) Modifier.padding(top = gap) else Modifier)
-                .liveArea(
-                    if (alert.phase == GuestPhase.COMING || alert.showFallback) LiveRegionMode.Assertive else LiveRegionMode.Polite,
-                    prefix = prefix.takeIf { hasStatus },
-                ),
-            verticalArrangement = Arrangement.spacedBy(gap),
-        ) {
-            phaseText?.let { (text, tone) ->
-                GuestStatusCard(
-                    text = text,
-                    tone = tone,
-                    inLiveArea = true,
-                    action = if (offersOkay) { { TextButton(onClick = onAskOkay) { Text(stringResource(R.string.guest_im_okay)) } } } else null,
-                )
-            }
-            takenBack?.let { GuestStatusCard(it, StatusTone.GOOD, inLiveArea = true) }
-            noCode?.let { GuestStatusCard(it, StatusTone.INFO, inLiveArea = true) }
-            if (warning != null && warningText != null) {
-                if (warning.fixable) {
-                    WarningBanner(warningText, actionLabel = stringResource(R.string.banner_fix), onAction = onFixSetup, inLiveArea = true)
-                } else {
-                    WarningBanner(warningText, inLiveArea = true)
-                }
-            }
-            wristInfo?.let { GuestStatusCard(it, StatusTone.INFO, inLiveArea = true) }
-        }
-        val above = onScanCode != null || hasStatus || hasAlerts
+    // The wristband field and the being-found line, between the messages and the warning.
+    @Composable
+    fun middle(copy: Boolean) {
         if (asksForWrist) {
             WristNumberField(
                 value = wristValue,
                 onValueChange = onWristValueChange,
                 onSubmit = onWristNumberSubmitted,
-                modifier = Modifier.fillMaxWidth().then(if (above) Modifier.padding(top = gap) else Modifier),
+                modifier = Modifier.fillMaxWidth(),
                 identity = identity,
-                liftsAboveKeyboard = !measuredOnly,
+                liftsAboveKeyboard = !copy,
             )
         }
         if (beingFound) {
@@ -346,8 +329,118 @@ private fun StatusArea(
                 stringResource(R.string.guest_being_found),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.fillMaxWidth().then(if (above || asksForWrist) Modifier.padding(top = gap) else Modifier),
+                modifier = Modifier.fillMaxWidth(),
             )
+        }
+    }
+
+    // The wristband field and the being-found line are laid over the room the live region leaves for them,
+    // so they stay outside it.
+    val messagesHeight = remember { MessagesHeight() }
+    Layout(
+        contents = listOf(
+            {
+                Column {
+                    PublicAlerts(publicAlerts)
+                    if (onScanCode != null) Box(if (hasAlerts) Modifier.padding(top = gap) else Modifier) { ScanCodeCard(onScanCode) }
+                }
+            },
+            { middle(measuredOnly) },
+            {
+                MessagesAndWarning(
+                    gap = gap,
+                    messagesHeight = messagesHeight,
+                    middleRoom = { middle(true) },
+                    modifier = Modifier.fillMaxWidth().liveArea(if (alert.phase == GuestPhase.COMING || alert.showFallback) LiveRegionMode.Assertive else LiveRegionMode.Polite, prefix = prefix.takeIf { hasStatus }),
+                    messages = {
+                        phaseText?.let { (text, tone) ->
+                            GuestStatusCard(
+                                text = text,
+                                tone = tone,
+                                inLiveArea = true,
+                                action = if (offersOkay) { { TextButton(onClick = onAskOkay) { Text(stringResource(R.string.guest_im_okay)) } } } else null,
+                            )
+                        }
+                        takenBack?.let { GuestStatusCard(it, StatusTone.GOOD, inLiveArea = true) }
+                        noCode?.let { GuestStatusCard(it, StatusTone.INFO, inLiveArea = true) }
+                        wristInfo?.let { GuestStatusCard(it, StatusTone.INFO, inLiveArea = true) }
+                    },
+                    warning = {
+                        if (warning != null && warningText != null) {
+                            if (warning.fixable) {
+                                WarningBanner(warningText, actionLabel = stringResource(R.string.banner_fix), onAction = onFixSetup, inLiveArea = true)
+                            } else {
+                                WarningBanner(warningText, inLiveArea = true)
+                            }
+                        }
+                    },
+                )
+            },
+        ),
+        modifier = Modifier.fillMaxWidth(),
+    ) { (heads, middles, lives), constraints ->
+        val gapPx = gap.roundToPx()
+        val loose = Constraints(maxWidth = constraints.maxWidth)
+        val headPlaced = heads.map { it.measure(loose) }
+        val headHeight = headPlaced.sumOf { it.height }
+        val middlePlaced = middles.map { it.measure(loose) }.filter { it.height > 0 }
+        val liveTopIfShown = if (headHeight > 0) headHeight + gapPx else 0
+        val live = lives.single().measure(loose.copy(minHeight = (constraints.minHeight - liveTopIfShown).coerceAtLeast(0)))
+        val liveTop = if (live.height > 0) liveTopIfShown else headHeight
+        var y = liveTop + messagesHeight.px + if (messagesHeight.px > 0) gapPx else 0
+        val middleTops = middlePlaced.map { placeable ->
+            y.also { y += placeable.height + gapPx }
+        }
+        layout(constraints.maxWidth, maxOf(liveTop + live.height, y, constraints.minHeight)) {
+            headPlaced.forEach { it.placeRelative(0, 0) }
+            live.placeRelative(0, liveTop)
+            middlePlaced.forEachIndexed { index, placeable -> placeable.placeRelative(0, middleTops[index]) }
+        }
+    }
+}
+
+/** How tall the messages of [MessagesAndWarning] were when last measured, so what goes between them and the warning starts below them. */
+private class MessagesHeight {
+    var px = 0
+}
+
+/**
+ * The status area's one live region: its [messages] at the top and the [warning] at the bottom of the
+ * height it is given. Between them it keeps room for [middleRoom], a measure-only copy of the
+ * wristband field and the being-found line: the real ones are laid over that room, outside the live
+ * region, from where [messagesHeight] says the messages end.
+ */
+@Composable
+private fun MessagesAndWarning(
+    gap: Dp,
+    messagesHeight: MessagesHeight,
+    modifier: Modifier,
+    messages: @Composable () -> Unit,
+    middleRoom: @Composable () -> Unit,
+    warning: @Composable () -> Unit,
+) {
+    Layout(
+        contents = listOf(
+            { Column(verticalArrangement = Arrangement.spacedBy(gap)) { messages() } },
+            { Column(Modifier.clearAndSetSemantics {}, verticalArrangement = Arrangement.spacedBy(gap)) { middleRoom() } },
+            warning,
+        ),
+        modifier = modifier,
+    ) { (messageColumns, middleRooms, warnings), constraints ->
+        val gapPx = gap.roundToPx()
+        val loose = Constraints(maxWidth = constraints.maxWidth)
+        val messagesPlaced = messageColumns.single().measure(loose.copy(minWidth = constraints.maxWidth))
+        val warningPlaced = warnings.map { it.measure(loose.copy(minWidth = constraints.maxWidth)) }
+        val warningHeight = warningPlaced.sumOf { it.height }
+        // Measured only, for the room the wristband field and the being-found line take below the messages.
+        val middleHeight = middleRooms.single().measure(loose).height
+        val above = messagesPlaced.height + if (middleHeight > 0) (if (messagesPlaced.height > 0) gapPx else 0) + middleHeight else 0
+        val warningTop = if (warningHeight == 0) 0 else maxOf(if (above > 0) above + gapPx else 0, constraints.minHeight - warningHeight)
+        val height = maxOf(if (warningHeight == 0) above else warningTop + warningHeight, constraints.minHeight)
+        messagesHeight.px = messagesPlaced.height
+        layout(constraints.maxWidth, height) {
+            messagesPlaced.placeRelative(0, 0)
+            warningPlaced.forEach { it.placeRelative(0, warningTop) }
         }
     }
 }
@@ -373,20 +466,22 @@ private fun FireflyPage(
     title: (@Composable () -> Unit)?,
     firefly: @Composable () -> Unit,
     below: @Composable () -> Unit,
+    /** [below] again, measured only, for its height without the room it is stretched to. */
+    belowProbe: @Composable () -> Unit,
     plainAlert: @Composable () -> Unit,
     usualAlert: @Composable () -> Unit,
     gap: Dp,
     modifier: Modifier = Modifier,
 ) {
-    Layout(contents = listOf({ if (title != null) title() }, firefly, below, plainAlert, usualAlert), modifier = modifier) { (titles, fireflies, belows, plain, usual), constraints ->
+    Layout(contents = listOf({ if (title != null) title() }, firefly, below, belowProbe, plainAlert, usualAlert), modifier = modifier) { parts, constraints ->
+        val (titles, fireflies, belows, probes, plain) = parts
+        val usual = parts[5]
         val width = constraints.maxWidth
         val fill = Constraints.fixedWidth(width)
         val gap = gap.roundToPx()
         val room = room.roundToPx()
         val titlePlaced = titles.map { it.measure(fill) }
         val titleHeight = titlePlaced.sumOf { it.height }.let { if (it > 0) it + gap else 0 }
-        val belowPlaced = belows.map { it.measure(fill) }
-        val belowHeight = belowPlaced.sumOf { it.height }
         val fireflyLeast = fireflies.maxOfOrNull { it.minIntrinsicHeight(width) } ?: 0
         val fireflyKept = fireflyLeast + (KEPT_FIREFLY - MIN_FIREFLY).roundToPx()
         val reserve = maxOf(
@@ -394,15 +489,20 @@ private fun FireflyPage(
             minOf(usual.sumOf { it.measure(fill).height }, room - titleHeight - fireflyKept - 2 * gap),
         )
         fun roomFor(belowHeight: Int) = if (belowHeight > 0) belowHeight + 2 * gap else 0
-        val free = room - titleHeight - roomFor(maxOf(belowHeight, reserve))
         val usualFree = room - titleHeight - roomFor(reserve)
+        // What is below as tall as its content, from a copy measured only: the firefly gives way to it.
+        val belowHeight = probes.sumOf { it.measure(fill).height }
+        val free = room - titleHeight - roomFor(maxOf(belowHeight, reserve))
         val lift = minOf((reserve * LIFT_SHARE).toInt(), usualFree - fireflyKept, free - fireflyLeast).coerceAtLeast(0)
         val fireflyPlaced = fireflies.map { it.measure(fill.copy(maxHeight = maxOf(free - lift, fireflyLeast))) }
         val fireflyHeight = fireflyPlaced.maxOfOrNull { it.height } ?: 0
         val fireflyRoom = maxOf(fireflyHeight, minOf(free - lift, fireflyHeight + MAX_AIR.roundToPx()))
         val fireflyTop = titleHeight + lift
         val belowTop = fireflyTop + fireflyRoom + gap
-        val height = if (belowHeight > 0 || reserve > 0) belowTop + belowHeight + gap else fireflyTop + fireflyRoom
+        // The one shown fills the room down to the screen's bottom, so its warning sits there.
+        val belowPlaced = belows.map { it.measure(fill.copy(minHeight = (room - belowTop - gap).coerceAtLeast(0), maxHeight = Constraints.Infinity)) }
+        val belowShown = belowPlaced.sumOf { it.height }
+        val height = if (belowHeight > 0 || reserve > 0) belowTop + belowShown + gap else fireflyTop + fireflyRoom
         layout(width, maxOf(height, room)) {
             var y = 0
             for (placeable in titlePlaced) {
