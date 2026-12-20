@@ -40,12 +40,12 @@ class TechLog(
         }
     }
 
-    /** Both files in order, with every line logged before, as one text file in [outDir] for sharing; null when it could not be written. */
-    suspend fun export(outDir: File): File? = withContext(writer) {
+    /** [header], then both files in order with every line logged before, as one text file in [outDir] for sharing; null when it could not be written. */
+    suspend fun export(outDir: File, header: String = ""): File? = withContext(writer) {
         try {
             outDir.mkdirs()
-            val out = File(outDir, "fairylight-tech-log.txt")
-            out.writeText("")
+            val out = File(outDir, "fairylight-debug.txt")
+            out.writeText(header)
             listOf(previous, current).filter(File::exists).forEach { out.appendText(it.readText()) }
             out
         } catch (_: IOException) {

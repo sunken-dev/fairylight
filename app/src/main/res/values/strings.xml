@@ -224,7 +224,7 @@
     <string name="debug_meter">Meter for %1$s</string>
     <string name="debug_messages">Last messages</string>
     <string name="debug_device">Device</string>
-    <string name="debug_export">Export technical log</string>
+    <string name="debug_export">Export</string>    <string name="debug_tech_log">Technical log</string>
     <string name="debug_opened">Debug screen opened</string>
     <string name="event_ended_channel">Event status</string>
     <string name="event_ended_title">The event has ended</string>

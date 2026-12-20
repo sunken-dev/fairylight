@@ -48,6 +48,12 @@ fun DebugScreen(viewModel: DebugViewModel, techLog: TechLog, onBack: () -> Unit)
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val headings = ReportHeadings(
+        topics = DebugTopic.entries.associateWith { stringResource(it.title) },
+        peers = stringResource(R.string.debug_peers),
+        messages = stringResource(R.string.debug_messages),
+        log = stringResource(R.string.debug_tech_log),
+    )
     Scaffold(
         containerColor = Color.Transparent,
         topBar = {
@@ -75,7 +81,7 @@ fun DebugScreen(viewModel: DebugViewModel, techLog: TechLog, onBack: () -> Unit)
             item { Section(stringResource(R.string.debug_messages)) }
             items(ui.messages) { m -> Line(m.line()) }
             item {
-                Button(onClick = { scope.launch { shareLog(context, techLog) } }, modifier = Modifier.padding(vertical = 16.dp)) {
+                Button(onClick = { scope.launch { shareReport(context, techLog, ui, headings) } }, modifier = Modifier.padding(vertical = 16.dp)) {
                     Text(stringResource(R.string.debug_export))
                 }
             }
@@ -106,8 +112,8 @@ private fun Line(text: String) {
     Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 2.dp))
 }
 
-private suspend fun shareLog(context: Context, techLog: TechLog) {
-    val file = techLog.export(File(context.cacheDir, "logs")) ?: return
+private suspend fun shareReport(context: Context, techLog: TechLog, ui: DebugUi, headings: ReportHeadings) {
+    val file = techLog.export(File(context.cacheDir, "logs"), debugReport(ui, headings)) ?: return
     val uri = FileProvider.getUriForFile(context, "${context.packageName}.codes", file)
     val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     context.startActivity(Intent.createChooser(send, null))
