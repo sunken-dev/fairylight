@@ -1,6 +1,12 @@
 package fairylight.sunken.dev.ui.team
 
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.LaunchedEffect
 import fairylight.sunken.dev.ui.common.StickyBar
@@ -147,6 +153,11 @@ internal fun AlertsTab(team: TeamCode, ui: TeamUi, actions: TeamActions, top: @C
         val key = personKey(entry.who)
         foldedPerson = if (key == null || key == foldedPerson) null else key
     }
+    // The sightings there were when this phone sent its report; the first new one is that report, brought into view.
+    var sentAfter by remember { mutableStateOf<Set<MessageId>?>(null) }
+    val reveal = sentAfter?.let { known ->
+        earlier.withIndex().firstOrNull { (_, item) -> item is FeedItem.Sighting && item.row.entry.id !in known }
+    }?.let { (index, item) -> IndexedValue<Any>(index, item.key) }
     val reducedMotion = LocalReducedMotion.current
     val card: @Composable (FeedItem) -> Unit = { item ->
         if (item is FeedItem.Sighting) {
@@ -162,6 +173,8 @@ internal fun AlertsTab(team: TeamCode, ui: TeamUi, actions: TeamActions, top: @C
         Box(Modifier.weight(1f).fillMaxWidth()) {
         PinnedHeaderList(
             modifier = Modifier.fillMaxSize(),
+            reveal = reveal,
+            onRevealed = { sentAfter = null },
             header = {
                 Column {
                     top(Modifier.padding(bottom = 12.dp))
@@ -207,7 +220,11 @@ internal fun AlertsTab(team: TeamCode, ui: TeamUi, actions: TeamActions, top: @C
         CallTeamDialog(team, ui.myZone, onCall = { zone -> calling = false; actions.callTeam(zone) }, onDismiss = { calling = false })
     }
     if (reporting) {
-        ReportDialog(team, ui.myZone, onSend = { who, zone, note -> reporting = false; actions.report(who, zone, note) }, onDismiss = { reporting = false })
+        ReportDialog(team, ui.myZone, onSend = { who, zone, note ->
+            reporting = false
+            sentAfter = ui.sightings.mapTo(mutableSetOf()) { it.entry.id }
+            actions.report(who, zone, note)
+        }, onDismiss = { reporting = false })
     }
     if (changingZone) {
         MyZoneDialog(team, ui.myZone, onSelect = { changingZone = false; actions.setMyZone(it) }, onDismiss = { changingZone = false })
@@ -251,6 +268,7 @@ private fun FeedCard(team: TeamCode, wallOffset: Long, monoNow: Long, item: Feed
  * The header (zone, open alerts, filter) stays put and only [items] scroll below it; they get the
  * list's room, its height inside its padding. When the header leaves less than [minListHeight] for
  * the list, everything scrolls together instead, so nothing is ever out of reach, and the room is 0.
+ * [reveal] (an item's index in [items] and its key) is scrolled fully into view, then [onRevealed] is called.
  */
 @Composable
 private fun PinnedHeaderList(
@@ -258,7 +276,11 @@ private fun PinnedHeaderList(
     header: @Composable ColumnScope.() -> Unit,
     items: LazyListScope.(room: Dp) -> Unit,
     minListHeight: Dp = 160.dp,
+    reveal: IndexedValue<Any>? = null,
+    onRevealed: () -> Unit = {},
 ) {
+    val state = rememberLazyListState()
+    val reducedMotion = LocalReducedMotion.current
     val headerColumn: @Composable () -> Unit = {
         Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = header)
     }
@@ -272,7 +294,8 @@ private fun PinnedHeaderList(
             val listHeight = constraints.maxHeight - head.height
             val room = listHeight.toDp() - listPadding.calculateTopPadding() - listPadding.calculateBottomPadding()
             val list = subcompose("list") {
-                LazyColumn(contentPadding = listPadding, verticalArrangement = Arrangement.spacedBy(12.dp)) { items(room) }
+                if (reveal != null) LaunchedEffect(reveal) { state.reveal(reveal.index, reveal.value, reducedMotion); onRevealed() }
+                LazyColumn(state = state, contentPadding = listPadding, verticalArrangement = Arrangement.spacedBy(12.dp)) { items(room) }
             }.single().measure(constraints.copy(minHeight = listHeight, maxHeight = listHeight))
             layout(constraints.maxWidth, constraints.maxHeight) {
                 head.place(0, 0)
@@ -280,7 +303,9 @@ private fun PinnedHeaderList(
             }
         } else {
             val all = subcompose("all") {
-                LazyColumn(contentPadding = listPadding, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                // The header is the list's first item here.
+                if (reveal != null) LaunchedEffect(reveal) { state.reveal(reveal.index + 1, reveal.value, reducedMotion); onRevealed() }
+                LazyColumn(state = state, contentPadding = listPadding, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     item(key = "header", contentType = "header") { headerColumn() }
                     items(0.dp)
                 }
@@ -288,6 +313,20 @@ private fun PinnedHeaderList(
             layout(constraints.maxWidth, constraints.maxHeight) { all.place(0, 0) }
         }
     }
+}
+
+/** Scrolls the item at [index] with [key] fully into view, as little as needed, keeping its top in view where it is taller than the list. */
+private suspend fun LazyListState.reveal(index: Int, key: Any, reducedMotion: Boolean) {
+    val laidOut = snapshotFlow { layoutInfo }.first { info -> info.totalItemsCount > index }
+    val item = laidOut.visibleItemsInfo.firstOrNull { it.key == key }
+    if (item == null) {
+        scrollToItem(index)
+        return
+    }
+    val below = item.offset + item.size - laidOut.viewportEndOffset
+    val distance = minOf(below, item.offset - laidOut.viewportStartOffset).toFloat()
+    if (distance <= 0f) return
+    if (reducedMotion) scrollBy(distance) else animateScrollBy(distance)
 }
 
 @Composable
