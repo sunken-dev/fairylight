@@ -1202,7 +1202,7 @@ class TeamHomeScreenTest {
 
         val warning = rule.onNodeWithText("Set a screen lock").getBoundsInRoot()
         val input = rule.onNodeWithText("Message to the team").getBoundsInRoot()
-        val empty = rule.onNodeWithText("No messages yet", substring = true).getBoundsInRoot()
+        val empty = rule.onNodeWithText("No team message yet", substring = true).getBoundsInRoot()
         val middle = (warning.bottom + input.top) / 2
         // The empty state is its 88 dp tile, 16 dp of space and this text.
         val centre = (empty.top - 104.dp + empty.bottom) / 2
@@ -1215,7 +1215,7 @@ class TeamHomeScreenTest {
         showLargeText(TeamUi.EMPTY.copy(monoNow = now, olderCodeSeen = true), deviceSecure = false, notificationsAllowed = false)
         openChat()
 
-        rule.onNodeWithText("No messages yet", substring = true).performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("No team message yet", substring = true).performScrollTo().assertIsDisplayed()
     }
 
     @Test

@@ -267,7 +267,7 @@
     <string name="team_profile_save">Save</string>
     <string name="team_tab_alerts">Alerts</string>
     <string name="team_tab_more">More</string>
-    <string name="alerts_empty">Nothing yet. Your phone rings when someone sends an alert.</string>
+    <string name="alerts_empty">Nothing yet.</string>
     <string name="feed_earlier">Earlier</string>
     <string name="report_button">Report</string>
     <string name="call_team_title">Alert the team</string>
@@ -491,7 +491,7 @@
     <string name="team_tab_chat">Chat</string>
     <string name="chat_announce">Message from %1$s: %2$s</string>
     <string name="chat_announce_original">Original message, %1$s: %2$s</string>
-    <string name="chat_empty">No messages yet. What you write here goes to the whole team.</string>
+    <string name="chat_empty">No team message yet.</string>
     <string name="chat_edited">edited</string>
     <string name="chat_more_options">More options</string>
     <string name="chat_search">Search</string>

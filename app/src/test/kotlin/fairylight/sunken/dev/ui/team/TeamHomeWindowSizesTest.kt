@@ -192,7 +192,7 @@ class TeamHomeWindowSizesTest {
         rule.onNodeWithContentDescription("Settings").assertIsDisplayed()
     }
 
-    private val nothingYet = "Nothing yet. Your phone rings when someone sends an alert."
+    private val nothingYet = "Nothing yet."
 
     @Test
     @Config(qualifiers = "w850dp-h400dp-land")
