@@ -330,6 +330,7 @@ private fun AlertCard(team: TeamCode, wallOffset: Long, monoNow: Long, alert: Te
         second = phaseText(alert, monoNow),
         third = listOfNotNull(guest, noCode).joinToString(" · "),
         urgent = urgent,
+        dimmed = !alert.hasEventCode,
         modifier = if (pending) Modifier.alpha(PENDING_ALPHA) else Modifier,
         actions = when {
             pending -> {
@@ -425,12 +426,12 @@ private fun MuteRow(mutedForMillis: Long?, ringsAgainAt: String?, onMute: () -> 
 
 /** The kind of a feed item at a glance: help call, backup, missing person or reported person. */
 @Composable
-internal fun KindBadge(icon: Painter, urgent: Boolean) {
+internal fun KindBadge(icon: Painter, urgent: Boolean, modifier: Modifier = Modifier) {
     Surface(
         shape = MaterialTheme.shapes.medium,
         color = if (urgent) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.secondaryContainer,
         contentColor = if (urgent) MaterialTheme.colorScheme.onError else MaterialTheme.colorScheme.onSecondaryContainer,
-        modifier = Modifier.size(44.dp),
+        modifier = modifier.size(44.dp),
     ) {
         Box(contentAlignment = Alignment.Center) { Icon(icon, contentDescription = null) }
     }

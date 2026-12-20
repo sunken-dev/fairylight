@@ -383,6 +383,24 @@ class TeamHomeScreenTest {
         assertNotCut(note)
     }
 
+    private val probablyNotTonight = SemanticsMatcher("is marked as probably not from tonight") {
+        it.config.getOrNull(SemanticsProperties.StateDescription) == "Probably not from tonight"
+    }
+
+    @Test
+    fun an_alert_without_an_event_code_is_marked_as_probably_not_from_tonight_and_keeps_its_buttons() {
+        val resolved = mutableListOf<MessageId>()
+        show(
+            TeamUi.EMPTY.copy(alerts = listOf(alert().copy(hasEventCode = false), alert().copy(id = MessageId(2))), monoNow = now, wallNow = now),
+            TeamActions(resolve = { resolved += it }),
+        )
+
+        rule.onAllNodes(probablyNotTonight).assertCountEquals(1)
+        rule.onAllNodesWithText("Resolved").assertCountEquals(2)
+        rule.onAllNodesWithText("Resolved")[0].performClick()
+        assertEquals(listOf(MessageId(1)), resolved)
+    }
+
     @Test
     @Config(qualifiers = "w360dp-h740dp")
     @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)

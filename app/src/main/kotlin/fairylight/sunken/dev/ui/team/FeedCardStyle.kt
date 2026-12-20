@@ -9,6 +9,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import fairylight.sunken.dev.ui.theme.LocalReducedMotion
@@ -81,8 +82,10 @@ internal fun FeedCardLayout(
     body: String? = null,
     /** False when [modifier] already makes the whole card one item for screen readers. */
     textsAsOneItem: Boolean = true,
-    container: Color = if (urgent) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceContainer,
-    content: Color = if (urgent) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSurface,
+    /** A card most likely not from this event: muted colours and a state TalkBack announces. */
+    dimmed: Boolean = false,
+    container: Color = if (dimmed) MaterialTheme.colorScheme.surface else if (urgent) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceContainer,
+    content: Color = if (dimmed) MaterialTheme.colorScheme.onSurfaceVariant else if (urgent) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSurface,
     actions: (@Composable ColumnScope.() -> Unit)? = null,
     /** Makes the whole card one tap target; its tap effect follows the card's rounded shape. */
     onClick: (() -> Unit)? = null,
@@ -96,6 +99,13 @@ internal fun FeedCardLayout(
         modifier = modifier.fillMaxWidth().clip(shape).then(
             if (onClick != null) Modifier.clickable(onClickLabel = onClickLabel, onClick = onClick) else Modifier,
         ).then(
+            if (dimmed) {
+                val state = stringResource(R.string.alert_state_probably_not_tonight)
+                Modifier.semantics { stateDescription = state }
+            } else {
+                Modifier
+            },
+        ).then(
             if (expanded != null) {
                 val state = stringResource(if (expanded) R.string.state_expanded else R.string.state_collapsed)
                 Modifier.semantics { stateDescription = state }
@@ -104,7 +114,7 @@ internal fun FeedCardLayout(
             },
         ),
         shape = shape,
-        border = feedCardBorder(urgent),
+        border = if (dimmed) BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = DIMMED_ALPHA)) else feedCardBorder(urgent),
         colors = CardDefaults.cardColors(containerColor = container, contentColor = content),
     ) {
         Column(
@@ -113,7 +123,7 @@ internal fun FeedCardLayout(
         ) {
             // The texts are read as one item; the buttons stay separate actions.
             Row(if (textsAsOneItem) Modifier.semantics(mergeDescendants = true) { heading() } else Modifier, verticalAlignment = Alignment.Top) {
-                KindBadge(icon, urgent)
+                KindBadge(icon, urgent, if (dimmed) Modifier.alpha(DIMMED_ALPHA) else Modifier)
                 Column(Modifier.weight(1f).padding(start = 12.dp)) {
                     val titleStyle = MaterialTheme.typography.titleMedium
                     val lineStyle = MaterialTheme.typography.bodyMedium
@@ -152,6 +162,9 @@ internal fun FeedCardLayout(
         }
     }
 }
+
+/** How faint the badge and border of a dimmed card are; its text stays fully readable. */
+private const val DIMMED_ALPHA = 0.6f
 
 /** How a card looks while its resolved or found waits for the undo window: dimmed. */
 internal const val PENDING_ALPHA = 0.6f

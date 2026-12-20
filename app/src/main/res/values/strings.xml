@@ -283,6 +283,7 @@
     </plurals>
     <string name="alert_guest_number">Wristband number %1$s</string>
     <string name="alert_guest_name">Name: %1$s (not checked)</string>
+    <string name="alert_state_probably_not_tonight">Probably not from tonight</string>
     <string name="alert_no_code">Sent without an event code. It may not be from tonight.</string>
     <string name="alert_state_new">Nobody answered yet.</string>
     <string name="alert_state_received">Received. Nobody coming yet.</string>
