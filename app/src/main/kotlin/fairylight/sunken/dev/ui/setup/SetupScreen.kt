@@ -52,6 +52,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -88,7 +89,7 @@ fun SetupGuideContent(
     /** Opened on top of another screen (Settings, a warning's Fix): a back arrow leads there. */
     onBack: (() -> Unit)? = null,
 ) {
-    val pages = if (current == SetupStep.READY) steps else steps - SetupStep.READY
+    val pages = remember(steps, current) { if (current == SetupStep.READY) steps else steps - SetupStep.READY }
     val currentPage = pages.indexOf(current).coerceAtLeast(0)
     val pager = rememberPagerState(initialPage = currentPage) { pages.size }
     val scope = rememberCoroutineScope()

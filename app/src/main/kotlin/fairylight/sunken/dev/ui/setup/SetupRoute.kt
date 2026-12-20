@@ -105,11 +105,12 @@ fun SetupRoute(checker: SetupChecker, settings: SettingsRepository, onBack: (() 
         }
     }
 
-    val steps = guideSteps(Build.VERSION.SDK_INT, checker.vendor)
+    val steps = remember(checker) { guideSteps(Build.VERSION.SDK_INT, checker.vendor) }
+    val done = remember(steps, status) { steps.filterTo(mutableSetOf()) { status.isDone(it, Build.VERSION.SDK_INT) } }
     SetupGuideContent(
         steps = steps,
         current = step,
-        done = steps.filterTo(mutableSetOf()) { status.isDone(it, Build.VERSION.SDK_INT) },
+        done = done,
         permissionsPermanentlyDenied = permanentlyDenied,
         vendor = checker.vendor,
         onPrimary = {
