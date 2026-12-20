@@ -1168,6 +1168,21 @@ class TeamHomeScreenTest {
     }
 
     @Test
+    fun more_tells_the_team_where_guests_are_sent_when_the_event_has_a_help_point() {
+        val withHelpPoint = EventKeys.newEvent(EventInfo(EventId(2), "Quiet", 0, 3_600_000, 1, listOf("Bar", "Garden"), helpPoint = ZoneId(1)))
+        rule.setContent { FairylightTheme { TeamHomeScreen(team = withHelpPoint, deviceSecure = true, ui = TeamUi.EMPTY.copy(monoNow = now), actions = TeamActions(), onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {}) } }
+        rule.onNodeWithText("More").performClick()
+        rule.onNodeWithText("Help point: Garden").assertIsDisplayed()
+    }
+
+    @Test
+    fun more_says_nothing_about_a_help_point_when_the_event_has_none() {
+        show()
+        rule.onNodeWithText("More").performClick()
+        rule.onNodeWithText("Help point", substring = true).assertDoesNotExist()
+    }
+
+    @Test
     fun without_team_chat_there_is_no_chat_tab() {
         val noChat = EventKeys.newEvent(EventInfo(EventId(2), "Quiet", 0, 3_600_000, 1, listOf("Bar"), teamChat = false))
         rule.setContent { FairylightTheme { TeamHomeScreen(team = noChat, deviceSecure = true, ui = TeamUi.EMPTY.copy(monoNow = now), actions = TeamActions(), onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {}) } }

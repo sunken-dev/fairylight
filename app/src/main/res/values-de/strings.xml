@@ -233,6 +233,7 @@
     <string name="organizer_identity_one_on">Eines davon bleibt an.</string>
     <string name="identity_wrist_number">Armbandnummer</string>
     <string name="identity_name">Name</string>
+    <string name="team_help_point">Anlaufstelle: %1$s</string>
     <string name="team_identity">Gäste können ergänzen: %1$s</string>
     <string name="name_label">Name (optional)</string>
     <string name="name_send">Namen senden</string>
