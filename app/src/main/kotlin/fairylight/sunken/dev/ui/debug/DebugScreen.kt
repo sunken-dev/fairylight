@@ -26,7 +26,12 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
@@ -49,6 +54,9 @@ fun DebugScreen(viewModel: DebugViewModel, techLog: TechLog, onBack: () -> Unit)
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val snackbars = remember { SnackbarHostState() }
+    var sharing by remember { mutableStateOf(false) }
+    val shareFailed = stringResource(R.string.debug_export_failed)
     val headings = ReportHeadings(
         topics = DebugTopic.entries.associateWith { stringResource(it.title) },
         peers = stringResource(R.string.debug_peers),
@@ -59,6 +67,7 @@ fun DebugScreen(viewModel: DebugViewModel, techLog: TechLog, onBack: () -> Unit)
     )
     Scaffold(
         containerColor = Color.Transparent,
+        snackbarHost = { SnackbarHost(snackbars) },
         topBar = {
             CenterAlignedTopAppBar(
                 colors = transparentBarColors(),
@@ -75,7 +84,15 @@ fun DebugScreen(viewModel: DebugViewModel, techLog: TechLog, onBack: () -> Unit)
         DebugContent(
             ui,
             onFollow = viewModel::followWithMeter,
-            onShare = { scope.launch { shareReport(context, techLog, ui, headings) } },
+            sharing = sharing,
+            onShare = {
+                sharing = true
+                scope.launch {
+                    val shared = shareReport(context, techLog, ui, headings)
+                    sharing = false
+                    if (!shared) snackbars.showSnackbar(shareFailed)
+                }
+            },
             modifier = Modifier.fillMaxSize().padding(padding),
         )
     }
@@ -83,7 +100,7 @@ fun DebugScreen(viewModel: DebugViewModel, techLog: TechLog, onBack: () -> Unit)
 
 /** The live tools first (devices in range, the meter, the last messages), then this phone's technical state. */
 @Composable
-internal fun DebugContent(ui: DebugUi, onFollow: (PeerId) -> Unit, onShare: () -> Unit, modifier: Modifier = Modifier) {
+internal fun DebugContent(ui: DebugUi, onFollow: (PeerId) -> Unit, sharing: Boolean, onShare: () -> Unit, modifier: Modifier = Modifier) {
     LazyColumn(modifier, contentPadding = PaddingValues(16.dp)) {
         item { Section(stringResource(R.string.debug_peers)) }
         if (ui.peers.isEmpty()) item { Line(stringResource(R.string.debug_no_peers)) }
@@ -97,7 +114,7 @@ internal fun DebugContent(ui: DebugUi, onFollow: (PeerId) -> Unit, onShare: () -
         items(ui.messages) { m -> Line(m.line()) }
         items(ui.sections, key = { it.topic }) { section -> SectionBlock(section) }
         item {
-            Button(onClick = onShare, modifier = Modifier.padding(vertical = 16.dp)) {
+            Button(onClick = onShare, enabled = !sharing, modifier = Modifier.padding(vertical = 16.dp)) {
                 Text(stringResource(R.string.debug_export))
             }
         }
@@ -127,11 +144,13 @@ private fun Line(text: String) {
     Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 2.dp))
 }
 
-private suspend fun shareReport(context: Context, techLog: TechLog, ui: DebugUi, headings: ReportHeadings) {
-    val file = techLog.export(File(context.cacheDir, "logs"), debugReport(ui, headings)) ?: return
+/** Opens the share sheet with the report; false when the report could not be written. */
+private suspend fun shareReport(context: Context, techLog: TechLog, ui: DebugUi, headings: ReportHeadings): Boolean {
+    val file = techLog.export(File(context.cacheDir, "logs"), debugReport(ui, headings)) ?: return false
     val uri = FileProvider.getUriForFile(context, "${context.packageName}.codes", file)
     val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     context.startActivity(Intent.createChooser(send, null))
+    return true
 }
 
 @Suppress("unused")

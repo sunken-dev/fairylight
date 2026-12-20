@@ -225,6 +225,7 @@
     <string name="debug_no_messages">Noch keine Nachrichten.</string>
     <string name="debug_device">Dieses Handy</string>
     <string name="debug_export">Bericht teilen</string>
+    <string name="debug_export_failed">Der Bericht ließ sich nicht erstellen. Mach etwas Speicher frei und versuch es noch einmal.</string>
     <string name="debug_tech_log">Technisches Protokoll</string>
     <string name="debug_opened">Debug-Ansicht geöffnet</string>
     <string name="event_ended_channel">Veranstaltungsstatus</string>

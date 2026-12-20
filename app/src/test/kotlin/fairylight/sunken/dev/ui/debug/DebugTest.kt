@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -90,8 +91,8 @@ class DebugTest {
         trend = Trend.WARMER,
     )
 
-    private fun showAll(ui: DebugUi) = rule.setContent {
-        FairylightTheme { Box(Modifier.requiredHeight(6_000.dp)) { DebugContent(ui, onFollow = {}, onShare = {}) } }
+    private fun showAll(ui: DebugUi, sharing: Boolean = false) = rule.setContent {
+        FairylightTheme { Box(Modifier.requiredHeight(6_000.dp)) { DebugContent(ui, onFollow = {}, sharing = sharing, onShare = {}) } }
     }
 
     private fun top(text: String) = rule.onNodeWithText(text).fetchSemanticsNode().boundsInRoot.top
@@ -110,6 +111,13 @@ class DebugTest {
 
         rule.onNodeWithText("No Fairylight device heard in the last 30 seconds.").assertExists()
         rule.onNodeWithText("No messages yet.").assertExists()
+    }
+
+    @Test
+    fun the_share_button_waits_while_a_report_is_being_shared() {
+        showAll(sampleUi, sharing = true)
+
+        rule.onNodeWithText("Share report").assertIsNotEnabled()
     }
 
     @Test
