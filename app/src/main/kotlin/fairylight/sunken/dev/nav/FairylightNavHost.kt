@@ -8,7 +8,6 @@ import fairylight.sunken.dev.ui.settings.AlertSettingsScreen
 import fairylight.sunken.dev.ui.settings.PickAlertSound
 import androidx.activity.compose.rememberLauncherForActivityResult
 import fairylight.sunken.dev.ui.practice.TourOffer
-import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -44,7 +43,6 @@ import fairylight.sunken.dev.haptics.NoReplyHaptics
 import fairylight.sunken.dev.event.event
 import fairylight.core.team.allows
 import androidx.compose.ui.Modifier
-import androidx.compose.foundation.verticalScroll
 import fairylight.sunken.dev.service.MeshService
 import fairylight.sunken.dev.ui.team.AssignBeaconScreen
 import fairylight.sunken.dev.ui.team.NetworkScreen
@@ -71,7 +69,7 @@ import fairylight.sunken.dev.ui.team.TeamViewModel
 import fairylight.sunken.dev.ui.team.AnchorScreen
 import fairylight.sunken.dev.ui.team.FindScreen
 import fairylight.sunken.dev.ui.team.FindViewModel
-import fairylight.sunken.dev.ui.team.ZonePicker
+import fairylight.sunken.dev.ui.team.ZoneDialog
 import fairylight.sunken.dev.team.TeamPracticeSession
 import fairylight.sunken.dev.ui.practice.TeamTourGuide
 import fairylight.sunken.dev.ui.team.undoWindowMillis
@@ -658,28 +656,17 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                 var pickingAnchor by rememberSaveable { mutableStateOf(false) }
                 val beaconZones = settingsUi.beaconZones
                 if (pickingAnchor && beaconZones != null) {
-                    androidx.compose.material3.AlertDialog(
-                        onDismissRequest = { pickingAnchor = false },
-                        title = { androidx.compose.material3.Text(stringResource(R.string.anchor_pick_zone)) },
-                        text = {
-                            androidx.compose.foundation.layout.Column(
-                                Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()),
-                                verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(16.dp),
-                            ) {
-                                androidx.compose.material3.Text(stringResource(R.string.anchor_explain))
-                                ZonePicker(beaconZones, null, onSelect = { index ->
-                                    pickingAnchor = false
-                                    vm.serveAsBeacon(index)
-                                    backStack.removeLastOrNull()
-                                })
-                            }
+                    ZoneDialog(
+                        title = stringResource(R.string.anchor_pick_zone),
+                        explanation = stringResource(R.string.anchor_explain),
+                        zones = beaconZones,
+                        selected = null,
+                        onSelect = { index ->
+                            pickingAnchor = false
+                            vm.serveAsBeacon(index)
+                            backStack.removeLastOrNull()
                         },
-                        confirmButton = {},
-                        dismissButton = {
-                            androidx.compose.material3.TextButton(onClick = { pickingAnchor = false }) {
-                                androidx.compose.material3.Text(stringResource(R.string.bulb_confirm_cancel))
-                            }
-                        },
+                        onDismiss = { pickingAnchor = false },
                     )
                 }
                 SettingsScreen(

@@ -1,6 +1,14 @@
 package fairylight.sunken.dev.ui.profile
 
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -11,9 +19,12 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import fairylight.sunken.dev.profile.UserProfile
 import fairylight.sunken.dev.ui.theme.FairylightTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(AndroidJUnit4::class)
 class ProfileDialogTest {
@@ -44,5 +55,25 @@ class ProfileDialogTest {
         rule.onNodeWithText("Your pronouns").performTextInput("xe/xem")
         rule.onNodeWithText("Save").performClick()
         assertEquals(UserProfile("Kim", "xe/xem"), saved)
+    }
+
+    /** A Pixel 7 Pro held sideways: the dialog opens without the keyboard and shows the field, every choice and Save at once. */
+    @Test
+    @Config(qualifiers = "w914dp-h411dp-land-xxhdpi")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun held_sideways_it_opens_without_the_keyboard_and_shows_every_choice_and_save() {
+        rule.setContent { FairylightTheme { ProfileDialog(initial = UserProfile("Kim", null), onSave = {}, onDismiss = {}) } }
+        rule.waitForIdle()
+
+        rule.onNode(hasSetTextAction() and isFocused()).assertDoesNotExist()
+        val inDialog = hasAnyAncestor(isDialog())
+        val room = rule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange) and inDialog).getUnclippedBoundsInRoot()
+        val shown = listOf("Name or nickname", "No pronouns", "she/her", "he/him", "they/them", "any pronouns", "Other")
+        shown.forEach { label ->
+            val node = rule.onNode(hasText(label) and inDialog).getUnclippedBoundsInRoot()
+            assertTrue("$label: $node within $room", node.top >= room.top && node.bottom <= room.bottom)
+        }
+        val save = rule.onNodeWithText("Save").getUnclippedBoundsInRoot()
+        assertTrue("Save: $save below $room", save.top >= room.bottom)
     }
 }

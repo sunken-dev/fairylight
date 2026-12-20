@@ -742,11 +742,11 @@ class TeamHomeScreenTest {
     }
 
     @Test
-    fun reporting_someone_starts_in_the_who_field() {
+    fun reporting_someone_opens_the_keyboard_only_when_a_field_is_tapped() {
         show(TeamUi.EMPTY.copy(monoNow = now, myZone = ZoneId(1)))
         rule.onNode(hasText("Report") and hasClickAction()).performClick()
         rule.waitForIdle()
-        rule.onNode(hasSetTextAction() and isFocused()).assertExists()
+        rule.onNode(hasSetTextAction() and isFocused()).assertDoesNotExist()
     }
 
     @Test
@@ -834,7 +834,7 @@ class TeamHomeScreenTest {
         rule.onNode(hasText("Report") and hasClickAction()).performClick()
         rule.onNodeWithText("Unknown").assertDoesNotExist()
         rule.onNodeWithText("Send").assertIsNotEnabled()
-        rule.onNode(hasSetTextAction() and isFocused()).performTextInput("17")
+        rule.onNodeWithText("Wristband number").performTextInput("17")
         rule.onNodeWithText("Send").performClick()
         assertEquals(listOf<Pair<String?, ZoneId>>("17" to ZoneId(0)), reports)
     }
@@ -867,7 +867,7 @@ class TeamHomeScreenTest {
             }
         }
         rule.onNode(hasText("Report") and hasClickAction()).performClick()
-        rule.onNode(hasSetTextAction() and isFocused()).performTextInput("17")
+        rule.onNodeWithText("Wristband number").performTextInput("17")
         rule.onNodeWithText("Zone 20").performScrollTo().performClick()
         rule.onNodeWithText("Send").assertIsDisplayed().performClick()
         assertEquals(listOf<Pair<String?, ZoneId>>("17" to ZoneId(19)), reports)
@@ -885,7 +885,7 @@ class TeamHomeScreenTest {
         rule.onNode(hasText("Report") and hasClickAction()).performClick()
         rule.onNodeWithText("Bar").assertDoesNotExist()
         rule.onNodeWithText("your last zone", substring = true).assertExists()
-        rule.onNode(hasSetTextAction() and isFocused()).performTextInput("17")
+        rule.onNodeWithText("Wristband number").performTextInput("17")
         rule.onNodeWithText("Send").performClick()
         assertEquals(listOf<Pair<String?, ZoneId>>("17" to ZoneId(1)), reports)
     }
@@ -900,7 +900,7 @@ class TeamHomeScreenTest {
             }
         }
         rule.onNode(hasText("Report") and hasClickAction()).performClick()
-        rule.onNode(hasSetTextAction() and isFocused()).performTextInput("17")
+        rule.onNodeWithText("Wristband number").performTextInput("17")
         rule.onNodeWithText("Bar").performClick()
         rule.onNodeWithText("Send").performClick()
         assertEquals(listOf<Pair<String?, ZoneId>>("17" to ZoneId(0)), reports)
