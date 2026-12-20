@@ -472,7 +472,7 @@ class CodesScreenTest {
         rule.onNodeWithText("Team code").assert(selected)
         rule.onNodeWithContentDescription("Team code for Kellerparty").assertDoesNotExist()
         rule.onNodeWithText("Anyone with the code acts as the team", substring = true).assertExists()
-        rule.onNodeWithText("Show the team code").assertIsDisplayed().performClick()
+        rule.onNodeWithText("Tap to show the team code").assertIsDisplayed().performClick()
         rule.onNodeWithContentDescription("Team code for Kellerparty").assertIsDisplayed()
         swipe(-300f)
         rule.onNodeWithContentDescription("Team code for Kellerparty").assertExists()
@@ -486,7 +486,7 @@ class CodesScreenTest {
         // Shown once is not shown for good: the next swipe covers it again.
         swipe(-300f)
         rule.onNodeWithContentDescription("Team code for Kellerparty").assertDoesNotExist()
-        rule.onNodeWithText("Show the team code").assertExists()
+        rule.onNodeWithText("Tap to show the team code").assertExists()
     }
 
     @Test
@@ -494,9 +494,9 @@ class CodesScreenTest {
         show()
         swipe(-300f)
 
-        val cover = rule.onNode(hasText("Show the team code") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
-        val label = rule.onNodeWithText("Show the team code", useUnmergedTree = true).getBoundsInRoot()
-        // On the lock above the label, away from the button drawn inside the cover.
+        val cover = rule.onNode(hasText("Tap to show the team code") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
+        val label = rule.onNodeWithText("Tap to show the team code", useUnmergedTree = true).getBoundsInRoot()
+        // On the lock above the label.
         cover.performTouchInput { click(Offset(width / 2f, with(density) { label.top.toPx() } - top - 40.dp.toPx())) }
 
         rule.onNodeWithContentDescription("Team code for Kellerparty").assertIsDisplayed()
@@ -507,11 +507,11 @@ class CodesScreenTest {
         show()
         tapTab("Team code")
         rule.onNodeWithContentDescription("Team code for Kellerparty").assertIsDisplayed()
-        rule.onNodeWithText("Show the team code").assertDoesNotExist()
+        rule.onNodeWithText("Tap to show the team code").assertDoesNotExist()
 
         tapTab("Guest code")
         swipe(-300f)
-        rule.onNodeWithText("Show the team code").assertExists()
+        rule.onNodeWithText("Tap to show the team code").assertExists()
         tapTab("Team code")
         rule.onNodeWithContentDescription("Team code for Kellerparty").assertIsDisplayed()
     }
@@ -529,7 +529,7 @@ class CodesScreenTest {
 
         swipe(-300f)
         rule.onNodeWithContentDescription("Team code for Kellerparty").assertDoesNotExist()
-        rule.onNodeWithText("Show the team code").assertExists()
+        rule.onNodeWithText("Tap to show the team code").assertExists()
     }
 
     @Test
@@ -546,7 +546,7 @@ class CodesScreenTest {
         val restoration = androidx.compose.ui.test.junit4.StateRestorationTester(rule)
         restoration.setContent { FairylightTheme { CodesContent(team = team, onShareEntrance = {}, onNewVersion = {}) } }
         swipe(-300f)
-        rule.onNodeWithText("Show the team code").performClick()
+        rule.onNodeWithText("Tap to show the team code").performClick()
 
         restoration.emulateSavedInstanceStateRestore()
 
@@ -559,7 +559,7 @@ class CodesScreenTest {
         showWholeScreen(fontScale = 2f)
         swipe(-300f)
 
-        val button = rule.onNodeWithText("Show the team code").assertIsDisplayed()
+        val button = rule.onNodeWithText("Tap to show the team code").assertIsDisplayed()
         assertEquals("not cut", button.getUnclippedBoundsInRoot(), button.getBoundsInRoot())
     }
 
@@ -585,7 +585,7 @@ class CodesScreenTest {
         }
         rule.waitForIdle()
         val guest = rule.onNodeWithContentDescription("Guest code for Kellerparty").getUnclippedBoundsInRoot()
-        val team = rule.onNodeWithText("Show the team code").getUnclippedBoundsInRoot()
+        val team = rule.onNodeWithText("Tap to show the team code").getUnclippedBoundsInRoot()
         assertTrue("the guest code moves with the finger: $guest", guest.left < 0.dp)
         assertTrue("the covered team code follows on the right: $guest, $team", team.left > guest.right && team.left < rule.onRoot().getBoundsInRoot().right + 100.dp)
 
@@ -649,7 +649,7 @@ class CodesScreenTest {
         rule.onNodeWithContentDescription("Guest code for Kellerparty").assertExists()
         swipe(300f)
         rule.onNodeWithText("Team code").assert(selected)
-        rule.onNodeWithText("Show the team code").assertExists()
+        rule.onNodeWithText("Tap to show the team code").assertExists()
     }
 
     @Test
