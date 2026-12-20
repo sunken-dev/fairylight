@@ -98,6 +98,19 @@ class AlarmPreviewTest {
     }
 
     @Test
+    fun reading_the_progress_only_reads() {
+        val preview = AlarmPreview(ApplicationProvider.getApplicationContext())
+        preview.play()
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(1000))
+        val halfway = preview.progress()
+        val again = preview.progress()
+        assertEquals(0.5f, halfway, 0.05f)
+        assertEquals(halfway, again, 0.05f)
+        assertTrue(preview.playing.value)
+        preview.stop()
+    }
+
+    @Test
     fun a_sound_that_cannot_play_ends_the_preview() {
         val preview = AlarmPreview(ApplicationProvider.getApplicationContext())
         preview.play()

@@ -606,6 +606,7 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                     previewPlaying = previewPlaying,
                     previewProgress = preview::progress,
                     onPreviewAppSound = { if (previewPlaying) preview.stop() else preview.play() },
+                    onPreviewEnded = preview::stop,
                     onBack = { backStack.removeLastOrNull() },
                     ruleNote = ruleNote,
                 )

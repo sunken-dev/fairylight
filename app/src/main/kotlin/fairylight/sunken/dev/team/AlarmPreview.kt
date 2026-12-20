@@ -16,6 +16,8 @@ import kotlinx.coroutines.flow.asStateFlow
 class AlarmPreview(private val context: Context) {
     private val audio = context.getSystemService(AudioManager::class.java)
     private var player: MediaPlayer? = null
+    /** The sound's length in milliseconds, known once the player is prepared; 0 until then. */
+    private var length = 0
     private var volumeBefore: Int? = null
     private val _playing = MutableStateFlow(false)
 
@@ -30,7 +32,10 @@ class AlarmPreview(private val context: Context) {
             MediaPlayer().apply {
                 setAudioAttributes(ATTRIBUTES)
                 setDataSource(context, AlertRinger.appSound(context))
-                setOnPreparedListener { it.start() }
+                setOnPreparedListener {
+                    length = it.duration
+                    it.start()
+                }
                 setOnCompletionListener { this@AlarmPreview.stop() }
                 setOnErrorListener { _, _, _ ->
                     this@AlarmPreview.stop()
@@ -49,27 +54,20 @@ class AlarmPreview(private val context: Context) {
     fun stop() {
         player?.release()
         player = null
+        length = 0
         restoreVolume()
         _playing.value = false
     }
 
-    /**
-     * How much of the sound has played, from 0 to 1; 0 until it has started. The preview ends
-     * itself once the sound has played to its end, whether or not the player reports completion.
-     */
+    /** How much of the sound has played, from 0 to 1; 0 until it has started. Only reads. */
     fun progress(): Float {
         val current = player ?: return 0f
-        val played = try {
-            val length = current.duration
-            if (length > 0) current.currentPosition.toFloat() / length else 0f
+        if (length <= 0) return 0f
+        return try {
+            (current.currentPosition.toFloat() / length).coerceIn(0f, 1f)
         } catch (_: IllegalStateException) {
             0f
         }
-        if (played >= 1f) {
-            stop()
-            return 0f
-        }
-        return played
     }
 
     private fun raiseSilentVolume() {

@@ -29,7 +29,7 @@ class AlertSettingsScreenTest {
 
     private val calls = mutableListOf<String>()
 
-    private fun show(prefs: AlertPrefs, previewPlaying: Boolean = false) {
+    private fun show(prefs: AlertPrefs, previewPlaying: Boolean = false, previewProgress: Float = 0.5f) {
         rule.setContent {
             FairylightTheme {
                 AlertSettingsScreen(
@@ -41,8 +41,9 @@ class AlertSettingsScreenTest {
                     onUseAppSound = { calls += "app sound" },
                     onUsePhoneSound = { calls += "phone sound" },
                     previewPlaying = previewPlaying,
-                    previewProgress = { 0.5f },
+                    previewProgress = { previewProgress },
                     onPreviewAppSound = { calls += "preview" },
+                    onPreviewEnded = { calls += "preview ended" },
                     onBack = {},
                 )
             }
@@ -109,5 +110,12 @@ class AlertSettingsScreenTest {
     fun the_sound_cannot_be_picked_when_alerts_only_vibrate() {
         show(AlertPrefs(sound = AlertSound.VIBRATE_ONLY))
         rule.onNodeWithText("Phone's alarm sound").performScrollTo().assertIsNotEnabled()
+    }
+
+    @Test
+    fun a_preview_that_has_played_to_its_end_is_ended() {
+        show(AlertPrefs(), previewPlaying = true, previewProgress = 1f)
+        rule.waitForIdle()
+        assertEquals(listOf("preview ended"), calls)
     }
 }

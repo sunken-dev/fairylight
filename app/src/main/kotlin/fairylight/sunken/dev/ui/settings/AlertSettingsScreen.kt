@@ -11,6 +11,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
@@ -70,6 +72,8 @@ fun AlertSettingsScreen(
     previewPlaying: Boolean,
     previewProgress: () -> Float,
     onPreviewAppSound: () -> Unit,
+    /** The preview has played to its end, also when the player never reports so itself. */
+    onPreviewEnded: () -> Unit,
     onBack: () -> Unit,
     /** Set when tonight's organizer decided how alerts ring; says so above the options. */
     ruleNote: String? = null,
@@ -121,7 +125,7 @@ fun AlertSettingsScreen(
                 val custom = prefs.soundUri != null && prefs.soundUri != AlertPrefs.PHONE_ALARM
                 Column(Modifier.selectableGroup()) {
                     SoundRow(stringResource(R.string.alert_tone_app), selected = prefs.soundUri == null, enabled = canPick, onClick = onUseAppSound) {
-                        PlayStopButton(playing = previewPlaying && canPick, progress = previewProgress, enabled = canPick, onClick = onPreviewAppSound)
+                        PlayStopButton(playing = previewPlaying && canPick, progress = previewProgress, enabled = canPick, onClick = onPreviewAppSound, onEnded = onPreviewEnded)
                     }
                     SoundRow(stringResource(R.string.alert_tone_phone), selected = prefs.soundUri == AlertPrefs.PHONE_ALARM, enabled = canPick, onClick = onUsePhoneSound)
                     // The phone's own picker lists every alarm sound and plays it on selection.
@@ -162,18 +166,24 @@ private fun SoundRow(label: String, selected: Boolean, enabled: Boolean, onClick
     }
 }
 
-/** A round play button that becomes a stop button while the sound plays; a ring around it fills as the sound plays. */
+/**
+ * A round play button that becomes a stop button while the sound plays; a ring around it fills as
+ * the sound plays, and [onEnded] is called once it is full.
+ */
 @Composable
-private fun PlayStopButton(playing: Boolean, progress: () -> Float, enabled: Boolean, onClick: () -> Unit) {
+private fun PlayStopButton(playing: Boolean, progress: () -> Float, enabled: Boolean, onClick: () -> Unit, onEnded: () -> Unit) {
     val shown = remember { mutableFloatStateOf(0f) }
+    val ended by rememberUpdatedState(onEnded)
     LaunchedEffect(playing) {
-        if (!playing) {
-            shown.floatValue = 0f
-        } else {
-            while (true) {
-                shown.floatValue = progress()
-                withFrameNanos { }
+        shown.floatValue = 0f
+        while (playing) {
+            val played = progress()
+            if (played >= 1f) {
+                ended()
+                break
             }
+            shown.floatValue = played
+            withFrameNanos { }
         }
     }
     val label = stringResource(if (playing) R.string.alert_tone_app_stop else R.string.alert_tone_app_play)
