@@ -157,6 +157,8 @@
     <string name="codes_nfc_state_on">An</string>
     <string name="codes_nfc_state_off">Aus</string>
     <string name="codes_nfc_turn_on">NFC einschalten</string>
+    <string name="codes_nfc_switched_on">NFC ist an</string>
+    <string name="codes_nfc_switched_off">NFC ist aus</string>
     <string name="codes_team_nfc_title">Team-Code per NFC teilen?</string>
     <string name="codes_team_nfc_warning">Wer diesen Code hat, tritt als dein Awareness-Team auf: liest alle Team-Nachrichten und kann Gästen Nachrichten schicken.\n\nDu kannst ihn nicht zurückholen. Halte dein Handy nur an das Handy von Menschen, denen du vertraust.</string>
     <string name="team_share_title">Team-Code teilen?</string>

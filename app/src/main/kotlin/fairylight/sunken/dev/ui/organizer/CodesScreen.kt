@@ -46,6 +46,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import fairylight.sunken.dev.ui.theme.LocalReducedMotion
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.LaunchedEffect
+import fairylight.sunken.dev.ui.common.announces
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.unit.Constraints
@@ -490,6 +491,34 @@ private fun UprightCodes(
 private fun NfcShare(on: Boolean, nfcOn: Boolean, onToggle: () -> Unit, onTurnOn: () -> Unit, focus: FocusRequester?, clickLabel: String? = null) {
     val state = stringResource(if (on) R.string.codes_nfc_state_on else R.string.codes_nfc_state_off)
     val sharing = nfcOn && on
+    val switchedOn = stringResource(R.string.codes_nfc_switched_on)
+    val switchedOff = stringResource(R.string.codes_nfc_switched_off)
+    var lastNfcOn by remember { mutableStateOf(nfcOn) }
+    var announcement by remember { mutableStateOf("") }
+    LaunchedEffect(nfcOn) {
+        if (nfcOn != lastNfcOn) {
+            lastNfcOn = nfcOn
+            announcement = if (nfcOn) switchedOn else switchedOff
+        }
+    }
+    // The announcement is a node of its own, so switching sharing on or off says nothing extra.
+    Box(Modifier.fillMaxWidth()) {
+        Box(Modifier.announces(announcement))
+        NfcShareButton(on, nfcOn, sharing, state, onToggle, onTurnOn, focus, clickLabel)
+    }
+}
+
+@Composable
+private fun NfcShareButton(
+    on: Boolean,
+    nfcOn: Boolean,
+    sharing: Boolean,
+    state: String,
+    onToggle: () -> Unit,
+    onTurnOn: () -> Unit,
+    focus: FocusRequester?,
+    clickLabel: String?,
+) {
     OutlinedButton(
         onClick = if (nfcOn) onToggle else onTurnOn,
         colors = if (sharing) {

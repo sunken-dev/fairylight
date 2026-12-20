@@ -356,6 +356,21 @@ class CodesScreenTest {
     }
 
     @Test
+    fun switching_nfc_on_or_off_while_the_screen_shows_is_announced_politely_but_not_at_the_start() {
+        var nfcOn by androidx.compose.runtime.mutableStateOf(true)
+        rule.setContent { FairylightTheme { CodesContent(team = team, onShareEntrance = {}, onNewVersion = {}, offerByNfc = true, nfcOn = nfcOn) } }
+        val polite = SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, androidx.compose.ui.semantics.LiveRegionMode.Polite)
+        rule.onNode(polite and androidx.compose.ui.test.hasContentDescription("NFC is off")).assertDoesNotExist()
+        rule.onNode(polite and androidx.compose.ui.test.hasContentDescription("NFC is on")).assertDoesNotExist()
+
+        nfcOn = false
+        rule.onNode(polite and androidx.compose.ui.test.hasContentDescription("NFC is off")).assertExists()
+        nfcOn = true
+        rule.onNode(polite and androidx.compose.ui.test.hasContentDescription("NFC is on")).assertExists()
+        nfcButton().assert(isOn)
+    }
+
+    @Test
     fun the_turn_on_nfc_button_follows_nfc_being_switched_on_and_off_while_the_screen_shows() {
         withNfc(on = false)
         showWholeScreen()
