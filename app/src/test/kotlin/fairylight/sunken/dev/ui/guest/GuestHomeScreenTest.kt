@@ -278,7 +278,22 @@ class GuestHomeScreenTest {
     )
 
     /** Where the firefly is and how much of the page does not fit on the screen, in dp. */
-    private class Seen(val firefly: androidx.compose.ui.unit.DpRect, val overflow: Float)
+    private class Seen(val firefly: androidx.compose.ui.unit.DpRect, val overflow: Float, val cutOff: Float)
+
+    /**
+     * How far anything reaches past where it can be seen, in dp: past the end of the scrolling part
+     * it is in, or else past the screen; 0 when nothing is cut off.
+     */
+    private fun cutOff(): Float {
+        val dp = rule.density.density
+        val screen = rule.onRoot().fetchSemanticsNode().size.height.toFloat()
+        val range = SemanticsProperties.VerticalScrollAxisRange
+        return rule.onAllNodes(SemanticsMatcher("is placed") { it.layoutInfo.isPlaced }, useUnmergedTree = true).fetchSemanticsNodes().maxOf { node ->
+            val scroller = generateSequence(node.parent) { it.parent }.firstOrNull { range in it.config }
+            val end = scroller?.let { it.positionInRoot.y + it.size.height + it.config[range].maxValue() } ?: screen
+            (node.positionInRoot.y + node.size.height - end) / dp
+        }.coerceAtLeast(0f)
+    }
 
     /** How far the page can scroll or reaches below the screen, in dp; 0 when everything fits. */
     private fun overflow(): Float {
@@ -309,7 +324,7 @@ class GuestHomeScreenTest {
             scene = next
             rule.waitForIdle()
             rule.mainClock.advanceTimeBy(1_000)
-            next.name to Seen(rule.onNodeWithContentDescription("Alert the awareness team").getBoundsInRoot(), overflow())
+            next.name to Seen(rule.onNodeWithContentDescription("Alert the awareness team").getBoundsInRoot(), overflow(), cutOff())
         }
     }
 
@@ -330,6 +345,12 @@ class GuestHomeScreenTest {
     }
 
     private fun named(vararg names: String) = scenes().filter { it.name in names }
+
+    private fun assertNothingIsCutOff(fontScale: Float) {
+        val cut = everyScene(fontScale, scenes()).mapValues { it.value.cutOff }.filterValues { it > 0.5f }
+
+        assertEquals(emptyMap<String, Float>(), cut)
+    }
 
     @Test
     @Config(qualifiers = "w360dp-h740dp")
@@ -395,6 +416,28 @@ class GuestHomeScreenTest {
     @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE) // Real text measurement: texts take their real room.
     fun held_sideways_on_a_small_phone_a_usual_alert_fits_without_scrolling() {
         assertEverythingFits(1f, scenes().filter { it.usual } + named("no answer", "public message"))
+    }
+
+    // Where the text is taller than the screen even with the smallest firefly, it scrolls; it is never cut off.
+    @Test
+    @Config(qualifiers = "w640dp-h360dp-land")
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE) // Real text measurement: texts take their real room.
+    fun held_sideways_on_a_small_phone_with_large_text_nothing_is_cut_off() {
+        assertNothingIsCutOff(2f)
+    }
+
+    @Test
+    @Config(qualifiers = "w914dp-h371dp-land")
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE) // Real text measurement: texts take their real room.
+    fun held_sideways_with_large_text_nothing_is_cut_off() {
+        assertNothingIsCutOff(2f)
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp")
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE) // Real text measurement: texts take their real room.
+    fun held_upright_on_a_small_phone_with_large_text_nothing_is_cut_off() {
+        assertNothingIsCutOff(2f)
     }
 
     @Test

@@ -182,9 +182,16 @@ fun GuestHomeScreen(
             val fireflySide = (maxWidth * FIREFLY_SHARE).coerceAtLeast(MIN_FIREFLY_SIDE).coerceAtMost((maxWidth - 56.dp) / 2)
             Row(Modifier.fillMaxSize().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                 // The title sits above the firefly, so the page beside it keeps its height for the alert.
-                Column(Modifier.width(fireflySide).fillMaxHeight().padding(vertical = COMPACT_GAP), verticalArrangement = Arrangement.spacedBy(COMPACT_GAP)) {
-                    title?.invoke()
-                    Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) { firefly() }
+                BoxWithConstraints(Modifier.width(fireflySide).fillMaxHeight()) {
+                    FireflyPage(
+                        room = maxHeight,
+                        title = title,
+                        firefly = firefly,
+                        below = {},
+                        usualAlert = {},
+                        gap = COMPACT_GAP,
+                        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                    )
                 }
                 // Scrolls only as a last resort, when the page is taller than the screen even so.
                 Column(
@@ -196,7 +203,7 @@ fun GuestHomeScreen(
                 }
             }
         } else {
-            UprightPage(
+            FireflyPage(
                 room = maxHeight,
                 title = title,
                 firefly = firefly,
@@ -216,6 +223,7 @@ fun GuestHomeScreen(
                         )
                     }
                 },
+                gap = PAGE_GAP,
                 modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
             )
         }
@@ -337,7 +345,7 @@ private fun StatusArea(
 private fun Boolean.thenText(text: Int): String? = if (this) stringResource(text) else null
 
 /**
- * The guest home held upright: [title] at the top, [below] at the bottom of the firefly, and the
+ * The firefly's part of the guest home (all of it held upright): [title] at the top, [below] at the bottom of the firefly, and the
  * firefly centred in the room between them (on tall screens at most [MAX_AIR] more than it needs).
  * That room leaves out what shows below during a usual alert with its warning ([usualAlert],
  * measured, never shown), so through a usual alert the firefly's place and size depend only on
@@ -346,29 +354,32 @@ private fun Boolean.thenText(text: Int): String? = if (this) stringResource(text
  * not enough (very large text with several messages) the page scrolls rather than cut text off.
  */
 @Composable
-private fun UprightPage(
+private fun FireflyPage(
     room: Dp,
     title: (@Composable () -> Unit)?,
     firefly: @Composable () -> Unit,
     below: @Composable () -> Unit,
     usualAlert: @Composable () -> Unit,
+    gap: Dp,
     modifier: Modifier = Modifier,
 ) {
     Layout(contents = listOf({ if (title != null) title() }, firefly, below, usualAlert), modifier = modifier) { (titles, fireflies, belows, usual), constraints ->
         val width = constraints.maxWidth
         val fill = Constraints.fixedWidth(width)
-        val gap = PAGE_GAP.roundToPx()
+        val gap = gap.roundToPx()
         val titlePlaced = titles.map { it.measure(fill) }
         val titleHeight = titlePlaced.sumOf { it.height }.let { if (it > 0) it + gap else 0 }
         val belowPlaced = belows.map { it.measure(fill) }
         val belowHeight = belowPlaced.sumOf { it.height }
         val usualHeight = usual.sumOf { it.measure(fill).height }
-        val free = room.roundToPx() - titleHeight - maxOf(belowHeight, usualHeight) - 2 * gap
+        val belowRoom = maxOf(belowHeight, usualHeight).let { if (it > 0) it + 2 * gap else 0 }
+        val free = room.roundToPx() - titleHeight - belowRoom
         val fireflyPlaced = fireflies.map { it.measure(fill.copy(maxHeight = maxOf(free, it.minIntrinsicHeight(width)))) }
         val fireflyHeight = fireflyPlaced.maxOfOrNull { it.height } ?: 0
         val fireflyRoom = maxOf(fireflyHeight, minOf(free, fireflyHeight + MAX_AIR.roundToPx()))
         val belowTop = titleHeight + fireflyRoom + gap
-        layout(width, maxOf(belowTop + belowHeight + gap, room.roundToPx())) {
+        val height = if (belowRoom > 0) belowTop + belowHeight + gap else titleHeight + fireflyRoom
+        layout(width, maxOf(height, room.roundToPx())) {
             var y = 0
             for (placeable in titlePlaced) {
                 placeable.placeRelative(0, y)
