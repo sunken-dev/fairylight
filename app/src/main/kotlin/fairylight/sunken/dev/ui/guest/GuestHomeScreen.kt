@@ -7,6 +7,7 @@ import fairylight.sunken.dev.ui.common.transparentBarColors
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.mutableStateOf
@@ -54,6 +55,7 @@ import fairylight.core.ShownPublicAlert
 import androidx.compose.ui.semantics.semantics
 import fairylight.core.event.GuestIdentity
 import fairylight.sunken.dev.R
+import fairylight.sunken.dev.ui.theme.OkayGreen
 import fairylight.sunken.dev.ui.theme.card
 import fairylight.sunken.dev.ui.common.WarningBanner
 import fairylight.sunken.dev.ui.common.liveArea
@@ -366,7 +368,7 @@ private fun StatusArea(
                                 text = text,
                                 tone = tone,
                                 inLiveArea = true,
-                                action = if (offersOkay) { { TextButton(onClick = onAskOkay) { Text(stringResource(R.string.guest_im_okay)) } } } else null,
+                                action = if (offersOkay) { { TextButton(onClick = onAskOkay, colors = ButtonDefaults.textButtonColors(contentColor = OkayGreen)) { Text(stringResource(R.string.guest_im_okay)) } } } else null,
                             )
                         }
                         takenBack?.let { GuestStatusCard(it, StatusTone.GOOD, inLiveArea = true) }

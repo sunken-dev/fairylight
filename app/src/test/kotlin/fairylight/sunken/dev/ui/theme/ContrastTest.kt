@@ -43,6 +43,21 @@ class ContrastTest {
     }
 
     @Test
+    fun okay_green_reaches_aa_on_every_card_the_okay_button_sits_on() {
+        val s = FairylightColorScheme
+        val cards = mapOf(
+            "progress" to s.primaryContainer,
+            "good" to s.tertiaryContainer,
+            "warning" to s.errorContainer,
+            "info" to s.surfaceContainerHigh,
+        )
+
+        val failing = cards.filterValues { contrastRatio(OkayGreen, it) < 4.5 }.keys
+
+        assertTrue("OkayGreen below 4.5:1 on $failing", failing.isEmpty())
+    }
+
+    @Test
     fun inactive_indicators_reach_3_to_1_on_every_backdrop_they_sit_on() {
         val s = FairylightColorScheme
         val backdrops = mapOf("background" to s.background, "surface" to s.surface)
