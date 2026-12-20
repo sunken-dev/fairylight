@@ -166,7 +166,7 @@ fun CodesScreen(team: TeamCode, onNewVersion: () -> Unit, onBack: () -> Unit, on
             onNewVersion = onNewVersion,
             modifier = Modifier.padding(padding),
             onShareTeam = { shareTeamQr(context, it, teamShareTitle, resources.getString(R.string.team_share_message, team.event.name)) },
-            offerByNfc = remember { context.packageManager.hasSystemFeature(PackageManager.FEATURE_NFC_HOST_CARD_EMULATION) },
+            offerByNfc = remember { canShareByNfc(context) },
             nfcOn = rememberNfcOn(),
             onTurnOnNfc = { openNfcSettings(context) },
         )
@@ -183,7 +183,7 @@ fun CodesContent(
     onShareTeam: (String) -> Unit = {},
     /** Whether this phone can hand over the code on screen by NFC (host card emulation). */
     offerByNfc: Boolean = false,
-    /** Whether NFC is switched on; while it is off, nothing goes out and a line below the Share by NFC button says so. */
+    /** Whether NFC is switched on; while it is off, nothing goes out and the NFC button reads "Turn on NFC" and leads to the settings. */
     nfcOn: Boolean = true,
     onTurnOnNfc: () -> Unit = {},
 ) {
@@ -611,6 +611,9 @@ private fun NewVersionDialog(onCreate: () -> Unit, onDismiss: () -> Unit) {
     )
 }
 
+/** NFC hardware that can hand over the code on screen (host card emulation); whether it is switched on is a separate matter. */
+internal fun canShareByNfc(context: Context): Boolean =
+    context.packageManager.hasSystemFeature(PackageManager.FEATURE_NFC_HOST_CARD_EMULATION) && NfcAdapter.getDefaultAdapter(context) != null
 /** Whether NFC is switched on, kept up to date while the screen is in front. */
 @Composable
 private fun rememberNfcOn(): Boolean {

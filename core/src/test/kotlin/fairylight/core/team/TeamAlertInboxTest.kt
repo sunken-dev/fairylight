@@ -310,4 +310,26 @@ class TeamAlertInboxTest {
         inbox.onDelivered(guestAlert(proven.value))
         assertEquals(TeamAlertPhase.RESOLVED, only().phase)
     }
+
+    @Test
+    fun a_proven_cancel_closes_an_alert_sent_without_an_event_code() {
+        inbox.onDelivered(guestAlert(proven.value, eventId = null))
+        inbox.onDelivered(cancel(eventId = null))
+        assertEquals(TeamAlertPhase.CANCELLED, only().phase)
+        assertFalse(only().open)
+    }
+
+    @Test
+    fun a_proven_cancel_without_an_event_code_closes_an_alert_that_came_later() {
+        inbox.onDelivered(cancel(eventId = null))
+        inbox.onDelivered(guestAlert(proven.value, eventId = null))
+        assertEquals(TeamAlertPhase.CANCELLED, only().phase)
+    }
+
+    @Test
+    fun a_cancel_without_a_valid_proof_leaves_an_alert_without_an_event_code_open() {
+        inbox.onDelivered(guestAlert(proven.value, eventId = null))
+        inbox.onDelivered(cancel(with = fairylight.core.CancelProof.newSecret(kotlin.random.Random(4)), eventId = null))
+        assertEquals(TeamAlertPhase.NEW, only().phase)
+    }
 }

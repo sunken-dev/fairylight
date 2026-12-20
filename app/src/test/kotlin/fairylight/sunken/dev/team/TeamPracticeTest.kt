@@ -41,4 +41,17 @@ class TeamPracticeTest {
         assertEquals(zones, practice.team.event.zones)
         practice.close()
     }
+    @Test
+    fun a_report_in_practice_is_by_the_name_this_phone_uses_and_by_the_fallback_without_one() = runTest {
+        suspend fun reporterWith(name: String?): String {
+            val practice = TeamPracticeSession(backgroundScope, MonotonicClock { testScheduler.currentTime }, eventName = "Team tour", zones = listOf("Bar", "Main room"), fallbackName = "Team", reporterName = { name }, wallClock = { 1_765_000_000_000 + testScheduler.currentTime })
+            runCurrent()
+            practice.session.reportSighting(null, ZoneId(1))
+            runCurrent()
+            return practice.session.sightings.entries.value.single().reporter.also { practice.close() }
+        }
+
+        assertEquals("Mira", reporterWith("Mira"))
+        assertEquals("Team", reporterWith(null))
+    }
 }

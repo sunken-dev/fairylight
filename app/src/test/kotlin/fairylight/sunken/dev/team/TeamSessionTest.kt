@@ -1329,4 +1329,39 @@ class TeamSessionTest {
         runCurrent()
         assertTrue(sam.sightings.entries.value.isEmpty())
     }
+
+    @Test
+    fun a_guest_outside_an_event_takes_back_the_alert_and_team_phones_close_it() = runTest {
+        val world = World(this)
+        val guestNode = world.node(1)
+        world.air.link(PeerId(1), PeerId(2))
+        val kim = session(world, world.node(2), "Kim")
+        runCurrent()
+        val secret = fairylight.core.CancelProof.newSecret(Random(7))
+        val alert = guestNode.send(GuestAlert(null), eventId = null, id = fairylight.core.CancelProof.alertIdFor(secret))
+        runCurrent()
+        assertEquals(TeamAlertPhase.NEW, kim.inbox.alerts.value.single().phase)
+
+        guestNode.send(fairylight.core.GuestCancel(alert.id, secret), eventId = null)
+        runCurrent()
+
+        assertEquals(TeamAlertPhase.CANCELLED, kim.inbox.alerts.value.single().phase)
+    }
+
+    @Test
+    fun a_made_up_cancel_does_not_close_an_alert_sent_without_an_event_code() = runTest {
+        val world = World(this)
+        val guestNode = world.node(1)
+        world.air.link(PeerId(1), PeerId(2))
+        val kim = session(world, world.node(2), "Kim")
+        runCurrent()
+        val secret = fairylight.core.CancelProof.newSecret(Random(7))
+        val alert = guestNode.send(GuestAlert(null), eventId = null, id = fairylight.core.CancelProof.alertIdFor(secret))
+        runCurrent()
+
+        guestNode.send(fairylight.core.GuestCancel(alert.id, fairylight.core.CancelProof.newSecret(Random(8))), eventId = null)
+        runCurrent()
+
+        assertEquals(TeamAlertPhase.NEW, kim.inbox.alerts.value.single().phase)
+    }
 }
