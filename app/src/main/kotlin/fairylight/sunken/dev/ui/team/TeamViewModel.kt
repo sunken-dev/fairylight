@@ -60,7 +60,8 @@ class TeamViewModel(
         publicAlerts,
         session.network.devices,
         session.board.pinned,
-    ) { part, public, devices, pinned -> part.copy(publicAlerts = public, batteries = batteriesOf(devices), pinned = pinned) }
+        session.muted,
+    ) { part, public, devices, pinned, muted -> part.copy(publicAlerts = public, batteries = batteriesOf(devices), pinned = pinned, muted = muted) }
 
     private val empty = TeamUi.EMPTY.copy(monoNow = clock.nowMillis(), wallNow = wallClock())
 
@@ -86,6 +87,7 @@ class TeamViewModel(
             batteries = part.batteries,
             myMember = session.memberId,
             pinned = part.pinned,
+            muted = part.muted,
         )
     }
 
@@ -149,6 +151,7 @@ class TeamViewModel(
         val publicAlerts: List<ShownPublicAlert> = emptyList(),
         val batteries: Map<Long, fairylight.sunken.dev.team.BatteryLevel> = emptyMap(),
         val pinned: List<fairylight.core.team.PinnedMessage> = emptyList(),
+        val muted: Set<MessageId> = emptySet(),
     )
 
     companion object {
@@ -164,6 +167,11 @@ class TeamViewModel(
 
     fun imComing(alertId: MessageId) {
         withSession { session -> session.imComing(alertId) }
+    }
+
+    /** Only this phone goes quiet for the alert, for a minute. */
+    fun mute(alertId: MessageId) {
+        sessions.value?.mute(alertId)
     }
 
     /**

@@ -281,6 +281,9 @@
     <string name="alert_state_resolved">Resolved by %1$s.</string>
     <string name="alert_coming">I\'m coming</string>
     <string name="alert_resolve">Resolved</string>
+    <string name="alert_mute">Mute 1 min</string>
+    <string name="alert_mute_action">mute this alert on this phone for 1 minute</string>
+    <string name="alert_muted">Muted here for 1 min</string>
     <string name="team_held_resolved">Marked as resolved.</string>
     <string name="team_held_found">Marked as found.</string>
     <string name="team_undo">Undo</string>

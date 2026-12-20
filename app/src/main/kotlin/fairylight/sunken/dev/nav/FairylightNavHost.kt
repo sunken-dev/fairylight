@@ -247,6 +247,7 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                     actions = TeamActions(
                         imComing = practiceVm::imComing,
                         resolve = practiceVm::resolve,
+                        mute = practiceVm::mute,
                         report = practiceVm::report,
                         callTeam = practiceVm::callTeam,
                         setMyZone = { holder.zone.value = it },
@@ -353,6 +354,7 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                             actions = TeamActions(
                                 imComing = teamVm::imComing,
                                 resolve = teamVm::resolve,
+                                mute = teamVm::mute,
                                 report = teamVm::report,
                                 setMyZone = home::setMyZone,
                                 broadcast = teamVm::broadcast,

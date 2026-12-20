@@ -280,6 +280,9 @@
     <string name="alert_state_resolved">Erledigt von %1$s.</string>
     <string name="alert_coming">Ich komme</string>
     <string name="alert_resolve">Erledigt</string>
+    <string name="alert_mute">1 Min. stumm</string>
+    <string name="alert_mute_action">diesen Alarm auf diesem Handy 1 Minute stumm schalten</string>
+    <string name="alert_muted">Hier für 1 Min. stumm</string>
     <string name="team_held_resolved">Als erledigt markiert.</string>
     <string name="team_held_found">Als gefunden markiert.</string>
     <string name="team_undo">Rückgängig</string>

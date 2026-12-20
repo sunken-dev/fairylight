@@ -124,6 +124,22 @@ class TeamViewModelTest {
     }
 
     @Test
+    fun mute_quiets_this_phone_for_the_alert_and_the_screen_shows_it() = runTest(dispatcher) {
+        val (session, _) = sessionWithNode(eventId = 8)
+        val vm = holdingViewModel(session, backgroundScope)
+        val shown = mutableListOf<TeamUi>()
+        backgroundScope.launch { vm.ui.collect { shown += it } }
+        val call = fairylight.core.MessageId(9)
+
+        vm.mute(call)
+        runCurrent()
+
+        assertEquals(setOf(call), session.muted.value)
+        assertEquals(setOf(call), shown.last().muted)
+        vm.viewModelScope.cancel()
+    }
+
+    @Test
     fun undo_keeps_found_from_ever_going_out() = runTest(dispatcher) {
         val (session, node) = sessionWithNode(eventId = 4)
         val vm = holdingViewModel(session, backgroundScope)
