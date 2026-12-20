@@ -11,8 +11,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.isActive
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 data class DebugUi(
@@ -23,7 +25,7 @@ data class DebugUi(
     val trend: Trend = Trend.LOST,
 )
 
-/** Snapshot of this phone's state and the mesh for field tests, refreshed twice a second. */
+/** Snapshot of this phone's state and the mesh for field tests, refreshed twice a second while it is on screen. */
 class DebugViewModel(
     private val radio: BleRadio,
     private val facts: suspend () -> DebugFacts,
@@ -36,19 +38,26 @@ class DebugViewModel(
     private var meterJob: kotlinx.coroutines.Job? = null
 
     init {
+        // Only while the screen collects [ui] (it is started): nothing is read with the app in the background.
         viewModelScope.launch {
-            while (isActive) {
-                val now = clock.nowMillis()
-                val sections = debugSections(facts())
-                _ui.value = _ui.value.copy(
-                    sections = sections,
-                    peers = peerRows(radio.peers.value, radio::rssi, radio.lastSync.value, now),
-                    messages = messages(),
-                    trend = if (_ui.value.meterPeer == null) Trend.LOST else meter.trend(),
-                )
-                delay(REFRESH_MILLIS)
+            _ui.subscriptionCount.map { it > 0 }.distinctUntilChanged().collectLatest { shown ->
+                while (shown) {
+                    refresh()
+                    delay(REFRESH_MILLIS)
+                }
             }
         }
+    }
+
+    private suspend fun refresh() {
+        val now = clock.nowMillis()
+        val sections = debugSections(facts())
+        _ui.value = _ui.value.copy(
+            sections = sections,
+            peers = peerRows(radio.peers.value, radio::rssi, radio.lastSync.value, now),
+            messages = messages(),
+            trend = if (_ui.value.meterPeer == null) Trend.LOST else meter.trend(),
+        )
     }
 
     fun followWithMeter(peer: PeerId) {
