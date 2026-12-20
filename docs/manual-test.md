@@ -145,7 +145,7 @@ Needs two or three phones on the same build: one guest phone, one or two team ph
 - [ ] Guest shows **Received** without any team action (only one team phone confirms).
 - [ ] Team taps **I'm coming**: all team phones stop ringing, the guest shows **Someone is coming**, the tapping phone shows "You are coming".
 - [ ] **Mute 1 min** on a ringing alert card, or on the ringing notification (also on the lock screen): only this phone goes quiet and the button turns into "Muted here" with the time left counting down; TalkBack says "Muted here" once, with the time it rings again, and not at every step of the countdown; the other team phones ring on. The notification stays, without sound or vibration, and says it is muted, the zone and when it rings again. After a minute, with the screen off, it rings again if nobody is coming yet; if someone tapped **I'm coming** or **Resolved** meanwhile, it stays quiet. A new alert during the minute rings as usual.
-- [ ] Guest adds a wristband number or name: the team card shows it marked "not checked".
+- [ ] Guest adds a wristband number or name: the team card shows it; a name is marked "not checked".
 - [ ] **Resolved** closes the alert on every team phone with the name of who closed it.
 - [ ] **Alert the team** › **Alert now** on one team phone: the others ring with "<name> needs backup · <zone>"; **I'm coming** on one stops the ringing everywhere and the guest sees "<name> is coming."; **Find** leads to the guest's phone.
 - [ ] With 20 zones, **Report someone** and **Alert the team** show all zones in two columns on one screen; the large **Send**/**Alert now** button stays visible, also with the keyboard open; a short note can be added to a sighting and shows on the other phone.

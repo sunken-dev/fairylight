@@ -280,7 +280,7 @@
         <item quantity="one">vor %d Min.</item>
         <item quantity="other">vor %d Min.</item>
     </plurals>
-    <string name="alert_guest_number">Armbandnummer %1$s (nicht geprüft)</string>
+    <string name="alert_guest_number">Armbandnummer %1$s</string>
     <string name="alert_guest_name">Name: %1$s (nicht geprüft)</string>
     <string name="alert_no_code">Ohne Veranstaltungscode gesendet. Vielleicht nicht von heute.</string>
     <string name="alert_state_new">Noch keine Antwort.</string>
