@@ -350,6 +350,7 @@
     <string name="team_last_heard">aktualisiert %1$s</string>
     <string name="missing_title">Vermisste Personen</string>
     <string name="missing_report">Vermisste Person melden</string>
+    <string name="team_missing_reported">Vermisste Person gemeldet. Du siehst sie unter Alarme.</string>
     <string name="missing_note">Kurze Notiz (optional)</string>
     <string name="missing_found">Gefunden</string>
     <string name="missing_found_by">Gefunden von %1$s</string>

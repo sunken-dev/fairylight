@@ -351,6 +351,7 @@
     <string name="team_last_heard">updated %1$s</string>
     <string name="missing_title">Missing persons</string>
     <string name="missing_report">Report a missing person</string>
+    <string name="team_missing_reported">Missing person reported. See it under Alerts.</string>
     <string name="missing_note">Short note (optional)</string>
     <string name="missing_found">Found</string>
     <string name="missing_found_by">Found by %1$s</string>

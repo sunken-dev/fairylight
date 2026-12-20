@@ -55,9 +55,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.material.icons.filled.AccountCircle
 
-/** Team tab: own status, the button to report a missing person when the event has them (they show up as alerts), and the teammates with their status; [top] as in [AlertsTab]. */
+/** Team tab: own status, the button to report a missing person when the event has them (they show up as alerts; [onReportedMissing] follows a report), and the teammates with their status; [top] as in [AlertsTab]. */
 @Composable
-internal fun TeamToolsTab(team: TeamCode, ui: TeamUi, actions: TeamActions, top: @Composable (gap: Modifier) -> Unit = {}) {
+internal fun TeamToolsTab(team: TeamCode, ui: TeamUi, actions: TeamActions, top: @Composable (gap: Modifier) -> Unit = {}, onReportedMissing: () -> Unit = {}) {
     var reportingMissing by rememberSaveable { mutableStateOf(false) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
@@ -85,7 +85,7 @@ internal fun TeamToolsTab(team: TeamCode, ui: TeamUi, actions: TeamActions, top:
         if (ui.statuses.isEmpty()) item { EmptyState(rememberVectorPainter(Icons.Filled.AccountCircle), stringResource(R.string.team_status_empty), compact = true) }
         items(ui.statuses, key = { "s" + it.member }) { status -> TeammateRow(status, ui.wallNow, ui.batteries[status.member]) }
     }
-    if (reportingMissing) MissingDialog(onSend = { who, note -> reportingMissing = false; actions.reportMissing(who, note) }, onDismiss = { reportingMissing = false })
+    if (reportingMissing) MissingDialog(onSend = { who, note -> reportingMissing = false; actions.reportMissing(who, note); onReportedMissing() }, onDismiss = { reportingMissing = false })
 }
 
 /** One teammate: name with pronouns, free or busy, when the status was last updated and the phone's battery. */

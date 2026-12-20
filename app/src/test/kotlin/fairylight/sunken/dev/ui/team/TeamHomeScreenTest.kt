@@ -452,6 +452,24 @@ class TeamHomeScreenTest {
     }
 
     @Test
+    fun after_reporting_a_missing_person_the_alerts_tab_shows_the_report_and_says_so() {
+        val person = fairylight.core.team.MissingPerson(MessageId(9), "Alex", "", "Sam", now - minute)
+        var ui by mutableStateOf(TeamUi.EMPTY.copy(monoNow = now, wallNow = now))
+        val actions = TeamActions(reportMissing = { _, _ -> ui = ui.copy(missing = listOf(person)) })
+        rule.setContent {
+            FairylightTheme { TeamHomeScreen(team = team, deviceSecure = true, ui = ui, actions = actions, onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {}) }
+        }
+        rule.onNode(hasText("People") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)).performClick()
+        rule.onNodeWithText("Report a missing person").performScrollTo().performClick()
+        rule.onNode(hasSetTextAction() and hasText("Who? Name, number or looks")).performTextInput("Alex")
+        rule.onNodeWithText("Send").performClick()
+
+        rule.onNodeWithText("Missing: Alex").assertIsDisplayed()
+        rule.onNodeWithText("Missing person reported. See it under Alerts.").assertIsDisplayed()
+        rule.onNodeWithText("Report a missing person").assertDoesNotExist()
+    }
+
+    @Test
     fun the_more_tab_scrolls_as_one_page() {
         val alerts = (1..12).map { fairylight.core.ShownPublicAlert(MessageId(100L + it), now - it * minute, "Message $it") }
         show(TeamUi.EMPTY.copy(monoNow = now, wallNow = now, publicAlerts = alerts))
