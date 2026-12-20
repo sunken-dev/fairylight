@@ -40,7 +40,6 @@ import fairylight.core.ZoneId
 import fairylight.core.event.GuestIdentity
 import fairylight.core.event.TeamCode
 import fairylight.sunken.dev.R
-import fairylight.sunken.dev.ui.common.focusOnShow
 import fairylight.core.team.TeamMessage
 import fairylight.sunken.dev.ui.common.BigButton
 
@@ -113,7 +112,7 @@ internal fun ReportDialog(team: TeamCode, lastZone: ZoneId?, onSend: (who: Strin
             } else {
                 KeyboardOptions(keyboardType = KeyboardType.Number)
             },
-            modifier = Modifier.fillMaxWidth().focusOnShow(),
+            modifier = Modifier.fillMaxWidth(),
         )
         Text(stringResource(R.string.sighting_where), style = MaterialTheme.typography.titleSmall)
         if (canPick) {

@@ -9,6 +9,8 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isFocused
@@ -102,6 +104,7 @@ class ActionSheetTest {
     private fun reportSomeoneWithKeyboard(fontScale: Float) {
         showTeamHome(fontScale)
         rule.onNodeWithText("Report").performClick()
+        rule.onNode(hasSetTextAction() and hasText("Wristband number")).performClick()
         rule.waitForIdle()
         raiseKeyboard(sidewaysKeyboard)
         assertFocusedFieldInFull("Wristband number")
@@ -131,4 +134,29 @@ class ActionSheetTest {
 
     @Test
     fun reporting_someone_with_the_keyboard_up_and_normal_text_shows_the_field_and_its_label_in_full() = reportSomeoneWithKeyboard(1f)
+
+    /** A Pixel 7 Pro held sideways: its keyboard leaves room for little more than the title bar and one field. */
+    @Test
+    @Config(qualifiers = "w914dp-h411dp-land-xxhdpi")
+    fun reporting_someone_held_sideways_opens_no_keyboard_and_every_field_and_send_can_be_reached_with_it_up() {
+        showTeamHome(1f)
+        rule.onNodeWithText("Report").performClick()
+        rule.waitForIdle()
+        rule.onNode(hasSetTextAction() and isFocused()).assertDoesNotExist()
+
+        rule.onNode(hasSetTextAction() and hasText("Wristband number")).performClick()
+        raiseKeyboard(keyboard = 220, statusBar = 24, navigationBar = 16)
+
+        val inSheet = hasAnyAncestor(isDialog())
+        val room = rule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange) and inSheet).getBoundsInRoot()
+        listOf(
+            hasSetTextAction() and hasText("Wristband number"),
+            hasText("Garden") and inSheet,
+            hasSetTextAction() and hasText("Anything else? (optional)"),
+            hasText("Send") and hasClickAction() and inSheet,
+        ).forEach { matcher ->
+            val node = rule.onNode(matcher).performScrollTo().getUnclippedBoundsInRoot()
+            assertTrue("$node within $room", node.top >= room.top && node.bottom <= room.bottom)
+        }
+    }
 }

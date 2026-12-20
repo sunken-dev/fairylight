@@ -3,6 +3,10 @@ package fairylight.sunken.dev.ui.team
 import fairylight.sunken.dev.ui.common.StickyBar
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -32,8 +36,11 @@ import fairylight.sunken.dev.ui.common.AppTopBar
 
 /**
  * A full-screen step for quick team actions: everything fits on one screen, and the one action
- * that matters is a large button at the bottom that the keyboard never hides.
+ * that matters is a large button at the bottom that the keyboard never hides. In a short window
+ * with the keyboard up that bar would leave no room for the fields, so the button follows them in
+ * the scrolling content there instead.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ActionSheet(
     title: String,
@@ -46,6 +53,8 @@ internal fun ActionSheet(
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         // In a short window (a phone held sideways) a lower title bar leaves the keyboard room for a field with its label.
         val short = LocalWindowInfo.current.containerDpSize.height < SHORT_WINDOW_HEIGHT
+        val actionInContent = short && WindowInsets.isImeVisible
+        val action = @Composable { Button(onClick = onAction, enabled = actionEnabled, modifier = Modifier.fillMaxWidth()) { Text(actionLabel) } }
         Scaffold(
             containerColor = MaterialTheme.colorScheme.surfaceContainer,
             topBar = {
@@ -58,15 +67,17 @@ internal fun ActionSheet(
                 )
             },
             bottomBar = {
-                StickyBar(aboveKeyboard = true, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-                    Button(onClick = onAction, enabled = actionEnabled, modifier = Modifier.fillMaxWidth()) { Text(actionLabel) }
-                }
+                if (!actionInContent) StickyBar(aboveKeyboard = true, color = MaterialTheme.colorScheme.surfaceContainerHigh) { action() }
             },
         ) { padding ->
             Column(
-                Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+                Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()
+                    .verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) { content() }
+            ) {
+                content()
+                if (actionInContent) action()
+            }
         }
     }
 }
