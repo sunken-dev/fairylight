@@ -97,7 +97,6 @@ import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
-import fairylight.sunken.dev.ui.theme.Ink
 import fairylight.sunken.dev.ui.common.WarningBanner
 import java.time.Instant
 import java.time.ZoneId
@@ -395,7 +394,11 @@ private fun NfcShare(on: Boolean, nfcOn: Boolean, onClick: () -> Unit, onTurnOn:
     Column(Modifier.fillMaxWidth()) {
         OutlinedButton(
             onClick = onClick,
-            colors = if (on) ButtonDefaults.outlinedButtonColors(containerColor = Color.White, contentColor = Ink) else ButtonDefaults.outlinedButtonColors(),
+            colors = if (on) {
+                ButtonDefaults.outlinedButtonColors(containerColor = MaterialTheme.colorScheme.onSurface, contentColor = MaterialTheme.colorScheme.surface)
+            } else {
+                ButtonDefaults.outlinedButtonColors()
+            },
             modifier = Modifier.fillMaxWidth().focusRequester(focus).semantics {
                 role = Role.Switch
                 toggleableState = ToggleableState(on)
