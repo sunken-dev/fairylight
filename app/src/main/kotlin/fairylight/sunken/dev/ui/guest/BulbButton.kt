@@ -308,7 +308,7 @@ private object FireflyAndCaptionPolicy : MultiContentMeasurePolicy {
         val width = constraints.constrainWidth(maxOf(side, captionPlaced.maxOfOrNull { it.width } ?: 0))
         val height = constraints.constrainHeight(maxOf(side + captionHeight, TOUCH_HEIGHT.roundToPx()))
         return layout(width, height) {
-            var y = (height - side - captionHeight) / 2
+            var y = ((height - side - captionHeight) / 2).coerceAtLeast(0)
             fireflyPlaced.forEach { it.placeRelative((width - side) / 2, y) }
             y += side
             for (placeable in captionPlaced) {
@@ -319,14 +319,14 @@ private object FireflyAndCaptionPolicy : MultiContentMeasurePolicy {
     }
 
     override fun IntrinsicMeasureScope.minIntrinsicHeight(measurables: List<List<IntrinsicMeasurable>>, width: Int): Int =
-        MIN_FIREFLY.roundToPx() + measurables[1].sumOf { it.minIntrinsicHeight(width) }
+        minOf(MIN_FIREFLY.roundToPx(), width) + measurables[1].sumOf { it.minIntrinsicHeight(width) }
 }
 
 /** The firefly's size wherever there is room for it. */
 private val MAX_FIREFLY = 280.dp
 
 /** The smallest the firefly gets where there is little room. */
-private val MIN_FIREFLY = 120.dp
+private val MIN_FIREFLY = 56.dp
 
 /** How the firefly looks while resting ([pulse] 0..1) or held ([progress] 0..1 until it fires). */
 @Immutable
