@@ -156,7 +156,7 @@ fun GuestHomeScreen(
             })
         }
         @Composable
-        fun status(shown: GuestAlertState, step: SetupStep, teamMessages: List<ShownPublicAlert>, found: Boolean, wristSent: Boolean, offersOkay: Boolean) {
+        fun status(shown: GuestAlertState, step: SetupStep, teamMessages: List<ShownPublicAlert>, found: Boolean, wristSent: Boolean, offersOkay: Boolean, measuredOnly: Boolean = false) {
             StatusArea(
                 alert = shown,
                 setupStep = step,
@@ -171,6 +171,7 @@ fun GuestHomeScreen(
                 gap = gap,
                 wristValue = wristValue,
                 onWristValueChange = { wristTyped = it },
+                measuredOnly = measuredOnly,
                 onScanCode = onScanCode,
                 onFixSetup = onFixSetup,
                 onAskOkay = { confirmOkay = true },
@@ -183,20 +184,19 @@ fun GuestHomeScreen(
         if (sideways) {
             // Held sideways: the firefly centred on one side, as large as the height allows; the page
             // beside it gets the larger share of the width, so its text needs fewer lines.
+            val pageHeight = maxHeight
             val fireflySide = (maxWidth * FIREFLY_SHARE).coerceAtLeast(MIN_FIREFLY_SIDE).coerceAtMost((maxWidth - SIDE_MARGIN * 2 - SIDE_SPACING) / 2)
             Row(Modifier.fillMaxSize().padding(horizontal = SIDE_MARGIN), horizontalArrangement = Arrangement.spacedBy(SIDE_SPACING)) {
                 // The title sits above the firefly, so the page beside it keeps its height for the alert.
-                BoxWithConstraints(Modifier.width(fireflySide).fillMaxHeight()) {
-                    FireflyPage(
-                        room = maxHeight,
-                        title = title,
-                        firefly = firefly,
-                        below = {},
-                        usualAlert = {},
-                        gap = COMPACT_GAP,
-                        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-                    )
-                }
+                FireflyPage(
+                    room = pageHeight,
+                    title = title,
+                    firefly = firefly,
+                    below = {},
+                    usualAlert = {},
+                    gap = COMPACT_GAP,
+                    modifier = Modifier.width(fireflySide).fillMaxHeight().verticalScroll(rememberScrollState()),
+                )
                 // Scrolls only as a last resort, when the page is taller than the screen even so.
                 Column(
                     Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(vertical = COMPACT_GAP),
@@ -224,6 +224,7 @@ fun GuestHomeScreen(
                             found = true,
                             wristSent = false,
                             offersOkay = onImOkay != null,
+                            measuredOnly = true,
                         )
                     }
                 },
@@ -273,6 +274,7 @@ private fun StatusArea(
     gap: Dp,
     wristValue: String,
     onWristValueChange: (String) -> Unit,
+    measuredOnly: Boolean,
     onScanCode: (() -> Unit)?,
     onFixSetup: () -> Unit,
     onAskOkay: () -> Unit,
@@ -334,6 +336,7 @@ private fun StatusArea(
                 onSubmit = onWristNumberSubmitted,
                 modifier = Modifier.fillMaxWidth().then(if (above) Modifier.padding(top = gap) else Modifier),
                 identity = identity,
+                liftsAboveKeyboard = !measuredOnly,
             )
         }
         if (beingFound) {

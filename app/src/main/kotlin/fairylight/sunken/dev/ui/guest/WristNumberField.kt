@@ -23,7 +23,8 @@ import fairylight.sunken.dev.R
 
 /**
  * Optional wrist number or name after an alert, as the event asks; it never delays the alert itself.
- * The caller keeps [value], so what is typed outlives the field.
+ * The caller keeps [value], so what is typed outlives the field. [liftsAboveKeyboard] is off only
+ * for a copy that is measured, never shown.
  */
 @Composable
 fun WristNumberField(
@@ -32,6 +33,7 @@ fun WristNumberField(
     onSubmit: (String) -> Unit,
     modifier: Modifier = Modifier,
     identity: GuestIdentity = GuestIdentity.WRIST_NUMBER,
+    liftsAboveKeyboard: Boolean = true,
 ) {
     val submit = { if (value.isNotBlank()) onSubmit(value) }
     val byName = identity.allowsName
@@ -41,7 +43,7 @@ fun WristNumberField(
         GuestIdentity.NAME_OR_NUMBER -> R.string.name_or_number_label to R.string.name_or_number_send
     }
     // The field with its send arrow rises above the keyboard.
-    Box(modifier.liftAboveKeyboard(MaterialTheme.colorScheme.surfaceContainerHigh)) {
+    Box(if (liftsAboveKeyboard) modifier.liftAboveKeyboard(MaterialTheme.colorScheme.surfaceContainerHigh) else modifier) {
         OutlinedTextField(
             value = value,
             onValueChange = { onValueChange(typed(identity, it)) },
