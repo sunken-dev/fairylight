@@ -352,4 +352,19 @@ class SetupScreenTest {
         }
         rule.onNodeWithText("Fix").assertDoesNotExist()
     }
+
+    @Test
+    fun a_step_text_of_two_sentences_breaks_the_line_between_them() {
+        val texts = listOf(
+            R.string.setup_permissions_text, R.string.setup_permissions_denied, R.string.setup_location_text,
+            R.string.setup_bluetooth_text, R.string.setup_battery_text, R.string.setup_vendor_text,
+        )
+        val base = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        for (locale in listOf(java.util.Locale.ENGLISH, java.util.Locale.GERMAN)) {
+            val config = android.content.res.Configuration(base.resources.configuration).apply { setLocale(locale) }
+            val context = base.createConfigurationContext(config)
+            val unbroken = texts.map { context.getString(it) }.filter { Regex("[.!?] ").containsMatchIn(it) }
+            assertEquals("$locale", emptyList<String>(), unbroken)
+        }
+    }
 }
