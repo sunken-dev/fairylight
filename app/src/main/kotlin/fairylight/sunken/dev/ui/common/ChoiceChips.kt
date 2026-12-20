@@ -17,7 +17,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -27,7 +26,6 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 
 /**
  * One choice out of a few short options as pills with a radio dot (never a check mark: exactly
@@ -58,7 +56,6 @@ private fun <T> Chip(option: T, selected: T, label: @Composable (T) -> String, o
     val colors = MaterialTheme.colorScheme
     val base = MaterialTheme.typography.labelLarge
     val labelStyle = if (centered) base.copy(hyphens = Hyphens.Auto) else base
-    val autoSize = if (centered) TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = base.fontSize) else null
     Surface(
         selected = chosen,
         onClick = { onSelect(option) },
@@ -74,7 +71,7 @@ private fun <T> Chip(option: T, selected: T, label: @Composable (T) -> String, o
             verticalAlignment = Alignment.CenterVertically,
         ) {
             RadioButton(selected = chosen, onClick = null, modifier = Modifier.size(20.dp))
-            Text(label(option), style = labelStyle, modifier = Modifier.padding(start = 8.dp), autoSize = autoSize)
+            Text(label(option), style = labelStyle, modifier = Modifier.padding(start = 8.dp))
         }
     }
 }
