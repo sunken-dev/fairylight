@@ -73,7 +73,8 @@ import fairylight.sunken.dev.setup.VendorFamily
  * The setup guide (plan: setup guide): one page per step with a title, one sentence and one main
  * button. It opens on [current], the first step still to do, and follows it as steps get done.
  * Swiping sideways shows the other steps, each marked done or still to do; only [current] offers
- * its buttons, the others lead back to it. "You're ready" is the last page once reached; it is not a
+ * its buttons, the others lead back to it; once every step is done, each page offers to continue.
+ * "You're ready" is the last page once reached; it is not a
  * step, so the step count and the dots never include it.
  */
 @Composable
@@ -154,7 +155,8 @@ fun SetupGuideContent(
         bottomBar = {
             StickyBar {
                 when {
-                    inView != current -> BigButton(stringResource(R.string.setup_go_to_step, steps.indexOf(current) + 1), { turnTo(currentPage) })
+                    inView != current && current != SetupStep.READY ->
+                        BigButton(stringResource(R.string.setup_go_to_step, steps.indexOf(current) + 1), { turnTo(currentPage) })
                     current == SetupStep.PERMISSIONS && permissionsPermanentlyDenied ->
                         BigButton(stringResource(R.string.setup_open_app_settings), onOpenAppSettings)
                     else -> BigButton(stringResource(stepContent(current, permissionsPermanentlyDenied).action), onPrimary)
