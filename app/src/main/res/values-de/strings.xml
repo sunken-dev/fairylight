@@ -64,7 +64,7 @@
     <string name="setup_battery_action">Erlauben</string>
     <string name="setup_vendor_title">Akku-Einstellung deines Handys</string>
     <string name="setup_vendor_text">Dein Handy hat einen eigenen Akkusparer. Ändere auch das:</string>
-    <string name="setup_vendor_action">Fertig</string>
+    <string name="setup_vendor_action">Habe ich geändert</string>
     <string name="setup_vendor_help">Mehr Hilfe auf dontkillmyapp.com</string>
     <string name="vendor_samsung">Samsung: Einstellungen › Apps › Fairylight › Akku › Nicht eingeschränkt.</string>
     <string name="vendor_xiaomi">Xiaomi, Redmi, POCO: Einstellungen › Apps › Fairylight › Energiesparmodus › Keine Einschränkungen. Schalte auch Autostart ein.</string>

@@ -110,7 +110,8 @@ class SetupScreenTest {
     fun vendor_step_names_the_maker_setting() {
         showStep(SetupStep.VENDOR)
         rule.onNodeWithText("Samsung", substring = true).performScrollTo().assertIsDisplayed()
-        rule.onNodeWithText("Done").performClick()
+        rule.onNodeWithText("Still to do").assertIsDisplayed()
+        rule.onNodeWithText("I changed it").performClick()
         assertEquals(listOf("primary"), calls)
     }
 

@@ -65,7 +65,7 @@
     <string name="setup_battery_action">Allow</string>
     <string name="setup_vendor_title">Your phone\'s battery setting</string>
     <string name="setup_vendor_text">Your phone has its own battery saver. Change this too:</string>
-    <string name="setup_vendor_action">Done</string>
+    <string name="setup_vendor_action">I changed it</string>
     <string name="setup_vendor_help">More help on dontkillmyapp.com</string>
     <string name="vendor_samsung">Samsung: Settings › Apps › Fairylight › Battery › Unrestricted.</string>
     <string name="vendor_xiaomi">Xiaomi, Redmi, POCO: Settings › Apps › Fairylight › Battery saver › No restrictions. Also turn on Autostart.</string>
