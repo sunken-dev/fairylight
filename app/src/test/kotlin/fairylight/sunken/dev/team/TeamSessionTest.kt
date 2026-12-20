@@ -45,6 +45,122 @@ class TeamSessionTest {
     /** Inside the fixture event's validity (eventInfo(): created 1 000, expires 2 000). */
     private val wallStart = 1_500L
 
+    private fun TestScope.ringPlansOf(session: TeamSession, now: () -> Long = { testScheduler.currentTime }): MutableList<RingPlan?> {
+        val plans = mutableListOf<RingPlan?>()
+        backgroundScope.launch { ringPlans(session.inbox.alerts, session.busy, session.quiet, now).collect { plans += it } }
+        return plans
+    }
+
+    @Test
+    fun a_muted_alert_rings_again_after_a_minute_while_nobody_is_coming() = runTest {
+        val world = World(this)
+        val guestNode = world.node(1)
+        world.air.link(PeerId(1), PeerId(2))
+        val session = session(world, world.node(2), "Kim")
+        val plans = ringPlansOf(session)
+        runCurrent()
+        val alert = guestNode.send(GuestAlert(ZoneId(1)), eventId)
+        runCurrent()
+        assertEquals(alert.id, plans.last()?.alert?.id)
+
+        session.mute(alert.id)
+        runCurrent()
+        val whileMuted = plans.last()
+        advanceTimeBy(MUTE_MILLIS - 1)
+        runCurrent()
+        val justBefore = plans.last()
+        advanceTimeBy(1)
+        runCurrent()
+
+        assertEquals(null, whileMuted)
+        assertEquals(null, justBefore)
+        assertEquals(alert.id, plans.last()?.alert?.id)
+        assertEquals(emptySet<fairylight.core.MessageId>(), session.muted.value)
+    }
+
+    @Test
+    fun a_muted_alert_stays_quiet_after_the_minute_once_someone_is_coming_or_it_is_resolved() = runTest {
+        val world = World(this)
+        val guestNode = world.node(1)
+        world.air.link(PeerId(1), PeerId(2))
+        world.air.link(PeerId(1), PeerId(3))
+        world.air.link(PeerId(2), PeerId(3))
+        val kim = session(world, world.node(2), "Kim", seed = 1)
+        val sam = session(world, world.node(3), "Sam", seed = 2)
+        val plans = ringPlansOf(kim)
+        runCurrent()
+        val coming = guestNode.send(GuestAlert(ZoneId(1)), eventId)
+        val resolved = guestNode.send(GuestAlert(ZoneId(0)), eventId)
+        runCurrent()
+
+        kim.mute(coming.id)
+        kim.mute(resolved.id)
+        sam.imComing(coming.id)
+        sam.resolve(resolved.id)
+        runCurrent()
+        advanceTimeBy(MUTE_MILLIS)
+        runCurrent()
+
+        assertEquals(TeamAlertPhase.COMING, kim.inbox.alerts.value.first { it.id == coming.id }.phase)
+        assertEquals(TeamAlertPhase.RESOLVED, kim.inbox.alerts.value.first { it.id == resolved.id }.phase)
+        assertEquals(emptySet<fairylight.core.MessageId>(), kim.muted.value)
+        assertEquals(null, plans.last())
+    }
+
+    @Test
+    fun a_new_alert_rings_as_usual_while_another_is_muted() = runTest {
+        val world = World(this)
+        val guestNode = world.node(1)
+        world.air.link(PeerId(1), PeerId(2))
+        val session = session(world, world.node(2), "Kim")
+        val plans = ringPlansOf(session)
+        runCurrent()
+        val first = guestNode.send(GuestAlert(ZoneId(1)), eventId)
+        runCurrent()
+        session.mute(first.id)
+        runCurrent()
+
+        advanceTimeBy(10_000)
+        val second = guestNode.send(GuestAlert(ZoneId(0)), eventId)
+        runCurrent()
+
+        assertEquals(second.id, plans.last()?.alert?.id)
+        assertEquals(setOf(first.id), session.muted.value)
+    }
+
+    @Test
+    fun deep_sleep_ends_a_mute_at_most_ten_seconds_late() = runTest {
+        // The monotonic clock keeps counting while the phone sleeps; coroutine delays do not.
+        var slept = 0L
+        val clock = MonotonicClock { testScheduler.currentTime + slept }
+        val world = World(this)
+        val session = TeamSession(team, world.node(2), backgroundScope, clock, reporterName = { "Kim" }, fallbackName = { "Team" }, random = Random(1), memberId = 1,
+            wallClock = { wallStart + testScheduler.currentTime })
+        val alert = fairylight.core.MessageId(5)
+        session.mute(alert)
+        runCurrent()
+
+        slept = MUTE_MILLIS
+        advanceTimeBy(ESCALATION_RECHECK_MILLIS)
+        runCurrent()
+
+        assertEquals(emptySet<fairylight.core.MessageId>(), session.muted.value)
+    }
+
+    @Test
+    fun muting_again_while_muted_keeps_the_first_minute() = runTest {
+        val world = World(this)
+        val session = session(world, world.node(2), "Kim")
+        val alert = fairylight.core.MessageId(5)
+        session.mute(alert)
+        advanceTimeBy(30_000)
+        session.mute(alert)
+        advanceTimeBy(MUTE_MILLIS - 30_000)
+        runCurrent()
+
+        assertEquals(emptySet<fairylight.core.MessageId>(), session.muted.value)
+    }
+
     @Test
     fun first_team_phone_confirms_receipt_and_coming_reaches_the_guest() = runTest {
         val world = World(this)

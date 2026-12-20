@@ -38,9 +38,11 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -135,6 +137,38 @@ class TeamSession(
 
     /** Lets this phone ring for [alertId] again if it still needs someone. */
     fun ringAgain(alertId: MessageId) = _silenced.update { it - alertId }
+
+    private val _muted = MutableStateFlow<Set<MessageId>>(emptySet())
+
+    /** Alerts muted on this phone for [MUTE_MILLIS] ([mute]). */
+    val muted: StateFlow<Set<MessageId>> = _muted.asStateFlow()
+
+    /** Alerts this phone does not ring for right now: [silenced] or [muted]. */
+    val quiet: Flow<Set<MessageId>> = combine(_silenced, _muted) { silenced, muted -> silenced + muted }
+
+    /**
+     * Stops this phone ringing for [alertId] for [MUTE_MILLIS]; the other phones ring on. Afterwards
+     * it rings again only if the alert still needs someone (open and nobody coming, see ringPlans).
+     * Timed on [clock], which counts on in deep sleep, so the wait ends at most
+     * [ESCALATION_RECHECK_MILLIS] after the phone wakes past the minute.
+     */
+    fun mute(alertId: MessageId) {
+        var added = false
+        _muted.update { muted ->
+            added = alertId !in muted
+            muted + alertId
+        }
+        if (!added) return
+        val until = clock.nowMillis() + MUTE_MILLIS
+        scope.launch {
+            while (true) {
+                val left = until - clock.nowMillis()
+                if (left <= 0) break
+                delay(minOf(left, ESCALATION_RECHECK_MILLIS))
+            }
+            _muted.update { it - alertId }
+        }
+    }
 
     private val _busy = MutableStateFlow(false)
     val busy: StateFlow<Boolean> = _busy.asStateFlow()

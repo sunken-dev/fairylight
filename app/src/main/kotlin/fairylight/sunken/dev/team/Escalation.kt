@@ -14,6 +14,9 @@ import kotlinx.coroutines.flow.flowOf
 /** After this long without anyone coming, a call rings every team phone again, louder (spec: Escalation). */
 const val ESCALATE_AFTER_MILLIS = 120_000L
 
+/** How long "Mute 1 min" keeps this phone quiet for one alert. */
+const val MUTE_MILLIS = 60_000L
+
 /** A call that arrives already old (its age is not signed) still rings normally this long before it escalates. */
 const val MIN_RING_BEFORE_ESCALATION_MILLIS = 30_000L
 
