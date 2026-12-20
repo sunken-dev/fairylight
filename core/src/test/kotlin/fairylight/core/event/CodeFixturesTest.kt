@@ -9,6 +9,7 @@ import fairylight.core.WireSamples.team
 import java.util.Base64
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /** Event codes as printed on posters and shown at meeting points, fixed in resources/fixtures. */
 class CodeFixturesTest {
@@ -27,6 +28,9 @@ class CodeFixturesTest {
         "entrance-help-point" to DecodedCode.Entrance(entrance(event.copy(helpPoint = ZoneId(0)))),
         "team-help-point" to DecodedCode.Team(team(event.copy(helpPoint = ZoneId(0)))),
         "team-help-point-loud-alarms-heartbeat-7-minutes" to DecodedCode.Team(team(event.copy(helpPoint = ZoneId(2), loudAlarms = true, heartbeatMinutes = 7))),
+        "team-no-missing-persons" to DecodedCode.Team(team(event.copy(missingPersons = false))),
+        "team-no-missing-persons-help-point" to DecodedCode.Team(team(event.copy(missingPersons = false, helpPoint = ZoneId(0)))),
+        "team-no-missing-persons-loud-alarms-heartbeat-7-minutes" to DecodedCode.Team(team(event.copy(missingPersons = false, loudAlarms = true, heartbeatMinutes = 7))),
     )
 
     private fun encode(code: DecodedCode): String = when (code) {
@@ -52,7 +56,7 @@ class CodeFixturesTest {
     }
 
     @Test
-    fun only_codes_with_a_help_point_or_team_codes_with_another_interval_or_loud_alarms_use_a_newer_format() {
+    fun only_codes_with_a_help_point_or_team_codes_with_another_interval_loud_alarms_or_no_missing_persons_use_a_newer_format() {
         val formats = current.mapValues { (_, text) -> formatOf(text) }
 
         assertEquals(
@@ -60,6 +64,7 @@ class CodeFixturesTest {
                 "entrance" to 3, "entrance-strict" to 3, "team" to 3, "team-strict" to 3,
                 "team-heartbeat-2-minutes" to 4, "team-loud-alarms" to 5, "team-loud-alarms-heartbeat-7-minutes" to 5,
                 "entrance-help-point" to 6, "team-help-point" to 6, "team-help-point-loud-alarms-heartbeat-7-minutes" to 6,
+                "team-no-missing-persons" to 7, "team-no-missing-persons-help-point" to 7, "team-no-missing-persons-loud-alarms-heartbeat-7-minutes" to 7,
             ),
             formats,
         )
@@ -84,7 +89,9 @@ class CodeFixturesTest {
     fun codes_written_by_v0_2_0_still_decode_without_a_help_point() {
         val decoded = v020.mapValues { (_, text) -> CodeFormat.decode(text) }
 
-        assertEquals(currentCodes.filterKeys { it in v020 }, decoded)    }
+        assertEquals(currentCodes.filterKeys { it in v020 }, decoded)
+        assertTrue(decoded.values.all { (it as? DecodedCode.Team)?.code?.event?.missingPersons ?: true })
+    }
 
     @Test
     fun codes_without_a_help_point_stay_byte_for_byte_what_v0_2_0_wrote() {

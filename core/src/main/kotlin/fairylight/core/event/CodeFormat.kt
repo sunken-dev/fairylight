@@ -26,6 +26,8 @@ enum class InvalidReason { NOT_FAIRYLIGHT, UNSUPPORTED_VERSION, MALFORMED }
  * interval in minutes after the flags. Only team codes with an interval other than the default
  * carry it (guests send no heartbeats), so every other code stays version 3 for older apps.
  * Version 6 adds the help point after the interval: 0 for none, otherwise its zone index plus 1.
+ * Version 7 has the layout of version 6; only team codes with missing persons switched off use it
+ * (bit 6: no missing persons), so older apps say "update" instead of showing missing persons.
  * Each version holds every field of the versions before it, and a code is written in the lowest
  * version that carries what it uses, so codes without a help point stay readable by older apps.
  */
@@ -36,6 +38,8 @@ object CodeFormat {
     /** Placeholder host of codes made before the app had its own domain; still accepted. */
     private const val LEGACY_ENTRANCE_PREFIX = "https://fairylight.example/e#"
     private const val TEAM_PREFIX = "FLT1:"
+    /** Same layout as [FORMAT_VERSION_WITH_HELP_POINT]; only team codes without missing persons use it, so older apps say "update" instead of "invalid". */
+    private const val FORMAT_VERSION_WITHOUT_MISSING_PERSONS: Byte = 7
     private const val FORMAT_VERSION_WITH_HELP_POINT: Byte = 6
     /** Same layout as [FORMAT_VERSION_WITH_HEARTBEAT]; only team codes with loud alarms use it, so older apps say "update" instead of "invalid". */
     private const val FORMAT_VERSION_WITH_LOUD_ALARMS: Byte = 5
@@ -50,8 +54,11 @@ object CodeFormat {
     private const val FLAG_DEFAULT_ALARM_SOUND = 16
     /** Team codes only, in format [FORMAT_VERSION_WITH_LOUD_ALARMS]: guests do not ring and must still join with older apps. */
     private const val FLAG_LOUD_ALARMS = 32
+    /** Team codes only, in format [FORMAT_VERSION_WITHOUT_MISSING_PERSONS], set only when missing persons are off: guests never see them. */
+    private const val FLAG_NO_MISSING_PERSONS = 64
     private const val FLAGS_BEFORE_THE_BYTE = FLAG_REPORTER_PICKS_ZONE or FLAG_PUBLIC_ALERTS
-    private const val KNOWN_FLAGS = FLAG_REPORTER_PICKS_ZONE or FLAG_PUBLIC_ALERTS or FLAG_NO_TEAM_CHAT or FLAG_SILENT_ALARMS or FLAG_DEFAULT_ALARM_SOUND or FLAG_LOUD_ALARMS
+    private const val KNOWN_FLAGS = FLAG_REPORTER_PICKS_ZONE or FLAG_PUBLIC_ALERTS or FLAG_NO_TEAM_CHAT or FLAG_SILENT_ALARMS or FLAG_DEFAULT_ALARM_SOUND or FLAG_LOUD_ALARMS or
+        FLAG_NO_MISSING_PERSONS
     private const val KIND_ENTRANCE: Byte = 1
     private const val KIND_TEAM: Byte = 2
     private const val MAX_KEY_BYTES = 4_096
@@ -116,7 +123,8 @@ object CodeFormat {
                 (if (event.teamChat) 0 else FLAG_NO_TEAM_CHAT) or
                 (if (event.silentAlarms) FLAG_SILENT_ALARMS else 0) or
                 (if (event.defaultAlarmSound) FLAG_DEFAULT_ALARM_SOUND else 0) or
-                (if (event.loudAlarms && kind == KIND_TEAM) FLAG_LOUD_ALARMS else 0)).toByte(),
+                (if (event.loudAlarms && kind == KIND_TEAM) FLAG_LOUD_ALARMS else 0) or
+                (if (!event.missingPersons && kind == KIND_TEAM) FLAG_NO_MISSING_PERSONS else 0)).toByte(),
         )
         if (withHeartbeat) buffer.put((if (kind == KIND_TEAM) event.heartbeatMinutes else EventInfo.DEFAULT_HEARTBEAT_MINUTES).toByte())
         if (withHelpPoint) buffer.put(event.helpPoint?.let { it.value + 1 }?.toByte() ?: NO_HELP_POINT)
@@ -129,6 +137,7 @@ object CodeFormat {
 
     /** The lowest format that carries everything [event] uses in a code of [kind]. */
     private fun formatFor(kind: Byte, event: EventInfo): Byte = when {
+        kind == KIND_TEAM && !event.missingPersons -> FORMAT_VERSION_WITHOUT_MISSING_PERSONS
         event.helpPoint != null -> FORMAT_VERSION_WITH_HELP_POINT
         kind == KIND_TEAM && event.loudAlarms -> FORMAT_VERSION_WITH_LOUD_ALARMS
         kind == KIND_TEAM && event.heartbeatMinutes != EventInfo.DEFAULT_HEARTBEAT_MINUTES -> FORMAT_VERSION_WITH_HEARTBEAT
@@ -137,7 +146,7 @@ object CodeFormat {
 
     private fun read(buffer: ByteBuffer, expectedKind: Byte): DecodedCode {
         val format = buffer.get()
-        if (format !in FORMAT_VERSION_WITHOUT_IDENTITY..FORMAT_VERSION_WITH_HELP_POINT) return DecodedCode.Invalid(InvalidReason.UNSUPPORTED_VERSION)
+        if (format !in FORMAT_VERSION_WITHOUT_IDENTITY..FORMAT_VERSION_WITHOUT_MISSING_PERSONS) return DecodedCode.Invalid(InvalidReason.UNSUPPORTED_VERSION)
         require(buffer.get() == expectedKind) { "Kind does not match prefix" }
         val eventId = EventId(buffer.getInt())
         val name = buffer.getBlob().decodeToString()
@@ -165,6 +174,7 @@ object CodeFormat {
             silentAlarms = flags and FLAG_SILENT_ALARMS != 0,
             defaultAlarmSound = flags and FLAG_DEFAULT_ALARM_SOUND != 0,
             loudAlarms = flags and FLAG_LOUD_ALARMS != 0,
+            missingPersons = flags and FLAG_NO_MISSING_PERSONS == 0,
             heartbeatMinutes = heartbeat,
             helpPoint = helpPoint,
         ).also(::validate)
