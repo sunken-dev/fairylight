@@ -233,6 +233,14 @@ fun CodesContent(
             modifier = codeModifier,
         )
     }
+    val startNfc = {
+        if (isTeam) {
+            confirmingNfc = true
+        } else {
+            guestByNfc = true
+            nfcFocus = nfcStop
+        }
+    }
     val details = @Composable {
         Text(
             stringResource(R.string.codes_info, team.event.version, expiry),
@@ -245,6 +253,9 @@ fun CodesContent(
             Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
                 OutlinedButton(onClick = { sharingTeam = true }, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.codes_team_share))
+                }
+                if (offerByNfc) {
+                    NfcStartButton(startNfc, Modifier.focusRequester(nfcStart), enabled = !byNfc)
                 }
                 OutlinedButton(onClick = { confirming = true }, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.codes_new_version))
@@ -264,14 +275,8 @@ fun CodesContent(
                 sharing = if (!byNfc) null else stringResource(if (isTeam) R.string.codes_nfc_team_on else R.string.codes_nfc_guest_on),
                 nfcOn = nfcOn,
                 onTurnOn = onTurnOnNfc,
-                onStart = {
-                    if (isTeam) {
-                        confirmingNfc = true
-                    } else {
-                        guestByNfc = true
-                        nfcFocus = nfcStop
-                    }
-                },
+                showStart = !isTeam,
+                onStart = startNfc,
                 onStop = {
                     if (isTeam) teamByNfc = false else guestByNfc = false
                     nfcFocus = nfcStart
@@ -389,7 +394,7 @@ private fun UprightCodes(room: Dp, tabs: @Composable () -> Unit, code: @Composab
 /**
  * Where the code on screen is handed over by NFC, below it and its buttons: while the code goes out
  * ([sharing]: what goes), a popup with Stop, or, while NFC is off, one that says so and leads to
- * turning it on; otherwise the button that starts it. Every form it takes is measured, so it keeps
+ * turning it on; otherwise, when [showStart], the button that starts it. Every form it takes is measured, so it keeps
  * the height of the tallest from the first frame on and nothing moves when one takes the place of
  * another. Screen readers hear the popup politely; the live region stays composed while the button
  * shows, so each popup is announced; [said] is what its announcer line says. [stopFocus] focuses
@@ -399,6 +404,7 @@ private fun UprightCodes(room: Dp, tabs: @Composable () -> Unit, code: @Composab
 private fun NfcSlot(
     sharing: String?,
     nfcOn: Boolean,
+    showStart: Boolean,
     onTurnOn: () -> Unit,
     onStart: () -> Unit,
     onStop: () -> Unit,
@@ -419,7 +425,7 @@ private fun NfcSlot(
                 Box {
                     Box(Modifier.liveArea()) {
                         when {
-                            sharing == null -> NfcStartButton(onStart, Modifier.focusRequester(startFocus))
+                            sharing == null -> if (showStart) NfcStartButton(onStart, Modifier.focusRequester(startFocus))
                             nfcOn -> NfcPopup(sharing, stop, stopFocus)
                             else -> NfcPopup(stringResource(R.string.codes_nfc_off), turnOn, stopFocus)
                         }
@@ -466,8 +472,8 @@ private fun NfcPopup(text: String, action: NfcAction, focus: FocusRequester? = n
 }
 
 @Composable
-private fun NfcStartButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    OutlinedButton(onClick = onClick, modifier = modifier.fillMaxWidth()) {
+private fun NfcStartButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    OutlinedButton(onClick = onClick, enabled = enabled, modifier = modifier.fillMaxWidth()) {
         Text(stringResource(R.string.codes_nfc_start))
     }
 }

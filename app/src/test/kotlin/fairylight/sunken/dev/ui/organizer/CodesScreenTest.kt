@@ -3,6 +3,7 @@ package fairylight.sunken.dev.ui.organizer
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.geometry.Offset
@@ -104,19 +105,19 @@ class CodesScreenTest {
         showWithNfc()
         rule.onNodeWithText("Team code").performClick()
 
-        rule.onNodeWithText("Share by NFC").performClick()
+        rule.onNodeWithText("Share by NFC").performScrollTo().performClick()
         rule.onNodeWithText("Hold your phone only to the phone of someone you trust", substring = true).assertIsDisplayed()
         slideToTheEnd("Slide or hold to share")
 
         assertTrue(fairylight.sunken.dev.nfc.NfcInvite.offered!!.startsWith("FLT1:"))
         rule.onNodeWithText("Team code via NFC").assertIsDisplayed()
         rule.onNodeWithText("back to back", substring = true).assertDoesNotExist()
-        rule.onNodeWithText("Share by NFC").assertDoesNotExist()
+        rule.onNodeWithText("Share by NFC").assertIsNotEnabled()
         rule.onNodeWithContentDescription("Stop sharing by NFC").assertIsDisplayed().performClick()
         rule.waitForIdle()
         assertEquals(null, fairylight.sunken.dev.nfc.NfcInvite.offered)
         rule.onNodeWithText("Team code via NFC").assertDoesNotExist()
-        rule.onNodeWithText("Share by NFC").assertIsDisplayed()
+        rule.onNodeWithText("Share by NFC").performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -227,7 +228,7 @@ class CodesScreenTest {
         rule.onNodeWithText("Stop").assertIsFocused()
 
         rule.onNodeWithText("Team code").performClick()
-        rule.onNodeWithText("Share by NFC").performClick()
+        rule.onNodeWithText("Share by NFC").performScrollTo().performClick()
         rule.onNodeWithContentDescription("Slide or hold to share").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         rule.onNodeWithText("Team code via NFC").assertIsDisplayed()
         rule.onNodeWithText("Stop").assertIsFocused()
@@ -377,7 +378,7 @@ class CodesScreenTest {
         assertPopupClearOfTheCode("Guest code via NFC", "Guest code for Kellerparty", "Share")
 
         rule.onNodeWithText("Team code").performScrollTo().performClick()
-        rule.onNodeWithText("Share by NFC").performClick()
+        rule.onNodeWithText("Share by NFC").performScrollTo().performClick()
         slideToTheEnd("Slide or hold to share")
         assertPopupClearOfTheCode("Team code via NFC", "Team code for Kellerparty", "New team code version")
     }
@@ -402,7 +403,7 @@ class CodesScreenTest {
     fun leaving_the_team_tab_ends_sharing_the_team_code_by_nfc() {
         showWithNfc()
         rule.onNodeWithText("Team code").performClick()
-        rule.onNodeWithText("Share by NFC").performClick()
+        rule.onNodeWithText("Share by NFC").performScrollTo().performClick()
         slideToTheEnd("Slide or hold to share")
 
         rule.onNodeWithText("Guest code").performScrollTo().performClick()
@@ -561,6 +562,20 @@ class CodesScreenTest {
     fun held_sideways_on_a_small_phone_with_large_text_the_whole_code_stays_on_screen() = held_sideways_shows_the_whole_code_left_of_tabs_and_buttons(2f)
 
     @Test
+    fun the_team_codes_nfc_button_sits_directly_below_share_or_print_and_is_as_wide() {
+        showWithNfc()
+        rule.onNodeWithText("Team code").performClick()
+
+        rule.onNodeWithText("Share by NFC").performScrollTo()
+        val share = rule.onNodeWithText("Share or print the team code").getBoundsInRoot()
+        val nfc = rule.onNodeWithText("Share by NFC").getBoundsInRoot()
+
+        assertTrue("nfc directly below share: $share, $nfc", nfc.top >= share.bottom && nfc.top - share.bottom < 16.dp)
+        assertEquals(share.left, nfc.left)
+        assertEquals(share.right, nfc.right)
+    }
+
+    @Test
     fun upright_the_tabs_sit_above_the_code_and_the_share_button_below_it() {
         show()
 
@@ -641,6 +656,7 @@ class CodesScreenTest {
         assertEquals("started again", guest, placesOf("Guest code for Kellerparty", "Share"))
 
         rule.onNodeWithText("Team code").performClick()
+        rule.onNodeWithText("Share by NFC").performScrollTo()
         val team = placesOf("Team code for Kellerparty", "Share or print the team code", "New team code version")
         rule.onNodeWithText("Share by NFC").performClick()
         slideToTheEnd("Slide or hold to share")
