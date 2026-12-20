@@ -31,8 +31,7 @@
     <string name="guest_find_team">Such jemanden vom Team.</string>
     <string name="guest_no_code">Scanne den Gäste-Code, um zu sehen, wann das Team deinen Alarm hat.</string>
     <string name="wrist_label">Armbandnummer (optional)</string>
-    <string name="wrist_hint">Nur das Team kann sie lesen.</string>
-    <string name="wrist_ahead_hint">Wird bei jedem Alarm mitgeschickt. Nur das Team kann sie lesen.</string>
+    <string name="wrist_ahead_hint">Wird bei jedem Alarm mitgeschickt.</string>
     <string name="wrist_send">Nummer senden</string>
     <string name="wrist_sent">Armbandnummer gesendet</string>
     <string name="practice_banner">Es wird nichts gesendet</string>

@@ -47,4 +47,11 @@ class WristNumberFieldTest {
         assertEquals(1, sendActions)
         assertEquals(listOf("1234"), sent)
     }
+
+    @Test
+    fun the_field_has_no_remark_below_it() {
+        rule.setContent { FairylightTheme { WristNumberField(onSubmit = { sent += it }, identity = GuestIdentity.WRIST_NUMBER) } }
+
+        assertEquals(0, rule.onAllNodesWithText("Only the team can read it.", substring = true).fetchSemanticsNodes().size)
+    }
 }

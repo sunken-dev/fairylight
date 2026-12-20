@@ -32,8 +32,7 @@
     <string name="guest_find_team">Look for someone from the team.</string>
     <string name="guest_no_code">Scan the guest code to see when the team has your alert.</string>
     <string name="wrist_label">Wristband number (optional)</string>
-    <string name="wrist_hint">Only the team can read it.</string>
-    <string name="wrist_ahead_hint">Sent with every alert. Only the team can read it.</string>
+    <string name="wrist_ahead_hint">Sent with every alert.</string>
     <string name="wrist_send">Send number</string>
     <string name="wrist_sent">Wristband number sent</string>
     <string name="practice_banner">Nothing is sent</string>

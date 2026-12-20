@@ -47,7 +47,6 @@ fun WristNumberField(
             value = value,
             onValueChange = { value = typed(identity, it) },
             label = { Text(stringResource(labelText)) },
-            supportingText = { Text(stringResource(R.string.wrist_hint)) },
             singleLine = true,
             keyboardOptions = if (byName) {
                 KeyboardOptions(keyboardType = KeyboardType.Text, capitalization = KeyboardCapitalization.Words, autoCorrectEnabled = false, imeAction = ImeAction.Send)
