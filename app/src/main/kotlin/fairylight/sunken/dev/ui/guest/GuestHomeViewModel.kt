@@ -47,6 +47,8 @@ class GuestHomeViewModel(
     zoneHint: () -> fairylight.core.ZoneId? = { null },
     /** Sends the call; shared with the lock-screen tile for the real mesh. */
     private val caller: GuestCaller = GuestCaller(node, tracker, { eventId.value }, zoneHint),
+    /** Keeps a wrist number sent after calling for tonight's event, so later calls carry it; practice keeps nothing. */
+    private val saveWristNumber: (suspend (EventId, String) -> Unit)? = null,
 ) : ViewModel(*closeables.toTypedArray()) {
 
     /** The call the wrist number was sent with; a later call (also one from the tile) asks again. */
@@ -98,7 +100,12 @@ class GuestHomeViewModel(
         val trimmed = identity.value.limit(number)
         if (trimmed.isEmpty()) return
         setWristSent(true)
-        viewModelScope.launch { node.send(WristNumber(alertId, sealer.seal(alertId, trimmed)), eventId = eventId.value) }
+        val event = eventId.value
+        viewModelScope.launch {
+            node.send(WristNumber(alertId, sealer.seal(alertId, trimmed)), eventId = event)
+            // Only a number goes with later calls by itself (see GuestCaller), so only a number is kept.
+            if (event != null && identity.value.allowsNumber) saveWristNumber?.invoke(event, trimmed)
+        }
     }
 
     private fun setWristSent(value: Boolean) {

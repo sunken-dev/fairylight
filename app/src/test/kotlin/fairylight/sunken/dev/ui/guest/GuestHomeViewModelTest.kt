@@ -69,6 +69,7 @@ class GuestHomeViewModelTest {
         eventId: EventId? = null,
         zoneHint: fairylight.core.ZoneId? = null,
         savedNumber: () -> String? = { null },
+        saveNumber: (suspend (EventId, String) -> Unit)? = null,
     ) {
         val air = InMemoryAir()
         val guest = MeshNode(PeerId(1), air.radioFor(PeerId(1)), MeshStore(clock), scope.backgroundScope)
@@ -82,7 +83,7 @@ class GuestHomeViewModelTest {
             air.link(PeerId(1), PeerId(2))
             scope.backgroundScope.launch { team.delivered.collect { atTeam += it } }
             val caller = fairylight.sunken.dev.guest.GuestCaller(guest, tracker, { eventId }, { zoneHint }, savedWristNumber = { savedNumber()?.let { PracticeWristSealer to it } })
-            vm = GuestHomeViewModel(guest, tracker, MutableStateFlow(sealer), MutableStateFlow(eventId), saved, haptics, zoneHint = { zoneHint }, caller = caller)
+            vm = GuestHomeViewModel(guest, tracker, MutableStateFlow(sealer), MutableStateFlow(eventId), saved, haptics, zoneHint = { zoneHint }, caller = caller, saveWristNumber = saveNumber)
         }
     }
 
@@ -94,6 +95,24 @@ class GuestHomeViewModelTest {
         f.vm.onBulbTriggered()
         runCurrent()
         assertTrue(f.vm.ui.value.wristNumberSent)
+    }
+
+    @Test
+    fun a_number_sent_after_calling_is_kept_for_the_event_and_goes_with_the_next_call() = runTest(dispatcher) {
+        var stored: Pair<EventId, String>? = null
+        val f = Fixture(this, eventId = EventId(7), savedNumber = { stored?.second }, saveNumber = { event, number -> stored = event to number })
+        runCurrent()
+        f.vm.onBulbTriggered()
+        runCurrent()
+        f.vm.onWristNumberSubmitted(" 0427 ")
+        runCurrent()
+        assertEquals(EventId(7) to "0427", stored)
+
+        f.vm.onImOkay()
+        runCurrent()
+        f.vm.onBulbTriggered()
+        runCurrent()
+        assertTrue("the next call asks no more", f.vm.ui.value.wristNumberSent)
     }
 
     @Test
