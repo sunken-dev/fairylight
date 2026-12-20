@@ -222,8 +222,9 @@
     <string name="debug_peer_never_synced">%1$s dBm · noch nie synchronisiert</string>
     <string name="debug_meter">Messgerät für %1$s</string>
     <string name="debug_messages">Letzte Nachrichten</string>
-    <string name="debug_device">Gerät</string>
-    <string name="debug_export">Exportieren</string>    <string name="debug_tech_log">Technisches Protokoll</string>
+    <string name="debug_device">Dieses Handy</string>
+    <string name="debug_export">Bericht teilen</string>
+    <string name="debug_tech_log">Technisches Protokoll</string>
     <string name="debug_opened">Debug-Ansicht geöffnet</string>
     <string name="event_ended_channel">Veranstaltungsstatus</string>
     <string name="event_ended_title">Die Veranstaltung ist vorbei</string>

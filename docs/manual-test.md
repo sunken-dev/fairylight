@@ -75,10 +75,10 @@ The key for stored data is wrapped by the Android Keystore, which Robolectric ca
 
 ## Radio (two or more phones)
 
-Use the debug screen (Settings › tap "About" 7 times, on any phone) and export the report (everything on the screen and the technical log) after each run.
+Use the debug screen (Settings › tap "About" 7 times, on any phone) and tap **Share report** after each run: it shares everything on the screen and the technical log as one text file. The headings follow the phone's language; the technical lines under them stay in English on every phone, so all reports read the same.
 
 - [ ] Fast path: phone A sends an alert with both screens off; phone B's debug screen lists it within a few seconds. Note the time.
-- [ ] Sync path: phone A holds a message while B is out of range; bring B into range; B receives it through a sync (debug: "sync … s ago"). Note the time.
+- [ ] Sync path: phone A holds a message while B is out of range; bring B into range; B receives it through a sync (debug: "synced … seconds ago"). Note the time.
 - [ ] Three phones in a line (A–B–C, A and C out of range of each other): an alert from A reaches C.
 - [ ] Ten hours in a pocket with the screen off: the service still runs (notification present), heartbeats continue in the log, battery use noted (Settings › Battery).
 - [ ] Discovery: time until another phone appears in "Phones in range" after both apps start.
