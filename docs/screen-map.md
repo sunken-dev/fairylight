@@ -2,9 +2,9 @@
 
 This map covers every screen and dialog of the Fairylight app and shows which button leads where. Each screen has a screenshot, a short description and a table of its buttons.
 
-The screenshots come from the staging build on a Pixel 7 Pro emulator with the English UI. The test event is called "Sommernacht". Its zone names (Treffpunkt, Bar, Hauptraum) are German because the event was created with the app in German, which picks the default zones in that language. The team member is "Kim" with wristband number 0427.
+The screenshots come from the staging build on a Pixel 7 Pro emulator with the English UI, each once held upright and once held sideways. The test event is called "Sommernacht". Its zone names (Treffpunkt, Bar, Hauptraum) are German because the event was created with the app in German, which picks the default zones in that language. The team member is "Kim" and the guest has wristband number 0427. A few screens come from a second team phone in the event "Party on Sunday".
 
-The routes are defined in [Routes.kt](../app/src/main/kotlin/fairylight/sunken/dev/nav/Routes.kt) and wired in [FairylightNavHost.kt](../app/src/main/kotlin/fairylight/sunken/dev/nav/FairylightNavHost.kt). To update the map, re-check the button labels in [strings.xml](../app/src/main/res/values/strings.xml), retake the changed screenshots on the emulator, save them as 300 px wide WebP files named by screen in [screen-map](screen-map/), and fix the tables below.
+The routes are defined in [Routes.kt](../app/src/main/kotlin/fairylight/sunken/dev/nav/Routes.kt) and wired in [FairylightNavHost.kt](../app/src/main/kotlin/fairylight/sunken/dev/nav/FairylightNavHost.kt). To update the map, re-check the button labels in [strings.xml](../app/src/main/res/values/strings.xml), retake the changed screenshots on the emulator, save them as 300 px wide WebP files named by screen in [screen-map](screen-map/) and the sideways ones as 600 px wide files named `<screen>-land.webp`, and fix the tables below.
 
 The first-launch route is Welcome when setup is not done. Afterwards the route "GuestHome" draws one of four things: the join screen (no event), the guest home, the team home or the beacon screen. This map names them by what the user sees.
 
@@ -25,6 +25,8 @@ flowchart TD
   join -->|gear icon| settings[Settings]
   scan -->|valid code, Done| guest
   scan -->|valid team code, Done| team
+  scan -->|in another event, Leave event and try again| leaveother[Leave the other event?]
+  leaveother -->|Leave| scan
   guest -->|gear icon| settings
   guest -->|Fix| setup
   guest -->|hold the firefly 2 s| alert[Alert sent states]
@@ -56,7 +58,7 @@ flowchart TD
 
 ### Welcome
 
-<img src="screen-map/welcome.webp" width="220" alt="Welcome screen with the firefly and the Start setup button">
+<img src="screen-map/welcome.webp" width="220" alt="Welcome screen with the firefly and the Start setup button"> <img src="screen-map/welcome-land.webp" width="440" alt="Welcome screen with the firefly and the Start setup button, held sideways">
 
 The first screen after install. It appears only while setup is not done.
 
@@ -66,9 +68,9 @@ The first screen after install. It appears only while setup is not done.
 
 ### Setup guide
 
-<img src="screen-map/setup-permissions.webp" width="220" alt="Setup step Nearby devices"> <img src="screen-map/setup-bluetooth.webp" width="220" alt="Setup step Bluetooth"> <img src="screen-map/setup-battery.webp" width="220" alt="Setup step Battery"> <img src="screen-map/setup-ready.webp" width="220" alt="Setup step You're ready">
+<img src="screen-map/setup-permissions.webp" width="220" alt="Setup step Nearby devices"> <img src="screen-map/setup-permissions-land.webp" width="440" alt="Setup step Nearby devices, held sideways"> <img src="screen-map/setup-bluetooth.webp" width="220" alt="Setup step Bluetooth"> <img src="screen-map/setup-bluetooth-land.webp" width="440" alt="Setup step Bluetooth, held sideways"> <img src="screen-map/setup-battery.webp" width="220" alt="Setup step Battery"> <img src="screen-map/setup-battery-land.webp" width="440" alt="Setup step Battery, held sideways"> <img src="screen-map/setup-ready.webp" width="220" alt="Setup step You're ready with Enjoy the party"> <img src="screen-map/setup-ready-land.webp" width="440" alt="Setup step You're ready with Enjoy the party, held sideways">
 
-The setup guide has one page per step. The guide jumps to the first unfinished step. It opens on first start after "Start setup". Later it opens from Settings or from any "Fix" button on a warning banner. The steps shown depend on the phone: the "Location" step appears only on Android 11 or older, and the "Your phone's battery setting" step only on Samsung, Xiaomi, Huawei, Oppo and Vivo phones. There are no screenshots of those two steps.
+The setup guide has one page per step. Each step shows its icon in a circle, "Still to do" or a "Done" tick, and its text with each sentence on its own line. The guide jumps to the first unfinished step. The last page, "You're ready", shows the "Done" tick and "Enjoy the party.". It opens on first start after "Start setup". Later it opens from Settings or from any "Fix" button on a warning banner. The steps shown depend on the phone: the "Location" step appears only on Android 11 or older, and the "Your phone's battery setting" step only on Samsung, Xiaomi, Huawei, Oppo and Vivo phones. There are no screenshots of those two steps.
 
 | Button or gesture | Leads to | Condition |
 |---|---|---|
@@ -87,7 +89,7 @@ The setup guide has one page per step. The guide jumps to the first unfinished s
 
 ### Join an event
 
-<img src="screen-map/join-event.webp" width="220" alt="Join tonight's event screen">
+<img src="screen-map/join-event.webp" width="220" alt="Join tonight's event screen"> <img src="screen-map/join-event-land.webp" width="440" alt="Join tonight's event screen, held sideways">
 
 "Join tonight's event". The home screen of a phone that has no event. The [Dialog: Take a quick tour (guest)](#dialog-take-a-quick-tour-guest) appears by itself on the first start.
 
@@ -101,9 +103,9 @@ The setup guide has one page per step. The guide jumps to the first unfinished s
 
 ### Guest home
 
-<img src="screen-map/guest-warning.webp" width="220" alt="Guest home with a Bluetooth warning banner">
+<img src="screen-map/guest-home.webp" width="220" alt="Guest home"> <img src="screen-map/guest-home-land.webp" width="440" alt="Guest home, held sideways">
 
-The home of a guest phone: "Welcome to <event>", the firefly and the line "Hold for 2 seconds to alert the awareness team". Status lines and warning banners sit below the firefly. The screenshot shows an answered alert, the sent wristband number and the Bluetooth warning together.
+The home of a guest phone: "Welcome to <event>", the firefly and the line "Hold for 2 seconds to alert the awareness team". Status lines and warning banners sit below the firefly. Held sideways, the firefly is on the left and the status lines on the right.
 
 | Button or gesture | Leads to | Condition |
 |---|---|---|
@@ -116,31 +118,31 @@ The home of a guest phone: "Welcome to <event>", the firefly and the line "Hold 
 
 #### Guest alert sent
 
-<img src="screen-map/guest-alert-open.webp" width="220" alt="Guest home with an open alert">
+<img src="screen-map/guest-alert-open.webp" width="220" alt="Guest home with an open alert"> <img src="screen-map/guest-alert-open-land.webp" width="440" alt="Guest home with an open alert, held sideways">
 
-Shown after the 2-second hold: "Sent. Waiting for the team." and then "The team got your alert.". A wristband or name field and "I'm okay now" appear. After a while without an answer the screen adds "No answer yet. Go to the help point: <name>." and the firefly works again.
+Shown after the 2-second hold: "Sent. Waiting for the team." and then "The team got your alert.". A wristband or name field and the green "I'm okay now" appear. With a saved wristband number the line "Wristband number sent" shows instead of the field. After a while without an answer the screen adds "No answer yet. Go to the help point: <name>." and the firefly works again.
 
 | Button or gesture | Leads to | Condition |
 |---|---|---|
 | "Send number" / "Send name" / "Send" | The same screen. The field turns into "Wristband number sent", "Name sent" or "Sent to the team". | The field appears only while an alert is open. Its label depends on what the event asks for |
-| "I'm okay now" | [Dialog: Tell the team you're okay?](#dialog-tell-the-team-youre-okay) | While the alert can still be taken back |
+| "I'm okay now" | [Dialog: Are you okay?](#dialog-are-you-okay) | While the alert can still be taken back |
 | A team member taps "I'm coming" | [Guest alert: someone is coming](#guest-alert-someone-is-coming) |  |
 
 #### Guest alert: someone is coming
 
-<img src="screen-map/guest-alert-coming.webp" width="220" alt="Guest home: Someone is coming">
+<img src="screen-map/guest-alert-coming.webp" width="220" alt="Guest home: Someone is coming"> <img src="screen-map/guest-alert-coming-land.webp" width="440" alt="Guest home: Someone is coming, held sideways">
 
-The status line reads "Someone is coming." after a team member taps "I'm coming".
+The status line turns green and reads "Someone is coming." after a team member taps "I'm coming".
 
 | Button or gesture | Leads to | Condition |
 |---|---|---|
-| "I'm okay now" | [Dialog: Tell the team you're okay?](#dialog-tell-the-team-youre-okay) |  |
+| "I'm okay now" | [Dialog: Are you okay?](#dialog-are-you-okay) |  |
 
 #### Guest alert taken back
 
-<img src="screen-map/guest-alert-withdrawn.webp" width="220" alt="Guest home: Alert taken back">
+<img src="screen-map/guest-alert-withdrawn.webp" width="220" alt="Guest home: Alert taken back"> <img src="screen-map/guest-alert-withdrawn-land.webp" width="440" alt="Guest home: Alert taken back, held sideways">
 
-The status line reads "Alert taken back." after "I'm okay".
+The status line reads "Alert taken back." for a few seconds after "I'm okay".
 
 | Button or gesture | Leads to | Condition |
 |---|---|---|
@@ -148,14 +150,14 @@ The status line reads "Alert taken back." after "I'm okay".
 
 #### Guest being found
 
-<img src="screen-map/guest-being-found.webp" width="220" alt="Guest home: Someone from the team is finding you">
+<img src="screen-map/guest-being-found.webp" width="220" alt="Guest home: Someone from the team is finding you"> <img src="screen-map/guest-being-found-land.webp" width="440" alt="Guest home: Someone from the team is finding you, held sideways">
 
-The line "Someone from the team is finding you." appears while a team member has Find open for this guest.
+The line "Someone from the team is finding you." appears above the status while a team member has Find open for this guest.
 
 
 #### Guest warning banner
 
-<img src="screen-map/guest-warning.webp" width="220" alt="Guest home with a warning banner">
+<img src="screen-map/guest-warning.webp" width="220" alt="Guest home with a warning banner"> <img src="screen-map/guest-warning-land.webp" width="440" alt="Guest home with a warning banner, held sideways">
 
 A red banner such as "Bluetooth is off. Alerts are not passed on." appears whenever a setup step is missing, also as soon as Bluetooth or location is switched off.
 
@@ -163,11 +165,11 @@ A red banner such as "Bluetooth is off. Alerts are not passed on." appears whene
 |---|---|---|
 | "Fix" | [Setup guide](#setup-guide) | Setup problems only |
 
-#### Dialog: Tell the team you're okay?
+#### Dialog: Are you okay?
 
-<img src="screen-map/dialog-confirm-okay.webp" width="220" alt="Dialog: Tell the team you're okay?">
+<img src="screen-map/dialog-confirm-okay.webp" width="220" alt="Dialog: Are you okay?"> <img src="screen-map/dialog-confirm-okay-land.webp" width="440" alt="Dialog: Are you okay?, held sideways">
 
-Opens from "I'm okay now".
+Opens from the green "I'm okay now". It says "Your alert ends and nobody comes looking for you."
 
 | Button or gesture | Leads to | Condition |
 |---|---|---|
@@ -194,7 +196,7 @@ No screenshot (the test event had the switch off). When the team sends a message
 
 #### Dialog: Take a quick tour (guest)
 
-<img src="screen-map/dialog-tour-offer-guest.webp" width="220" alt="Dialog: Take a quick tour?">
+<img src="screen-map/dialog-tour-offer-guest.webp" width="220" alt="Dialog: Take a quick tour?"> <img src="screen-map/dialog-tour-offer-guest-land.webp" width="440" alt="Dialog: Take a quick tour?, held sideways">
 
 "Take a quick tour?" appears by itself on the join screen or guest home on the first start after setup.
 
@@ -205,9 +207,9 @@ No screenshot (the test event had the switch off). When the team sends a message
 
 ### Guest tour
 
-<img src="screen-map/guest-tour-hold.webp" width="220" alt="Guest tour step 1: hold the firefly"> <img src="screen-map/guest-tour-watch.webp" width="220" alt="Guest tour step 2: watch the status"> <img src="screen-map/guest-tour-done.webp" width="220" alt="Guest tour done">
+<img src="screen-map/guest-tour-hold.webp" width="220" alt="Guest tour step 1: hold the firefly"> <img src="screen-map/guest-tour-hold-land.webp" width="440" alt="Guest tour step 1: hold the firefly, held sideways"> <img src="screen-map/guest-tour-watch.webp" width="220" alt="Guest tour step 2: watch the status"> <img src="screen-map/guest-tour-watch-land.webp" width="440" alt="Guest tour step 2: watch the status, held sideways"> <img src="screen-map/guest-tour-wristband.webp" width="220" alt="Guest tour step 3: your wristband"> <img src="screen-map/guest-tour-wristband-land.webp" width="440" alt="Guest tour step 3: your wristband, held sideways"> <img src="screen-map/guest-tour-done.webp" width="220" alt="Guest tour done"> <img src="screen-map/guest-tour-done-land.webp" width="440" alt="Guest tour done, held sideways">
 
-A practice run of the guest screen. Nothing is sent. A coach mark guides four steps: "Hold the firefly for 2 seconds.", "Watch the status…", "Add your wristband number so the team finds you." and "You're ready". No screenshot exists for the wristband step. The guide moves on by itself when you do the step, or with "Next".
+A practice run of the guest screen. Nothing is sent. A coach mark guides four steps, each with a title above its text: "Hold the firefly", "Watch the status", "Your wristband number" and "You're ready". The guide moves on by itself when you do the step, or with "Next". Held sideways, the coach mark sits on the right of the firefly.
 
 | Button or gesture | Leads to | Condition |
 |---|---|---|
@@ -223,9 +225,9 @@ A phone that joined with the team code shows the team home. It has the bottom ba
 
 ### Team home: Alerts
 
-<img src="screen-map/team-home-alerts.webp" width="220" alt="Alerts tab with a ringing alert card"> <img src="screen-map/team-home-alerts-coming.webp" width="220" alt="Alerts tab after I'm coming">
+<img src="screen-map/team-home-alerts.webp" width="220" alt="Alerts tab with a ringing alert card"> <img src="screen-map/team-home-alerts-land.webp" width="440" alt="Alerts tab with a ringing alert card, held sideways"> <img src="screen-map/team-home-alerts-coming.webp" width="220" alt="Alerts tab after I'm coming"> <img src="screen-map/team-home-alerts-coming-land.webp" width="440" alt="Alerts tab after I'm coming, held sideways"> <img src="screen-map/team-home-alerts-nocode.webp" width="220" alt="Alerts tab with greyed-out alerts without an event code"> <img src="screen-map/team-home-alerts-nocode-land.webp" width="440" alt="Alerts tab with greyed-out alerts without an event code, held sideways">
 
-The default tab. It shows alert cards, "Your zone: …", the buttons "Report" and "Alert the team", and the filter chips "All", "Alerts" and "Reports". The second screenshot shows the card after "I'm coming".
+The default tab. It shows alert cards, "Your zone: …", the buttons "Report" and "Alert the team", and the filter chips "All", "Alerts" and "Reports". The second screenshot shows the card after "I'm coming". An alert that came without an event code this phone can read is greyed out and says "Sent without an event code. It may not be from tonight."; the third screenshot shows two of them on a phone in another event. Held sideways, the tabs move to a rail on the left.
 
 | Button or gesture | Leads to | Condition |
 |---|---|---|
@@ -248,7 +250,7 @@ The default tab. It shows alert cards, "Your zone: …", the buttons "Report" an
 
 #### Dialog: Alert the team
 
-<img src="screen-map/dialog-alert-team.webp" width="220" alt="Alert the team sheet">
+<img src="screen-map/dialog-alert-team.webp" width="220" alt="Alert the team sheet"> <img src="screen-map/dialog-alert-team-land.webp" width="440" alt="Alert the team sheet, held sideways">
 
 A full-screen sheet to alert the other team members.
 
@@ -258,7 +260,7 @@ A full-screen sheet to alert the other team members.
 
 #### Dialog: Report someone
 
-<img src="screen-map/dialog-report-someone.webp" width="220" alt="Report someone sheet">
+<img src="screen-map/dialog-report-someone.webp" width="220" alt="Report someone sheet"> <img src="screen-map/dialog-report-someone-land.webp" width="440" alt="Report someone sheet, held sideways">
 
 A full-screen sheet to report a person without an alarm.
 
@@ -268,7 +270,7 @@ A full-screen sheet to report a person without an alarm.
 
 #### Dialog: Where are you now?
 
-<img src="screen-map/dialog-my-zone.webp" width="220" alt="Where are you now dialog">
+<img src="screen-map/dialog-my-zone.webp" width="220" alt="Where are you now dialog"> <img src="screen-map/dialog-my-zone-land.webp" width="440" alt="Where are you now dialog, held sideways">
 
 Pick the zone where you stand.
 
@@ -295,7 +297,7 @@ No screenshot. "Take a quick tour?" with the team text. It appears once per tour
 
 ### Team home: Chat
 
-<img src="screen-map/team-home-chat-empty.webp" width="220" alt="Empty team chat"> <img src="screen-map/team-home-chat.webp" width="220" alt="Team chat with messages">
+<img src="screen-map/team-home-chat-empty.webp" width="220" alt="Empty team chat"> <img src="screen-map/team-home-chat-empty-land.webp" width="440" alt="Empty team chat, held sideways"> <img src="screen-map/team-home-chat.webp" width="220" alt="Team chat with messages"> <img src="screen-map/team-home-chat-land.webp" width="440" alt="Team chat with messages, held sideways">
 
 The team chat. It exists only when the event has team chat on. A pinned bar, a reply bar and an edit bar appear on top of the input when used.
 
@@ -310,9 +312,9 @@ The team chat. It exists only when the event has team chat on. A pinned bar, a r
 
 #### Popup: Message actions
 
-<img src="screen-map/dialog-chat-actions.webp" width="220" alt="Message actions popup">
+<img src="screen-map/dialog-chat-actions.webp" width="220" alt="Message actions popup"> <img src="screen-map/dialog-chat-actions-land.webp" width="440" alt="Message actions popup, held sideways">
 
-The reaction emojis and the actions of one message.
+The reaction emojis and the actions of one message, in one bar beside the message.
 
 | Button or gesture | Leads to | Condition |
 |---|---|---|
@@ -325,7 +327,9 @@ The reaction emojis and the actions of one message.
 
 #### Chat search
 
-No screenshot. A search bar on top of the chat with the arrows "Older match" and "Newer match".
+<img src="screen-map/chat-search.webp" width="220" alt="Chat search with one match"> <img src="screen-map/chat-search-land.webp" width="440" alt="Chat search with one match, held sideways">
+
+A search bar on top of the chat with the arrows "Older match" and "Newer match".
 
 | Button or gesture | Leads to | Condition |
 |---|---|---|
@@ -333,17 +337,23 @@ No screenshot. A search bar on top of the chat with the arrows "Older match" and
 
 #### Sheet: Reactions
 
-No screenshot. A bottom sheet "Reactions" that lists who reacted. It has "Take back".
+<img src="screen-map/sheet-reactions.webp" width="220" alt="Reactions sheet"> <img src="screen-map/sheet-reactions-land.webp" width="440" alt="Reactions sheet, held sideways">
+
+A bottom sheet "Reactions" that lists who reacted. It has "Take back".
 
 
 #### Sheet: Choose a reaction
 
-No screenshot. A bottom sheet "Choose a reaction".
+<img src="screen-map/sheet-choose-reaction.webp" width="220" alt="Choose a reaction sheet"> <img src="screen-map/sheet-choose-reaction-land.webp" width="440" alt="Choose a reaction sheet, held sideways">
+
+A bottom sheet "Choose a reaction" with a search field and the emoji groups.
 
 
 #### Dialog: Delete this message?
 
-No screenshot. "Delete this message?" with "Delete" and "Cancel".
+<img src="screen-map/dialog-delete-message.webp" width="220" alt="Delete this message dialog"> <img src="screen-map/dialog-delete-message-land.webp" width="440" alt="Delete this message dialog, held sideways">
+
+"Delete this message?" with "Delete" and "Cancel". A deleted message stays in the chat as "This message was deleted".
 
 | Button or gesture | Leads to | Condition |
 |---|---|---|
@@ -351,7 +361,7 @@ No screenshot. "Delete this message?" with "Delete" and "Cancel".
 
 ### Team home: People
 
-<img src="screen-map/team-home-people.webp" width="220" alt="People tab">
+<img src="screen-map/team-home-people.webp" width="220" alt="People tab"> <img src="screen-map/team-home-people-land.webp" width="440" alt="People tab, held sideways">
 
 "My status", missing persons and the teammates.
 
@@ -362,7 +372,7 @@ No screenshot. "Delete this message?" with "Delete" and "Cancel".
 
 #### Dialog: Report a missing person
 
-<img src="screen-map/dialog-missing-report.webp" width="220" alt="Report a missing person sheet">
+<img src="screen-map/dialog-missing-report.webp" width="220" alt="Report a missing person sheet"> <img src="screen-map/dialog-missing-report-land.webp" width="440" alt="Report a missing person sheet, held sideways">
 
 A full-screen sheet.
 
@@ -372,7 +382,7 @@ A full-screen sheet.
 
 ### Team home: More
 
-<img src="screen-map/team-home-more.webp" width="220" alt="More tab">
+<img src="screen-map/team-home-more.webp" width="220" alt="More tab"> <img src="screen-map/team-home-more-land.webp" width="440" alt="More tab, held sideways">
 
 The event info (name, team code version and expiry, help point, what guests can add, zones) and the team tools.
 
@@ -410,9 +420,9 @@ No screenshot. "Remove from all guest phones?" with "Remove" and "Cancel".
 
 ### Find the person
 
-<img src="screen-map/find-person.webp" width="220" alt="Find the person screen">
+<img src="screen-map/find-person.webp" width="220" alt="Find the person screen"> <img src="screen-map/find-person-land.webp" width="440" alt="Find the person screen, held sideways">
 
-Helps to walk to the guest by signal strength and direction.
+Helps to walk to the guest by signal strength and direction. The ring fills with the signal strength and shows the trend as one word, for example "Steady". Below the hint a word such as "Ahead" gives the direction. Held sideways, the direction is not shown and the screen asks to hold the phone upright.
 
 | Button or gesture | Leads to | Condition |
 |---|---|---|
@@ -421,7 +431,7 @@ Helps to walk to the guest by signal strength and direction.
 
 ### Assign beacon zone
 
-<img src="screen-map/assign-beacon.webp" width="220" alt="Assign beacon zone screen">
+<img src="screen-map/assign-beacon.webp" width="220" alt="Assign beacon zone screen"> <img src="screen-map/assign-beacon-land.webp" width="440" alt="Assign beacon zone screen, held sideways">
 
 Scan the QR code on a beacon phone with the camera, then choose its zone in "Where is this beacon?".
 
@@ -434,7 +444,7 @@ Scan the QR code on a beacon phone with the camera, then choose its zone in "Whe
 
 ### Network
 
-<img src="screen-map/network.webp" width="220" alt="Network screen">
+<img src="screen-map/network.webp" width="220" alt="Network screen"> <img src="screen-map/network-land.webp" width="440" alt="Network screen, held sideways">
 
 Shows the phones in the mesh.
 
@@ -444,7 +454,7 @@ Shows the phones in the mesh.
 
 ### Beacon
 
-<img src="screen-map/team-anchor.webp" width="220" alt="Beacon screen">
+<img src="screen-map/team-anchor.webp" width="220" alt="Beacon screen"> <img src="screen-map/team-anchor-land.webp" width="440" alt="Beacon screen, held sideways">
 
 A team phone that stays in one zone as a beacon. It opens after you choose a zone in [Dialog: Where does this phone stay?](#dialog-where-does-this-phone-stay).
 
@@ -455,9 +465,9 @@ A team phone that stays in one zone as a beacon. It opens after you choose a zon
 
 ### Team tour
 
-<img src="screen-map/team-tour.webp" width="220" alt="Team tour">
+<img src="screen-map/team-tour.webp" width="220" alt="Team tour step I'm coming"> <img src="screen-map/team-tour-land.webp" width="440" alt="Team tour step I'm coming, held sideways"> <img src="screen-map/team-tour-report.webp" width="220" alt="Team tour step Report someone"> <img src="screen-map/team-tour-report-land.webp" width="440" alt="Team tour step Report someone, held sideways"> <img src="screen-map/team-tour-done.webp" width="220" alt="Team tour done"> <img src="screen-map/team-tour-done-land.webp" width="440" alt="Team tour done, held sideways">
 
-A practice run of the team home. Nothing is sent. A guide walks through: wait for an alert, "I'm coming", "Report", done. The buttons "Show codes", "Assign beacon zone", "Network", "Find" and the gear icon do nothing in the tour. It opens from Settings or the team tour offer.
+A practice run of the team home. Nothing is sent. A guide walks through: wait for an alert, "I'm coming", "Report someone", "You're ready". Each step has a title above its text. After "Send" the practice report scrolls into view above the buttons, signed with the member's name. The buttons "Show codes", "Assign beacon zone", "Network", "Find" and the gear icon do nothing in the tour. It opens from Settings or the team tour offer.
 
 | Button or gesture | Leads to | Condition |
 |---|---|---|
@@ -469,9 +479,9 @@ A practice run of the team home. Nothing is sent. A guide walks through: wait fo
 
 ### Scan a code
 
-<img src="screen-map/scan-camera.webp" width="220" alt="Scan a code camera screen">
+<img src="screen-map/scan-camera.webp" width="220" alt="Scan a code camera screen"> <img src="screen-map/scan-camera-land.webp" width="440" alt="Scan a code camera screen, held sideways">
 
-The camera. It scans the guest code or the team code. If the camera permission is refused, [Dialog: Camera needed](#dialog-camera-needed) opens. There is no screenshot of the live camera.
+The camera. It scans the guest code or the team code. If the camera permission is refused, [Dialog: Camera needed](#dialog-camera-needed) opens. The screenshot shows the emulator's virtual camera.
 
 | Button or gesture | Leads to | Condition |
 |---|---|---|
@@ -481,9 +491,9 @@ The camera. It scans the guest code or the team code. If the camera permission i
 
 #### Scan result: joined
 
-<img src="screen-map/scan-joined.webp" width="220" alt="Scan result: joined">
+<img src="screen-map/scan-joined.webp" width="220" alt="Scan result: joined"> <img src="screen-map/scan-joined-land.webp" width="440" alt="Scan result: joined, held sideways">
 
-"You joined <event>" for a guest code, or "Team mode is on for <event>" for a team code. A wristband field appears when the event asks for a number or name.
+A green tick in a circle with "You joined <event>" for a guest code, or "Team mode is on for <event>" for a team code. A wristband field appears when the event asks for a number or name. Held sideways, the icon sits on the left and the text, field and "Done" on the right.
 
 | Button or gesture | Leads to | Condition |
 |---|---|---|
@@ -491,28 +501,43 @@ The camera. It scans the guest code or the team code. If the camera permission i
 
 #### Scan result: refused
 
-<img src="screen-map/scan-refused.webp" width="220" alt="Scan result: refused">
+<img src="screen-map/scan-refused.webp" width="220" alt="Scan result: refused"> <img src="screen-map/scan-refused-land.webp" width="440" alt="Scan result: refused, held sideways">
 
-A refusal text, for example "This is not a Fairylight code." or "This phone is in another event. Leave it in Settings first.".
+A warning sign in a red circle and a refusal text, for example "This is not a Fairylight code." or "This phone is in another event.".
 
 | Button or gesture | Leads to | Condition |
 |---|---|---|
-| "Try again" | [Scan a code](#scan-a-code) |  |
+| "Try again" | [Scan a code](#scan-a-code) | All refusals except "This phone is in another event." |
+| "Leave event and try again" | [Dialog: Leave the other event?](#dialog-leave-the-other-event) | "This phone is in another event." |
+| "Cancel" | The screen the scan started from | "This phone is in another event." |
 | "Set a screen lock" | System security settings | Only for "Team mode needs a screen lock" |
+
+#### Dialog: Leave the other event?
+
+<img src="screen-map/dialog-leave-other.webp" width="220" alt="Dialog: Leave Party on Sunday?"> <img src="screen-map/dialog-leave-other-land.webp" width="440" alt="Dialog: Leave Party on Sunday?, held sideways">
+
+"Leave <event>?" names the event the phone is in. On a team phone the text says that it stops ringing and leaves the team chat.
+
+| Button or gesture | Leads to | Condition |
+|---|---|---|
+| "Leave" | [Scan a code](#scan-a-code), without the old event |  |
+| "Cancel" | [Scan result: refused](#scan-result-refused) |  |
 
 #### Dialog: Camera needed
 
-No screenshot. "Camera needed" after the camera prompt was refused. A phone without a camera gets only "Back".
+<img src="screen-map/dialog-camera.webp" width="220" alt="Camera needed dialog"> <img src="screen-map/dialog-camera-land.webp" width="440" alt="Camera needed dialog, held sideways">
+
+"Camera needed" after the camera prompt was refused. A phone without a camera gets only "Back".
 
 | Button or gesture | Leads to | Condition |
 |---|---|---|
-| "Allow camera" | System camera prompt |  |
-| "Open app settings" | System app details |  |
+| "Allow camera" | System camera prompt | The system may still ask |
+| "Open app settings" | System app details | Instead of "Allow camera" after a permanent refusal |
 | "Back" | The previous screen |  |
 
 ### Join this event?
 
-<img src="screen-map/import-code.webp" width="220" alt="Join this event dialog">
+<img src="screen-map/import-code.webp" width="220" alt="Join this event dialog"> <img src="screen-map/import-code-land.webp" width="440" alt="Join this event dialog, held sideways">
 
 "Join this event?" with the event name and the mode ("As a guest"). It appears when a code arrives from outside the app. See [From outside the app](#from-outside-the-app).
 
@@ -523,7 +548,7 @@ No screenshot. "Camera needed" after the camera prompt was refused. A phone with
 
 ### New event
 
-<img src="screen-map/new-event.webp" width="220" alt="New event screen">
+<img src="screen-map/new-event.webp" width="220" alt="New event screen"> <img src="screen-map/new-event-land.webp" width="440" alt="New event screen, held sideways">
 
 The form to create an event. It opens only while no event is joined.
 
@@ -535,7 +560,9 @@ The form to create an event. It opens only while no event is joined.
 
 #### Date and time pickers
 
-No screenshot. The date picker and the time picker for "Event ends", each with "OK" and "Cancel".
+<img src="screen-map/date-picker.webp" width="220" alt="Date picker"> <img src="screen-map/date-picker-land.webp" width="440" alt="Date picker, held sideways"> <img src="screen-map/time-picker.webp" width="220" alt="Time picker"> <img src="screen-map/time-picker-land.webp" width="440" alt="Time picker, held sideways">
+
+The date picker and the time picker for "Event ends", each with "OK" and "Cancel". Held sideways, the date picker shows only the calendar, without the big date title, scrolled to the chosen week. The time picker is titled "Event ends" and uses a 24-hour dial; held sideways, the time fields sit beside the dial.
 
 | Button or gesture | Leads to | Condition |
 |---|---|---|
@@ -543,15 +570,15 @@ No screenshot. The date picker and the time picker for "Event ends", each with "
 
 ### Event codes
 
-<img src="screen-map/codes.webp" width="220" alt="Event codes, guest code tab">
+<img src="screen-map/codes.webp" width="220" alt="Event codes, guest code tab"> <img src="screen-map/codes-land.webp" width="440" alt="Event codes, guest code tab, held sideways">
 
-"Event codes" with the tabs "Guest code" and "Team code". The guest code tab shows the QR code, "Share" and "Sharing by NFC". "NFC is off" comes with "Turn on".
+"Event codes" with the tabs "Guest code" and "Team code". The guest code tab shows the QR code, "Share" and "Sharing by NFC". While NFC is off the NFC button reads "Turn on NFC" instead. A phone without NFC shows no NFC button at all; the screenshots come from such a phone.
 
 | Button or gesture | Leads to | Condition |
 |---|---|---|
 | "Share" | System share sheet with the QR picture and the link |  |
-| "Sharing by NFC" | The same screen. The label shows that NFC sharing is on. | NFC phone |
-| "Turn on" (NFC is off) | System NFC settings |  |
+| "Sharing by NFC" | The same screen. The label shows that NFC sharing is on. | NFC phone, NFC on |
+| "Turn on NFC" | System NFC settings | NFC phone, NFC off |
 | Tab "Team code" or swipe | [Team code tab](#team-code-tab) |  |
 | "Go to event" | [Team home: Alerts](#team-home-alerts) | Back stack replaced |
 | Back arrow or system back | The previous screen |  |
@@ -594,7 +621,7 @@ No screenshot (screenshots are blocked). "Slide or hold to make a new version" a
 
 ### Settings
 
-<img src="screen-map/settings-no-event.webp" width="220" alt="Settings before joining an event"> <img src="screen-map/settings-guest.webp" width="220" alt="Settings of a guest phone, top"> <img src="screen-map/settings-guest-2.webp" width="220" alt="Settings of a guest phone, bottom"> <img src="screen-map/settings-team.webp" width="220" alt="Settings of a team phone, top"> <img src="screen-map/settings-team-2.webp" width="220" alt="Settings of a team phone, bottom">
+<img src="screen-map/settings-no-event.webp" width="220" alt="Settings before joining an event"> <img src="screen-map/settings-no-event-land.webp" width="440" alt="Settings before joining an event, held sideways"> <img src="screen-map/settings-guest.webp" width="220" alt="Settings of a guest phone, top"> <img src="screen-map/settings-guest-land.webp" width="440" alt="Settings of a guest phone, top, held sideways"> <img src="screen-map/settings-guest-2.webp" width="220" alt="Settings of a guest phone, bottom"> <img src="screen-map/settings-guest-2-land.webp" width="440" alt="Settings of a guest phone, bottom, held sideways"> <img src="screen-map/settings-team.webp" width="220" alt="Settings of a team phone, top"> <img src="screen-map/settings-team-land.webp" width="440" alt="Settings of a team phone, top, held sideways"> <img src="screen-map/settings-team-2.webp" width="220" alt="Settings of a team phone, bottom"> <img src="screen-map/settings-team-2-land.webp" width="440" alt="Settings of a team phone, bottom, held sideways">
 
 The gear icon on the join screen, guest home and team home opens it. The rows change with the mode: "You", "Alerts", "Event" and "Help" groups, plus "App". The screenshots show the phone without an event, a guest phone and a team phone (each top and bottom).
 
@@ -623,9 +650,9 @@ The gear icon on the join screen, guest home and team home opens it. The rows ch
 
 #### Dialog: Your name
 
-<img src="screen-map/dialog-profile.webp" width="220" alt="Your name dialog">
+<img src="screen-map/dialog-profile.webp" width="220" alt="Your name dialog"> <img src="screen-map/dialog-profile-land.webp" width="440" alt="Your name dialog, held sideways">
 
-Edit your name.
+Edit your name and pick pronouns from a row of pills. The keyboard opens only when you tap the field.
 
 | Button or gesture | Leads to | Condition |
 |---|---|---|
@@ -633,7 +660,7 @@ Edit your name.
 
 #### Dialog: Wristband number
 
-<img src="screen-map/dialog-wrist.webp" width="220" alt="Wristband number dialog">
+<img src="screen-map/dialog-wrist.webp" width="220" alt="Wristband number dialog"> <img src="screen-map/dialog-wrist-land.webp" width="440" alt="Wristband number dialog, held sideways">
 
 Add the number the team uses to find you.
 
@@ -643,7 +670,7 @@ Add the number the team uses to find you.
 
 #### Dialog: Leave the event?
 
-<img src="screen-map/dialog-leave.webp" width="220" alt="Leave the event dialog">
+<img src="screen-map/dialog-leave.webp" width="220" alt="Leave the event dialog"> <img src="screen-map/dialog-leave-land.webp" width="440" alt="Leave the event dialog, held sideways">
 
 Asks before the phone forgets the event.
 
@@ -654,7 +681,7 @@ Asks before the phone forgets the event.
 
 #### Dialog: Switch to guest mode?
 
-<img src="screen-map/dialog-guest-mode.webp" width="220" alt="Switch to guest mode dialog">
+<img src="screen-map/dialog-guest-mode.webp" width="220" alt="Switch to guest mode dialog"> <img src="screen-map/dialog-guest-mode-land.webp" width="440" alt="Switch to guest mode dialog, held sideways">
 
 Asks before a team phone becomes a guest phone.
 
@@ -665,7 +692,7 @@ Asks before a team phone becomes a guest phone.
 
 #### Dialog: Where does this phone stay?
 
-<img src="screen-map/dialog-beacon-zone.webp" width="220" alt="Where does this phone stay dialog">
+<img src="screen-map/dialog-beacon-zone.webp" width="220" alt="Where does this phone stay dialog"> <img src="screen-map/dialog-beacon-zone-land.webp" width="440" alt="Where does this phone stay dialog, held sideways">
 
 Pick the zone the beacon phone stays in.
 
@@ -676,7 +703,7 @@ Pick the zone the beacon phone stays in.
 
 ### Alert sound
 
-<img src="screen-map/alert-settings.webp" width="220" alt="Alert sound screen">
+<img src="screen-map/alert-settings.webp" width="220" alt="Alert sound screen"> <img src="screen-map/alert-settings-land.webp" width="440" alt="Alert sound screen, held sideways">
 
 Sound, volume and silent mode for alerts. The organizer can fix some options for the event. Those options are then disabled with a note "For tonight's event…".
 
@@ -688,7 +715,7 @@ Sound, volume and silent mode for alerts. The organizer can fix some options for
 
 ### Event history
 
-<img src="screen-map/event-history.webp" width="220" alt="Event history screen">
+<img src="screen-map/event-history.webp" width="220" alt="Event history screen"> <img src="screen-map/event-history-land.webp" width="440" alt="Event history screen, held sideways">
 
 The events this phone joined before.
 
@@ -698,7 +725,7 @@ The events this phone joined before.
 
 ### Debug
 
-<img src="screen-map/debug.webp" width="220" alt="Debug screen">
+<img src="screen-map/debug.webp" width="220" alt="Debug screen"> <img src="screen-map/debug-land.webp" width="440" alt="Debug screen, held sideways">
 
 A hidden screen for developers. It lists the devices in range and the last messages.
 
@@ -728,9 +755,9 @@ Entry points from outside the app. A tapped notification or widget clears the ba
 
 ### Lock-screen call
 
-<img src="screen-map/lock-screen-call.webp" width="220" alt="Lock-screen call">
+<img src="screen-map/lock-screen-call.webp" width="220" alt="Lock-screen call"> <img src="screen-map/lock-screen-call-land.webp" width="440" alt="Lock-screen call, held sideways">
 
-A separate activity with only the firefly and "Hold for 2 seconds to alert the awareness team". It shows over the lock screen. It closes by itself when no hold starts in time, unless an alert is open or a screen reader keeps it open.
+A separate activity with only the firefly and "Hold for 2 seconds to alert the awareness team". It shows over the lock screen. Held sideways, the firefly is on the left and the text on the right. It closes by itself when no hold starts in time, unless an alert is open or a screen reader keeps it open.
 
 | Button or gesture | Leads to | Condition |
 |---|---|---|
