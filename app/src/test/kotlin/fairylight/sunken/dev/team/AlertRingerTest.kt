@@ -43,6 +43,23 @@ class AlertRingerTest {
     }
 
     @Test
+    fun the_ringing_notification_offers_mute_for_the_alert_it_rings_for() {
+        val asked = mutableListOf<MessageId>()
+        val intent = android.app.PendingIntent.getBroadcast(app, 0, android.content.Intent("mute"), android.app.PendingIntent.FLAG_IMMUTABLE)
+        AlertRinger(app, muteIntent = { asked += it; intent }).update(MessageId(7), place = "Bar")
+        val action = shadowOf(manager).allNotifications.single().actions.single()
+        assertEquals("Mute 1 min", action.title.toString())
+        assertEquals(intent, action.actionIntent)
+        assertEquals(listOf(MessageId(7)), asked)
+    }
+
+    @Test
+    fun without_a_mute_intent_the_ringing_notification_has_no_action() {
+        ringer.update(MessageId(1), place = "Bar")
+        assertNull(shadowOf(manager).allNotifications.single().actions)
+    }
+
+    @Test
     fun vibrate_only_rings_on_a_channel_without_sound() {
         AlertRinger(app, prefs = { AlertPrefs(sound = AlertSound.VIBRATE_ONLY) }).update(MessageId(1), place = "Bar")
         val channel = manager.getNotificationChannel(shadowOf(manager).allNotifications.single().channelId)

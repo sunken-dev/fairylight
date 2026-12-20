@@ -16,6 +16,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import fairylight.core.GuestPhase
+import fairylight.core.MessageId
 import fairylight.sunken.dev.FairylightApp
 import fairylight.sunken.dev.R
 import fairylight.sunken.dev.event.EventMode
@@ -45,6 +46,7 @@ class MeshService : Service() {
             applicationContext,
             prefs = { container.alertPrefs.value.within(container.events.mode.value.event) },
             escalatedPrefs = { container.alertPrefs.value.escalatedWithin(container.events.mode.value.event) },
+            muteIntent = ::muteIntent,
         )
     }
 
@@ -59,6 +61,10 @@ class MeshService : Service() {
             }
             shutDown()
             return START_NOT_STICKY
+        }
+        // "Mute 1 min" on the ringing notification; the service then carries on as on any start.
+        if (intent?.action == ACTION_MUTE && intent.hasExtra(EXTRA_ALERT_ID)) {
+            container.team.value?.mute(MessageId(intent.getLongExtra(EXTRA_ALERT_ID, 0)))
         }
         try {
             val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE else 0
@@ -158,6 +164,11 @@ class MeshService : Service() {
         }
     }
 
+    private fun muteIntent(alertId: MessageId): PendingIntent = PendingIntent.getService(
+        this, 2, Intent(this, MeshService::class.java).setAction(ACTION_MUTE).putExtra(EXTRA_ALERT_ID, alertId.value),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
+
     /** Shows the current event in the ongoing notification, e.g. one joined during a goodbye. */
     private fun refreshNotification() = getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification())
 
@@ -203,6 +214,8 @@ class MeshService : Service() {
         private const val NOTIFICATION_ID = 1
         private const val CHANNEL_ID = "mesh"
         private const val ACTION_SWITCH_OFF = "fairylight.sunken.dev.SWITCH_OFF"
+        private const val ACTION_MUTE = "fairylight.sunken.dev.MUTE"
+        private const val EXTRA_ALERT_ID = "alert"
         private const val CHECK_MILLIS = 60_000L
 
         fun start(context: Context) {

@@ -6,6 +6,7 @@ import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.Context
 import android.content.pm.PackageManager
 import android.media.AudioAttributes
@@ -26,12 +27,14 @@ import fairylight.sunken.dev.R
  * is raised to full while ringing; [escalatedPrefs] apply once nobody has come for a while. An alarm
  * volume of 0 is raised to the lowest step while ringing with sound, as Android plays no notification
  * sound on a stream at volume 0. Not a full-screen
- * intent: Android 14+ keeps those for calling and alarm apps.
+ * intent: Android 14+ keeps those for calling and alarm apps. Its only action is "Mute 1 min" for the
+ * alert it rings for, from [muteIntent]; none when that gives null.
  */
 class AlertRinger(
     private val context: Context,
     private val prefs: () -> AlertPrefs = { AlertPrefs() },
     private val escalatedPrefs: () -> AlertPrefs = prefs,
+    private val muteIntent: (MessageId) -> PendingIntent? = { null },
 ) {
     private val manager = context.getSystemService(NotificationManager::class.java)
     private val audio = context.getSystemService(AudioManager::class.java)
@@ -82,6 +85,7 @@ class AlertRinger(
             .setContentIntent(open)
             .setOngoing(true)
             .setOnlyAlertOnce(alreadyRung)
+            .apply { muteIntent(alertId)?.let { addAction(0, context.getString(R.string.alert_mute), it) } }
             .build()
             .apply { flags = flags or Notification.FLAG_INSISTENT }
         try {
