@@ -766,6 +766,23 @@ class TeamHomeScreenTest {
 
     @Test
     @Config(qualifiers = "w411dp-h2400dp")
+    fun the_team_tab_lists_the_teammates_before_the_part_for_reporting_a_missing_person() {
+        val ui = TeamUi.EMPTY.copy(
+            monoNow = now,
+            wallNow = now,
+            statuses = listOf(fairylight.core.team.MemberStatus(1, "Kim", busy = false, lastHeardWall = now)),
+        )
+        show(ui)
+        rule.onNode(hasText("People") and SemanticsMatcher.expectValue(SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Tab)).performClick()
+        val teammate = rule.onNode(hasText("Kim") and hasText("Free")).getUnclippedBoundsInRoot()
+        val title = rule.onNodeWithText("Missing persons").getUnclippedBoundsInRoot()
+        val report = rule.onNodeWithText("Report a missing person").getUnclippedBoundsInRoot()
+        assertTrue(teammate.bottom <= title.top)
+        assertTrue(title.bottom <= report.top)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h2400dp")
     fun the_team_tab_has_nothing_about_missing_persons_when_the_event_has_them_off() {
         val without = fairylight.core.event.TeamCode(team.event.copy(missingPersons = false), team.teamKey, team.signingKey, team.wristPrivateKey)
         rule.setContent {
