@@ -61,7 +61,7 @@ class FindRotationTest {
             FairylightTheme {
                 FindScreen(
                     ui.trend, ui.signal, zone = null, onBack = {},
-                    guessing = ui.guessing, distance = ui.distance, sweep = ui.sweep, sweepStale = ui.sweepStale,
+                    guessing = ui.guessing, sweep = ui.sweep, sweepStale = ui.sweepStale,
                     arrowDegrees = ui.arrowDegrees, calibrate = ui.calibrate, uwb = ui.uwb, holdUpright = ui.holdUpright,
                     onFindDirection = vm::startSweep,
                 )
@@ -87,7 +87,6 @@ class FindRotationTest {
         rule.onNodeWithTag("find-arrow").assertExists()
         rule.onNodeWithText("Find again").assertIsDisplayed()
         rule.onNodeWithText("Following the nearest phone with an open alert.").assertIsDisplayed()
-        rule.onNodeWithText("About 3 m").assertIsDisplayed()
         assertEquals(listOf(PeerId(5)), uwbAsked)
         assertTrue(viewModels.size > 1)
         viewModels.forEach { assertSame(viewModels.first(), it) }

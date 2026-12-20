@@ -410,13 +410,9 @@
     <string name="find_guessing">Following the nearest phone with an open alert.</string>
     <string name="find_warmer">Warmer</string>
     <string name="find_colder">Colder</string>
-    <string name="find_steady">Same distance</string>
+    <string name="find_steady">Same</string>
     <string name="find_not_heard">Not heard</string>
     <string name="find_closeness">Closeness: %1$d%%</string>
-    <string name="find_distance_near">Near</string>
-    <string name="find_distance_nearby">Nearby</string>
-    <string name="find_distance_far">Far away</string>
-    <string name="find_distance_metres">About %1$d m</string>
     <string name="find_uwb_busy">Another team member is finding precisely.</string>
     <string name="find_hold_upright">Hold your phone upright in portrait to see where they are.</string>
     <string name="find_direction">Find the direction</string>

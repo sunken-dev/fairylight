@@ -19,14 +19,14 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasProgressBarRangeInfo
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import fairylight.core.ble.Trend
-import fairylight.core.find.Distance
 import fairylight.core.find.SweepResult
 import fairylight.sunken.dev.find.UwbState
 import fairylight.sunken.dev.haptics.TrendHaptics
@@ -53,8 +53,24 @@ class FindScreenTest {
         rule.setContent { FairylightTheme { FindScreen(Trend.WARMER, signal = -56, zone = "Bar", onBack = {}) } }
         rule.onNodeWithText("Warmer").assertIsDisplayed()
         rule.onNodeWithText("Bar").assertIsDisplayed()
-        rule.onNodeWithContentDescription("Closeness: 80%").assertExists()
         rule.onNodeWithText("Walk slowly", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun talkback_reads_the_word_and_the_closeness_as_one_polite_item() {
+        rule.setContent { FairylightTheme { FindScreen(Trend.WARMER, signal = -56, zone = "Bar", onBack = {}) } }
+
+        val word = rule.onNodeWithTag("find-word").fetchSemanticsNode().config
+        assertEquals(listOf("Warmer, Closeness: 80%"), word[SemanticsProperties.ContentDescription])
+        assertEquals(LiveRegionMode.Polite, word[SemanticsProperties.LiveRegion])
+        rule.onAllNodesWithContentDescription("Closeness", substring = true).assertCountEquals(1)
+    }
+
+    @Test
+    fun the_closeness_is_said_in_steps_of_10_percent() {
+        assertEquals(80, closenessPercent(-56))
+        assertEquals(50, closenessPercent(-70))
+        assertEquals(100, closenessPercent(-30))
     }
 
     private fun lastVibration(): LongArray? {
@@ -79,10 +95,18 @@ class FindScreenTest {
     }
 
     @Test
-    fun steady_says_the_distance_stays_the_same_so_the_helper_keeps_walking() {
+    fun steady_says_same_so_the_helper_keeps_walking() {
         rule.setContent { FairylightTheme { FindScreen(Trend.STEADY, signal = -70, zone = "Bar", onBack = {}) } }
 
-        rule.onNodeWithText("Same distance").assertIsDisplayed()
+        rule.onNodeWithTag("find-word").assertTextEquals("Same")
+    }
+
+    @Test
+    fun before_the_first_signal_the_centre_says_not_heard() {
+        rule.setContent { FairylightTheme { FindScreen(Trend.STEADY, signal = null, zone = "Bar", onBack = {}) } }
+
+        rule.onNodeWithTag("find-word").assertTextEquals("Not heard")
+        assertEquals(listOf("Not heard"), rule.onNodeWithTag("find-word").fetchSemanticsNode().config[SemanticsProperties.ContentDescription])
     }
 
     @Test
@@ -105,7 +129,6 @@ class FindScreenTest {
         arrowDegrees: Float? = null,
         calibrate: Boolean = false,
         sweepStale: Boolean = false,
-        distance: Distance? = null,
         trend: Trend = Trend.STEADY,
         uwb: UwbState? = null,
         onFindDirection: () -> Unit = {},
@@ -114,7 +137,7 @@ class FindScreenTest {
             FairylightTheme {
                 FindScreen(
                     trend, signal = -70, zone = null, onBack = {},
-                    distance = distance, sweep = sweep, sweepStale = sweepStale, arrowDegrees = arrowDegrees,
+                    sweep = sweep, sweepStale = sweepStale, arrowDegrees = arrowDegrees,
                     calibrate = calibrate, uwb = uwb, onFindDirection = onFindDirection,
                 )
             }
@@ -281,38 +304,11 @@ class FindScreenTest {
     }
 
     @Test
-    fun the_distance_words_and_the_warm_cold_ring_stay() {
-        show(distance = Distance.NEARBY, trend = Trend.WARMER)
+    fun the_ring_shows_one_word_and_no_distance_line_below_it() {
+        show(trend = Trend.WARMER, uwb = UwbState.Ranging(3.4f, null))
 
-        rule.onNodeWithText("Nearby").assertIsDisplayed()
-        rule.onNodeWithText("Warmer").assertIsDisplayed()
-        rule.onNodeWithContentDescription("Closeness: 54%").assertExists()
-    }
-
-    @Test
-    fun every_distance_has_its_word() {
-        val distance = mutableStateOf(Distance.NEAR)
-        rule.setContent { FairylightTheme { FindScreen(Trend.STEADY, -70, null, {}, distance = distance.value) } }
-        rule.onNodeWithText("Near").assertIsDisplayed()
-        distance.value = Distance.FAR
-        rule.onNodeWithText("Far away").assertIsDisplayed()
-    }
-
-    @Test
-    fun uwb_metres_replace_the_distance_words() {
-        val uwb = mutableStateOf<UwbState?>(UwbState.Ranging(3.4f, null))
-        rule.setContent { FairylightTheme { FindScreen(Trend.STEADY, -70, null, {}, distance = Distance.NEARBY, uwb = uwb.value) } }
-        rule.onNodeWithText("About 3 m").assertIsDisplayed()
-        rule.onNodeWithText("Nearby").assertDoesNotExist()
-
-        uwb.value = UwbState.Ranging(0.3f, null)
-        rule.onNodeWithText("About 1 m").assertIsDisplayed()
-
-        uwb.value = UwbState.Ranging(null, null)
-        rule.onNodeWithText("Nearby").assertIsDisplayed()
-        uwb.value = UwbState.Unavailable
-        rule.onNodeWithText("Nearby").assertIsDisplayed()
-        rule.onNodeWithText("About", substring = true).assertDoesNotExist()
+        rule.onNodeWithTag("find-word").assertTextEquals("Warmer")
+        for (gone in listOf("Near", "Nearby", "Far away", "About 3 m")) rule.onNodeWithText(gone).assertDoesNotExist()
     }
 
     @Test
@@ -352,9 +348,8 @@ class FindScreenTest {
     @Test
     fun busy_says_another_team_member_is_finding_precisely() {
         val uwb = mutableStateOf<UwbState?>(UwbState.Busy)
-        rule.setContent { FairylightTheme { FindScreen(Trend.STEADY, -70, null, {}, distance = Distance.NEAR, uwb = uwb.value) } }
+        rule.setContent { FairylightTheme { FindScreen(Trend.STEADY, -70, null, {}, uwb = uwb.value) } }
         rule.onNodeWithText("Another team member is finding precisely.").assertIsDisplayed()
-        rule.onNodeWithText("Near").assertIsDisplayed()
 
         uwb.value = UwbState.Unavailable
         rule.onNodeWithText("Another team member", substring = true).assertDoesNotExist()
@@ -363,14 +358,14 @@ class FindScreenTest {
     @Test
     fun the_busy_line_does_not_move_the_screen() {
         val uwb = mutableStateOf<UwbState?>(UwbState.Unavailable)
-        rule.setContent { FairylightTheme { FindScreen(Trend.STEADY, -70, null, {}, distance = Distance.NEAR, uwb = uwb.value) } }
+        rule.setContent { FairylightTheme { FindScreen(Trend.STEADY, -70, null, {}, uwb = uwb.value) } }
         fun top(text: String) = rule.onNodeWithText(text).getUnclippedBoundsInRoot().top
-        val before = listOf(top("Same distance"), top("Near"), top("Find the direction"))
+        val before = listOf(top("Same"), top("Find the direction"))
 
         uwb.value = UwbState.Busy
         rule.onNodeWithText("Another team member is finding precisely.").assertIsDisplayed()
 
-        assertEquals(before, listOf(top("Same distance"), top("Near"), top("Find the direction")))
+        assertEquals(before, listOf(top("Same"), top("Find the direction")))
     }
 
     @Test
@@ -383,29 +378,29 @@ class FindScreenTest {
         }
         fun top(text: String) = rule.onNodeWithText(text).getUnclippedBoundsInRoot().top
         rule.onNodeWithText("Hold your phone upright", substring = true).assertDoesNotExist()
-        val before = listOf(top("Same distance"), top("About 3 m"), top("To your right"), top("Find again"))
+        val before = listOf(top("Same"), top("To your right"), top("Find again"))
 
         flat.value = true
 
         rule.onNodeWithText("Hold your phone upright in portrait to see where they are.").assertIsDisplayed()
         rule.onNodeWithTag("find-arrow").assertExists()
-        assertEquals(before, listOf(top("Same distance"), top("About 3 m"), top("To your right"), top("Find again")))
+        assertEquals(before, listOf(top("Same"), top("To your right"), top("Find again")))
     }
 
     @Test
     fun the_busy_line_and_the_upright_line_share_one_place() {
         val uwb = mutableStateOf<UwbState?>(UwbState.Busy)
         val flat = mutableStateOf(false)
-        rule.setContent { FairylightTheme { FindScreen(Trend.STEADY, -70, null, {}, distance = Distance.NEAR, uwb = uwb.value, holdUpright = flat.value) } }
+        rule.setContent { FairylightTheme { FindScreen(Trend.STEADY, -70, null, {}, uwb = uwb.value, holdUpright = flat.value) } }
         val busyTop = rule.onNodeWithText("Another team member is finding precisely.").getUnclippedBoundsInRoot().top
-        val nearTop = rule.onNodeWithText("Near").getUnclippedBoundsInRoot().top
+        val wordTop = rule.onNodeWithText("Same").getUnclippedBoundsInRoot().top
 
         uwb.value = UwbState.Ranging(null, null)
         flat.value = true
 
         rule.onNodeWithText("Another team member", substring = true).assertDoesNotExist()
         assertEquals(busyTop, rule.onNodeWithText("Hold your phone upright", substring = true).getUnclippedBoundsInRoot().top)
-        assertEquals(nearTop, rule.onNodeWithText("Near").getUnclippedBoundsInRoot().top)
+        assertEquals(wordTop, rule.onNodeWithText("Same").getUnclippedBoundsInRoot().top)
     }
 
     @Test

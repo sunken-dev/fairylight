@@ -18,13 +18,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Place
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -50,11 +48,9 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.SemanticsPropertyReceiver
@@ -63,9 +59,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import fairylight.core.ble.Trend
-import fairylight.core.find.Distance
 import fairylight.core.find.SweepResult
 import fairylight.core.find.relativeBearing
 import fairylight.sunken.dev.R
@@ -79,11 +76,11 @@ import kotlin.math.roundToInt
 
 /**
  * Warmer/colder towards the phone that called (spec: Finding the person): a ring that fills as
- * the signal gets stronger, the trend in large words, the distance in words and the zone as the
+ * the signal gets stronger with the trend as one word in its centre, and the zone as the
  * fallback. After one slow turn on the spot ([sweep]) an arrow inside the ring points the way,
  * [arrowDegrees] relative to where this phone points, faded when the sweep found only a rough
- * direction; without a fresh direction there is no arrow. While [uwb] ranges, its metres replace
- * the distance words and its angle the sweep's arrow; [holdUpright] asks to hold the phone
+ * direction; without a fresh direction there is no arrow. While [uwb] ranges, its angle replaces
+ * the sweep's arrow; [holdUpright] asks to hold the phone
  * upright in portrait for that angle. Held sideways (a window wider than tall) the ring stands on
  * the start side and everything else beside it. Every line keeps a place as high as its longest
  * text, so nothing moves while the values change, held either way and at any font size.
@@ -95,7 +92,6 @@ fun FindScreen(
     zone: String?,
     onBack: () -> Unit,
     guessing: Boolean = false,
-    distance: Distance? = null,
     sweep: SweepState = SweepState.Idle,
     sweepStale: Boolean = false,
     arrowDegrees: Float? = null,
@@ -135,7 +131,6 @@ fun FindScreen(
             val room = maxHeight
             val ringPaneWidth = maxWidth * 0.4f
             val ring = @Composable { modifier: Modifier -> ProximityRing(trend, signal, arrow, rough, modifier.testTag("find-ring")) }
-            val distanceWord = @Composable { DistanceWord(distance, ranging?.metres) }
             val note = @Composable { UwbNote(busy = uwb == UwbState.Busy, holdUpright = holdUpright) }
             if (maxWidth > maxHeight) {
                 // Held sideways: the ring as high as the window allows on the start side, everything
@@ -148,7 +143,6 @@ fun FindScreen(
                     ) {
                         ring(Modifier.weight(1f, fill = false).aspectRatio(1f, matchHeightConstraintsFirst = true))
                         ZoneChip(zone)
-                        distanceWord()
                     }
                     Column(
                         Modifier.weight(1f).verticalScroll(rememberScrollState()).heightIn(min = room).padding(vertical = 4.dp),
@@ -170,7 +164,6 @@ fun FindScreen(
                     ZoneChip(zone)
                     HintLines(trend, zone, guessing)
                     note()
-                    distanceWord()
                     DirectionPanel(sweep, sweepStale, arrowDegrees, uwbDegrees, calibrate, onFindDirection, Modifier.fillMaxWidth().widthIn(max = 320.dp))
                 }
             }
@@ -307,31 +300,6 @@ private fun QuietLine(text: Int, shown: Boolean) {
     )
 }
 
-/** The distance in words from the signal, or in whole metres (at least 1) while UWB measures [metres]; its place fits every word. */
-@Composable
-private fun DistanceWord(distance: Distance?, metres: Float?) {
-    val words = listOf(
-        stringResource(R.string.find_distance_near),
-        stringResource(R.string.find_distance_nearby),
-        stringResource(R.string.find_distance_far),
-        stringResource(R.string.find_distance_metres, (metres ?: 1f).roundToInt().coerceAtLeast(1)),
-    )
-    val shown = when {
-        metres != null -> METRES
-        distance == Distance.NEAR -> 0
-        distance == Distance.NEARBY -> 1
-        distance == Distance.FAR -> 2
-        else -> null
-    }
-    Box(contentAlignment = Alignment.Center) {
-        words.forEachIndexed { index, word ->
-            Text(word, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center, modifier = Modifier.shownIf(index == shown))
-        }
-    }
-}
-
-private const val METRES = 3
-
 @Composable
 private fun WayWords(relativeDegrees: Float) {
     val shown = remember { arrayOfNulls<WayInWords>(1) }
@@ -418,7 +386,14 @@ private fun sweepSaying(sweep: SweepState, sweepStale: Boolean, arrowShown: Bool
 /** 0 when out of range or very weak, 1 when right next to it. */
 internal fun closeness(signal: Int?): Float = if (signal == null) 0f else ((signal - WEAK_DBM).toFloat() / (STRONG_DBM - WEAK_DBM)).coerceIn(0.05f, 1f)
 
+/** Closeness in steps of 10 %, so TalkBack speaks a change of the trend and not every flicker of the signal. */
+internal fun closenessPercent(signal: Int?): Int = (closeness(signal) * 10).roundToInt() * 10
+
 private const val ROUGH_ARROW_ALPHA = 0.35f
+
+/** The word's box as a share of the ring: its corners lie at about half the radius, inside the arrow at 0.56. */
+private const val WORD_WIDTH = 0.48f
+private const val WORD_HEIGHT = 0.18f
 private const val WEAK_DBM = -100
 private const val STRONG_DBM = -45
 
@@ -438,16 +413,17 @@ private fun ProximityRing(trend: Trend, signal: Int?, arrowDegrees: Float?, roug
     val track = scheme.inactiveIndicator
     val arrowAngle = rememberArrowAngle(arrowDegrees)
     val arrowColor = if (rough) scheme.onSurface.copy(alpha = ROUGH_ARROW_ALPHA) else scheme.onSurface
-    val (icon, word) = when (trend) {
-        Trend.WARMER -> Icons.Filled.KeyboardArrowUp to R.string.find_warmer
-        Trend.COLDER -> Icons.Filled.KeyboardArrowDown to R.string.find_colder
-        Trend.STEADY -> ImageVector.vectorResource(R.drawable.ic_steady) to R.string.find_steady
-        Trend.LOST -> Icons.Filled.Search to R.string.find_not_heard
-    }
-    val percent = (closeness(signal) * 100).toInt()
-    val ringDescription = stringResource(R.string.find_closeness, percent)
+    val word = stringResource(
+        when {
+            signal == null || trend == Trend.LOST -> R.string.find_not_heard
+            trend == Trend.WARMER -> R.string.find_warmer
+            trend == Trend.COLDER -> R.string.find_colder
+            else -> R.string.find_steady
+        },
+    )
+    val description = if (signal == null) word else "$word, " + stringResource(R.string.find_closeness, closenessPercent(signal))
     Box(modifier.aspectRatio(1f), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.fillMaxSize().clearAndSetSemantics { if (signal != null) contentDescription = ringDescription }) {
+        Canvas(Modifier.fillMaxSize()) {
             val stroke = size.minDimension * 0.08f
             val inset = stroke / 2
             val arcSize = Size(size.width - stroke, size.height - stroke)
@@ -468,12 +444,22 @@ private fun ProximityRing(trend: Trend, signal: Int?, arrowDegrees: Float?, roug
                 rotate(arrowAngle.value, center) { drawPath(arrow, arrowColor) }
             }
         }
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
-        ) {
-            Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(56.dp))
-            Text(stringResource(word), style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.Center)
+        // A box whose corners stay inside the arrow's circle, so the word never touches the arrow or the ring.
+        Box(Modifier.fillMaxWidth(WORD_WIDTH).fillMaxHeight(WORD_HEIGHT), contentAlignment = Alignment.Center) {
+            Text(
+                word,
+                // A fixed line height would not shrink with the word.
+                style = MaterialTheme.typography.displaySmall.copy(lineHeight = TextUnit.Unspecified),
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                softWrap = false,
+                autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = MaterialTheme.typography.displaySmall.fontSize),
+                modifier = Modifier.testTag("find-word").semantics {
+                    contentDescription = description
+                    liveRegion = LiveRegionMode.Polite
+                },
+            )
         }
     }
 }

@@ -18,10 +18,11 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpRect
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import fairylight.core.ble.Trend
-import fairylight.core.find.Distance
 import fairylight.core.find.SweepResult
 import fairylight.sunken.dev.find.UwbState
 import fairylight.sunken.dev.ui.theme.FairylightTheme
+import kotlin.math.abs
+import kotlin.math.hypot
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -41,7 +42,6 @@ class FindScreenLayoutTest {
     private data class Scene(
         val trend: Trend = Trend.STEADY,
         val guessing: Boolean = false,
-        val distance: Distance? = null,
         val sweep: SweepState = SweepState.Idle,
         val stale: Boolean = false,
         val arrow: Float? = null,
@@ -56,9 +56,9 @@ class FindScreenLayoutTest {
     /** Every line that comes and goes, one after the other. */
     private val scenes = listOf(
         Scene(),
-        Scene(distance = Distance.NEAR, guessing = true),
-        Scene(uwb = UwbState.Busy, distance = Distance.FAR),
-        Scene(sweep = SweepState.Sweeping(0.4f), calibrate = true, distance = Distance.NEARBY),
+        Scene(trend = Trend.WARMER, guessing = true),
+        Scene(uwb = UwbState.Busy, trend = Trend.COLDER),
+        Scene(sweep = SweepState.Sweeping(0.4f), calibrate = true),
         Scene(sweep = rough, arrow = -100f),
         Scene(sweep = clear, arrow = 10f),
         Scene(sweep = clear, stale = true),
@@ -69,7 +69,7 @@ class FindScreenLayoutTest {
     )
 
     /** The scene with the most text at once. */
-    private val busiest = Scene(trend = Trend.LOST, guessing = true, distance = Distance.NEARBY, sweep = rough, arrow = -100f, uwb = UwbState.Busy)
+    private val busiest = Scene(trend = Trend.LOST, guessing = true, sweep = rough, arrow = -100f, uwb = UwbState.Busy)
 
     private fun show(scene: Scene, fontScale: Float = 1f): (Scene) -> Unit {
         val shown = mutableStateOf(scene)
@@ -80,7 +80,7 @@ class FindScreenLayoutTest {
                     val s = shown.value
                     FindScreen(
                         s.trend, signal = -70, zone = "Garden", onBack = {},
-                        guessing = s.guessing, distance = s.distance, sweep = s.sweep, sweepStale = s.stale,
+                        guessing = s.guessing, sweep = s.sweep, sweepStale = s.stale,
                         arrowDegrees = s.arrow, calibrate = s.calibrate, uwb = s.uwb, holdUpright = s.holdUpright,
                     )
                 }
@@ -179,7 +179,36 @@ class FindScreenLayoutTest {
         rule.onNodeWithTag("find-button").performScrollTo().assertIsDisplayed()
     }
 
-    private val sweepingUnsure = Scene(trend = Trend.LOST, guessing = true, distance = Distance.FAR, sweep = SweepState.Sweeping(0.5f), calibrate = true, uwb = UwbState.Ranging(3f, null), holdUpright = true)
+    /** The word's corners stay inside the arrow's circle, so it touches neither the arrow nor the ring, and it is never cut. */
+    private fun assertWordFitsInsideTheRing(trend: Trend) {
+        show(Scene(trend = trend, sweep = clear, arrow = 10f), fontScale = 2f)
+
+        val ring = bounds("find-ring")
+        val word = rule.onNodeWithTag("find-word")
+        val b = word.getUnclippedBoundsInRoot()
+        val radius = (ring.right - ring.left).value / 2
+        val centreX = ring.left.value + radius
+        val centreY = ring.top.value + radius
+        val dx = maxOf(abs(b.left.value - centreX), abs(b.right.value - centreX))
+        val dy = maxOf(abs(b.top.value - centreY), abs(b.bottom.value - centreY))
+        assertTrue("word $b in ring $ring", hypot(dx, dy) <= radius * 0.56f)
+        val layouts = mutableListOf<TextLayoutResult>()
+        word.fetchSemanticsNode().config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(layouts)
+        layouts.forEach { assertFalse("word is cut", it.hasVisualOverflow || it.isLineEllipsized(0)) }
+    }
+
+    @Test
+    @Config(qualifiers = "de-w400dp-h800dp")
+    fun held_upright_with_large_text_the_longest_word_fits_inside_the_ring() {
+        assertWordFitsInsideTheRing(Trend.LOST)
+        rule.onNodeWithTag("find-word").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "de-w720dp-h360dp-land")
+    fun held_sideways_with_large_text_the_word_fits_inside_the_ring() = assertWordFitsInsideTheRing(Trend.WARMER)
+
+    private val sweepingUnsure = Scene(trend = Trend.LOST, guessing = true, sweep = SweepState.Sweeping(0.5f), calibrate = true, uwb = UwbState.Ranging(3f, null), holdUpright = true)
 
     @Test
     @Config(qualifiers = "w400dp-h800dp")
