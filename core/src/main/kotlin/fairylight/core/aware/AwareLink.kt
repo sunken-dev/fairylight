@@ -337,11 +337,15 @@ class AwareLink<R>(
             neighbours.takeStrays(ref, now)
         }
         told?.let { sender?.offerPresence(it) }
-        strays.forEach { onFrame(ref, it) }
+        strays.forEach { handle(ref, it) }
     }
 
     private suspend fun onFrame(ref: R, frame: Frame) {
         _stats.update { it.copy(framesReceived = it.framesReceived + 1) }
+        handle(ref, frame)
+    }
+
+    private suspend fun handle(ref: R, frame: Frame) {
         if (frame.kind == FrameKind.PRESENCE) {
             (Adverts.decode(frame.data) as? PresenceAdvert)?.let { heard(ref, it) }
             return

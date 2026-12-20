@@ -275,6 +275,7 @@ class AwareLinkTest {
 
         assertEquals(emptyList<MessageId>(), beforePresence)
         assertEquals(listOf(pushed.id), heard)
+        assertEquals(2, a.link.stats.value.framesReceived)
     }
 
     @Test
