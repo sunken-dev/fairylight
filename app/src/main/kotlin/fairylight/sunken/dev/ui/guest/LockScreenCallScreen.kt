@@ -31,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import fairylight.core.GuestAlertState
@@ -75,16 +76,23 @@ fun LockScreenCallScreen(
     }
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Box(Modifier.fillMaxSize().safeDrawingPadding()) {
-            val firefly = @Composable {
+            val caption = @Composable {
+                Text(
+                    stringResource(R.string.bulb_label),
+                    style = MaterialTheme.typography.headlineSmall,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().clearAndSetSemantics { testTag = LOCK_CAPTION_TAG },
+                )
+            }
+            val firefly = @Composable { withCaption: Boolean ->
                 // The activity vibrates once the call is really out (SentHaptics).
-                BulbButton(onTriggered = onCall, enabled = canCall, onHoldingChange = { holding = it }, vibrateOnCall = false, caption = {
-                    Text(
-                        stringResource(R.string.bulb_label),
-                        style = MaterialTheme.typography.headlineSmall,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth().clearAndSetSemantics {},
-                    )
-                })
+                BulbButton(
+                    onTriggered = onCall,
+                    enabled = canCall,
+                    onHoldingChange = { holding = it },
+                    vibrateOnCall = false,
+                    caption = caption.takeIf { withCaption },
+                )
             }
             val status = @Composable {
                 // Always there, also before a call, so its first status is announced too.
@@ -101,14 +109,22 @@ fun LockScreenCallScreen(
             }
             BoxWithConstraints(Modifier.fillMaxSize().padding(24.dp)) {
                 if (maxWidth > maxHeight) {
-                    // Held sideways: the alert's progress beside the firefly, as large as the height allows.
+                    // Held sideways: the firefly as large as the height allows on one side; what to do and
+                    // how the alert goes on the other, so both halves are in use also before an alert.
                     Row(
                         Modifier.fillMaxSize(),
                         horizontalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterHorizontally),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { firefly() }
-                        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { status() }
+                        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { firefly(false) }
+                        Column(
+                            Modifier.weight(1f).verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            caption()
+                            status()
+                        }
                     }
                 } else {
                     // Centred while it fits; with large text on a small screen it scrolls.
@@ -117,7 +133,7 @@ fun LockScreenCallScreen(
                         verticalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterVertically),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        firefly()
+                        firefly(true)
                         status()
                     }
                 }
@@ -129,6 +145,8 @@ fun LockScreenCallScreen(
         }
     }
 }
+
+internal const val LOCK_CAPTION_TAG = "lockScreenCaption"
 
 /** The height of one status card, kept while there is none so the live region stays in place. */
 private val STATUS_MIN_HEIGHT = 56.dp

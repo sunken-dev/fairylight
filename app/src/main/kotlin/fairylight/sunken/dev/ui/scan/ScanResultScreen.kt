@@ -2,6 +2,10 @@ package fairylight.sunken.dev.ui.scan
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -63,11 +67,12 @@ fun ScanResultContent(
     /** The wristband number a guest gives right after joining, cleaned; saved for every call tonight. */
     onWristNumber: (String) -> Unit = {},
 ) {
-    fairylight.sunken.dev.ui.common.CenteredColumn(modifier) {
-        when (outcome) {
-            is ScanOutcome.Joined -> {
+    when (outcome) {
+        is ScanOutcome.Joined -> ResultLayout(
+            modifier,
+            icon = { ResultIcon(Icons.Filled.CheckCircle, MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.tertiary) },
+        ) {
                 val name = outcome.mode.event?.name.orEmpty()
-                ResultIcon(Icons.Filled.CheckCircle, MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.tertiary)
                 Heading(
                     stringResource(
                         if (outcome.mode is EventMode.Team) R.string.scan_joined_team else R.string.scan_joined_guest,
@@ -92,8 +97,10 @@ fun ScanResultContent(
                     modifier = Modifier.fillMaxWidth(),
                 ) { Text(stringResource(R.string.scan_done)) }
             }
-            is ScanOutcome.Refused -> {
-                ResultIcon(Icons.Filled.Warning, MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.error)
+        is ScanOutcome.Refused -> ResultLayout(
+            modifier,
+            icon = { ResultIcon(Icons.Filled.Warning, MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.error) },
+        ) {
                 Heading(stringResource(refusalText(outcome.reason)))
                 if (outcome.reason == RefusalReason.NO_SCREEN_LOCK) {
                     Button(onClick = onOpenSecuritySettings, modifier = Modifier.fillMaxWidth()) {
@@ -125,6 +132,26 @@ fun ScanResultContent(
                 } else {
                     Button(onClick = onRetry, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.scan_try_again)) }
                 }
+            }
+    }
+}
+
+/**
+ * The result's icon above its texts and buttons; held sideways the icon sits beside them, so the
+ * buttons stay on screen without scrolling. The texts scroll only when they are larger than the screen.
+ */
+@Composable
+private fun ResultLayout(modifier: Modifier, icon: @Composable () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        if (maxWidth > maxHeight) {
+            Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { icon() }
+                fairylight.sunken.dev.ui.common.CenteredColumn(Modifier.weight(2f), spacing = 12.dp, content = content)
+            }
+        } else {
+            fairylight.sunken.dev.ui.common.CenteredColumn {
+                icon()
+                content()
             }
         }
     }

@@ -19,7 +19,15 @@ import fairylight.sunken.dev.event.EventMode
 import fairylight.sunken.dev.event.RefusalReason
 import fairylight.sunken.dev.event.ScanOutcome
 import fairylight.sunken.dev.ui.theme.FairylightTheme
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -197,5 +205,41 @@ class ScanResultScreenTest {
     fun result_heading_takes_focus_so_it_is_read_out() {
         show(ScanOutcome.Refused(RefusalReason.EXPIRED))
         rule.onNodeWithText("This code has expired.").assertIsFocused()
+    }
+
+    /** In the space the scanner screen leaves below its top bar and above the gesture bar, on a phone held sideways. */
+    private fun showSideways(outcome: ScanOutcome) {
+        rule.setContent {
+            FairylightTheme {
+                ScanResultContent(outcome, onDone = {}, onRetry = {}, onOpenSecuritySettings = {}, modifier = Modifier.padding(top = 64.dp, bottom = 24.dp))
+            }
+        }
+    }
+
+    private fun assertWhollyAboveGestureBar(text: String) {
+        val root = rule.onRoot().getBoundsInRoot()
+        val node = rule.onNodeWithText(text).assertIsDisplayed().getBoundsInRoot()
+        assertTrue("$text: $node within $root", node.top >= 64.dp && node.bottom <= root.bottom - 24.dp)
+    }
+
+    @Test
+    @Config(qualifiers = "w914dp-h411dp-land")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun held_sideways_a_guest_reaches_done_without_scrolling() {
+        showSideways(ScanOutcome.Joined(guest, clockWarning = false))
+
+        assertWhollyAboveGestureBar("You joined Kellerparty")
+        assertWhollyAboveGestureBar("Wristband number (optional)")
+        assertWhollyAboveGestureBar("Done")
+    }
+
+    @Test
+    @Config(qualifiers = "w914dp-h411dp-land")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun held_sideways_a_refusal_shows_both_buttons_without_scrolling() {
+        showSideways(ScanOutcome.Refused(RefusalReason.NO_SCREEN_LOCK))
+
+        assertWhollyAboveGestureBar("Set a screen lock")
+        assertWhollyAboveGestureBar("Try again")
     }
 }

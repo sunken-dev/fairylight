@@ -12,7 +12,13 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import fairylight.core.GuestAlertState
 import fairylight.core.GuestPhase
 import fairylight.sunken.dev.ui.theme.FairylightTheme
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import org.junit.Rule
 import org.junit.Test
 import fairylight.sunken.dev.ui.common.controlsInLiveRegions
@@ -274,5 +280,19 @@ class LockScreenCallScreenTest {
         rule.onNodeWithContentDescription("Close").performTouchInput { down(center); up() }
         rule.mainClock.advanceTimeBy(200)
         assertEquals(1, closed)
+    }
+
+    @Test
+    @Config(qualifiers = "w914dp-h411dp-land")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun held_sideways_what_to_do_and_how_the_alert_goes_sit_beside_the_firefly() {
+        show(keepOpen = true)
+
+        val root = rule.onRoot().getBoundsInRoot()
+        val firefly = rule.onNodeWithContentDescription("Alert the awareness team").getBoundsInRoot()
+        val caption = rule.onNodeWithTag(LOCK_CAPTION_TAG).assertIsDisplayed().getBoundsInRoot()
+        assertTrue("$caption beside $firefly", caption.left >= firefly.right)
+        assertTrue("$caption in the right half of $root", caption.left >= root.right / 2)
+        assertTrue("$firefly in the left half of $root", firefly.right <= root.right / 2)
     }
 }

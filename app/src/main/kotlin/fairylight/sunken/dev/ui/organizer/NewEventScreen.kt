@@ -34,7 +34,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -56,6 +55,7 @@ import fairylight.core.event.GuestIdentity
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
+import androidx.compose.material3.TimePickerDialog
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
@@ -416,13 +416,18 @@ fun NewEventScreen(viewModel: NewEventViewModel, deviceSecure: () -> Boolean, on
                 }) { Text(stringResource(R.string.organizer_ok)) }
             },
             dismissButton = { TextButton(onClick = { pickDate = false }) { Text(stringResource(R.string.bulb_confirm_cancel)) } },
-        ) { DatePicker(state = dateState) }
+        ) {
+            // Scrolls where the dialog is lower than the calendar (held sideways), so no week hides under the buttons.
+            DatePicker(state = dateState, modifier = Modifier.verticalScroll(rememberScrollState()))
+        }
     }
 
     if (pickTime) {
         val timeState = rememberTimePickerState(initialHour = end.hour, initialMinute = end.minute, is24Hour = true)
-        AlertDialog(
+        // Material's time picker dialog: as wide as the clock beside the time needs when held sideways.
+        TimePickerDialog(
             onDismissRequest = { pickTime = false },
+            title = { Text(stringResource(R.string.organizer_end)) },
             confirmButton = {
                 TextButton(onClick = {
                     val time = LocalTime.of(timeState.hour, timeState.minute)
@@ -431,8 +436,7 @@ fun NewEventScreen(viewModel: NewEventViewModel, deviceSecure: () -> Boolean, on
                 }) { Text(stringResource(R.string.organizer_ok)) }
             },
             dismissButton = { TextButton(onClick = { pickTime = false }) { Text(stringResource(R.string.bulb_confirm_cancel)) } },
-            text = { TimePicker(state = timeState) },
-        )
+        ) { TimePicker(state = timeState) }
     }
 }
 
