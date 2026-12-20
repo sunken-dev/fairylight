@@ -40,7 +40,7 @@ class DebugViewModelTest {
         val job = Job()
         try {
             val container = virtualTimeContainer(app, dispatcher, job, tmp.root)
-            val reader = DebugReader(app, container)
+            val reader = DebugReader(app, container, dispatcher)
             var reads = 0
             val vm = DebugViewModel(container.radio, facts = { reads++; reader.read() }, messages = { emptyList() }, clock = container.clock)
             advanceTimeBy(5_000)

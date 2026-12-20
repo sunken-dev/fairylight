@@ -11,6 +11,7 @@ import fairylight.core.event.EventInfo
 import fairylight.sunken.dev.FairylightApp
 import fairylight.sunken.dev.crypto.EventKeys
 import fairylight.sunken.dev.virtualTimeContainer
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -19,12 +20,14 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.util.ReflectionHelpers
+import kotlin.coroutines.CoroutineContext
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(AndroidJUnit4::class)
@@ -43,7 +46,7 @@ class DebugReaderTest {
         try {
             val container = virtualTimeContainer(app, dispatcher, job, tmp.root, wallStart = wall)
             runCurrent()
-            block(container, DebugReader(app, container))
+            block(container, DebugReader(app, container, dispatcher))
         } finally {
             job.cancel()
         }
@@ -64,6 +67,28 @@ class DebugReaderTest {
             }
         } finally {
             ReflectionHelpers.setStaticField(Build.VERSION::class.java, "SDK_INT", imageSdk)
+        }
+    }
+
+    @Test
+    fun it_reads_on_its_own_dispatcher_not_on_the_callers() = runTest(dispatcher) {
+        val job = Job()
+        try {
+            val container = virtualTimeContainer(app, dispatcher, job, tmp.root, wallStart = wall)
+            runCurrent()
+            var dispatched = 0
+            val reading = object : CoroutineDispatcher() {
+                override fun dispatch(context: CoroutineContext, block: Runnable) {
+                    dispatched++
+                    dispatcher.dispatch(context, block)
+                }
+            }
+
+            DebugReader(app, container, reading).read()
+
+            assertTrue(dispatched > 0)
+        } finally {
+            job.cancel()
         }
     }
 

@@ -19,10 +19,16 @@ import fairylight.sunken.dev.setup.hasUwb
 import fairylight.sunken.dev.setup.requiredPermissions
 import fairylight.sunken.dev.team.AlertRinger
 import fairylight.sunken.dev.wifi.hasWifiAware
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
 
-/** Reads [DebugFacts] from the app's state holders and from Android, each time [read] is called. */
-class DebugReader(context: Context, private val container: AppContainer) {
+/**
+ * Reads [DebugFacts] from the app's state holders and from Android, each time [read] is called. The
+ * Android calls are binder calls to the system, so [read] makes them on [dispatcher], off the main thread.
+ */
+class DebugReader(context: Context, private val container: AppContainer, private val dispatcher: CoroutineDispatcher = Dispatchers.Default) {
     private val context = context.applicationContext
     private val packageManager = context.packageManager
     private val sdk = Build.VERSION.SDK_INT
@@ -34,8 +40,10 @@ class DebugReader(context: Context, private val container: AppContainer) {
     private val notifications = context.getSystemService(NotificationManager::class.java)
     private val nfc: NfcAdapter? = NfcAdapter.getDefaultAdapter(context)
 
+    suspend fun read(): DebugFacts = withContext(dispatcher) { readNow() }
+
     @SuppressLint("InlinedApi") // UWB_RANGING is checked only on Android 12 and later.
-    suspend fun read(): DebugFacts {
+    private suspend fun readNow(): DebugFacts {
         val settings = container.settings
         val vendorStepConfirmed = settings.vendorStepConfirmed.first()
         val mode = container.events.mode.value
