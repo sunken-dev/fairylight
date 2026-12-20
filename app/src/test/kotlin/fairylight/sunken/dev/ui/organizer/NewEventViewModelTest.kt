@@ -94,6 +94,42 @@ class NewEventViewModelTest {
     }
 
     @Test
+    fun every_choice_entered_survives_the_app_being_ended_in_the_background() {
+        val saved = androidx.lifecycle.SavedStateHandle()
+        val first = NewEventViewModel(repo, wallClock = { now }, defaultZones = zones, defaultEnd = now + 7 * hour, saved = saved)
+        first.setName("Kellerparty")
+        first.setIdentity(GuestIdentity.NAME)
+        first.setReporterPicksZone(false)
+        first.setPublicAlerts(true)
+        first.setTeamChat(false)
+        first.setMissingPersons(false)
+        first.setLoudAlarms(true)
+        first.setDefaultAlarmSound(true)
+        first.setHeartbeatMinutes(2)
+        first.setHelpPoint("Main room")
+
+        val again = NewEventViewModel(repo, wallClock = { now }, defaultZones = listOf("Other"), defaultEnd = now, saved = saved)
+
+        assertEquals(first.state.value, again.state.value)
+    }
+
+    @Test
+    fun a_draft_without_the_newer_choices_loads_with_their_defaults() {
+        val saved = androidx.lifecycle.SavedStateHandle(
+            mapOf("draft.name" to "Kellerparty", "draft.endMillis" to now + 6 * hour, "draft.zones" to arrayListOf("Bar"), "draft.teamChat" to false),
+        )
+
+        val restored = NewEventViewModel(repo, wallClock = { now }, defaultZones = zones, defaultEnd = now + 6 * hour, saved = saved).state.value
+
+        assertEquals("Kellerparty", restored.name)
+        assertEquals(false, restored.teamChat)
+        assertEquals(true, restored.missingPersons)
+        assertEquals(5, restored.heartbeatMinutes)
+        assertEquals("Bar", restored.helpPoint)
+        assertEquals(emptySet<NewEventError>(), restored.errors)
+    }
+
+    @Test
     fun the_network_check_is_every_5_minutes_unless_chosen_between_1_and_10() {
         vm.setName("Party")
         assertEquals(5, vm.state.value.heartbeatMinutes)
