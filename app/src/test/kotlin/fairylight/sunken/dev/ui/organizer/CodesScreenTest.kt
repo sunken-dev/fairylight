@@ -986,4 +986,23 @@ class CodesScreenTest {
         val registry = androidx.lifecycle.LifecycleRegistry.createUnsafe(this).apply { currentState = androidx.lifecycle.Lifecycle.State.RESUMED }
         override val lifecycle: androidx.lifecycle.Lifecycle get() = registry
     }
+
+    @Test
+    fun a_phone_without_nfc_hardware_shows_no_nfc_button_not_even_turn_on_nfc() {
+        org.robolectric.Shadows.shadowOf(app.packageManager).setSystemFeature(android.content.pm.PackageManager.FEATURE_NFC_HOST_CARD_EMULATION, true)
+        org.robolectric.shadows.ShadowNfcAdapter.setNfcHardwareExists(false)
+        rule.setContent { FairylightTheme { CodesScreen(team = team, onNewVersion = {}, onBack = {}) } }
+
+        rule.onNodeWithText("Turn on NFC").assertDoesNotExist()
+        rule.onNodeWithText("Share by NFC").assertDoesNotExist()
+        rule.onNodeWithText("Sharing by NFC").assertDoesNotExist()
+    }
+
+    @Test
+    fun a_phone_with_nfc_hardware_switched_off_offers_turn_on_nfc() {
+        withNfc(on = false)
+        rule.setContent { FairylightTheme { CodesScreen(team = team, onNewVersion = {}, onBack = {}) } }
+
+        rule.onNodeWithText("Turn on NFC").assertExists()
+    }
 }
