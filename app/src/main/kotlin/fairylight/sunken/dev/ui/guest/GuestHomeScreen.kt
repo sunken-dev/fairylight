@@ -311,9 +311,9 @@ private fun StatusArea(
     val hasStatus = listOfNotNull(phaseText, takenBack, noCode, warningText, wristInfo).isNotEmpty()
     val asksForWrist = alert.phase != GuestPhase.IDLE && wristInfo == null
     val hasAlerts = publicAlerts.isNotEmpty()
-    // The wristband field and the being-found line, between the messages and the warning.
+    // The wristband field, between the status and the warning.
     @Composable
-    fun middle(copy: Boolean) {
+    fun wristField(copy: Boolean) {
         if (asksForWrist) {
             WristNumberField(
                 value = wristValue,
@@ -324,6 +324,11 @@ private fun StatusArea(
                 liftsAboveKeyboard = !copy,
             )
         }
+    }
+
+    // Above the status: it comes late in an alert, and there it moves nothing below it.
+    @Composable
+    fun beingFoundLine() {
         if (beingFound) {
             Text(
                 stringResource(R.string.guest_being_found),
@@ -334,9 +339,9 @@ private fun StatusArea(
         }
     }
 
-    // The wristband field and the being-found line are laid over the room the live region leaves for them,
-    // so they stay outside it.
-    val messagesHeight = remember { MessagesHeight() }
+    // The status, the wristband field and the warning sit together at the bottom. The field and the
+    // being-found line are laid over the room the live region leaves for them, so they stay outside it.
+    val places = remember { StatusPlaces() }
     Layout(
         contents = listOf(
             {
@@ -345,12 +350,14 @@ private fun StatusArea(
                     if (onScanCode != null) Box(if (hasAlerts) Modifier.padding(top = gap) else Modifier) { ScanCodeCard(onScanCode) }
                 }
             },
-            { middle(measuredOnly) },
+            { beingFoundLine() },
+            { wristField(measuredOnly) },
             {
                 MessagesAndWarning(
                     gap = gap,
-                    messagesHeight = messagesHeight,
-                    middleRoom = { middle(true) },
+                    places = places,
+                    aboveRoom = { beingFoundLine() },
+                    middleRoom = { wristField(true) },
                     modifier = Modifier.fillMaxWidth().liveArea(if (alert.phase == GuestPhase.COMING || alert.showFallback) LiveRegionMode.Assertive else LiveRegionMode.Polite, prefix = prefix.takeIf { hasStatus }),
                     messages = {
                         phaseText?.let { (text, tone) ->
@@ -378,69 +385,72 @@ private fun StatusArea(
             },
         ),
         modifier = Modifier.fillMaxWidth(),
-    ) { (heads, middles, lives), constraints ->
+    ) { (heads, beingFoundLines, wristFields, lives), constraints ->
         val gapPx = gap.roundToPx()
         val loose = Constraints(maxWidth = constraints.maxWidth)
         val headPlaced = heads.map { it.measure(loose) }
         val headHeight = headPlaced.sumOf { it.height }
-        val middlePlaced = middles.map { it.measure(loose) }.filter { it.height > 0 }
+        val beingFoundPlaced = beingFoundLines.map { it.measure(loose) }
+        val wristPlaced = wristFields.map { it.measure(loose) }
         val liveTopIfShown = if (headHeight > 0) headHeight + gapPx else 0
         val live = lives.single().measure(loose.copy(minHeight = (constraints.minHeight - liveTopIfShown).coerceAtLeast(0)))
         val liveTop = if (live.height > 0) liveTopIfShown else headHeight
-        var y = liveTop + messagesHeight.px + if (messagesHeight.px > 0) gapPx else 0
-        val middleTops = middlePlaced.map { placeable ->
-            y.also { y += placeable.height + gapPx }
-        }
-        layout(constraints.maxWidth, maxOf(liveTop + live.height, y, constraints.minHeight)) {
+        layout(constraints.maxWidth, maxOf(liveTop + live.height, constraints.minHeight)) {
             headPlaced.forEach { it.placeRelative(0, 0) }
             live.placeRelative(0, liveTop)
-            middlePlaced.forEachIndexed { index, placeable -> placeable.placeRelative(0, middleTops[index]) }
+            beingFoundPlaced.forEach { it.placeRelative(0, liveTop + places.aboveTop) }
+            wristPlaced.forEach { it.placeRelative(0, liveTop + places.middleTop) }
         }
     }
 }
 
-/** How tall the messages of [MessagesAndWarning] were when last measured, so what goes between them and the warning starts below them. */
-private class MessagesHeight {
-    var px = 0
+/** Where [MessagesAndWarning] last left room for what is laid over it, from its top. */
+private class StatusPlaces {
+    var aboveTop = 0
+    var middleTop = 0
 }
 
 /**
- * The status area's one live region: its [messages] at the top and the [warning] at the bottom of the
- * height it is given. Between them it keeps room for [middleRoom], a measure-only copy of the
- * wristband field and the being-found line: the real ones are laid over that room, outside the live
- * region, from where [messagesHeight] says the messages end.
+ * The status area's one live region, at the bottom of the height it is given: its [messages], then
+ * the [warning] last. It keeps room above the messages for [aboveRoom] and between them and the
+ * warning for [middleRoom], measure-only copies of the being-found line and the wristband field: the
+ * real ones are laid over that room, outside the live region, where [places] says.
  */
 @Composable
 private fun MessagesAndWarning(
     gap: Dp,
-    messagesHeight: MessagesHeight,
+    places: StatusPlaces,
     modifier: Modifier,
+    aboveRoom: @Composable () -> Unit,
     messages: @Composable () -> Unit,
     middleRoom: @Composable () -> Unit,
     warning: @Composable () -> Unit,
 ) {
     Layout(
         contents = listOf(
+            { Box(Modifier.clearAndSetSemantics {}) { aboveRoom() } },
             { Column(verticalArrangement = Arrangement.spacedBy(gap)) { messages() } },
-            { Column(Modifier.clearAndSetSemantics {}, verticalArrangement = Arrangement.spacedBy(gap)) { middleRoom() } },
+            { Box(Modifier.clearAndSetSemantics {}) { middleRoom() } },
             warning,
         ),
         modifier = modifier,
-    ) { (messageColumns, middleRooms, warnings), constraints ->
+    ) { (aboveRooms, messageColumns, middleRooms, warnings), constraints ->
         val gapPx = gap.roundToPx()
-        val loose = Constraints(maxWidth = constraints.maxWidth)
-        val messagesPlaced = messageColumns.single().measure(loose.copy(minWidth = constraints.maxWidth))
-        val warningPlaced = warnings.map { it.measure(loose.copy(minWidth = constraints.maxWidth)) }
-        val warningHeight = warningPlaced.sumOf { it.height }
-        // Measured only, for the room the wristband field and the being-found line take below the messages.
+        val loose = Constraints(minWidth = constraints.maxWidth, maxWidth = constraints.maxWidth)
+        val aboveHeight = aboveRooms.single().measure(loose).height
+        val messagesPlaced = messageColumns.single().measure(loose)
         val middleHeight = middleRooms.single().measure(loose).height
-        val above = messagesPlaced.height + if (middleHeight > 0) (if (messagesPlaced.height > 0) gapPx else 0) + middleHeight else 0
-        val warningTop = if (warningHeight == 0) 0 else maxOf(if (above > 0) above + gapPx else 0, constraints.minHeight - warningHeight)
-        val height = maxOf(if (warningHeight == 0) above else warningTop + warningHeight, constraints.minHeight)
-        messagesHeight.px = messagesPlaced.height
-        layout(constraints.maxWidth, height) {
-            messagesPlaced.placeRelative(0, 0)
-            warningPlaced.forEach { it.placeRelative(0, warningTop) }
+        val warningPlaced = warnings.map { it.measure(loose) }
+        val heights = listOf(aboveHeight, messagesPlaced.height, middleHeight, warningPlaced.sumOf { it.height })
+        val shown = heights.filter { it > 0 }
+        val content = shown.sum() + gapPx * maxOf(0, shown.size - 1)
+        var y = maxOf(0, constraints.minHeight - content)
+        val tops = heights.map { height -> y.also { if (height > 0) y += height + gapPx } }
+        places.aboveTop = tops[0]
+        places.middleTop = tops[2]
+        layout(constraints.maxWidth, maxOf(content, constraints.minHeight)) {
+            messagesPlaced.placeRelative(0, tops[1])
+            warningPlaced.forEach { it.placeRelative(0, tops[3]) }
         }
     }
 }
