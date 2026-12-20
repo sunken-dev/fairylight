@@ -53,7 +53,7 @@ class NewEventViewModel(
     /** The zones a new event starts with, in the phone's language. */
     defaultZones: List<String>,
     /** The zone that becomes the help point while it is among the zones (the bar); otherwise the first zone does. */
-    private val preferredHelpPoint: String? = null,
+    private var preferredHelpPoint: String? = null,
     defaultEnd: Long = nextFourAm(wallClock()),
     defaultName: String = partyName("Party on %1\$s", wallClock(), ZoneId.systemDefault(), java.util.Locale.getDefault()),
     /** Kept outside this screen, so leaving and coming back keeps what was entered until the event is created. */
@@ -65,6 +65,8 @@ class NewEventViewModel(
         validate(draft.value ?: saved?.restoreDraft(::defaultHelpPoint) ?: NewEventState(defaultName, defaultEnd, defaultZones, emptySet(), helpPoint = defaultHelpPoint(defaultZones))),
     )
     val state: StateFlow<NewEventState> = _state.asStateFlow()
+    private var defaultZones = defaultZones
+    private var defaultName = defaultName
     private val _created = MutableStateFlow(false)
 
     /** True once the event is created and stored; the screen then moves on. */
@@ -72,6 +74,27 @@ class NewEventViewModel(
     private var creating = false
 
     fun setName(name: String) = change { it.copy(name = name) }
+
+    /**
+     * The defaults in the phone's language now, e.g. after the app language changed: the name and the
+     * zones (with their help point) follow while they are still the defaults; what was changed stays.
+     */
+    fun useDefaults(zones: List<String>, helpPoint: String?, name: String) {
+        val oldZones = defaultZones
+        val oldName = defaultName
+        val oldHelpPoint = defaultHelpPoint(oldZones)
+        defaultZones = zones
+        defaultName = name
+        preferredHelpPoint = helpPoint
+        change {
+            val zonesUntouched = it.zones == oldZones
+            it.copy(
+                name = if (it.name == oldName) name else it.name,
+                zones = if (zonesUntouched) zones else it.zones,
+                helpPoint = if (zonesUntouched && !it.helpPointNone && it.helpPoint == oldHelpPoint) defaultHelpPoint(zones) else it.helpPoint,
+            )
+        }
+    }
 
     fun setEnd(endMillis: Long) = change { it.copy(endMillis = endMillis) }
 
