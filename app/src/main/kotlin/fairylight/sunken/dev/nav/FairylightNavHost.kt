@@ -628,6 +628,7 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                 LaunchedEffect(vm) {
                     vm.messages.collect { message ->
                         when (message) {
+                            fairylight.sunken.dev.ui.settings.SettingsMessage.SWITCHED -> backStack.replaceAll(Route.GuestHome)
                             fairylight.sunken.dev.ui.settings.SettingsMessage.SWITCH_FAILED ->
                                 android.widget.Toast.makeText(appContext, R.string.settings_switch_failed, android.widget.Toast.LENGTH_LONG).show()
                         }
