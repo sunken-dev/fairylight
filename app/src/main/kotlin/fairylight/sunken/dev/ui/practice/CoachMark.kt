@@ -20,7 +20,7 @@ import fairylight.sunken.dev.ui.common.liveArea
 
 /** One step of a practice guide: what to do now, and the ways on. */
 class CoachMark(
-    val title: String?,
+    val title: String,
     val text: String,
     val primaryLabel: String,
     val onPrimary: () -> Unit,
@@ -49,7 +49,7 @@ fun CoachSteps(count: Int, current: Int, step: @Composable (Int) -> CoachMark) {
             TallestOf(count, current, Modifier.fillMaxWidth().liveArea()) { index ->
                 val mark = step(index)
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    if (mark.title != null) Text(mark.title, style = MaterialTheme.typography.titleMedium)
+                    Text(mark.title, style = MaterialTheme.typography.titleMedium)
                     Text(mark.text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(end = 4.dp))
                 }
             }

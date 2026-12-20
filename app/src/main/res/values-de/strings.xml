@@ -36,8 +36,11 @@
     <string name="wrist_sent">Armbandnummer gesendet</string>
     <string name="practice_banner">Es wird nichts gesendet</string>
     <string name="practice_close">Tour schließen</string>
+    <string name="tutorial_hold_title">Halte das Glühwürmchen</string>
     <string name="tutorial_hold">Halte das Glühwürmchen 2 Sekunden lang.</string>
+    <string name="tutorial_watch_title">Schau auf den Status</string>
     <string name="tutorial_watch">Schau auf den Status: „Gesendet“, dann „Das Team hat deinen Alarm“, dann „Jemand kommt“. Jeder Schritt vibriert.</string>
+    <string name="tutorial_wrist_title">Deine Armbandnummer</string>
     <string name="tutorial_wrist">Gib deine Armbandnummer an, damit dich das Team findet.</string>
     <string name="tutorial_done_title">Du bist bereit</string>
     <string name="tutorial_done">Brauchst du Hilfe? Halte das Glühwürmchen. Keine Antwort? %1$s</string>
@@ -391,8 +394,11 @@
     <string name="public_alert_remove">Entfernen</string>
     <string name="public_alert_remove_description">„%1$s“ entfernen</string>
     <string name="public_alert_remove_title">Von allen Gäste-Handys entfernen?</string>
+    <string name="team_tutorial_wait_title">Erster Alarm</string>
     <string name="team_tutorial_wait">Gleich kommt ein Alarm. Im Dienst würde dein Handy klingeln.</string>
+    <string name="team_tutorial_coming_title">Ich komme</string>
     <string name="team_tutorial_coming">Tippe auf „Ich komme“. Der Gast sieht, dass jemand unterwegs ist.</string>
+    <string name="team_tutorial_sighting_title">Jemanden melden</string>
     <string name="team_tutorial_sighting">Tippe auf Melden und melde jemanden mit Nummer oder Name.</string>
     <string name="team_tutorial_done">Das ist die Team-Seite. Es wurde nichts gesendet.</string>
     <string name="anchor_title">Beacon · %1$s</string>

@@ -7,6 +7,8 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import fairylight.sunken.dev.ui.common.controlsInLiveRegions
 import fairylight.sunken.dev.ui.common.liveAreaSaying
+import fairylight.sunken.dev.ui.common.said
+import org.junit.Assert.assertTrue
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -36,6 +38,25 @@ class TeamTourGuideTest {
 
         val after = regionSaying("Tap “I'm coming”. The guest sees someone is on the way.").fetchSemanticsNode().id
         assertEquals(before, after)
+    }
+
+    @Test
+    fun every_step_has_a_title_that_is_read_before_its_text() {
+        var step by mutableStateOf(TeamTutorialStep.WAIT_FOR_ALERT)
+        rule.setContent { FairylightTheme { TeamTourGuide(step, onEnd = {}) } }
+
+        val titles = mapOf(
+            TeamTutorialStep.WAIT_FOR_ALERT to "First alert",
+            TeamTutorialStep.TAP_COMING to "I'm coming",
+            TeamTutorialStep.REPORT_SIGHTING to "Report someone",
+            TeamTutorialStep.DONE to "You're ready",
+        )
+        titles.forEach { (shown, title) ->
+            step = shown
+            rule.waitForIdle()
+            val said = rule.onNode(liveAreaSaying(title)).fetchSemanticsNode().said()
+            assertTrue(said, said.startsWith(title))
+        }
     }
 
     @Test

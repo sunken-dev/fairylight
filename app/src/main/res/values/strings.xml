@@ -37,8 +37,11 @@
     <string name="wrist_sent">Wristband number sent</string>
     <string name="practice_banner">Nothing is sent</string>
     <string name="practice_close">Close tour</string>
+    <string name="tutorial_hold_title">Hold the firefly</string>
     <string name="tutorial_hold">Hold the firefly for 2 seconds.</string>
+    <string name="tutorial_watch_title">Watch the status</string>
     <string name="tutorial_watch">Watch the status: “Sent”, then “The team got your alert”, then “Someone is coming”. Each step vibrates.</string>
+    <string name="tutorial_wrist_title">Your wristband</string>
     <string name="tutorial_wrist">Add your wristband number so the team finds you.</string>
     <string name="tutorial_done_title">You\'re ready</string>
     <string name="tutorial_done">Need help? Hold the firefly. No answer? %1$s</string>
@@ -392,8 +395,11 @@
     <string name="public_alert_remove">Remove</string>
     <string name="public_alert_remove_description">Remove “%1$s”</string>
     <string name="public_alert_remove_title">Remove from all guest phones?</string>
+    <string name="team_tutorial_wait_title">First alert</string>
     <string name="team_tutorial_wait">An alert arrives in a moment. On duty, your phone would ring.</string>
+    <string name="team_tutorial_coming_title">I\'m coming</string>
     <string name="team_tutorial_coming">Tap “I\'m coming”. The guest sees someone is on the way.</string>
+    <string name="team_tutorial_sighting_title">Report someone</string>
     <string name="team_tutorial_sighting">Tap Report and report someone with a number or name.</string>
     <string name="team_tutorial_done">That\'s the team side. Nothing was sent.</string>
     <string name="anchor_title">Beacon · %1$s</string>
