@@ -171,7 +171,7 @@ fun TeamHomeScreen(
     }
     val tabIcon: @Composable (TeamTab) -> Unit = { entry ->
         when {
-            entry == TeamTab.ALERTS && openAlerts > 0 -> BadgedBox(badge = { Badge { Text(openAlerts.toString()) } }) { TabIcon(entry) }
+            entry == TeamTab.ALERTS && openAlerts > 0 -> BadgedBox(badge = { Badge { BadgeCount(openAlerts) } }) { TabIcon(entry) }
             news[entry] == true -> BadgedBox(badge = { Badge(containerColor = MaterialTheme.colorScheme.primary) }) { TabIcon(entry) }
             else -> TabIcon(entry)
         }
@@ -377,6 +377,17 @@ private val CRAMPED_WINDOW_HEIGHT = 600.dp
 
 /** The guide's width beside the tab, as a share of the tab's own. */
 private const val GUIDE_SHARE = 0.6f
+
+@Composable
+private fun BadgeCount(count: Int) {
+    // Grows with the font size only up to MAX_BADGE_FONT_SCALE, so it never covers the bell; TalkBack hears the count as the tab's state.
+    val fontScale = LocalDensity.current.fontScale
+    val shrink = minOf(fontScale, MAX_BADGE_FONT_SCALE) / fontScale
+    val style = MaterialTheme.typography.labelSmall
+    Text(count.toString(), style = style.copy(fontSize = style.fontSize * shrink, lineHeight = style.lineHeight * shrink))
+}
+
+private const val MAX_BADGE_FONT_SCALE = 1.3f
 
 @Composable
 private fun TabIcon(tab: TeamTab) {

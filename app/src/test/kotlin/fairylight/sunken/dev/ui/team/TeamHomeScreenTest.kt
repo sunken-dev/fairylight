@@ -557,6 +557,25 @@ class TeamHomeScreenTest {
     }
 
     @Test
+    fun the_open_alerts_badge_stops_growing_with_large_text_so_it_never_covers_the_bell() {
+        var fontScale by mutableStateOf(1.3f)
+        val ui = TeamUi.EMPTY.copy(alerts = listOf(alert()), monoNow = now, wallNow = now)
+        rule.setContent {
+            val density = androidx.compose.ui.platform.LocalDensity.current
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(density.density, fontScale)) {
+                FairylightTheme { TeamHomeScreen(team = team, deviceSecure = true, ui = ui, actions = TeamActions(), onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {}) }
+            }
+        }
+        val badge = rule.onNodeWithText("1", useUnmergedTree = true)
+        val at130 = badge.getBoundsInRoot()
+
+        fontScale = 2f
+        rule.waitForIdle()
+
+        assertEquals(at130.height, badge.getBoundsInRoot().height)
+    }
+
+    @Test
     @Config(qualifiers = "w411dp-h2400dp")
     fun talkback_hears_the_mute_countdown_only_when_it_starts_and_ends() {
         var ui by mutableStateOf(TeamUi.EMPTY.copy(alerts = listOf(alert()), monoNow = now, wallNow = now, muted = mapOf(MessageId(1) to now + 41_200)))
