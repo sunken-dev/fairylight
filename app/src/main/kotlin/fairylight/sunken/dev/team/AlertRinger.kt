@@ -111,6 +111,7 @@ class AlertRinger(
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {
+            report(state.copy(how = RingingHow.NOT_ALLOWED))
             return
         }
         val choice = if (loud) escalatedPrefs() else prefs()
@@ -136,6 +137,8 @@ class AlertRinger(
                 else -> RingingHow.NOTIFICATION_SOUND
             }
             report(state.copy(how = how))
+        } else {
+            report(state.copy(how = RingingHow.NOT_ALLOWED))
         }
     }
 
@@ -158,6 +161,7 @@ class AlertRinger(
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {
+            report(state.copy(how = RingingHow.NOT_ALLOWED))
             return
         }
         val time = android.text.format.DateFormat.getTimeFormat(context).format(java.util.Date(ringsAgainAt))
@@ -178,6 +182,7 @@ class AlertRinger(
             report(state.copy(how = RingingHow.MUTED))
         } catch (_: SecurityException) {
             // Without the permission there is nothing to show.
+            report(state.copy(how = RingingHow.NOT_ALLOWED))
         }
     }
 
@@ -391,6 +396,9 @@ enum class RingingHow {
 
     /** An alert muted on this phone is shown quietly. */
     MUTED,
+
+    /** An alert is open, but Android does not let the app show its notification, so nothing rings. */
+    NOT_ALLOWED,
 }
 
 /** What [AlertRinger] does, for the debug screen; [audioFocusGranted] is the answer to its last request, null before the first. */

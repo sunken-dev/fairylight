@@ -321,6 +321,21 @@ class AlertRingerTest {
     }
 
     @Test
+    fun it_tells_when_android_does_not_let_it_ring() {
+        val states = mutableListOf<RingingState>()
+        val ringer = AlertRinger(app, onState = { states += it })
+        ringer.update(MessageId(1), place = "Bar")
+        assertEquals(RingingHow.APP_SOUND, states.last().how)
+
+        shadowOf(app).denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        ringer.update(MessageId(2), place = "Bar")
+        assertEquals(RingingHow.NOT_ALLOWED, states.last().how)
+
+        ringer.showMuted(MessageId(2), place = "Bar", teammate = null, ringsAgainAt = 0L)
+        assertEquals(RingingHow.NOT_ALLOWED, states.last().how)
+    }
+
+    @Test
     fun it_tells_when_it_only_vibrates() {
         var state = RingingState()
         AlertRinger(app, prefs = { AlertPrefs(sound = AlertSound.VIBRATE_ONLY) }, onState = { state = it }).update(MessageId(1), place = "Bar")
