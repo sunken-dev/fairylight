@@ -29,6 +29,9 @@ data class EventInfo(
     /** The zone guests are sent to when the team cannot be reached or nobody answers; null when the organizer picked none. */
     val helpPoint: ZoneId? = null,
 ) {
+    /** The name of the [helpPoint] zone; null when there is none. */
+    val helpPointName: String? get() = helpPoint?.let { zones.getOrNull(it.value) }
+
     companion object {
         const val DEFAULT_HEARTBEAT_MINUTES = 5
         val HEARTBEAT_MINUTES = 1..10
