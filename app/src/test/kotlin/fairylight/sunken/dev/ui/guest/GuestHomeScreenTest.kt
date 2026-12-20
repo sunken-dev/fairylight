@@ -183,7 +183,7 @@ class GuestHomeScreenTest {
     fun firefly_sits_in_the_middle_while_nothing_is_happening() {
         show(state(GuestPhase.IDLE))
         val root = rule.onRoot().getBoundsInRoot()
-        val firefly = rule.onNodeWithContentDescription("Call the awareness team").getBoundsInRoot()
+        val firefly = rule.onNodeWithContentDescription("Alert the awareness team").getBoundsInRoot()
         val middle = (firefly.top + firefly.bottom) / 2
         val height = root.bottom - root.top
         assertTrue("firefly centre at ${middle / height} of the screen", middle > height * 0.38f && middle < height * 0.62f)
@@ -235,7 +235,7 @@ class GuestHomeScreenTest {
         // Read as one heading; measured as separate texts.
         val welcome = rule.onNodeWithText("Welcome to", useUnmergedTree = true).assertIsDisplayed().getBoundsInRoot()
         val name = rule.onNodeWithText("Kellerparty", useUnmergedTree = true).assertIsDisplayed().getBoundsInRoot()
-        val firefly = rule.onNodeWithContentDescription("Call the awareness team").getBoundsInRoot()
+        val firefly = rule.onNodeWithContentDescription("Alert the awareness team").getBoundsInRoot()
         assertTrue("the name is on the line under the welcome", name.top >= welcome.bottom)
         assertTrue("both are above the firefly", name.bottom <= firefly.top)
     }
@@ -287,7 +287,7 @@ class GuestHomeScreenTest {
             scene = next
             rule.waitForIdle()
             rule.mainClock.advanceTimeBy(1_000)
-            next.name to rule.onNodeWithContentDescription("Call the awareness team").getBoundsInRoot()
+            next.name to rule.onNodeWithContentDescription("Alert the awareness team").getBoundsInRoot()
         }
     }
 
@@ -335,7 +335,7 @@ class GuestHomeScreenTest {
         val root = rule.onRoot().getBoundsInRoot()
         val welcome = rule.onNodeWithText("Welcome to", useUnmergedTree = true).assertIsDisplayed().getBoundsInRoot()
         val name = rule.onNodeWithText("Kellerparty", useUnmergedTree = true).assertIsDisplayed().getBoundsInRoot()
-        val firefly = rule.onNodeWithContentDescription("Call the awareness team").getBoundsInRoot()
+        val firefly = rule.onNodeWithContentDescription("Alert the awareness team").getBoundsInRoot()
         val status = rule.onNodeWithText("Sent. Waiting for the team.", useUnmergedTree = true).getBoundsInRoot()
         val warning = rule.onNodeWithText("Bluetooth is off", substring = true, useUnmergedTree = true).getBoundsInRoot()
 
@@ -356,7 +356,7 @@ class GuestHomeScreenTest {
 
         val welcome = rule.onNodeWithText("Welcome to", useUnmergedTree = true).assertIsDisplayed().getBoundsInRoot()
         val name = rule.onNodeWithText("Kellerparty", useUnmergedTree = true).assertIsDisplayed().getBoundsInRoot()
-        val firefly = rule.onNodeWithContentDescription("Call the awareness team").getBoundsInRoot()
+        val firefly = rule.onNodeWithContentDescription("Alert the awareness team").getBoundsInRoot()
         val status = rule.onNodeWithText("Sent. Waiting for the team.", useUnmergedTree = true).getBoundsInRoot()
 
         assertTrue("$welcome beside $firefly", welcome.left >= firefly.right)
@@ -383,7 +383,7 @@ class GuestHomeScreenTest {
         showMessages(state(GuestPhase.SENT), listOf(fairylight.core.ShownPublicAlert(MessageId(1), 10, longMessage)))
 
         val root = rule.onRoot().getBoundsInRoot()
-        val firefly = rule.onNodeWithContentDescription("Call the awareness team").getBoundsInRoot()
+        val firefly = rule.onNodeWithContentDescription("Alert the awareness team").getBoundsInRoot()
         val message = rule.onNode(hasText(longMessage) and androidx.compose.ui.test.hasClickAction()).assertIsDisplayed().getBoundsInRoot()
 
         assertTrue("$message below $firefly", message.top >= firefly.bottom)
@@ -623,7 +623,7 @@ class GuestHomeScreenTest {
     fun a_setup_problem_and_the_calls_problem_show_as_one_message_with_its_fix() {
         showWithSetup(state(GuestPhase.SENT, noPeers = true, fallback = true), fairylight.sunken.dev.setup.SetupStep.BLUETOOTH)
 
-        rule.onNodeWithText("Bluetooth is off. Calls cannot be passed on. No answer yet. Go to the bar or the meeting point.").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Bluetooth is off. Alerts cannot be passed on. No answer yet. Go to the bar or the meeting point.").performScrollTo().assertIsDisplayed()
         assertEquals(1, rule.onAllNodesWithText("Bluetooth is off", substring = true, useUnmergedTree = true).fetchSemanticsNodes().size)
         assertEquals(1, rule.onAllNodesWithText("Go to the bar", substring = true, useUnmergedTree = true).fetchSemanticsNodes().size)
         rule.onNodeWithText("Fix").assertExists()
@@ -636,7 +636,7 @@ class GuestHomeScreenTest {
         val regions = rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion)).fetchSemanticsNodes()
 
         assertEquals(1, regions.size)
-        assertEquals("Sent. Waiting for the team. Bluetooth is off. Calls cannot be passed on. No answer yet. Go to the bar or the meeting point.", regions.single().said())
+        assertEquals("Sent. Waiting for the team. Bluetooth is off. Alerts cannot be passed on. No answer yet. Go to the bar or the meeting point.", regions.single().said())
     }
 
     @Test
@@ -676,7 +676,7 @@ class GuestHomeScreenTest {
     @Test
     fun shows_received_state_text() {
         show(state(GuestPhase.RECEIVED))
-        rule.onNodeWithText("The team got your call.").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("The team got your alert.").performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -688,7 +688,7 @@ class GuestHomeScreenTest {
     @Test
     fun says_the_team_cannot_be_reached_when_no_fairylight_device_is_near() {
         show(state(GuestPhase.IDLE, noPeers = true))
-        rule.onNodeWithText("Can't reach the team from here right now. A call goes out by itself once there's a connection. Need help now? Go to the bar or the meeting point.").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Can't reach the team from here right now. An alert goes out by itself once there's a connection. Need help now? Go to the bar or the meeting point.").performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -700,13 +700,13 @@ class GuestHomeScreenTest {
     @Test
     fun bulb_enabled_again_when_fallback_shows() {
         show(state(GuestPhase.SENT, fallback = true))
-        rule.onNodeWithContentDescription("Call the awareness team").assertIsEnabled()
+        rule.onNodeWithContentDescription("Alert the awareness team").assertIsEnabled()
     }
 
     @Test
     fun bulb_disabled_while_waiting() {
         show(state(GuestPhase.SENT))
-        rule.onNodeWithContentDescription("Call the awareness team").assertIsNotEnabled()
+        rule.onNodeWithContentDescription("Alert the awareness team").assertIsNotEnabled()
     }
 
     @Test
@@ -738,7 +738,7 @@ class GuestHomeScreenTest {
     @Test
     fun renders_at_font_scale_2() {
         show(state(GuestPhase.SENT, fallback = true), fontScale = 2f)
-        rule.onNodeWithContentDescription("Call the awareness team").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithContentDescription("Alert the awareness team").performScrollTo().assertIsDisplayed()
         rule.onNodeWithText("No answer yet. Go to the bar or the meeting point.").performScrollTo().assertIsDisplayed()
         rule.onNodeWithContentDescription("Settings").assertIsDisplayed()
     }
@@ -763,7 +763,7 @@ class GuestHomeScreenTest {
     fun the_dialog_keeps_the_call_when_dismissed() {
         show(state(GuestPhase.SENT), onImOkay = { okay++ })
         rule.onNodeWithText("I'm okay now").performScrollTo().performClick()
-        rule.onNodeWithText("Keep call").performClick()
+        rule.onNodeWithText("Keep alert").performClick()
         assertEquals(0, okay)
     }
 
@@ -776,7 +776,7 @@ class GuestHomeScreenTest {
     @Test
     fun after_cancelling_the_guest_sees_the_team_knows() {
         show(state(GuestPhase.IDLE).let { it.copy(alert = it.alert.copy(cancelledAtMillis = 5)) }, onImOkay = { okay++ })
-        rule.onNodeWithText("Call taken back.").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Alert taken back.").performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -827,11 +827,11 @@ class GuestHomeScreenTest {
                 }
             }
         }
-        val without = rule.onNodeWithContentDescription("Call the awareness team").getBoundsInRoot().top.value
+        val without = rule.onNodeWithContentDescription("Alert the awareness team").getBoundsInRoot().top.value
         offered.value = withOkay
         rule.waitForIdle()
         rule.mainClock.advanceTimeBy(1_000)
-        val with = rule.onNodeWithContentDescription("Call the awareness team").getBoundsInRoot().top.value
+        val with = rule.onNodeWithContentDescription("Alert the awareness team").getBoundsInRoot().top.value
         assertEquals("the firefly keeps its place", without, with, 0.5f)
         return with
     }

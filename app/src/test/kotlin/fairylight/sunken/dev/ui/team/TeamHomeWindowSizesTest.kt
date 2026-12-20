@@ -162,7 +162,7 @@ class TeamHomeWindowSizesTest {
         show()
 
         val tabs = tabLabels.map { tab(it).assertIsDisplayed().getBoundsInRoot() }
-        val call = rule.onNodeWithText("Call the team").getBoundsInRoot()
+        val call = rule.onNodeWithText("Alert the team").getBoundsInRoot()
         assertTrue("side by side: $tabs", tabs.zipWithNext().all { (start, end) -> end.left >= start.right && end.top == start.top })
         assertTrue("below the tab's buttons: $tabs, $call", tabs.all { it.top >= call.bottom })
     }
@@ -192,7 +192,7 @@ class TeamHomeWindowSizesTest {
         rule.onNodeWithContentDescription("Settings").assertIsDisplayed()
     }
 
-    private val nothingYet = "Nothing yet. Your phone rings when someone calls."
+    private val nothingYet = "Nothing yet. Your phone rings when someone sends an alert."
 
     @Test
     @Config(qualifiers = "w850dp-h400dp-land")
@@ -302,7 +302,7 @@ class TeamHomeWindowSizesTest {
         listOf("No screen lock", "Your zone", "Bar", "Nobody coming", "I'm coming", "Find", "Resolved", "Missing: Alex", "Found", "Earlier", "Stage", "Cellar")
             .forEach { assertReachable(it, substring = true) }
         assertInFullView("Report")
-        assertInFullView("Call the team")
+        assertInFullView("Alert the team")
     }
 
     @Test

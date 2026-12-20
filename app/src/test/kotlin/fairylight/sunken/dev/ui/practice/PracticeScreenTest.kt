@@ -69,7 +69,7 @@ class PracticeScreenTest {
                 )
             }
         }
-        val firefly = hasContentDescription("Call the awareness team")
+        val firefly = hasContentDescription("Alert the awareness team")
         val before = rule.onNode(firefly).getBoundsInRoot()
         step = TutorialStep.DONE
         rule.waitForIdle()
@@ -150,7 +150,7 @@ class PracticeScreenTest {
     @Test
     fun the_guide_is_above_the_firefly() {
         show(TutorialStep.HOLD_BULB)
-        val firefly = rule.onNode(hasContentDescription("Call the awareness team")).fetchSemanticsNode().boundsInRoot
+        val firefly = rule.onNode(hasContentDescription("Alert the awareness team")).fetchSemanticsNode().boundsInRoot
         val guide = rule.onNodeWithText("Hold the firefly", substring = true).fetchSemanticsNode().boundsInRoot
         assertTrue(guide.bottom <= firefly.top)
     }
@@ -161,7 +161,7 @@ class PracticeScreenTest {
         show(TutorialStep.HOLD_BULB)
 
         val root = rule.onRoot().fetchSemanticsNode().boundsInRoot
-        val firefly = rule.onNode(hasContentDescription("Call the awareness team")).fetchSemanticsNode().boundsInRoot
+        val firefly = rule.onNode(hasContentDescription("Alert the awareness team")).fetchSemanticsNode().boundsInRoot
         val guide = rule.onNodeWithText("Hold the firefly", substring = true).fetchSemanticsNode().boundsInRoot
         assertTrue("guide $guide beside firefly $firefly", guide.left >= firefly.right)
         assertTrue("firefly $firefly on screen $root", firefly.top >= root.top && firefly.bottom <= root.bottom)
