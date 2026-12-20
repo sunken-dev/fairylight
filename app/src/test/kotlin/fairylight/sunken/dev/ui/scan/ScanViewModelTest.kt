@@ -107,6 +107,16 @@ class ScanViewModelTest {
     }
 
     @Test
+    fun a_team_phone_in_guest_mode_still_holds_the_team_code_to_lose_on_leaving() = runTest(dispatcher) {
+        repo.createEvent(team.event)
+        repo.switchToGuest()
+        runCurrent()
+
+        assertTrue(repo.mode.value is EventMode.Guest)
+        assertEquals(OfferedCode("Party", team = true), vm.activeEvent)
+    }
+
+    @Test
     fun success_feedback_is_given_once() = runTest(dispatcher) {
         vm.onScanned(CodeFormat.encodeEntrance(EventKeys.entranceFor(team)))
         runCurrent()

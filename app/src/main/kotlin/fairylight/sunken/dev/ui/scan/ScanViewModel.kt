@@ -84,9 +84,9 @@ class ScanViewModel(
         writes.launch { saveWristNumber(event, number) }
     }
 
-    /** The event this phone is in now, for the refusal that asks to leave it; null without one. */
+    /** The event this phone is in now, for the refusal that asks to leave it; null without one. [OfferedCode.team]: the phone holds a team code, also in guest mode. */
     val activeEvent: OfferedCode?
-        get() = repository.mode.value.let { mode -> mode.event?.let { OfferedCode(it.name, team = mode is EventMode.Team) } }
+        get() = repository.mode.value.let { mode -> mode.event?.let { OfferedCode(it.name, team = mode is EventMode.Team || (mode as? EventMode.Guest)?.keptTeam != null) } }
 
     /** Leaves the current event, then opens the scanner again; the leaving finishes even when the screen closes. */
     fun leaveAndRetry() {
