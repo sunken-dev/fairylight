@@ -7,10 +7,8 @@ import androidx.compose.ui.graphics.Color
 import android.Manifest
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
-import android.os.BatteryManager
-import android.os.Build
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -37,17 +35,11 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import fairylight.sunken.dev.BuildConfig
 import fairylight.sunken.dev.R
-import fairylight.core.aware.AwareStats
 import fairylight.sunken.dev.service.Redaction
 import fairylight.sunken.dev.service.TechLog
-import fairylight.sunken.dev.setup.hasUwb
-import fairylight.sunken.dev.setup.requiredPermissions
-import fairylight.sunken.dev.wifi.hasWifiAware
 import java.io.File
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -72,15 +64,7 @@ fun DebugScreen(viewModel: DebugViewModel, techLog: TechLog, onBack: () -> Unit)
         },
     ) { padding ->
         LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(16.dp)) {
-            item { Section(stringResource(R.string.debug_radio)) }
-            item {
-                Line(
-                    "running=${ui.radio.running} bluetooth=${ui.radio.bluetoothOn} advertise=${ui.radio.canAdvertise} " +
-                        "secondSet=${ui.radio.secondAdvertisingSet} failures=${ui.transmitFailures}",
-                )
-            }
-            item { WifiLine(ui.wifiState, ui.wifi) }
-            item { Line("messages=${ui.storedMessages} digest=${"%08x".format(ui.digest)}") }
+            items(ui.sections, key = { it.topic }) { section -> SectionBlock(section) }
             item { Section(stringResource(R.string.debug_peers)) }
             if (ui.peers.isEmpty()) item { Line(stringResource(R.string.debug_no_peers)) }
             items(ui.peers, key = { it.peer.value }) { row -> PeerItem(row, onFollow = { viewModel.followWithMeter(row.peer) }) }
@@ -90,8 +74,6 @@ fun DebugScreen(viewModel: DebugViewModel, techLog: TechLog, onBack: () -> Unit)
             }
             item { Section(stringResource(R.string.debug_messages)) }
             items(ui.messages) { m -> Line(m.line()) }
-            item { Section(stringResource(R.string.debug_device)) }
-            item { Line(deviceInfo(context)) }
             item {
                 Button(onClick = { scope.launch { shareLog(context, techLog) } }, modifier = Modifier.padding(vertical = 16.dp)) {
                     Text(stringResource(R.string.debug_export))
@@ -110,27 +92,18 @@ private fun Section(text: String) {
     )
 }
 
-/** The Wi-Fi link in one line: the runner's state and the link's counters ([AwareStats]). */
+/** One part of the phone's state: its heading and a line per value. */
 @Composable
-internal fun WifiLine(state: String, stats: AwareStats) {
-    Line(
-        "wifi: $state · neighbours ${stats.neighbours} · sent ${stats.framesSent} · failed ${stats.framesFailed} · " +
-            "pulls failed ${stats.pullsFailed} · dropped ${stats.transfersDropped}",
-    )
+internal fun SectionBlock(section: DebugSection) {
+    Column {
+        Section(stringResource(section.topic.title))
+        section.lines.forEach { Line(it.toString()) }
+    }
 }
 
 @Composable
 private fun Line(text: String) {
     Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 2.dp))
-}
-
-internal fun deviceInfo(context: Context): String {
-    val battery = context.getSystemService(BatteryManager::class.java)?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
-    val permissions = requiredPermissions(Build.VERSION.SDK_INT, hasUwb(context.packageManager), hasWifiAware(context.packageManager)).joinToString { permission ->
-        val granted = ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
-        permission.removePrefix("android.permission.") + if (granted) "=yes" else "=no"
-    }
-    return "${Build.MANUFACTURER} ${Build.MODEL} · Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) · app ${BuildConfig.VERSION_NAME} · battery ${battery ?: "?"}% · $permissions"
 }
 
 private suspend fun shareLog(context: Context, techLog: TechLog) {

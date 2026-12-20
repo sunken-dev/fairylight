@@ -4,11 +4,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import fairylight.core.MonotonicClock
 import fairylight.core.PeerId
-import fairylight.core.aware.AwareStats
 import fairylight.core.ble.Meter
 import fairylight.core.ble.Trend
 import fairylight.sunken.dev.ble.BleRadio
-import fairylight.sunken.dev.ble.RadioState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -18,25 +16,17 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 data class DebugUi(
-    val radio: RadioState = RadioState(),
-    val wifiState: String = "",
-    val wifi: AwareStats = AwareStats(),
-    val transmitFailures: Int = 0,
-    val storedMessages: Int = 0,
-    val digest: Int = 0,
+    val sections: List<DebugSection> = emptyList(),
     val peers: List<PeerRow> = emptyList(),
     val messages: List<MessageRow> = emptyList(),
     val meterPeer: PeerId? = null,
     val trend: Trend = Trend.LOST,
 )
 
-/** Snapshot of the mesh for field tests, refreshed twice a second. */
+/** Snapshot of this phone's state and the mesh for field tests, refreshed twice a second. */
 class DebugViewModel(
     private val radio: BleRadio,
-    private val wifiState: StateFlow<String>,
-    private val wifiStats: StateFlow<AwareStats>,
-    private val stored: () -> Int,
-    private val digest: () -> Int,
+    private val facts: suspend () -> DebugFacts,
     private val messages: () -> List<MessageRow>,
     private val clock: MonotonicClock,
 ) : ViewModel() {
@@ -49,13 +39,9 @@ class DebugViewModel(
         viewModelScope.launch {
             while (isActive) {
                 val now = clock.nowMillis()
+                val sections = debugSections(facts())
                 _ui.value = _ui.value.copy(
-                    radio = radio.state.value,
-                    wifiState = wifiState.value,
-                    wifi = wifiStats.value,
-                    transmitFailures = radio.transmitFailures.value,
-                    storedMessages = stored(),
-                    digest = digest(),
+                    sections = sections,
                     peers = peerRows(radio.peers.value, radio::rssi, radio.lastSync.value, now),
                     messages = messages(),
                     trend = if (_ui.value.meterPeer == null) Trend.LOST else meter.trend(),

@@ -1,15 +1,11 @@
 package fairylight.sunken.dev.ui.debug
 
-import android.app.Application
-import android.content.pm.PackageManager
-import android.os.Build
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
-import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import fairylight.core.AlertReply
 import fairylight.core.Envelope
@@ -25,7 +21,6 @@ import fairylight.core.TeamHeartbeat
 import fairylight.core.TeamPayload
 import fairylight.core.WristNumber
 import fairylight.core.ble.Trend
-import fairylight.core.aware.AwareStats
 import fairylight.sunken.dev.ui.theme.FairylightTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -33,8 +28,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.robolectric.Shadows.shadowOf
-import org.robolectric.util.ReflectionHelpers
 
 @RunWith(AndroidJUnit4::class)
 class DebugTest {
@@ -76,27 +69,13 @@ class DebugTest {
     }
 
     @Test
-    fun the_debug_screen_shows_the_wifi_line() {
-        rule.setContent {
-            FairylightTheme {
-                WifiLine("running", AwareStats(running = true, neighbours = 2, framesSent = 15, framesFailed = 3, pullsFailed = 1, transfersDropped = 4))
-            }
-        }
-        rule.onNodeWithText("wifi: running · neighbours 2 · sent 15 · failed 3 · pulls failed 1 · dropped 4").assertIsDisplayed()
-    }
+    fun a_part_of_the_state_shows_its_heading_and_a_line_per_value() {
+        val section = DebugSection(DebugTopic.WIFI, listOf(DebugLine("state", "running"), DebugLine("frames received", "9")))
+        rule.setContent { FairylightTheme { SectionBlock(section) } }
 
-    @Test
-    fun the_device_line_lists_the_nearby_wifi_permission_where_wifi_aware_exists() {
-        val context = ApplicationProvider.getApplicationContext<Application>()
-        val imageSdk = Build.VERSION.SDK_INT
-        try {
-            ReflectionHelpers.setStaticField(Build.VERSION::class.java, "SDK_INT", Build.VERSION_CODES.TIRAMISU)
-            shadowOf(context.packageManager).setSystemFeature(PackageManager.FEATURE_WIFI_AWARE, true)
-
-            assertTrue(deviceInfo(context), "NEARBY_WIFI_DEVICES=" in deviceInfo(context))
-        } finally {
-            ReflectionHelpers.setStaticField(Build.VERSION::class.java, "SDK_INT", imageSdk)
-        }
+        rule.onNodeWithText("Wi-Fi Aware").assertIsDisplayed()
+        rule.onNodeWithText("state: running").assertIsDisplayed()
+        rule.onNodeWithText("frames received: 9").assertIsDisplayed()
     }
 
     @Test

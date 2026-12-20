@@ -34,6 +34,7 @@ import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import fairylight.sunken.dev.AppContainer
 import fairylight.sunken.dev.R
+import fairylight.sunken.dev.ui.debug.DebugReader
 import fairylight.sunken.dev.ui.debug.DebugScreen
 import fairylight.sunken.dev.ui.codes.shareEntranceQr
 import fairylight.sunken.dev.ui.debug.DebugViewModel
@@ -538,12 +539,10 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
             }
             entry<Route.Debug> {
                 val vm = viewModel {
+                    val reader = DebugReader(appContext, container)
                     DebugViewModel(
                         radio = container.radio,
-                        wifiState = container.wifiRunner.state,
-                        wifiStats = container.wifiLink.stats,
-                        stored = { container.realNode.storedCount },
-                        digest = { container.realNode.digest.value },
+                        facts = reader::read,
                         messages = container::recentMessages,
                         clock = container.clock,
                     )

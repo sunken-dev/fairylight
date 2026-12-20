@@ -202,7 +202,15 @@
     <string name="meter_lost">Signal verloren</string>
     <string name="meter_signal">Signal %1$d dBm</string>
     <string name="debug_title">Debug</string>
-    <string name="debug_radio">Funk</string>
+    <string name="debug_app">App</string>
+    <string name="debug_event">Veranstaltung</string>
+    <string name="debug_setup">Einrichtung</string>
+    <string name="debug_bluetooth">Bluetooth</string>
+    <string name="debug_wifi">Wi-Fi Aware</string>
+    <string name="debug_nfc">NFC</string>
+    <string name="debug_uwb">UWB</string>
+    <string name="debug_power">Akku</string>
+    <string name="debug_alarm">Alarm</string>
     <string name="debug_peers">Geräte in Reichweite</string>
     <string name="debug_no_peers">In den letzten 30 Sekunden kein Fairylight-Gerät gehört.</string>
     <string name="debug_follow">mit dem Messgerät folgen</string>
