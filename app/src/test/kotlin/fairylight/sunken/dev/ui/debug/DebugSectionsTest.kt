@@ -118,8 +118,20 @@ class DebugSectionsTest {
         assertEquals("battery", setup["next setup step"])
         assertEquals("yes", setup["maker's battery step confirmed"])
         assertEquals("unknown", setup["Wi-Fi permission asked"])
+        assertEquals("yes", setup["bluetooth on (setup check)"])
         assertEquals("active", sections.lines(DebugTopic.POWER)["standby bucket"])
         assertEquals("1m 30s ago", sections.lines(DebugTopic.APP)["last service heartbeat"])
+    }
+
+    @Test
+    fun a_phone_without_wifi_aware_shows_only_that_and_the_state() {
+        val base = facts()
+        val without = base.copy(wifi = base.wifi.copy(supported = false, runner = "not supported"))
+
+        assertEquals(
+            mapOf("Wi-Fi Aware on this phone" to "no", "range extender setting" to "not offered", "state" to "not supported"),
+            debugSections(without).lines(DebugTopic.WIFI),
+        )
     }
 
     @Test

@@ -201,7 +201,7 @@ private fun setupLines(setup: SetupFacts, sdk: Int): List<DebugLine> = listOf(
     DebugLine("setup done", yesNo(setup.setupDone)),
     DebugLine("next setup step", nextStep(setup.status, sdk).name.lowercase()),
 ) + setup.permissions.map { (permission, granted) -> DebugLine(permission.substringAfterLast('.'), yesNo(granted)) } + listOf(
-    DebugLine("bluetooth on", yesNo(setup.status.bluetoothOn)),
+    DebugLine("bluetooth on (setup check)", yesNo(setup.status.bluetoothOn)),
     DebugLine("location on", yesNo(setup.status.locationOn)),
     DebugLine("battery unrestricted", yesNo(setup.status.batteryUnrestricted)),
     DebugLine("phone maker", setup.vendor.name.lowercase()),
@@ -223,10 +223,17 @@ private fun bluetoothLines(bt: BluetoothFacts) = listOfNotNull(
     DebugLine("digest", "%08x".format(bt.digest)),
 )
 
-private fun wifiLines(wifi: WifiFacts) = listOfNotNull(
-    DebugLine("Wi-Fi Aware on this phone", yesNo(wifi.supported)),
-    DebugLine("range extender setting", if (!wifi.supported) "not offered" else wifi.setting?.let { if (it) "on" else "off" } ?: "unknown"),
-    DebugLine("state", wifi.runner),
+/** Without Wi-Fi Aware on this phone only whether it has it and the link's state: the rest stays zero. */
+private fun wifiLines(wifi: WifiFacts): List<DebugLine> {
+    val basics = listOf(
+        DebugLine("Wi-Fi Aware on this phone", yesNo(wifi.supported)),
+        DebugLine("range extender setting", if (!wifi.supported) "not offered" else wifi.setting?.let { if (it) "on" else "off" } ?: "unknown"),
+        DebugLine("state", wifi.runner),
+    )
+    return if (wifi.supported) basics + wifiLinkLines(wifi) else basics
+}
+
+private fun wifiLinkLines(wifi: WifiFacts) = listOfNotNull(
     wifi.sessions?.let { DebugLine("attached", yesNo(it.attached)) },
     wifi.sessions?.let { DebugLine("publishing", yesNo(it.publishing)) },
     wifi.sessions?.let { DebugLine("subscribing", yesNo(it.subscribing)) },
