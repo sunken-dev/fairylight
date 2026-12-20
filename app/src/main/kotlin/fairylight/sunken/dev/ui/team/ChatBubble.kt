@@ -5,7 +5,12 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.horizontalDrag
+import androidx.compose.ui.input.pointer.PointerInputChange
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -141,26 +146,33 @@ internal fun ChatBubble(
         val settle = {
             settling = scope.launch { if (reducedMotion) pull = 0f else animate(pull, 0f) { value, _ -> pull = value } }
         }
-        detectHorizontalDragGestures(
-            onDragStart = {
-                settling?.cancel()
-                armed = false
-            },
-            onDragEnd = {
-                if (armed) currentOnReply()
-                settle()
-            },
-            onDragCancel = { settle() },
-        ) { change, amount ->
-            val next = (pull + amount * towardsMiddle).coerceIn(0f, threshold * MAX_PULL)
-            if (next != pull) change.consume()
-            pull = next
+        val follow = { change: PointerInputChange, amount: Float ->
+            // The whole pull is the bubble's, also past its furthest point, so the tabs never turn with it.
+            change.consume()
+            pull = (pull + amount * towardsMiddle).coerceIn(0f, threshold * MAX_PULL)
             if (!armed && pull >= threshold) {
                 armed = true
                 haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
             } else if (pull < threshold) {
                 armed = false
             }
+        }
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false)
+            // Only a pull towards the middle is the bubble's; the other way is left to the team tabs, which turn with it.
+            var overSlop = 0f
+            val start = awaitHorizontalTouchSlopOrCancellation(down.id) { change, over ->
+                if (over * towardsMiddle > 0) {
+                    change.consume()
+                    overSlop = over
+                }
+            } ?: return@awaitEachGesture
+            settling?.cancel()
+            armed = false
+            follow(start, overSlop)
+            val ended = horizontalDrag(start.id) { follow(it, it.positionChange().x) }
+            if (ended && armed) currentOnReply()
+            settle()
         }
     }
     // The corner nearest the sender's side stays sharp, like a speech bubble's tail.
