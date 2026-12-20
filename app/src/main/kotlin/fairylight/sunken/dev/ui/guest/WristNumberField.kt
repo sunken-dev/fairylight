@@ -5,9 +5,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import fairylight.sunken.dev.ui.common.liftAboveKeyboard
 import androidx.compose.material3.OutlinedTextField
@@ -56,8 +57,16 @@ fun WristNumberField(
             },
             keyboardActions = KeyboardActions(onSend = { submit() }),
             trailingIcon = {
-                IconButton(onClick = submit, enabled = value.isNotBlank()) {
-                    Icon(Icons.AutoMirrored.Filled.Send, contentDescription = stringResource(sendText))
+                // An arrow, not the paper plane of the "Sent" status above it; in the accent colour once there is something to send.
+                IconButton(
+                    onClick = submit,
+                    enabled = value.isNotBlank(),
+                    colors = IconButtonDefaults.iconButtonColors(
+                        contentColor = MaterialTheme.colorScheme.primary,
+                        disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+                    ),
+                ) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = stringResource(sendText))
                 }
             },
             modifier = Modifier.fillMaxWidth(),
