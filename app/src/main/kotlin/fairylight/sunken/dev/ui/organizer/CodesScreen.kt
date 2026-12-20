@@ -89,6 +89,10 @@ import fairylight.sunken.dev.ui.codes.shareEntranceQr
 import fairylight.sunken.dev.ui.codes.shareTeamQr
 import fairylight.sunken.dev.ui.common.SlideToConfirm
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.onClick
@@ -195,13 +199,17 @@ fun CodesContent(
     val expiry = fairylight.sunken.dev.ui.team.dateAndTime(Instant.ofEpochMilli(team.event.expiresAtMillis).atZone(ZoneId.systemDefault()))
     val labels = listOf(stringResource(R.string.codes_entrance), stringResource(R.string.codes_team))
 
+    // The team code shows only when asked for: by its tab or its Show button, never by a stray swipe.
+    var teamRevealed by rememberSaveable { mutableStateOf(false) }
     // The tab in view once a swipe or a tap has come to rest.
     val shown = pages.settledPage
     LaunchedEffect(shown) {
-        if (shown == 0) teamByNfc = false
+        if (shown != 0) return@LaunchedEffect
+        teamByNfc = false
+        teamRevealed = false
     }
     val selectTab = { index: Int ->
-        if (index == 0) teamByNfc = false
+        if (index == 0) teamByNfc = false else teamRevealed = true
         scope.launch { if (reducedMotion) pages.scrollToPage(index) else pages.animateScrollToPage(index) }
     }
     val teamInView by remember { derivedStateOf { pages.currentPage == 1 || pages.currentPageOffsetFraction != 0f } }
@@ -230,11 +238,15 @@ fun CodesContent(
     }
     val code = @Composable { page: Int, codeModifier: Modifier ->
         val isTeam = page == 1
-        QrCodeImage(
-            matrix = if (isTeam) teamMatrix.value else entranceMatrix,
-            contentDescription = stringResource(if (isTeam) R.string.codes_team_description else R.string.codes_entrance_description, team.event.name),
-            modifier = codeModifier,
-        )
+        if (isTeam && !teamRevealed) {
+            TeamCodeCover(onShow = { teamRevealed = true }, modifier = codeModifier.ignoringSidewaysDrags())
+        } else {
+            QrCodeImage(
+                matrix = if (isTeam) teamMatrix.value else entranceMatrix,
+                contentDescription = stringResource(if (isTeam) R.string.codes_team_description else R.string.codes_entrance_description, team.event.name),
+                modifier = codeModifier.ignoringSidewaysDrags(),
+            )
+        }
     }
     val nfc = @Composable { page: Int ->
         if (offerByNfc) {
@@ -327,6 +339,25 @@ fun CodesContent(
             },
             onDismiss = { confirming = false },
         )
+    }
+}
+
+/** Sideways drags that start here do nothing: a hand holding out a code never turns the page. */
+private fun Modifier.ignoringSidewaysDrags(): Modifier = pointerInput(Unit) {
+    detectHorizontalDragGestures { change, _ -> change.consume() }
+}
+
+/** In the team code's place until asked for, so a swipe alone never puts the event's master key on screen. */
+@Composable
+private fun TeamCodeCover(onShow: () -> Unit, modifier: Modifier = Modifier) {
+    Box(
+        modifier.background(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.medium).padding(16.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Icon(Icons.Filled.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Button(onClick = onShow) { Text(stringResource(R.string.codes_team_show), textAlign = TextAlign.Center) }
+        }
     }
 }
 

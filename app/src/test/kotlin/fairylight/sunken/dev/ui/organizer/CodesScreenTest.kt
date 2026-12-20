@@ -463,13 +463,15 @@ class CodesScreenTest {
     private val selected = SemanticsMatcher.expectValue(SemanticsProperties.Selected, true)
 
     @Test
-    fun swiping_left_shows_the_team_code_and_swiping_right_the_guest_code_with_the_tabs_following() {
+    fun swiping_left_shows_the_team_page_with_its_code_covered_and_swiping_right_the_guest_code_with_the_tabs_following() {
         show()
 
         swipe(-300f)
-        rule.onNodeWithContentDescription("Team code for Kellerparty").assertExists()
         rule.onNodeWithText("Team code").assert(selected)
+        rule.onNodeWithContentDescription("Team code for Kellerparty").assertDoesNotExist()
         rule.onNodeWithText("Anyone with the code acts as the team", substring = true).assertExists()
+        rule.onNodeWithText("Show the team code").assertIsDisplayed().performClick()
+        rule.onNodeWithContentDescription("Team code for Kellerparty").assertIsDisplayed()
         swipe(-300f)
         rule.onNodeWithContentDescription("Team code for Kellerparty").assertExists()
 
@@ -478,10 +480,63 @@ class CodesScreenTest {
         rule.onNodeWithText("Guest code").assert(selected)
         swipe(300f)
         rule.onNodeWithContentDescription("Guest code for Kellerparty").assertExists()
+
+        // Shown once is not shown for good: the next swipe covers it again.
+        swipe(-300f)
+        rule.onNodeWithContentDescription("Team code for Kellerparty").assertDoesNotExist()
+        rule.onNodeWithText("Show the team code").assertExists()
     }
 
     @Test
-    fun the_team_code_comes_in_under_the_finger_while_dragging() {
+    fun tapping_the_team_code_tab_shows_the_code_at_once_also_after_a_swipe() {
+        show()
+        tapTab("Team code")
+        rule.onNodeWithContentDescription("Team code for Kellerparty").assertIsDisplayed()
+        rule.onNodeWithText("Show the team code").assertDoesNotExist()
+
+        tapTab("Guest code")
+        swipe(-300f)
+        rule.onNodeWithText("Show the team code").assertExists()
+        tapTab("Team code")
+        rule.onNodeWithContentDescription("Team code for Kellerparty").assertIsDisplayed()
+    }
+
+    @Test
+    fun a_shown_team_code_stays_shown_through_turning_the_phone() {
+        val restoration = androidx.compose.ui.test.junit4.StateRestorationTester(rule)
+        restoration.setContent { FairylightTheme { CodesContent(team = team, onShareEntrance = {}, onNewVersion = {}) } }
+        swipe(-300f)
+        rule.onNodeWithText("Show the team code").performClick()
+
+        restoration.emulateSavedInstanceStateRestore()
+
+        rule.onNodeWithContentDescription("Team code for Kellerparty").assertExists()
+    }
+
+    @Test
+    @Config(qualifiers = "w640dp-h360dp-land")
+    fun held_sideways_with_large_text_the_cover_shows_its_button_whole() {
+        showWholeScreen(fontScale = 2f)
+        swipe(-300f)
+
+        val button = rule.onNodeWithText("Show the team code").assertIsDisplayed()
+        assertEquals("not cut", button.getUnclippedBoundsInRoot(), button.getBoundsInRoot())
+    }
+
+    @Test
+    fun swiping_on_the_code_keeps_it() {
+        show()
+        rule.onNodeWithContentDescription("Guest code for Kellerparty").performTouchInput {
+            swipe(center, center + Offset(-300f, 0f), durationMillis = 200)
+        }
+        rule.waitForIdle()
+
+        rule.onNodeWithText("Guest code").assert(selected)
+        rule.onNodeWithContentDescription("Guest code for Kellerparty").assertIsDisplayed()
+    }
+
+    @Test
+    fun the_team_page_comes_in_under_the_finger_while_dragging() {
         show()
         rule.onNodeWithText("Version 1", substring = true).performTouchInput {
             down(center)
@@ -489,9 +544,10 @@ class CodesScreenTest {
             moveBy(Offset(-60f, 0f))
         }
         rule.waitForIdle()
-        val guest = rule.onNodeWithContentDescription("Guest code for Kellerparty").getBoundsInRoot()
-        val team = rule.onNodeWithContentDescription("Team code for Kellerparty").getBoundsInRoot()
-        assertTrue("the team code follows on the right: $guest, $team", team.left > guest.right && team.left < rule.onRoot().getBoundsInRoot().right)
+        val guest = rule.onNodeWithContentDescription("Guest code for Kellerparty").getUnclippedBoundsInRoot()
+        val team = rule.onNodeWithText("Show the team code").getUnclippedBoundsInRoot()
+        assertTrue("the guest code moves with the finger: $guest", guest.left < 0.dp)
+        assertTrue("the covered team code follows on the right: $guest, $team", team.left > guest.right && team.left < rule.onRoot().getBoundsInRoot().right + 100.dp)
 
         rule.onRoot().performTouchInput {
             moveBy(Offset(100f, 0f), delayMillis = 200)
@@ -552,7 +608,8 @@ class CodesScreenTest {
         swipe(-300f)
         rule.onNodeWithContentDescription("Guest code for Kellerparty").assertExists()
         swipe(300f)
-        rule.onNodeWithContentDescription("Team code for Kellerparty").assertExists()
+        rule.onNodeWithText("Team code").assert(selected)
+        rule.onNodeWithText("Show the team code").assertExists()
     }
 
     @Test

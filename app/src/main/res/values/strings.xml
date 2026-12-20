@@ -154,6 +154,7 @@
     <string name="codes_team_share">Share or print the team code</string>
     <string name="codes_nfc_start">Share by NFC</string>
     <string name="codes_nfc_sharing">Sharing by NFC</string>
+    <string name="codes_team_show">Show the team code</string>
     <string name="codes_nfc_read_warning">Read the warning</string>
     <string name="codes_nfc_state_on">On</string>
     <string name="codes_nfc_state_off">Off</string>
