@@ -73,7 +73,8 @@ import fairylight.sunken.dev.setup.VendorFamily
  * The setup guide (plan: setup guide): one page per step with a title, one sentence and one main
  * button. It opens on [current], the first step still to do, and follows it as steps get done.
  * Swiping sideways shows the other steps, each marked done or still to do; only [current] offers
- * its buttons, the others lead back to it. "You're ready" is the last page once reached.
+ * its buttons, the others lead back to it. "You're ready" is the last page once reached; it is not a
+ * step, so the step count and the dots never include it.
  */
 @Composable
 fun SetupGuideContent(
@@ -107,7 +108,7 @@ fun SetupGuideContent(
     }
     // The page a swipe ended on: the step count and the bottom button do not change mid-drag.
     val inView = pages[pager.settledPage.coerceIn(pages.indices)]
-    val stepNumber = pages.indexOf(inView) + 1
+    val stepCount = steps.count { it != SetupStep.READY }
     val previousLabel = stringResource(R.string.setup_previous_step)
     val nextLabel = stringResource(R.string.setup_next_step)
     // Same frame as the other screens: title bar with the progress right under it, the step in
@@ -126,9 +127,13 @@ fun SetupGuideContent(
                     },
                 )
                 Column(Modifier.padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    StepDots(pages, inView = pager.currentPage, done)
+                    StepDots(pages - SetupStep.READY, inView = pager.currentPage, done)
                     // Screen readers turn the pages from here, as swiping does, and hear the step they land on.
-                    val count = stringResource(R.string.setup_step_of, stepNumber, pages.size)
+                    val count = if (inView == SetupStep.READY) {
+                        stringResource(R.string.setup_all_steps_done)
+                    } else {
+                        stringResource(R.string.setup_step_of, pages.indexOf(inView) + 1, stepCount)
+                    }
                     val title = stringResource(stepContent(inView, permissionsPermanentlyDenied).title)
                     Text(
                         count,
