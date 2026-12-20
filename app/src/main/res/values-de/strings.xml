@@ -46,8 +46,8 @@
     <string name="tutorial_keep">Weiter ausprobieren</string>
     <string name="tutorial_finish">Fertig</string>
     <string name="welcome_title">Halte das Glühwürmchen\nund hol dir Hilfe.</string>
-    <string name="welcome_text">Du fühlst dich unwohl oder brauchst Unterstützung? Das Awareness-Team kommt zu dir.</string>
-    <string name="welcome_start">Los geht\'s</string>
+    <string name="welcome_text">Das Awareness-Team kommt zu dir.</string>
+    <string name="welcome_start">Einrichtung starten</string>
     <string name="setup_permissions_title">Geräte in der Nähe</string>
     <string name="setup_permissions_text">Fairylight gibt deinen Alarm über Fairylight-Geräte in der Nähe ans Team weiter.</string>
     <string name="setup_permissions_denied">Eine Berechtigung ist aus. Schalte sie in den App-Einstellungen ein.</string>

@@ -47,8 +47,8 @@
     <string name="tutorial_keep">Keep trying</string>
     <string name="tutorial_finish">Finish</string>
     <string name="welcome_title">Hold the firefly\nand get help.</string>
-    <string name="welcome_text">Feeling unsafe or need support? The awareness team comes to you.</string>
-    <string name="welcome_start">Start</string>
+    <string name="welcome_text">The awareness team comes to you.</string>
+    <string name="welcome_start">Start setup</string>
     <string name="setup_permissions_title">Nearby devices</string>
     <string name="setup_permissions_text">Fairylight passes your alert on to the team through Fairylight devices nearby.</string>
     <string name="setup_permissions_denied">A permission is off. Turn it on in the app settings.</string>

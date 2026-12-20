@@ -13,7 +13,7 @@ Record device model, Android version and app version for every run.
 ## First start
 
 - [ ] Splash shows the Fairylight icon on the night background; the launcher icon is not clipped (round, squircle and themed/monochrome icon).
-- [ ] Welcome → Start → setup guide shows one sentence and one main button per step.
+- [ ] Welcome → Start setup → setup guide shows one sentence and one main button per step.
 - [ ] Each step opens the right Android dialog or settings page and the guide moves on when you come back.
 - [ ] Deny the permission twice: the guide offers "Open app settings" and explains why.
 - [ ] Vendor step: the menu path shown matches the phone (paths are unverified assumptions; note corrections).
