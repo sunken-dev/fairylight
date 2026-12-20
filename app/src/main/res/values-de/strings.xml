@@ -592,7 +592,7 @@
     <string name="organizer_team_chat">Team-Chat</string>
     <string name="organizer_team_chat_hint">Team-Handys können sich gegenseitig schreiben.</string>
     <string name="organizer_missing_persons">Vermisste Personen</string>
-    <string name="organizer_missing_persons_hint">Das Team kann vermisste Personen melden.</string>
+    <string name="organizer_missing_persons_hint">Team-Handys können vermisste Personen melden.</string>
     <plurals name="organizer_expiry">
         <item quantity="one">Der Code gilt noch %1$d Stunde nach dem Ende der Veranstaltung.</item>
         <item quantity="other">Der Code gilt noch %1$d Stunden nach dem Ende der Veranstaltung.</item>

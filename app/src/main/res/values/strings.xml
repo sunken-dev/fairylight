@@ -593,7 +593,7 @@
     <string name="organizer_team_chat">Team chat</string>
     <string name="organizer_team_chat_hint">Team phones can write to each other.</string>
     <string name="organizer_missing_persons">Missing persons</string>
-    <string name="organizer_missing_persons_hint">The team can report people who are missing.</string>
+    <string name="organizer_missing_persons_hint">Team phones can report missing people.</string>
     <plurals name="organizer_expiry">
         <item quantity="one">The code keeps working %1$d hour after the event ends.</item>
         <item quantity="other">The code keeps working %1$d hours after the event ends.</item>

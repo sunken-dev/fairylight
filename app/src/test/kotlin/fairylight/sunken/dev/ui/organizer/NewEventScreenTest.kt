@@ -213,7 +213,7 @@ class NewEventScreenTest {
         val vm = NewEventViewModel(EventRepository(EventStore(null, aead)) { 0L }, wallClock = { 0L }, defaultZones = listOf("Meeting point", "Bar", "Main room"), defaultEnd = 3_600_000L)
         rule.setContent { FairylightTheme { NewEventScreen(vm, deviceSecure = { true }, onCreated = {}, onBack = {}) } }
         val row = hasText("Missing persons") and SemanticsMatcher.expectValue(SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Switch)
-        rule.onNodeWithText("The team can report people who are missing.").performScrollTo()
+        rule.onNodeWithText("Team phones can report missing people.").performScrollTo()
         rule.onNode(row).assertIsOn().performClick()
         rule.onNode(row).assertIsOff()
         org.junit.Assert.assertEquals(false, vm.state.value.missingPersons)
