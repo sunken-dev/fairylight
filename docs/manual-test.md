@@ -46,6 +46,10 @@ Record device model, Android version and app version for every run.
 - [ ] Organizer: Settings › Organize an event › name, end time (dates from today up to a month ahead can be picked), zones › Create. **Silent alerts** on: team phones only vibrate; **Always the app's alarm sound** (greyed out while silent) on: team phones ring with Fairylight's sound whatever they chose. A phone without screen lock is refused with a way to set one.
 - [ ] New event: **Name** is ticked and on the left; ticking **Wristband number** too gives guests one field for either. **Messages to all guests** is off by default. Leave the form and come back: everything entered is still there. Adding zones never moves the input; **Create** stays at the bottom; at 20 zones adding stops; zone names stop at 20 characters. **Help point** starts at **Bar** (or the first zone when Bar is removed); picking another zone or **None** is read by TalkBack as one choice of the group; removing the chosen zone moves the choice back to Bar or the first zone.
 - [ ] Codes screen keeps the screen on and at full brightness; it returns to normal brightness when leaving it.
+- [ ] Codes screen: swipe left on the buttons or the text: the team page follows the finger, upright and sideways, and the tabs stay put. Its code is covered; "Show the team code" shows it.
+- [ ] Codes screen: tap the "Team code" tab: the code shows at once. Swipe back right: the guest code. Swipe again: the team code is covered again.
+- [ ] Codes screen: a sideways swipe that starts on a code changes nothing. Scrolling up and down still works.
+- [ ] Codes screen with "Remove animations" on: tapping a tab shows the other code without sliding.
 - [ ] Guest code: Share as image works; a printed poster is read by the phone camera (opens the download link) and by the app scanner, also in a dark room.
 - [ ] Team code: shown on screen; another phone reads it off the screen; team mode needs a screen lock.
 - [ ] **Share or print the team code**: the warning is shown; **Slide to share**: dragging the handle all the way to the end shares; letting go earlier springs it back and a tap does nothing (TalkBack double-tap shares); the share sheet offers print/chat with the QR image only; a second phone imports the shared image as the team code.
@@ -190,10 +194,15 @@ Needs two or three phones on the same build: one guest phone, one or two team ph
 - [ ] Leave event on a team phone: the app is back without the event at once; a teammate sees the member leave within seconds.
 - [ ] Join as guest an event that asks for wristband numbers: the result screen asks for it; enter 17 › Done. Settings › Tonight's event shows "17 · sent with every alert". Hold the firefly: the team sees wristband number 17 without typing; the alert screen says the number was sent. Leave the event: the number is gone.
 - [ ] Event codes open on phone A, NFC on: hold phone B back to back: B opens Fairylight and joins (guest tab), also on Android 16 and 17, with no browser and no "open link" notice. B must have opened Fairylight at least once since it was installed and not been force-stopped since: Android 17 hands NFC reads to no app in that state. On Android 16 and later, B asks the first time whether Fairylight may be opened by NFC: allow it (Settings › Apps › Special app access › Launch via NFC). Without Fairylight on B, no browser opens either: B scans the guest code instead. With the codes screen closed, holding the phones together does nothing.
-- [ ] Guest tab: "Share by NFC" sits directly below "Share", as wide, and is white with the NFC icon at once, upright and sideways; there is no bar at the bottom of the screen. Tap it: it turns back to an outlined button without changing its size, and holding the phones together does nothing; tap again to start it. Nothing else moves. Leaving Event codes and opening it again starts it too.
-- [ ] TalkBack on, guest tab: TalkBack reads "Share by NFC" with "On" or "Off"; double tap it: TalkBack says the new state. Team tab: double tap "Share by NFC", slide to share: once the warning closes, TalkBack says "On" or reads the button with "On" when you reach it.
-- [ ] Event codes with NFC switched off in the quick settings: below the white "Share by NFC" a line reads "NFC is off" and TalkBack reads it out; "Turn on" opens the NFC panel over the app (the NFC settings before Android 10). Switching NFC on, also from the quick settings while the screen shows, removes the line; switching it off brings it back.
-- [ ] Team tab: holding the phones together does nothing until "Share by NFC", its warning and a full slide; then the button turns white with the NFC icon and B becomes a team phone. Tapping the button again or switching to the guest tab ends it.
+- [ ] Guest tab: "Sharing by NFC" with the NFC icon sits directly below "Share", as wide, and is light at once, upright and sideways. There is no bar at the bottom.
+- [ ] Tap it: it reads "Share by NFC" as an outlined button of the same size, and holding the phones together does nothing. Tap again: it shares again. Nothing else moves.
+- [ ] Leave Event codes and open it again: sharing by NFC is on again.
+- [ ] TalkBack, guest tab: it reads "Share by NFC" with "On" or "Off"; a double tap says the new state.
+- [ ] TalkBack, team tab: on "Share by NFC" it says double tap to read the warning. Slide to share: the button then says "On".
+- [ ] NFC off in the quick settings: below the NFC button a line reads "NFC is off", whether sharing is on or off, and TalkBack reads it out. Tapping the button moves nothing.
+- [ ] "Turn on" opens the NFC panel over the app (the NFC settings before Android 10). Switching NFC on, also from the quick settings, removes the line; switching it off brings it back.
+- [ ] Team tab: holding the phones together does nothing until "Share by NFC", its warning and a full slide. Then the button reads "Sharing by NFC" and B becomes a team phone.
+- [ ] Team tab while sharing: tapping the button or going to the guest tab ends it.
 
 ## Plan 15: chat, widget, event page, releases
 
