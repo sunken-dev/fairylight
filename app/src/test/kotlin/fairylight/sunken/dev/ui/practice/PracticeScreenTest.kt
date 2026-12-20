@@ -77,6 +77,33 @@ class PracticeScreenTest {
         assertEquals(before, rule.onNode(firefly).getBoundsInRoot())
     }
 
+    @Test
+    fun every_guided_step_has_a_title_that_is_read_before_its_text() {
+        val titles = mapOf(
+            TutorialStep.HOLD_BULB to "Hold the firefly",
+            TutorialStep.WATCH_STATES to "Watch the status",
+            TutorialStep.WRIST_NUMBER to "Your wristband",
+            TutorialStep.DONE to "You're ready",
+        )
+        var step by mutableStateOf(TutorialStep.HOLD_BULB)
+        rule.setContent {
+            FairylightTheme {
+                PracticeScreen(
+                    ui = GuestUi(GuestAlertState(), wristNumberSent = false, canAddWristNumber = true),
+                    step = step,
+                    onBulbTriggered = {}, onWristNumberSubmitted = {}, onNext = {}, onSkip = {},
+                    onFinish = {}, onKeepPractising = {}, onClose = {},
+                )
+            }
+        }
+        titles.forEach { (shown, title) ->
+            step = shown
+            rule.waitForIdle()
+            val said = rule.onNode(fairylight.sunken.dev.ui.common.liveAreaSaying(title)).fetchSemanticsNode().said()
+            assertTrue(said, said.startsWith(title))
+        }
+    }
+
     private fun regionSaying(text: String) = rule.onNode(fairylight.sunken.dev.ui.common.liveAreaSaying(text))
 
     @Test

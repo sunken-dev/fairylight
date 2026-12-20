@@ -41,7 +41,7 @@ fun PracticeScreen(
                     val guide = guideOf(steps[index])
                     val done = steps[index] == TutorialStep.DONE
                     CoachMark(
-                        title = guide.title?.let { stringResource(it) },
+                        title = stringResource(guide.title),
                         text = if (done) stringResource(guide.text, goForHelp(helpPoint)) else stringResource(guide.text),
                         primaryLabel = stringResource(guide.primary),
                         onPrimary = if (done) onFinish else onNext,
@@ -56,11 +56,11 @@ fun PracticeScreen(
 
 private val GUIDED_STEPS = listOf(TutorialStep.HOLD_BULB, TutorialStep.WATCH_STATES, TutorialStep.WRIST_NUMBER, TutorialStep.DONE)
 
-private class Guide(val title: Int?, val text: Int, val primary: Int, val secondary: Int)
+private class Guide(val title: Int, val text: Int, val primary: Int, val secondary: Int)
 
 private fun guideOf(step: TutorialStep): Guide = when (step) {
     TutorialStep.DONE -> Guide(R.string.tutorial_done_title, R.string.tutorial_done, R.string.tutorial_finish, R.string.tutorial_keep)
-    TutorialStep.HOLD_BULB -> Guide(null, R.string.tutorial_hold, R.string.action_next, R.string.tutorial_skip)
-    TutorialStep.WATCH_STATES -> Guide(null, R.string.tutorial_watch, R.string.action_next, R.string.tutorial_skip)
-    else -> Guide(null, R.string.tutorial_wrist, R.string.action_next, R.string.tutorial_skip)
+    TutorialStep.HOLD_BULB -> Guide(R.string.tutorial_hold_title, R.string.tutorial_hold, R.string.action_next, R.string.tutorial_skip)
+    TutorialStep.WATCH_STATES -> Guide(R.string.tutorial_watch_title, R.string.tutorial_watch, R.string.action_next, R.string.tutorial_skip)
+    else -> Guide(R.string.tutorial_wrist_title, R.string.tutorial_wrist, R.string.action_next, R.string.tutorial_skip)
 }
