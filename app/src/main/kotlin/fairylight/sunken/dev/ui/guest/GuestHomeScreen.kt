@@ -57,6 +57,11 @@ import fairylight.sunken.dev.ui.common.liveArea
 import fairylight.sunken.dev.setup.SetupStep
 import fairylight.sunken.dev.guest.GuestWarning
 
+/** Where a guest goes for help in person: tonight's [helpPoint], or anyone from the team when there is none. */
+@Composable
+fun goForHelp(helpPoint: String?): String =
+    helpPoint?.let { stringResource(R.string.guest_go_to_help_point, it) } ?: stringResource(R.string.guest_find_team)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GuestHomeScreen(
@@ -82,6 +87,8 @@ fun GuestHomeScreen(
     onImOkay: (() -> Unit)? = null,
     /** A team phone is finding this phone by UWB; shown as one quiet line, never announced. */
     beingFound: Boolean = false,
+    /** Tonight's help point, where the warning sends the guest when the team cannot be reached or does not answer. */
+    helpPoint: String? = null,
 ) {
     var confirmOkay by rememberSaveable { mutableStateOf(false) }
     val alert = ui.alert
@@ -142,7 +149,8 @@ fun GuestHomeScreen(
         val noCode = (open && !alert.hasEventCode).thenText(R.string.guest_no_code)
         // Setup and call problems are one message (GuestWarning), never two warnings at once.
         val warning = GuestWarning.of(setupStep, alert)
-        val warningText = warning?.texts?.map { stringResource(it) }?.joinToString(" ")
+        val helpSentence = goForHelp(helpPoint)
+        val warningText = warning?.texts?.map { if (it == warning.callText) stringResource(it, helpSentence) else stringResource(it) }?.joinToString(" ")
         val wristInfo = when {
             alert.phase == GuestPhase.IDLE -> null
             ui.wristNumberSent -> stringResource(sentText(ui.identity))

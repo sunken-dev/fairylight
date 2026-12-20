@@ -29,10 +29,10 @@ Record device model, Android version and app version for every run.
 - [ ] A confirm vibration is felt when sending; the screen stays dark and silent.
 - [ ] Without other phones: "No phone with the app nearby" is shown at once.
 - [ ] Without the event code: the alert stays at "Sent" and the scan hint is shown.
-- [ ] After 2 minutes without "Received": the bar/meeting-point hint appears.
+- [ ] After 2 minutes without "Received": the hint "Go to <help point>." appears with the help point the organizer picked; for an event without one it says "Look for someone from the team."
 - [ ] Turning Bluetooth off shows the red banner; "Fix" opens the guide.
 - [ ] Process death: with an alert open, turn on Developer options › "Don't keep activities" (or run `adb shell am kill fairylight.sunken.dev` with the app in the background), return to the app: it still shows "Sent", not the idle screen.
-- [ ] Once the bar/meeting-point hint shows, the light can be held again to send a new alert.
+- [ ] Once the help point hint shows, the light can be held again to send a new alert.
 
 ## Tour (guest)
 
@@ -44,7 +44,7 @@ Record device model, Android version and app version for every run.
 ## Event codes
 
 - [ ] Organizer: Settings › Organize an event › name, end time (dates from today up to a month ahead can be picked), zones › Create. **Silent alerts** on: team phones only vibrate; **Always the app's alarm sound** (greyed out while silent) on: team phones ring with Fairylight's sound whatever they chose. A phone without screen lock is refused with a way to set one.
-- [ ] New event: **Name** is ticked and on the left; ticking **Wristband number** too gives guests one field for either. **Messages to all guests** is off by default. Leave the form and come back: everything entered is still there. Adding zones never moves the input; **Create** stays at the bottom; at 20 zones adding stops; zone names stop at 20 characters.
+- [ ] New event: **Name** is ticked and on the left; ticking **Wristband number** too gives guests one field for either. **Messages to all guests** is off by default. Leave the form and come back: everything entered is still there. Adding zones never moves the input; **Create** stays at the bottom; at 20 zones adding stops; zone names stop at 20 characters. **Help point** starts at **Bar** (or the first zone when Bar is removed); picking another zone or **None** is read by TalkBack as one choice of the group; removing the chosen zone moves the choice back to Bar or the first zone.
 - [ ] Codes screen keeps the screen on and at full brightness; it returns to normal brightness when leaving it.
 - [ ] Guest code: Share as image works; a printed poster is read by the phone camera (opens the download link) and by the app scanner, also in a dark room.
 - [ ] Team code: shown on screen; another phone reads it off the screen; team mode needs a screen lock.

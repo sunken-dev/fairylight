@@ -24,9 +24,11 @@
     <string name="guest_state_sent">Gesendet. Warte auf das Team.</string>
     <string name="guest_state_received">Das Team hat deinen Alarm.</string>
     <string name="guest_state_coming">Jemand kommt.</string>
-    <string name="guest_no_peers">Das Team ist von hier gerade nicht erreichbar. Ein Alarm geht von selbst raus, sobald es eine Verbindung gibt. Brauchst du jetzt Hilfe? Geh zur Bar oder zum Treffpunkt.</string>
-    <string name="guest_fallback">Noch keine Antwort. Geh zur Bar oder zum Treffpunkt.</string>
-    <string name="guest_no_peers_no_answer">Noch keine Antwort, und das Team ist von hier gerade nicht erreichbar. Geh zur Bar oder zum Treffpunkt.</string>
+    <string name="guest_no_peers">Das Team ist von hier gerade nicht erreichbar. Ein Alarm geht von selbst raus, sobald es eine Verbindung gibt. Brauchst du jetzt Hilfe? %1$s</string>
+    <string name="guest_fallback">Noch keine Antwort. %1$s</string>
+    <string name="guest_no_peers_no_answer">Noch keine Antwort, und das Team ist von hier gerade nicht erreichbar. %1$s</string>
+    <string name="guest_go_to_help_point">Geh zur Anlaufstelle: %1$s.</string>
+    <string name="guest_find_team">Such jemanden vom Team.</string>
     <string name="guest_no_code">Scanne den Gäste-Code, um zu sehen, wann das Team deinen Alarm hat.</string>
     <string name="wrist_label">Armbandnummer (optional)</string>
     <string name="wrist_hint">Nur das Team kann sie lesen.</string>
@@ -39,7 +41,7 @@
     <string name="tutorial_watch">Schau auf den Status: „Gesendet“, dann „Das Team hat deinen Alarm“, dann „Jemand kommt“. Jeder Schritt vibriert.</string>
     <string name="tutorial_wrist">Gib deine Armbandnummer an, damit dich das Team findet. Nur das Team kann sie lesen.</string>
     <string name="tutorial_done_title">Du bist bereit</string>
-    <string name="tutorial_done">Brauchst du Hilfe? Halte das Glühwürmchen. Keine Antwort? Geh zur Bar oder zum Treffpunkt.</string>
+    <string name="tutorial_done">Brauchst du Hilfe? Halte das Glühwürmchen. Keine Antwort? %1$s</string>
     <string name="tutorial_skip">Überspringen</string>
     <string name="tutorial_keep">Weiter ausprobieren</string>
     <string name="tutorial_finish">Fertig</string>

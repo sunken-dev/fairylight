@@ -410,6 +410,7 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                         ui = ui,
                         practiceBanner = false,
                         eventName = currentMode.event?.name,
+                        helpPoint = currentMode.event?.let { event -> event.helpPoint?.value?.let(event.zones::getOrNull) },
                         myName = homeUi.profile?.display,
                         publicAlerts = publicAlerts,
                         onBulbTriggered = vm::onBulbTriggered,

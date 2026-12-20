@@ -159,7 +159,7 @@ class GuestHomeScreenTest {
         assertEquals(before, fieldTop())
     }
 
-    private fun show(ui: GuestUi, fontScale: Float = 1f, onScanCode: (() -> Unit)? = null, onImOkay: (() -> Unit)? = null) {
+    private fun show(ui: GuestUi, fontScale: Float = 1f, onScanCode: (() -> Unit)? = null, onImOkay: (() -> Unit)? = null, helpPoint: String? = null) {
         rule.setContent {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
@@ -172,6 +172,7 @@ class GuestHomeScreenTest {
                         onOpenSettings = {},
                         onScanCode = onScanCode,
                         onImOkay = onImOkay,
+                        helpPoint = helpPoint,
                     )
                 }
             }
@@ -564,9 +565,9 @@ class GuestHomeScreenTest {
         ui.value = state(GuestPhase.SENT, fallback = true)
         rule.waitForIdle()
 
-        val region = rule.onNode(liveAreaSaying("No answer yet. Go to the bar or the meeting point.")).fetchSemanticsNode()
+        val region = rule.onNode(liveAreaSaying("No answer yet. Look for someone from the team.")).fetchSemanticsNode()
         assertEquals(before, region.id)
-        assertEquals("Sent. Waiting for the team. No answer yet. Go to the bar or the meeting point.", region.said())
+        assertEquals("Sent. Waiting for the team. No answer yet. Look for someone from the team.", region.said())
     }
 
     @Test
@@ -613,9 +614,9 @@ class GuestHomeScreenTest {
     fun not_reachable_and_no_answer_show_as_one_message() {
         show(state(GuestPhase.SENT, noPeers = true, fallback = true))
 
-        rule.onNodeWithText("No answer yet, and the team can't be reached from here right now. Go to the bar or the meeting point.")
+        rule.onNodeWithText("No answer yet, and the team can't be reached from here right now. Look for someone from the team.")
             .performScrollTo().assertIsDisplayed()
-        rule.onNodeWithText("No answer yet. Go to the bar or the meeting point.").assertDoesNotExist()
+        rule.onNodeWithText("No answer yet. Look for someone from the team.").assertDoesNotExist()
         rule.onNodeWithText("Can't reach the team", substring = true).assertDoesNotExist()
     }
 
@@ -623,9 +624,9 @@ class GuestHomeScreenTest {
     fun a_setup_problem_and_the_calls_problem_show_as_one_message_with_its_fix() {
         showWithSetup(state(GuestPhase.SENT, noPeers = true, fallback = true), fairylight.sunken.dev.setup.SetupStep.BLUETOOTH)
 
-        rule.onNodeWithText("Bluetooth is off. Alerts cannot be passed on. No answer yet. Go to the bar or the meeting point.").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Bluetooth is off. Alerts cannot be passed on. No answer yet. Look for someone from the team.").performScrollTo().assertIsDisplayed()
         assertEquals(1, rule.onAllNodesWithText("Bluetooth is off", substring = true, useUnmergedTree = true).fetchSemanticsNodes().size)
-        assertEquals(1, rule.onAllNodesWithText("Go to the bar", substring = true, useUnmergedTree = true).fetchSemanticsNodes().size)
+        assertEquals(1, rule.onAllNodesWithText("Look for someone", substring = true, useUnmergedTree = true).fetchSemanticsNodes().size)
         rule.onNodeWithText("Fix").assertExists()
     }
 
@@ -636,7 +637,7 @@ class GuestHomeScreenTest {
         val regions = rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion)).fetchSemanticsNodes()
 
         assertEquals(1, regions.size)
-        assertEquals("Sent. Waiting for the team. Bluetooth is off. Alerts cannot be passed on. No answer yet. Go to the bar or the meeting point.", regions.single().said())
+        assertEquals("Sent. Waiting for the team. Bluetooth is off. Alerts cannot be passed on. No answer yet. Look for someone from the team.", regions.single().said())
     }
 
     @Test
@@ -688,13 +689,25 @@ class GuestHomeScreenTest {
     @Test
     fun says_the_team_cannot_be_reached_when_no_fairylight_device_is_near() {
         show(state(GuestPhase.IDLE, noPeers = true))
-        rule.onNodeWithText("Can't reach the team from here right now. An alert goes out by itself once there's a connection. Need help now? Go to the bar or the meeting point.").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Can't reach the team from here right now. An alert goes out by itself once there's a connection. Need help now? Look for someone from the team.").performScrollTo().assertIsDisplayed()
     }
 
     @Test
     fun fallback_card_visible_when_overdue() {
         show(state(GuestPhase.SENT, fallback = true))
-        rule.onNodeWithText("No answer yet. Go to the bar or the meeting point.").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("No answer yet. Look for someone from the team.").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun the_fallback_sends_the_guest_to_the_help_point_of_the_event() {
+        show(state(GuestPhase.SENT, fallback = true), helpPoint = "Garden")
+        rule.onNodeWithText("No answer yet. Go to Garden.").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun without_a_connection_the_guest_is_sent_to_the_help_point_of_the_event() {
+        show(state(GuestPhase.IDLE, noPeers = true), helpPoint = "Garden")
+        rule.onNodeWithText("Need help now? Go to Garden.", substring = true).performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -739,7 +752,7 @@ class GuestHomeScreenTest {
     fun renders_at_font_scale_2() {
         show(state(GuestPhase.SENT, fallback = true), fontScale = 2f)
         rule.onNodeWithContentDescription("Alert the awareness team").performScrollTo().assertIsDisplayed()
-        rule.onNodeWithText("No answer yet. Go to the bar or the meeting point.").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("No answer yet. Look for someone from the team.").performScrollTo().assertIsDisplayed()
         rule.onNodeWithContentDescription("Settings").assertIsDisplayed()
     }
 

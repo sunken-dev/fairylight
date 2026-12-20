@@ -25,9 +25,11 @@
     <string name="guest_state_sent">Sent. Waiting for the team.</string>
     <string name="guest_state_received">The team got your alert.</string>
     <string name="guest_state_coming">Someone is coming.</string>
-    <string name="guest_no_peers">Can\'t reach the team from here right now. An alert goes out by itself once there\'s a connection. Need help now? Go to the bar or the meeting point.</string>
-    <string name="guest_fallback">No answer yet. Go to the bar or the meeting point.</string>
-    <string name="guest_no_peers_no_answer">No answer yet, and the team can\'t be reached from here right now. Go to the bar or the meeting point.</string>
+    <string name="guest_no_peers">Can\'t reach the team from here right now. An alert goes out by itself once there\'s a connection. Need help now? %1$s</string>
+    <string name="guest_fallback">No answer yet. %1$s</string>
+    <string name="guest_no_peers_no_answer">No answer yet, and the team can\'t be reached from here right now. %1$s</string>
+    <string name="guest_go_to_help_point">Go to %1$s.</string>
+    <string name="guest_find_team">Look for someone from the team.</string>
     <string name="guest_no_code">Scan the guest code to see when the team has your alert.</string>
     <string name="wrist_label">Wristband number (optional)</string>
     <string name="wrist_hint">Only the team can read it.</string>
@@ -40,7 +42,7 @@
     <string name="tutorial_watch">Watch the status: “Sent”, then “The team got your alert”, then “Someone is coming”. Each step vibrates.</string>
     <string name="tutorial_wrist">Add your wristband number so the team finds you. Only the team can read it.</string>
     <string name="tutorial_done_title">You\'re ready</string>
-    <string name="tutorial_done">Need help? Hold the firefly. No answer? Go to the bar or the meeting point.</string>
+    <string name="tutorial_done">Need help? Hold the firefly. No answer? %1$s</string>
     <string name="tutorial_skip">Skip</string>
     <string name="tutorial_keep">Keep trying</string>
     <string name="tutorial_finish">Finish</string>

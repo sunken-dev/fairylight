@@ -80,4 +80,14 @@ class GuestWarningTest {
 
         assertEquals(listOf(null, CallProblem.NO_CONNECTION, CallProblem.NO_ANSWER, CallProblem.NO_CONNECTION_NO_ANSWER), problems)
     }
+
+    @Test
+    fun the_call_text_is_the_calls_sentence_among_the_texts() {
+        val withSetup = GuestWarning.of(SetupStep.BATTERY, call(noAnswer = true))
+        val setupOnly = GuestWarning.of(SetupStep.BATTERY, call())
+
+        assertEquals(R.string.guest_fallback, withSetup?.callText)
+        assertEquals(true, withSetup?.callText in withSetup!!.texts)
+        assertNull(setupOnly?.callText)
+    }
 }
