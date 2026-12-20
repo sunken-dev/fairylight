@@ -418,6 +418,7 @@ class TeamHomeScreenTest {
     }
 
     @Test
+    @Config(qualifiers = "w411dp-h2400dp")
     fun busy_and_left_teammates_are_not_shown_in_the_alarm_colour() {
         var scheme: androidx.compose.material3.ColorScheme? = null
         val statuses = listOf(
@@ -766,7 +767,7 @@ class TeamHomeScreenTest {
 
     @Test
     @Config(qualifiers = "w411dp-h2400dp")
-    fun the_team_tab_lists_the_teammates_before_the_part_for_reporting_a_missing_person() {
+    fun the_team_tab_has_the_part_for_reporting_a_missing_person_before_the_teammates() {
         val ui = TeamUi.EMPTY.copy(
             monoNow = now,
             wallNow = now,
@@ -774,11 +775,11 @@ class TeamHomeScreenTest {
         )
         show(ui)
         rule.onNode(hasText("People") and SemanticsMatcher.expectValue(SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Tab)).performClick()
-        val teammate = rule.onNode(hasText("Kim") and hasText("Free")).getUnclippedBoundsInRoot()
         val title = rule.onNodeWithText("Missing persons").getUnclippedBoundsInRoot()
         val report = rule.onNodeWithText("Report a missing person").getUnclippedBoundsInRoot()
-        assertTrue(teammate.bottom <= title.top)
+        val teammate = rule.onNode(hasText("Kim") and hasText("Free")).getUnclippedBoundsInRoot()
         assertTrue(title.bottom <= report.top)
+        assertTrue(report.bottom <= teammate.top)
     }
 
     @Test
@@ -893,6 +894,7 @@ class TeamHomeScreenTest {
     }
 
     @Test
+    @Config(qualifiers = "w411dp-h2400dp")
     fun teammates_show_their_battery_and_a_low_one_stands_out() {
         show(
             TeamUi.EMPTY.copy(
