@@ -152,6 +152,17 @@ class SetupScreenTest {
     }
 
     @Test
+    fun once_ready_every_page_offers_continue() {
+        showStep(SetupStep.READY)
+
+        swipeToEarlier()
+
+        rule.onNodeWithText("Go to step", substring = true).assertDoesNotExist()
+        rule.onNodeWithText("Continue").performClick()
+        assertEquals(listOf("primary"), calls)
+    }
+
+    @Test
     fun you_are_ready_is_not_counted_as_a_step() {
         showStep(SetupStep.READY)
         rule.onNodeWithText("All steps done").assertIsDisplayed()
