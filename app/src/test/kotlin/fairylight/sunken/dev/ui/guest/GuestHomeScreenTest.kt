@@ -809,6 +809,29 @@ class GuestHomeScreenTest {
         assertNearTheBottom(field.bottom)
     }
 
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun the_wristband_field_stays_below_the_status_when_the_status_changes() {
+        var ui by androidx.compose.runtime.mutableStateOf(state(GuestPhase.IDLE))
+        rule.setContent {
+            FairylightTheme {
+                CompositionLocalProvider(fairylight.sunken.dev.ui.theme.LocalReducedMotion provides false) {
+                    GuestHomeScreen(ui = ui, practiceBanner = false, onBulbTriggered = {}, onWristNumberSubmitted = {}, onOpenSettings = {}, onImOkay = {})
+                }
+            }
+        }
+
+        ui = state(GuestPhase.SENT)
+        rule.mainClock.advanceTimeBy(2_000)
+        ui = state(GuestPhase.RECEIVED, fallback = true)
+        rule.mainClock.advanceTimeBy(2_000)
+
+        val status = rule.onNode(placedText("The team got your alert", substring = true), useUnmergedTree = true).fetchSemanticsNode()
+        val field = rule.onNode(placedText("Wristband number (optional)"), useUnmergedTree = true).fetchSemanticsNode()
+        val card = generateSequence(status.parent) { it.parent }.first { it.size.height > status.size.height }
+        assertTrue("field at ${field.positionInRoot.y}, status ends at ${card.positionInRoot.y + card.size.height}", field.positionInRoot.y >= card.positionInRoot.y + card.size.height - 1)
+    }
+
     private fun assertNearTheBottom(bottom: androidx.compose.ui.unit.Dp) {
         val screen = with(rule.density) { rule.onRoot().fetchSemanticsNode().size.height.toDp() }
         assertTrue("ends at $bottom of $screen", screen - bottom < 64.dp)
