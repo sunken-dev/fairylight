@@ -44,7 +44,8 @@ data class SettingsUi(
     val entrance: EntranceCode? = null,
 )
 
-enum class SettingsMessage { SWITCH_FAILED }
+/** SWITCHED: the phone changed between guest and team mode, so settings closes onto the event's home. */
+enum class SettingsMessage { SWITCHED, SWITCH_FAILED }
 
 /**
  * Settings: the phone's event, role and choices. Every change runs in [writes], the app's scope,
@@ -101,9 +102,13 @@ class SettingsViewModel(
 
     fun setWifiRangeExtender(on: Boolean) = write { settings.setWifiRangeExtender(on) }
 
-    fun switchToGuest() = write { if (!switchToGuest.invoke()) _messages.trySend(SettingsMessage.SWITCH_FAILED) }
+    fun switchToGuest() = write { told(switchToGuest.invoke()) }
 
-    fun switchToTeam() = write { if (!events.switchToTeam()) _messages.trySend(SettingsMessage.SWITCH_FAILED) }
+    fun switchToTeam() = write { told(events.switchToTeam()) }
+
+    private fun told(switched: Boolean) {
+        _messages.trySend(if (switched) SettingsMessage.SWITCHED else SettingsMessage.SWITCH_FAILED)
+    }
 
     fun leaveEvent() = write { leaveEvent.invoke() }
 

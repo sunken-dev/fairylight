@@ -156,6 +156,20 @@ class SettingsViewModelTest {
     }
 
     @Test
+    fun a_switch_that_worked_is_told_so_settings_can_close() = runTest(dispatcher) {
+        events.applyScanned(CodeFormat.encodeTeam(team), deviceSecure = true)
+        val vm = viewModel()
+        val told = mutableListOf<SettingsMessage>()
+        backgroundScope.launch { vm.messages.collect { told += it } }
+
+        vm.switchToGuest()
+        advanceUntilIdle()
+
+        assertEquals(listOf(SettingsMessage.SWITCHED), told)
+        vm.viewModelScope.cancel()
+    }
+
+    @Test
     fun a_beacon_zone_is_saved_even_when_the_screen_closes_at_once() = runTest(dispatcher) {
         events.applyScanned(CodeFormat.encodeTeam(team), deviceSecure = true)
         val vm = viewModel()
