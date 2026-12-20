@@ -1,6 +1,10 @@
 package fairylight.sunken.dev.ui.scan
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertHeightIsEqualTo
+import androidx.compose.ui.test.assertWidthIsEqualTo
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -104,6 +108,18 @@ class ScanResultScreenTest {
         rule.onNodeWithText("Wristband number (optional)").assertDoesNotExist()
         rule.onNodeWithText("Done").performClick()
         assertEquals(listOf("done"), calls)
+    }
+
+    @Test
+    fun the_result_icon_is_as_large_as_the_setup_guide_icons() {
+        show(ScanOutcome.Joined(guest, clockWarning = false))
+        rule.onNodeWithTag(RESULT_ICON_TAG).assertWidthIsEqualTo(72.dp).assertHeightIsEqualTo(72.dp)
+    }
+
+    @Test
+    fun a_refusal_shows_its_icon_in_a_circle_too() {
+        show(ScanOutcome.Refused(RefusalReason.EXPIRED))
+        rule.onNodeWithTag(RESULT_ICON_TAG).assertWidthIsEqualTo(72.dp)
     }
 
     @Test

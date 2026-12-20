@@ -15,7 +15,10 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.Icon
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
+import fairylight.sunken.dev.ui.common.IconBadge
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.foundation.focusable
@@ -64,7 +67,7 @@ fun ScanResultContent(
         when (outcome) {
             is ScanOutcome.Joined -> {
                 val name = outcome.mode.event?.name.orEmpty()
-                Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.tertiary)
+                ResultIcon(Icons.Filled.CheckCircle, MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.tertiary)
                 Heading(
                     stringResource(
                         if (outcome.mode is EventMode.Team) R.string.scan_joined_team else R.string.scan_joined_guest,
@@ -90,7 +93,7 @@ fun ScanResultContent(
                 ) { Text(stringResource(R.string.scan_done)) }
             }
             is ScanOutcome.Refused -> {
-                Icon(Icons.Filled.Warning, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+                ResultIcon(Icons.Filled.Warning, MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.error)
                 Heading(stringResource(refusalText(outcome.reason)))
                 if (outcome.reason == RefusalReason.NO_SCREEN_LOCK) {
                     Button(onClick = onOpenSecuritySettings, modifier = Modifier.fillMaxWidth()) {
@@ -126,6 +129,14 @@ fun ScanResultContent(
         }
     }
 }
+
+/** The result's icon in a circle, as large as the setup guide's step icons. */
+@Composable
+private fun ResultIcon(icon: ImageVector, container: Color, content: Color) {
+    IconBadge(icon, container, content, Modifier.testTag(RESULT_ICON_TAG), size = 72.dp)
+}
+
+internal const val RESULT_ICON_TAG = "scanResultIcon"
 
 /**
  * Asks before a code from outside the app (link, NFC, shared text or picture) is joined: which
