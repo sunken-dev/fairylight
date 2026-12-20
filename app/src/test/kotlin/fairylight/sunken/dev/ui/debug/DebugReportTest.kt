@@ -19,7 +19,14 @@ class DebugReportTest {
     @get:Rule
     val tmp = TemporaryFolder()
 
-    private val headings = ReportHeadings(DebugTopic.entries.associateWith { it.name.lowercase() }, peers = "peers", messages = "messages", log = "log")
+    private val headings = ReportHeadings(
+        DebugTopic.entries.associateWith { it.name.lowercase() },
+        peers = "peers",
+        noPeers = "no peers",
+        messages = "messages",
+        noMessages = "no messages",
+        log = "log",
+    )
     private val team = DebugSample.team
     private val ui = DebugUi(
         sections = debugSections(DebugSample.facts(mode = EventMode.Team(team), teamFacts = TeamFacts(listOf(42_000), 1))),
@@ -38,6 +45,14 @@ class DebugReportTest {
         assertTrue(report, report.contains("2c3d · -61 dBm · synced 12s ago"))
         assertTrue(report, report.contains("0001 · signal unknown · never synced"))
         assertTrue(report, report.contains("GuestAlert · 5s · from 5678 · hops 1"))
+    }
+
+    @Test
+    fun an_empty_part_says_so() {
+        val report = debugReport(ui.copy(peers = emptyList(), messages = emptyList()), headings)
+
+        assertTrue(report, report.contains("peers\nno peers\n"))
+        assertTrue(report, report.contains("messages\nno messages\n"))
     }
 
     @Test

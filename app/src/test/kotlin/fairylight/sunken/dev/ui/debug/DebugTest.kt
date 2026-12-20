@@ -105,6 +105,14 @@ class DebugTest {
     }
 
     @Test
+    fun empty_lists_say_that_nothing_is_there_yet() {
+        showAll(sampleUi.copy(peers = emptyList(), messages = emptyList(), meterPeer = null))
+
+        rule.onNodeWithText("No Fairylight device heard in the last 30 seconds.").assertExists()
+        rule.onNodeWithText("No messages yet.").assertExists()
+    }
+
+    @Test
     fun a_phone_in_range_shows_only_a_short_id() {
         rule.setContent { FairylightTheme { PeerItem(PeerRow(PeerId(0x1234abcd), rssi = -61, secondsSinceSync = null), onFollow = {}) } }
 

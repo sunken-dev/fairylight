@@ -52,7 +52,9 @@ fun DebugScreen(viewModel: DebugViewModel, techLog: TechLog, onBack: () -> Unit)
     val headings = ReportHeadings(
         topics = DebugTopic.entries.associateWith { stringResource(it.title) },
         peers = stringResource(R.string.debug_peers),
+        noPeers = stringResource(R.string.debug_no_peers),
         messages = stringResource(R.string.debug_messages),
+        noMessages = stringResource(R.string.debug_no_messages),
         log = stringResource(R.string.debug_tech_log),
     )
     Scaffold(
@@ -91,6 +93,7 @@ internal fun DebugContent(ui: DebugUi, onFollow: (PeerId) -> Unit, onShare: () -
             item { MeterCard(trend = ui.trend, rssi = ui.peers.firstOrNull { it.peer == peer }?.rssi) }
         }
         item { Section(stringResource(R.string.debug_messages)) }
+        if (ui.messages.isEmpty()) item { Line(stringResource(R.string.debug_no_messages)) }
         items(ui.messages) { m -> Line(m.line()) }
         items(ui.sections, key = { it.topic }) { section -> SectionBlock(section) }
         item {

@@ -223,6 +223,7 @@
     <string name="debug_peer_never_synced">%1$s dBm · never synced</string>
     <string name="debug_meter">Meter for %1$s</string>
     <string name="debug_messages">Last messages</string>
+    <string name="debug_no_messages">No messages yet.</string>
     <string name="debug_device">This phone</string>
     <string name="debug_export">Share report</string>
     <string name="debug_tech_log">Technical log</string>
