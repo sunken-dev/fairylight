@@ -11,20 +11,24 @@ import kotlinx.coroutines.flow.asStateFlow
 /**
  * Plays the app's alarm sound on the Alert sound page. It plays as an alarm, like a real alert:
  * on the alarm volume, so it is heard even with the phone on silent or vibrate. An alarm volume
- * of 0 is raised to the lowest step while the preview plays, as for a real alert.
+ * of 0 is raised to the lowest step while the preview plays, as for a real alert. An alert that
+ * starts ringing stops the preview first (AlertRinger's beforeRinging), so only the ringer then
+ * changes the alarm volume.
  */
 class AlarmPreview(private val context: Context) {
     private val audio = context.getSystemService(AudioManager::class.java)
     private var player: MediaPlayer? = null
     /** The sound's length in milliseconds, known once the player is prepared; 0 until then. */
     private var length = 0
-    private var volumeBefore: Int? = null
+    /** The alarm volume this preview raised a silent alarm volume to; null when it left it alone. */
+    private var raisedTo: Int? = null
     private val _playing = MutableStateFlow(false)
 
     /** True from the tap on play until the sound ends or is stopped. */
     val playing: StateFlow<Boolean> = _playing.asStateFlow()
 
     /** Plays the sound once from the start, stopping a preview still playing. */
+    @Synchronized
     fun play() {
         stop()
         raiseSilentVolume()
@@ -32,9 +36,13 @@ class AlarmPreview(private val context: Context) {
             MediaPlayer().apply {
                 setAudioAttributes(ATTRIBUTES)
                 setDataSource(context, AlertRinger.appSound(context))
-                setOnPreparedListener {
-                    length = it.duration
-                    it.start()
+                setOnPreparedListener { prepared ->
+                    synchronized(this@AlarmPreview) {
+                        if (prepared === player) {
+                            length = prepared.duration
+                            prepared.start()
+                        }
+                    }
                 }
                 setOnCompletionListener { this@AlarmPreview.stop() }
                 setOnErrorListener { _, _, _ ->
@@ -51,6 +59,7 @@ class AlarmPreview(private val context: Context) {
         _playing.value = player != null
     }
 
+    @Synchronized
     fun stop() {
         player?.release()
         player = null
@@ -60,6 +69,7 @@ class AlarmPreview(private val context: Context) {
     }
 
     /** How much of the sound has played, from 0 to 1; 0 until it has started. Only reads. */
+    @Synchronized
     fun progress(): Float {
         val current = player ?: return 0f
         if (length <= 0) return 0f
@@ -72,13 +82,15 @@ class AlarmPreview(private val context: Context) {
 
     private fun raiseSilentVolume() {
         if (audio.getStreamVolume(AudioManager.STREAM_ALARM) != 0) return
-        volumeBefore = 0
-        setAlarmVolume(lowestAudibleAlarmVolume(audio))
+        val lowest = lowestAudibleAlarmVolume(audio)
+        setAlarmVolume(lowest)
+        raisedTo = lowest
     }
 
+    /** Sets a raised alarm volume back to 0, unless it was changed meanwhile, e.g. by a ringing alert. */
     private fun restoreVolume() {
-        volumeBefore?.let(::setAlarmVolume)
-        volumeBefore = null
+        if (raisedTo != null && audio.getStreamVolume(AudioManager.STREAM_ALARM) == raisedTo) setAlarmVolume(0)
+        raisedTo = null
     }
 
     private fun setAlarmVolume(volume: Int) {

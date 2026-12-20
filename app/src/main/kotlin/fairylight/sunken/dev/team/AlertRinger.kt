@@ -40,6 +40,8 @@ class AlertRinger(
     private val prefs: () -> AlertPrefs = { AlertPrefs() },
     private val escalatedPrefs: () -> AlertPrefs = prefs,
     private val muteIntent: (MessageId) -> PendingIntent? = { null },
+    /** Called before ringing changes the alarm volume, so nothing else saves or restores it meanwhile. */
+    private val beforeRinging: () -> Unit = {},
 ) {
     private val manager = context.getSystemService(NotificationManager::class.java)
     private val audio = context.getSystemService(AudioManager::class.java)
@@ -94,6 +96,7 @@ class AlertRinger(
         val choice = if (loud) escalatedPrefs() else prefs()
         val withSound = choice.withSound(phoneSilenced = audio.ringerMode != AudioManager.RINGER_MODE_NORMAL)
         ensureChannel()
+        beforeRinging()
         ringingVolume(withSound, choice.sound)?.let(::raiseVolume) ?: restoreVolume()
         val open = OpenTarget.TEAM_ALERTS.pendingIntent(context)
         val text = if (place != null) context.getString(R.string.ringing_text, place) else context.getString(R.string.ringing_text_no_zone)

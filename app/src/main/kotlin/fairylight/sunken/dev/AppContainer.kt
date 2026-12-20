@@ -1,6 +1,7 @@
 package fairylight.sunken.dev
 
 import kotlinx.coroutines.flow.combine
+import fairylight.sunken.dev.team.AlarmPreview
 import fairylight.sunken.dev.team.TeamState
 import fairylight.sunken.dev.team.NotePoster
 import fairylight.sunken.dev.team.NoteCenter
@@ -259,6 +260,9 @@ class AppContainer(
     val noteCenter: NoteCenter by lazy {
         NoteCenter(NotePoster(context.applicationContext) { events.mode.value.event }, now = { clock.nowMillis() })
     }
+
+    /** The alert sound preview on the Alert sound page; stopped when an alert starts ringing. */
+    val alarmPreview: AlarmPreview by lazy { AlarmPreview(context.applicationContext) }
 
     /** How alerts ring on this phone; read by the ringer each time it starts ringing. */
     val alertPrefs: StateFlow<AlertPrefs> by lazy {

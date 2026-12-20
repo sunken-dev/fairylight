@@ -117,4 +117,39 @@ class AlarmPreviewTest {
         players.single().invokeErrorListener(android.media.MediaPlayer.MEDIA_ERROR_UNKNOWN, 0)
         assertFalse(preview.playing.value)
     }
+
+    @Test
+    fun an_alert_ringing_during_the_preview_keeps_its_volume_and_the_users_silent_volume_comes_back() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        shadowOf(context as android.app.Application).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        val audio = context.getSystemService(AudioManager::class.java)
+        audio.setStreamVolume(AudioManager.STREAM_ALARM, 0, 0)
+        val preview = AlarmPreview(context)
+        val ringer = AlertRinger(context, prefs = { AlertPrefs(sound = AlertSound.FULL_VOLUME) }, beforeRinging = preview::stop)
+        val max = audio.getStreamMaxVolume(AudioManager.STREAM_ALARM)
+
+        preview.play()
+        ringer.update(fairylight.core.MessageId(1), place = "Bar")
+        val whileRinging = audio.getStreamVolume(AudioManager.STREAM_ALARM)
+        preview.stop()
+        val afterPreviewEnded = audio.getStreamVolume(AudioManager.STREAM_ALARM)
+        ringer.update(null, place = null)
+
+        assertFalse("ringing stops the preview", preview.playing.value)
+        assertEquals(max, whileRinging)
+        assertEquals("the preview ending leaves the ringing alert's volume alone", max, afterPreviewEnded)
+        assertEquals(0, audio.getStreamVolume(AudioManager.STREAM_ALARM))
+    }
+
+    @Test
+    fun the_preview_leaves_an_alarm_volume_changed_while_it_played_alone() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val audio = context.getSystemService(AudioManager::class.java)
+        audio.setStreamVolume(AudioManager.STREAM_ALARM, 0, 0)
+        val preview = AlarmPreview(context)
+        preview.play()
+        audio.setStreamVolume(AudioManager.STREAM_ALARM, 5, 0)
+        preview.stop()
+        assertEquals(5, audio.getStreamVolume(AudioManager.STREAM_ALARM))
+    }
 }
