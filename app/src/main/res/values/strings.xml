@@ -680,7 +680,7 @@
     <string name="note_status_guest_mode">%1$s is in guest mode</string>
     <string name="history_cancelled">Cancelled by the guest</string>
     <string name="guest_im_okay">I\'m okay now</string>
-    <string name="guest_okay_title">Tell the team you\'re okay?</string>
+    <string name="guest_okay_title">Are you okay?</string>
     <string name="guest_okay_text">Your alert ends and nobody comes looking for you.</string>
     <string name="guest_okay_confirm">I\'m okay</string>
     <string name="guest_being_found">Someone from the team is finding you.</string>

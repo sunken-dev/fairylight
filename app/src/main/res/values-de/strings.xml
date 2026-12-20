@@ -679,7 +679,7 @@
     <string name="note_status_guest_mode">%1$s ist im Gäste-Modus</string>
     <string name="history_cancelled">Vom Gast abgesagt</string>
     <string name="guest_im_okay">Mir geht\'s wieder gut</string>
-    <string name="guest_okay_title">Dem Team sagen, dass alles okay ist?</string>
+    <string name="guest_okay_title">Geht es dir gut?</string>
     <string name="guest_okay_text">Dein Alarm endet und niemand sucht mehr nach dir.</string>
     <string name="guest_okay_confirm">Alles okay</string>
     <string name="guest_being_found">Jemand aus dem Team sucht dich gerade.</string>

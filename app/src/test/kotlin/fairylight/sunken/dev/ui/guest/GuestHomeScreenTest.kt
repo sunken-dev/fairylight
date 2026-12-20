@@ -988,7 +988,7 @@ class GuestHomeScreenTest {
         show(state(GuestPhase.SENT), onImOkay = { okay++ })
         rule.onNodeWithText("I'm okay now").performScrollTo().performClick()
         assertEquals(0, okay)
-        rule.onNodeWithText("Tell the team you're okay?").assertIsDisplayed()
+        rule.onNodeWithText("Are you okay?").assertIsDisplayed()
         rule.onNodeWithText("I'm okay").performClick()
         assertEquals(1, okay)
     }
