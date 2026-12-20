@@ -98,7 +98,8 @@ fun SetupGuideContent(
             turnTo(currentPage)
         }
     }
-    val inView = pages[pager.currentPage.coerceIn(pages.indices)]
+    // The page a swipe ended on: the step count and the bottom button do not change mid-drag.
+    val inView = pages[pager.settledPage.coerceIn(pages.indices)]
     val stepNumber = steps.indexOf(inView) + 1
     val previousLabel = stringResource(R.string.setup_previous_step)
     val nextLabel = stringResource(R.string.setup_next_step)

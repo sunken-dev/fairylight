@@ -1,5 +1,6 @@
 package fairylight.sunken.dev.ui.setup
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -160,6 +161,21 @@ class SetupScreenTest {
         rule.onNodeWithText("Battery").assertIsDisplayed()
         rule.onNodeWithText("Allow").performClick()
         assertEquals(listOf("primary"), calls)
+    }
+
+    @Test
+    fun the_bottom_button_keeps_its_label_while_the_finger_is_still_down() {
+        showStep(SetupStep.BATTERY)
+
+        rule.onNodeWithTag(PAGES).performTouchInput {
+            down(center)
+            repeat(7) { moveBy(Offset(width / 10f, 0f)) }
+        }
+        rule.waitForIdle()
+
+        rule.onNodeWithText("Allow").assertIsDisplayed()
+        rule.onNodeWithText("Go to step 3").assertDoesNotExist()
+        rule.onNodeWithTag(PAGES).performTouchInput { up() }
     }
 
     @Test
