@@ -32,6 +32,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.unit.height
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import fairylight.sunken.dev.ui.theme.FairylightTheme
 import org.junit.Assert.assertEquals
@@ -311,5 +313,35 @@ class BulbButtonTest {
         val bounds = bulb().fetchSemanticsNode().boundsInRoot
         val density = rule.density.density
         assertEquals(true, bounds.height / density >= 300f && bounds.width / density > 280f)
+    }
+
+    private fun showIn(height: androidx.compose.ui.unit.Dp?) {
+        rule.setContent {
+            FairylightTheme {
+                Box(if (height == null) Modifier.verticalScroll(rememberScrollState()) else Modifier.height(height)) {
+                    BulbButton(onTriggered = {}, enabled = true, caption = { androidx.compose.material3.Text("Hold to alert") })
+                }
+            }
+        }
+    }
+
+    @Test
+    fun with_room_the_firefly_has_its_full_size() {
+        showIn(null)
+
+        val bounds = rule.onNodeWithContentDescription(label).getBoundsInRoot()
+        val caption = rule.onNodeWithText("Hold to alert", useUnmergedTree = true).getBoundsInRoot()
+        assertEquals("280 dp of firefly above the caption", 280f, (caption.top - bounds.top).value, 0.5f)
+        assertEquals(bounds.bottom.value, caption.bottom.value, 0.5f)
+    }
+
+    @Test
+    fun a_lower_room_makes_the_firefly_smaller_and_keeps_the_caption_whole() {
+        showIn(200.dp)
+
+        val bounds = rule.onNodeWithContentDescription(label).getBoundsInRoot()
+        val caption = rule.onNodeWithText("Hold to alert", useUnmergedTree = true).getBoundsInRoot()
+        assertEquals(200f, (bounds.bottom - bounds.top).value, 0.5f)
+        assertEquals("the caption ends at the bottom of the room", bounds.bottom.value, caption.bottom.value, 0.5f)
     }
 }
