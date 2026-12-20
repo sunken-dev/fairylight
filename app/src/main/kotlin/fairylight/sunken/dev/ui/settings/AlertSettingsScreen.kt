@@ -3,6 +3,25 @@ package fairylight.sunken.dev.ui.settings
 import androidx.compose.ui.draw.alpha
 import androidx.compose.material3.Surface
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -50,7 +69,11 @@ fun AlertSettingsScreen(
     onUseAppSound: () -> Unit,
     onUsePhoneSound: () -> Unit,
     onPickSound: () -> Unit,
+    previewPlaying: Boolean,
+    previewProgress: () -> Float,
     onPreviewAppSound: () -> Unit,
+    /** The preview has played to its end, also when the player never reports so itself. */
+    onPreviewEnded: () -> Unit,
     onBack: () -> Unit,
     /** Set when tonight's organizer decided how alerts ring; says so above the options. */
     ruleNote: String? = null,
@@ -102,9 +125,7 @@ fun AlertSettingsScreen(
                 val custom = prefs.soundUri != null && prefs.soundUri != AlertPrefs.PHONE_ALARM
                 Column(Modifier.selectableGroup()) {
                     SoundRow(stringResource(R.string.alert_tone_app), selected = prefs.soundUri == null, enabled = canPick, onClick = onUseAppSound) {
-                        IconButton(onClick = onPreviewAppSound, enabled = canPick) {
-                            Icon(Icons.Filled.PlayArrow, contentDescription = stringResource(R.string.alert_tone_app_play))
-                        }
+                        PlayStopButton(playing = previewPlaying && canPick, progress = previewProgress, enabled = canPick, onClick = onPreviewAppSound, onEnded = onPreviewEnded)
                     }
                     SoundRow(stringResource(R.string.alert_tone_phone), selected = prefs.soundUri == AlertPrefs.PHONE_ALARM, enabled = canPick, onClick = onUsePhoneSound)
                     // The phone's own picker lists every alarm sound and plays it on selection.
@@ -135,12 +156,59 @@ private fun SoundRow(label: String, selected: Boolean, enabled: Boolean, onClick
         Modifier.fillMaxWidth()
             .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onClick)
             .heightIn(min = 48.dp)
-            .padding(start = 16.dp, end = 4.dp)
+            .padding(start = 16.dp, end = 12.dp)
             .alpha(if (enabled) 1f else 0.38f),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         RadioButton(selected = selected, onClick = null, enabled = enabled)
         Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f).padding(start = 12.dp))
         trailing()
+    }
+}
+
+/**
+ * A round play button that becomes a stop button while the sound plays; a ring around it fills as
+ * the sound plays, and [onEnded] is called once it is full.
+ */
+@Composable
+private fun PlayStopButton(playing: Boolean, progress: () -> Float, enabled: Boolean, onClick: () -> Unit, onEnded: () -> Unit) {
+    val shown = remember { mutableFloatStateOf(0f) }
+    val ended by rememberUpdatedState(onEnded)
+    LaunchedEffect(playing) {
+        shown.floatValue = 0f
+        while (playing) {
+            val played = progress()
+            if (played >= 1f) {
+                ended()
+                break
+            }
+            shown.floatValue = played
+            withFrameNanos { }
+        }
+    }
+    val label = stringResource(if (playing) R.string.alert_tone_app_stop else R.string.alert_tone_app_play)
+    val primary = MaterialTheme.colorScheme.primary
+    val track = MaterialTheme.colorScheme.outlineVariant
+    Box(
+        Modifier.size(48.dp)
+            .clip(CircleShape)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(Modifier.size(48.dp)) {
+            val stroke = 3.dp.toPx()
+            val inset = stroke / 2
+            val arc = Size(size.width - stroke, size.height - stroke)
+            drawCircle(track, style = Stroke(stroke), radius = arc.width / 2)
+            drawArc(primary, startAngle = -90f, sweepAngle = 360f * shown.floatValue, useCenter = false, topLeft = Offset(inset, inset), size = arc, style = Stroke(stroke, cap = StrokeCap.Butt))
+        }
+        Box(Modifier.size(36.dp).clip(CircleShape).background(primary), contentAlignment = Alignment.Center) {
+            if (playing) {
+                Box(Modifier.size(14.dp).clip(RoundedCornerShape(2.dp)).background(MaterialTheme.colorScheme.onPrimary))
+            } else {
+                Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(22.dp))
+            }
+        }
     }
 }

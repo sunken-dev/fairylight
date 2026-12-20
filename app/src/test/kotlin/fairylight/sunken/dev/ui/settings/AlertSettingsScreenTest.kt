@@ -16,6 +16,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Assert.assertTrue
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.assertHeightIsEqualTo
+import androidx.compose.ui.test.assertWidthIsEqualTo
+import androidx.compose.ui.unit.dp
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -26,7 +29,7 @@ class AlertSettingsScreenTest {
 
     private val calls = mutableListOf<String>()
 
-    private fun show(prefs: AlertPrefs) {
+    private fun show(prefs: AlertPrefs, previewPlaying: Boolean = false, previewProgress: Float = 0.5f) {
         rule.setContent {
             FairylightTheme {
                 AlertSettingsScreen(
@@ -37,7 +40,10 @@ class AlertSettingsScreenTest {
                     onPickSound = { calls += "pick" },
                     onUseAppSound = { calls += "app sound" },
                     onUsePhoneSound = { calls += "phone sound" },
+                    previewPlaying = previewPlaying,
+                    previewProgress = { previewProgress },
                     onPreviewAppSound = { calls += "preview" },
+                    onPreviewEnded = { calls += "preview ended" },
                     onBack = {},
                 )
             }
@@ -73,6 +79,28 @@ class AlertSettingsScreenTest {
     }
 
     @Test
+    fun the_play_button_becomes_a_stop_button_while_the_sound_plays() {
+        rule.mainClock.autoAdvance = false
+        show(AlertPrefs(), previewPlaying = true)
+        rule.onNodeWithContentDescription("Play the Fairylight sound").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Stop the Fairylight sound").performScrollTo().performClick()
+        assertEquals(listOf("preview"), calls)
+    }
+
+    @Test
+    fun the_play_button_is_a_48_dp_circle() {
+        show(AlertPrefs())
+        rule.onNodeWithContentDescription("Play the Fairylight sound").assertWidthIsEqualTo(48.dp).assertHeightIsEqualTo(48.dp)
+    }
+
+    @Test
+    fun the_stop_button_has_the_same_size_as_the_play_button() {
+        rule.mainClock.autoAdvance = false
+        show(AlertPrefs(), previewPlaying = true)
+        rule.onNodeWithContentDescription("Stop the Fairylight sound").assertWidthIsEqualTo(48.dp).assertHeightIsEqualTo(48.dp)
+    }
+
+    @Test
     fun a_chosen_sound_shows_its_name() {
         show(AlertPrefs(soundUri = "content://media/internal/audio/media/11"))
         rule.onNode(hasText("Bright morning", substring = true) and isSelected()).assertExists()
@@ -82,5 +110,12 @@ class AlertSettingsScreenTest {
     fun the_sound_cannot_be_picked_when_alerts_only_vibrate() {
         show(AlertPrefs(sound = AlertSound.VIBRATE_ONLY))
         rule.onNodeWithText("Phone's alarm sound").performScrollTo().assertIsNotEnabled()
+    }
+
+    @Test
+    fun a_preview_that_has_played_to_its_end_is_ended() {
+        show(AlertPrefs(), previewPlaying = true, previewProgress = 1f)
+        rule.waitForIdle()
+        assertEquals(listOf("preview ended"), calls)
     }
 }

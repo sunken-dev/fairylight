@@ -1,5 +1,6 @@
 package fairylight.sunken.dev.team
 
+import fairylight.core.MessageId
 import fairylight.core.team.TeamAlert
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
@@ -12,6 +13,9 @@ import kotlinx.coroutines.flow.flowOf
 
 /** After this long without anyone coming, a call rings every team phone again, louder (spec: Escalation). */
 const val ESCALATE_AFTER_MILLIS = 120_000L
+
+/** How long "Mute 1 min" keeps this phone quiet for one alert. */
+const val MUTE_MILLIS = 60_000L
 
 /** A call that arrives already old (its age is not signed) still rings normally this long before it escalates. */
 const val MIN_RING_BEFORE_ESCALATION_MILLIS = 30_000L
@@ -44,14 +48,25 @@ fun ringPlan(alerts: List<TeamAlert>, monoNow: Long, busy: Boolean): RingPlan? {
 }
 
 /**
+ * The muted alert a phone that rings for nothing else shows quietly, so a locked phone still shows
+ * it is open: the newest one in [muted] that still needs someone, unless [silenced] here.
+ */
+fun mutedAlert(alerts: List<TeamAlert>, muted: Set<MessageId>, silenced: Set<MessageId>): TeamAlert? =
+    alerts.filter { it.rings && it.id in muted && it.id !in silenced }.maxByOrNull { it.arrivedAtMillis }
+
+/**
  * The longest a ringing phone waits before checking for an escalation again. Coroutine delays stop
  * while the phone is in deep sleep, but the monotonic clock goes on, so long waits could end late.
  */
 const val ESCALATION_RECHECK_MILLIS = 10_000L
 
-/** [ringPlan] for the calls as they change, re-checked by the next escalation at the latest every [ESCALATION_RECHECK_MILLIS]; nothing runs while no call rings. */
-fun ringPlans(alerts: Flow<List<TeamAlert>>, busy: Flow<Boolean>, now: () -> Long): Flow<RingPlan?> =
-    combine(alerts, busy) { list, isBusy -> list to isBusy }
+/**
+ * [ringPlan] for the calls as they change, re-checked by the next escalation at the latest every
+ * [ESCALATION_RECHECK_MILLIS]; nothing runs while no call rings. Calls in [silenced] never ring on
+ * this phone, whatever the other phones do.
+ */
+fun ringPlans(alerts: Flow<List<TeamAlert>>, busy: Flow<Boolean>, silenced: Flow<Set<MessageId>>, now: () -> Long): Flow<RingPlan?> =
+    combine(alerts, busy, silenced) { list, isBusy, quiet -> list.filter { it.id !in quiet } to isBusy }
         .flatMapLatest { (list, isBusy) ->
             if (list.none { it.rings }) {
                 flowOf<RingPlan?>(null)

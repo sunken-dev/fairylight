@@ -38,6 +38,10 @@ data class TeamUi(
     val batteries: Map<Long, BatteryLevel> = emptyMap(),
     /** The message waiting for its undo window: its card shows it as pending. */
     val held: Held? = null,
+    /** Alerts muted on this phone for a minute, with when each mute ends on the monotonic clock [monoNow]. */
+    val muted: Map<MessageId, Long> = emptyMap(),
+    /** The alert this phone rings for now (see ringPlan); null while it rings for none. */
+    val ringingHere: MessageId? = null,
 ) {
     fun wallTimeOf(monoMillis: Long): Long = wallNow - (monoNow - monoMillis)
 
@@ -49,6 +53,8 @@ data class TeamUi(
 data class TeamActions(
     val imComing: (MessageId) -> Unit = {},
     val resolve: (MessageId) -> Unit = {},
+    /** Stops this phone ringing for one alert for a minute. */
+    val mute: (MessageId) -> Unit = {},
     val report: (who: String?, zone: ZoneId, note: String?) -> Unit = { _, _, _ -> },
     val setMyZone: (ZoneId) -> Unit = {},
     val broadcast: (String) -> Unit = {},

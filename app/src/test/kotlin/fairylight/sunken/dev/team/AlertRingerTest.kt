@@ -5,6 +5,12 @@ import android.app.Notification
 import android.app.NotificationManager
 import android.media.AudioAttributes
 import android.media.AudioManager
+import android.media.MediaPlayer
+import android.media.RingtoneManager
+import android.net.Uri
+import android.os.Looper
+import org.robolectric.shadows.ShadowMediaPlayer
+import org.robolectric.shadows.util.DataSource
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import androidx.test.core.app.ApplicationProvider
@@ -23,41 +29,301 @@ class AlertRingerTest {
     private val manager = app.getSystemService(NotificationManager::class.java)
     private val ringer = AlertRinger(app)
 
+    private val phoneAlarm = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+    private val chosen = Uri.parse("content://media/internal/audio/media/11")
+    private val players = mutableListOf<ShadowMediaPlayer>()
+    private val media = mutableListOf<MediaPlayer>()
+
     @Before
     fun grant() {
         shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
     }
 
+    @Before
+    fun soundsCanBeLoaded() {
+        ShadowMediaPlayer.setCreateListener { player, shadow ->
+            media += player
+            players += shadow
+        }
+        for (uri in listOf(AlertRinger.appSound(app), phoneAlarm, chosen)) {
+            ShadowMediaPlayer.addMediaInfo(DataSource.toDataSource(app, uri), ShadowMediaPlayer.MediaInfo(2000, 0))
+        }
+    }
+
+    /** The alert sound playing now, or null. */
+    private fun sound(): ShadowMediaPlayer? = players.lastOrNull()?.takeIf { it.state != ShadowMediaPlayer.State.END }
+
+    private fun idle() = shadowOf(Looper.getMainLooper()).idle()
+
     @Test
-    fun rings_insistently_on_an_alarm_channel() {
+    fun rings_insistently_with_a_notification_that_only_vibrates() {
         ringer.update(MessageId(1), place = "Bar")
         val posted = shadowOf(manager).allNotifications.single()
         assertTrue("repeats until stopped", posted.flags and Notification.FLAG_INSISTENT != 0)
         assertEquals(Notification.CATEGORY_ALARM, posted.category)
         val channel = manager.getNotificationChannel(posted.channelId)
         assertEquals(NotificationManager.IMPORTANCE_HIGH, channel.importance)
-        assertEquals(AudioAttributes.USAGE_ALARM, channel.audioAttributes.usage)
-        assertEquals("by default the app's own alarm sound", AlertRinger.appSound(app), channel.sound)
+        assertNull("the app plays the sound itself, so it never plays twice", channel.sound)
         assertTrue(channel.shouldVibrate())
         assertTrue(shadowOf(posted).contentText.toString().contains("Bar"))
     }
 
     @Test
-    fun vibrate_only_rings_on_a_channel_without_sound() {
-        AlertRinger(app, prefs = { AlertPrefs(sound = AlertSound.VIBRATE_ONLY) }).update(MessageId(1), place = "Bar")
-        val channel = manager.getNotificationChannel(shadowOf(manager).allNotifications.single().channelId)
-        assertNull(channel.sound)
+    fun plays_the_apps_own_sound_as_an_alarm_in_a_loop() {
+        ringer.update(MessageId(1), place = "Bar")
+        idle()
+        val sound = sound()!!
+        assertEquals(AlertRinger.appSound(app), sound.sourceUri)
+        assertEquals(AudioAttributes.USAGE_ALARM, sound.audioAttributes.usage)
+        assertTrue(media.last().isLooping)
+        assertEquals(ShadowMediaPlayer.State.STARTED, sound.state)
+        assertEquals(AudioAttributes.USAGE_ALARM, shadowOf(app.getSystemService(AudioManager::class.java)).lastAudioFocusRequest.audioFocusRequest.audioAttributes.usage)
+    }
+
+    @Test
+    fun the_sound_stops_on_every_way_ringing_ends() {
+        val audio = shadowOf(app.getSystemService(AudioManager::class.java))
+        ringer.update(MessageId(1), place = "Bar")
+        ringer.update(null, place = null)
+        assertNull("nobody needs to ring", sound())
+        assertNotNull(audio.lastAbandonedAudioFocusRequest)
+
+        ringer.update(MessageId(2), place = "Bar")
+        ringer.stop()
+        assertNull("the service ends", sound())
+    }
+
+    @Test
+    fun a_new_alert_starts_the_sound_again_and_one_shown_again_keeps_it_going() {
+        ringer.update(MessageId(1), place = "Bar")
+        val first = sound()
+        ringer.update(MessageId(2), place = "Garden")
+        val second = sound()
+        ringer.update(MessageId(1), place = "Bar")
+
+        assertTrue(first !== second)
+        assertTrue(second === sound())
+    }
+
+    @Test
+    fun a_sound_that_cannot_be_opened_falls_back_to_the_apps_own_sound() {
+        val missing = Uri.parse("content://media/internal/audio/media/99")
+        ShadowMediaPlayer.addException(DataSource.toDataSource(app, missing), java.io.IOException("gone"))
+        AlertRinger(app, prefs = { AlertPrefs(soundUri = missing.toString()) }).update(MessageId(1), place = null)
+        assertEquals(AlertRinger.appSound(app), sound()!!.sourceUri)
+    }
+
+    @Test
+    fun a_sound_that_fails_while_playing_falls_back_to_the_apps_own_sound_and_then_to_the_notification() {
+        AlertRinger(app, prefs = { AlertPrefs(soundUri = chosen.toString()) }).update(MessageId(1), place = "Bar")
+        players.single().invokeErrorListener(MediaPlayer.MEDIA_ERROR_UNKNOWN, 0)
+        assertEquals(AlertRinger.appSound(app), sound()!!.sourceUri)
+        sound()!!.invokeErrorListener(MediaPlayer.MEDIA_ERROR_UNKNOWN, 0)
+
+        assertNull("the app plays nothing, so the sound is never heard twice", sound())
+        val posted = shadowOf(manager).allNotifications.single()
+        assertEquals("Android plays the chosen sound instead", chosen, manager.getNotificationChannel(posted.channelId).sound)
+        assertEquals("it rings, not only updates", 0, posted.flags and Notification.FLAG_ONLY_ALERT_ONCE)
+        assertTrue(posted.flags and Notification.FLAG_INSISTENT != 0)
+        assertTrue(shadowOf(posted).contentText.toString().contains("Bar"))
+    }
+
+    @Test
+    fun the_notification_carries_the_sound_when_the_app_sound_fails_and_cannot_start_again() {
+        val ringer = AlertRinger(app, prefs = { AlertPrefs(soundUri = chosen.toString()) })
+        ringer.update(MessageId(1), place = null)
+        refuseAudioFocus()
+        players.single().invokeErrorListener(MediaPlayer.MEDIA_ERROR_UNKNOWN, 0)
+        assertNull(sound())
+        assertEquals(chosen, manager.getNotificationChannel(shadowOf(manager).allNotifications.single().channelId).sound)
+    }
+
+    @Test
+    fun a_sound_failing_after_ringing_stopped_posts_nothing() {
+        ringer.update(MessageId(1), place = null)
+        val failing = players.single()
+        ringer.update(null, place = null)
+        failing.invokeErrorListener(MediaPlayer.MEDIA_ERROR_UNKNOWN, 0)
+        assertTrue(shadowOf(manager).allNotifications.isEmpty())
+    }
+
+    @Test
+    fun the_old_vibrate_only_channel_is_removed() {
+        manager.createNotificationChannel(android.app.NotificationChannel("alerts_vibrate", "old", NotificationManager.IMPORTANCE_HIGH))
+        AlertRinger(app).update(MessageId(1), place = null)
+        assertEquals(listOf(shadowOf(manager).allNotifications.single().channelId), manager.notificationChannels.map { it.id })
+    }
+
+    private fun refuseAudioFocus() =
+        shadowOf(app.getSystemService(AudioManager::class.java)).setNextFocusRequestResponse(AudioManager.AUDIOFOCUS_REQUEST_FAILED)
+
+    @Test
+    fun when_android_refuses_audio_focus_the_notification_rings_with_the_sound_instead() {
+        refuseAudioFocus()
+        ringer.update(MessageId(1), place = "Bar")
+        val posted = shadowOf(manager).allNotifications.single()
+        val channel = manager.getNotificationChannel(posted.channelId)
+        assertNull("the app plays nothing, so the sound is never heard twice", sound())
+        assertEquals(AlertRinger.appSound(app), channel.sound)
+        assertEquals(AudioAttributes.USAGE_ALARM, channel.audioAttributes.usage)
+        assertEquals(NotificationManager.IMPORTANCE_HIGH, channel.importance)
         assertTrue(channel.shouldVibrate())
+        assertTrue("repeats until stopped", posted.flags and Notification.FLAG_INSISTENT != 0)
+    }
+
+    @Test
+    fun the_notification_carries_the_chosen_sound_when_the_app_may_not_play_it() {
+        refuseAudioFocus()
+        var uri = AlertPrefs.PHONE_ALARM
+        val ringer = AlertRinger(app, prefs = { AlertPrefs(soundUri = uri) })
+        ringer.update(MessageId(1), place = null)
+        val phoneChannel = shadowOf(manager).allNotifications.single().channelId
+        assertEquals(phoneAlarm, manager.getNotificationChannel(phoneChannel).sound)
+        ringer.update(null, place = null)
+
+        refuseAudioFocus()
+        uri = chosen.toString()
+        ringer.update(MessageId(2), place = null)
+
+        assertEquals(chosen, manager.getNotificationChannel(shadowOf(manager).allNotifications.single().channelId).sound)
+        assertNull("the channel of the earlier sound is removed", manager.getNotificationChannel(phoneChannel))
+    }
+
+    @Test
+    fun the_notification_rings_with_the_sound_when_no_sound_can_start_in_the_app() {
+        ShadowMediaPlayer.addException(DataSource.toDataSource(app, AlertRinger.appSound(app)), java.io.IOException("unreadable"))
+        ringer.update(MessageId(1), place = null)
+        assertNull(sound())
+        assertEquals(AlertRinger.appSound(app), manager.getNotificationChannel(shadowOf(manager).allNotifications.single().channelId).sound)
+        assertNotNull("the focus asked for is given back", shadowOf(app.getSystemService(AudioManager::class.java)).lastAbandonedAudioFocusRequest)
+    }
+
+    @Test
+    fun with_audio_focus_the_app_plays_and_the_notification_only_vibrates() {
+        ringer.update(MessageId(1), place = null)
+        assertNotNull(sound())
+        assertNull(manager.getNotificationChannel(shadowOf(manager).allNotifications.single().channelId).sound)
+    }
+
+    @Test
+    fun the_ringing_notification_offers_mute_for_the_alert_it_rings_for() {
+        val asked = mutableListOf<MessageId>()
+        val intent = android.app.PendingIntent.getBroadcast(app, 0, android.content.Intent("mute"), android.app.PendingIntent.FLAG_IMMUTABLE)
+        AlertRinger(app, muteIntent = { asked += it; intent }).update(MessageId(7), place = "Bar")
+        val action = shadowOf(manager).allNotifications.single().actions.single()
+        assertEquals("Mute 1 min", action.title.toString())
+        assertEquals(intent, action.actionIntent)
+        assertEquals(listOf(MessageId(7)), asked)
+    }
+
+    @Test
+    fun a_muted_alert_rings_with_sound_again_after_another_alert_rang_meanwhile() {
+        val muted = MessageId(2)
+        val other = MessageId(1)
+        ringer.update(muted, place = "Bar")
+        val first = shadowOf(manager).allNotifications.single()
+        ringer.update(muted, place = "Bar", quiet = setOf(muted))
+        val mutingDidNotAlert = shadowOf(manager).allNotifications.single() === first
+        ringer.update(other, place = "Garden", quiet = setOf(muted))
+        ringer.update(other, place = "Garden")
+
+        ringer.update(muted, place = "Bar")
+
+        assertTrue("the alert still shown while Mute is tapped is not posted again", mutingDidNotAlert)
+        assertEquals(0, shadowOf(manager).allNotifications.single().flags and Notification.FLAG_ONLY_ALERT_ONCE)
+    }
+
+    @Test
+    fun a_muted_alert_stays_in_the_notifications_quietly_with_its_place_and_when_it_rings_again() {
+        val audio = app.getSystemService(AudioManager::class.java)
+        audio.setStreamVolume(AudioManager.STREAM_ALARM, 2, 0)
+        val ringer = AlertRinger(app, prefs = { AlertPrefs(sound = AlertSound.FULL_VOLUME) })
+        ringer.update(MessageId(1), place = "Bar")
+        val ringsAgainAt = 1_700_000_000_000L
+
+        ringer.showMuted(MessageId(1), place = "Bar", teammate = null, ringsAgainAt = ringsAgainAt)
+
+        val posted = shadowOf(manager).allNotifications.single()
+        val text = shadowOf(posted).contentText.toString()
+        assertTrue(text, text.contains("Bar") && text.contains("Muted here"))
+        assertTrue(text, text.contains(android.text.format.DateFormat.getTimeFormat(app).format(java.util.Date(ringsAgainAt))))
+        assertEquals("no repeating vibration", 0, posted.flags and Notification.FLAG_INSISTENT)
+        assertEquals("silent: no sound or vibration", Notification.GROUP_ALERT_SUMMARY, posted.groupAlertBehavior)
+        assertNotNull(posted.group)
+        assertNull("the app's sound stops", sound())
+        assertEquals("the volume goes back", 2, audio.getStreamVolume(AudioManager.STREAM_ALARM))
+        assertNull(posted.actions)
+    }
+
+    @Test
+    fun a_muted_alert_rings_with_sound_again_when_its_minute_is_over() {
+        ringer.update(MessageId(1), place = "Bar")
+        ringer.showMuted(MessageId(1), place = "Bar", teammate = null, ringsAgainAt = 0)
+
+        ringer.update(MessageId(1), place = "Bar")
+
+        val posted = shadowOf(manager).allNotifications.single()
+        assertTrue(posted.flags and Notification.FLAG_INSISTENT != 0)
+        assertEquals(0, posted.flags and Notification.FLAG_ONLY_ALERT_ONCE)
+        assertNotNull(sound())
+    }
+
+    @Test
+    fun a_muted_alert_shown_again_is_not_posted_again() {
+        ringer.showMuted(MessageId(1), place = "Bar", teammate = null, ringsAgainAt = 60_000)
+        val first = shadowOf(manager).allNotifications.single()
+        ringer.showMuted(MessageId(1), place = "Bar", teammate = null, ringsAgainAt = 60_001)
+        assertTrue(shadowOf(manager).allNotifications.single() === first)
+    }
+
+    @Test
+    fun the_quiet_notification_of_a_muted_alert_goes_when_nothing_is_left_to_show() {
+        ringer.showMuted(MessageId(1), place = null, teammate = "Kim", ringsAgainAt = 0)
+        assertTrue(shadowOf(shadowOf(manager).allNotifications.single()).contentTitle.toString().contains("Kim"))
+
+        ringer.update(null, place = null)
+
+        assertTrue(shadowOf(manager).allNotifications.isEmpty())
+    }
+
+    @Test
+    fun an_alert_shown_again_without_having_been_quiet_does_not_ring_twice() {
+        ringer.update(MessageId(2), place = "Bar")
+        ringer.update(MessageId(1), place = "Garden")
+        ringer.update(MessageId(2), place = "Bar")
+        assertTrue(shadowOf(manager).allNotifications.single().flags and Notification.FLAG_ONLY_ALERT_ONCE != 0)
+    }
+
+    @Test
+    fun without_a_mute_intent_the_ringing_notification_has_no_action() {
+        ringer.update(MessageId(1), place = "Bar")
+        assertNull(shadowOf(manager).allNotifications.single().actions)
+    }
+
+    @Test
+    fun vibrate_only_plays_no_sound() {
+        AlertRinger(app, prefs = { AlertPrefs(sound = AlertSound.VIBRATE_ONLY) }).update(MessageId(1), place = "Bar")
+        assertEquals(1, shadowOf(manager).allNotifications.size)
+        assertNull(sound())
     }
 
     @Test
     fun a_silenced_phone_only_vibrates_unless_alerts_may_ring_in_silent_mode() {
         app.getSystemService(AudioManager::class.java).ringerMode = AudioManager.RINGER_MODE_SILENT
         AlertRinger(app, prefs = { AlertPrefs(ringWhenSilent = false) }).update(MessageId(1), place = null)
-        assertNull(manager.getNotificationChannel(shadowOf(manager).allNotifications.single().channelId).sound)
-        manager.cancelAll()
+        assertNull(sound())
         AlertRinger(app, prefs = { AlertPrefs(ringWhenSilent = true) }).update(MessageId(2), place = null)
-        assertNotNull(manager.getNotificationChannel(shadowOf(manager).allNotifications.single().channelId).sound)
+        assertNotNull(sound())
+    }
+
+    @Test
+    fun switching_to_vibrate_only_while_ringing_stops_the_sound() {
+        var prefs = AlertPrefs()
+        val ringer = AlertRinger(app, prefs = { prefs })
+        ringer.update(MessageId(1), place = null)
+        prefs = AlertPrefs(sound = AlertSound.VIBRATE_ONLY)
+        ringer.update(MessageId(2), place = null)
+        assertNull(sound())
     }
 
     @Test
@@ -72,27 +338,36 @@ class AlertRingerTest {
     }
 
     @Test
-    fun a_chosen_sound_rings_on_its_own_channel_and_the_old_one_goes() {
-        val first = android.net.Uri.parse("content://media/internal/audio/media/11")
-        val second = android.net.Uri.parse("content://media/internal/audio/media/12")
-        var uri = first.toString()
-        val ringer = AlertRinger(app, prefs = { AlertPrefs(soundUri = uri) })
+    fun alarm_volume_at_zero_is_raised_to_the_lowest_step_while_ringing_and_restored() {
+        val audio = app.getSystemService(AudioManager::class.java)
+        audio.setStreamVolume(AudioManager.STREAM_ALARM, 0, 0)
+        val ringer = AlertRinger(app, prefs = { AlertPrefs(sound = AlertSound.ALARM_VOLUME) })
         ringer.update(MessageId(1), place = null)
-        val firstChannel = shadowOf(manager).allNotifications.single().channelId
-        assertEquals(first, manager.getNotificationChannel(firstChannel).sound)
-        ringer.update(null, place = null)
-        uri = second.toString()
+        assertEquals("Android plays no notification sound at volume 0", 1, audio.getStreamVolume(AudioManager.STREAM_ALARM))
         ringer.update(MessageId(2), place = null)
-        val secondChannel = shadowOf(manager).allNotifications.single().channelId
-        assertEquals(second, manager.getNotificationChannel(secondChannel).sound)
-        assertNull("the channel of the earlier sound is removed", manager.getNotificationChannel(firstChannel))
+        assertEquals("a second alert keeps it audible", 1, audio.getStreamVolume(AudioManager.STREAM_ALARM))
+        ringer.update(null, place = null)
+        assertEquals(0, audio.getStreamVolume(AudioManager.STREAM_ALARM))
+    }
+
+    @Test
+    fun vibrate_only_leaves_an_alarm_volume_of_zero_alone() {
+        val audio = app.getSystemService(AudioManager::class.java)
+        audio.setStreamVolume(AudioManager.STREAM_ALARM, 0, 0)
+        AlertRinger(app, prefs = { AlertPrefs(sound = AlertSound.VIBRATE_ONLY) }).update(MessageId(1), place = null)
+        assertEquals(0, audio.getStreamVolume(AudioManager.STREAM_ALARM))
+    }
+
+    @Test
+    fun a_chosen_sound_plays_instead() {
+        AlertRinger(app, prefs = { AlertPrefs(soundUri = chosen.toString()) }).update(MessageId(1), place = null)
+        assertEquals(chosen, sound()!!.sourceUri)
     }
 
     @Test
     fun the_phones_alarm_sound_can_be_chosen_instead() {
         AlertRinger(app, prefs = { AlertPrefs(soundUri = AlertPrefs.PHONE_ALARM) }).update(MessageId(1), place = null)
-        val channel = manager.getNotificationChannel(shadowOf(manager).allNotifications.single().channelId)
-        assertEquals(android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_ALARM), channel.sound)
+        assertEquals(phoneAlarm, sound()!!.sourceUri)
     }
 
     @Test
@@ -140,7 +415,7 @@ class AlertRingerTest {
         audio.setStreamVolume(AudioManager.STREAM_ALARM, 2, 0)
         val quiet = AlertPrefs(ringWhenSilent = false, sound = AlertSound.VIBRATE_ONLY)
         AlertRinger(app, prefs = { quiet }, escalatedPrefs = { quiet.escalatedWithin(null) }).update(MessageId(1), place = null, escalated = true)
-        assertNotNull(manager.getNotificationChannel(shadowOf(manager).allNotifications.single().channelId).sound)
+        assertNotNull(sound())
         assertEquals(audio.getStreamMaxVolume(AudioManager.STREAM_ALARM), audio.getStreamVolume(AudioManager.STREAM_ALARM))
     }
 
@@ -150,7 +425,8 @@ class AlertRingerTest {
         audio.setStreamVolume(AudioManager.STREAM_ALARM, 2, 0)
         val event = fairylight.core.event.EventInfo(fairylight.core.EventId(1), "Party", 0, 3_600_000, 1, listOf("Bar"), silentAlarms = true)
         AlertRinger(app, prefs = { AlertPrefs().within(event) }, escalatedPrefs = { AlertPrefs().escalatedWithin(event) }).update(MessageId(1), place = null, escalated = true)
-        assertNull(manager.getNotificationChannel(shadowOf(manager).allNotifications.single().channelId).sound)
+        assertEquals(1, shadowOf(manager).allNotifications.size)
+        assertNull(sound())
         assertEquals(2, audio.getStreamVolume(AudioManager.STREAM_ALARM))
     }
 
@@ -160,6 +436,15 @@ class AlertRingerTest {
         manager.cancelAll()
         ringer.update(MessageId(2), place = null)
         assertEquals(1, shadowOf(manager).allNotifications.size)
+    }
+
+    @Test
+    fun a_ringing_notification_left_from_before_a_restart_is_removed() {
+        AlertRinger(app).update(MessageId(1), place = "Bar")
+
+        AlertRinger(app)
+
+        assertTrue(shadowOf(manager).allNotifications.isEmpty())
     }
 
     @Test

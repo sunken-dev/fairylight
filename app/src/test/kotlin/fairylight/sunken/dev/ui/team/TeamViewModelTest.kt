@@ -105,6 +105,79 @@ class TeamViewModelTest {
     }
 
     @Test
+    fun resolved_silences_this_phone_at_once_and_undo_lets_it_ring_again() = runTest(dispatcher) {
+        val (session, _) = sessionWithNode(eventId = 7)
+        val vm = holdingViewModel(session, backgroundScope)
+        val call = fairylight.core.MessageId(9)
+
+        vm.resolve(call)
+        val silencedOnTap = session.silenced.value
+        vm.undo()
+        val afterUndo = session.silenced.value
+        vm.resolve(call)
+        advanceTimeBy(TeamViewModel.UNDO_MILLIS + 1)
+
+        assertEquals(setOf(call), silencedOnTap)
+        assertEquals(emptySet<fairylight.core.MessageId>(), afterUndo)
+        assertEquals("stays quiet once the resolution went out", setOf(call), session.silenced.value)
+        vm.viewModelScope.cancel()
+    }
+
+    @Test
+    fun mute_quiets_this_phone_for_the_alert_and_the_screen_shows_it() = runTest(dispatcher) {
+        val clock = MonotonicClock { testScheduler.currentTime }
+        val air = InMemoryAir()
+        val node = MeshNode(PeerId(1), air.radioFor(PeerId(1)), MeshStore(clock), backgroundScope)
+        val guest = MeshNode(PeerId(2), air.radioFor(PeerId(2)), MeshStore(clock), backgroundScope)
+        air.link(PeerId(1), PeerId(2))
+        val team = EventKeys.newEvent(EventInfo(EventId(8), "Party", 0, 10 * hour, 1, listOf("Bar")))
+        val session = TeamSession(team, node, backgroundScope, clock, reporterName = { "Kim" }, fallbackName = { "Team" }, memberId = 11L)
+        val vm = holdingViewModel(session, backgroundScope)
+        val shown = mutableListOf<TeamUi>()
+        backgroundScope.launch { vm.ui.collect { shown += it } }
+        runCurrent()
+        val call = guest.send(fairylight.core.GuestAlert(ZoneId(0)), EventId(8)).id
+        runCurrent()
+
+        vm.mute(call)
+        runCurrent()
+
+        assertEquals(mapOf(call to testScheduler.currentTime + fairylight.sunken.dev.team.MUTE_MILLIS), session.muted.value)
+        assertEquals(session.muted.value, shown.last().muted)
+        vm.viewModelScope.cancel()
+    }
+
+    @Test
+    fun the_screen_knows_which_alert_this_phone_rings_for() = runTest(dispatcher) {
+        val clock = MonotonicClock { testScheduler.currentTime }
+        val air = InMemoryAir()
+        val node = MeshNode(PeerId(1), air.radioFor(PeerId(1)), MeshStore(clock), backgroundScope)
+        val guest = MeshNode(PeerId(2), air.radioFor(PeerId(2)), MeshStore(clock), backgroundScope)
+        air.link(PeerId(1), PeerId(2))
+        val team = EventKeys.newEvent(EventInfo(EventId(8), "Party", 0, 10 * hour, 1, listOf("Bar")))
+        val session = TeamSession(team, node, backgroundScope, clock, reporterName = { "Kim" }, fallbackName = { "Team" }, memberId = 11L)
+        val vm = holdingViewModel(session, backgroundScope)
+        val shown = mutableListOf<TeamUi>()
+        backgroundScope.launch { vm.ui.collect { shown += it } }
+        vm.setBusy(true)
+        runCurrent()
+        val call = guest.send(fairylight.core.GuestAlert(ZoneId(0)), EventId(8)).id
+        runCurrent()
+        val whileBusy = shown.last().ringingHere
+
+        vm.setBusy(false)
+        runCurrent()
+        val whileFree = shown.last().ringingHere
+        vm.mute(call)
+        runCurrent()
+
+        assertEquals("a busy member's phone stays quiet for a new alert", null, whileBusy)
+        assertEquals(call, whileFree)
+        assertEquals("a muted alert does not ring here", null, shown.last().ringingHere)
+        vm.viewModelScope.cancel()
+    }
+
+    @Test
     fun undo_keeps_found_from_ever_going_out() = runTest(dispatcher) {
         val (session, node) = sessionWithNode(eventId = 4)
         val vm = holdingViewModel(session, backgroundScope)

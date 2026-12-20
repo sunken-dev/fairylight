@@ -6,6 +6,7 @@ import fairylight.core.MessageId
 import fairylight.core.MonotonicClock
 import fairylight.core.ZoneId
 import fairylight.sunken.dev.team.TeamSession
+import fairylight.sunken.dev.team.ringPlan
 import kotlinx.coroutines.delay
 import fairylight.core.ShownPublicAlert
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -60,7 +61,10 @@ class TeamViewModel(
         publicAlerts,
         session.network.devices,
         session.board.pinned,
-    ) { part, public, devices, pinned -> part.copy(publicAlerts = public, batteries = batteriesOf(devices), pinned = pinned) }
+        combine(session.muted, session.silenced, ::Pair),
+    ) { part, public, devices, pinned, (muted, silenced) ->
+        part.copy(publicAlerts = public, batteries = batteriesOf(devices), pinned = pinned, muted = muted, silenced = silenced)
+    }
 
     private val empty = TeamUi.EMPTY.copy(monoNow = clock.nowMillis(), wallNow = wallClock())
 
@@ -71,11 +75,12 @@ class TeamViewModel(
     private fun uiOf(session: TeamSession, myZone: StateFlow<ZoneId?>, clock: MonotonicClock, wallClock: () -> Long) =
         combine(session.inbox.alerts, session.sightings.entries, myZone, boardOf(session), ticks) { alerts, entries, zone, part, _ ->
         val wallNow = wallClock()
+        val monoNow = clock.nowMillis()
         TeamUi(
             alerts = alerts,
             sightings = entries.map { SightingRow(it, session.sightings.history(it)) },
             myZone = zone,
-            monoNow = clock.nowMillis(),
+            monoNow = monoNow,
             wallNow = wallNow,
             broadcasts = part.broadcasts,
             statuses = part.statuses,
@@ -86,6 +91,8 @@ class TeamViewModel(
             batteries = part.batteries,
             myMember = session.memberId,
             pinned = part.pinned,
+            muted = part.muted,
+            ringingHere = ringPlan(alerts.filter { it.id !in part.muted && it.id !in part.silenced }, monoNow, part.busy)?.alert?.id,
         )
     }
 
@@ -149,6 +156,8 @@ class TeamViewModel(
         val publicAlerts: List<ShownPublicAlert> = emptyList(),
         val batteries: Map<Long, fairylight.sunken.dev.team.BatteryLevel> = emptyMap(),
         val pinned: List<fairylight.core.team.PinnedMessage> = emptyList(),
+        val muted: Map<MessageId, Long> = emptyMap(),
+        val silenced: Set<MessageId> = emptySet(),
     )
 
     companion object {
@@ -166,12 +175,20 @@ class TeamViewModel(
         withSession { session -> session.imComing(alertId) }
     }
 
+    /** Only this phone goes quiet for the alert, for a minute. */
+    fun mute(alertId: MessageId) {
+        sessions.value?.mute(alertId)
+    }
+
     /**
      * Held back for [undoMillis] with an undo offer ([held], [undo]), then sent: a resolved call
-     * closes on every team phone and cannot be taken back, so a mis-tap must be undoable.
+     * closes on every team phone and cannot be taken back, so a mis-tap must be undoable. This
+     * phone stops ringing for it at once; an undo lets it ring again.
      */
     fun resolve(alertId: MessageId) {
-        hold(Held(HeldKind.RESOLVED, alertId)) { session -> session.resolve(alertId) }
+        val session = sessions.value ?: return
+        session.silence(alertId)
+        hold(Held(HeldKind.RESOLVED, alertId), onUndo = { session.ringAgain(alertId) }) { it.resolve(alertId) }
     }
 
     private val _held = MutableStateFlow<Held?>(null)
@@ -182,6 +199,7 @@ class TeamViewModel(
     private val holdLock = Any()
     private var holding: Job? = null
     private var heldSend: (suspend () -> Unit)? = null
+    private var heldUndo: () -> Unit = {}
 
     /** Keeps the held message from going out. */
     fun undo() {
@@ -190,10 +208,12 @@ class TeamViewModel(
             holding = null
             heldSend = null
             _held.value = null
+            heldUndo()
+            heldUndo = {}
         }
     }
 
-    private fun hold(held: Held, send: suspend (TeamSession) -> Unit) {
+    private fun hold(held: Held, onUndo: () -> Unit = {}, send: suspend (TeamSession) -> Unit) {
         val session = sessions.value ?: return
         val scope = sends ?: viewModelScope
         synchronized(holdLock) {
@@ -203,12 +223,14 @@ class TeamViewModel(
             heldSend?.let { earlier -> scope.launch { earlier() } }
             val thisSend: suspend () -> Unit = { send(session) }
             heldSend = thisSend
+            heldUndo = onUndo
             _held.value = held
             holding = scope.launch {
                 delay(undoMillis)
                 val due = synchronized(holdLock) {
                     if (heldSend !== thisSend) return@launch
                     heldSend = null
+                    heldUndo = {}
                     holding = null
                     _held.value = null
                     thisSend

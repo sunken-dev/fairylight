@@ -38,11 +38,16 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.flow.first
 import java.security.SecureRandom
 import kotlin.random.Random
 import kotlin.random.asKotlinRandom
@@ -79,6 +84,8 @@ class TeamSession(
     private val onBusy: suspend (Boolean) -> Unit = {},
     /** This phone's battery for its heartbeat; null when unknown or not shared (Settings). */
     private val battery: suspend () -> BatteryLevel? = { null },
+    /** Keeps the CPU running for at most the given time or until closed, so a timer also ends on time with the screen off. */
+    private val keepAwake: (timeoutMillis: Long) -> AutoCloseable = { AutoCloseable {} },
     /** Phones this one hears right now, with signal strength, for the network heartbeat. */
     private val neighbours: () -> Map<PeerId, Int> = { emptyMap() },
     /** An anchor got a new zone from a team member (via its beacon code), assigned at the given sender time. */
@@ -123,6 +130,51 @@ class TeamSession(
     val beaconId: Long get() = memberId
 
     @Volatile private var lastBeaconZoneAt = 0L
+
+    private val _silenced = MutableStateFlow<Set<MessageId>>(emptySet())
+
+    /** Calls this phone no longer rings for, though the team may not know yet; the other phones ring on. */
+    val silenced: StateFlow<Set<MessageId>> = _silenced.asStateFlow()
+
+    /** Stops this phone ringing for [alertId] at once, e.g. on the tap that resolves it. */
+    fun silence(alertId: MessageId) = _silenced.update { it + alertId }
+
+    /** Lets this phone ring for [alertId] again if it still needs someone. */
+    fun ringAgain(alertId: MessageId) = _silenced.update { it - alertId }
+
+    private val _muted = MutableStateFlow<Map<MessageId, Long>>(emptyMap())
+
+    /** Alerts muted on this phone for [MUTE_MILLIS] ([mute]), with when each mute ends on the monotonic clock. */
+    val muted: StateFlow<Map<MessageId, Long>> = _muted.asStateFlow()
+
+    /** Alerts this phone does not ring for right now: [silenced] or [muted]. */
+    val quiet: Flow<Set<MessageId>> = combine(_silenced, _muted) { silenced, muted -> silenced + muted.keys }
+
+    /**
+     * Stops this phone ringing for [alertId] for [MUTE_MILLIS]; the other phones ring on. Afterwards
+     * it rings again only if the alert still needs someone (open and nobody coming, see ringPlans).
+     * The CPU is kept awake ([keepAwake]) while the mute lasts, so the minute also ends on time with
+     * the screen off; the mute ends early once the alert no longer rings (someone is coming, resolved).
+     */
+    fun mute(alertId: MessageId) {
+        var added = false
+        _muted.update { muted ->
+            added = alertId !in muted
+            if (added) muted + (alertId to clock.nowMillis() + MUTE_MILLIS) else muted
+        }
+        if (!added) return
+        val awake = keepAwake(MUTE_MILLIS + MUTE_WAKE_MARGIN_MILLIS)
+        scope.launch {
+            try {
+                withTimeoutOrNull(MUTE_MILLIS) {
+                    inbox.alerts.first { alerts -> alerts.none { it.id == alertId && it.rings } }
+                }
+            } finally {
+                awake.close()
+                _muted.update { it - alertId }
+            }
+        }
+    }
 
     private val _busy = MutableStateFlow(false)
     val busy: StateFlow<Boolean> = _busy.asStateFlow()
@@ -518,5 +570,6 @@ class TeamSession(
         const val HEARTBEAT_JITTER_MILLIS = 30_000L
         const val FIRST_HEARTBEAT_JITTER_MILLIS = 10_000L
         const val SECOND_HEARTBEAT_MILLIS = 90_000L
+        const val MUTE_WAKE_MARGIN_MILLIS = 5_000L
     }
 }

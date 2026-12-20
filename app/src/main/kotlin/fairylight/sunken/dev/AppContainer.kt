@@ -1,6 +1,7 @@
 package fairylight.sunken.dev
 
 import kotlinx.coroutines.flow.combine
+import fairylight.sunken.dev.team.AlarmPreview
 import fairylight.sunken.dev.team.TeamState
 import fairylight.sunken.dev.team.NotePoster
 import fairylight.sunken.dev.team.NoteCenter
@@ -260,6 +261,9 @@ class AppContainer(
         NoteCenter(NotePoster(context.applicationContext) { events.mode.value.event }, now = { clock.nowMillis() })
     }
 
+    /** The alert sound preview on the Alert sound page; stopped when an alert starts ringing. */
+    val alarmPreview: AlarmPreview by lazy { AlarmPreview(context.applicationContext) }
+
     /** How alerts ring on this phone; read by the ringer each time it starts ringing. */
     val alertPrefs: StateFlow<AlertPrefs> by lazy {
         settings.alertPrefs.stateIn(appScope, SharingStarted.Eagerly, AlertPrefs())
@@ -342,6 +346,7 @@ class AppContainer(
                 onBusy = { busy -> settings.setTeamBusy(code.event.eventId, busy) },
                 // Read from storage each time: the stored choice must count even for the first heartbeat after a start.
                 battery = { if (settings.shareBattery.first()) fairylight.sunken.dev.team.readBattery(context) else null },
+                keepAwake = { timeout -> fairylight.sunken.dev.team.keepAwake(context, timeout) },
             )
         },
         onEventLeft = {

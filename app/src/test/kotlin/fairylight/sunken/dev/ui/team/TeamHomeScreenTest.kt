@@ -8,6 +8,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasContentDescription
@@ -535,6 +536,58 @@ class TeamHomeScreenTest {
         rule.onNodeWithText("Wristband number 17", substring = true).assertIsDisplayed()
         rule.onNodeWithText("I'm coming").performClick()
         assertEquals(listOf(MessageId(1)), coming)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h2400dp")
+    fun a_ringing_alert_can_be_muted_on_this_phone_for_a_minute() {
+        val muted = mutableListOf<MessageId>()
+        show(TeamUi.EMPTY.copy(alerts = listOf(alert()), monoNow = now, wallNow = now, ringingHere = MessageId(1)), TeamActions(mute = { muted += it }))
+        rule.onNode(hasContentDescription("Mute 1 min") and hasClickLabel("on this phone for 1 minute")).assertIsDisplayed().performClick()
+        assertEquals(listOf(MessageId(1)), muted)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h2400dp")
+    fun a_muted_alert_says_so_where_its_mute_button_was() {
+        show(TeamUi.EMPTY.copy(alerts = listOf(alert()), monoNow = now, wallNow = now, muted = mapOf(MessageId(1) to now + 41_200)))
+        rule.onNode(hasContentDescription("Muted here") and hasStateDescription("42 seconds left")).assertIsDisplayed().assert(!hasClickAction())
+        rule.onNodeWithContentDescription("Mute 1 min").assertDoesNotExist()
+        rule.onNodeWithText("I'm coming").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h2400dp")
+    fun muting_keeps_the_card_height_with_large_text() {
+        var ui by mutableStateOf(TeamUi.EMPTY.copy(alerts = listOf(alert()), monoNow = now, wallNow = now, ringingHere = MessageId(1)))
+        rule.setContent {
+            val density = androidx.compose.ui.platform.LocalDensity.current
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(density.density, 2f)) {
+                FairylightTheme { TeamHomeScreen(team = team, deviceSecure = true, ui = ui, actions = TeamActions(), onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {}) }
+            }
+        }
+        val button = rule.onNodeWithContentDescription("Mute 1 min").getBoundsInRoot()
+
+        ui = ui.copy(muted = mapOf(MessageId(1) to now + 30_000), ringingHere = null)
+
+        val status = rule.onNodeWithContentDescription("Muted here").getBoundsInRoot()
+        assertEquals(button.top, status.top)
+        assertEquals(button.height, status.height)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h2400dp")
+    fun an_alert_this_phone_does_not_ring_for_offers_no_mute() {
+        show(TeamUi.EMPTY.copy(alerts = listOf(alert()), monoNow = now, wallNow = now, busy = true, ringingHere = null))
+        rule.onNodeWithText("I'm coming").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Mute 1 min").assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h2400dp")
+    fun an_alert_someone_is_coming_to_offers_no_mute() {
+        show(TeamUi.EMPTY.copy(alerts = listOf(alert(phase = TeamAlertPhase.COMING)), monoNow = now, wallNow = now))
+        rule.onNodeWithContentDescription("Mute 1 min").assertDoesNotExist()
     }
 
     @Test

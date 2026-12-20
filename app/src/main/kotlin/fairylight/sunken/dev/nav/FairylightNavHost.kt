@@ -247,6 +247,7 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                     actions = TeamActions(
                         imComing = practiceVm::imComing,
                         resolve = practiceVm::resolve,
+                        mute = practiceVm::mute,
                         report = practiceVm::report,
                         callTeam = practiceVm::callTeam,
                         setMyZone = { holder.zone.value = it },
@@ -353,6 +354,7 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                             actions = TeamActions(
                                 imComing = teamVm::imComing,
                                 resolve = teamVm::resolve,
+                                mute = teamVm::mute,
                                 report = teamVm::report,
                                 setMyZone = home::setMyZone,
                                 broadcast = teamVm::broadcast,
@@ -589,8 +591,10 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                 val picker = rememberLauncherForActivityResult(PickAlertSound()) { picked ->
                     if (picked != null) vm.pickedSound(picked.value)
                 }
-                val preview = remember { fairylight.sunken.dev.team.AlarmPreview(appContext) }
+                val preview = container.alarmPreview
                 DisposableEffect(Unit) { onDispose { preview.stop() } }
+                val previewPlaying by preview.playing.collectAsStateWithLifecycle()
+                LaunchedEffect(prefs.sound) { if (prefs.sound == fairylight.sunken.dev.team.AlertSound.VIBRATE_ONLY) preview.stop() }
                 AlertSettingsScreen(
                     prefs = prefs,
                     customSoundName = alertUi.customSoundName,
@@ -599,7 +603,10 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                     onUseAppSound = vm::useAppSound,
                     onUsePhoneSound = vm::usePhoneSound,
                     onPickSound = { picker.launch(prefs.soundUri) },
-                    onPreviewAppSound = { preview.play() },
+                    previewPlaying = previewPlaying,
+                    previewProgress = preview::progress,
+                    onPreviewAppSound = { if (previewPlaying) preview.stop() else preview.play() },
+                    onPreviewEnded = preview::stop,
                     onBack = { backStack.removeLastOrNull() },
                     ruleNote = ruleNote,
                 )

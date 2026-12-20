@@ -56,16 +56,24 @@ import androidx.compose.ui.res.pluralStringResource
 import fairylight.sunken.dev.team.escalatesAtMillis
 import androidx.compose.material3.SegmentedButton
 import fairylight.core.team.MissingPerson
+import fairylight.core.MessageId
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.stateDescription
+import fairylight.sunken.dev.team.MUTE_MILLIS
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
 import fairylight.core.ZoneId
 import fairylight.core.event.GuestIdentity
 import fairylight.core.event.TeamCode
@@ -142,7 +150,7 @@ internal fun AlertsTab(team: TeamCode, ui: TeamUi, actions: TeamActions, top: @C
             val folded = if (foldedReports.firstOrNull()?.id == item.row.entry.id) foldedReports else emptyList()
             SightingCard(team, item.row, folded = folded, onToggle = { toggleFold(item.row.entry) })
         } else {
-            FeedCard(team, wallOffset, ui.monoNow, item, actions, ui.held)
+            FeedCard(team, wallOffset, ui.monoNow, item, actions, ui.held, ui.muted, ui.ringingHere)
         }
     }
     Column(Modifier.fillMaxSize()) {
@@ -214,8 +222,13 @@ private fun NoAlertsYet(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun FeedCard(team: TeamCode, wallOffset: Long, monoNow: Long, item: FeedItem, actions: TeamActions, held: Held?) = when (item) {
-    is FeedItem.Alert -> AlertCard(team, wallOffset, monoNow, item.alert, actions, pending = held == Held(HeldKind.RESOLVED, item.alert.id))
+private fun FeedCard(team: TeamCode, wallOffset: Long, monoNow: Long, item: FeedItem, actions: TeamActions, held: Held?, muted: Map<MessageId, Long>, ringingHere: MessageId?) = when (item) {
+    is FeedItem.Alert -> AlertCard(
+        team, wallOffset, monoNow, item.alert, actions,
+        pending = held == Held(HeldKind.RESOLVED, item.alert.id),
+        mutedUntil = muted[item.alert.id],
+        ringsHere = item.alert.id == ringingHere,
+    )
     is FeedItem.Sighting -> SightingCard(team, item.row)
     is FeedItem.Missing -> MissingCard(item.person, onFound = { actions.markFound(item.person.id) }, pending = held == Held(HeldKind.FOUND, item.person.id))
 }
@@ -289,7 +302,7 @@ private fun MyZoneRow(team: TeamCode, zone: ZoneId?, onChange: () -> Unit) {
 }
 
 @Composable
-private fun AlertCard(team: TeamCode, wallOffset: Long, monoNow: Long, alert: TeamAlert, actions: TeamActions, pending: Boolean = false) {
+private fun AlertCard(team: TeamCode, wallOffset: Long, monoNow: Long, alert: TeamAlert, actions: TeamActions, pending: Boolean = false, mutedUntil: Long? = null, ringsHere: Boolean = false) {
     val open = alert.open
     val urgent = alert.rings
     val guest = alert.guest?.let {
@@ -326,6 +339,8 @@ private fun AlertCard(team: TeamCode, wallOffset: Long, monoNow: Long, alert: Te
                         }
                         OutlinedButton(onClick = { actions.resolve(alert.id) }, colors = outlinedColors, border = outlinedBorder, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.alert_resolve)) }
                     }
+                    // Only where muting changes something: this phone rings for the alert, or it is muted.
+                    if (urgent && (ringsHere || mutedUntil != null)) MuteRow(mutedUntil?.let { it - monoNow }, onMute = { actions.mute(alert.id) })
                 }
             }
             open -> {
@@ -334,6 +349,54 @@ private fun AlertCard(team: TeamCode, wallOffset: Long, monoNow: Long, alert: Te
             else -> null
         },
     )
+}
+
+/**
+ * Mutes a ringing alert on this phone only. While muted ([mutedForMillis] not null) the same place
+ * shows a status instead, with the time left, so the card keeps its size; one live region for both,
+ * so TalkBack says when the mute starts.
+ */
+@Composable
+private fun MuteRow(mutedForMillis: Long?, onMute: () -> Unit) {
+    val label = stringResource(if (mutedForMillis != null) R.string.alert_muted else R.string.alert_mute)
+    val actionLabel = stringResource(R.string.alert_mute_action)
+    val secondsLeft = mutedForMillis?.let { ((it + 999) / 1000).coerceIn(0, MUTE_MILLIS / 1000).toInt() }
+    val left = secondsLeft?.let { pluralStringResource(R.plurals.alert_muted_seconds_left, it, it) }
+    val content = MaterialTheme.colorScheme.onErrorContainer
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clearAndSetSemantics {
+            contentDescription = label
+            liveRegion = LiveRegionMode.Polite
+            if (left != null) {
+                stateDescription = left
+            } else {
+                role = Role.Button
+                onClick(actionLabel) { onMute(); true }
+            }
+        },
+    ) {
+        if (secondsLeft != null) {
+            // The button's padding and text metrics, so the card keeps its height at any font size.
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(ButtonDefaults.TextButtonContentPadding)) {
+                val iconSize = with(LocalDensity.current) { 18.sp.toDp() }
+                Icon(painterResource(R.drawable.ic_muted), contentDescription = null, tint = content, modifier = Modifier.size(iconSize))
+                Text(
+                    "$label · " + "%d:%02d".format(secondsLeft / 60, secondsLeft % 60),
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Normal),
+                    color = content,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(start = 8.dp),
+                )
+            }
+        } else {
+            TextButton(
+                onClick = onMute,
+                colors = ButtonDefaults.textButtonColors(contentColor = content),
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text(label, textAlign = TextAlign.Center) }
+        }
+    }
 }
 
 /** The kind of a feed item at a glance: help call, backup, missing person or reported person. */

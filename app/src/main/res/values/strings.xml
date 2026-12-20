@@ -281,6 +281,9 @@
     <string name="alert_state_resolved">Resolved by %1$s.</string>
     <string name="alert_coming">I\'m coming</string>
     <string name="alert_resolve">Resolved</string>
+    <string name="alert_mute">Mute 1 min</string>
+    <string name="alert_mute_action">mute this alert on this phone for 1 minute</string>
+    <string name="alert_muted">Muted here</string>
     <string name="team_held_resolved">Marked as resolved.</string>
     <string name="team_held_found">Marked as found.</string>
     <string name="team_undo">Undo</string>
@@ -304,10 +307,13 @@
     </plurals>
     <string name="my_zone_change_description">Change your zone</string>
     <string name="ringing_channel">Alerts for the team</string>
+    <string name="ringing_channel_backup">Alerts for the team (backup sound)</string>
     <string name="ringing_title">Someone needs help</string>
     <string name="ringing_title_team">%1$s needs backup</string>
     <string name="ringing_text">Zone: %1$s. Tap to open.</string>
     <string name="ringing_text_no_zone">Tap to open.</string>
+    <string name="ringing_muted_text">Zone: %1$s. Muted here, rings again at %2$s.</string>
+    <string name="ringing_muted_text_no_zone">Muted here, rings again at %1$s.</string>
     <string name="team_notifications_off">Notifications are off, so this phone can\'t ring. Turn them on in the app settings.</string>
     <string name="profile_title">Your name</string>
     <string name="profile_name">Name or nickname</string>
@@ -559,7 +565,6 @@
     <string name="missing_reported_by">Reported by %1$s</string>
     <string name="setup_step_of">Step %1$d of %2$d</string>
     <string name="public_alert_showing_hint">Shown right now on every guest phone of this event. Remove one to take it off all of them.</string>
-    <string name="ringing_channel_vibrate">Alerts for the team (vibrate only)</string>
     <string name="settings_group_alerts">Alerts</string>
     <string name="settings_ring_silent">Ring in silent mode</string>
     <string name="settings_ring_silent_summary">Rings even when the phone is on silent.</string>
@@ -607,6 +612,7 @@
     <string name="organizer_default_alarm_sound_hint">Phones ring with Fairylight\'s own sound.</string>
     <string name="alert_tone_app">Fairylight sound</string>
     <string name="alert_tone_app_play">Play the Fairylight sound</string>
+    <string name="alert_tone_app_stop">Stop the Fairylight sound</string>
     <string name="alert_tone_phone">Phone\'s alarm sound</string>
     <string name="alert_tone_other">Other sound…</string>
     <string name="alert_tone_other_named">Other: %1$s</string>
@@ -666,6 +672,10 @@
     <string name="guest_okay_keep">Keep alert</string>
     <string name="alert_state_cancelled">Cancelled by the guest.</string>
     <string name="settings_switch_failed">Could not switch. Try again.</string>
+    <plurals name="alert_muted_seconds_left">
+        <item quantity="one">%d second left</item>
+        <item quantity="other">%d seconds left</item>
+    </plurals>
     <plurals name="alert_state_unanswered">
         <item quantity="one">Nobody coming for %d min.</item>
         <item quantity="other">Nobody coming for %d min.</item>
