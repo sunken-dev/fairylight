@@ -2,9 +2,11 @@ package fairylight.sunken.dev.ui.common
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -21,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -31,10 +34,24 @@ import androidx.compose.ui.unit.dp
  * One choice out of a few short options as pills with a radio dot (never a check mark: exactly
  * one is picked) that wrap onto the next line when the text is large, so no label is ever cut.
  * With [equalWidth] the pills stay in one row, each taking the same share of the width (a label
- * that needs more room wraps inside its pill), for a choice of two short options.
+ * that needs more room wraps inside its pill), for a choice of two short options. With [grid] they
+ * fill equal columns, two upright and three held sideways, row by row, their labels at the start.
  */
 @Composable
-fun <T> ChoiceChips(options: List<T>, selected: T, label: @Composable (T) -> String, onSelect: (T) -> Unit, modifier: Modifier = Modifier, equalWidth: Boolean = false) {
+fun <T> ChoiceChips(options: List<T>, selected: T, label: @Composable (T) -> String, onSelect: (T) -> Unit, modifier: Modifier = Modifier, equalWidth: Boolean = false, grid: Boolean = false) {
+    if (grid) {
+        val window = LocalWindowInfo.current.containerDpSize
+        val columns = if (window.width > window.height) 3 else 2
+        Column(modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            options.chunked(columns).forEach { row ->
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    row.forEach { option -> Chip(option, selected, label, onSelect, Modifier.weight(1f).fillMaxHeight()) }
+                    repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+        }
+        return
+    }
     if (equalWidth) {
         Row(modifier.selectableGroup().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             options.forEach { option -> Chip(option, selected, label, onSelect, Modifier.weight(1f).fillMaxHeight(), centered = true) }

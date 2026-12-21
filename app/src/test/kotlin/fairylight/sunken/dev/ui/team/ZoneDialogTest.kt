@@ -50,10 +50,10 @@ class ZoneDialogTest {
 
     @Test
     @Config(qualifiers = "w914dp-h411dp-land-xxhdpi")
-    fun held_sideways_with_large_text_the_dialog_is_wide_so_the_zones_need_two_rows_and_show_in_full() {
+    fun held_sideways_with_large_text_the_zones_fill_three_columns_and_show_in_full() {
         show(fontScale = 1.3f)
         val tops = zones.map { rule.onNode(hasText(it) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected)).getUnclippedBoundsInRoot().top }
-        assertEquals("rows of pills", 2, tops.distinct().size)
+        assertEquals("rows of pills", 3, tops.distinct().size)
         assertAllPillsInFull()
     }
 

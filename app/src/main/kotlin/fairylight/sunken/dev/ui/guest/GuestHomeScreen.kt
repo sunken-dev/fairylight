@@ -368,7 +368,7 @@ private fun StatusArea(
                                 text = text,
                                 tone = tone,
                                 inLiveArea = true,
-                                action = if (offersOkay) { { TextButton(onClick = onAskOkay, colors = ButtonDefaults.textButtonColors(contentColor = OkayGreen)) { Text(stringResource(R.string.guest_im_okay)) } } } else null,
+                                action = if (offersOkay) { { TextButton(onClick = onAskOkay, colors = ButtonDefaults.textButtonColors(contentColor = okayColor(tone))) { Text(stringResource(R.string.guest_im_okay)) } } } else null,
                             )
                         }
                         takenBack?.let { GuestStatusCard(it, StatusTone.GOOD, inLiveArea = true) }
@@ -571,6 +571,10 @@ private fun sentText(identity: GuestIdentity): Int = when (identity) {
     GuestIdentity.WRIST_NUMBER -> R.string.wrist_sent
     GuestIdentity.NAME_OR_NUMBER -> R.string.name_or_number_sent
 }
+
+/** "I'm okay now" in the card's own accent: green on the green "coming" card, lavender on the purple ones. */
+@Composable
+private fun okayColor(tone: StatusTone): Color = if (tone == StatusTone.GOOD) OkayGreen else MaterialTheme.colorScheme.primary
 
 private fun stateText(phase: GuestPhase): Pair<Int, StatusTone>? = when (phase) {
     GuestPhase.IDLE -> null

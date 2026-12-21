@@ -66,6 +66,7 @@ fun ProfileDialog(initial: UserProfile?, onSave: (UserProfile) -> Unit, onDismis
                     selected = choice,
                     label = { when (it) { NONE -> none; OTHER -> own; else -> it } },
                     onSelect = { choice = it },
+                    grid = true,
                 )
                 if (choice == OTHER) {
                     OutlinedTextField(

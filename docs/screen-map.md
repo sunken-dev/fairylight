@@ -120,7 +120,7 @@ The home of a guest phone: "Welcome to <event>", the firefly and the line "Hold 
 
 <img src="screen-map/guest-alert-open.webp" width="220" alt="Guest home with an open alert"> <img src="screen-map/guest-alert-open-land.webp" width="440" alt="Guest home with an open alert, held sideways">
 
-Shown after the 2-second hold: "Sent. Waiting for the team." and then "The team got your alert.". A wristband or name field and the green "I'm okay now" appear. With a saved wristband number the line "Wristband number sent" shows instead of the field. After a while without an answer the screen adds "No answer yet. Go to the help point: <name>." and the firefly works again.
+Shown after the 2-second hold: "Sent. Waiting for the team." and then "The team got your alert.". A wristband or name field and "I'm okay now" appear. On these purple cards "I'm okay now" is lavender; on the green "Someone is coming." card it is green. With a saved wristband number the line "Wristband number sent" shows instead of the field. After a while without an answer the screen adds "No answer yet. Go to the help point: <name>." and the firefly works again.
 
 | Button or gesture | Leads to | Condition |
 |---|---|---|
@@ -169,7 +169,7 @@ A red banner such as "Bluetooth is off. Alerts are not passed on." appears whene
 
 <img src="screen-map/dialog-confirm-okay.webp" width="220" alt="Dialog: Are you okay?"> <img src="screen-map/dialog-confirm-okay-land.webp" width="440" alt="Dialog: Are you okay?, held sideways">
 
-Opens from the green "I'm okay now". It says "Your alert ends and nobody comes looking for you."
+Opens from "I'm okay now". It says "Your alert ends and nobody comes looking for you."
 
 | Button or gesture | Leads to | Condition |
 |---|---|---|
@@ -272,7 +272,7 @@ A full-screen sheet to report a person without an alarm.
 
 <img src="screen-map/dialog-my-zone.webp" width="220" alt="Where are you now dialog"> <img src="screen-map/dialog-my-zone-land.webp" width="440" alt="Where are you now dialog, held sideways">
 
-Pick the zone where you stand.
+Pick the zone where you stand. The zones are left-aligned pills in two equal columns, three held sideways, as in every zone choice ("Alert the team", "Report someone", "Where does this phone stay?").
 
 | Button or gesture | Leads to | Condition |
 |---|---|---|
@@ -652,7 +652,7 @@ The gear icon on the join screen, guest home and team home opens it. The rows ch
 
 <img src="screen-map/dialog-profile.webp" width="220" alt="Your name dialog"> <img src="screen-map/dialog-profile-land.webp" width="440" alt="Your name dialog, held sideways">
 
-Edit your name and pick pronouns from a row of pills. The keyboard opens only when you tap the field.
+Edit your name and pick pronouns from left-aligned pills in two equal columns (three held sideways). The keyboard opens only when you tap the field.
 
 | Button or gesture | Leads to | Condition |
 |---|---|---|
