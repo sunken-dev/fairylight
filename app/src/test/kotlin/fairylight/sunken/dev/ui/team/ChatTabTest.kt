@@ -62,6 +62,7 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import org.junit.Assert.assertEquals
 import kotlin.math.abs
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import fairylight.core.EventId
 import fairylight.core.MessageId
@@ -636,6 +637,37 @@ class ChatTabTest {
         replyBar.assertDoesNotExist()
         rule.onNodeWithText("People").assert(SemanticsMatcher.expectValue(SemanticsProperties.Selected, true))
     }
+
+    @Test
+    fun swiping_to_another_tab_while_typing_closes_the_keyboard() {
+        showChat(message(1, "Meet at the bar"))
+        rule.onNode(hasSetTextAction() and hasText("Message to the team")).performClick()
+        rule.waitForIdle()
+        assertTrue("keyboard open while typing", keyboard().isSoftInputVisible)
+
+        bubble("Meet at the bar").performTouchInput { swipe(centerRight - Offset(1f, 0f), centerRight - Offset(300.dp.toPx(), 0f), durationMillis = 300) }
+        rule.waitForIdle()
+
+        rule.onNodeWithText("People").assert(SemanticsMatcher.expectValue(SemanticsProperties.Selected, true))
+        assertFalse("keyboard closed on the next tab", keyboard().isSoftInputVisible)
+    }
+
+    @Test
+    fun tapping_another_tab_while_typing_closes_the_keyboard() {
+        showChat(message(1, "Meet at the bar"))
+        rule.onNode(hasSetTextAction() and hasText("Message to the team")).performClick()
+        rule.waitForIdle()
+
+        rule.onNode(hasText("Alerts") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)).performClick()
+        rule.waitForIdle()
+
+        assertFalse("keyboard closed on the other tab", keyboard().isSoftInputVisible)
+    }
+
+    private fun keyboard() = org.robolectric.Shadows.shadowOf(
+        androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+            .getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager,
+    )
 
     @Test
     fun a_short_swipe_does_not_reply() {

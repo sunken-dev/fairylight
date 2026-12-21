@@ -11,6 +11,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.layout.Box
@@ -202,6 +204,14 @@ fun TeamHomeScreen(
         val target = if (ahead <= shownTabs.size / 2) from + ahead else from + ahead - shownTabs.size
         jumpedTo = target
         pages.scrollToPage(target)
+    }
+    // Typing belongs to the tab in front: a swipe that starts or another tab in front ends it, which closes the keyboard.
+    val focusManager = LocalFocusManager.current
+    LaunchedEffect(pages) { snapshotFlow { pages.isScrollInProgress }.filter { it }.collect { focusManager.clearFocus() } }
+    val typedOn = remember { arrayOf(current) }
+    LaunchedEffect(current) {
+        if (current != typedOn[0]) focusManager.clearFocus()
+        typedOn[0] = current
     }
     // Chat search: null while not searching; the position counts from the newest match.
     var chatQuery by rememberSaveable { mutableStateOf<String?>(null) }
