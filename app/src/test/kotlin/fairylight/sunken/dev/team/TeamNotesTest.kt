@@ -130,14 +130,15 @@ class TeamNotesTest {
     @Test
     fun switching_to_guest_mode_is_announced_like_leaving_and_back_like_joining() {
         notes.update(TeamState(statuses = listOf(MemberStatus(3, "Kim", false, 10))))
-        assertEquals(StatusChange.GUEST_MODE, (shown(notes.update(TeamState(statuses = emptyList()))).single() as StatusNote).change)
+        assertEquals(StatusChange.GUEST_MODE, (shown(notes.update(TeamState(statuses = listOf(MemberStatus(3, "Kim", false, 20, offDuty = true))))).single() as StatusNote).change)
+        assertTrue(notes.update(TeamState(statuses = listOf(MemberStatus(3, "Kim", false, 25, offDuty = true)))).isEmpty())
         assertEquals(StatusChange.JOINED, (shown(notes.update(TeamState(statuses = listOf(MemberStatus(3, "Kim", false, 30))))).single() as StatusNote).change)
     }
 
     @Test
     fun looking_at_people_clears_the_guest_mode_note_too() {
         notes.update(TeamState(statuses = listOf(MemberStatus(3, "Kim", false, 10))))
-        notes.update(TeamState(statuses = emptyList()))
+        notes.update(TeamState(statuses = listOf(MemberStatus(3, "Kim", false, 20, offDuty = true))))
         assertEquals(listOf("status:3"), notes.seen(NoteTab.TEAM).filterIsInstance<NoteChange.Cancel>().map { it.tag })
     }
 

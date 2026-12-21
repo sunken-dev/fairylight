@@ -202,6 +202,7 @@ private fun detail(item: HistoryItem, zones: List<String>): String? {
             is TeamMessage.Status -> stringResource(
                 when {
                     m.left -> R.string.note_status_left
+                    m.offDuty -> R.string.note_status_guest_mode
                     m.busy -> R.string.note_status_busy
                     else -> R.string.note_status_free
                 },

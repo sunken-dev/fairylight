@@ -1460,6 +1460,29 @@ class TeamHomeScreenTest {
 
     @Test
     @Config(qualifiers = "w411dp-h2400dp")
+    fun a_teammate_in_guest_mode_is_shown_as_guest_in_purple_without_a_battery() {
+        var scheme: androidx.compose.material3.ColorScheme? = null
+        val ui = TeamUi.EMPTY.copy(
+            monoNow = now, wallNow = now,
+            statuses = listOf(fairylight.core.team.MemberStatus(3, "Alex", busy = false, lastHeardWall = now, offDuty = true)),
+            batteries = mapOf(3L to fairylight.sunken.dev.team.BatteryLevel(80, false)),
+        )
+        rule.setContent {
+            FairylightTheme {
+                scheme = androidx.compose.material3.MaterialTheme.colorScheme
+                TeamHomeScreen(team = team, deviceSecure = true, ui = ui, onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {})
+            }
+        }
+        rule.onNode(hasText("People") and SemanticsMatcher.expectValue(SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Tab)).performClick()
+
+        rule.onNode(hasText("Alex") and hasText("Guest")).assertIsDisplayed()
+        rule.onNode(hasText("Alex") and hasText("Free")).assertDoesNotExist()
+        rule.onNode(hasText("80", substring = true)).assertDoesNotExist()
+        assertEquals(scheme!!.onPrimaryContainer, textColorOf("Guest"))
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h2400dp")
     fun a_teammate_who_left_is_shown_as_left() {
         show(TeamUi.EMPTY.copy(monoNow = now, wallNow = now, statuses = listOf(fairylight.core.team.MemberStatus(3, "Alex", busy = false, lastHeardWall = now, left = true))))
         rule.onNode(hasText("People") and SemanticsMatcher.expectValue(SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Tab)).performClick()

@@ -614,6 +614,7 @@
     <string name="settings_alert_tone">Ton</string>
     <string name="settings_silent_mode">Lautlos-Modus</string>
     <string name="team_status_left">Gegangen</string>
+    <string name="team_status_guest">Gast</string>
     <string name="network_legend_silent">Still</string>
     <string name="network_legend_broken">Verbindung unterbrochen</string>
     <string name="organizer_team_chat">Team-Chat</string>
