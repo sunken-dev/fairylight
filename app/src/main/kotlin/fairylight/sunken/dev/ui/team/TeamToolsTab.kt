@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Surface
+import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Alignment
 import fairylight.core.team.MemberStatus
 import androidx.compose.foundation.layout.Column
@@ -83,27 +85,24 @@ internal fun TeamToolsTab(team: TeamCode, ui: TeamUi, actions: TeamActions, top:
         }
         item { SectionTitle(stringResource(R.string.team_status_title)) }
         if (ui.statuses.isEmpty()) item { EmptyState(rememberVectorPainter(Icons.Filled.AccountCircle), stringResource(R.string.team_status_empty), compact = true) }
-        items(ui.statuses, key = { "s" + it.member }) { status -> TeammateRow(status, ui.wallNow, ui.batteries[status.member]) }
+        items(ui.statuses, key = { "s" + it.member }) { status ->
+            TeammateRow(status, ui.heartbeats[status.member], ui.wallNow, silentAfterMillis(team.event), ui.batteries[status.member])
+        }
     }
     if (reportingMissing) MissingDialog(onSend = { who, note -> reportingMissing = false; actions.reportMissing(who, note); onReportedMissing() }, onDismiss = { reportingMissing = false })
 }
 
-/** One teammate: name with pronouns, free or busy, when the status was last updated and the phone's battery. */
+/**
+ * One teammate: name with pronouns, free, busy, in guest mode, left or unknown, when their phone was last
+ * heard (its status or its newest heartbeat, sent at [heartbeatWall]) and its battery. A member on duty
+ * whose phone was not heard for [silentAfter] is unknown, as on the network map.
+ */
 @Composable
-private fun TeammateRow(status: MemberStatus, wallNow: Long, battery: BatteryLevel?) {
-    val state = stringResource(
-        when {
-            status.left -> R.string.team_status_left
-            status.busy -> R.string.team_status_busy
-            else -> R.string.team_status_free
-        },
-    )
-    // Red stays for what needs action now (calls, missing persons); busy is just a state.
-    val (pill, onPill) = if (status.busy) {
-        MaterialTheme.colorScheme.secondaryContainer to MaterialTheme.colorScheme.onSecondaryContainer
-    } else {
-        MaterialTheme.colorScheme.tertiaryContainer to MaterialTheme.colorScheme.onTertiaryContainer
-    }
+private fun TeammateRow(status: MemberStatus, heartbeatWall: Long?, wallNow: Long, silentAfter: Long, battery: BatteryLevel?) {
+    val colors = MaterialTheme.colorScheme
+    val present = !status.left && !status.offDuty
+    val lastHeard = maxOf(status.lastHeardWall, heartbeatWall ?: Long.MIN_VALUE)
+    val unknown = present && wallNow - lastHeard > silentAfter
     Surface(
         shape = MaterialTheme.shapes.card,
         color = MaterialTheme.colorScheme.surfaceContainer,
@@ -121,40 +120,53 @@ private fun TeammateRow(status: MemberStatus, wallNow: Long, battery: BatteryLev
                 // The battery moves to a line of its own when both do not fit (narrow phones, large text).
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        stringResource(R.string.team_last_heard, ago(wallNow, status.lastHeardWall)),
+                        stringResource(R.string.team_last_heard, ago(wallNow, lastHeard)),
                         style = MaterialTheme.typography.bodySmall.merge(TabularNumbers),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    if (battery != null && !status.left) BatteryBadge(battery)
+                    if (battery != null && present) BatteryBadge(battery)
                 }
             }
-            if (status.left) {
-                // Left: an empty pill with a dotted outline, so it reads as "no longer here".
-                val outline = MaterialTheme.colorScheme.outline
-                Text(
-                    state,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = outline,
-                    modifier = Modifier
-                        .drawBehind {
-                            val stroke = 1.5.dp.toPx()
-                            drawRoundRect(
-                                outline,
-                                topLeft = Offset(stroke / 2, stroke / 2),
-                                size = Size(size.width - stroke, size.height - stroke),
-                                cornerRadius = CornerRadius(size.height / 2),
-                                style = Stroke(stroke, pathEffect = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 3.dp.toPx()))),
-                            )
-                        }
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
-                )
-            } else {
-                Surface(shape = CircleShape, color = pill, contentColor = onPill) {
-                    Text(state, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
-                }
+            // Red stays for what needs action now (calls, missing persons); busy is just a state. A dashed
+            // outline marks who is not on duty or not heard: empty for left, purple for guest mode, grey for unknown.
+            when {
+                status.left -> StatusPill(stringResource(R.string.team_status_left), Color.Transparent, colors.outline, dashes = colors.outline)
+                status.offDuty -> StatusPill(stringResource(R.string.team_status_guest), colors.primaryContainer, colors.onPrimaryContainer, dashes = colors.primary)
+                unknown -> StatusPill(stringResource(R.string.team_status_unknown), colors.surfaceVariant, colors.onSurfaceVariant, dashes = colors.outline)
+                status.busy -> StatusPill(stringResource(R.string.team_status_busy), colors.secondaryContainer, colors.onSecondaryContainer)
+                else -> StatusPill(stringResource(R.string.team_status_free), colors.tertiaryContainer, colors.onTertiaryContainer)
             }
         }
     }
+}
+
+/** A teammate's state as a pill in [fill] with [content] text, ringed by a dashed line in [dashes] when given. */
+@Composable
+private fun StatusPill(text: String, fill: Color, content: Color, dashes: Color? = null) {
+    Text(
+        text,
+        style = MaterialTheme.typography.labelLarge,
+        color = content,
+        modifier = Modifier
+            .background(fill, CircleShape)
+            .then(
+                if (dashes == null) {
+                    Modifier
+                } else {
+                    Modifier.drawBehind {
+                        val stroke = 1.5.dp.toPx()
+                        drawRoundRect(
+                            dashes,
+                            topLeft = Offset(stroke / 2, stroke / 2),
+                            size = Size(size.width - stroke, size.height - stroke),
+                            cornerRadius = CornerRadius(size.height / 2),
+                            style = Stroke(stroke, pathEffect = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 3.dp.toPx()))),
+                        )
+                    }
+                },
+            )
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+    )
 }
 
 @Composable

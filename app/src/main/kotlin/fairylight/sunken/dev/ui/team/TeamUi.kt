@@ -36,6 +36,8 @@ data class TeamUi(
     val pinned: List<fairylight.core.team.PinnedMessage> = emptyList(),
     /** Battery of teammates and beacons by member id, from their newest heartbeat. */
     val batteries: Map<Long, BatteryLevel> = emptyMap(),
+    /** When each member's newest heartbeat was sent, on the wall clock, by member id. */
+    val heartbeats: Map<Long, Long> = emptyMap(),
     /** The message waiting for its undo window: its card shows it as pending. */
     val held: Held? = null,
     /** Alerts muted on this phone for a minute, with when each mute ends on the monotonic clock [monoNow]. */
@@ -85,6 +87,9 @@ data class TeamActions(
 // One instance each, so TeamActions() equals TeamActions() (a suspend lambda is a new object each time).
 private val TAKEN_EDIT: suspend (MessageId, String) -> Boolean = { _, _ -> true }
 private val TAKEN_DELETE: suspend (MessageId) -> Boolean = { true }
+
+/** When the newest heartbeat of each device was sent, by member id. */
+fun heartbeatsOf(devices: List<NetworkDevice>): Map<Long, Long> = devices.associate { it.member to it.atWall }
 
 /** The batteries the newest heartbeats report, by member id; devices without one are left out. */
 fun batteriesOf(devices: List<NetworkDevice>): Map<Long, BatteryLevel> =

@@ -247,7 +247,7 @@ class TeamBoard(private val capacity: Int = MAX_ENTRIES) {
         if (chatChanged) _broadcasts.value = broadcastById.values.sortedByDescending { it.atWall }
         if (chatChanged || pinsChanged) publishPinned()
         if (statusesChanged) {
-            _statuses.value = statusByMember.values.filterNot { it.offDuty }.sortedWith(compareBy<MemberStatus> { it.left }.thenBy { it.busy }.thenBy { it.name.lowercase() })
+            _statuses.value = statusByMember.values.sortedWith(compareBy<MemberStatus> { it.left }.thenBy { it.offDuty }.thenBy { it.busy }.thenBy { it.name.lowercase() })
         }
         if (missingChanged) _missing.value = missingById.values.sortedWith(compareBy<MissingPerson> { !it.open }.thenByDescending { it.atWall })
         chatChanged = false

@@ -406,12 +406,19 @@ class TeamBoardTest {
     }
 
     @Test
-    fun a_member_in_guest_mode_leaves_the_list_and_comes_back_on_switching_back() {
+    fun a_member_in_guest_mode_is_listed_after_those_on_duty_and_before_those_who_left() {
         board.onMessage(TeamMessage.Status(1, 10, "Alex", busy = false))
         board.onMessage(TeamMessage.Status(2, 10, "Kim", busy = true))
+        board.onMessage(TeamMessage.Status(3, 10, "Sam", busy = false, left = true))
         board.onMessage(TeamMessage.Status(1, 20, "Alex", busy = false, offDuty = true))
-        assertEquals(listOf("Kim"), board.statuses.value.map { it.name })
+        assertEquals(listOf("Kim", "Alex", "Sam"), board.statuses.value.map { it.name })
+        assertTrue(board.statuses.value[1].offDuty)
+    }
+
+    @Test
+    fun a_member_back_from_guest_mode_is_on_duty_again() {
+        board.onMessage(TeamMessage.Status(1, 20, "Alex", busy = false, offDuty = true))
         board.onMessage(TeamMessage.Status(1, 30, "Alex", busy = true))
-        assertEquals(listOf("Kim", "Alex"), board.statuses.value.map { it.name }.sorted().reversed())
+        assertEquals(listOf(false), board.statuses.value.map { it.offDuty })
     }
 }

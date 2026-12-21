@@ -1460,6 +1460,86 @@ class TeamHomeScreenTest {
 
     @Test
     @Config(qualifiers = "w411dp-h2400dp")
+    fun a_teammate_in_guest_mode_is_shown_as_guest_in_purple_without_a_battery() {
+        var scheme: androidx.compose.material3.ColorScheme? = null
+        val ui = TeamUi.EMPTY.copy(
+            monoNow = now, wallNow = now,
+            statuses = listOf(fairylight.core.team.MemberStatus(3, "Alex", busy = false, lastHeardWall = now, offDuty = true)),
+            batteries = mapOf(3L to fairylight.sunken.dev.team.BatteryLevel(80, false)),
+        )
+        rule.setContent {
+            FairylightTheme {
+                scheme = androidx.compose.material3.MaterialTheme.colorScheme
+                TeamHomeScreen(team = team, deviceSecure = true, ui = ui, onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {})
+            }
+        }
+        rule.onNode(hasText("People") and SemanticsMatcher.expectValue(SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Tab)).performClick()
+
+        rule.onNode(hasText("Alex") and hasText("Guest")).assertIsDisplayed()
+        rule.onNode(hasText("Alex") and hasText("Free")).assertDoesNotExist()
+        rule.onNode(hasText("80", substring = true)).assertDoesNotExist()
+        assertEquals(scheme!!.onPrimaryContainer, textColorOf("Guest"))
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h2400dp")
+    fun a_teammate_not_heard_for_three_heartbeats_is_shown_as_unknown_in_grey() {
+        var scheme: androidx.compose.material3.ColorScheme? = null
+        val ui = TeamUi.EMPTY.copy(
+            monoNow = now, wallNow = now,
+            statuses = listOf(fairylight.core.team.MemberStatus(3, "Alex", busy = true, lastHeardWall = now - 20 * 60_000)),
+            heartbeats = mapOf(3L to now - 17 * 60_000L),
+        )
+        rule.setContent {
+            FairylightTheme {
+                scheme = androidx.compose.material3.MaterialTheme.colorScheme
+                TeamHomeScreen(team = team, deviceSecure = true, ui = ui, onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {})
+            }
+        }
+        rule.onNode(hasText("People") and SemanticsMatcher.expectValue(SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Tab)).performClick()
+
+        rule.onNode(hasText("Alex") and hasText("Unknown") and hasText("17 min ago", substring = true)).assertIsDisplayed()
+        rule.onNode(hasText("Alex") and hasText("Busy")).assertDoesNotExist()
+        assertEquals(scheme!!.onSurfaceVariant, textColorOf("Unknown"))
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h2400dp")
+    fun a_recent_heartbeat_keeps_a_teammate_with_an_old_status_known() {
+        show(
+            TeamUi.EMPTY.copy(
+                monoNow = now, wallNow = now,
+                statuses = listOf(fairylight.core.team.MemberStatus(3, "Alex", busy = false, lastHeardWall = now - 20 * 60_000)),
+                heartbeats = mapOf(3L to now - 2 * 60_000L),
+            ),
+        )
+        rule.onNode(hasText("People") and SemanticsMatcher.expectValue(SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Tab)).performClick()
+
+        rule.onNode(hasText("Alex") and hasText("Free") and hasText("2 min ago", substring = true)).assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h2400dp")
+    fun teammates_in_guest_mode_or_gone_are_never_unknown() {
+        val long = now - 60 * 60_000L
+        show(
+            TeamUi.EMPTY.copy(
+                monoNow = now, wallNow = now,
+                statuses = listOf(
+                    fairylight.core.team.MemberStatus(3, "Alex", busy = false, lastHeardWall = long, offDuty = true),
+                    fairylight.core.team.MemberStatus(4, "Sam", busy = false, lastHeardWall = long, left = true),
+                ),
+            ),
+        )
+        rule.onNode(hasText("People") and SemanticsMatcher.expectValue(SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Tab)).performClick()
+
+        rule.onNode(hasText("Alex") and hasText("Guest")).assertIsDisplayed()
+        rule.onNode(hasText("Sam") and hasText("Has left")).assertIsDisplayed()
+        rule.onNodeWithText("Unknown", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h2400dp")
     fun a_teammate_who_left_is_shown_as_left() {
         show(TeamUi.EMPTY.copy(monoNow = now, wallNow = now, statuses = listOf(fairylight.core.team.MemberStatus(3, "Alex", busy = false, lastHeardWall = now, left = true))))
         rule.onNode(hasText("People") and SemanticsMatcher.expectValue(SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Tab)).performClick()

@@ -10,7 +10,7 @@ internal data class TabContent(val alerts: Set<String>, val chat: Set<String>, v
             // Own messages are no news.
             chat = ui.broadcasts.filter { ui.myMember == null || it.member != ui.myMember }.map { it.id.value.toString() }.toSet(),
             // A new teammate or a changed name, pronouns or status.
-            team = ui.statuses.map { "${it.member}|${it.name}|${it.pronouns}|${it.busy}" }.toSet(),
+            team = ui.statuses.map { "${it.member}|${it.name}|${it.pronouns}|${it.busy}|${it.offDuty}" }.toSet(),
         )
     }
 }
