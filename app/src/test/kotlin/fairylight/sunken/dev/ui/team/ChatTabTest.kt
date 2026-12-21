@@ -9,6 +9,7 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -144,6 +145,55 @@ class ChatTabTest {
         val input = rule.onNode(hasSetTextAction() and hasText("Message to the team")).getBoundsInRoot()
 
         assertTrue("$bubble right above $input", input.top - bubble.bottom < 40.dp)
+    }
+
+    @Test
+    fun an_own_message_just_sent_shows_at_the_bottom_of_a_long_chat() {
+        val older = (1L..40L).map { message(it, "Older message $it", ago = (41 - it) * minute) }.reversed()
+        showChat(*older.toTypedArray())
+
+        ui = ui.copy(broadcasts = listOf(message(41, "On my way", from = "Me", member = me, ago = 0)) + older)
+        rule.waitForIdle()
+
+        bubble("On my way").assertIsDisplayed()
+    }
+
+    @Test
+    fun a_teammates_new_message_shows_while_the_newest_was_on_show() {
+        val older = (1L..40L).map { message(it, "Older message $it", ago = (41 - it) * minute) }.reversed()
+        showChat(*older.toTypedArray())
+
+        ui = ui.copy(broadcasts = listOf(message(41, "Anyone at the bar?", ago = 0)) + older)
+        rule.waitForIdle()
+
+        bubble("Anyone at the bar?").assertIsDisplayed()
+    }
+
+    @Test
+    fun a_teammates_new_message_leaves_older_messages_being_read_in_place() {
+        val older = (1L..40L).map { message(it, "Older message $it", ago = (41 - it) * minute) }.reversed()
+        showChat(*older.toTypedArray())
+        rule.onNode(hasScrollToIndexAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).performScrollToIndex(30)
+        rule.waitForIdle()
+        val reading = bubble("Older message 10").getBoundsInRoot()
+
+        ui = ui.copy(broadcasts = listOf(message(41, "Anyone at the bar?", ago = 0)) + older)
+        rule.waitForIdle()
+
+        assertEquals(reading, bubble("Older message 10").getBoundsInRoot())
+    }
+
+    @Test
+    fun an_own_message_just_sent_shows_also_while_older_messages_were_being_read() {
+        val older = (1L..40L).map { message(it, "Older message $it", ago = (41 - it) * minute) }.reversed()
+        showChat(*older.toTypedArray())
+        rule.onNode(hasScrollToIndexAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).performScrollToIndex(30)
+        rule.waitForIdle()
+
+        ui = ui.copy(broadcasts = listOf(message(41, "On my way", from = "Me", member = me, ago = 0)) + older)
+        rule.waitForIdle()
+
+        bubble("On my way").assertIsDisplayed()
     }
 
     @Test

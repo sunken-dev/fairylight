@@ -124,6 +124,23 @@ internal fun ChatTab(
         if (index < 0) return@LaunchedEffect
         if (reducedMotion) listState.scrollToItem(index) else listState.animateScrollToItem(index)
     }
+    // A new newest message is keyed in below the one that was at the bottom, which the list keeps in
+    // place: it is brought into view when it is the own one just sent, or when the newest was on show.
+    val newest = broadcasts.firstOrNull()
+    val newestBefore = remember { arrayOf(newest?.id) }
+    LaunchedEffect(newest?.id) {
+        val before = newestBefore[0]
+        newestBefore[0] = newest?.id
+        if (newest == null || before == null || newest.id == before) return@LaunchedEffect
+        val sent = myMember != null && newest.member == myMember
+        // Read before or after the list has laid out the new messages: the old newest at the very bottom.
+        val oldNewestAt = broadcasts.indexOfFirst { it.id == before }
+        val wasAtNewest = oldNewestAt > 0 && listState.firstVisibleItemScrollOffset == 0 &&
+            (listState.firstVisibleItemIndex == 0 || listState.firstVisibleItemIndex == oldNewestAt)
+        if (sent || wasAtNewest) {
+            if (reducedMotion) listState.scrollToItem(0) else listState.animateScrollToItem(0)
+        }
+    }
     // The message a tapped quote or the pinned bar led to, set apart for a moment, and what it is then.
     var flashed by remember { mutableStateOf<MessageId?>(null) }
     var flashedAs by remember { mutableStateOf("") }
