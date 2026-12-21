@@ -85,16 +85,24 @@ internal fun TeamToolsTab(team: TeamCode, ui: TeamUi, actions: TeamActions, top:
         }
         item { SectionTitle(stringResource(R.string.team_status_title)) }
         if (ui.statuses.isEmpty()) item { EmptyState(rememberVectorPainter(Icons.Filled.AccountCircle), stringResource(R.string.team_status_empty), compact = true) }
-        items(ui.statuses, key = { "s" + it.member }) { status -> TeammateRow(status, ui.wallNow, ui.batteries[status.member]) }
+        items(ui.statuses, key = { "s" + it.member }) { status ->
+            TeammateRow(status, ui.heartbeats[status.member], ui.wallNow, silentAfterMillis(team.event), ui.batteries[status.member])
+        }
     }
     if (reportingMissing) MissingDialog(onSend = { who, note -> reportingMissing = false; actions.reportMissing(who, note); onReportedMissing() }, onDismiss = { reportingMissing = false })
 }
 
-/** One teammate: name with pronouns, free, busy, in guest mode or left, when the status was last updated and the phone's battery. */
+/**
+ * One teammate: name with pronouns, free, busy, in guest mode, left or unknown, when their phone was last
+ * heard (its status or its newest heartbeat, sent at [heartbeatWall]) and its battery. A member on duty
+ * whose phone was not heard for [silentAfter] is unknown, as on the network map.
+ */
 @Composable
-private fun TeammateRow(status: MemberStatus, wallNow: Long, battery: BatteryLevel?) {
+private fun TeammateRow(status: MemberStatus, heartbeatWall: Long?, wallNow: Long, silentAfter: Long, battery: BatteryLevel?) {
     val colors = MaterialTheme.colorScheme
     val present = !status.left && !status.offDuty
+    val lastHeard = maxOf(status.lastHeardWall, heartbeatWall ?: Long.MIN_VALUE)
+    val unknown = present && wallNow - lastHeard > silentAfter
     Surface(
         shape = MaterialTheme.shapes.card,
         color = MaterialTheme.colorScheme.surfaceContainer,
@@ -112,7 +120,7 @@ private fun TeammateRow(status: MemberStatus, wallNow: Long, battery: BatteryLev
                 // The battery moves to a line of its own when both do not fit (narrow phones, large text).
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        stringResource(R.string.team_last_heard, ago(wallNow, status.lastHeardWall)),
+                        stringResource(R.string.team_last_heard, ago(wallNow, lastHeard)),
                         style = MaterialTheme.typography.bodySmall.merge(TabularNumbers),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -120,10 +128,11 @@ private fun TeammateRow(status: MemberStatus, wallNow: Long, battery: BatteryLev
                 }
             }
             // Red stays for what needs action now (calls, missing persons); busy is just a state. A dashed
-            // outline marks who is not on duty: an empty pill for left, a purple one for guest mode.
+            // outline marks who is not on duty or not heard: empty for left, purple for guest mode, grey for unknown.
             when {
                 status.left -> StatusPill(stringResource(R.string.team_status_left), Color.Transparent, colors.outline, dashes = colors.outline)
                 status.offDuty -> StatusPill(stringResource(R.string.team_status_guest), colors.primaryContainer, colors.onPrimaryContainer, dashes = colors.primary)
+                unknown -> StatusPill(stringResource(R.string.team_status_unknown), colors.surfaceVariant, colors.onSurfaceVariant, dashes = colors.outline)
                 status.busy -> StatusPill(stringResource(R.string.team_status_busy), colors.secondaryContainer, colors.onSecondaryContainer)
                 else -> StatusPill(stringResource(R.string.team_status_free), colors.tertiaryContainer, colors.onTertiaryContainer)
             }

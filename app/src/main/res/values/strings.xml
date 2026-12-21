@@ -616,6 +616,7 @@
     <string name="settings_silent_mode">Silent mode</string>
     <string name="team_status_left">Has left</string>
     <string name="team_status_guest">Guest</string>
+    <string name="team_status_unknown">Unknown</string>
     <string name="network_legend_silent">Silent</string>
     <string name="network_legend_broken">Broken link</string>
     <string name="organizer_team_chat">Team chat</string>
