@@ -44,7 +44,7 @@ fun WarningBanner(
         colors = CardDefaults.cardColors(containerColor = colors.errorContainer, contentColor = colors.onErrorContainer),
     ) {
         Column(
-            Modifier.padding(start = 16.dp, end = 8.dp, top = 16.dp, bottom = if (actionLabel != null) 4.dp else 16.dp),
+            Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 16.dp, bottom = if (actionLabel != null) 4.dp else 16.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Row(Modifier.padding(end = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
