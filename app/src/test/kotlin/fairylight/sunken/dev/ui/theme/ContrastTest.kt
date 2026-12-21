@@ -58,6 +58,13 @@ class ContrastTest {
     }
 
     @Test
+    fun the_lavender_okay_button_reaches_aa_on_the_purple_card() {
+        val s = FairylightColorScheme
+
+        assertTrue(contrastRatio(s.primary, s.primaryContainer) >= 4.5)
+    }
+
+    @Test
     fun inactive_indicators_reach_3_to_1_on_every_backdrop_they_sit_on() {
         val s = FairylightColorScheme
         val backdrops = mapOf("background" to s.background, "surface" to s.surface)
