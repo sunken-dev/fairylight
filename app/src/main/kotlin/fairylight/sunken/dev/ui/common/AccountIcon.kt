@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -16,6 +17,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -45,22 +52,30 @@ fun AccountIcon(name: String?, modifier: Modifier = Modifier, size: Dp = 32.dp, 
     val initial = initialOf(name)
     val circle = if (busy == true) Modifier.border(2.dp, colors.secondary, CircleShape) else Modifier.background(colors.primaryContainer, CircleShape)
     val content = if (busy == true) colors.onSecondaryContainer else colors.onPrimaryContainer
-    Box(modifier.size(size).then(circle).clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
-        if (initial == null) {
-            Icon(Icons.Filled.Person, contentDescription = null, tint = content, modifier = Modifier.size(size * 0.625f))
-        } else {
-            // Sized by the circle, not by the font scale, so it always fits.
-            val fontSize = with(LocalDensity.current) { (size * 0.5f).toSp() }
-            Text(initial, color = content, fontSize = fontSize, lineHeight = fontSize, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+    Box(modifier.size(size).clearAndSetSemantics {}) {
+        Box((if (busy == null) Modifier else Modifier.dotCutOut()).fillMaxSize().then(circle), contentAlignment = Alignment.Center) {
+            if (initial == null) {
+                Icon(Icons.Filled.Person, contentDescription = null, tint = content, modifier = Modifier.size(size * 0.625f))
+            } else {
+                // Sized by the circle, not by the font scale, so it always fits.
+                val fontSize = with(LocalDensity.current) { (size * 0.5f).toSp() }
+                Text(initial, color = content, fontSize = fontSize, lineHeight = fontSize, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+            }
         }
         if (busy != null) {
-            // The ring in the backdrop's colour sets the dot apart from the circle.
-            Box(
-                Modifier.align(Alignment.BottomEnd).size(14.dp).background(colors.background, CircleShape).padding(2.dp)
-                    .background(if (busy) colors.secondary else colors.tertiary, CircleShape),
-            )
+            Box(Modifier.align(Alignment.BottomEnd).padding(DotGap).size(DotSize).background(if (busy) colors.secondary else colors.tertiary, CircleShape))
         }
     }
+}
+
+private val DotSize = 10.dp
+private val DotGap = 2.dp
+
+/** Leaves out the place of the dot and a gap around it, so whatever is behind the icon shows between dot and circle. */
+private fun Modifier.dotCutOut() = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+    drawContent()
+    val radius = (DotSize / 2 + DotGap).toPx()
+    drawCircle(Color.Black, radius, center = Offset(size.width - radius, size.height - radius), blendMode = BlendMode.Clear)
 }
 
 /** The way to the Profile page, at the end of every home's top bar; on a team phone it tells whether the user is [busy]. */

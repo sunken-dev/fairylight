@@ -8,6 +8,7 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.captureToImage
@@ -116,6 +117,25 @@ class AccountIconTest {
         assertEquals(List(3) { colors.primaryContainer }, at("guest"))
         val sizes = listOf("free", "busy", "guest").map { rule.onNodeWithTag(it).getUnclippedBoundsInRoot().run { width to height } }
         assertEquals(1, sizes.distinct().size)
+    }
+
+    @Test
+    @Config(qualifiers = "mdpi")
+    fun a_gap_showing_the_backdrop_parts_the_dot_from_the_circle() {
+        rule.setContent {
+            FairylightTheme {
+                Row(Modifier.background(Color.White)) {
+                    AccountIcon("Kim", Modifier.testTag("free"), busy = false)
+                    AccountIcon("Kim", Modifier.testTag("busy"), busy = true)
+                }
+            }
+        }
+
+        // Where the circle's edge runs past the dot, on either side.
+        for (tag in listOf("free", "busy")) {
+            val icon = rule.onNodeWithTag(tag).captureToImage().toPixelMap()
+            for (gap in listOf(icon[21, 29], icon[29, 21])) assertTrue("$tag $gap", minOf(gap.red, gap.green, gap.blue) > 0.98f)
+        }
     }
 
     private fun pixels(tag: String) = rule.onNodeWithTag(tag).captureToImage().toPixelMap().let { map -> List(map.width * map.height) { map[it % map.width, it / map.width] } }
