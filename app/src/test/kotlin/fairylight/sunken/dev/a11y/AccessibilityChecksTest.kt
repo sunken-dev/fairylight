@@ -6,12 +6,18 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import fairylight.core.GuestAlertState
 import fairylight.core.GuestPhase
 import fairylight.core.MessageId
+import fairylight.core.ShownPublicAlert
+import fairylight.sunken.dev.OpenRequest
+import fairylight.sunken.dev.OpenTarget
+import fairylight.sunken.dev.profile.UserProfile
 import fairylight.sunken.dev.setup.SetupStep
 import fairylight.sunken.dev.setup.VendorFamily
 import fairylight.sunken.dev.setup.guideSteps
@@ -21,6 +27,7 @@ import fairylight.sunken.dev.ui.practice.PracticeScreen
 import fairylight.sunken.dev.ui.practice.TutorialStep
 import fairylight.sunken.dev.ui.settings.EventSettingsState
 import fairylight.sunken.dev.ui.settings.HelpAndAppScreen
+import fairylight.sunken.dev.ui.settings.MemberChoice
 import fairylight.sunken.dev.ui.settings.SettingsActions
 import fairylight.sunken.dev.ui.settings.SettingsUi
 import fairylight.sunken.dev.ui.settings.SwitchSetting
@@ -28,6 +35,9 @@ import fairylight.sunken.dev.ui.settings.ThisPhoneScreen
 import fairylight.sunken.dev.ui.settings.SettingsScreen
 import fairylight.sunken.dev.ui.setup.SetupBanner
 import fairylight.sunken.dev.ui.setup.SetupGuideContent
+import fairylight.sunken.dev.ui.team.NetworkScreen
+import fairylight.sunken.dev.ui.team.TeamHomeScreen
+import fairylight.sunken.dev.ui.team.TeamUi
 import fairylight.sunken.dev.ui.theme.FairylightTheme
 import fairylight.sunken.dev.ui.welcome.WelcomeScreen
 import org.junit.Assert.assertTrue
@@ -95,7 +105,8 @@ class AccessibilityChecksTest {
 
     @Test
     fun settings() = check {
-        SettingsScreen(SettingsUi(event = EventSettingsState.TEAM, info = team.event, canSwitchToGuest = true), onBack = {}, actions = SettingsActions())
+        val ui = SettingsUi(event = EventSettingsState.TEAM, info = team.event, profile = UserProfile("Kim", "they/them"), status = MemberChoice(busy = false), canSwitchToGuest = true)
+        SettingsScreen(ui, onBack = {}, actions = SettingsActions())
     }
 
     @Test
@@ -142,6 +153,23 @@ class AccessibilityChecksTest {
 
     @Test
     fun team_home() = check { fairylight.sunken.dev.ui.team.TeamHomeScreen(team, deviceSecure = false, onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {}) }
+
+    @Test
+    fun team_home_with_a_message_to_guests() = check {
+        val ui = TeamUi.EMPTY.copy(publicAlerts = listOf(ShownPublicAlert(MessageId(1), 0, "Bar closes at 2")))
+        TeamHomeScreen(team, deviceSecure = true, ui = ui, onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {})
+    }
+
+    @Test
+    fun team_home_people() {
+        check { TeamHomeScreen(team, deviceSecure = true, onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {}, open = OpenRequest(OpenTarget.TEAM_STATUS, 1)) }
+        rule.onNodeWithText("Missing person").assertIsDisplayed()
+    }
+
+    @Test
+    fun beacons_and_network() = check {
+        NetworkScreen(team.event, emptyList(), wallNow = 0, onBack = {}, onAssignBeacon = {}, onUseAsBeacon = {})
+    }
 
     @Test
     fun meter_card() = check { fairylight.sunken.dev.ui.debug.MeterCard(trend = fairylight.core.ble.Trend.WARMER, rssi = -60) }
