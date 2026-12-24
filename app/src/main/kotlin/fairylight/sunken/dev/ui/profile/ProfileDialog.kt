@@ -30,7 +30,7 @@ import fairylight.sunken.dev.profile.UserProfile
 @Composable
 fun ProfileDialog(initial: UserProfile?, onSave: (UserProfile) -> Unit, onDismiss: (() -> Unit)?) {
     val presets = stringArrayResource(R.array.pronoun_presets).toList()
-    var name by rememberSaveable { mutableStateOf(initial?.name ?: "") }
+    var name by rememberSaveable { mutableStateOf(typedName(initial?.name.orEmpty())) }
     val initialChoice = when (val p = initial?.pronouns) {
         null -> NONE
         in presets -> p
@@ -51,7 +51,7 @@ fun ProfileDialog(initial: UserProfile?, onSave: (UserProfile) -> Unit, onDismis
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(
                     value = name,
-                    onValueChange = { name = cut(it.filterNot(Char::isISOControl), UserProfile.MAX_NAME_LENGTH) },
+                    onValueChange = { name = typedName(it) },
                     label = { Text(stringResource(R.string.profile_name)) },
                     supportingText = { Text(stringResource(R.string.profile_name_hint)) },
                     singleLine = true,
@@ -71,7 +71,7 @@ fun ProfileDialog(initial: UserProfile?, onSave: (UserProfile) -> Unit, onDismis
                 if (choice == OTHER) {
                     OutlinedTextField(
                         value = other,
-                        onValueChange = { other = cut(it.filterNot(Char::isISOControl), UserProfile.MAX_PRONOUNS_LENGTH) },
+                        onValueChange = { other = cut(it.filterNot(Char::isISOControl), UserProfile.MAX_OWN_PRONOUNS_LENGTH) },
                         label = { Text(stringResource(R.string.profile_pronouns_own)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
@@ -89,6 +89,8 @@ fun ProfileDialog(initial: UserProfile?, onSave: (UserProfile) -> Unit, onDismis
         properties = width.properties,
     )
 }
+
+private fun typedName(text: String) = cut(UserProfile.onlyNameCharacters(text), UserProfile.MAX_NAME_LENGTH)
 
 /** Keeps at most [max] UTF-16 units without splitting a character in two. */
 private fun cut(text: String, max: Int): String =

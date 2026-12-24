@@ -403,7 +403,7 @@ class TeamSession(
     /** Own status is not put on this phone's board: the list shows the others. [repeat]: unchanged, only to show this member is still here. */
     private suspend fun announceStatus(left: Boolean = false, offDuty: Boolean = false, repeat: Boolean = false) {
         if (anchor() != false) return
-        val me = profile()?.takeIf { UserProfile.validName(it.name) }
+        val me = storedProfile()
         val pronouns = me?.pronouns?.trim()?.take(TeamMessage.MAX_PRONOUNS_LENGTH)?.takeIf { it.isNotEmpty() }
         val status = TeamMessage.Status(memberId, wallClock(), me?.name?.trim() ?: myName(), _busy.value, pronouns, left = left, offDuty = offDuty)
         if (repeat) sendHeartbeat(status) else send(status)
@@ -557,7 +557,10 @@ class TeamSession(
     }
 
     /** Name without pronouns, for everything but the chat and backup calls (user decision 2026-12-15). */
-    private fun plainName(): String = profile()?.takeIf { UserProfile.validName(it.name) }?.name?.trim() ?: myName()
+    private fun plainName(): String = storedProfile()?.name?.trim() ?: myName()
+
+    /** Any name this phone has stored counts, also one that breaks the rules for typing a new one. */
+    private fun storedProfile(): UserProfile? = profile()?.takeIf { it.name.trim().length in 1..TeamMessage.MAX_NAME_LENGTH }
 
     /** Name with pronouns, as shown in the chat and when calling teammates for backup. */
     private fun myName(): String = reporterName()?.trim()?.takeIf { it.length in 1..TeamMessage.MAX_NAME_LENGTH } ?: fallbackName()

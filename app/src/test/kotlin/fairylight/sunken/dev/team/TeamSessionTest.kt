@@ -1094,6 +1094,26 @@ class TeamSessionTest {
     }
 
     @Test
+    fun a_stored_name_that_could_not_be_typed_any_more_still_reaches_the_team() = runTest {
+        val world = World(this)
+        val a = world.node(2)
+        val b = world.node(3)
+        world.air.link(PeerId(2), PeerId(3))
+        val profile = fairylight.sunken.dev.profile.UserProfile("DJ 2000 Maximiliane", "they/them")
+        val kim = TeamSession(team, a, backgroundScope, world.clock, reporterName = { profile.display }, fallbackName = { "Team" }, random = Random(1), memberId = 1,
+            wallClock = { wallStart + testScheduler.currentTime }, profile = { profile })
+        val sam = session(world, b, "Sam", seed = 2)
+        runCurrent()
+        kim.reportMissing("Alex", "")
+        runCurrent()
+
+        val status = sam.board.statuses.value.single()
+        assertEquals("DJ 2000 Maximiliane", status.name)
+        assertEquals("they/them", status.pronouns)
+        assertEquals("DJ 2000 Maximiliane", sam.board.missing.value.single().by)
+    }
+
+    @Test
     fun a_newly_joined_team_phone_reads_team_messages_it_already_held() = runTest {
         val world = World(this)
         val a = world.node(2)

@@ -62,6 +62,42 @@ class ProfileDialogTest {
     }
 
     @Test
+    fun a_name_takes_only_name_characters_and_at_most_15() {
+        show()
+        rule.onNodeWithText("Name or nickname").performTextInput("K1im 🎤Annabell-Sophie")
+        rule.onNodeWithText("Save").performClick()
+
+        assertEquals(UserProfile("Kim Annabell-So", null), saved)
+    }
+
+    @Test
+    fun own_pronouns_have_at_most_10_characters() {
+        show(UserProfile("Kim", null))
+        rule.onNodeWithText("Other").performScrollTo().performClick()
+        rule.onNodeWithText("Your pronouns").performTextInput("they/them/theirs")
+        rule.onNodeWithText("Save").performClick()
+
+        assertEquals(UserProfile("Kim", "they/them/"), saved)
+    }
+
+    @Test
+    fun the_longer_pronouns_to_pick_are_saved_whole() {
+        show(UserProfile("Kim", null))
+        rule.onNodeWithText("any pronouns").performScrollTo().performClick()
+        rule.onNodeWithText("Save").performClick()
+
+        assertEquals(UserProfile("Kim", "any pronouns"), saved)
+    }
+
+    @Test
+    fun a_stored_name_that_is_too_long_opens_shortened_and_can_be_saved() {
+        show(UserProfile("Maximiliane-Victoria", null))
+
+        rule.onNodeWithText("Maximiliane-Vic").assertExists()
+        rule.onNodeWithText("Save").assertIsEnabled()
+    }
+
+    @Test
     fun the_pronouns_to_pick_are_in_regular_weight_and_smaller_than_button_text() {
         show()
         val layouts = mutableListOf<TextLayoutResult>()

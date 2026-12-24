@@ -11,10 +11,20 @@ data class UserProfile(val name: String, val pronouns: String?) {
     val display: String get() = if (pronouns.isNullOrBlank()) name else "$name ($pronouns)"
 
     companion object {
-        const val MAX_NAME_LENGTH = 20
-        const val MAX_PRONOUNS_LENGTH = 16
+        const val MAX_NAME_LENGTH = 15
 
-        fun validName(name: String): Boolean = name.trim().length in 1..MAX_NAME_LENGTH
+        /** Room for the longest pronouns to pick. */
+        const val MAX_PRONOUNS_LENGTH = 16
+        const val MAX_OWN_PRONOUNS_LENGTH = 10
+
+        private val notInNames = Regex("[^\\p{L}\\p{M} '’.-]")
+
+        /** [text] without what no name has: only letters of any script with their marks, spaces, apostrophes, hyphens and full stops stay. */
+        fun onlyNameCharacters(text: String): String = text.replace(notInNames, "")
+
+        /** Whether [name] can be set: at most [MAX_NAME_LENGTH] name characters, one of them a letter. */
+        fun validName(name: String): Boolean =
+            name.trim().length <= MAX_NAME_LENGTH && name.any(Char::isLetter) && !notInNames.containsMatchIn(name)
 
         init {
             check(MAX_NAME_LENGTH + MAX_PRONOUNS_LENGTH + 3 <= TeamMessage.MAX_NAME_LENGTH)
