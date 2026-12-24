@@ -18,9 +18,9 @@ Record device model, Android version and app version for every run.
 - [ ] Each step opens the right Android dialog or settings page and the guide moves on when you come back.
 - [ ] Deny the permission twice: the guide offers "Open app settings" and explains why.
 - [ ] Vendor step: the menu path shown matches the phone (paths are unverified assumptions; note corrections). "Open app settings" and the help link sit on the step's page; "I changed it" moves on. A Google phone never shows this step.
-- [ ] "You're ready" leads to the start screen, which asks once **Take a quick tour?**; **Start tour** opens the guest tour, **Not now** never asks again (until a tour version is raised). The start screen only offers **Scan the code**; organizing is in Settings.
+- [ ] "You're ready" leads to the start screen, which asks once **Take a quick tour?**; **Start tour** opens the guest tour, **Not now** never asks again (until a tour version is raised). The start screen only offers **Scan the code**; organizing is on the Profile page.
 - [ ] Joining as a team member the first time (after setting the name) asks once for the **team tour**.
-- [ ] Settings › Help has **Guest tour**; team phones also have **Team tour**.
+- [ ] Profile › Help and app › **Take a tour** starts the guest tour; on team phones it offers the **Guest tour** and the **Team tour**.
 
 ## Guest home
 
@@ -45,11 +45,11 @@ Record device model, Android version and app version for every run.
 
 ## Event codes
 
-- [ ] Organizer: Settings › Organize an event › name, end time (dates from today up to a month ahead can be picked), zones › Create. **Silent alerts** on: team phones only vibrate; **Use the Fairylight sound** (greyed out while silent) on: team phones ring with the Fairylight sound whatever they chose. A phone without screen lock is refused with a way to set one.
+- [ ] Organizer: Profile › Organize an event › name, end time (dates from today up to a month ahead can be picked), zones › Create. **Silent alerts** on: team phones only vibrate; **Use the Fairylight sound** (greyed out while silent) on: team phones ring with the Fairylight sound whatever they chose. A phone without screen lock is refused with a way to set one.
 - [ ] New event: **Name** is ticked and on the left; ticking **Wristband number** too gives guests one field for either. **Messages to all guests** is off by default. Leave the form and come back: everything entered is still there. Adding zones never moves the input; **Create** stays at the bottom; at 20 zones adding stops; zone names stop at 20 characters. **Help point** starts at **Bar** (or the first zone when Bar is removed); picking another zone or **None** is read by TalkBack as one choice of the group; removing the chosen zone moves the choice back to Bar or the first zone.
 - [ ] Codes screen keeps the screen on and at full brightness; it returns to normal brightness when leaving it.
 - [ ] Codes screen: swipe left on the buttons or the text: the team page follows the finger, upright and sideways, and the tabs stay put. Its code is covered; a tap anywhere on the cover ("Tap to show the team code") shows it.
-- [ ] Codes screen: tap the "Team code" tab: the code is covered too. Show it, swipe back right: the guest code. Swipe again: the team code is covered again. Show it, tap **Go to event**, open **Show codes** again (or switch to another app and back): covered again.
+- [ ] Codes screen: tap the "Team code" tab: the code is covered too. Show it, swipe back right: the guest code. Swipe again: the team code is covered again. Show it, tap **Go to event**, open Profile › **Code** again (or switch to another app and back): covered again.
 - [ ] Codes screen: a sideways swipe that starts on a code changes nothing. Scrolling up and down still works.
 - [ ] Codes screen with "Remove animations" on: tapping a tab shows the other code without sliding.
 - [ ] Guest code: Share as image works; a printed poster is read by the phone camera (opens the download link) and by the app scanner, also in a dark room.
@@ -59,8 +59,8 @@ Record device model, Android version and app version for every run.
 - [ ] New team code version: the warning says old team phones are cut off from team messages and that it cannot be undone; only sliding **Slide to make a new version** to the end creates it. Other team phones accept it; scanning the old version afterwards is refused as older.
 - [ ] A second entrance or team code for the same event with different keys is refused ("does not match tonight's event").
 - [ ] Wrong phone clock (set it a day early) shows the clock warning after scanning.
-- [ ] After the expiry time the event is gone (Settings shows no "Leave event"); with an alert open it stays at most an hour longer.
-- [ ] Leave event asks for confirmation and removes the codes; the app is back without the event at once, and the Fairylight notification disappears at once on guest phones and after about 3 s on team phones (their goodbye status goes out first; teammates see them leave). Settings › **Event history** is empty afterwards, the debug screen's log starts fresh, and the beacon zone and busy choice are gone; name and alert sound settings stay.
+- [ ] After the expiry time the event is gone (the Profile page shows no "Leave event"); with an alert open it stays at most an hour longer.
+- [ ] Leave event asks for confirmation and removes the codes; the app is back without the event at once, and the Fairylight notification disappears at once on guest phones and after about 3 s on team phones (their goodbye status goes out first; teammates see them leave). Help and app offers no **Event history** any more, and after joining again it is empty, the debug screen's log starts fresh, and the beacon zone and busy choice are gone; name and alert sound settings stay.
 - [ ] After the expiry time the notification disappears within a minute; joining a new event starts it again.
 - [ ] Scanner: first time asks for camera permission; after "Don't allow" it explains and offers app settings; TalkBack reads the result after scanning.
 - [ ] Scanning a code while the phone is in another event: the refusal offers **Leave event and try again** (asks "Leave <event>?", a team phone is told the team code goes too; then the scanner opens again) and **Cancel** (back to where the scan started).
@@ -76,7 +76,7 @@ The key for stored data is wrapped by the Android Keystore, which Robolectric ca
 
 ## Radio (two or more phones)
 
-Use the debug screen (Settings › tap "About" 7 times, on any phone) and tap **Share report** after each run: it shares everything on the screen and the technical log as one text file. The headings follow the phone's language; the technical lines under them stay in English on every phone, so all reports read the same.
+Use the debug screen (Profile › Help and app › tap "About" 7 times, on any phone) and tap **Share report** after each run: it shares everything on the screen and the technical log as one text file. The headings follow the phone's language; the technical lines under them stay in English on every phone, so all reports read the same.
 
 - [ ] Fast path: phone A sends an alert with both screens off; phone B's debug screen lists it within a few seconds. Note the time.
 - [ ] Sync path: phone A holds a message while B is out of range; bring B into range; B receives it through a sync (debug: "synced … seconds ago"). Note the time.
@@ -93,14 +93,14 @@ Use the debug screen (Settings › tap "About" 7 times, on any phone) and tap **
 
 ## Event history
 
-- [ ] Settings › App › **Event history** lists every message the phone received, newest first with the time: alerts for help with their zone, replies, messages to all guests. On a guest phone team messages say "Encrypted · team only"; on a team phone they show what they say (report, chat, status, …). A chat message shows its latest text marked "(edited)", or "message deleted" once its sender deleted it, never the deleted text; edits and deletes have no rows of their own. The list updates while open.
+- [ ] Profile › Help and app › **Event history** (during an event) lists every message the phone received, newest first with the time: alerts for help with their zone, replies, messages to all guests. On a guest phone team messages say "Encrypted · team only"; on a team phone they show what they say (report, chat, status, …). A chat message shows its latest text marked "(edited)", or "message deleted" once its sender deleted it, never the deleted text; edits and deletes have no rows of their own. The list updates while open.
 
 ## Guest mode, "I'm okay now", escalation, battery, interval, tile (plan 12)
 
-- [ ] Team phone: Settings › Switch to guest mode → confirm; it stops ringing at once, the other phones drop it from People and show "… is in guest mode"; the guest home appears without a scan. Back to team mode restores it; leaving the event afterwards wipes everything.
+- [ ] Team phone: Profile › **Guest mode** → confirm; it stops ringing at once, the other phones drop it from People and show "… is in guest mode"; the guest home appears without a scan. Back to team mode restores it; leaving the event afterwards wipes everything.
 - [ ] Guest: alert, then "I'm okay now" › "I'm okay": the team sees "Cancelled by the guest", ringing stops. Alert twice (after the 2 min hint), then "I'm okay now": both alerts close. Kill the app right after it: the cancel still arrives after restart.
 - [ ] Nobody answers for 2 min: every team phone rings again at full volume, also busy members and phones on silent; with "Silent alerts" only vibration. A new alert during an escalation still rings. Check with the screen off and the phone in a pocket.
-- [ ] Battery: People and the network screen show "34% · charging"; under 20 % red. Settings › Share battery level off: after the next report (also right after a restart) the battery disappears on the other phones.
+- [ ] Battery: People and Beacons and network show "34% · charging"; under 20 % red. Profile › This phone › Share battery level off: after the next report (also right after a restart) the battery disappears on the other phones.
 - [ ] New event with "Network report every 1 min": phones report about every minute; a phone switched off shows as silent after about 4.5 min. An older build refuses this team code with "Update the app" but reads the guest code.
 - [ ] Tile: add "Alert the team" in Quick Settings. Lock the phone, open Quick Settings, tap the tile: the alert screen opens over the lock screen. Without a hold it closes after 3 s; a hold started in time alerts after 2 s. Note per phone whether Android asks to unlock first, and whether the screen shows over the lock screen.
 - [ ] Tile with Bluetooth off: lock the phone, switch Bluetooth off, open the alert screen from the tile. It says "Bluetooth is off. Turn it on in Quick Settings." and stays open; after a hold it says "Not sent yet. Bluetooth is off. …". Switch Bluetooth on in Quick Settings without unlocking: the warning goes and the alert goes out (vibration, "Sent" or later). With the mesh switched off but Bluetooth on, an alert from the tile says "Not sent yet. Open Fairylight." on the screen and the tile.
@@ -108,7 +108,7 @@ Use the debug screen (Settings › tap "About" 7 times, on any phone) and tap **
 
 ## Sharing the app
 
-- [ ] Settings › App › **Share the app** (above About) opens the share sheet with "Fairylight-<version>.apk"; sent to another phone (e.g. Nearby Share or a chat), it installs there after allowing installs from that app.
+- [ ] Profile › Help and app › **Share the app** opens the share sheet with "Fairylight-<version>.apk"; sent to another phone (e.g. Nearby Share or a chat), it installs there after allowing installs from that app.
 
 ## Accessibility
 
@@ -133,16 +133,16 @@ One pass with TalkBack on, on a guest phone and a team phone; note what is said,
 
 ## Team (plan 4a)
 
-Needs two or three phones on the same build: one guest phone, one or two team phones (scan the team code from **Show codes** on the organizer phone; a screen lock is required).
+Needs two or three phones on the same build: one guest phone, one or two team phones (scan the team code from Profile › **Code** on the organizer phone; a screen lock is required).
 
-- [ ] Settings › **Your name**: name (nickname hint visible) and pronouns (bordered pills with a radio dot) are saved; the keyboard opens only when the name field is tapped, and held sideways the dialog is wide and shows the field, every pronoun and **Save** without scrolling at normal text size. In team mode without a name the dialog appears once; with a name nothing is asked. Changing it later is in Settings › **Your name**.
+- [ ] Profile › the name at the top: name (nickname hint visible) and pronouns (bordered pills with a radio dot) are saved; the keyboard opens only when the name field is tapped, and held sideways the dialog is wide and shows the field, every pronoun and **Save** without scrolling at normal text size. In team mode without a name the dialog appears once; with a name nothing is asked. Changing it later: tap the name on the Profile page.
 - [ ] Zone choices (report, alert, **Where are you now?**, **Where does this phone stay?**) are bordered pills with a radio dot; with 10+ zones or large text they wrap onto further lines, no zone name breaks mid-word and every pill is easy to tap. Held sideways, **Where are you now?** and **Where does this phone stay?** take most of the screen width, so the pills need few rows; no pill is cut, and the list scrolls when they still do not fit. **Change** next to **Your zone** on Sightings sets the last known zone; reporting from a zone updates it.
 - [ ] Organizer turns **Reporters can change the zone** off: the report dialog shows the last zone fixed. Organizer turns **Team chat** off: team phones of that event have no Chat tab.
-- [ ] Organizer turns **Missing persons** off: team phones of that event have no **Missing persons** section on **People**, and nothing about missing persons shows on Alerts, in notifications or in Settings › Event history. The team tour (Settings › **Team tour**) still shows missing persons.
+- [ ] Organizer turns **Missing persons** off: team phones of that event have no **Missing person** tile on **People**, and nothing about missing persons shows on Alerts, in notifications or in the event history. The team tour still shows missing persons.
 - [ ] An app from before the **Missing persons** option asks to update when it scans a team code of an event that has them off; with the option on, older apps still read the code.
 - [ ] Guest holds the firefly. Within a few seconds each team phone shows the alert under **Alerts** (zone, "just now", "Nobody answered yet.") and **rings**: alarm sound and vibration, repeating.
 - [ ] Ringing with the screen off and the phone locked: the heads-up notification shows "Someone needs help · Zone"; tapping it opens the team home on **Alerts**, also when another tab or screen was open. Tapping "The team got your alert." opens the guest screen and the notification goes away; so does "The event has ended" (opens the start screen). Tapping "Event is running · Fairylight passes on alerts at <event>." opens the app's home.
-- [ ] Ringing in **silent mode** (ringer off) – record whether the alarm sound plays (ASSUMPTION: alarm usage plays; Do Not Disturb is not bypassed). Settings › **Alert sound**: **Fairylight sound** plays with the play button and rings for alerts on every phone the same; **Phone's alarm sound** and **Other sound…** (the phone's picker) also ring; with **Ring in silent mode** off, a silenced phone only vibrates; **Vibrate only** never plays a sound; **Full volume** rings at full alarm volume and the alarm volume is back to its old level after **I'm coming**.
+- [ ] Ringing in **silent mode** (ringer off) – record whether the alarm sound plays (ASSUMPTION: alarm usage plays; Do Not Disturb is not bypassed). Profile › This phone › **Alert sound**: **Fairylight sound** plays with the play button and rings for alerts on every phone the same; **Phone's alarm sound** and **Other sound…** (the phone's picker) also ring; with **Ring in silent mode** off, a silenced phone only vibrates; **Vibrate only** never plays a sound; **Full volume** rings at full alarm volume and the alarm volume is back to its old level after **I'm coming**.
 - [ ] Guest shows **Received** without any team action (only one team phone confirms).
 - [ ] Team taps **I'm coming**: all team phones stop ringing, the guest shows **Someone is coming**, the tapping phone shows "You are coming".
 - [ ] **Mute 1 min** on a ringing alert card, or on the ringing notification (also on the lock screen): only this phone goes quiet and the button turns into "Muted here" with the time left counting down; TalkBack says "Muted here" once, with the time it rings again, and not at every step of the countdown; the other team phones ring on. The notification stays, without sound or vibration, and says it is muted, the zone and when it rings again. After a minute, with the screen off, it rings again if nobody is coming yet; if someone tapped **I'm coming** or **Resolved** meanwhile, it stays quiet. A new alert during the minute rings as usual.
@@ -150,11 +150,11 @@ Needs two or three phones on the same build: one guest phone, one or two team ph
 - [ ] **Resolved** closes the alert on every team phone with the name of who closed it.
 - [ ] **Alert the team** › **Alert now** on one team phone: the others ring with "<name> needs backup · <zone>"; **I'm coming** on one stops the ringing everywhere and the guest sees "<name> is coming."; **Find** leads to the guest's phone.
 - [ ] With 20 zones, **Report someone** and **Alert the team** show all zones in two columns on one screen; the large **Send**/**Alert now** button stays visible, also with the keyboard open; held sideways with the keyboard open the button follows the fields instead, and the field, its label, every zone and **Send** can be scrolled to above the keyboard. **Report someone** opens no keyboard until a field is tapped; a short note can be added to a sighting and shows on the other phone.
-- [ ] Event without public alerts: More shows no public alert option; guest phones ignore public alerts.
+- [ ] Event without public alerts: **People** has no **Message to all guests** tile; guest phones ignore public alerts.
 - [ ] **Report › Report someone**: own zone is preselected; send a wristband number (or name) and zone; **Send** stays off until someone is named (there is no "Unknown"). The other team phone shows it with time and reporter. Report the same person again in another zone: the new card is highlighted with "Seen 1 time before" and the earlier time and zone. Tapping a report folds all reports of that person (same number, or same name if there is no number) into one card listing time, zone and reporter of each; tapping again unfolds them.
 - [ ] Guests never see sightings or resolutions (check the guest's debug screen: messages arrive as TeamPayload but nothing is shown).
 - [ ] Organizer creates **New team code version**; team phones scan it: open alerts and sightings stay.
-- [ ] Leaving team mode (Settings › Leave event) stops ringing immediately.
+- [ ] Leaving team mode (Profile › Leave event) stops ringing immediately.
 
 ## Notifications
 
@@ -162,41 +162,45 @@ Needs two or three phones on the same build: one guest phone, one or two team ph
 - [ ] A guest alert rings; once someone is coming the alarm stops and a quiet "Someone needs help · Zone – Kim is coming." stays until **Resolved**, then disappears by itself. The same for a teammate's backup alert.
 - [ ] A missing person's notification disappears when someone taps **Found**; reports go when Alerts is opened, chat when Chat is opened.
 - [ ] Nothing pops up for the tab that is open on screen, and no burst of old news appears on joining or after a restart.
-- [ ] Team home: swipe left and right anywhere on a tab: it follows the finger to the next or previous tab, upright and sideways, and goes round (left from **More** is **Alerts**, right from **Alerts** is **More**). In the chat, swiping a message towards the middle still replies; the other way turns the tab. Without team chat, swiping skips it.
+- [ ] Team home: swipe left and right anywhere on a tab: it follows the finger to the next or previous tab, upright and sideways, and goes round (left from **People** is **Alerts**, right from **Alerts** is **People**). In the chat, swiping a message towards the middle still replies; the other way turns the tab. Without team chat, swiping skips it.
 - [ ] Guest phone: a message to all guests shows a notification; **Remove** on a team phone makes it disappear. Leaving the event removes all of them.
 
 ## Team tools (plan 4b)
 
-- [ ] **People** tab: pick **Busy** under **My status** – the other team phone lists you under **Teammates** with the pronouns next to the name, "Busy" and "updated just now"; status is re-sent every 15 minutes, so "updated" stays under about 15 min. Reports, "Resolved by" and "Found by" show the name without pronouns. Restart the app while busy: it still shows **Busy** and the other phone keeps showing "Busy". Settings › **Leave event** on a team phone: within a few seconds the others show it as **Has left** (empty pill, dotted red outline).
-- [ ] Change your name or pronouns in Settings: the other team phone shows the new ones within a few seconds.
+- [ ] Profile page: switch to **Busy** beside the name – nothing on the page moves, the line below says "Rings only if nobody responds.", the icon turns into an outline with a purple dot on every tab, and the other team phone lists you on **People** under **Teammates** with the pronouns next to the name, "Busy" and "updated just now"; status is re-sent every 15 minutes, so "updated" stays under about 15 min. Reports, "Resolved by" and "Found by" show the name without pronouns. Restart the app while busy: it still shows **Busy** and the other phone keeps showing "Busy". Profile › **Leave event** on a team phone: within a few seconds the others show it as **Has left** (empty pill, dotted red outline).
+- [ ] Change your name or pronouns on the Profile page: the other team phone shows the new ones within a few seconds.
+- [ ] The icon at the top right shows the first letter of your name, or a person while none is set; TalkBack reads "Profile", on a team phone "Profile, free" or "Profile, busy".
+- [ ] The team home's title is "<event> · Team" on every tab. An event name of several words that does not fit is shortened to its initials, one long word is cut with "…"; TalkBack reads the whole name.
+- [ ] Profile page upright, sideways, in English and German, with the largest text: every tile is whole, no word is cut, and turning the phone keeps the page usable. On a guest phone that kept its team code the first tile is **Back to team mode**.
+- [ ] A new team code version: teammates switch to guest mode and scan the new team code with the **Code** tile, which puts them back in team mode.
 - [ ] **Chat**: send "Meet at the bar" – it shows on the right on this phone and on the left with name and pronouns on the other team phone, newest at the bottom, time small under the text; the input rises with the keyboard; guests never see it.
 - [ ] Report a missing person – red card on **Alerts** of all team phones, and a notification that opens **Alerts**, until **Found** is tapped on one of them. **People** has the report button but does not list missing persons; after **Send** the app switches to **Alerts** and says the report was made.
-- [ ] **More › Message to all guests**: write, **Next**, read the evacuation reminder, **Send to all guests** – guest phones of the event show the message on the red card.
+- [ ] **People › Message to all guests**: write, **Next**, read the evacuation reminder, **Send to all guests** – guest phones of the event show the message on the red card. The Alerts tab opens and lists it under **Shown to guests**, below open alerts; **Remove** there takes it off the guest phones.
 - [ ] Send three public alerts: the guest page shows the newest in one red line right under the firefly, with "+2", also during an alert and on a small phone without scrolling; the firefly does not move (during an alert held upright it may move up or get smaller to make room). A tap opens the cards: one at a time, newest first, with page dots; swiping shows the older ones; a new one jumps back to the first card; nothing below the cards moves while swiping. Every card shows its whole message with a megaphone icon and the time; a tap on a card closes them to the one line again. TalkBack reads the whole newest message on the line.
 - [ ] The message is listed under **Showing on guest phones** on every team phone; **Remove** › confirm on one of them takes it off all guest phones and all team lists.
 - [ ] Organizer makes a **New team code version**; one team phone that had the old code scans it, the other doesn't: the updated phone shows "Someone still uses an old team code" while the old one keeps sending.
 - [ ] Change the phone clock by +1 hour on one team phone and report a sighting: the other team phones do not show it (times outside the event or far ahead are refused). Reset the clock afterwards.
-- [ ] Settings › **Team tour** on a team phone: the simulated alert arrives after a few seconds; I'm coming → report a sighting → "You're ready". Nothing appears on the other phones. Held sideways, the sent report scrolls fully into view above **Report** and **Alert the team**, beside the guide.
+- [ ] Profile › Help and app › Take a tour › **Team tour**: the simulated alert arrives after a few seconds; I'm coming → report a sighting → "You're ready". Nothing appears on the other phones. Held sideways, the sent report scrolls fully into view above **Report** and **Alert the team**, beside the guide.
 
 ## Beacons, zones and finding (plan 5)
 
-- [ ] On an old team phone: Settings › **Use this phone as a beacon** › pick a zone. It shows "Beacon · Zone", phones in range, and "Plug in the charger…"; plugged in, the screen stays on; on battery it may go dark.
+- [ ] On an old team phone: Profile › Beacons and network › **Use this phone as a beacon** › pick a zone. It shows "Beacon · Zone", phones in range, and "Plug in the charger…"; plugged in, the screen stays on; on battery it may go dark.
 - [ ] A guest next to the beacon holds the firefly: the team alert shows the beacon's zone right away.
 - [ ] Without beacons nearby, a guest alert first shows "Zone unknown"; within about a second the first beacon or team phone that heard it adds its zone, and all team phones show the same zone.
 - [ ] Beacons never confirm "Received" and never ring; a team member does.
-- [ ] The beacon screen shows its beacon code permanently. On a team phone: More › **Assign beacon zone** › scan the beacon's code: it says where the beacon is now; pick another zone › **Assign zone**: within seconds the beacon shows the new zone. Scanning any other QR code says it is no beacon code.
-- [ ] More › **Network** after 10 minutes with two team phones and one beacon: every device is listed with whom it hears (strong/okay/weak) and how many other phones; switch one phone's Bluetooth off: after three missed heartbeats (about 17 minutes) it is flagged as silent, greyed out in the graph, and its links are drawn as broken (dotted grey with a red cross); carry a beacon out of range: it is flagged as hearing no other device.
+- [ ] The beacon screen shows its beacon code permanently. On a team phone: Profile › Beacons and network › **Assign beacon zone** › scan the beacon's code: it says where the beacon is now; pick another zone › **Assign zone**: within seconds the beacon shows the new zone. Scanning any other QR code says it is no beacon code.
+- [ ] Profile › **Beacons and network** after 10 minutes with two team phones and one beacon: every device is listed with whom it hears (strong/okay/weak) and how many other phones; switch one phone's Bluetooth off: after three missed heartbeats (about 17 minutes) it is flagged as silent, greyed out in the graph, and its links are drawn as broken (dotted grey with a red cross); carry a beacon out of range: it is flagged as hearing no other device.
 - [ ] **Find** on an open alert: the centre of the ring shows one word and nothing else: walk towards the guest phone – "Warmer", away – "Colder", with a tick; standing still – "Same"; out of range or before the first signal – "Not heard", with "Not heard directly. Go to <zone>." below. There is no distance line under the ring. With the largest text the word shrinks to stay inside the ring, upright and sideways, in English and German. TalkBack reads the word and the closeness as one item, e.g. "Warmer, Closeness: 80%". Leaving the screen stops it.
 
 ## Plan 13: quicker leaving, loud alarms, NFC, wristband number up front
 
-- [ ] Settings › About shows "Version … · Build … · <commit>"; seven taps on it open the debug screen with no event, as guest and as team.
+- [ ] Profile › Help and app › About shows "Version … · Build … · <commit>"; seven taps on it open the debug screen with no event, as guest and as team.
 - [ ] New event: the name is "Party on <weekday>" ("Party am <Wochentag>" in German); "Wristband number" is selected under "What guests can tell the team".
-- [ ] New event: switching on "Loud alerts" switches "Silent alerts" off and the other way round. With loud alerts, a team phone on silent rings at full volume; Settings › Alerts names the organizer's rule.
+- [ ] New event: switching on "Loud alerts" switches "Silent alerts" off and the other way round. With loud alerts, a team phone on silent rings at full volume; Alert sound names the organizer's rule.
 - [ ] A guest on v0.1.0 can still join with the guest code of a loud-alarms event. Replies do not reach it through phones of this build: sync needs the same build generation (spec, "Mixed builds").
 - [ ] Team: tap a person's report with earlier reports: the card opens smoothly with an arrow pointing up; the tap effect stays inside the rounded card. Tap again: it closes.
 - [ ] Leave event on a team phone: the app is back without the event at once; a teammate sees the member leave within seconds.
-- [ ] Join as guest an event that asks for wristband numbers: the result screen asks for it; enter 17 › Done. Settings › Tonight's event shows "17 · sent with every alert". Hold the firefly: the team sees wristband number 17 without typing; the alert screen says the number was sent. Leave the event: the number is gone.
+- [ ] Join as guest an event that asks for wristband numbers: the result screen asks for it; enter 17 › Done. the **Wristband number** tile on the Profile page shows 17. Hold the firefly: the team sees wristband number 17 without typing; the alert screen says the number was sent. Leave the event: the number is gone.
 - [ ] Event codes open on phone A, NFC on: hold phone B back to back: B opens Fairylight and joins (guest tab), also on Android 16 and 17, with no browser and no "open link" notice. B must have opened Fairylight at least once since it was installed and not been force-stopped since: Android 17 hands NFC reads to no app in that state. On Android 16 and later, B asks the first time whether Fairylight may be opened by NFC: allow it (Settings › Apps › Special app access › Launch via NFC). Without Fairylight on B, no browser opens either: B scans the guest code instead. With the codes screen closed, holding the phones together does nothing.
 - [ ] Guest tab: "Sharing by NFC" with the NFC icon sits directly below "Share", as wide, and is light at once, upright and sideways. There is no bar at the bottom.
 - [ ] Tap it: it reads "Share by NFC" as an outlined button of the same size, and holding the phones together does nothing. Tap again: it shares again. Nothing else moves.
@@ -212,7 +216,7 @@ Needs two or three phones on the same build: one guest phone, one or two team ph
 
 Needs two team phones (A and B) of one event and a guest phone; for the last check a fork of the repository.
 
-- [ ] Chat: on A swipe B's message towards the middle: the quote shows above the input; the reply shows the quote on both phones, and tapping the quote scrolls to the original. Long press an own message within 5 minutes: Edit and Delete are offered; edit it: both phones show the new text with "edited". Delete another one: both phones show "This message was deleted", replies to it quote "Message deleted", and Settings › Event history on both says "message deleted" without its text.
+- [ ] Chat: on A swipe B's message towards the middle: the quote shows above the input; the reply shows the quote on both phones, and tapping the quote scrolls to the original. Long press an own message within 5 minutes: Edit and Delete are offered; edit it: both phones show the new text with "edited". Delete another one: both phones show "This message was deleted", replies to it quote "Message deleted", and the event history on both says "message deleted" without its text.
 - [ ] Chat after 5 minutes: Edit and Delete are gone from the long press and from TalkBack's actions without leaving the chat. Start an edit at about 4:50, save after 5:00: the snackbar says "Too late to change this. Messages can only be changed for 5 minutes.", the new text stays in the input and Send sends it as a new message.
 - [ ] Chat with a late sync: switch Bluetooth off on B. On A send a message, edit it, send another and delete it. Switch Bluetooth on on B: B shows the edited text marked "edited" and the deleted one as deleted, never the old or the deleted text, and no notification for the deleted one.
 - [ ] Chat after a restart: on A send a message, react to it and pin it; send one from B as well. Switch Bluetooth off on B, then force-stop and open the app on A: the chat shows both messages with the reaction and the pin, and no notification comes for them. Leave the event on A and scan B's team code again while B's Bluetooth stays off: the chat on A is empty.
@@ -234,9 +238,9 @@ Needs a team phone and a guest phone with an open alert; for the UWB checks two 
 
 ## Plan 17: Wi-Fi range extender
 
-Needs two phones with Android 13 or later and Wi-Fi Aware (on others the debug screen's **Wi-Fi Aware** part says "state: not supported"), both in one event with the setting "Wi-Fi range extender" on (it is on by default); for some checks a phone of another event, and where at hand a phone of another make and five or more phones. Use the debug screen (Settings › tap "About" 7 times) and its **Wi-Fi Aware** part.
+Needs two phones with Android 13 or later and Wi-Fi Aware (on others the debug screen's **Wi-Fi Aware** part says "state: not supported"), both in one event with the setting "Wi-Fi range extender" on (it is on by default); for some checks a phone of another event, and where at hand a phone of another make and five or more phones. Use the debug screen (Profile › Help and app › tap "About" 7 times) and its **Wi-Fi Aware** part.
 
-- [ ] Both phones: Settings shows **Wi-Fi range extender** ("WLAN-Reichweite" in German), on, as guest and as team. On a phone without Wi-Fi Aware or older than Android 13 the setting is not shown. On both phones the debug screen shows "state: running" and "neighbours: 1" within about a minute.
+- [ ] Both phones: Profile › This phone shows **Wi-Fi range extender** ("WLAN-Reichweite" in German), on, as guest and as team. On a phone without Wi-Fi Aware or older than Android 13 the setting is not shown. On both phones the debug screen shows "state: running" and "neighbours: 1" within about a minute.
 - [ ] Out of Bluetooth range but within Wi-Fi range (or switch Bluetooth off on one phone): the debug screen still shows "neighbours: 1". A guest alert, a chat message and a status change on one phone still arrive on the other.
 - [ ] Both screens off and Bluetooth off on one phone, phones within Wi-Fi range: a guest alert from one phone still arrives on the other, over Wi-Fi alone. Note how long it takes.
 - [ ] Bluetooth off on one phone and the phones out of Wi-Fi range of each other (or the setting off on one of them): send a chat message on one phone. Bring the phones together (or switch the setting on again): the message arrives within about 10 seconds of the debug screen showing the neighbour.

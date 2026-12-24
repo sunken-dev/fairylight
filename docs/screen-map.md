@@ -2,7 +2,7 @@
 
 This map covers every screen and dialog of the Fairylight app and shows which button leads where. Each screen has a screenshot, a short description and a table of its buttons.
 
-The screenshots come from the staging build on a Pixel 7 Pro emulator with the English UI, each once held upright and once held sideways. The test event is called "Sommernacht". Its zone names (Treffpunkt, Bar, Hauptraum) are German because the event was created with the app in German, which picks the default zones in that language. The team member is "Kim" and the guest has wristband number 0427. A few screens come from a second team phone in the event "Party on Sunday".
+The screenshots come from the staging build on a Pixel 7 Pro emulator with the English UI, each once held upright and once held sideways. The test event is called "Sommernacht". Its zone names (Treffpunkt, Bar, Hauptraum) are German because the event was created with the app in German, which picks the default zones in that language. The team member is "Kim" and the guest has wristband number 0427. A few screens come from a second team phone in the event "Party on Sunday". Some screenshots with an open alert, the chat and the team tour are older: their title reads "Team", they have a fourth tab "More" and a gear instead of the round icon.
 
 The routes are defined in [Routes.kt](../app/src/main/kotlin/fairylight/sunken/dev/nav/Routes.kt) and wired in [FairylightNavHost.kt](../app/src/main/kotlin/fairylight/sunken/dev/nav/FairylightNavHost.kt). To update the map, re-check the button labels in [strings.xml](../app/src/main/res/values/strings.xml), retake the changed screenshots on the emulator, save them as 300 px wide WebP files named by screen in [screen-map](screen-map/) and the sideways ones as 600 px wide files named `<screen>-land.webp`, and fix the tables below.
 
@@ -22,32 +22,33 @@ flowchart TD
   welcome -->|Start setup| setup[Setup guide]
   setup -->|Continue, no event yet| join
   join -->|Scan the code| scan[Scan a code]
-  join -->|gear icon| settings[Settings]
+  join -->|round icon| settings[Profile]
   scan -->|valid code, Done| guest
   scan -->|valid team code, Done| team
   scan -->|in another event, Leave event and try again| leaveother[Leave the other event?]
   leaveother -->|Leave| scan
-  guest -->|gear icon| settings
+  guest -->|round icon| settings
   guest -->|Fix| setup
   guest -->|hold the firefly 2 s| alert[Alert sent states]
-  settings -->|Setup guide| setup
-  settings -->|Guest tour| gtour[Guest tour]
-  settings -->|Team tour| ttour[Team tour]
-  settings -->|Scan a code| scan
+  settings -->|Code, guest phone| scan
+  settings -->|Code, team phone| codes[Event codes]
   settings -->|Organize an event| newev[New event]
-  settings -->|Show codes| codes[Event codes]
-  settings -->|Alert sound| sound[Alert sound]
-  settings -->|Event history| hist[Event history]
-  settings -->|About, 7 taps| debug[Debug]
-  settings -->|Use this phone as a beacon| anchor
+  settings -->|Beacons and network| net[Beacons and network]
+  settings -->|This phone| phone[This phone]
+  settings -->|Help and app| help[Help and app]
+  phone -->|Setup guide| setup
+  phone -->|Alert sound| sound[Alert sound]
+  help -->|Take a tour| gtour[Guest tour]
+  help -->|Take a tour, team phone| ttour[Team tour]
+  help -->|Event history| hist[Event history]
+  help -->|About, 7 taps| debug[Debug]
+  net -->|Assign beacon zone| assign[Assign beacon zone]
+  net -->|Use this phone as a beacon| anchor
   newev -->|Create event| codes
   codes -->|Go to event| team
-  team -->|gear icon| settings
+  team -->|round icon| settings
   team -->|Find| find[Find the person]
-  team -->|bottom bar| tabs[Chat, People, More tabs]
-  tabs -->|Show codes| codes
-  tabs -->|Assign beacon zone| assign[Assign beacon zone]
-  tabs -->|Network| net[Network]
+  team -->|bottom bar| tabs[Chat, People tabs]
   anchor -->|Stop being a beacon| team
   tile([Quick Settings tile or widget]) -->|guest with event| lock[Lock-screen call]
   link([Deep link, share, NFC]) --> imp[Join this event?]
@@ -70,7 +71,7 @@ The first screen after install. It appears only while setup is not done.
 
 <img src="screen-map/setup-permissions.webp" width="220" alt="Setup step Nearby devices"> <img src="screen-map/setup-permissions-land.webp" width="440" alt="Setup step Nearby devices, held sideways"> <img src="screen-map/setup-bluetooth.webp" width="220" alt="Setup step Bluetooth"> <img src="screen-map/setup-bluetooth-land.webp" width="440" alt="Setup step Bluetooth, held sideways"> <img src="screen-map/setup-battery.webp" width="220" alt="Setup step Battery"> <img src="screen-map/setup-battery-land.webp" width="440" alt="Setup step Battery, held sideways"> <img src="screen-map/setup-ready.webp" width="220" alt="Setup step You're ready with Enjoy the party"> <img src="screen-map/setup-ready-land.webp" width="440" alt="Setup step You're ready with Enjoy the party, held sideways">
 
-The setup guide has one page per step. Each step shows its icon in a circle, "Still to do" or a "Done" tick, and its text with each sentence on its own line. The guide jumps to the first unfinished step. The last page, "You're ready", shows the "Done" tick and "Enjoy the party.". It opens on first start after "Start setup". Later it opens from Settings or from any "Fix" button on a warning banner. The steps shown depend on the phone: the "Location" step appears only on Android 11 or older, and the "Your phone's battery setting" step only on Samsung, Xiaomi, Huawei, Oppo and Vivo phones. There are no screenshots of those two steps.
+The setup guide has one page per step. Each step shows its icon in a circle, "Still to do" or a "Done" tick, and its text with each sentence on its own line. The guide jumps to the first unfinished step. The last page, "You're ready", shows the "Done" tick and "Enjoy the party.". It opens on first start after "Start setup". Later it opens from [This phone](#this-phone) or from any "Fix" button on a warning banner. The steps shown depend on the phone: the "Location" step appears only on Android 11 or older, and the "Your phone's battery setting" step only on Samsung, Xiaomi, Huawei, Oppo and Vivo phones. There are no screenshots of those two steps.
 
 | Button or gesture | Leads to | Condition |
 |---|---|---|
@@ -84,7 +85,7 @@ The setup guide has one page per step. Each step shows its icon in a circle, "St
 | "More help on dontkillmyapp.com" | External browser | Same phone makers |
 | "I changed it" | Next step, or "You're ready" when done | Same phone makers |
 | "Continue" (You're ready), first start | [Join an event](#join-an-event) while no event is joined, else [Guest home](#guest-home) (back stack replaced). The [Dialog: Take a quick tour (guest)](#dialog-take-a-quick-tour-guest) appears. | First start |
-| "Continue", opened from Settings or "Fix" | The previous screen |  |
+| "Continue", opened from This phone or "Fix" | The previous screen |  |
 | "Back" arrow or system back | The previous screen | Only when opened on top of another screen; absent on first start |
 
 ### Join an event
@@ -96,7 +97,7 @@ The setup guide has one page per step. Each step shows its icon in a circle, "St
 | Button or gesture | Leads to | Condition |
 |---|---|---|
 | "Scan the code" | [Scan a code](#scan-a-code) |  |
-| Gear icon "Settings" | [Settings](#settings) |  |
+| Round icon "Profile" (top right) | [Profile](#profile) |  |
 | A code is joined | [Guest home](#guest-home) or [Team home: Alerts](#team-home-alerts) | The mode of the code decides |
 
 ## Guest
@@ -111,7 +112,7 @@ The home of a guest phone: "Welcome to <event>", the firefly and the line "Hold 
 |---|---|---|
 | Hold the firefly for 2 seconds | [Guest alert sent](#guest-alert-sent) | The finger must stay on the firefly |
 | Screen reader activation of the firefly ("Alert the awareness team") | [Dialog: Alert the awareness team?](#dialog-alert-the-awareness-team) | Screen reader only |
-| Gear icon "Settings" | [Settings](#settings) |  |
+| Round icon "Profile" (top right) | [Profile](#profile) |  |
 | "Fix" on a warning banner | [Setup guide](#setup-guide) | Only for setup problems (Bluetooth off, missing permission and so on) |
 | Tap the one-line team message | The message expands to cards. Tap a card ("Show less") to fold it. | Only when the team sent a message to all guests |
 | The event ends or you leave it | [Join an event](#join-an-event) |  |
@@ -214,20 +215,20 @@ A practice run of the guest screen. Nothing is sent. A coach mark guides four st
 | Button or gesture | Leads to | Condition |
 |---|---|---|
 | "Next" | The next step |  |
-| "Skip" (steps 1 to 3) | The previous screen (Settings) or [Guest home](#guest-home) |  |
-| "Finish" | The previous screen (Settings) or [Guest home](#guest-home) |  |
+| "Skip" (steps 1 to 3) | The previous screen (Help and app) or [Guest home](#guest-home) |  |
+| "Finish" | The previous screen (Help and app) or [Guest home](#guest-home) |  |
 | "Keep trying" | The free sandbox with the guide hidden |  |
-| "Close tour" (X, top left) or system back | The previous screen (Settings) or [Guest home](#guest-home) |  |
+| "Close tour" (X, top left) or system back | The previous screen (Help and app) or [Guest home](#guest-home) |  |
 
 ## Team
 
-A phone that joined with the team code shows the team home. It has the bottom bar "Alerts", "Chat" (only when the event has team chat), "People" and "More". A horizontal swipe also cycles the tabs. The gear icon "Settings" is on every tab.
+A phone that joined with the team code shows the team home. It has the bottom bar "Alerts", "Chat" (only when the event has team chat) and "People". A horizontal swipe also cycles the tabs. The title is "<event> · Team"; a name of several words that does not fit is shortened to its initials. The round icon "Profile" is on every tab. It shows the first letter of the name, with a green dot while free; while busy it is only an outline with a purple dot.
 
 ### Team home: Alerts
 
-<img src="screen-map/team-home-alerts.webp" width="220" alt="Alerts tab with a ringing alert card"> <img src="screen-map/team-home-alerts-land.webp" width="440" alt="Alerts tab with a ringing alert card, held sideways"> <img src="screen-map/team-home-alerts-coming.webp" width="220" alt="Alerts tab after I'm coming"> <img src="screen-map/team-home-alerts-coming-land.webp" width="440" alt="Alerts tab after I'm coming, held sideways"> <img src="screen-map/team-home-alerts-nocode.webp" width="220" alt="Alerts tab with greyed-out alerts without an event code"> <img src="screen-map/team-home-alerts-nocode-land.webp" width="440" alt="Alerts tab with greyed-out alerts without an event code, held sideways">
+<img src="screen-map/team-home-alerts.webp" width="220" alt="Alerts tab with a ringing alert card"> <img src="screen-map/team-home-alerts-land.webp" width="440" alt="Alerts tab with a ringing alert card, held sideways"> <img src="screen-map/team-home-alerts-coming.webp" width="220" alt="Alerts tab after I'm coming"> <img src="screen-map/team-home-alerts-coming-land.webp" width="440" alt="Alerts tab after I'm coming, held sideways"> <img src="screen-map/team-home-alerts-nocode.webp" width="220" alt="Alerts tab with greyed-out alerts without an event code"> <img src="screen-map/team-home-alerts-nocode-land.webp" width="440" alt="Alerts tab with greyed-out alerts without an event code, held sideways"> <img src="screen-map/team-home-alerts-message.webp" width="220" alt="Alerts tab with a message shown to guests"> <img src="screen-map/team-home-alerts-message-land.webp" width="440" alt="Alerts tab with a message shown to guests, held sideways">
 
-The default tab. It shows alert cards, "Your zone: …", the buttons "Report" and "Alert the team", and the filter chips "All", "Alerts" and "Reports". The second screenshot shows the card after "I'm coming". An alert that came without an event code this phone can read is greyed out and says "Sent without an event code. It may not be from tonight."; the third screenshot shows two of them on a phone in another event. Held sideways, the tabs move to a rail on the left.
+The default tab. It shows alert cards, "Your zone: …", the buttons "Report" and "Alert the team", and the filter chips "All", "Alerts" and "Reports". The second screenshot shows the card after "I'm coming". An alert that came without an event code this phone can read is greyed out and says "Sent without an event code. It may not be from tonight."; the third screenshot shows two of them on a phone in another event. Messages to all guests that are showing are listed under "Shown to guests"; see the last screenshot. Held sideways, the tabs move to a rail on the left.
 
 | Button or gesture | Leads to | Condition |
 |---|---|---|
@@ -240,8 +241,9 @@ The default tab. It shows alert cards, "Your zone: …", the buttons "Report" an
 | "Mute 1 min" | The same tab. The card shows "Muted here". | Only where this phone rings |
 | "Found" on a "Missing: …" card | The same tab. A snackbar "Marked as found." offers "Undo". | Missing persons on |
 | Filter chips, tap a report card | The same tab, filtered or folded |  |
-| Bottom bar "Chat", "People", "More" | [Team home: Chat](#team-home-chat), [Team home: People](#team-home-people), [Team home: More](#team-home-more) | "Chat" only with team chat on |
-| Gear icon "Settings" | [Settings](#settings) |  |
+| "Remove" beside a message under "Shown to guests" | [Dialog: Remove from all guest phones?](#dialog-remove-from-all-guest-phones) | A message to all guests is showing; it stands below open alerts |
+| Bottom bar "Chat", "People" | [Team home: Chat](#team-home-chat), [Team home: People](#team-home-people) | "Chat" only with team chat on |
+| Round icon "Profile" (top right) | [Profile](#profile) |  |
 | Banner "Fix" | [Setup guide](#setup-guide) | A setup step is missing |
 | Banner "Open app settings" | System notification settings | Notifications are off |
 | Banner "Set a screen lock" | System security settings | The phone has no screen lock |
@@ -363,12 +365,12 @@ A bottom sheet "Choose a reaction" with a search field and the emoji groups.
 
 <img src="screen-map/team-home-people.webp" width="220" alt="People tab"> <img src="screen-map/team-home-people-land.webp" width="440" alt="People tab, held sideways">
 
-"My status", missing persons and the teammates.
+Two action tiles and the teammates with their status.
 
 | Button or gesture | Leads to | Condition |
 |---|---|---|
-| "Free" / "Busy" | The same tab |  |
-| "Report a missing person" | [Dialog: Report a missing person](#dialog-report-a-missing-person) | Missing persons on |
+| "Missing person" | [Dialog: Report a missing person](#dialog-report-a-missing-person) | Missing persons on |
+| "Message to all guests" | [Dialog: Message to all guests](#dialog-message-to-all-guests) | Only if the event allows messages to all guests |
 
 #### Dialog: Report a missing person
 
@@ -379,20 +381,6 @@ A full-screen sheet.
 | Button or gesture | Leads to | Condition |
 |---|---|---|
 | "Send" | [Team home: Alerts](#team-home-alerts) | A snackbar says "Missing person reported. See it under Alerts." |
-
-### Team home: More
-
-<img src="screen-map/team-home-more.webp" width="220" alt="More tab"> <img src="screen-map/team-home-more-land.webp" width="440" alt="More tab, held sideways">
-
-The event info (name, team code version and expiry, help point, what guests can add, zones) and the team tools.
-
-| Button or gesture | Leads to | Condition |
-|---|---|---|
-| "Show codes" | [Event codes](#event-codes) |  |
-| "Assign beacon zone" | [Assign beacon zone](#assign-beacon-zone) |  |
-| "Network" | [Network](#network) |  |
-| "Message to all guests" | [Dialog: Message to all guests](#dialog-message-to-all-guests) | Only if the event allows messages to all guests |
-| "Remove" beside a shown message | [Dialog: Remove from all guest phones?](#dialog-remove-from-all-guest-phones) | Under "Showing on guest phones" |
 
 #### Dialog: Message to all guests
 
@@ -408,7 +396,7 @@ No screenshot. "Send to all guest phones?" with "Send to all guests" and "Cancel
 
 | Button or gesture | Leads to | Condition |
 |---|---|---|
-| "Send to all guests" | [Team home: More](#team-home-more) | The message is listed under "Showing on guest phones" |
+| "Send to all guests" | [Team home: Alerts](#team-home-alerts) | A snackbar says "Message sent. See it under Alerts."; the message is listed under "Shown to guests" |
 
 #### Dialog: Remove from all guest phones?
 
@@ -416,7 +404,7 @@ No screenshot. "Remove from all guest phones?" with "Remove" and "Cancel".
 
 | Button or gesture | Leads to | Condition |
 |---|---|---|
-| "Remove" or "Cancel" | [Team home: More](#team-home-more) |  |
+| "Remove" or "Cancel" | [Team home: Alerts](#team-home-alerts) |  |
 
 ### Find the person
 
@@ -437,20 +425,22 @@ Scan the QR code on a beacon phone with the camera, then choose its zone in "Whe
 
 | Button or gesture | Leads to | Condition |
 |---|---|---|
-| "Assign zone" | [Team home: More](#team-home-more) | A toast says "Zone sent to the beacon." |
+| "Assign zone" | [Beacons and network](#beacons-and-network) | A toast says "Zone sent to the beacon." |
 | "Scan another beacon" | The camera again |  |
 | Camera refused | [Dialog: Camera needed](#dialog-camera-needed) |  |
-| Back arrow or system back | [Team home: More](#team-home-more) |  |
+| Back arrow or system back | [Beacons and network](#beacons-and-network) |  |
 
-### Network
+### Beacons and network
 
-<img src="screen-map/network.webp" width="220" alt="Network screen"> <img src="screen-map/network-land.webp" width="440" alt="Network screen, held sideways">
+<img src="screen-map/network.webp" width="220" alt="Beacons and network screen"> <img src="screen-map/network-land.webp" width="440" alt="Beacons and network screen, held sideways">
 
-Shows the phones in the mesh.
+Sets up beacons and shows the phones in the mesh.
 
 | Button or gesture | Leads to | Condition |
 |---|---|---|
-| Back arrow or system back | [Team home: More](#team-home-more) |  |
+| "Assign beacon zone" | [Assign beacon zone](#assign-beacon-zone) |  |
+| "Use this phone as a beacon" | [Dialog: Where does this phone stay?](#dialog-where-does-this-phone-stay) |  |
+| Back arrow or system back | [Profile](#profile) |  |
 
 ### Beacon
 
@@ -467,12 +457,12 @@ A team phone that stays in one zone as a beacon. It opens after you choose a zon
 
 <img src="screen-map/team-tour.webp" width="220" alt="Team tour step I'm coming"> <img src="screen-map/team-tour-land.webp" width="440" alt="Team tour step I'm coming, held sideways"> <img src="screen-map/team-tour-report.webp" width="220" alt="Team tour step Report someone"> <img src="screen-map/team-tour-report-land.webp" width="440" alt="Team tour step Report someone, held sideways"> <img src="screen-map/team-tour-done.webp" width="220" alt="Team tour done"> <img src="screen-map/team-tour-done-land.webp" width="440" alt="Team tour done, held sideways">
 
-A practice run of the team home. Nothing is sent. A guide walks through: wait for an alert, "I'm coming", "Report someone", "You're ready". Each step has a title above its text. After "Send" the practice report scrolls into view above the buttons, signed with the member's name. The buttons "Show codes", "Assign beacon zone", "Network", "Find" and the gear icon do nothing in the tour. It opens from Settings or the team tour offer.
+A practice run of the team home. Nothing is sent. A guide walks through: wait for an alert, "I'm coming", "Report someone", "You're ready". Each step has a title above its text. After "Send" the practice report scrolls into view above the buttons, signed with the member's name. The tour has no "Find" button and no profile icon. It opens from [Help and app](#help-and-app) or the team tour offer.
 
 | Button or gesture | Leads to | Condition |
 |---|---|---|
-| "Skip" / "Finish" on the guide | The previous screen (Settings) |  |
-| "Close tour" (X, top left) | The previous screen (Settings) |  |
+| "Skip" / "Finish" on the guide | The previous screen (Help and app) |  |
+| "Close tour" (X, top left) | The previous screen (Help and app) |  |
 | The tabs and the other buttons | As in [Team home: Alerts](#team-home-alerts) |  |
 
 ## Organizing and codes
@@ -556,7 +546,7 @@ The form to create an event. It opens only while no event is joined.
 |---|---|---|
 | "Create event" | [Event codes](#event-codes) | The inputs are valid and the phone has a screen lock; otherwise an error shows above the button |
 | Date or time button under "Event ends" | [Date and time pickers](#date-and-time-pickers) |  |
-| Back arrow or system back | [Settings](#settings) |  |
+| Back arrow or system back | [Profile](#profile) |  |
 
 #### Date and time pickers
 
@@ -617,35 +607,27 @@ No screenshot (screenshots are blocked). "Slide to make a new version" and "Canc
 |---|---|---|
 | Slide to the end | [Event codes](#event-codes) | The new code is shown |
 
-## Settings and help
+## Profile, settings and help
 
-### Settings
+### Profile
 
-<img src="screen-map/settings-no-event.webp" width="220" alt="Settings before joining an event"> <img src="screen-map/settings-no-event-land.webp" width="440" alt="Settings before joining an event, held sideways"> <img src="screen-map/settings-guest.webp" width="220" alt="Settings of a guest phone, top"> <img src="screen-map/settings-guest-land.webp" width="440" alt="Settings of a guest phone, top, held sideways"> <img src="screen-map/settings-guest-2.webp" width="220" alt="Settings of a guest phone, bottom"> <img src="screen-map/settings-guest-2-land.webp" width="440" alt="Settings of a guest phone, bottom, held sideways"> <img src="screen-map/settings-team.webp" width="220" alt="Settings of a team phone, top"> <img src="screen-map/settings-team-land.webp" width="440" alt="Settings of a team phone, top, held sideways"> <img src="screen-map/settings-team-2.webp" width="220" alt="Settings of a team phone, bottom"> <img src="screen-map/settings-team-2-land.webp" width="440" alt="Settings of a team phone, bottom, held sideways">
+<img src="screen-map/settings-team.webp" width="220" alt="Profile page of a team phone"> <img src="screen-map/settings-team-land.webp" width="440" alt="Profile page of a team phone, held sideways"> <img src="screen-map/settings-guest.webp" width="220" alt="Profile page of a guest phone that kept its team code"> <img src="screen-map/settings-guest-land.webp" width="440" alt="Profile page of a guest phone that kept its team code, held sideways"> <img src="screen-map/settings-no-event.webp" width="220" alt="Profile page before joining an event"> <img src="screen-map/settings-no-event-land.webp" width="440" alt="Profile page before joining an event, held sideways">
 
-The gear icon on the join screen, guest home and team home opens it. The rows change with the mode: "You", "Alerts", "Event" and "Help" groups, plus "App". The screenshots show the phone without an event, a guest phone and a team phone (each top and bottom).
+The round icon on the join screen, guest home and team home opens it. The name is at the top, on a team phone with the switch between "Free" and "Busy" and a line saying when the phone rings. Below are the current event with its end and help point, its actions as tiles, and under "Settings" two tiles with pages of their own. The screenshots show a team phone, a guest phone that kept its team code and a phone without an event.
 
 | Button or gesture | Leads to | Condition |
 |---|---|---|
-| "Your name" | [Dialog: Your name](#dialog-your-name) |  |
-| Wristband number (or "Name", "Name or wristband number") in the event row | [Dialog: Wristband number](#dialog-wristband-number) | Guest phone whose event asks for a number |
-| "Alert sound" | [Alert sound](#alert-sound) |  |
-| "Scan a code" | [Scan a code](#scan-a-code) |  |
-| "Organize an event" | [New event](#new-event) | No event joined |
-| "Share the code" | System share sheet with the QR picture and the link | With an event |
-| "Show codes" | [Event codes](#event-codes) | Team phone |
-| "Switch to guest mode" | [Dialog: Switch to guest mode?](#dialog-switch-to-guest-mode) | Team phone |
+| The name | [Dialog: Your name](#dialog-your-name) |  |
+| "Free" / "Busy" | The same screen | Team phone |
 | "Back to team mode" | [Guest home](#guest-home), which shows the team home. No confirm dialog. | Guest-mode phone with a kept team code |
-| "Share battery level", "Wi-Fi range extender" (switches) | The same screen | Battery: team phone. Wi-Fi: phones with Wi-Fi Aware |
-| "Use this phone as a beacon" | [Dialog: Where does this phone stay?](#dialog-where-does-this-phone-stay) | Team phone |
+| "Code" | [Event codes](#event-codes) on a team phone, [Scan a code](#scan-a-code) on a guest phone | With an event |
+| "Guest mode" | [Dialog: Switch to guest mode?](#dialog-switch-to-guest-mode) | Team phone |
+| "Beacons and network" | [Beacons and network](#beacons-and-network) | Team phone |
+| "Wristband number" (or "Name", "Name or wristband number") | [Dialog: Wristband number](#dialog-wristband-number) | Guest phone whose event asks for it |
+| "Organize an event" | [New event](#new-event) | No event joined |
 | "Leave event" | [Dialog: Leave the event?](#dialog-leave-the-event) | With an event |
-| "Guest tour" | [Guest tour](#guest-tour) |  |
-| "Team tour" | [Team tour](#team-tour) | Team phone |
-| "Setup guide" | [Setup guide](#setup-guide) |  |
-| "Language" | System app language settings | Android 13 or newer |
-| "Event history" | [Event history](#event-history) |  |
-| "Share the app" | System share sheet with the APK |  |
-| "About", tapped 7 times | [Debug](#debug) | Hidden; a toast says "Debug screen opened" |
+| "This phone" | [This phone](#this-phone) |  |
+| "Help and app" | [Help and app](#help-and-app) |  |
 | Back arrow or system back | The previous screen |  |
 
 #### Dialog: Your name
@@ -656,7 +638,7 @@ Edit your name and pick pronouns from left-aligned pills in two equal columns (t
 
 | Button or gesture | Leads to | Condition |
 |---|---|---|
-| "Save" / "Cancel" | [Settings](#settings) |  |
+| "Save" / "Cancel" | [Profile](#profile) |  |
 
 #### Dialog: Wristband number
 
@@ -666,7 +648,7 @@ Add the number the team uses to find you.
 
 | Button or gesture | Leads to | Condition |
 |---|---|---|
-| "Save" / "Cancel" | [Settings](#settings) |  |
+| "Save" / "Cancel" | [Profile](#profile) |  |
 
 #### Dialog: Leave the event?
 
@@ -676,8 +658,8 @@ Asks before the phone forgets the event.
 
 | Button or gesture | Leads to | Condition |
 |---|---|---|
-| "Leave" | [Settings](#settings) | The back stack ends at the join screen |
-| "Cancel" | [Settings](#settings) |  |
+| "Leave" | [Profile](#profile) | The back stack ends at the join screen |
+| "Cancel" | [Profile](#profile) |  |
 
 #### Dialog: Switch to guest mode?
 
@@ -688,7 +670,7 @@ Asks before a team phone becomes a guest phone.
 | Button or gesture | Leads to | Condition |
 |---|---|---|
 | "Switch" | [Guest home](#guest-home) | Back stack replaced |
-| "Cancel" | [Settings](#settings) |  |
+| "Cancel" | [Profile](#profile) |  |
 
 #### Dialog: Where does this phone stay?
 
@@ -699,7 +681,43 @@ Pick the zone the beacon phone stays in.
 | Button or gesture | Leads to | Condition |
 |---|---|---|
 | Pick a zone | [Beacon](#beacon) |  |
-| "Cancel" | [Settings](#settings) |  |
+| "Cancel" | [Beacons and network](#beacons-and-network) |  |
+
+### This phone
+
+<img src="screen-map/this-phone.webp" width="220" alt="This phone page of a team phone"> <img src="screen-map/this-phone-land.webp" width="440" alt="This phone page of a team phone, held sideways">
+
+What is set for this phone alone.
+
+| Button or gesture | Leads to | Condition |
+|---|---|---|
+| "Alert sound" | [Alert sound](#alert-sound) | Team phone |
+| "Share battery level", "Wi-Fi range extender" (switches) | The same screen | Battery: team phone. Wi-Fi: phones with Wi-Fi Aware |
+| "Setup guide" | [Setup guide](#setup-guide) |  |
+| "Language" | System app language settings | Android 13 or newer |
+| Back arrow or system back | [Profile](#profile) |  |
+
+### Help and app
+
+<img src="screen-map/help-and-app.webp" width="220" alt="Help and app page"> <img src="screen-map/help-and-app-land.webp" width="440" alt="Help and app page, held sideways">
+
+| Button or gesture | Leads to | Condition |
+|---|---|---|
+| "Take a tour" | [Guest tour](#guest-tour); on a team phone [Dialog: Take a tour](#dialog-take-a-tour) |  |
+| "Share the app" | System share sheet with the APK |  |
+| "Event history" | [Event history](#event-history) | With an event |
+| "About", tapped 7 times | [Debug](#debug) | Hidden; a toast says "Debug screen opened" |
+| Back arrow or system back | [Profile](#profile) |  |
+
+#### Dialog: Take a tour
+
+<img src="screen-map/dialog-tour-choice.webp" width="220" alt="Take a tour dialog"> <img src="screen-map/dialog-tour-choice-land.webp" width="440" alt="Take a tour dialog, held sideways">
+
+| Button or gesture | Leads to | Condition |
+|---|---|---|
+| "Guest tour" | [Guest tour](#guest-tour) |  |
+| "Team tour" | [Team tour](#team-tour) |  |
+| "Cancel" | [Help and app](#help-and-app) |  |
 
 ### Alert sound
 
@@ -711,7 +729,7 @@ Sound, volume and silent mode for alerts. The organizer can fix some options for
 |---|---|---|
 | "Other sound…" | System ringtone picker |  |
 | "Full volume", "Alarm volume", "Vibrate only", "Fairylight sound", "Phone's alarm sound", "Ring in silent mode" | The same screen |  |
-| Back arrow or system back | [Settings](#settings) |  |
+| Back arrow or system back | [This phone](#this-phone) |  |
 
 ### Event history
 
@@ -721,7 +739,7 @@ The events this phone joined before.
 
 | Button or gesture | Leads to | Condition |
 |---|---|---|
-| Back arrow or system back | [Settings](#settings) |  |
+| Back arrow or system back | [Help and app](#help-and-app) |  |
 
 ### Debug
 
@@ -733,7 +751,7 @@ A hidden screen for developers. It lists the devices in range and the last messa
 |---|---|---|
 | "Share report" | System share sheet |  |
 | A "Device …" row ("follow with the meter") | The same screen with a meter card |  |
-| Back arrow or system back | [Settings](#settings) |  |
+| Back arrow or system back | [Help and app](#help-and-app) |  |
 
 ## From outside the app
 
@@ -768,7 +786,6 @@ A separate activity with only the firefly and "Hold for 2 seconds to alert the a
 
 Read from the code and not verified on a device:
 
-- The team tour draws the "More" buttons but they do nothing there. Not run.
 - Chat: not every state of [ChatTab.kt](../app/src/main/kotlin/fairylight/sunken/dev/ui/team/ChatTab.kt) was traced (edit bar, reply bar, pinned bar).
 - The "Alert the awareness team?" dialog needs a screen reader. Not tried with TalkBack.
 - The lock-screen call has no way into the main app.
