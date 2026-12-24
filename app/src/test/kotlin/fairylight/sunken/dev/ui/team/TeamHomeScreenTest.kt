@@ -468,19 +468,6 @@ class TeamHomeScreenTest {
         assertNotCut("Meldungen")
     }
 
-    @Test
-    @Config(qualifiers = "de-w360dp-h640dp")
-    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
-    fun the_free_and_busy_choice_stays_half_and_half_with_large_text() {
-        showLargeText(TeamUi.EMPTY.copy(monoNow = now))
-        rule.onNode(hasText("Team") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)).performClick()
-
-        val free = rule.onNodeWithText("Frei").getUnclippedBoundsInRoot()
-        val busy = rule.onNodeWithText("Beschäftigt").getUnclippedBoundsInRoot()
-        assertEquals((free.right - free.left).value, (busy.right - busy.left).value, 0.5f)
-        rule.onNodeWithText("Beschäftigt").assertIsDisplayed()
-    }
-
     private fun largeText(content: @androidx.compose.runtime.Composable () -> Unit) {
         rule.setContent {
             val density = androidx.compose.ui.platform.LocalDensity.current
@@ -988,17 +975,13 @@ class TeamHomeScreenTest {
     @Test
     @Config(qualifiers = "w411dp-h2400dp")
     fun team_tab_shows_status_and_reports_missing_persons_without_listing_them() {
-        val actions = mutableListOf<String>()
         val ui = TeamUi.EMPTY.copy(
             monoNow = now,
             wallNow = now,
             statuses = listOf(fairylight.core.team.MemberStatus(1, "Kim", busy = true, lastHeardWall = now - 3 * minute)),
             missing = listOf(fairylight.core.team.MissingPerson(MessageId(9), "17", "Red jacket", "Sam", now - 10 * minute)),
         )
-        show(ui, TeamActions(
-            setBusy = { actions += "busy:$it" },
-            reportMissing = { who, note -> actions += "missing:$who:$note" },
-        ))
+        show(ui)
         rule.onNode(hasText("People") and SemanticsMatcher.expectValue(SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Tab)).performClick()
         rule.onNode(hasText("Kim") and hasText("Busy")).assertExists()
         rule.onNodeWithText("3 min ago", substring = true).assertExists()
@@ -1006,8 +989,21 @@ class TeamHomeScreenTest {
         rule.onNodeWithText("Red jacket", substring = true).assertDoesNotExist()
         rule.onNodeWithText("Missing: 17").assertDoesNotExist()
         rule.onNodeWithText("Found").assertDoesNotExist()
-        rule.onNode(hasText("Busy") and SemanticsMatcher.expectValue(SemanticsProperties.Role, androidx.compose.ui.semantics.Role.RadioButton)).performScrollTo().performClick()
-        assertTrue(actions.contains("busy:true"))
+    }
+
+    @Test
+    fun the_icon_tells_the_status_on_every_tab() {
+        var ui by mutableStateOf(TeamUi.EMPTY.copy(monoNow = now))
+        rule.setContent { FairylightTheme { TeamHomeScreen(team = team, deviceSecure = true, ui = ui, onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {}) } }
+        rule.onNodeWithContentDescription("Profile").assertIsDisplayed()
+
+        for ((busy, described) in listOf(false to "Profile, free", true to "Profile, busy")) {
+            ui = ui.copy(busy = busy)
+            for (tab in listOf("Alerts", "Chat", "People")) {
+                rule.onNode(hasText(tab) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)).performClick()
+                rule.onNodeWithContentDescription(described).assertIsDisplayed()
+            }
+        }
     }
 
     private fun showPeople(missingPersons: Boolean = true, publicAlerts: Boolean = true, actions: TeamActions = TeamActions(), ui: TeamUi = TeamUi.EMPTY.copy(monoNow = now, wallNow = now)) {

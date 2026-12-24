@@ -1,6 +1,12 @@
 package fairylight.sunken.dev.ui.common
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.unit.height
+import androidx.compose.ui.unit.width
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.testTag
@@ -71,6 +77,45 @@ class AccountIconTest {
         rule.setContent { FairylightTheme { AccountButton(null, onClick = {}) } }
 
         rule.onNodeWithContentDescription("Profil").assertExists()
+    }
+
+    @Test
+    fun the_button_says_whether_a_team_member_is_free_or_busy() {
+        rule.setContent {
+            FairylightTheme {
+                Row {
+                    AccountButton("Kim", onClick = {}, busy = false)
+                    AccountButton("Kim", onClick = {}, busy = true)
+                }
+            }
+        }
+
+        rule.onNodeWithContentDescription("Profile, free").assertExists()
+        rule.onNodeWithContentDescription("Profile, busy").assertExists()
+    }
+
+    @Test
+    @Config(qualifiers = "mdpi")
+    fun a_green_dot_and_a_filled_circle_mean_free_a_purple_dot_and_an_outline_busy() {
+        lateinit var colors: ColorScheme
+        rule.setContent {
+            FairylightTheme {
+                colors = MaterialTheme.colorScheme
+                Row(Modifier.background(colors.background)) {
+                    AccountIcon("Kim", Modifier.testTag("free"), busy = false)
+                    AccountIcon("Kim", Modifier.testTag("busy"), busy = true)
+                    AccountIcon("Kim", Modifier.testTag("guest"))
+                }
+            }
+        }
+        // In the 32 dp icon: the middle of the dot, the circle beside the letter, and the circle's upper edge.
+        fun at(tag: String) = rule.onNodeWithTag(tag).captureToImage().toPixelMap().let { listOf(it[25, 25], it[5, 16], it[16, 1]) }
+
+        assertEquals(listOf(colors.tertiary, colors.primaryContainer, colors.primaryContainer), at("free"))
+        assertEquals(listOf(colors.secondary, colors.background, colors.secondary), at("busy"))
+        assertEquals(List(3) { colors.primaryContainer }, at("guest"))
+        val sizes = listOf("free", "busy", "guest").map { rule.onNodeWithTag(it).getUnclippedBoundsInRoot().run { width to height } }
+        assertEquals(1, sizes.distinct().size)
     }
 
     private fun pixels(tag: String) = rule.onNodeWithTag(tag).captureToImage().toPixelMap().let { map -> List(map.width * map.height) { map[it % map.width, it / map.width] } }

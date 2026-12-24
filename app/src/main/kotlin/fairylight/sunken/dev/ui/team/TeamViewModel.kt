@@ -127,10 +127,6 @@ class TeamViewModel(
         return viewModelScope.async { action(session) }.await()
     }
 
-    fun setBusy(busy: Boolean) {
-        withSession { session -> session.setBusy(busy) }
-    }
-
     fun reportMissing(who: String, note: String) {
         withSession { session -> session.reportMissing(who, note) }
     }

@@ -3,12 +3,18 @@ package fairylight.sunken.dev.ui.settings
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
@@ -48,12 +54,16 @@ class SettingsScreenTest {
     private val calls = mutableListOf<String>()
     private var fontScale by mutableFloatStateOf(1f)
 
+    /** What the page shows; a test may change it after [show]. */
+    private var shown by mutableStateOf(SettingsUi())
+
     private val party = EventInfo(EventId(1), "Kellerparty", 0, 1_797_000_000_000, 1, listOf("Bar", "Garden"), helpPoint = ZoneId(0))
-    private val team = SettingsUi(event = EventSettingsState.TEAM, info = party, profile = UserProfile("Kim", "they/them"), shareBattery = SwitchSetting(true), wifiRangeExtender = SwitchSetting(true), canSwitchToGuest = true)
+    private val team = SettingsUi(event = EventSettingsState.TEAM, info = party, profile = UserProfile("Kim", "they/them"), shareBattery = SwitchSetting(true), wifiRangeExtender = SwitchSetting(true), canSwitchToGuest = true, status = MemberChoice(busy = false))
     private val guest = SettingsUi(event = EventSettingsState.GUEST, info = party)
     private val guestWithNumber = guest.copy(wristIdentity = GuestIdentity.WRIST_NUMBER)
 
     private fun show(ui: SettingsUi) {
+        shown = ui
         val actions = SettingsActions(
             editProfile = { calls += "edit profile" },
             switchToTeam = { calls += "team mode" },
@@ -64,21 +74,24 @@ class SettingsScreenTest {
             openNetwork = { calls += "network" },
             leaveEvent = { calls += "leave" },
             organize = { calls += "organize" },
+            setBusy = { calls += "busy $it" },
             openThisPhone = { calls += "this phone" },
             openHelpAndApp = { calls += "help and app" },
         )
         rule.setContent {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
-                FairylightTheme { SettingsScreen(ui, onBack = {}, actions = actions) }
+                FairylightTheme { SettingsScreen(shown, onBack = {}, actions = actions) }
             }
         }
     }
 
     private fun tap(text: String) = rule.onNode(hasText(text) and hasClickAction()).performScrollTo().performClick()
 
-    /** Every entry that can be tapped, by its first text, row by row. */
-    private fun entries(): List<String> = rule.onAllNodes(hasClickAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.Text)).fetchSemanticsNodes()
+    private val isStatus = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton)
+
+    /** Every entry that can be tapped but the status, by its first text, row by row. */
+    private fun entries(): List<String> = rule.onAllNodes(hasClickAction() and !isStatus and SemanticsMatcher.keyIsDefined(SemanticsProperties.Text)).fetchSemanticsNodes()
         .sortedWith(compareBy({ it.positionInRoot.y }, { it.positionInRoot.x }))
         .map { it.config[SemanticsProperties.Text].first().text }
 
@@ -140,6 +153,75 @@ class SettingsScreenTest {
         rule.onNode(hasText("Kim") and hasText("they/them")).assertExists()
         tap("Kim")
         assertEquals(listOf("edit profile"), calls)
+    }
+
+    private fun status(text: String) = rule.onNode(hasText(text) and isStatus)
+
+    private val name get() = rule.onNodeWithText("Kim", useUnmergedTree = true).getUnclippedBoundsInRoot()
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun a_team_member_switches_between_free_and_busy_beside_the_name() {
+        show(team)
+
+        status("Free").assertIsSelected()
+        status("Busy").assertIsNotSelected()
+        val free = status("Free").getUnclippedBoundsInRoot()
+        assertTrue("beside the name $name: $free", free.left > name.right && free.top < name.bottom)
+        status("Busy").performClick()
+        assertEquals(listOf("busy true"), calls)
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp")
+    fun what_the_status_means_stands_below_it_and_moves_nothing() {
+        fontScale = 1.5f
+        show(team)
+        rule.onNodeWithText("Rings for new alerts.").assertExists()
+        rule.onNodeWithText("Rings only if nobody responds.").assertDoesNotExist()
+        val whileFree = rule.onNodeWithText("Code").getUnclippedBoundsInRoot()
+
+        shown = team.copy(status = MemberChoice(busy = true))
+        rule.waitForIdle()
+
+        status("Busy").assertIsSelected()
+        rule.onNodeWithText("Rings only if nobody responds.").assertExists()
+        rule.onNodeWithText("Rings for new alerts.").assertDoesNotExist()
+        assertEquals(whileFree, rule.onNodeWithText("Code").getUnclippedBoundsInRoot())
+    }
+
+    @Test
+    fun before_the_team_session_runs_the_status_keeps_its_place_and_cannot_be_changed() {
+        show(team.copy(status = MemberChoice(busy = null)))
+        val sides = listOf("Free", "Busy")
+        sides.forEach { status(it).assertIsNotSelected().assertIsNotEnabled().performClick() }
+        assertEquals(emptyList<String>(), calls)
+        val before = (sides.map(::status) + rule.onNodeWithText("Code")).map { it.getUnclippedBoundsInRoot() }
+
+        shown = team
+        rule.waitForIdle()
+
+        assertEquals(before, (sides.map(::status) + rule.onNodeWithText("Code")).map { it.getUnclippedBoundsInRoot() })
+    }
+
+    @Test
+    fun guests_have_no_status_also_in_guest_mode() {
+        show(guest)
+        rule.onAllNodes(isStatus).assertCountEquals(0)
+        shown = guest.copy(canSwitchToTeam = true)
+        rule.waitForIdle()
+        rule.onAllNodes(isStatus).assertCountEquals(0)
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp")
+    fun with_a_long_name_and_large_text_the_status_moves_below_the_name() {
+        fontScale = 1.5f
+        show(team.copy(profile = UserProfile("Maximiliane-Victoria", "they/them")))
+
+        val pronouns = rule.onNodeWithText("they/them", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertTrue(status("Free").getUnclippedBoundsInRoot().top >= pronouns.bottom)
+        assertAllInReach()
     }
 
     @Test
@@ -291,6 +373,14 @@ class SettingsScreenTest {
     fun in_german_upright_everything_is_in_reach() {
         show(guestWithNumber.copy(canSwitchToTeam = true))
         assertAllInReach()
+    }
+
+    @Test
+    @Config(qualifiers = "de-w360dp-h640dp")
+    fun in_german_the_team_members_status_is_whole_with_large_text() {
+        show(team)
+        assertAllInReach()
+        status("Beschäftigt").assertExists()
     }
 
     @Test

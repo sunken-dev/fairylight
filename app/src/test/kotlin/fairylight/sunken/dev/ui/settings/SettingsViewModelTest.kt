@@ -1,5 +1,12 @@
 package fairylight.sunken.dev.ui.settings
 
+import fairylight.core.InMemoryAir
+import fairylight.core.MeshNode
+import fairylight.core.MeshStore
+import fairylight.core.MonotonicClock
+import fairylight.core.PeerId
+import fairylight.sunken.dev.team.TeamSession
+import kotlinx.coroutines.test.runCurrent
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.lifecycle.viewModelScope
 import com.google.crypto.tink.Aead
@@ -65,6 +72,7 @@ class SettingsViewModelTest {
     private fun TestScope.viewModel(
         shareBattery: StateFlow<Boolean?> = MutableStateFlow(true),
         wifiRangeExtender: StateFlow<Boolean?>? = null,
+        session: StateFlow<TeamSession?> = MutableStateFlow(null),
     ) = SettingsViewModel(
         events = events,
         settings = settings,
@@ -72,6 +80,7 @@ class SettingsViewModelTest {
         shareBattery = shareBattery,
         wifiRangeExtender = wifiRangeExtender,
         wristNumber = MutableStateFlow(null),
+        session = session,
         switchToGuest = { switchSucceeds },
         leaveEvent = { events.leave() },
         writes = CoroutineScope(dispatcher + writes),
@@ -91,6 +100,36 @@ class SettingsViewModelTest {
         vm.viewModelScope.cancel()
     }
 
+    private fun TestScope.session(): TeamSession {
+        val clock = MonotonicClock { testScheduler.currentTime }
+        val node = MeshNode(PeerId(1), InMemoryAir().radioFor(PeerId(1)), MeshStore(clock), backgroundScope)
+        return TeamSession(team, node, backgroundScope, clock, reporterName = { "Kim" }, fallbackName = { "Team" }, memberId = 11)
+    }
+
+    @Test
+    fun busy_reaches_the_team_session_also_when_the_screen_closes_at_once() = runTest(dispatcher) {
+        events.applyScanned(CodeFormat.encodeTeam(team), deviceSecure = true)
+        val sessions = MutableStateFlow<TeamSession?>(null)
+        val vm = viewModel(session = sessions)
+        runCurrent()
+        val beforeTheSession = vm.ui.value.status
+        vm.setBusy(true)
+        val session = session()
+        sessions.value = session
+        runCurrent()
+        val once = vm.ui.value.status
+
+        vm.setBusy(true)
+        runCurrent()
+        val after = vm.ui.value.status
+        vm.setBusy(false)
+        vm.viewModelScope.cancel()
+        runCurrent()
+
+        assertEquals(listOf(MemberChoice(null), MemberChoice(false), MemberChoice(true)), listOf(beforeTheSession, once, after))
+        assertEquals(false, session.busy.value)
+    }
+
     @Test
     fun a_guest_has_no_team_settings() = runTest(dispatcher) {
         events.applyScanned(CodeFormat.encodeEntrance(EventKeys.entranceFor(team)), deviceSecure = false)
@@ -100,6 +139,7 @@ class SettingsViewModelTest {
 
         assertEquals(EventSettingsState.GUEST, vm.ui.value.event)
         assertEquals(false, vm.ui.value.canSwitchToGuest)
+        assertEquals(null, vm.ui.value.status)
         assertEquals(null, vm.ui.value.shareBattery)
         vm.viewModelScope.cancel()
     }

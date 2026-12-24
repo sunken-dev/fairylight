@@ -1,5 +1,18 @@
 package fairylight.sunken.dev.ui.settings
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import android.os.Build
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -38,7 +51,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import fairylight.core.event.EventInfo
 import fairylight.core.event.GuestIdentity
@@ -66,6 +78,7 @@ data class SettingsActions(
     val openNetwork: () -> Unit = {},
     val leaveEvent: () -> Unit = {},
     val organize: () -> Unit = {},
+    val setBusy: (Boolean) -> Unit = {},
     val openThisPhone: () -> Unit = {},
     val openHelpAndApp: () -> Unit = {},
 )
@@ -77,7 +90,7 @@ fun SettingsScreen(ui: SettingsUi, onBack: () -> Unit, actions: SettingsActions)
     var editingWrist by rememberSaveable { mutableStateOf(false) }
     var confirmGuestMode by rememberSaveable { mutableStateOf(false) }
     SettingsPage(stringResource(R.string.settings_title), onBack) {
-        NameCard(ui.profile, actions.editProfile)
+        NameCard(ui.profile, ui.status, onEdit = actions.editProfile, onBusy = actions.setBusy)
         if (ui.info == null) {
             SettingsHeading(stringResource(R.string.settings_group_event))
             TileGrid(listOf(TileSpec(Icons.Filled.Create, stringResource(R.string.settings_organize), stringResource(R.string.settings_organize_summary), onClick = actions.organize)))
@@ -173,24 +186,90 @@ fun SettingsScreen(ui: SettingsUi, onBack: () -> Unit, actions: SettingsActions)
     }
 }
 
-/** Name and pronouns as teammates see them, on a card that edits them. */
+/**
+ * Name and pronouns as teammates see them, which a tap edits. A team member's [status] is chosen beside
+ * them, or below when a long name or large text leaves no room; what it means stands under the card.
+ */
 @Composable
-private fun NameCard(profile: UserProfile?, onEdit: () -> Unit) {
+private fun NameCard(profile: UserProfile?, status: MemberChoice?, onEdit: () -> Unit, onBusy: (Boolean) -> Unit) {
     val colors = MaterialTheme.colorScheme
-    Surface(
-        onClick = onEdit,
-        shape = MaterialTheme.shapes.card,
-        color = colors.surfaceContainer,
-        modifier = Modifier.fillMaxWidth().semantics { role = Role.Button },
-    ) {
-        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            AccountIcon(profile?.name, size = 48.dp)
-            Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
-                Text(profile?.name ?: stringResource(R.string.settings_profile), style = MaterialTheme.typography.titleMedium)
-                val second = if (profile == null) stringResource(R.string.settings_profile_unset) else profile.pronouns
-                if (!second.isNullOrBlank()) Text(second, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Surface(shape = MaterialTheme.shapes.card, color = colors.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+            if (status == null) {
+                NameRow(profile, busy = null, pencilAtEnd = true, onEdit, Modifier.fillMaxWidth().padding(8.dp))
+            } else {
+                FlowRow(
+                    Modifier.fillMaxWidth().padding(8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                ) {
+                    NameRow(profile, status.busy, pencilAtEnd = false, onEdit, Modifier)
+                    StatusChoice(status, onBusy, Modifier.padding(8.dp))
+                }
             }
-            Icon(Icons.Filled.Edit, contentDescription = null, tint = colors.onSurfaceVariant)
+        }
+        if (status != null) StatusHint(status)
+    }
+}
+
+@Composable
+private fun NameRow(profile: UserProfile?, busy: Boolean?, pencilAtEnd: Boolean, onEdit: () -> Unit, modifier: Modifier) {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        modifier.clip(MaterialTheme.shapes.medium).clickable(role = Role.Button, onClick = onEdit).padding(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        AccountIcon(profile?.name, size = 48.dp, busy = busy)
+        Column(Modifier.weight(1f, fill = pencilAtEnd)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(profile?.name ?: stringResource(R.string.settings_profile), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f, fill = false))
+                if (!pencilAtEnd) Icon(Icons.Filled.Edit, contentDescription = null, tint = colors.onSurfaceVariant, modifier = Modifier.size(16.dp))
+            }
+            val second = if (profile == null) stringResource(R.string.settings_profile_unset) else profile.pronouns
+            if (!second.isNullOrBlank()) Text(second, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+        }
+        if (pencilAtEnd) Icon(Icons.Filled.Edit, contentDescription = null, tint = colors.onSurfaceVariant)
+    }
+}
+
+/** Free or busy as two sides of one pill, the chosen one in the colours that status has in the teammates list; neither can be chosen before the team session runs. */
+@Composable
+private fun StatusChoice(status: MemberChoice, onBusy: (Boolean) -> Unit, modifier: Modifier) {
+    val colors = MaterialTheme.colorScheme
+    Row(modifier.background(colors.surfaceContainerHighest, CircleShape).padding(4.dp).selectableGroup()) {
+        for (busy in listOf(false, true)) {
+            val chosen = status.busy == busy
+            Box(
+                Modifier
+                    .clip(CircleShape)
+                    .selectable(selected = chosen, enabled = status.busy != null, role = Role.RadioButton, onClick = { onBusy(busy) })
+                    .background(if (!chosen) Color.Transparent else if (busy) colors.secondaryContainer else colors.tertiaryContainer)
+                    .defaultMinSize(minWidth = 48.dp, minHeight = 40.dp)
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    stringResource(if (busy) R.string.team_busy else R.string.team_free),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (!chosen) colors.onSurfaceVariant else if (busy) colors.onSecondaryContainer else colors.onTertiaryContainer,
+                )
+            }
+        }
+    }
+}
+
+/** When this phone rings with the chosen status; the longer of both texts keeps the place, so switching moves nothing. */
+@Composable
+private fun StatusHint(status: MemberChoice) {
+    Box(Modifier.padding(horizontal = 16.dp)) {
+        for (busy in listOf(false, true)) {
+            Text(
+                stringResource(if (busy) R.string.status_busy_hint else R.string.status_free_hint),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = if (status.busy == busy) Modifier else Modifier.alpha(0f).clearAndSetSemantics {},
+            )
         }
     }
 }

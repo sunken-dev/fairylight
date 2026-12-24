@@ -2,6 +2,8 @@ package fairylight.sunken.dev.ui.common
 
 import android.icu.text.BreakIterator
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -32,25 +34,44 @@ internal fun initialOf(name: String?): String? {
     return trimmed.substring(0, characters.next()).uppercase()
 }
 
-/** The user as a circle with the first letter of [name], or a person while no name is set. Only drawn: what holds it says what it is. */
+/**
+ * The user as a circle with the first letter of [name], or a person while no name is set. A team member's
+ * status shows as a dot at the lower corner, green while free and purple while [busy], when the circle is
+ * also only an outline; null: no dot. Only drawn: what holds it says what it is.
+ */
 @Composable
-fun AccountIcon(name: String?, modifier: Modifier = Modifier, size: Dp = 32.dp) {
+fun AccountIcon(name: String?, modifier: Modifier = Modifier, size: Dp = 32.dp, busy: Boolean? = null) {
     val colors = MaterialTheme.colorScheme
     val initial = initialOf(name)
-    Box(modifier.size(size).background(colors.primaryContainer, CircleShape).clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
+    val circle = if (busy == true) Modifier.border(2.dp, colors.secondary, CircleShape) else Modifier.background(colors.primaryContainer, CircleShape)
+    val content = if (busy == true) colors.onSecondaryContainer else colors.onPrimaryContainer
+    Box(modifier.size(size).then(circle).clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
         if (initial == null) {
-            Icon(Icons.Filled.Person, contentDescription = null, tint = colors.onPrimaryContainer, modifier = Modifier.size(size * 0.625f))
+            Icon(Icons.Filled.Person, contentDescription = null, tint = content, modifier = Modifier.size(size * 0.625f))
         } else {
             // Sized by the circle, not by the font scale, so it always fits.
             val fontSize = with(LocalDensity.current) { (size * 0.5f).toSp() }
-            Text(initial, color = colors.onPrimaryContainer, fontSize = fontSize, lineHeight = fontSize, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+            Text(initial, color = content, fontSize = fontSize, lineHeight = fontSize, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+        }
+        if (busy != null) {
+            // The ring in the backdrop's colour sets the dot apart from the circle.
+            Box(
+                Modifier.align(Alignment.BottomEnd).size(14.dp).background(colors.background, CircleShape).padding(2.dp)
+                    .background(if (busy) colors.secondary else colors.tertiary, CircleShape),
+            )
         }
     }
 }
 
-/** The way to the Profile page, at the end of every home's top bar. */
+/** The way to the Profile page, at the end of every home's top bar; on a team phone it tells whether the user is [busy]. */
 @Composable
-fun AccountButton(name: String?, onClick: () -> Unit) {
-    val label = stringResource(R.string.settings_title)
-    IconButton(onClick = onClick, modifier = Modifier.semantics { contentDescription = label }) { AccountIcon(name) }
+fun AccountButton(name: String?, onClick: () -> Unit, busy: Boolean? = null) {
+    val label = stringResource(
+        when (busy) {
+            null -> R.string.settings_title
+            false -> R.string.settings_title_free
+            true -> R.string.settings_title_busy
+        },
+    )
+    IconButton(onClick = onClick, modifier = Modifier.semantics { contentDescription = label }) { AccountIcon(name, busy = busy) }
 }

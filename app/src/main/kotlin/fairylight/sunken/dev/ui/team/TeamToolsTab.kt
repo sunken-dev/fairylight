@@ -45,14 +45,13 @@ import fairylight.core.team.TeamMessage
 import fairylight.sunken.dev.R
 import fairylight.sunken.dev.ui.common.focusOnShow
 import fairylight.sunken.dev.ui.common.SectionHeader
-import fairylight.sunken.dev.ui.common.ChoiceChips
 import fairylight.sunken.dev.ui.theme.card
 import fairylight.sunken.dev.ui.common.EmptyState
 
 /**
  * People tab: tiles to report a missing person and to write to every guest, each when the event has it
- * (both show up under Alerts; [onReportedMissing] and [onSentToGuests] follow), own status and the
- * teammates with theirs; [top] as in [AlertsTab].
+ * (both show up under Alerts; [onReportedMissing] and [onSentToGuests] follow), and the
+ * teammates with their status; [top] as in [AlertsTab].
  */
 @Composable
 internal fun TeamToolsTab(team: TeamCode, ui: TeamUi, actions: TeamActions, top: @Composable (gap: Modifier) -> Unit = {}, onReportedMissing: () -> Unit = {}, onSentToGuests: () -> Unit = {}) {
@@ -70,18 +69,6 @@ internal fun TeamToolsTab(team: TeamCode, ui: TeamUi, actions: TeamActions, top:
                 top(Modifier.padding(bottom = 12.dp))
                 if (tiles.isNotEmpty()) TileGrid(tiles)
             }
-        }
-        item { SectionTitle(stringResource(R.string.team_my_status)) }
-        item {
-            // Radio choices, not toggles: a member is either free or busy.
-            ChoiceChips(
-                listOf(false, true),
-                selected = ui.busy,
-                label = { busy -> stringResource(if (busy) R.string.team_busy else R.string.team_free) },
-                onSelect = actions.setBusy,
-                modifier = Modifier.fillMaxWidth(),
-                equalWidth = true,
-            )
         }
         item { SectionTitle(stringResource(R.string.team_status_title)) }
         if (ui.statuses.isEmpty()) item { EmptyState(painterResource(R.drawable.ic_group), stringResource(R.string.team_status_empty), compact = true) }

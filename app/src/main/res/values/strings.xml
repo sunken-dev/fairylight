@@ -4,6 +4,8 @@
     <string name="navigate_back">Back</string>
     <string name="action_next">Next</string>
     <string name="settings_title">Profile</string>
+    <string name="settings_title_free">Profile, free</string>
+    <string name="settings_title_busy">Profile, busy</string>
     <string name="settings_group_settings">Settings</string>
     <string name="settings_this_phone">This phone</string>
     <string name="settings_part_sound">sound</string>
@@ -365,9 +367,10 @@
         <item quantity="other">Zones: %1$d / %2$d · max. %3$d characters</item>
     </plurals>
     <string name="team_tab_team">People</string>
-    <string name="team_my_status">My status</string>
     <string name="team_free">Free</string>
     <string name="team_busy">Busy</string>
+    <string name="status_free_hint">Rings for new alerts.</string>
+    <string name="status_busy_hint">Rings only if nobody responds.</string>
     <string name="team_broadcast_label">Message to the team</string>
     <string name="team_broadcast_send">Send to the team</string>
     <string name="team_status_title">Teammates</string>

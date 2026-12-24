@@ -25,7 +25,8 @@ data class TeamUi(
     val broadcasts: List<ChatMessage> = emptyList(),
     val statuses: List<MemberStatus> = emptyList(),
     val missing: List<MissingPerson> = emptyList(),
-    val busy: Boolean = false,
+    /** Whether this member chose busy; null before the team session runs. */
+    val busy: Boolean? = null,
     /** A team phone still uses an older team code version (spec: old code banner). */
     val olderCodeSeen: Boolean = false,
     /** Public alerts showing on guest phones, newest first. */
@@ -70,7 +71,6 @@ data class TeamActions(
     val pin: (MessageId, Boolean) -> Unit = { _, _ -> },
     /** This phone's reaction to a chat message; null takes it back. */
     val react: (MessageId, String?) -> Unit = { _, _ -> },
-    val setBusy: (Boolean) -> Unit = {},
     val reportMissing: (who: String, note: String) -> Unit = { _, _ -> },
     val markFound: (MessageId) -> Unit = {},
     val sendPublicAlert: (String) -> Unit = {},

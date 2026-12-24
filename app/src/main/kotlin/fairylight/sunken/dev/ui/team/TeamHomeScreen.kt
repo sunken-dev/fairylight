@@ -301,7 +301,7 @@ fun TeamHomeScreen(
                             Spacer(Modifier.width(48.dp))
                         }
                         if (!practice) {
-                            AccountButton(myName, onOpenSettings)
+                            AccountButton(myName, onOpenSettings, ui.busy)
                         }
                     },
                 )

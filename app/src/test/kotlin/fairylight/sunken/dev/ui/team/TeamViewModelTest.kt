@@ -159,13 +159,14 @@ class TeamViewModelTest {
         val vm = holdingViewModel(session, backgroundScope)
         val shown = mutableListOf<TeamUi>()
         backgroundScope.launch { vm.ui.collect { shown += it } }
-        vm.setBusy(true)
+        runCurrent()
+        session.setBusy(true)
         runCurrent()
         val call = guest.send(fairylight.core.GuestAlert(ZoneId(0)), EventId(8)).id
         runCurrent()
         val whileBusy = shown.last().ringingHere
 
-        vm.setBusy(false)
+        session.setBusy(false)
         runCurrent()
         val whileFree = shown.last().ringingHere
         vm.mute(call)
@@ -239,11 +240,11 @@ class TeamViewModelTest {
         val vm = viewModel(sessions)
         sessions.value = current
 
-        vm.setBusy(true)
+        vm.broadcast("Meet at the bar")
         runCurrent()
 
-        assertEquals(false, earlier.busy.value)
-        assertEquals(true, current.busy.value)
+        assertEquals(emptyList<String>(), earlier.board.broadcasts.value.map { it.text })
+        assertEquals(listOf("Meet at the bar"), current.board.broadcasts.value.map { it.text })
         vm.viewModelScope.cancel()
     }
 
