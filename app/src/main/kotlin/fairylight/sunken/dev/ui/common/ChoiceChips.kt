@@ -27,22 +27,25 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 /**
  * One choice out of a few short options as pills with a radio dot (never a check mark: exactly
  * one is picked) that wrap onto the next line when the text is large, so no label is ever cut.
- * With [grid] they fill equal columns, two upright and three held sideways, row by row, their labels at the start.
+ * With [grid] they fill equal columns, two upright and three held sideways, row by row, their labels at the start in small regular text.
  */
 @Composable
 fun <T> ChoiceChips(options: List<T>, selected: T, label: @Composable (T) -> String, onSelect: (T) -> Unit, modifier: Modifier = Modifier, grid: Boolean = false) {
+    val typography = MaterialTheme.typography
     if (grid) {
         val window = LocalWindowInfo.current.containerDpSize
         val columns = if (window.width > window.height) 3 else 2
         Column(modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             options.chunked(columns).forEach { row ->
                 Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    row.forEach { option -> Chip(option, selected, label, onSelect, Modifier.weight(1f).fillMaxHeight()) }
+                    row.forEach { option -> Chip(option, selected, label, typography.bodyMedium.copy(fontSize = 13.sp), onSelect, Modifier.weight(1f).fillMaxHeight()) }
                     repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
@@ -54,12 +57,12 @@ fun <T> ChoiceChips(options: List<T>, selected: T, label: @Composable (T) -> Str
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        options.forEach { option -> Chip(option, selected, label, onSelect) }
+        options.forEach { option -> Chip(option, selected, label, typography.labelLarge, onSelect) }
     }
 }
 
 @Composable
-private fun <T> Chip(option: T, selected: T, label: @Composable (T) -> String, onSelect: (T) -> Unit, modifier: Modifier = Modifier) {
+private fun <T> Chip(option: T, selected: T, label: @Composable (T) -> String, labelStyle: TextStyle, onSelect: (T) -> Unit, modifier: Modifier = Modifier) {
     val chosen = option == selected
     val colors = MaterialTheme.colorScheme
     Surface(
@@ -76,7 +79,7 @@ private fun <T> Chip(option: T, selected: T, label: @Composable (T) -> String, o
             verticalAlignment = Alignment.CenterVertically,
         ) {
             RadioButton(selected = chosen, onClick = null, modifier = Modifier.size(20.dp))
-            Text(label(option), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(start = 8.dp))
+            Text(label(option), style = labelStyle, modifier = Modifier.padding(start = 8.dp))
         }
     }
 }

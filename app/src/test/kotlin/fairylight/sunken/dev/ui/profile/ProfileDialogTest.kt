@@ -1,5 +1,6 @@
 package fairylight.sunken.dev.ui.profile
 
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsEnabled
@@ -15,6 +16,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import fairylight.sunken.dev.profile.UserProfile
 import fairylight.sunken.dev.ui.theme.FairylightTheme
@@ -55,6 +59,17 @@ class ProfileDialogTest {
         rule.onNodeWithText("Your pronouns").performTextInput("xe/xem")
         rule.onNodeWithText("Save").performClick()
         assertEquals(UserProfile("Kim", "xe/xem"), saved)
+    }
+
+    @Test
+    fun the_pronouns_to_pick_are_in_regular_weight_and_smaller_than_button_text() {
+        show()
+        val layouts = mutableListOf<TextLayoutResult>()
+        rule.onNodeWithText("they/them", useUnmergedTree = true).fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!.invoke(layouts)
+
+        val style = layouts.single().layoutInput.style
+        assertEquals(FontWeight.Normal, style.fontWeight)
+        assertEquals(13.sp, style.fontSize)
     }
 
     /** A Pixel 7 Pro held sideways: the dialog opens without the keyboard and shows the field, every choice and Save at once. */
