@@ -1,5 +1,6 @@
 package fairylight.sunken.dev.ui.join
 
+import fairylight.sunken.dev.ui.common.AccountButton
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.ColumnScope
@@ -9,10 +10,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -41,16 +38,14 @@ fun homeFor(mode: EventMode): Home = when (mode) {
 }
 
 @Composable
-fun JoinEventScreen(onScan: () -> Unit, onOpenSettings: () -> Unit) {
+fun JoinEventScreen(onScan: () -> Unit, onOpenSettings: () -> Unit, myName: String? = null) {
     Scaffold(
         containerColor = Color.Transparent,
         topBar = {
             AppTopBar(
                 title = stringResource(R.string.app_name),
                 actions = {
-                    IconButton(onClick = onOpenSettings) {
-                        Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.settings_title))
-                    }
+                    AccountButton(myName, onOpenSettings)
                 },
             )
         },

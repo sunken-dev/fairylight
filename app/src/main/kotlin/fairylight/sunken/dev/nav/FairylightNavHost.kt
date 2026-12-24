@@ -309,6 +309,7 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                     JoinEventScreen(
                         onScan = { backStack.add(Route.Scan) },
                         onOpenSettings = { backStack.add(Route.Settings) },
+                        myName = homeUi.profile?.name,
                     )
                 } else if (currentMode is EventMode.Team) {
                     var secure by remember { mutableStateOf(isDeviceSecure(appContext)) }
@@ -394,6 +395,7 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                             onFixSetup = { backStack.add(Route.Setup) },
                             onShowCodes = { backStack.add(Route.Codes) },
                             onOpenSettings = { backStack.add(Route.Settings) },
+                            myName = homeUi.profile?.name,
                             onSetScreenLock = {
                                 try {
                                     appContext.startActivity(
@@ -405,7 +407,7 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                             },
                         )
                     }
-                    // A team member without a name is asked once; changing it later is in Settings.
+                    // A team member without a name is asked once; changing it later is on the Profile page.
                     if (homeUi.askName) {
                         ProfileDialog(initial = null, onSave = home::saveProfile, onDismiss = null)
                     }

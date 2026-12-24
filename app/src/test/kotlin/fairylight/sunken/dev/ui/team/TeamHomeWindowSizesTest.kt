@@ -189,7 +189,7 @@ class TeamHomeWindowSizesTest {
         keyboardOpen = true
         rule.waitForIdle()
 
-        rule.onNodeWithContentDescription("Settings").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Profile").assertIsDisplayed()
     }
 
     private val nothingYet = "Nothing yet."

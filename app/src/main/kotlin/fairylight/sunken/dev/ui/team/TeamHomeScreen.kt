@@ -1,5 +1,6 @@
 package fairylight.sunken.dev.ui.team
 
+import fairylight.sunken.dev.ui.common.AccountButton
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.activity.compose.BackHandler
 import fairylight.sunken.dev.team.NoteTab
@@ -98,6 +99,8 @@ fun TeamHomeScreen(
     onShowCodes: () -> Unit,
     onOpenSettings: () -> Unit,
     onSetScreenLock: () -> Unit,
+    /** The name set on this phone, whose first letter leads to the profile. */
+    myName: String? = null,
     ui: TeamUi = TeamUi.EMPTY,
     actions: TeamActions = TeamActions(),
     notificationsAllowed: Boolean = true,
@@ -298,9 +301,7 @@ fun TeamHomeScreen(
                             Spacer(Modifier.width(48.dp))
                         }
                         if (!practice) {
-                            IconButton(onClick = onOpenSettings) {
-                                Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.settings_title))
-                            }
+                            AccountButton(myName, onOpenSettings)
                         }
                     },
                 )

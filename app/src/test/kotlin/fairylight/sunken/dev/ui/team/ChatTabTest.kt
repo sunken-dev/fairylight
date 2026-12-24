@@ -241,7 +241,7 @@ class ChatTabTest {
     fun the_chat_keeps_settings_and_offers_search_in_its_overflow_menu() {
         showChat(message(1, "Meet at the bar"))
 
-        rule.onNodeWithContentDescription("Settings").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Profile").assertIsDisplayed()
         rule.onNodeWithContentDescription("More options").performClick()
 
         rule.onNodeWithText("Search").assertIsDisplayed()
@@ -250,11 +250,11 @@ class ChatTabTest {
     @Test
     fun the_settings_button_keeps_its_place_when_the_chat_menu_appears() {
         showChat(message(1, "Meet at the bar"))
-        val inChat = rule.onNodeWithContentDescription("Settings").getUnclippedBoundsInRoot()
+        val inChat = rule.onNodeWithContentDescription("Profile").getUnclippedBoundsInRoot()
 
         rule.onNode(hasText("Alerts") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)).performClick()
 
-        assertEquals(inChat, rule.onNodeWithContentDescription("Settings").getUnclippedBoundsInRoot())
+        assertEquals(inChat, rule.onNodeWithContentDescription("Profile").getUnclippedBoundsInRoot())
     }
 
     @Test
@@ -1708,7 +1708,7 @@ class ChatTabTest {
         settingsButton.assertIsDisplayed()
     }
 
-    private val settingsButton get() = rule.onNodeWithContentDescription("Settings")
+    private val settingsButton get() = rule.onNodeWithContentDescription("Profile")
 
     private val messageList get() = rule.onNode((hasScrollToIndexAction() and androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange)))
 

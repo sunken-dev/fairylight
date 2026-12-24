@@ -1,5 +1,6 @@
 package fairylight.sunken.dev.ui.guest
 
+import fairylight.sunken.dev.ui.common.AccountButton
 import androidx.compose.runtime.mutableIntStateOf
 import fairylight.sunken.dev.ui.common.screenTitle
 import androidx.compose.ui.semantics.heading
@@ -42,7 +43,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -124,9 +124,7 @@ fun GuestHomeScreen(
                     },
                     actions = {
                         if (onOpenSettings != null) {
-                            IconButton(onClick = onOpenSettings) {
-                                Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.settings_title))
-                            }
+                            AccountButton(myName, onOpenSettings)
                         }
                     },
                 )

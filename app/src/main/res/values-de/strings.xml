@@ -2,7 +2,7 @@
 <resources>
     <string name="navigate_back">Zurück</string>
     <string name="action_next">Weiter</string>
-    <string name="settings_title">Einstellungen</string>
+    <string name="settings_title">Profil</string>
     <string name="settings_group_settings">Einstellungen</string>
     <string name="settings_this_phone">Dieses Handy</string>
     <string name="settings_part_sound">Ton</string>

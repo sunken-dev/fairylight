@@ -980,7 +980,7 @@ class GuestHomeScreenTest {
         show(state(GuestPhase.SENT, fallback = true), fontScale = 2f)
         rule.onNodeWithContentDescription("Alert the awareness team").performScrollTo().assertIsDisplayed()
         rule.onNodeWithText("No answer yet. Look for someone from the team.").performScrollTo().assertIsDisplayed()
-        rule.onNodeWithContentDescription("Settings").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Profile").assertIsDisplayed()
     }
 
     @Test
