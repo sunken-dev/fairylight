@@ -3,6 +3,16 @@
     <string name="navigate_back">Zurück</string>
     <string name="action_next">Weiter</string>
     <string name="settings_title">Einstellungen</string>
+    <string name="settings_group_settings">Einstellungen</string>
+    <string name="settings_this_phone">Dieses Handy</string>
+    <string name="settings_part_sound">Ton</string>
+    <string name="settings_part_battery">Akku</string>
+    <string name="settings_part_wifi">WLAN</string>
+    <string name="settings_part_setup">Einrichtung</string>
+    <string name="settings_part_language">Sprache</string>
+    <string name="settings_help_app">Hilfe und App</string>
+    <string name="settings_help_app_summary">Tour, Verlauf, Info</string>
+    <string name="settings_help_app_summary_no_event">Tour, App teilen, Info</string>
     <string name="settings_practice">Tour</string>
     <string name="settings_setup">Einrichtung</string>
     <string name="settings_setup_summary">Bluetooth, Berechtigungen, Akku</string>
@@ -240,8 +250,6 @@
     <string name="join_text">Scanne den Code am Eingang.</string>
     <string name="join_scan">Code scannen</string>
     <string name="settings_group_event">Veranstaltung</string>
-    <string name="settings_group_help">Hilfe</string>
-    <string name="settings_group_app">App</string>
     <string name="scan_camera_title">Kamera benötigt</string>
     <string name="organizer_identity">Was Gäste dem Team mitteilen können</string>
     <string name="organizer_identity_hint">Optional. Nur das Team kann es lesen.</string>
@@ -585,7 +593,6 @@
     <string name="setup_go_to_step">Zu Schritt %1$d</string>
     <string name="setup_previous_step">Vorheriger Schritt</string>
     <string name="setup_next_step">Nächster Schritt</string>
-    <string name="settings_group_alerts">Alarme</string>
     <string name="settings_ring_silent">Auch im Lautlos-Modus klingeln</string>
     <string name="settings_ring_silent_summary">Klingelt auch, wenn das Handy lautlos ist.</string>
     <string name="settings_alert_sound">Wie Alarme klingeln</string>
@@ -598,6 +605,8 @@
     <string name="tour_start">Tour starten</string>
     <string name="tour_later">Nicht jetzt</string>
     <string name="settings_tour_guest">Gäste-Tour</string>
+    <string name="settings_tour">Tour starten</string>
+    <string name="settings_tour_summary">Gäste oder Team. Es wird nichts gesendet.</string>
     <string name="settings_tour_guest_summary">Wie Gäste das Team alarmieren. Es wird nichts gesendet.</string>
     <string name="settings_tour_team">Team-Tour</string>
     <string name="settings_tour_team_summary">Alarme, Meldungen und Chat. Es wird nichts gesendet.</string>

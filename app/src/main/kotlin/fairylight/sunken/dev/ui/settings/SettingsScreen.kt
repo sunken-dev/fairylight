@@ -2,27 +2,16 @@ package fairylight.sunken.dev.ui.settings
 
 import fairylight.sunken.dev.ui.common.screenTitle
 import fairylight.sunken.dev.ui.common.SectionHeader
-import fairylight.sunken.dev.ui.theme.card
-import androidx.compose.material3.Switch
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material.icons.filled.DateRange
-import androidx.compose.material.icons.filled.Notifications
 import fairylight.sunken.dev.ui.common.transparentBarColors
 import androidx.compose.ui.graphics.Color
-import android.content.Intent
-import android.net.Uri
 import android.os.Build
-import android.provider.Settings
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -31,21 +20,14 @@ import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Create
 import androidx.compose.material.icons.filled.Face
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -56,16 +38,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import fairylight.sunken.dev.ui.common.IconBadge
-import fairylight.sunken.dev.BuildConfig
+import fairylight.sunken.dev.ui.common.TileGrid
+import fairylight.sunken.dev.ui.common.TileSpec
 import fairylight.core.event.GuestIdentity
 import fairylight.sunken.dev.ui.guest.SavedWristNumberInput
 import androidx.compose.material.icons.filled.Edit
@@ -79,35 +56,25 @@ enum class EventSettingsState { NONE, GUEST, TEAM }
 fun SettingsScreen(
     event: EventSettingsState,
     onBack: () -> Unit,
-    onGuestTour: () -> Unit,
-    onTeamTour: () -> Unit,
-    onSetupGuide: () -> Unit,
     onScan: () -> Unit,
     onOrganize: () -> Unit,
     onShowCodes: () -> Unit,
     onLeaveEvent: () -> Unit,
-    onAboutTapped: () -> Unit = {},
     onShareCode: () -> Unit = {},
     profile: String? = null,
     onEditProfile: () -> Unit = {},
     onUseAsAnchor: (() -> Unit)? = null,
-    onAlertSettings: () -> Unit = {},
-    onEventHistory: () -> Unit = {},
-    onShareApp: () -> Unit = {},
     onSwitchToGuest: (() -> Unit)? = null,
     onSwitchToTeam: (() -> Unit)? = null,
-    /** Whether this team phone shares its battery level; null hides the switch (no team phone). */
-    shareBattery: SwitchSetting? = null,
-    onShareBattery: (Boolean) -> Unit = {},
-    /** Whether the mesh also runs over Wi-Fi; null hides the switch (no Wi-Fi Aware on this phone). */
-    wifiRangeExtender: SwitchSetting? = null,
-    onWifiRangeExtender: (Boolean) -> Unit = {},
+    /** Whether this phone can run the mesh over Wi-Fi too, which "This phone" then names. */
+    offersWifi: Boolean = false,
+    onThisPhone: () -> Unit = {},
+    onHelpAndApp: () -> Unit = {},
     /** How tonight's event lets guests identify themselves; non-null shows "Tonight's event" with the number given ahead. */
     wristIdentity: GuestIdentity? = null,
     wristNumber: String = "",
     onWristNumber: (String) -> Unit = {},
 ) {
-    val context = LocalContext.current
     var confirmLeave by rememberSaveable { mutableStateOf(false) }
     var editingWrist by rememberSaveable { mutableStateOf(false) }
     var confirmGuestMode by rememberSaveable { mutableStateOf(false) }
@@ -144,9 +111,6 @@ fun SettingsScreen(
                     )
                 }
             }
-            SettingsGroup(stringResource(R.string.settings_group_alerts)) {
-                SettingsRow(Icons.Filled.Notifications, stringResource(R.string.settings_alert_settings), stringResource(R.string.settings_alert_settings_summary), onAlertSettings)
-            }
             SettingsGroup(stringResource(R.string.settings_group_event)) {
                 SettingsRow(Icons.Filled.Search, stringResource(R.string.settings_scan), stringResource(R.string.settings_scan_summary), onScan)
                 if (event == EventSettingsState.NONE) {
@@ -164,24 +128,6 @@ fun SettingsScreen(
                 if (onSwitchToTeam != null) {
                     SettingsRow(Icons.Filled.AccountCircle, stringResource(R.string.settings_team_mode), stringResource(R.string.settings_team_mode_summary), onSwitchToTeam)
                 }
-                if (shareBattery != null) {
-                    SettingsSwitchRow(
-                        ImageVector.vectorResource(R.drawable.ic_battery),
-                        stringResource(R.string.settings_share_battery),
-                        stringResource(R.string.settings_share_battery_summary),
-                        shareBattery,
-                        onShareBattery,
-                    )
-                }
-                if (wifiRangeExtender != null) {
-                    SettingsSwitchRow(
-                        ImageVector.vectorResource(R.drawable.ic_wifi),
-                        stringResource(R.string.settings_wifi_range_extender),
-                        stringResource(R.string.settings_wifi_range_extender_summary),
-                        wifiRangeExtender,
-                        onWifiRangeExtender,
-                    )
-                }
                 if (onUseAsAnchor != null) {
                     SettingsRow(Icons.Filled.LocationOn, stringResource(R.string.settings_anchor), stringResource(R.string.settings_anchor_summary), onUseAsAnchor)
                 }
@@ -194,37 +140,25 @@ fun SettingsScreen(
                     )
                 }
             }
-            SettingsGroup(stringResource(R.string.settings_group_help)) {
-                SettingsRow(Icons.Filled.PlayArrow, stringResource(R.string.settings_tour_guest), stringResource(R.string.settings_tour_guest_summary), onGuestTour)
-                if (event == EventSettingsState.TEAM) {
-                    SettingsRow(Icons.Filled.PlayArrow, stringResource(R.string.settings_tour_team), stringResource(R.string.settings_tour_team_summary), onTeamTour)
-                }
-                SettingsRow(Icons.Filled.Build, stringResource(R.string.settings_setup), stringResource(R.string.settings_setup_summary), onSetupGuide)
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    SettingsRow(
-                        ImageVector.vectorResource(R.drawable.ic_language),
-                        stringResource(R.string.settings_language),
-                        stringResource(R.string.settings_language_summary),
-                        onClick = {
-                            context.startActivity(
-                                Intent(Settings.ACTION_APP_LOCALE_SETTINGS, Uri.fromParts("package", context.packageName, null)),
-                            )
-                        },
-                    )
-                }
-            }
-            SettingsGroup(stringResource(R.string.settings_group_app)) {
-                SettingsRow(Icons.Filled.DateRange, stringResource(R.string.history_title), stringResource(R.string.history_summary), onEventHistory)
-                SettingsRow(Icons.AutoMirrored.Filled.Send, stringResource(R.string.settings_share_app), stringResource(R.string.settings_share_app_summary), onShareApp)
-                ListItem(
-                    leadingContent = { SettingsBadge(Icons.Filled.Info) },
-                    supportingContent = { Text(stringResource(R.string.settings_version, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE, BuildConfig.GIT_SHA)) },
-                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                    modifier = Modifier.clickable(onClick = onAboutTapped),
-                ) {
-                    Text(stringResource(R.string.settings_about))
-                }
-            }
+            SectionHeader(stringResource(R.string.settings_group_settings), Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp))
+            TileGrid(
+                listOf(
+                    TileSpec(
+                        ImageVector.vectorResource(R.drawable.ic_smartphone),
+                        stringResource(R.string.settings_this_phone),
+                        thisPhoneSummary(event == EventSettingsState.TEAM, offersWifi),
+                        opensPage = true,
+                        onClick = onThisPhone,
+                    ),
+                    TileSpec(
+                        ImageVector.vectorResource(R.drawable.ic_help),
+                        stringResource(R.string.settings_help_app),
+                        stringResource(if (event == EventSettingsState.NONE) R.string.settings_help_app_summary_no_event else R.string.settings_help_app_summary),
+                        opensPage = true,
+                        onClick = onHelpAndApp,
+                    ),
+                ),
+            )
         }
     }
 
@@ -278,56 +212,12 @@ fun SettingsScreen(
     }
 }
 
+/** What the page "This phone" holds on this phone, in the order of its rows. */
 @Composable
-internal fun SettingsGroup(title: String, content: @Composable () -> Unit) {
-    SectionHeader(title, Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp))
-    Card(
-        shape = MaterialTheme.shapes.card,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(Modifier.padding(vertical = 4.dp)) { content() }
-    }
-}
-
-/** The badge leading every settings row, in one colour throughout. */
-@Composable
-private fun SettingsBadge(icon: ImageVector) {
-    IconBadge(icon, MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer)
-}
-
-/**
- * A row with a switch, laid out like [SettingsRow]. While the stored choice is read the switch
- * keeps its place unseen and the row cannot be toggled, so nothing moves or flips once it is known.
- */
-@Composable
-private fun SettingsSwitchRow(icon: ImageVector, title: String, summary: String, setting: SwitchSetting, onChange: (Boolean) -> Unit) {
-    val on = setting.on
-    ListItem(
-        leadingContent = { SettingsBadge(icon) },
-        supportingContent = { Text(summary) },
-        trailingContent = {
-            if (on == null) {
-                Switch(checked = false, onCheckedChange = null, modifier = Modifier.alpha(0f))
-            } else {
-                Switch(checked = on, onCheckedChange = null)
-            }
-        },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        modifier = if (on == null) {
-            Modifier.semantics(mergeDescendants = true) {}
-        } else {
-            Modifier.toggleable(value = on, role = Role.Switch, onValueChange = onChange)
-        },
-    ) { Text(title) }
-}
-
-@Composable
-private fun SettingsRow(icon: ImageVector, title: String, summary: String, onClick: () -> Unit) {
-    ListItem(
-        leadingContent = { SettingsBadge(icon) },
-        supportingContent = { Text(summary) },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        modifier = Modifier.clickable(role = Role.Button, onClick = onClick),
-    ) { Text(title) }
-}
+private fun thisPhoneSummary(team: Boolean, offersWifi: Boolean): String = listOfNotNull(
+    R.string.settings_part_sound.takeIf { team },
+    R.string.settings_part_battery.takeIf { team },
+    R.string.settings_part_wifi.takeIf { offersWifi },
+    R.string.settings_part_setup,
+    R.string.settings_part_language.takeIf { Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU },
+).map { stringResource(it) }.joinToString(", ").replaceFirstChar { it.titlecase() }

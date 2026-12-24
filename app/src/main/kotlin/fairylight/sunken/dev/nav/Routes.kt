@@ -27,6 +27,14 @@ sealed interface Route : NavKey {
     @Serializable
     data object Settings : Route
 
+    /** Settings of the phone itself: sound, battery, Wi-Fi, setup, language. */
+    @Serializable
+    data object ThisPhone : Route
+
+    /** The tours, the event history and the app itself. */
+    @Serializable
+    data object HelpAndApp : Route
+
     /** Everything this phone received for tonight's event. */
     @Serializable
     data object EventHistory : Route

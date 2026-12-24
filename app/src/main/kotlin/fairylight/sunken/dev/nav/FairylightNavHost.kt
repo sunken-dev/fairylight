@@ -42,7 +42,6 @@ import fairylight.sunken.dev.ui.debug.TapCounter
 import fairylight.sunken.dev.haptics.NoReplyHaptics
 import fairylight.sunken.dev.event.event
 import fairylight.core.team.allows
-import androidx.compose.ui.Modifier
 import fairylight.sunken.dev.service.MeshService
 import fairylight.sunken.dev.ui.team.AssignBeaconScreen
 import fairylight.sunken.dev.ui.team.NetworkScreen
@@ -61,7 +60,10 @@ import fairylight.sunken.dev.ui.organizer.NewEventScreen
 import fairylight.sunken.dev.ui.organizer.NewEventViewModel
 import fairylight.sunken.dev.ui.scan.ScanScreen
 import fairylight.sunken.dev.ui.scan.ScanViewModel
+import fairylight.sunken.dev.ui.settings.HelpAndAppScreen
 import fairylight.sunken.dev.ui.settings.SettingsScreen
+import fairylight.sunken.dev.ui.settings.SettingsViewModel
+import fairylight.sunken.dev.ui.settings.ThisPhoneScreen
 import fairylight.sunken.dev.ui.team.TeamHomeScreen
 import fairylight.sunken.dev.ui.team.TeamActions
 import fairylight.sunken.dev.ui.profile.ProfileDialog
@@ -615,20 +617,47 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                     ruleNote = ruleNote,
                 )
             }
+            entry<Route.ThisPhone> {
+                val vm = settingsViewModel(container)
+                val settingsUi by vm.ui.collectAsStateWithLifecycle()
+                ThisPhoneScreen(
+                    ui = settingsUi,
+                    onBack = { backStack.removeLastOrNull() },
+                    onAlertSettings = { backStack.add(Route.AlertSettings) },
+                    onShareBattery = vm::setShareBattery,
+                    onWifiRangeExtender = vm::setWifiRangeExtender,
+                    onSetupGuide = { backStack.add(Route.Setup) },
+                )
+            }
+            entry<Route.HelpAndApp> {
+                val vm = settingsViewModel(container)
+                val settingsUi by vm.ui.collectAsStateWithLifecycle()
+                val taps = remember { TapCounter(now = container.clock::nowMillis) }
+                val debugOpened = stringResource(R.string.debug_opened)
+                val sharing = rememberCoroutineScope()
+                HelpAndAppScreen(
+                    event = settingsUi.event,
+                    onBack = { backStack.removeLastOrNull() },
+                    onGuestTour = { backStack.add(Route.Practice) },
+                    onTeamTour = { backStack.add(Route.TeamPractice) },
+                    onShareApp = {
+                        sharing.launch {
+                            val shared = fairylight.sunken.dev.ui.settings.shareApp(context, resources.getString(R.string.settings_share_app))
+                            if (!shared) android.widget.Toast.makeText(appContext, R.string.settings_share_app_split, android.widget.Toast.LENGTH_LONG).show()
+                        }
+                    },
+                    onEventHistory = { backStack.add(Route.EventHistory) },
+                    onAboutTapped = {
+                        // Hidden debug screen: seven taps on About, on every phone (plan-13 design, item 7).
+                        if (taps.tap()) {
+                            android.widget.Toast.makeText(appContext, debugOpened, android.widget.Toast.LENGTH_SHORT).show()
+                            backStack.add(Route.Debug)
+                        }
+                    },
+                )
+            }
             entry<Route.Settings> {
-                val vm = viewModel {
-                    fairylight.sunken.dev.ui.settings.SettingsViewModel(
-                        events = container.events,
-                        settings = container.settings,
-                        profile = container.userProfileState,
-                        shareBattery = container.shareBattery,
-                        wifiRangeExtender = container.wifiRangeExtender,
-                        wristNumber = container.savedWristNumber,
-                        switchToGuest = container::switchToGuest,
-                        leaveEvent = container::leaveEvent,
-                        writes = container.appScope,
-                    )
-                }
+                val vm = settingsViewModel(container)
                 val settingsUi by vm.ui.collectAsStateWithLifecycle()
                 LaunchedEffect(vm) {
                     vm.messages.collect { message ->
@@ -639,10 +668,7 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                         }
                     }
                 }
-                val taps = remember { TapCounter(now = container.clock::nowMillis) }
-                val debugOpened = stringResource(R.string.debug_opened)
                 var editingMe by rememberSaveable { mutableStateOf(false) }
-                val settingsScope = rememberCoroutineScope()
                 if (editingMe) {
                     ProfileDialog(
                         initial = settingsUi.profile,
@@ -670,28 +696,16 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                     )
                 }
                 SettingsScreen(
-                    onAlertSettings = { backStack.add(Route.AlertSettings) },
-                    onEventHistory = { backStack.add(Route.EventHistory) },
-                    onShareApp = {
-                        settingsScope.launch {
-                            val shared = fairylight.sunken.dev.ui.settings.shareApp(context, resources.getString(R.string.settings_share_app))
-                            if (!shared) android.widget.Toast.makeText(appContext, R.string.settings_share_app_split, android.widget.Toast.LENGTH_LONG).show()
-                        }
-                    },
+                    onThisPhone = { backStack.add(Route.ThisPhone) },
+                    onHelpAndApp = { backStack.add(Route.HelpAndApp) },
+                    offersWifi = settingsUi.wifiRangeExtender != null,
                     onUseAsAnchor = if (beaconZones != null) ({ pickingAnchor = true }) else null,
-                    shareBattery = settingsUi.shareBattery,
-                    onShareBattery = vm::setShareBattery,
-                    wifiRangeExtender = settingsUi.wifiRangeExtender,
-                    onWifiRangeExtender = vm::setWifiRangeExtender,
                     onSwitchToGuest = if (settingsUi.canSwitchToGuest) vm::switchToGuest else null,
                     onSwitchToTeam = if (settingsUi.canSwitchToTeam) vm::switchToTeam else null,
                     profile = settingsUi.profile?.display,
                     onEditProfile = { editingMe = true },
                     event = settingsUi.event,
                     onBack = { backStack.removeLastOrNull() },
-                    onGuestTour = { backStack.add(Route.Practice) },
-                    onTeamTour = { backStack.add(Route.TeamPractice) },
-                    onSetupGuide = { backStack.add(Route.Setup) },
                     onScan = { backStack.add(Route.Scan) },
                     onOrganize = { backStack.add(Route.NewEvent) },
                     onShowCodes = { backStack.add(Route.Codes) },
@@ -700,16 +714,25 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                     wristNumber = settingsUi.wristNumber,
                     onWristNumber = vm::setWristNumber,
                     onShareCode = { settingsUi.entrance?.let { shareTonightsCode(context, resources, it) } },
-                    onAboutTapped = {
-                        // Hidden debug screen: seven taps on About, on every phone (plan-13 design, item 7).
-                        if (taps.tap()) {
-                            android.widget.Toast.makeText(appContext, debugOpened, android.widget.Toast.LENGTH_SHORT).show()
-                            backStack.add(Route.Debug)
-                        }
-                    },
                 )
             }
         },
+    )
+}
+
+/** The settings of this phone, for each page that shows a part of them. */
+@Composable
+private fun settingsViewModel(container: AppContainer): SettingsViewModel = viewModel {
+    SettingsViewModel(
+        events = container.events,
+        settings = container.settings,
+        profile = container.userProfileState,
+        shareBattery = container.shareBattery,
+        wifiRangeExtender = container.wifiRangeExtender,
+        wristNumber = container.savedWristNumber,
+        switchToGuest = container::switchToGuest,
+        leaveEvent = container::leaveEvent,
+        writes = container.appScope,
     )
 }
 

@@ -4,6 +4,16 @@
     <string name="navigate_back">Back</string>
     <string name="action_next">Next</string>
     <string name="settings_title">Settings</string>
+    <string name="settings_group_settings">Settings</string>
+    <string name="settings_this_phone">This phone</string>
+    <string name="settings_part_sound">sound</string>
+    <string name="settings_part_battery">battery</string>
+    <string name="settings_part_wifi">Wi-Fi</string>
+    <string name="settings_part_setup">setup</string>
+    <string name="settings_part_language">language</string>
+    <string name="settings_help_app">Help and app</string>
+    <string name="settings_help_app_summary">Tour, history, about</string>
+    <string name="settings_help_app_summary_no_event">Tour, share the app, about</string>
     <string name="settings_practice">Tour</string>
     <string name="settings_setup">Setup guide</string>
     <string name="settings_setup_summary">Bluetooth, permissions, battery</string>
@@ -241,8 +251,6 @@
     <string name="join_text">Scan the code at the entrance.</string>
     <string name="join_scan">Scan the code</string>
     <string name="settings_group_event">Event</string>
-    <string name="settings_group_help">Help</string>
-    <string name="settings_group_app">App</string>
     <string name="scan_camera_title">Camera needed</string>
     <string name="organizer_identity">What guests can tell the team</string>
     <string name="organizer_identity_hint">Optional. Only the team can read it.</string>
@@ -586,7 +594,6 @@
     <string name="setup_go_to_step">Go to step %1$d</string>
     <string name="setup_previous_step">Previous step</string>
     <string name="setup_next_step">Next step</string>
-    <string name="settings_group_alerts">Alerts</string>
     <string name="settings_ring_silent">Ring in silent mode</string>
     <string name="settings_ring_silent_summary">Rings even when the phone is on silent.</string>
     <string name="settings_alert_sound">How alerts ring</string>
@@ -599,6 +606,8 @@
     <string name="tour_start">Start tour</string>
     <string name="tour_later">Not now</string>
     <string name="settings_tour_guest">Guest tour</string>
+    <string name="settings_tour">Take a tour</string>
+    <string name="settings_tour_summary">Guest or team. Nothing is sent.</string>
     <string name="settings_tour_guest_summary">How guests alert the team. Nothing is sent.</string>
     <string name="settings_tour_team">Team tour</string>
     <string name="settings_tour_team_summary">Alerts, reports and chat. Nothing is sent.</string>

@@ -20,6 +20,10 @@ import fairylight.sunken.dev.ui.guest.GuestUi
 import fairylight.sunken.dev.ui.practice.PracticeScreen
 import fairylight.sunken.dev.ui.practice.TutorialStep
 import fairylight.sunken.dev.ui.settings.EventSettingsState
+import fairylight.sunken.dev.ui.settings.HelpAndAppScreen
+import fairylight.sunken.dev.ui.settings.SettingsUi
+import fairylight.sunken.dev.ui.settings.SwitchSetting
+import fairylight.sunken.dev.ui.settings.ThisPhoneScreen
 import fairylight.sunken.dev.ui.settings.SettingsScreen
 import fairylight.sunken.dev.ui.setup.SetupBanner
 import fairylight.sunken.dev.ui.setup.SetupGuideContent
@@ -90,7 +94,18 @@ class AccessibilityChecksTest {
 
     @Test
     fun settings() = check {
-        SettingsScreen(EventSettingsState.TEAM, onBack = {}, onGuestTour = {}, onTeamTour = {}, onSetupGuide = {}, onScan = {}, onOrganize = {}, onShowCodes = {}, onLeaveEvent = {})
+        SettingsScreen(EventSettingsState.TEAM, onBack = {}, onScan = {}, onOrganize = {}, onShowCodes = {}, onLeaveEvent = {}, onThisPhone = {}, onHelpAndApp = {})
+    }
+
+    @Test
+    fun this_phone() = check {
+        val ui = SettingsUi(event = EventSettingsState.TEAM, shareBattery = SwitchSetting(true), wifiRangeExtender = SwitchSetting(true))
+        ThisPhoneScreen(ui, onBack = {}, onAlertSettings = {}, onShareBattery = {}, onWifiRangeExtender = {}, onSetupGuide = {})
+    }
+
+    @Test
+    fun help_and_app() = check {
+        HelpAndAppScreen(EventSettingsState.TEAM, onBack = {}, onGuestTour = {}, onTeamTour = {}, onShareApp = {}, onEventHistory = {}, onAboutTapped = {})
     }
 
     private val team = fairylight.sunken.dev.crypto.EventKeys.newEvent(
