@@ -20,7 +20,6 @@ import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Create
 import androidx.compose.material.icons.filled.Face
-import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
@@ -63,7 +62,6 @@ fun SettingsScreen(
     onShareCode: () -> Unit = {},
     profile: String? = null,
     onEditProfile: () -> Unit = {},
-    onUseAsAnchor: (() -> Unit)? = null,
     onSwitchToGuest: (() -> Unit)? = null,
     onSwitchToTeam: (() -> Unit)? = null,
     /** Whether this phone can run the mesh over Wi-Fi too, which "This phone" then names. */
@@ -127,9 +125,6 @@ fun SettingsScreen(
                 }
                 if (onSwitchToTeam != null) {
                     SettingsRow(Icons.Filled.AccountCircle, stringResource(R.string.settings_team_mode), stringResource(R.string.settings_team_mode_summary), onSwitchToTeam)
-                }
-                if (onUseAsAnchor != null) {
-                    SettingsRow(Icons.Filled.LocationOn, stringResource(R.string.settings_anchor), stringResource(R.string.settings_anchor_summary), onUseAsAnchor)
                 }
                 if (event != EventSettingsState.NONE) {
                     SettingsRow(

@@ -2,7 +2,6 @@ package fairylight.sunken.dev.ui.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import fairylight.core.ZoneId
 import fairylight.core.event.EntranceCode
 import fairylight.core.event.GuestIdentity
 import fairylight.sunken.dev.event.EventMode
@@ -26,9 +25,8 @@ import kotlinx.coroutines.launch
 data class SwitchSetting(val on: Boolean?)
 
 /**
- * What Settings shows. Team-only parts are null for other phones: [shareBattery], [beaconZones]
- * (the zones this phone may serve as a beacon for); [wristIdentity] is null unless a guest gives a
- * wristband number; [entrance] is tonight's code to share.
+ * What Settings shows. [shareBattery] is null for other than team phones, [wristIdentity]
+ * unless a guest gives a wristband number; [entrance] is tonight's code to share.
  */
 data class SettingsUi(
     val event: EventSettingsState = EventSettingsState.NONE,
@@ -38,7 +36,6 @@ data class SettingsUi(
     val wifiRangeExtender: SwitchSetting? = null,
     val canSwitchToGuest: Boolean = false,
     val canSwitchToTeam: Boolean = false,
-    val beaconZones: List<String>? = null,
     val wristIdentity: GuestIdentity? = null,
     val wristNumber: String = "",
     val entrance: EntranceCode? = null,
@@ -49,7 +46,7 @@ enum class SettingsMessage { SWITCHED, SWITCH_FAILED }
 
 /**
  * Settings: the phone's event, role and choices. Every change runs in [writes], the app's scope,
- * so leaving the screen right after a choice (as choosing a beacon zone does) never drops it.
+ * so leaving the screen right after a choice never drops it.
  */
 class SettingsViewModel(
     private val events: EventRepository,
@@ -89,7 +86,6 @@ class SettingsViewModel(
             wifiRangeExtender = SwitchSetting(wifi).takeIf { offersWifi },
             canSwitchToGuest = team != null,
             canSwitchToTeam = guest?.keptTeam != null,
-            beaconZones = team?.team?.event?.zones,
             wristIdentity = guest?.entrance?.event?.identity?.takeIf { it.allowsNumber },
             wristNumber = number.orEmpty(),
             entrance = team?.entrance ?: guest?.entrance,
@@ -115,12 +111,6 @@ class SettingsViewModel(
     fun setWristNumber(number: String) {
         val event = events.mode.value.event?.eventId ?: return
         write { settings.setWristNumber(event, number) }
-    }
-
-    /** This team phone serves as the beacon of zone [zoneIndex] from now on. */
-    fun serveAsBeacon(zoneIndex: Int) {
-        val event = (events.mode.value as? EventMode.Team)?.team?.event?.eventId ?: return
-        write { settings.setAnchorZone(event, ZoneId(zoneIndex)) }
     }
 
     private fun write(change: suspend () -> Unit) {

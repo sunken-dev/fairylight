@@ -1096,13 +1096,12 @@ class TeamHomeScreenTest {
 
     @Test
     @Config(qualifiers = "w411dp-h2400dp")
-    fun more_opens_beacon_assignment_and_the_network() {
+    fun more_opens_the_network() {
         val opened = mutableListOf<String>()
-        show(actions = TeamActions(assignBeacon = { opened += "assign" }, openNetwork = { opened += "network" }))
+        show(actions = TeamActions(openNetwork = { opened += "network" }))
         rule.onNodeWithText("More").performClick()
-        rule.onNodeWithText("Assign beacon zone").performScrollTo().performClick()
         rule.onNodeWithText("Network").performScrollTo().performClick()
-        assertEquals(listOf("assign", "network"), opened)
+        assertEquals(listOf("network"), opened)
     }
 
     @Test

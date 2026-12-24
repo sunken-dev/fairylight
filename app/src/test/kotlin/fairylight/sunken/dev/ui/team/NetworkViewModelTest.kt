@@ -7,6 +7,7 @@ import fairylight.core.MeshNode
 import fairylight.core.MeshStore
 import fairylight.core.MonotonicClock
 import fairylight.core.PeerId
+import fairylight.core.ZoneId
 import fairylight.core.event.EventInfo
 import fairylight.sunken.dev.crypto.EventKeys
 import fairylight.sunken.dev.event.EventMode
@@ -51,11 +52,37 @@ class NetworkViewModelTest {
         reporterName = { "Kim" }, fallbackName = { "Team" }, memberId = 11,
     )
 
+    private val saved = mutableListOf<Pair<EventId, ZoneId>>()
+
+    private fun TestScope.viewModel(mode: EventMode, session: TeamSession?, wallClock: () -> Long = { 0L }) =
+        NetworkViewModel(MutableStateFlow(mode), MutableStateFlow(session), wallClock, saveBeaconZone = { event, zone -> saved += event to zone }, writes = backgroundScope, tickMillis = 30_000)
+
+    @Test
+    fun a_beacon_zone_is_saved_even_when_the_screen_closes_at_once() = runTest(dispatcher) {
+        val vm = viewModel(EventMode.Team(team), session(node()))
+
+        vm.serveAsBeacon(zoneIndex = 1)
+        vm.viewModelScope.cancel()
+        runCurrent()
+
+        assertEquals(listOf(EventId(1) to ZoneId(1)), saved)
+    }
+
+    @Test
+    fun a_phone_that_left_the_team_never_becomes_a_beacon() = runTest(dispatcher) {
+        val vm = viewModel(EventMode.None, session = null)
+
+        vm.serveAsBeacon(zoneIndex = 1)
+        runCurrent()
+
+        assertEquals(emptyList<Pair<EventId, ZoneId>>(), saved)
+        vm.viewModelScope.cancel()
+    }
 
     @Test
     fun the_network_clock_moves_on_while_the_screen_is_watched() = runTest(dispatcher) {
         var wall = 1_000L
-        val vm = NetworkViewModel(MutableStateFlow(EventMode.Team(team)), MutableStateFlow(session(node())), wallClock = { wall }, tickMillis = 30_000)
+        val vm = viewModel(EventMode.Team(team), session(node()), wallClock = { wall })
         backgroundScope.launch { vm.ui.collect {} }
         runCurrent()
         val first = vm.ui.value?.wallNow
@@ -72,7 +99,7 @@ class NetworkViewModelTest {
 
     @Test
     fun the_network_screen_has_nothing_to_show_without_a_team_session() = runTest(dispatcher) {
-        val vm = NetworkViewModel(MutableStateFlow(EventMode.None), MutableStateFlow(null), wallClock = { 0L })
+        val vm = viewModel(EventMode.None, session = null)
 
         assertNull(vm.ui.value)
         vm.viewModelScope.cancel()

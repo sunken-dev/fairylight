@@ -6,7 +6,6 @@ import com.google.crypto.tink.Aead
 import com.google.crypto.tink.KeysetHandle
 import com.google.crypto.tink.aead.PredefinedAeadParameters
 import fairylight.core.EventId
-import fairylight.core.ZoneId
 import fairylight.core.event.CodeFormat
 import fairylight.core.event.EventInfo
 import fairylight.sunken.dev.crypto.EventKeys
@@ -79,7 +78,7 @@ class SettingsViewModelTest {
     ).also { vm -> backgroundScope.launch { vm.ui.collect {} } }
 
     @Test
-    fun a_team_phone_may_switch_to_guest_mode_and_serve_as_a_beacon() = runTest(dispatcher) {
+    fun a_team_phone_may_switch_to_guest_mode() = runTest(dispatcher) {
         events.applyScanned(CodeFormat.encodeTeam(team), deviceSecure = true)
         val vm = viewModel()
 
@@ -87,7 +86,6 @@ class SettingsViewModelTest {
 
         assertEquals(EventSettingsState.TEAM, vm.ui.value.event)
         assertEquals(true, vm.ui.value.canSwitchToGuest)
-        assertEquals(listOf("Bar", "Garden"), vm.ui.value.beaconZones)
         assertEquals(SwitchSetting(true), vm.ui.value.shareBattery)
         vm.viewModelScope.cancel()
     }
@@ -101,7 +99,6 @@ class SettingsViewModelTest {
 
         assertEquals(EventSettingsState.GUEST, vm.ui.value.event)
         assertEquals(false, vm.ui.value.canSwitchToGuest)
-        assertEquals(null, vm.ui.value.beaconZones)
         assertEquals(null, vm.ui.value.shareBattery)
         vm.viewModelScope.cancel()
     }
@@ -167,19 +164,6 @@ class SettingsViewModelTest {
 
         assertEquals(listOf(SettingsMessage.SWITCHED), told)
         vm.viewModelScope.cancel()
-    }
-
-    @Test
-    fun a_beacon_zone_is_saved_even_when_the_screen_closes_at_once() = runTest(dispatcher) {
-        events.applyScanned(CodeFormat.encodeTeam(team), deviceSecure = true)
-        val vm = viewModel()
-        advanceUntilIdle()
-
-        vm.serveAsBeacon(zoneIndex = 1)
-        vm.viewModelScope.cancel()
-        advanceUntilIdle()
-
-        assertEquals(ZoneId(1), settings.anchorZone(EventId(1)).first())
     }
 
     @Test

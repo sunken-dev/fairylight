@@ -417,7 +417,6 @@
     <string name="anchor_plug_in">Schließ das Ladegerät an, damit der Bildschirm an bleibt.</string>
     <string name="anchor_stop">Kein Beacon mehr sein</string>
     <string name="settings_anchor">Dieses Handy als Beacon nutzen</string>
-    <string name="settings_anchor_summary">Für ein altes Handy an einem festen Ort</string>
     <string name="anchor_pick_zone">Wo bleibt dieses Handy?</string>
     <string name="alert_find">Finden</string>
     <string name="find_title">Person finden</string>
@@ -446,7 +445,7 @@
     <string name="find_way_right">Rechts von dir</string>
     <string name="find_way_behind">Hinter dir</string>
     <string name="network_empty">Noch kein Beacon und kein Team-Handy hat sich gemeldet.</string>
-    <string name="network_title">Netzwerk</string>
+    <string name="network_title">Beacons und Netzwerk</string>
     <string name="network_graph">Netzwerkgrafik: %1$s, %2$s</string>
     <plurals name="network_graph_devices">
         <item quantity="one">%1$d Gerät</item>

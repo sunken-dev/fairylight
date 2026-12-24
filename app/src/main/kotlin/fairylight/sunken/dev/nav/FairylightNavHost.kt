@@ -71,7 +71,6 @@ import fairylight.sunken.dev.ui.team.TeamViewModel
 import fairylight.sunken.dev.ui.team.AnchorScreen
 import fairylight.sunken.dev.ui.team.FindScreen
 import fairylight.sunken.dev.ui.team.FindViewModel
-import fairylight.sunken.dev.ui.team.ZoneDialog
 import fairylight.sunken.dev.team.TeamPracticeSession
 import fairylight.sunken.dev.ui.practice.TeamTourGuide
 import fairylight.sunken.dev.ui.team.undoWindowMillis
@@ -373,7 +372,6 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                                 markFound = teamVm::markFound,
                                 sendPublicAlert = teamVm::sendPublicAlert,
                                 withdrawPublicAlert = teamVm::withdrawPublicAlert,
-                                assignBeacon = { backStack.add(Route.AssignBeacon) },
                                 openNetwork = { backStack.add(Route.Network) },
                                 find = { alert -> backStack.add(Route.FindPerson(alert.id.value)) },
                                 callTeam = teamVm::callTeam,
@@ -535,13 +533,22 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                 }
             }
             entry<Route.Network> {
-                val vm = viewModel { NetworkViewModel(container.events.mode, container.team, wallClock = System::currentTimeMillis) }
+                val vm = viewModel { NetworkViewModel(container.events.mode, container.team, wallClock = System::currentTimeMillis, saveBeaconZone = container.settings::setAnchorZone, writes = container.appScope) }
                 val networkUi by vm.ui.collectAsStateWithLifecycle()
                 val shown = networkUi
                 if (shown == null) {
                     LaunchedEffect(Unit) { backStack.removeLastOrNull() }
                 } else {
-                    NetworkScreen(shown.event, shown.devices, shown.wallNow, onBack = { backStack.removeLastOrNull() })
+                    NetworkScreen(
+                        shown.event, shown.devices, shown.wallNow,
+                        onBack = { backStack.removeLastOrNull() },
+                        onAssignBeacon = { backStack.add(Route.AssignBeacon) },
+                        onUseAsBeacon = { zone ->
+                            vm.serveAsBeacon(zone)
+                            // The home of a phone that serves as a beacon is the beacon's screen.
+                            backStack.replaceAll(Route.GuestHome)
+                        },
+                    )
                 }
             }
             entry<Route.Debug> {
@@ -679,27 +686,10 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                         onDismiss = { editingMe = false },
                     )
                 }
-                var pickingAnchor by rememberSaveable { mutableStateOf(false) }
-                val beaconZones = settingsUi.beaconZones
-                if (pickingAnchor && beaconZones != null) {
-                    ZoneDialog(
-                        title = stringResource(R.string.anchor_pick_zone),
-                        explanation = stringResource(R.string.anchor_explain),
-                        zones = beaconZones,
-                        selected = null,
-                        onSelect = { index ->
-                            pickingAnchor = false
-                            vm.serveAsBeacon(index)
-                            backStack.removeLastOrNull()
-                        },
-                        onDismiss = { pickingAnchor = false },
-                    )
-                }
                 SettingsScreen(
                     onThisPhone = { backStack.add(Route.ThisPhone) },
                     onHelpAndApp = { backStack.add(Route.HelpAndApp) },
                     offersWifi = settingsUi.wifiRangeExtender != null,
-                    onUseAsAnchor = if (beaconZones != null) ({ pickingAnchor = true }) else null,
                     onSwitchToGuest = if (settingsUi.canSwitchToGuest) vm::switchToGuest else null,
                     onSwitchToTeam = if (settingsUi.canSwitchToTeam) vm::switchToTeam else null,
                     profile = settingsUi.profile?.display,

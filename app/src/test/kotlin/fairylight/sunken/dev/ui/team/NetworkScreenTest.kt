@@ -2,6 +2,7 @@ package fairylight.sunken.dev.ui.team
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -35,7 +36,7 @@ class NetworkScreenTest {
 
     @Test
     fun without_any_report_it_says_so() {
-        rule.setContent { FairylightTheme { NetworkScreen(event, emptyList(), now, onBack = {}) } }
+        rule.setContent { FairylightTheme { NetworkScreen(event, emptyList(), now, onBack = {}, onAssignBeacon = {}, onUseAsBeacon = {}) } }
 
         rule.onNodeWithText("No beacon or team phone has reported yet.").assertIsDisplayed()
     }
@@ -44,7 +45,7 @@ class NetworkScreenTest {
     @Config(qualifiers = "w411dp-h2400dp")
     fun the_overview_graph_comes_before_the_list_of_devices() {
         val devices = listOf(device(1, DeviceRole.ANCHOR, zone = 0, heard = arrayOf(2L to -60)), device(2, DeviceRole.TEAM, name = "Kim", heard = arrayOf(1L to -60)))
-        rule.setContent { FairylightTheme { NetworkScreen(event, devices, now, onBack = {}) } }
+        rule.setContent { FairylightTheme { NetworkScreen(event, devices, now, onBack = {}, onAssignBeacon = {}, onUseAsBeacon = {}) } }
 
         val graph = rule.onNodeWithContentDescription("Network graph", substring = true).fetchSemanticsNode().boundsInRoot
         val lowestKim = rule.onAllNodesWithText("Kim", substring = true, useUnmergedTree = true).fetchSemanticsNodes().maxOf { it.boundsInRoot.top }
@@ -60,7 +61,7 @@ class NetworkScreenTest {
             device(2, DeviceRole.TEAM, name = "Kim", heard = arrayOf(1L to -85)),
             device(3, DeviceRole.ANCHOR, zone = 1, at = now - 20 * minute),
         )
-        rule.setContent { FairylightTheme { NetworkScreen(event, devices, now, onBack = {}) } }
+        rule.setContent { FairylightTheme { NetworkScreen(event, devices, now, onBack = {}, onAssignBeacon = {}, onUseAsBeacon = {}) } }
         rule.onNodeWithText("3 devices report").assertIsDisplayed()
         rule.onNodeWithText("Kim · strong").assertIsDisplayed()
         rule.onNodeWithText("Bar · weak").assertIsDisplayed()
@@ -75,7 +76,7 @@ class NetworkScreenTest {
     fun the_graph_counts_devices_and_links_each_in_its_own_number() {
         val devices = listOf(device(1, DeviceRole.ANCHOR, zone = 0))
 
-        rule.setContent { FairylightTheme { NetworkScreen(event, devices, now, onBack = {}) } }
+        rule.setContent { FairylightTheme { NetworkScreen(event, devices, now, onBack = {}, onAssignBeacon = {}, onUseAsBeacon = {}) } }
 
         rule.onNodeWithContentDescription("Network graph: 1 device, 0 links").assertExists()
     }
@@ -109,7 +110,7 @@ class NetworkScreenTest {
             device(1, DeviceRole.ANCHOR, zone = 0).copy(battery = 15),
             device(2, DeviceRole.TEAM, name = "Kim").copy(battery = 80, charging = true),
         )
-        rule.setContent { FairylightTheme { NetworkScreen(event, devices, now, onBack = {}) } }
+        rule.setContent { FairylightTheme { NetworkScreen(event, devices, now, onBack = {}, onAssignBeacon = {}, onUseAsBeacon = {}) } }
         rule.onNodeWithContentDescription("Battery low, 15%", useUnmergedTree = true).assertExists()
         rule.onNodeWithText("80% · charging", useUnmergedTree = true).assertExists()
         assertEquals("Bar · 15%", graphLabel(event, devices[0]) { "$it%" })
@@ -118,7 +119,7 @@ class NetworkScreenTest {
 
     @Test
     fun the_hint_names_the_events_interval() {
-        rule.setContent { FairylightTheme { NetworkScreen(event.copy(heartbeatMinutes = 2), emptyList(), now, onBack = {}) } }
+        rule.setContent { FairylightTheme { NetworkScreen(event.copy(heartbeatMinutes = 2), emptyList(), now, onBack = {}, onAssignBeacon = {}, onUseAsBeacon = {}) } }
         rule.onNodeWithText("report every 2 min", substring = true).assertExists()
     }
 
@@ -140,5 +141,43 @@ class NetworkScreenTest {
     fun the_newest_reports_give_each_members_battery() {
         val devices = listOf(device(1, DeviceRole.ANCHOR, zone = 0).copy(battery = 15), device(2, DeviceRole.TEAM, name = "Kim"))
         assertEquals(mapOf(1L to fairylight.sunken.dev.team.BatteryLevel(15, charging = false)), batteriesOf(devices))
+    }
+
+    private fun showNetwork(onAssignBeacon: () -> Unit = {}, onUseAsBeacon: (Int) -> Unit = {}) {
+        rule.setContent { FairylightTheme { NetworkScreen(event, listOf(device(1, DeviceRole.ANCHOR, zone = 0)), now, onBack = {}, onAssignBeacon = onAssignBeacon, onUseAsBeacon = onUseAsBeacon) } }
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun both_beacon_actions_stand_above_the_devices() {
+        showNetwork()
+
+        rule.onNodeWithText("Beacons and network").assertIsDisplayed()
+        val tops = listOf("Assign beacon zone", "Use this phone as a beacon", "1 device reports").map { rule.onNodeWithText(it).assertIsDisplayed().getUnclippedBoundsInRoot().top }
+        assertEquals(tops.sorted().distinct(), tops)
+    }
+
+    @Test
+    fun assigning_a_beacon_zone_leads_to_its_page() {
+        var opened = 0
+        showNetwork(onAssignBeacon = { opened++ })
+
+        rule.onNodeWithText("Assign beacon zone").performClick()
+
+        assertEquals(1, opened)
+    }
+
+    @Test
+    fun this_phone_becomes_a_beacon_once_its_zone_is_picked() {
+        val zones = mutableListOf<Int>()
+        showNetwork(onUseAsBeacon = { zones += it })
+
+        rule.onNodeWithText("Use this phone as a beacon").performClick()
+        rule.onNodeWithText("Where does this phone stay?").assertIsDisplayed()
+        assertEquals(emptyList<Int>(), zones)
+        rule.onNodeWithText("Garden").performClick()
+
+        assertEquals(listOf(1), zones)
+        rule.onNodeWithText("Where does this phone stay?").assertDoesNotExist()
     }
 }

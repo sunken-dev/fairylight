@@ -19,10 +19,15 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
@@ -50,10 +55,12 @@ internal fun silentMembers(devices: List<NetworkDevice>, wallNow: Long, event: E
 /**
  * The network as the team phones and anchors report it (spec: network view): for each device
  * whom it hears and how well, and which devices are cut off or silent, so an organizer can find
- * reachability problems before guests depend on them.
+ * reachability problems before guests depend on them. Above it the two ways to set up a beacon:
+ * [onAssignBeacon] gives one its zone, [onUseAsBeacon] makes this phone the beacon of a zone (its index).
  */
 @Composable
-fun NetworkScreen(event: EventInfo, devices: List<NetworkDevice>, wallNow: Long, onBack: () -> Unit) {
+fun NetworkScreen(event: EventInfo, devices: List<NetworkDevice>, wallNow: Long, onBack: () -> Unit, onAssignBeacon: () -> Unit, onUseAsBeacon: (zoneIndex: Int) -> Unit) {
+    var pickingZone by rememberSaveable { mutableStateOf(false) }
     val sorted = devices.sortedWith(compareBy<NetworkDevice> { it.role != TeamMessage.DeviceRole.ANCHOR }.thenBy { label(event, it) })
     val silent = devices.count { wallNow - it.atWall > silentAfterMillis(event) }
     val isolated = devices.count { it.heard.none { link -> link.member != null } && devices.size > 1 }
@@ -73,6 +80,12 @@ fun NetworkScreen(event: EventInfo, devices: List<NetworkDevice>, wallNow: Long,
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            item(key = "beacons") {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    OutlinedButton(onClick = onAssignBeacon, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.beacon_assign_title)) }
+                    OutlinedButton(onClick = { pickingZone = true }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.settings_anchor)) }
+                }
+            }
             item(key = "summary") {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(pluralStringResource(R.plurals.network_devices, devices.size, devices.size), style = MaterialTheme.typography.titleMedium)
@@ -89,6 +102,19 @@ fun NetworkScreen(event: EventInfo, devices: List<NetworkDevice>, wallNow: Long,
             }
             items(sorted, key = { it.member }) { device -> DeviceCard(event, device, devices, wallNow) }
         }
+    }
+    if (pickingZone) {
+        ZoneDialog(
+            title = stringResource(R.string.anchor_pick_zone),
+            explanation = stringResource(R.string.anchor_explain),
+            zones = event.zones,
+            selected = null,
+            onSelect = { index ->
+                pickingZone = false
+                onUseAsBeacon(index)
+            },
+            onDismiss = { pickingZone = false },
+        )
     }
 }
 
