@@ -295,7 +295,7 @@ fun CodesContent(
         )
         if (page == 1) {
             WarningBanner(stringResource(R.string.codes_team_warning))
-            // One tight group, like the tools on the More tab.
+            // One tight group.
             Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
                 OutlinedButton(onClick = { sharingTeam = true }, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.codes_team_share))

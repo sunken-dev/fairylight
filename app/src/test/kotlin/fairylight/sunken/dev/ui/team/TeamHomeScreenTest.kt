@@ -97,13 +97,21 @@ class TeamHomeScreenTest {
         show()
         rule.onNodeWithText("Alerts").assert(selected)
 
-        listOf("Chat", "People", "More", "Alerts").forEach {
+        listOf("Chat", "People", "Alerts").forEach {
             swipeTabs(towardsLeft = true)
             rule.onNodeWithText(it).assert(selected)
         }
         swipeTabs(towardsLeft = false)
-        rule.onNodeWithText("More").assert(selected)
-        rule.onNodeWithText("Show codes").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("People").assert(selected)
+        rule.onNodeWithText("Teammates").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun the_tabs_are_alerts_chat_and_people() {
+        show()
+
+        val tabs = rule.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)).fetchSemanticsNodes().map { it.config[SemanticsProperties.Text].single().text }
+        assertEquals(listOf("Alerts", "Chat", "People"), tabs)
     }
 
     private fun showNamed(eventName: String, fontScale: Float = 1f) {
@@ -160,31 +168,20 @@ class TeamHomeScreenTest {
 
         swipeTabs(towardsLeft = true)
         rule.onNodeWithText("People").assert(selected)
+        swipeTabs(towardsLeft = true)
+        rule.onNodeWithText("Alerts").assert(selected)
         swipeTabs(towardsLeft = false)
-        swipeTabs(towardsLeft = false)
-        rule.onNodeWithText("More").assert(selected)
+        rule.onNodeWithText("People").assert(selected)
     }
 
     @Test
     fun a_tapped_tab_still_shows_at_once_and_swiping_goes_on_from_it() {
         show()
-        rule.onNodeWithText("More").performClick()
-        rule.onNodeWithText("More").assert(selected)
+        rule.onNodeWithText("People").performClick()
+        rule.onNodeWithText("People").assert(selected)
 
         swipeTabs(towardsLeft = true)
         rule.onNodeWithText("Alerts").assert(selected)
-    }
-
-    @Test
-    fun lists_event_and_zones_and_opens_codes() {
-        var codes = 0
-        show(onShowCodes = { codes++ })
-        rule.onNodeWithText("More").performClick()
-        rule.onNodeWithText("Kellerparty").assertIsDisplayed()
-        rule.onNodeWithText("Garden").performScrollTo().assertIsDisplayed()
-        rule.onNodeWithText("Show codes").performScrollTo().performClick()
-        assertEquals(1, codes)
-        rule.onNodeWithText("No screen lock", substring = true).assertDoesNotExist()
     }
 
     @Test
@@ -257,7 +254,7 @@ class TeamHomeScreenTest {
     fun on_every_tab_the_live_regions_hold_only_the_warnings_and_their_fixes() {
         show(TeamUi.EMPTY.copy(monoNow = now, wallNow = now, olderCodeSeen = true, alerts = listOf(alert())), deviceSecure = false)
 
-        for (tab in listOf("Alerts", "Chat", "People", "More")) {
+        for (tab in listOf("Alerts", "Chat", "People")) {
             rule.onNode(hasText(tab) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)).performClick()
 
             assertEquals(tab, listOf("Set a screen lock", "Show codes"), rule.controlsInLiveRegions().map { it.substringBefore(". ") })
@@ -304,7 +301,7 @@ class TeamHomeScreenTest {
         showLargeText(TeamUi.EMPTY.copy(monoNow = now), deviceSecure = false)
 
         rule.onNodeWithText("No screen lock", substring = true).assertIsDisplayed()
-        listOf("Chat", "People", "More").forEach { tab ->
+        listOf("Chat", "People").forEach { tab ->
             rule.onNode(hasText(tab) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)).performClick()
             rule.onNodeWithText("No screen lock", substring = true).performScrollTo().assertIsDisplayed()
         }
@@ -1091,16 +1088,6 @@ class TeamHomeScreenTest {
     }
 
     @Test
-    @Config(qualifiers = "w411dp-h2400dp")
-    fun more_opens_the_network() {
-        val opened = mutableListOf<String>()
-        show(actions = TeamActions(openNetwork = { opened += "network" }))
-        rule.onNodeWithText("More").performClick()
-        rule.onNodeWithText("Network").performScrollTo().performClick()
-        assertEquals(listOf("network"), opened)
-    }
-
-    @Test
     fun writing_a_public_alert_warns_not_to_scare_people_and_status_needs_no_explanation() {
         show()
         openPeople()
@@ -1522,26 +1509,11 @@ class TeamHomeScreenTest {
         var request by mutableStateOf<fairylight.sunken.dev.OpenRequest?>(null)
         rule.setContent { FairylightTheme { TeamHomeScreen(team = team, deviceSecure = true, ui = TeamUi.EMPTY.copy(monoNow = now), actions = TeamActions(), onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {}, open = request) } }
         val tab = { label: String -> hasText(label) and SemanticsMatcher.expectValue(SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Tab) }
-        rule.onNode(tab("More")).performClick()
+        rule.onNode(tab("People")).performClick()
         request = fairylight.sunken.dev.OpenRequest(fairylight.sunken.dev.OpenTarget.TEAM_ALERTS, 1)
         rule.onNode(tab("Alerts") and SemanticsMatcher.expectValue(SemanticsProperties.Selected, true)).assertExists()
         request = fairylight.sunken.dev.OpenRequest(fairylight.sunken.dev.OpenTarget.TEAM_CHAT, 2)
         rule.onNode(tab("Chat") and SemanticsMatcher.expectValue(SemanticsProperties.Selected, true)).assertExists()
-    }
-
-    @Test
-    fun more_tells_the_team_where_guests_are_sent_when_the_event_has_a_help_point() {
-        val withHelpPoint = EventKeys.newEvent(EventInfo(EventId(2), "Quiet", 0, 3_600_000, 1, listOf("Bar", "Garden"), helpPoint = ZoneId(1)))
-        rule.setContent { FairylightTheme { TeamHomeScreen(team = withHelpPoint, deviceSecure = true, ui = TeamUi.EMPTY.copy(monoNow = now), actions = TeamActions(), onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {}) } }
-        rule.onNodeWithText("More").performClick()
-        rule.onNodeWithText("Help point: Garden").assertIsDisplayed()
-    }
-
-    @Test
-    fun more_says_nothing_about_a_help_point_when_the_event_has_none() {
-        show()
-        rule.onNodeWithText("More").performClick()
-        rule.onNodeWithText("Help point", substring = true).assertDoesNotExist()
     }
 
     @Test

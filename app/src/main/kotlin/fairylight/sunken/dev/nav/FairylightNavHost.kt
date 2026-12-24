@@ -371,7 +371,6 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                                 markFound = teamVm::markFound,
                                 sendPublicAlert = teamVm::sendPublicAlert,
                                 withdrawPublicAlert = teamVm::withdrawPublicAlert,
-                                openNetwork = { backStack.add(Route.Network) },
                                 find = { alert -> backStack.add(Route.FindPerson(alert.id.value)) },
                                 callTeam = teamVm::callTeam,
                                 undo = teamVm::undo,

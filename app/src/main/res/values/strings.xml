@@ -191,7 +191,6 @@
     <string name="guest_scan_action">Scan code</string>
     <string name="team_title_event">%1$s · Team</string>
     <string name="team_fallback_name">Team</string>
-    <string name="team_event_info">Team code version %1$d · expires %2$s</string>
     <string name="team_show_codes">Show codes</string>
     <string name="settings_scan">Scan a code</string>
     <string name="settings_organize">Organize an event</string>
@@ -259,7 +258,6 @@
     <string name="identity_wrist_number">Wristband number</string>
     <string name="identity_name">Name</string>
     <string name="team_help_point">Help point: %1$s</string>
-    <string name="team_identity">Guests can add: %1$s</string>
     <string name="name_label">Name (optional)</string>
     <string name="name_send">Send name</string>
     <string name="name_sent">Name sent</string>
@@ -278,7 +276,6 @@
     <string name="share_code_message">Join %1$s with Fairylight:\n%2$s</string>
     <string name="team_profile_save">Save</string>
     <string name="team_tab_alerts">Alerts</string>
-    <string name="team_tab_more">More</string>
     <string name="alerts_empty">Nothing yet.</string>
     <string name="feed_earlier">Earlier</string>
     <string name="report_button">Report</string>
@@ -492,7 +489,6 @@
     <string name="beacon_assign">Assign zone</string>
     <string name="beacon_scan_again">Scan another beacon</string>
     <string name="beacon_assigned">Zone sent to the beacon.</string>
-    <string name="team_open_network">Network</string>
     <string name="anchor_code">Beacon code: teammates scan it to assign the zone.</string>
     <string name="feed_all">All</string>
     <string name="feed_alerts">Alerts</string>

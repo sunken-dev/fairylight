@@ -41,7 +41,6 @@ import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Badge
@@ -88,10 +87,9 @@ private enum class TeamTab(val label: Int, val vector: ImageVector? = null, val 
     ALERTS(R.string.team_tab_alerts, Icons.Filled.Notifications),
     CHAT(R.string.team_tab_chat, drawable = R.drawable.ic_tab_chat),
     TEAM(R.string.team_tab_team, drawable = R.drawable.ic_group),
-    MORE(R.string.team_tab_more, Icons.Filled.Menu),
 }
 
-/** Team phone home (spec: tabs Alerts, Team, More). */
+/** Team phone home: the tabs Alerts, Chat (when the event has it) and People, and the way to the profile. */
 @Composable
 fun TeamHomeScreen(
     team: TeamCode,
@@ -138,7 +136,6 @@ fun TeamHomeScreen(
         TeamTab.ALERTS -> NoteTab.ALERTS
         TeamTab.CHAT -> NoteTab.CHAT
         TeamTab.TEAM -> NoteTab.TEAM
-        TeamTab.MORE -> null
     }
     LifecycleResumeEffect(visible) {
         onVisibleTab(visible)
@@ -156,7 +153,6 @@ fun TeamHomeScreen(
             TeamTab.ALERTS -> seenAlerts = content.alerts.toTypedArray()
             TeamTab.CHAT -> seenChat = content.chat.toTypedArray()
             TeamTab.TEAM -> seenTeam = content.team.toTypedArray()
-            TeamTab.MORE -> {}
         }
     }
     val news = mapOf(
@@ -404,10 +400,9 @@ fun TeamHomeScreen(
                         onReportedMissing = { showUnderAlerts(missingReported) },
                         onSentToGuests = { showUnderAlerts(sentToGuests) },
                     )
-                    TeamTab.MORE -> MoreTab(team, shown, actions, onShowCodes, warnings)
                     }
                 }
-                if (current == TeamTab.TEAM || current == TeamTab.MORE) {
+                if (current == TeamTab.TEAM) {
                     Box(Modifier.align(Alignment.BottomCenter)) { snackbar() }
                 }
             }

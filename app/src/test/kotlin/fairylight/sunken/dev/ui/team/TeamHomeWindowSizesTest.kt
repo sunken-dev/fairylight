@@ -94,7 +94,7 @@ class TeamHomeWindowSizesTest {
         rule.waitForIdle()
     }
 
-    private val tabLabels = listOf("Alerts", "Chat", "People", "More")
+    private val tabLabels = listOf("Alerts", "Chat", "People")
 
     private fun tab(label: String) = rule.onNode(hasText(label) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab))
 
@@ -383,44 +383,6 @@ class TeamHomeWindowSizesTest {
         show(busy, fontScale = 1.5f, tab = "People", warned = true)
 
         assertPeopleInReach()
-    }
-
-    private fun assertMoreInReach() {
-        assertEveryTextOnScreenInReach()
-        listOf("No screen lock", "Kellerparty", "Team code version", "Cellar", "Show codes", "Network")
-            .forEach { assertReachable(it, substring = true) }
-    }
-
-    @Test
-    @Config(qualifiers = "w850dp-h400dp-land")
-    fun held_sideways_all_of_more_is_in_reach() {
-        show(busy, tab = "More", warned = true)
-
-        assertMoreInReach()
-    }
-
-    @Test
-    @Config(qualifiers = "w850dp-h400dp-land")
-    fun held_sideways_with_large_text_all_of_more_is_in_reach() {
-        show(busy, fontScale = 1.5f, tab = "More", warned = true)
-
-        assertMoreInReach()
-    }
-
-    @Test
-    @Config(qualifiers = "w400dp-h800dp")
-    fun upright_all_of_more_is_in_reach() {
-        show(busy, tab = "More", warned = true)
-
-        assertMoreInReach()
-    }
-
-    @Test
-    @Config(qualifiers = "w400dp-h800dp")
-    fun upright_with_large_text_all_of_more_is_in_reach() {
-        show(busy, fontScale = 1.5f, tab = "More", warned = true)
-
-        assertMoreInReach()
     }
 
     private fun assertChatInReach() {
