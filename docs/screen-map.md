@@ -595,11 +595,11 @@ No screenshot. The app blocks screenshots on this tab on purpose. The code is hi
 
 #### Dialog: Share the team code?
 
-No screenshot (screenshots are blocked). "Share the team code?" with "Slide or hold to share" and "Cancel".
+No screenshot (screenshots are blocked). "Share the team code?" with "Slide to share" and "Cancel".
 
 | Button or gesture | Leads to | Condition |
 |---|---|---|
-| "Slide or hold to share" | System share sheet |  |
+| "Slide to share" | System share sheet |  |
 
 #### Dialog: Share the team code by NFC?
 
@@ -607,15 +607,15 @@ No screenshot (screenshots are blocked). Same pattern as the share dialog.
 
 | Button or gesture | Leads to | Condition |
 |---|---|---|
-| Slide or hold | The guest code tab with NFC sharing on |  |
+| Slide to the end | The guest code tab with NFC sharing on |  |
 
 #### Dialog: Create a new team code version?
 
-No screenshot (screenshots are blocked). "Slide or hold to make a new version" and "Cancel".
+No screenshot (screenshots are blocked). "Slide to make a new version" and "Cancel".
 
 | Button or gesture | Leads to | Condition |
 |---|---|---|
-| Slide or hold | [Event codes](#event-codes) | The new code is shown |
+| Slide to the end | [Event codes](#event-codes) | The new code is shown |
 
 ## Settings and help
 

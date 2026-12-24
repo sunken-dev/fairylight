@@ -116,7 +116,7 @@ class CodesScreenTest {
 
         nfcButton().performScrollTo().performClick()
         rule.onNodeWithText("Hold your phone only to the phone of someone you trust", substring = true).assertIsDisplayed()
-        slideToTheEnd("Slide or hold to share")
+        slideToTheEnd("Slide to share")
 
         assertTrue(fairylight.sunken.dev.nfc.NfcInvite.offered!!.startsWith("FLT1:"))
         rule.onNodeWithText("back to back", substring = true).assertDoesNotExist()
@@ -124,7 +124,7 @@ class CodesScreenTest {
         rule.waitForIdle()
         assertEquals(null, fairylight.sunken.dev.nfc.NfcInvite.offered)
         nfcButton().assert(isOff)
-        rule.onNodeWithText("Slide or hold to share").assertDoesNotExist()
+        rule.onNodeWithText("Slide to share").assertDoesNotExist()
     }
 
     @Test
@@ -188,7 +188,7 @@ class CodesScreenTest {
         nfcButton().assert(clickLabel("Read the warning"))
         tapNfc()
         rule.onNodeWithText("Hold your phone only to the phone of someone you trust", substring = true).assertExists()
-        rule.onNodeWithContentDescription("Slide or hold to share").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        rule.onNodeWithContentDescription("Slide to share").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
 
         nfcButton().assert(isOn and clickLabel(null))
     }
@@ -262,7 +262,7 @@ class CodesScreenTest {
         tapTab("Team code")
         nfcButton().assert(isOff)
         tapNfc()
-        rule.onNodeWithContentDescription("Slide or hold to share").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        rule.onNodeWithContentDescription("Slide to share").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         nfcButton().assert(isOn)
         tapNfc()
         nfcButton().assert(isOff)
@@ -284,7 +284,7 @@ class CodesScreenTest {
 
         showTeamCode()
         nfcButton().performScrollTo().performClick()
-        rule.onNodeWithContentDescription("Slide or hold to share").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        rule.onNodeWithContentDescription("Slide to share").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         nfcButton().assert(isOn).assertIsFocused()
     }
 
@@ -459,7 +459,7 @@ class CodesScreenTest {
         showWithNfc()
         showTeamCode()
         nfcButton().performScrollTo().performClick()
-        slideToTheEnd("Slide or hold to share")
+        slideToTheEnd("Slide to share")
 
         rule.onNodeWithText("Guest code").performClick()
         rule.waitForIdle()
@@ -696,7 +696,7 @@ class CodesScreenTest {
         showWithNfc()
         swipe(-300f)
         nfcButton().performScrollTo().performClick()
-        slideToTheEnd("Slide or hold to share")
+        slideToTheEnd("Slide to share")
         assertTrue(fairylight.sunken.dev.nfc.NfcInvite.offered!!.startsWith("FLT1:"))
 
         swipe(300f)
@@ -711,7 +711,7 @@ class CodesScreenTest {
         show()
         swipe(-300f)
         rule.onNodeWithText("Share or print the team code").performScrollTo().performClick()
-        val slider = rule.onNodeWithContentDescription("Slide or hold to share")
+        val slider = rule.onNodeWithContentDescription("Slide to share")
         slider.performTouchInput { swipe(centerLeft + Offset(40f, 0f), centerRight + Offset(40f, 0f), durationMillis = 400) }
         rule.waitForIdle()
 
@@ -734,7 +734,7 @@ class CodesScreenTest {
         showTeamCode()
         rule.onNodeWithText("Share or print the team code").performScrollTo().performClick()
         rule.onNodeWithText("Anyone with this code acts as your awareness team", substring = true).assertIsDisplayed()
-        val slider = rule.onNodeWithContentDescription("Slide or hold to share")
+        val slider = rule.onNodeWithContentDescription("Slide to share")
         slider.performTouchInput { click(centerLeft + Offset(80f, 0f)) }
         slider.performTouchInput { swipe(centerLeft + Offset(40f, 0f), center, durationMillis = 400) }
         rule.waitForIdle()
@@ -763,7 +763,7 @@ class CodesScreenTest {
         rule.onNodeWithText("Version 1", substring = true).performScrollTo().assertIsDisplayed()
         rule.onNodeWithText("New team code version").performScrollTo().performClick()
         rule.onNodeWithText("lose all team messages", substring = true).assertIsDisplayed()
-        val slider = rule.onNodeWithContentDescription("Slide or hold to make a new version")
+        val slider = rule.onNodeWithContentDescription("Slide to make a new version")
         slider.performTouchInput { swipe(centerLeft + Offset(40f, 0f), center, durationMillis = 400) }
         rule.waitForIdle()
         assertTrue("sliding halfway creates nothing", calls.isEmpty())
@@ -963,7 +963,7 @@ class CodesScreenTest {
         val teamButtons = arrayOf("Share or print the team code", "Share by NFC", "New team code version")
         val team = placesOf("Team code for Kellerparty", *teamButtons)
         nfcButton().performClick()
-        slideToTheEnd("Slide or hold to share")
+        slideToTheEnd("Slide to share")
         nfcButton().assert(isOn)
         assertEquals("sharing the team code", team, placesOf("Team code for Kellerparty", *teamButtons))
         nfcButton().performClick()

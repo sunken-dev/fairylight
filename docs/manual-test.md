@@ -54,9 +54,9 @@ Record device model, Android version and app version for every run.
 - [ ] Codes screen with "Remove animations" on: tapping a tab shows the other code without sliding.
 - [ ] Guest code: Share as image works; a printed poster is read by the phone camera (opens the download link) and by the app scanner, also in a dark room.
 - [ ] Team code: shown on screen; another phone reads it off the screen; team mode needs a screen lock.
-- [ ] **Share or print the team code**: the warning is shown; **Slide or hold to share**: dragging the handle all the way to the end shares; letting go earlier springs it back and a tap does nothing (TalkBack double-tap shares); the share sheet offers print/chat with the QR image only; a second phone imports the shared image as the team code.
+- [ ] **Share or print the team code**: the warning is shown; **Slide to share**: dragging the handle all the way to the end shares; letting go earlier springs it back and a tap does nothing (TalkBack double-tap shares); the share sheet offers print/chat with the QR image only; a second phone imports the shared image as the team code.
 - [ ] A guest who scans the guest code then sees replies advance (once Bluetooth arrives) and can add a wristband number; without the code the wristband field is replaced by a hint.
-- [ ] New team code version: the warning says old team phones are cut off from team messages and that it cannot be undone; only sliding **Slide or hold to make a new version** to the end creates it. Other team phones accept it; scanning the old version afterwards is refused as older.
+- [ ] New team code version: the warning says old team phones are cut off from team messages and that it cannot be undone; only sliding **Slide to make a new version** to the end creates it. Other team phones accept it; scanning the old version afterwards is refused as older.
 - [ ] A second entrance or team code for the same event with different keys is refused ("does not match tonight's event").
 - [ ] Wrong phone clock (set it a day early) shows the clock warning after scanning.
 - [ ] After the expiry time the event is gone (Settings shows no "Leave event"); with an alert open it stays at most an hour longer.

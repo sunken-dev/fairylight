@@ -167,13 +167,13 @@
     <string name="codes_team_nfc_title">Team-Code per NFC teilen?</string>
     <string name="codes_team_nfc_warning">Wer diesen Code hat, tritt als dein Awareness-Team auf: liest alle Team-Nachrichten und kann Gästen Nachrichten schicken.\n\nDu kannst ihn nicht zurückholen. Halte dein Handy nur an das Handy von Menschen, denen du vertraust.</string>
     <string name="team_share_title">Team-Code teilen?</string>
-    <string name="team_share_slide">Zum Teilen schieben oder halten</string>
+    <string name="team_share_slide">Zum Teilen schieben</string>
     <string name="team_share_warning">Wer diesen Code hat, tritt als dein Awareness-Team auf: liest alle Team-Nachrichten und kann Gästen Nachrichten schicken.\n\nDu kannst ihn nicht zurückholen. Teile ihn nur mit Menschen, denen du vertraust, in einem privaten Chat, und vernichte Ausdrucke nach der Veranstaltung.</string>
     <string name="team_share_message">Fairylight-Team-Code für %1$s. Halte ihn privat.</string>
     <string name="codes_new_version">Neue Team-Code-Version</string>
     <string name="codes_new_version_title">Neue Team-Code-Version erstellen?</string>
     <string name="codes_new_version_text">Nur wenn ein Team-Handy verloren ist oder der Code nach außen gelangt ist.\n\nHandys, die den neuen Code nicht scannen, bekommen keine Team-Nachrichten mehr. Alle aus dem Team müssen ihn scannen. Das lässt sich nicht rückgängig machen.</string>
-    <string name="codes_new_version_slide">Zum Neuerstellen schieben oder halten</string>
+    <string name="codes_new_version_slide">Zum Neuerstellen schieben</string>
     <string name="scan_camera_denied">Die Kamera ist für Fairylight aus. Schalte sie in den App-Einstellungen ein.</string>
     <string name="scan_no_camera">Dieses Handy hat keine Kamera. Frag das Team um Hilfe.</string>
     <string name="guest_scan_hint">Scanne den Gäste-Code, um zu sehen, wann das Team deinen Alarm hat.</string>

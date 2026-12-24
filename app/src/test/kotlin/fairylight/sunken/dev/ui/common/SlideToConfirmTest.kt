@@ -24,10 +24,10 @@ class SlideToConfirmTest {
 
     private fun show() {
         rule.mainClock.autoAdvance = false
-        rule.setContent { FairylightTheme { SlideToConfirm("Slide or hold to share", onConfirmed = { confirmed++ }) } }
+        rule.setContent { FairylightTheme { SlideToConfirm("Slide to share", onConfirmed = { confirmed++ }) } }
     }
 
-    private fun slider() = rule.onNodeWithContentDescription("Slide or hold to share")
+    private fun slider() = rule.onNodeWithContentDescription("Slide to share")
 
     @Test
     fun holding_without_dragging_confirms_once() {
@@ -107,7 +107,7 @@ class SlideToConfirmTest {
         rule.mainClock.autoAdvance = false
         rule.setContent {
             androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalInputModeManager provides keyboard) {
-                FairylightTheme { SlideToConfirm("Slide or hold to share", onConfirmed = { confirmed++ }) }
+                FairylightTheme { SlideToConfirm("Slide to share", onConfirmed = { confirmed++ }) }
             }
         }
         val unfocused = slider().captureToImage().asAndroidBitmap()
