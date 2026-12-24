@@ -106,6 +106,53 @@ class TeamHomeScreenTest {
         rule.onNodeWithText("Show codes").performScrollTo().assertIsDisplayed()
     }
 
+    private fun showNamed(eventName: String, fontScale: Float = 1f) {
+        val named = EventKeys.newEvent(EventInfo(EventId(3), eventName, 0, 3_600_000, 1, listOf("Bar")))
+        rule.setContent {
+            val density = androidx.compose.ui.platform.LocalDensity.current
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(density.density, fontScale)) {
+                FairylightTheme { TeamHomeScreen(team = named, deviceSecure = true, onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {}) }
+            }
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp")
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun the_title_names_the_event_in_the_same_place_on_every_tab() {
+        showNamed("Sommernacht")
+
+        val places = listOf("Alerts", "Chat", "People").map { tab ->
+            rule.onNode(hasText(tab) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)).performClick()
+            rule.onNodeWithText("Sommernacht · Team").assertIsDisplayed().getUnclippedBoundsInRoot()
+        }
+
+        assertEquals(1, places.distinct().size)
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp")
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun a_long_event_name_becomes_its_initials_and_is_read_out_in_full() {
+        showNamed("Summer closing party in the garden")
+
+        rule.onNodeWithText("SCPITG · Team").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Summer closing party in the garden · Team").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp")
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun one_very_long_word_keeps_team_whole_with_large_text() {
+        showNamed("M".repeat(60), fontScale = 1.5f)
+
+        val title = rule.onNodeWithText("… · Team", substring = true).assertIsDisplayed().fetchSemanticsNode()
+        val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+        title.config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action!!(layouts)
+        val layout = layouts.single()
+        assertTrue("'${layout.layoutInput.text}' is cut", layout.getLineRight(0) <= layout.layoutInput.constraints.maxWidth)
+    }
+
     @Test
     fun without_the_team_chat_swiping_skips_it() {
         val noChat = EventKeys.newEvent(EventInfo(EventId(2), "Quiet", 0, 3_600_000, 1, listOf("Bar"), teamChat = false))
@@ -133,7 +180,7 @@ class TeamHomeScreenTest {
         var codes = 0
         show(onShowCodes = { codes++ })
         rule.onNodeWithText("More").performClick()
-        rule.onNodeWithText("Kellerparty", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("Kellerparty").assertIsDisplayed()
         rule.onNodeWithText("Garden").performScrollTo().assertIsDisplayed()
         rule.onNodeWithText("Show codes").performScrollTo().performClick()
         assertEquals(1, codes)

@@ -274,7 +274,7 @@ class ChatTabTest {
         rule.onNodeWithText("Search").performClick()
 
         searchField.assert(isFocused())
-        rule.onNodeWithText("Team").assertDoesNotExist()
+        rule.onNodeWithText("Kellerparty · Team").assertDoesNotExist()
     }
 
     @Test
@@ -447,7 +447,7 @@ class ChatTabTest {
 
         rule.onNodeWithContentDescription("Close search").performClick()
 
-        rule.onNodeWithText("Team").assertIsDisplayed()
+        rule.onNodeWithText("Kellerparty · Team").assertIsDisplayed()
         searchField.assertDoesNotExist()
         assertEquals(emptyList<String>(), markedRanges("Meet at the bar"))
     }
@@ -1113,7 +1113,7 @@ class ChatTabTest {
         rule.runOnIdle { back!!.onBackPressed() }
 
         searchField.assertDoesNotExist()
-        rule.onNodeWithText("Team").assertIsDisplayed()
+        rule.onNodeWithText("Kellerparty · Team").assertIsDisplayed()
     }
 
     @Test

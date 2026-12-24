@@ -178,7 +178,7 @@
     <string name="scan_no_camera">Dieses Handy hat keine Kamera. Frag das Team um Hilfe.</string>
     <string name="guest_scan_hint">Scanne den Gäste-Code, um zu sehen, wann das Team deinen Alarm hat.</string>
     <string name="guest_scan_action">Code scannen</string>
-    <string name="team_title">Team</string>
+    <string name="team_title_event">%1$s · Team</string>
     <string name="team_fallback_name">Team</string>
     <string name="team_event_info">Team-Code-Version %1$d · gültig bis %2$s</string>
     <string name="team_show_codes">Codes zeigen</string>

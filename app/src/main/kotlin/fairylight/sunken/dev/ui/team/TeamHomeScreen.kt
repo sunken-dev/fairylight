@@ -37,6 +37,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -248,6 +249,7 @@ fun TeamHomeScreen(
     // window behind it sees the keyboard as open (WindowInsets.isVisible: "regardless of whether it overlaps").
     var focusHere by remember { mutableStateOf(false) }
     val cramped = keyboardOpen && focusHere && window.height < CRAMPED_WINDOW_HEIGHT
+    val title = if (practice) stringResource(R.string.settings_practice) else stringResource(R.string.team_title_event, team.event.name)
     Scaffold(
         modifier = Modifier.onFocusChanged { focusHere = it.hasFocus },
         containerColor = Color.Transparent,
@@ -256,7 +258,7 @@ fun TeamHomeScreen(
                 val query = chatQuery
                 if (query != null && current == TeamTab.CHAT) {
                     ChatSearchBar(
-                        title = stringResource(if (practice) R.string.settings_practice else R.string.team_title),
+                        title = title,
                         query = query,
                         onQuery = {
                             chatQuery = it
@@ -273,8 +275,8 @@ fun TeamHomeScreen(
                 } else if (cramped) {
                     Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
                 } else AppTopBar(
-                    title = stringResource(if (practice) R.string.settings_practice else R.string.team_title),
-                    titleContent = { if (practice) PracticeTitle() else Text(stringResource(R.string.team_title), style = MaterialTheme.typography.titleLarge) },
+                    title = title,
+                    titleContent = { if (practice) PracticeTitle() else TeamTitle(team.event.name) },
                     navigationIcon = {
                         if (onClose != null) {
                             IconButton(onClick = onClose) {
@@ -289,6 +291,9 @@ fun TeamHomeScreen(
                                 chatQuery = ""
                                 chatPosition = 0
                             })
+                        } else if (!practice && team.event.teamChat) {
+                            // The menu's place stays free, so the title has the same room and place on every tab.
+                            Spacer(Modifier.width(48.dp))
                         }
                         if (!practice) {
                             IconButton(onClick = onOpenSettings) {
