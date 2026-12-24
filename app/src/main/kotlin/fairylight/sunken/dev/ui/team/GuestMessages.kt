@@ -1,7 +1,9 @@
 package fairylight.sunken.dev.ui.team
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -42,15 +44,20 @@ internal fun ShownToGuests(messages: List<ShownPublicAlert>, onRemove: (MessageI
     messages.forEach { message ->
         key(message.id.value) {
             Surface(shape = MaterialTheme.shapes.card, color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
-                Row(Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconBadge(ImageVector.vectorResource(R.drawable.ic_kind_public), MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer)
-                    Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                        Text(message.text, style = MaterialTheme.typography.bodyLarge)
-                        Text(clockTime(message.atWall), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                // The button wraps below a message that needs the width for itself.
+                FlowRow(Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconBadge(ImageVector.vectorResource(R.drawable.ic_kind_public), MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer)
+                        Column(Modifier.padding(start = 12.dp)) {
+                            Text(message.text, style = MaterialTheme.typography.bodyLarge)
+                            Text(clockTime(message.atWall), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
                     val removeLabel = stringResource(R.string.public_alert_remove_description, message.text)
-                    TextButton(onClick = { onRemove(message.id) }, modifier = Modifier.semantics { contentDescription = removeLabel }) {
-                        Text(stringResource(R.string.public_alert_remove))
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                        TextButton(onClick = { onRemove(message.id) }, modifier = Modifier.semantics { contentDescription = removeLabel }) {
+                            Text(stringResource(R.string.public_alert_remove))
+                        }
                     }
                 }
             }

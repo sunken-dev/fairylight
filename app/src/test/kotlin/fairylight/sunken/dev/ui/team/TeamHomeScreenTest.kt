@@ -1087,6 +1087,47 @@ class TeamHomeScreenTest {
         (1..3).forEach { rule.onNode(hasText("Number $it ", substring = true) and isPlaced).performScrollTo().assertIsDisplayed() }
     }
 
+    private fun showMessage(text: String, fontScale: Float = 1f) {
+        val ui = TeamUi.EMPTY.copy(monoNow = now, wallNow = now, publicAlerts = listOf(fairylight.core.ShownPublicAlert(MessageId(5), now, text)))
+        rule.setContent {
+            val density = androidx.compose.ui.platform.LocalDensity.current
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(density.density, fontScale)) {
+                FairylightTheme { TeamHomeScreen(team = team, deviceSecure = true, ui = ui, onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {}) }
+            }
+        }
+    }
+
+    private fun assertNoCutWord(text: String) {
+        val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+        rule.onNode(hasText(text) and isPlaced and SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult), useUnmergedTree = true)
+            .fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action!!.invoke(layouts)
+        val layout = layouts.single()
+        assertTrue("'$text' has a cut word", layout.multiParagraph.intrinsics.minIntrinsicWidth <= layout.layoutInput.constraints.maxWidth)
+    }
+
+    @Test
+    @Config(qualifiers = "de-w360dp-h640dp")
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun a_message_to_guests_keeps_its_words_whole_with_large_text() {
+        val message = "Die Garderobe schliesst um zwei Uhr, bitte holt eure Jacken rechtzeitig ab."
+        showMessage(message, fontScale = 1.5f)
+
+        assertNoCutWord(message)
+        assertNoCutWord("Entfernen")
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun a_short_message_to_guests_has_its_button_beside_it() {
+        showMessage("Bar closes at 2")
+
+        val text = rule.onNode(hasText("Bar closes at 2") and isPlaced, useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val remove = rule.onNode(hasText("Remove") and isPlaced, useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertTrue("$text $remove", text.right < remove.left && remove.top < text.bottom)
+        assertTrue("$remove", remove.right.value > 360f)
+    }
+
     @Test
     fun writing_a_public_alert_warns_not_to_scare_people_and_status_needs_no_explanation() {
         show()
