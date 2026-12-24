@@ -124,6 +124,7 @@ internal fun AlertsTab(team: TeamCode, ui: TeamUi, actions: TeamActions, top: @C
     var calling by rememberSaveable { mutableStateOf(false) }
     var changingZone by rememberSaveable { mutableStateOf(false) }
     var filter by rememberSaveable { mutableStateOf(FeedFilter.ALL) }
+    var removing by rememberSaveable { mutableStateOf<Long?>(null) }
     // Wall time = monotonic time + this offset; it only changes when the phone clock is set.
     val wallOffset = ui.wallNow - ui.monoNow
     // Sorting and filtering only when the content changes, not on every clock tick.
@@ -181,6 +182,8 @@ internal fun AlertsTab(team: TeamCode, ui: TeamUi, actions: TeamActions, top: @C
                     MyZoneRow(team, ui.myZone, onChange = { changingZone = true })
                 }
                 open.forEach { item -> key(item.key) { card(item) } }
+                // Below what needs someone now, so a message never pushes an alert down.
+                if (ui.publicAlerts.isNotEmpty()) ShownToGuests(ui.publicAlerts, onRemove = { removing = it.value })
                 if (allEarlier.isNotEmpty()) {
                     SectionHeader(stringResource(R.string.feed_earlier), Modifier.padding(top = 8.dp))
                     FeedFilterRow(filter, onChange = { filter = it })
@@ -215,6 +218,9 @@ internal fun AlertsTab(team: TeamCode, ui: TeamUi, actions: TeamActions, top: @C
                 Button(onClick = { calling = true }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.call_teammates_button), textAlign = TextAlign.Center) }
             }
         }
+    }
+    ui.publicAlerts.firstOrNull { it.id.value == removing }?.let { message ->
+        RemoveMessageDialog(message, onRemove = { removing = null; actions.withdrawPublicAlert(message.id) }, onDismiss = { removing = null })
     }
     if (calling) {
         CallTeamDialog(team, ui.myZone, onCall = { zone -> calling = false; actions.callTeam(zone) }, onDismiss = { calling = false })

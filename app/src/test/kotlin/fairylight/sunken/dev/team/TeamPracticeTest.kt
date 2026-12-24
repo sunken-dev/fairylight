@@ -39,6 +39,7 @@ class TeamPracticeTest {
 
         assertEquals("Team-Tour", practice.team.event.name)
         assertEquals(zones, practice.team.event.zones)
+        assertEquals("nothing can be sent to guests in practice", false, practice.team.event.publicAlerts)
         practice.close()
     }
     @Test

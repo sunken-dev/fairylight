@@ -370,8 +370,9 @@
     <string name="team_status_free">Frei</string>
     <string name="team_status_empty">Noch kein anderes Team-Handy gehört.</string>
     <string name="team_last_heard">aktualisiert %1$s</string>
-    <string name="missing_title">Vermisste Personen</string>
     <string name="missing_report">Vermisste Person melden</string>
+    <string name="missing_tile">Vermisste Person</string>
+    <string name="missing_tile_summary">Dem Team melden</string>
     <string name="team_missing_reported">Vermisste Person gemeldet. Du siehst sie unter Alarme.</string>
     <string name="missing_note">Kurze Notiz (optional)</string>
     <string name="missing_found">Gefunden</string>
@@ -383,6 +384,7 @@
     <string name="public_alert_confirm_title">An alle Gäste-Handys senden?</string>
     <string name="public_alert_confirm_text">„%1$s“\n\nNur Handys mit Fairylight und eingeschaltetem Bluetooth bekommen das. Es ersetzt nie das Räumungskonzept.</string>
     <string name="public_alert_send">An alle Gäste senden</string>
+    <string name="public_alert_sent">Nachricht gesendet. Du siehst sie unter Alarme.</string>
     <string name="public_alert_position">Nachricht %1$d von %2$d</string>
     <string name="public_alerts_more">+%1$d</string>
     <string name="public_alerts_close">Weniger zeigen</string>
@@ -390,8 +392,7 @@
         <item quantity="one">Ganze Nachricht zeigen</item>
         <item quantity="other">Alle %1$d Nachrichten zeigen</item>
     </plurals>
-    <string name="public_alert_showing">Gerade auf Gäste-Handys</string>
-    <string name="public_alert_none">Keine Nachricht auf Gäste-Handys.</string>
+    <string name="public_alert_showing">Für Gäste sichtbar</string>
     <string name="public_alert_remove">Entfernen</string>
     <string name="public_alert_remove_description">„%1$s“ entfernen</string>
     <string name="public_alert_remove_title">Von allen Gäste-Handys entfernen?</string>
@@ -584,7 +585,6 @@
     <string name="setup_go_to_step">Zu Schritt %1$d</string>
     <string name="setup_previous_step">Vorheriger Schritt</string>
     <string name="setup_next_step">Nächster Schritt</string>
-    <string name="public_alert_showing_hint">Wird gerade auf allen Gäste-Handys dieser Veranstaltung gezeigt. Entferne eine, um sie überall zu entfernen.</string>
     <string name="settings_group_alerts">Alarme</string>
     <string name="settings_ring_silent">Auch im Lautlos-Modus klingeln</string>
     <string name="settings_ring_silent_summary">Klingelt auch, wenn das Handy lautlos ist.</string>

@@ -184,7 +184,7 @@ class TeamHomeWindowSizesTest {
     @Config(qualifiers = "w850dp-h400dp-land")
     fun typing_in_a_dialog_leaves_the_team_home_behind_it_as_it_is() {
         show(tab = "People")
-        rule.onNodeWithText("Report a missing person").performScrollTo().performClick()
+        rule.onNodeWithText("Missing person").performScrollTo().performClick()
 
         keyboardOpen = true
         rule.waitForIdle()
@@ -309,7 +309,7 @@ class TeamHomeWindowSizesTest {
 
     private fun assertAlertsInReach() {
         assertEveryTextOnScreenInReach()
-        listOf("No screen lock", "Your zone", "Bar", "Nobody coming", "I'm coming", "Find", "Resolved", "Missing: Alex", "Found", "Earlier", "Stage", "Cellar")
+        listOf("No screen lock", "Your zone", "Bar", "Nobody coming", "I'm coming", "Find", "Resolved", "Missing: Alex", "Found", "Shown to guests", "Bar closes at 2", "Remove", "Earlier", "Stage", "Cellar")
             .forEach { assertReachable(it, substring = true) }
         assertInFullView("Report")
         assertInFullView("Alert the team")
@@ -349,7 +349,7 @@ class TeamHomeWindowSizesTest {
 
     private fun assertPeopleInReach() {
         assertEveryTextOnScreenInReach()
-        listOf("No screen lock", "My status", "Teammates", "Kim", "Sam", "Missing persons", "Report a missing person")
+        listOf("No screen lock", "My status", "Teammates", "Kim", "Sam", "Missing person", "Message to all guests")
             .forEach { assertReachable(it, substring = true) }
     }
 
@@ -387,7 +387,7 @@ class TeamHomeWindowSizesTest {
 
     private fun assertMoreInReach() {
         assertEveryTextOnScreenInReach()
-        listOf("No screen lock", "Kellerparty", "Team code version", "Cellar", "Show codes", "Assign beacon zone", "Network", "Message to all guests", "Showing on guest phones", "Bar closes at 2", "Remove")
+        listOf("No screen lock", "Kellerparty", "Team code version", "Cellar", "Show codes", "Assign beacon zone", "Network")
             .forEach { assertReachable(it, substring = true) }
     }
 

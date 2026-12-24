@@ -371,8 +371,9 @@
     <string name="team_status_free">Free</string>
     <string name="team_status_empty">No other team phone heard yet.</string>
     <string name="team_last_heard">updated %1$s</string>
-    <string name="missing_title">Missing persons</string>
     <string name="missing_report">Report a missing person</string>
+    <string name="missing_tile">Missing person</string>
+    <string name="missing_tile_summary">Report to the team</string>
     <string name="team_missing_reported">Missing person reported. See it under Alerts.</string>
     <string name="missing_note">Short note (optional)</string>
     <string name="missing_found">Found</string>
@@ -384,6 +385,7 @@
     <string name="public_alert_confirm_title">Send to all guest phones?</string>
     <string name="public_alert_confirm_text">“%1$s”\n\nOnly phones with Fairylight and Bluetooth on get this. It never replaces the evacuation plan.</string>
     <string name="public_alert_send">Send to all guests</string>
+    <string name="public_alert_sent">Message sent. See it under Alerts.</string>
     <string name="public_alert_position">Message %1$d of %2$d</string>
     <string name="public_alerts_more">+%1$d</string>
     <string name="public_alerts_close">Show less</string>
@@ -391,8 +393,7 @@
         <item quantity="one">Show the whole message</item>
         <item quantity="other">Show all %1$d messages</item>
     </plurals>
-    <string name="public_alert_showing">Showing on guest phones</string>
-    <string name="public_alert_none">No message on guest phones.</string>
+    <string name="public_alert_showing">Shown to guests</string>
     <string name="public_alert_remove">Remove</string>
     <string name="public_alert_remove_description">Remove “%1$s”</string>
     <string name="public_alert_remove_title">Remove from all guest phones?</string>
@@ -585,7 +586,6 @@
     <string name="setup_go_to_step">Go to step %1$d</string>
     <string name="setup_previous_step">Previous step</string>
     <string name="setup_next_step">Next step</string>
-    <string name="public_alert_showing_hint">Shown right now on every guest phone of this event. Remove one to take it off all of them.</string>
     <string name="settings_group_alerts">Alerts</string>
     <string name="settings_ring_silent">Ring in silent mode</string>
     <string name="settings_ring_silent_summary">Rings even when the phone is on silent.</string>

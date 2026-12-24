@@ -95,7 +95,7 @@ class ActionSheetTest {
     private fun missingPersonWithKeyboard(fontScale: Float) {
         showTeamHome(fontScale)
         tab("People").performClick()
-        rule.onNodeWithText("Report a missing person").performScrollTo().performClick()
+        rule.onNodeWithText("Missing person").performScrollTo().performClick()
         rule.waitForIdle()
         raiseKeyboard(sidewaysKeyboard)
         assertFocusedFieldInFull("Who? Name, number or looks")

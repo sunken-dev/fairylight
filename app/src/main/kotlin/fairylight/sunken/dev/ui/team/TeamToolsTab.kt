@@ -23,26 +23,21 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.ui.semantics.Role
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.vectorResource
+import fairylight.sunken.dev.ui.common.TileGrid
+import fairylight.sunken.dev.ui.common.TileSpec
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import fairylight.core.event.TeamCode
@@ -53,21 +48,30 @@ import fairylight.sunken.dev.ui.common.SectionHeader
 import fairylight.sunken.dev.ui.common.ChoiceChips
 import fairylight.sunken.dev.ui.theme.card
 import fairylight.sunken.dev.ui.common.EmptyState
-import androidx.compose.material.icons.Icons
-import androidx.compose.ui.graphics.vector.rememberVectorPainter
-import androidx.compose.material.icons.filled.AccountCircle
 
-/** Team tab: own status, the button to report a missing person when the event has them (they show up as alerts; [onReportedMissing] follows a report), and the teammates with their status; [top] as in [AlertsTab]. */
+/**
+ * People tab: tiles to report a missing person and to write to every guest, each when the event has it
+ * (both show up under Alerts; [onReportedMissing] and [onSentToGuests] follow), own status and the
+ * teammates with theirs; [top] as in [AlertsTab].
+ */
 @Composable
-internal fun TeamToolsTab(team: TeamCode, ui: TeamUi, actions: TeamActions, top: @Composable (gap: Modifier) -> Unit = {}, onReportedMissing: () -> Unit = {}) {
+internal fun TeamToolsTab(team: TeamCode, ui: TeamUi, actions: TeamActions, top: @Composable (gap: Modifier) -> Unit = {}, onReportedMissing: () -> Unit = {}, onSentToGuests: () -> Unit = {}) {
     var reportingMissing by rememberSaveable { mutableStateOf(false) }
+    var writingToGuests by rememberSaveable { mutableStateOf(false) }
+    val tiles = listOfNotNull(
+        TileSpec(ImageVector.vectorResource(R.drawable.ic_kind_missing), stringResource(R.string.missing_tile), stringResource(R.string.missing_tile_summary)) { reportingMissing = true }
+            .takeIf { team.event.missingPersons },
+        TileSpec(ImageVector.vectorResource(R.drawable.ic_kind_public), stringResource(R.string.public_alert_open), summary = null) { writingToGuests = true }
+            .takeIf { team.event.publicAlerts },
+    )
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             Column {
                 top(Modifier.padding(bottom = 12.dp))
-                SectionTitle(stringResource(R.string.team_my_status))
+                if (tiles.isNotEmpty()) TileGrid(tiles)
             }
         }
+        item { SectionTitle(stringResource(R.string.team_my_status)) }
         item {
             // Radio choices, not toggles: a member is either free or busy.
             ChoiceChips(
@@ -79,16 +83,13 @@ internal fun TeamToolsTab(team: TeamCode, ui: TeamUi, actions: TeamActions, top:
                 equalWidth = true,
             )
         }
-        if (team.event.missingPersons) {
-            item { SectionTitle(stringResource(R.string.missing_title)) }
-            item { OutlinedButton(onClick = { reportingMissing = true }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.missing_report)) } }
-        }
         item { SectionTitle(stringResource(R.string.team_status_title)) }
-        if (ui.statuses.isEmpty()) item { EmptyState(rememberVectorPainter(Icons.Filled.AccountCircle), stringResource(R.string.team_status_empty), compact = true) }
+        if (ui.statuses.isEmpty()) item { EmptyState(painterResource(R.drawable.ic_group), stringResource(R.string.team_status_empty), compact = true) }
         items(ui.statuses, key = { "s" + it.member }) { status ->
             TeammateRow(status, ui.heartbeats[status.member], ui.wallNow, silentAfterMillis(team.event), ui.batteries[status.member])
         }
     }
+    if (writingToGuests) PublicAlertDialog(onSend = { writingToGuests = false; actions.sendPublicAlert(it); onSentToGuests() }, onDismiss = { writingToGuests = false })
     if (reportingMissing) MissingDialog(onSend = { who, note -> reportingMissing = false; actions.reportMissing(who, note); onReportedMissing() }, onDismiss = { reportingMissing = false })
 }
 

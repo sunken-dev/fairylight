@@ -559,7 +559,7 @@ class TeamHomeScreenTest {
         show(actions = TeamActions(reportMissing = { who, note -> reported += who to note }))
         rule.onNode(hasText("People") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)).performClick()
 
-        rule.onNodeWithText("Report a missing person").performScrollTo().performClick()
+        rule.onNodeWithText("Missing person").performScrollTo().performClick()
         rule.onNodeWithContentDescription("Cancel").assertIsDisplayed()
         rule.onNode(hasSetTextAction() and hasText("Who? Name, number or looks")).performTextInput("Alex")
         rule.onNodeWithText("Send").performClick()
@@ -576,7 +576,7 @@ class TeamHomeScreenTest {
             FairylightTheme { TeamHomeScreen(team = team, deviceSecure = true, ui = ui, actions = actions, onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {}) }
         }
         rule.onNode(hasText("People") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)).performClick()
-        rule.onNodeWithText("Report a missing person").performScrollTo().performClick()
+        rule.onNodeWithText("Missing person").performScrollTo().performClick()
         rule.onNode(hasSetTextAction() and hasText("Who? Name, number or looks")).performTextInput("Alex")
         rule.onNodeWithText("Send").performClick()
 
@@ -586,14 +586,13 @@ class TeamHomeScreenTest {
     }
 
     @Test
-    fun the_more_tab_scrolls_as_one_page() {
+    fun with_many_messages_to_guests_the_alerts_tab_scrolls_as_one_page() {
         val alerts = (1..12).map { fairylight.core.ShownPublicAlert(MessageId(100L + it), now - it * minute, "Message $it") }
         show(TeamUi.EMPTY.copy(monoNow = now, wallNow = now, publicAlerts = alerts))
-        rule.onNodeWithText("More").performClick()
 
         // One that scrolls up and down; the tabs themselves turn sideways.
         rule.onAllNodes(androidx.compose.ui.test.hasScrollAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).assertCountEquals(1)
-        rule.onNodeWithText("Message 12").performScrollTo().assertIsDisplayed()
+        rule.onNode(hasText("Message 12") and isPlaced).performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -618,9 +617,8 @@ class TeamHomeScreenTest {
     fun each_remove_button_names_the_message_it_removes() {
         val alerts = listOf(fairylight.core.ShownPublicAlert(MessageId(101), now, "Exit B is closed"))
         show(TeamUi.EMPTY.copy(monoNow = now, wallNow = now, publicAlerts = alerts))
-        rule.onNodeWithText("More").performClick()
 
-        rule.onNodeWithContentDescription("Remove “Exit B is closed”").performScrollTo().assertIsDisplayed()
+        rule.onNode(androidx.compose.ui.test.hasContentDescription("Remove “Exit B is closed”") and isPlaced).assertIsDisplayed()
     }
 
     @Test
@@ -1004,7 +1002,7 @@ class TeamHomeScreenTest {
         rule.onNode(hasText("People") and SemanticsMatcher.expectValue(SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Tab)).performClick()
         rule.onNode(hasText("Kim") and hasText("Busy")).assertExists()
         rule.onNodeWithText("3 min ago", substring = true).assertExists()
-        rule.onNodeWithText("Report a missing person").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Missing person").performScrollTo().assertIsDisplayed()
         rule.onNodeWithText("Red jacket", substring = true).assertDoesNotExist()
         rule.onNodeWithText("Missing: 17").assertDoesNotExist()
         rule.onNodeWithText("Found").assertDoesNotExist()
@@ -1012,36 +1010,88 @@ class TeamHomeScreenTest {
         assertTrue(actions.contains("busy:true"))
     }
 
+    private fun showPeople(missingPersons: Boolean = true, publicAlerts: Boolean = true, actions: TeamActions = TeamActions(), ui: TeamUi = TeamUi.EMPTY.copy(monoNow = now, wallNow = now)) {
+        val shown = fairylight.core.event.TeamCode(team.event.copy(missingPersons = missingPersons, publicAlerts = publicAlerts), team.teamKey, team.signingKey, team.wristPrivateKey)
+        rule.setContent {
+            FairylightTheme { TeamHomeScreen(team = shown, deviceSecure = true, ui = ui, actions = actions, onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {}) }
+        }
+        openPeople()
+    }
+
+    private fun openPeople() = rule.onNode(hasText("People") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)).performClick()
+
     @Test
-    @Config(qualifiers = "w411dp-h2400dp")
-    fun the_team_tab_has_the_part_for_reporting_a_missing_person_before_the_teammates() {
-        val ui = TeamUi.EMPTY.copy(
-            monoNow = now,
-            wallNow = now,
-            statuses = listOf(fairylight.core.team.MemberStatus(1, "Kim", busy = false, lastHeardWall = now)),
-        )
-        show(ui)
-        rule.onNode(hasText("People") and SemanticsMatcher.expectValue(SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Tab)).performClick()
-        val title = rule.onNodeWithText("Missing persons").getUnclippedBoundsInRoot()
-        val report = rule.onNodeWithText("Report a missing person").getUnclippedBoundsInRoot()
-        val teammate = rule.onNode(hasText("Kim") and hasText("Free")).getUnclippedBoundsInRoot()
-        assertTrue(title.bottom <= report.top)
-        assertTrue(report.bottom <= teammate.top)
+    @Config(qualifiers = "w411dp-h891dp")
+    fun people_starts_with_both_action_tiles_side_by_side_above_the_teammates() {
+        showPeople()
+
+        val missing = rule.onNodeWithText("Missing person").getUnclippedBoundsInRoot()
+        val message = rule.onNodeWithText("Message to all guests").getUnclippedBoundsInRoot()
+        assertEquals(missing.top, message.top)
+        assertTrue(missing.right < message.left)
+        assertTrue(missing.bottom < rule.onNodeWithText("Teammates").getUnclippedBoundsInRoot().top)
     }
 
     @Test
-    @Config(qualifiers = "w411dp-h2400dp")
-    fun the_team_tab_has_nothing_about_missing_persons_when_the_event_has_them_off() {
-        val without = fairylight.core.event.TeamCode(team.event.copy(missingPersons = false), team.teamKey, team.signingKey, team.wristPrivateKey)
-        rule.setContent {
-            FairylightTheme {
-                TeamHomeScreen(team = without, deviceSecure = true, ui = TeamUi.EMPTY.copy(monoNow = now, wallNow = now), onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {})
-            }
-        }
-        rule.onNode(hasText("People") and SemanticsMatcher.expectValue(SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Tab)).performClick()
-        rule.onNodeWithText("Free").assertExists()
-        rule.onNodeWithText("Missing persons").assertDoesNotExist()
-        rule.onNodeWithText("Report a missing person").assertDoesNotExist()
+    @Config(qualifiers = "w411dp-h891dp")
+    fun without_missing_persons_the_message_tile_has_the_whole_width() {
+        showPeople(missingPersons = false)
+
+        rule.onNodeWithText("Missing person").assertDoesNotExist()
+        val message = rule.onNodeWithText("Message to all guests").getUnclippedBoundsInRoot()
+        assertTrue("$message", (message.right - message.left).value > 370f)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun without_messages_to_guests_the_missing_person_tile_has_the_whole_width() {
+        showPeople(publicAlerts = false)
+
+        rule.onNodeWithText("Message to all guests").assertDoesNotExist()
+        val missing = rule.onNodeWithText("Missing person").getUnclippedBoundsInRoot()
+        assertTrue("$missing", (missing.right - missing.left).value > 370f)
+    }
+
+    @Test
+    fun with_neither_the_people_tab_has_no_tiles() {
+        showPeople(missingPersons = false, publicAlerts = false)
+
+        rule.onNodeWithText("Missing person").assertDoesNotExist()
+        rule.onNodeWithText("Message to all guests").assertDoesNotExist()
+        rule.onNodeWithText("Teammates").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun messages_to_guests_stand_below_the_open_alerts_and_above_the_earlier_ones_whatever_the_filter() {
+        val resolved = alert(TeamAlertPhase.RESOLVED).copy(id = MessageId(2))
+        show(TeamUi.EMPTY.copy(alerts = listOf(alert(), resolved), monoNow = now, wallNow = now, publicAlerts = listOf(fairylight.core.ShownPublicAlert(MessageId(5), now, "Bar closes at 2"))))
+        val top = { text: String -> rule.onNode(hasText(text) and isPlaced).getUnclippedBoundsInRoot().top }
+
+        assertTrue(top("I'm coming") < top("Shown to guests"))
+        assertTrue(top("Shown to guests") < top("Bar closes at 2"))
+        assertTrue(top("Bar closes at 2") < top("Earlier"))
+        rule.onNode(hasText("Reports") and isFilterChoice and isPlaced).performClick()
+        rule.onNode(hasText("Bar closes at 2") and isPlaced).assertIsDisplayed()
+        rule.onNode(hasText("Alerts") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab) and SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "1 open alert")).assertExists()
+    }
+
+    @Test
+    fun without_messages_to_guests_alerts_says_nothing_about_them() {
+        show()
+
+        rule.onAllNodesWithText("Shown to guests").assertCountEquals(0)
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp")
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun long_messages_to_guests_never_push_an_open_alert_away_and_can_all_be_reached() {
+        val messages = (1..3).map { fairylight.core.ShownPublicAlert(MessageId(100L + it), now, "Number $it " + "please stay calm ".repeat(12)) }
+        show(TeamUi.EMPTY.copy(alerts = listOf(alert()), monoNow = now, wallNow = now, publicAlerts = messages))
+
+        rule.onNode(hasText("I'm coming") and isPlaced).assertIsDisplayed()
+        (1..3).forEach { rule.onNode(hasText("Number $it ", substring = true) and isPlaced).performScrollTo().assertIsDisplayed() }
     }
 
     @Test
@@ -1058,11 +1108,10 @@ class TeamHomeScreenTest {
     @Test
     fun writing_a_public_alert_warns_not_to_scare_people_and_status_needs_no_explanation() {
         show()
-        rule.onNodeWithText("More").performClick()
+        openPeople()
         rule.onNodeWithText("Message to all guests").performScrollTo().performClick()
         rule.onNodeWithText("Nothing that could cause panic", substring = true).assertIsDisplayed()
         rule.onNodeWithText("Cancel").performClick()
-        rule.onNode(hasText("People") and SemanticsMatcher.expectValue(SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Tab)).performClick()
         rule.onNodeWithText("Busy: with someone", substring = true).assertDoesNotExist()
     }
 
@@ -1072,12 +1121,11 @@ class TeamHomeScreenTest {
         val removed = mutableListOf<MessageId>()
         val shown = fairylight.core.ShownPublicAlert(MessageId(5), now, "Bar closes at 2")
         show(TeamUi.EMPTY.copy(monoNow = now, publicAlerts = listOf(shown)), TeamActions(withdrawPublicAlert = { removed += it }))
-        rule.onNodeWithText("More").performClick()
-        rule.onNodeWithText("Bar closes at 2").performScrollTo().assertIsDisplayed()
-        rule.onNodeWithText("Remove").performScrollTo().performClick()
+        rule.onNode(hasText("Bar closes at 2") and isPlaced).assertIsDisplayed()
+        rule.onNode(hasText("Remove") and isPlaced).performClick()
         assertTrue(removed.isEmpty())
         rule.onNodeWithText("Remove from all guest phones?").assertIsDisplayed()
-        rule.onAllNodesWithText("Remove")[1].performClick()
+        rule.onNode(hasText("Remove") and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.isDialog())).performClick()
         assertEquals(listOf(MessageId(5)), removed)
     }
 
@@ -1085,7 +1133,7 @@ class TeamHomeScreenTest {
     fun public_alert_needs_a_confirmation() {
         val sent = mutableListOf<String>()
         show(actions = TeamActions(sendPublicAlert = { sent += it }))
-        rule.onNodeWithText("More").performClick()
+        openPeople()
         rule.onNodeWithText("Message to all guests").performScrollTo().performClick()
         rule.onNodeWithText("Your message").performTextInput("Please leave by the main stairs")
         rule.onNodeWithText("Next").performClick()
@@ -1093,6 +1141,8 @@ class TeamHomeScreenTest {
         rule.onNodeWithText("“Please leave by the main stairs”\n\nOnly phones with Fairylight and Bluetooth on get this. It never replaces the evacuation plan.").assertExists()
         rule.onNodeWithText("Send to all guests").performClick()
         assertEquals(listOf("Please leave by the main stairs"), sent)
+        rule.onNodeWithText("Alerts").assert(selected)
+        rule.onNodeWithText("Message sent. See it under Alerts.").assertIsDisplayed()
     }
 
     @Test
@@ -1204,6 +1254,8 @@ class TeamHomeScreenTest {
             }
         }
         rule.onNode(hasText("People") and SemanticsMatcher.expectValue(SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Tab)).performClick()
+        rule.onNode(androidx.compose.ui.test.hasScrollToNodeAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange) and isPlaced and androidx.compose.ui.test.hasAnyDescendant(hasText("Teammates") or hasText("Missing person")), useUnmergedTree = true)
+            .performScrollToNode(androidx.compose.ui.test.hasContentDescription("Battery low, 15%"))
         val badge = rule.onNodeWithContentDescription("Battery low, 15%", useUnmergedTree = true)
         badge.assertIsDisplayed()
         val bounds = badge.getBoundsInRoot()

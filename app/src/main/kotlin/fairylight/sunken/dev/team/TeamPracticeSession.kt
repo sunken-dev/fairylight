@@ -54,6 +54,8 @@ class TeamPracticeSession(
             expiresAtMillis = wallClock() + 6 * 3_600_000L,
             version = 1,
             zones = zones,
+            // Nothing is sent in practice, so there is no message to guests to write.
+            publicAlerts = false,
         ),
     )
     val session = TeamSession(team, teamNode, scope, clock, reporterName = reporterName, fallbackName = { fallbackName }, wallClock = wallClock)
