@@ -763,6 +763,7 @@ class CodesScreenTest {
         rule.onNodeWithText("Version 1", substring = true).performScrollTo().assertIsDisplayed()
         rule.onNodeWithText("New team code version").performScrollTo().performClick()
         rule.onNodeWithText("lose all team messages", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("Every teammate has to scan it: switch to guest mode, then tap Code.", substring = true).assertIsDisplayed()
         val slider = rule.onNodeWithContentDescription("Slide to make a new version")
         slider.performTouchInput { swipe(centerLeft + Offset(40f, 0f), center, durationMillis = 400) }
         rule.waitForIdle()

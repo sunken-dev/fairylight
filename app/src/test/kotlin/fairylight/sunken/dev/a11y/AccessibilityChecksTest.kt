@@ -21,6 +21,7 @@ import fairylight.sunken.dev.ui.practice.PracticeScreen
 import fairylight.sunken.dev.ui.practice.TutorialStep
 import fairylight.sunken.dev.ui.settings.EventSettingsState
 import fairylight.sunken.dev.ui.settings.HelpAndAppScreen
+import fairylight.sunken.dev.ui.settings.SettingsActions
 import fairylight.sunken.dev.ui.settings.SettingsUi
 import fairylight.sunken.dev.ui.settings.SwitchSetting
 import fairylight.sunken.dev.ui.settings.ThisPhoneScreen
@@ -94,7 +95,7 @@ class AccessibilityChecksTest {
 
     @Test
     fun settings() = check {
-        SettingsScreen(EventSettingsState.TEAM, onBack = {}, onScan = {}, onOrganize = {}, onShowCodes = {}, onLeaveEvent = {}, onThisPhone = {}, onHelpAndApp = {})
+        SettingsScreen(SettingsUi(event = EventSettingsState.TEAM, info = team.event, canSwitchToGuest = true), onBack = {}, actions = SettingsActions())
     }
 
     @Test

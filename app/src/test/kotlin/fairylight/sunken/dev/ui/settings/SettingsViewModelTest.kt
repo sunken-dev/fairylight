@@ -85,6 +85,7 @@ class SettingsViewModelTest {
         advanceUntilIdle()
 
         assertEquals(EventSettingsState.TEAM, vm.ui.value.event)
+        assertEquals(team.event, vm.ui.value.info)
         assertEquals(true, vm.ui.value.canSwitchToGuest)
         assertEquals(SwitchSetting(true), vm.ui.value.shareBattery)
         vm.viewModelScope.cancel()

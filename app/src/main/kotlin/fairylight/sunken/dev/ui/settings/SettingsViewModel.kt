@@ -2,7 +2,7 @@ package fairylight.sunken.dev.ui.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import fairylight.core.event.EntranceCode
+import fairylight.core.event.EventInfo
 import fairylight.core.event.GuestIdentity
 import fairylight.sunken.dev.event.EventMode
 import fairylight.sunken.dev.event.EventRepository
@@ -25,11 +25,12 @@ import kotlinx.coroutines.launch
 data class SwitchSetting(val on: Boolean?)
 
 /**
- * What Settings shows. [shareBattery] is null for other than team phones, [wristIdentity]
- * unless a guest gives a wristband number; [entrance] is tonight's code to share.
+ * What Settings shows. [info] is tonight's event. [shareBattery] is null for other
+ * than team phones, [wristIdentity] unless a guest gives a wristband number.
  */
 data class SettingsUi(
     val event: EventSettingsState = EventSettingsState.NONE,
+    val info: EventInfo? = null,
     val profile: UserProfile? = null,
     val shareBattery: SwitchSetting? = null,
     /** The Wi-Fi range extender setting; null on phones without Wi-Fi Aware. */
@@ -38,7 +39,6 @@ data class SettingsUi(
     val canSwitchToTeam: Boolean = false,
     val wristIdentity: GuestIdentity? = null,
     val wristNumber: String = "",
-    val entrance: EntranceCode? = null,
 )
 
 /** SWITCHED: the phone changed between guest and team mode, so settings closes onto the event's home. */
@@ -81,6 +81,7 @@ class SettingsViewModel(
                 is EventMode.Guest -> EventSettingsState.GUEST
                 is EventMode.Team -> EventSettingsState.TEAM
             },
+            info = mode.event,
             profile = (me as? ProfileState.Loaded)?.profile,
             shareBattery = SwitchSetting(battery).takeIf { team != null },
             wifiRangeExtender = SwitchSetting(wifi).takeIf { offersWifi },
@@ -88,7 +89,6 @@ class SettingsViewModel(
             canSwitchToTeam = guest?.keptTeam != null,
             wristIdentity = guest?.entrance?.event?.identity?.takeIf { it.allowsNumber },
             wristNumber = number.orEmpty(),
-            entrance = team?.entrance ?: guest?.entrance,
         )
     }
 

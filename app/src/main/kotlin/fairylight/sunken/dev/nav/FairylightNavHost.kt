@@ -36,7 +36,6 @@ import fairylight.sunken.dev.R
 import fairylight.sunken.dev.profile.ProfileState
 import fairylight.sunken.dev.ui.debug.DebugReader
 import fairylight.sunken.dev.ui.debug.DebugScreen
-import fairylight.sunken.dev.ui.codes.shareEntranceQr
 import fairylight.sunken.dev.ui.debug.DebugViewModel
 import fairylight.sunken.dev.ui.debug.TapCounter
 import fairylight.sunken.dev.haptics.NoReplyHaptics
@@ -61,6 +60,7 @@ import fairylight.sunken.dev.ui.organizer.NewEventViewModel
 import fairylight.sunken.dev.ui.scan.ScanScreen
 import fairylight.sunken.dev.ui.scan.ScanViewModel
 import fairylight.sunken.dev.ui.settings.HelpAndAppScreen
+import fairylight.sunken.dev.ui.settings.SettingsActions
 import fairylight.sunken.dev.ui.settings.SettingsScreen
 import fairylight.sunken.dev.ui.settings.SettingsViewModel
 import fairylight.sunken.dev.ui.settings.ThisPhoneScreen
@@ -689,23 +689,21 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                     )
                 }
                 SettingsScreen(
-                    onThisPhone = { backStack.add(Route.ThisPhone) },
-                    onHelpAndApp = { backStack.add(Route.HelpAndApp) },
-                    offersWifi = settingsUi.wifiRangeExtender != null,
-                    onSwitchToGuest = if (settingsUi.canSwitchToGuest) vm::switchToGuest else null,
-                    onSwitchToTeam = if (settingsUi.canSwitchToTeam) vm::switchToTeam else null,
-                    profile = settingsUi.profile?.display,
-                    onEditProfile = { editingMe = true },
-                    event = settingsUi.event,
+                    ui = settingsUi,
                     onBack = { backStack.removeLastOrNull() },
-                    onScan = { backStack.add(Route.Scan) },
-                    onOrganize = { backStack.add(Route.NewEvent) },
-                    onShowCodes = { backStack.add(Route.Codes) },
-                    onLeaveEvent = vm::leaveEvent,
-                    wristIdentity = settingsUi.wristIdentity,
-                    wristNumber = settingsUi.wristNumber,
-                    onWristNumber = vm::setWristNumber,
-                    onShareCode = { settingsUi.entrance?.let { shareTonightsCode(context, resources, it) } },
+                    actions = SettingsActions(
+                        editProfile = { editingMe = true },
+                        switchToTeam = vm::switchToTeam,
+                        setWristNumber = vm::setWristNumber,
+                        showCodes = { backStack.add(Route.Codes) },
+                        scan = { backStack.add(Route.Scan) },
+                        switchToGuest = vm::switchToGuest,
+                        openNetwork = { backStack.add(Route.Network) },
+                        leaveEvent = vm::leaveEvent,
+                        organize = { backStack.add(Route.NewEvent) },
+                        openThisPhone = { backStack.add(Route.ThisPhone) },
+                        openHelpAndApp = { backStack.add(Route.HelpAndApp) },
+                    ),
                 )
             }
         },
@@ -767,17 +765,6 @@ private fun scanViewModel(container: AppContainer, appContext: android.content.C
     leaveEvent = container::leaveEvent,
     writes = container.appScope,
 )
-
-/** Shares tonight's entrance code (never the team code) as picture and link. */
-private fun shareTonightsCode(context: android.content.Context, resources: android.content.res.Resources, entrance: fairylight.core.event.EntranceCode) {
-    val link = fairylight.core.event.CodeFormat.encodeEntrance(entrance)
-    shareEntranceQr(
-        context,
-        link,
-        title = resources.getString(R.string.settings_share_code),
-        message = resources.getString(R.string.share_code_message, entrance.event.name, link),
-    )
-}
 
 /**
  * A tapped notification or widget leads to the home of the phone's mode, for [OpenTarget.SCAN]

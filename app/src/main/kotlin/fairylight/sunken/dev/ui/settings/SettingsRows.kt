@@ -62,8 +62,11 @@ internal fun SettingsPage(title: String, onBack: () -> Unit, content: @Composabl
 }
 
 @Composable
+internal fun SettingsHeading(title: String) = SectionHeader(title, Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp))
+
+@Composable
 internal fun SettingsGroup(title: String, content: @Composable () -> Unit) {
-    SectionHeader(title, Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp))
+    SettingsHeading(title)
     SettingsCard(content)
 }
 

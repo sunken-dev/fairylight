@@ -20,10 +20,8 @@
     <string name="settings_language">Language</string>
     <string name="settings_language_summary">Choose the app language</string>
     <string name="settings_about">About</string>
-    <string name="settings_group_tonight">Tonight\'s event</string>
     <string name="settings_wrist">Wristband number</string>
     <string name="settings_wrist_unset">Not given yet</string>
-    <string name="settings_wrist_set">%1$s · sent with every alert</string>
     <string name="settings_wrist_save">Save</string>
     <string name="settings_version">Version %1$s · Build %2$d · %3$s</string>
     <string name="bulb_label">Hold for 2 seconds\nto alert the awareness team</string>
@@ -183,7 +181,7 @@
     <string name="team_share_message">Fairylight team code for %1$s. Keep it private.</string>
     <string name="codes_new_version">New team code version</string>
     <string name="codes_new_version_title">Create a new team code version?</string>
-    <string name="codes_new_version_text">Only if a team phone is lost or the code got out.\n\nPhones that don\'t scan the new code lose all team messages. Every teammate has to scan it. This can\'t be undone.</string>
+    <string name="codes_new_version_text">Only if a team phone is lost or the code got out.\n\nPhones that don\'t scan the new code lose all team messages. Every teammate has to scan it: switch to guest mode, then tap Code. This can\'t be undone.</string>
     <string name="codes_new_version_slide">Slide to make a new version</string>
     <string name="scan_camera_denied">The camera is off for Fairylight. Turn it on in the app settings.</string>
     <string name="scan_no_camera">This phone has no camera. Ask the team for help.</string>
@@ -194,12 +192,9 @@
     <string name="team_event_info">Team code version %1$d · expires %2$s</string>
     <string name="team_show_codes">Show codes</string>
     <string name="settings_scan">Scan a code</string>
-    <string name="settings_scan_summary">Guest or team code</string>
     <string name="settings_organize">Organize an event</string>
     <string name="settings_organize_summary">Make codes for a new event</string>
-    <string name="settings_codes_summary">Guest and team code</string>
     <string name="settings_leave">Leave event</string>
-    <string name="settings_leave_summary">Stop taking part tonight</string>
     <string name="settings_leave_title">Leave the event?</string>
     <string name="settings_leave_text_guest">This phone can no longer alert the team and forgets this event. Scan the guest code to join again.</string>
     <string name="settings_leave_text_team">This phone stops ringing, leaves the team chat and forgets this event. Scan the team code to join again.</string>
@@ -251,6 +246,10 @@
     <string name="join_text">Scan the code at the entrance.</string>
     <string name="join_scan">Scan the code</string>
     <string name="settings_group_event">Event</string>
+    <string name="settings_current_event">Current event · %1$s</string>
+    <string name="settings_event_until">Until %1$s</string>
+    <string name="settings_code">Code</string>
+    <string name="settings_code_share">Share with guests or the team</string>
     <string name="scan_camera_title">Camera needed</string>
     <string name="organizer_identity">What guests can tell the team</string>
     <string name="organizer_identity_hint">Optional. Only the team can read it.</string>
@@ -274,8 +273,6 @@
     <string name="import_confirm_guest">As a guest</string>
     <string name="import_confirm_team">As a team member: this phone then rings for alerts.</string>
     <string name="import_join">Join</string>
-    <string name="settings_share_code">Share the code</string>
-    <string name="settings_share_code_summary">Send it to friends</string>
     <string name="share_code_message">Join %1$s with Fairylight:\n%2$s</string>
     <string name="team_profile_save">Save</string>
     <string name="team_tab_alerts">Alerts</string>
@@ -354,7 +351,6 @@
     </string-array>
     <string name="settings_profile">Your name</string>
     <string name="settings_profile_unset">Not set. Used for team reports.</string>
-    <string name="settings_group_you">You</string>
     <string name="my_zone">Your zone: %1$s</string>
     <string name="my_zone_unknown">not set</string>
     <string name="my_zone_change">Change</string>
@@ -685,7 +681,7 @@
     <string name="settings_share_app">Share the app</string>
     <string name="settings_share_app_summary">Send Fairylight to another phone as an APK</string>
     <string name="settings_share_app_split">This copy of Fairylight came from a store in parts and cannot be shared as one file.</string>
-    <string name="settings_guest_mode">Switch to guest mode</string>
+    <string name="settings_guest_mode">Guest mode</string>
     <string name="settings_guest_mode_summary">Take a break from the team</string>
     <string name="settings_guest_mode_title">Switch to guest mode?</string>
     <string name="settings_guest_mode_text">This phone stops ringing and leaves the People list. The team code stays, so you can switch back.</string>

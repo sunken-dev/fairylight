@@ -19,10 +19,8 @@
     <string name="settings_language">Sprache</string>
     <string name="settings_language_summary">App-Sprache wählen</string>
     <string name="settings_about">Über die App</string>
-    <string name="settings_group_tonight">Heutige Veranstaltung</string>
     <string name="settings_wrist">Armbandnummer</string>
     <string name="settings_wrist_unset">Noch nicht angegeben</string>
-    <string name="settings_wrist_set">%1$s · wird bei jedem Alarm mitgeschickt</string>
     <string name="settings_wrist_save">Speichern</string>
     <string name="settings_version">Version %1$s · Build %2$d · %3$s</string>
     <string name="bulb_label">2 Sekunden halten,\num das Awareness-Team zu alarmieren</string>
@@ -182,7 +180,7 @@
     <string name="team_share_message">Fairylight-Team-Code für %1$s. Halte ihn privat.</string>
     <string name="codes_new_version">Neue Team-Code-Version</string>
     <string name="codes_new_version_title">Neue Team-Code-Version erstellen?</string>
-    <string name="codes_new_version_text">Nur wenn ein Team-Handy verloren ist oder der Code nach außen gelangt ist.\n\nHandys, die den neuen Code nicht scannen, bekommen keine Team-Nachrichten mehr. Alle aus dem Team müssen ihn scannen. Das lässt sich nicht rückgängig machen.</string>
+    <string name="codes_new_version_text">Nur wenn ein Team-Handy verloren ist oder der Code nach außen gelangt ist.\n\nHandys, die den neuen Code nicht scannen, bekommen keine Team-Nachrichten mehr. Alle aus dem Team müssen ihn scannen: zum Gäste-Modus wechseln, dann auf Code tippen. Das lässt sich nicht rückgängig machen.</string>
     <string name="codes_new_version_slide">Zum Neuerstellen schieben</string>
     <string name="scan_camera_denied">Die Kamera ist für Fairylight aus. Schalte sie in den App-Einstellungen ein.</string>
     <string name="scan_no_camera">Dieses Handy hat keine Kamera. Frag das Team um Hilfe.</string>
@@ -193,12 +191,9 @@
     <string name="team_event_info">Team-Code-Version %1$d · gültig bis %2$s</string>
     <string name="team_show_codes">Codes zeigen</string>
     <string name="settings_scan">Code scannen</string>
-    <string name="settings_scan_summary">Gäste- oder Team-Code</string>
     <string name="settings_organize">Veranstaltung organisieren</string>
     <string name="settings_organize_summary">Codes für eine neue Veranstaltung</string>
-    <string name="settings_codes_summary">Gäste- und Team-Code</string>
     <string name="settings_leave">Veranstaltung verlassen</string>
-    <string name="settings_leave_summary">Heute nicht mehr teilnehmen</string>
     <string name="settings_leave_title">Veranstaltung verlassen?</string>
     <string name="settings_leave_text_guest">Dieses Handy kann das Team nicht mehr alarmieren und vergisst diese Veranstaltung. Scanne den Gäste-Code, um wieder mitzumachen.</string>
     <string name="settings_leave_text_team">Dieses Handy klingelt nicht mehr, verlässt den Team-Chat und vergisst diese Veranstaltung. Scanne den Team-Code, um wieder mitzumachen.</string>
@@ -250,6 +245,10 @@
     <string name="join_text">Scanne den Code am Eingang.</string>
     <string name="join_scan">Code scannen</string>
     <string name="settings_group_event">Veranstaltung</string>
+    <string name="settings_current_event">Aktuelle Veranstaltung · %1$s</string>
+    <string name="settings_event_until">Bis %1$s</string>
+    <string name="settings_code">Code</string>
+    <string name="settings_code_share">Mit Gästen oder dem Team teilen</string>
     <string name="scan_camera_title">Kamera benötigt</string>
     <string name="organizer_identity">Was Gäste dem Team mitteilen können</string>
     <string name="organizer_identity_hint">Optional. Nur das Team kann es lesen.</string>
@@ -273,8 +272,6 @@
     <string name="import_confirm_guest">Als Gast</string>
     <string name="import_confirm_team">Als Teammitglied: Dieses Handy klingelt dann bei Alarmen.</string>
     <string name="import_join">Beitreten</string>
-    <string name="settings_share_code">Code teilen</string>
-    <string name="settings_share_code_summary">Schick ihn weiter</string>
     <string name="share_code_message">Sei bei %1$s mit Fairylight dabei:\n%2$s</string>
     <string name="team_profile_save">Speichern</string>
     <string name="team_tab_alerts">Alarme</string>
@@ -353,7 +350,6 @@
     </string-array>
     <string name="settings_profile">Dein Name</string>
     <string name="settings_profile_unset">Nicht festgelegt. Für Team-Meldungen.</string>
-    <string name="settings_group_you">Du</string>
     <string name="my_zone">Deine Zone: %1$s</string>
     <string name="my_zone_unknown">nicht festgelegt</string>
     <string name="my_zone_change">Ändern</string>
@@ -684,7 +680,7 @@
     <string name="settings_share_app">App teilen</string>
     <string name="settings_share_app_summary">Fairylight als APK an ein anderes Handy schicken</string>
     <string name="settings_share_app_split">Diese Fairylight-Installation kam in Teilen aus einem Store und lässt sich nicht als eine Datei teilen.</string>
-    <string name="settings_guest_mode">Zum Gäste-Modus wechseln</string>
+    <string name="settings_guest_mode">Gäste-Modus</string>
     <string name="settings_guest_mode_summary">Pause vom Team</string>
     <string name="settings_guest_mode_title">Zum Gäste-Modus wechseln?</string>
     <string name="settings_guest_mode_text">Dieses Handy klingelt nicht mehr und verschwindet aus der Team-Liste. Der Team-Code bleibt, du kannst zurückwechseln.</string>
