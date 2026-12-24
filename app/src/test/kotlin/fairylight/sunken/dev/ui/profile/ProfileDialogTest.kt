@@ -11,6 +11,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -81,12 +82,22 @@ class ProfileDialogTest {
     }
 
     @Test
-    fun the_longer_pronouns_to_pick_are_saved_whole() {
+    fun any_is_short_to_pick_and_spelled_out_for_the_team() {
         show(UserProfile("Kim", null))
-        rule.onNodeWithText("any pronouns").performScrollTo().performClick()
+        rule.onNodeWithText("None").assertIsSelected()
+        rule.onNodeWithText("Any").performScrollTo().performClick()
         rule.onNodeWithText("Save").performClick()
 
         assertEquals(UserProfile("Kim", "any pronouns"), saved)
+    }
+
+    @Test
+    @Config(qualifiers = "de")
+    fun in_german_none_and_any_are_keine_and_alle() {
+        show(UserProfile("Kim", "alle Pronomen"))
+
+        rule.onNodeWithText("Keine").assertExists()
+        rule.onNodeWithText("Alle").assertIsSelected()
     }
 
     @Test
@@ -119,7 +130,7 @@ class ProfileDialogTest {
         rule.onNode(hasSetTextAction() and isFocused()).assertDoesNotExist()
         val inDialog = hasAnyAncestor(isDialog())
         val room = rule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange) and inDialog).getUnclippedBoundsInRoot()
-        val shown = listOf("Name or nickname", "No pronouns", "she/her", "he/him", "they/them", "any pronouns", "Other")
+        val shown = listOf("Name or nickname", "None", "she/her", "he/him", "they/them", "Any", "Other")
         shown.forEach { label ->
             val node = rule.onNode(hasText(label) and inDialog).getUnclippedBoundsInRoot()
             assertTrue("$label: $node within $room", node.top >= room.top && node.bottom <= room.bottom)

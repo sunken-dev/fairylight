@@ -339,14 +339,16 @@
     <string name="profile_name">Name or nickname</string>
     <string name="profile_name_hint">Doesn\'t have to be your real name. Only the team sees it.</string>
     <string name="profile_pronouns">Pronouns (optional)</string>
-    <string name="profile_pronouns_none">No pronouns</string>
+    <string name="profile_pronouns_none">None</string>
+    <string name="profile_pronouns_any">Any</string>
+    <!-- What the team reads after choosing "Any". -->
+    <string name="profile_pronouns_any_shown">any pronouns</string>
     <string name="profile_pronouns_other">Other</string>
     <string name="profile_pronouns_own">Your pronouns</string>
     <string-array name="pronoun_presets">
         <item>she/her</item>
         <item>he/him</item>
         <item>they/them</item>
-        <item>any pronouns</item>
     </string-array>
     <string name="settings_profile">Your name</string>
     <string name="settings_profile_unset">Not set. Used for team reports.</string>

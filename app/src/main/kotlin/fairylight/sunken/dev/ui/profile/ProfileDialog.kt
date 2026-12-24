@@ -29,7 +29,8 @@ import fairylight.sunken.dev.profile.UserProfile
 /** Name (any nickname) and optional pronouns, shown to the team with reports and calls. */
 @Composable
 fun ProfileDialog(initial: UserProfile?, onSave: (UserProfile) -> Unit, onDismiss: (() -> Unit)?) {
-    val presets = stringArrayResource(R.array.pronoun_presets).toList()
+    val any = stringResource(R.string.profile_pronouns_any_shown)
+    val presets = stringArrayResource(R.array.pronoun_presets).toList() + any
     var name by rememberSaveable { mutableStateOf(typedName(initial?.name.orEmpty())) }
     val initialChoice = when (val p = initial?.pronouns) {
         null -> NONE
@@ -60,11 +61,12 @@ fun ProfileDialog(initial: UserProfile?, onSave: (UserProfile) -> Unit, onDismis
                 )
                 Text(stringResource(R.string.profile_pronouns), style = MaterialTheme.typography.titleSmall)
                 val none = stringResource(R.string.profile_pronouns_none)
+                val anyLabel = stringResource(R.string.profile_pronouns_any)
                 val own = stringResource(R.string.profile_pronouns_other)
                 ChoiceChips(
                     options = listOf(NONE) + presets + OTHER,
                     selected = choice,
-                    label = { when (it) { NONE -> none; OTHER -> own; else -> it } },
+                    label = { when (it) { NONE -> none; any -> anyLabel; OTHER -> own; else -> it } },
                     onSelect = { choice = it },
                     grid = true,
                 )

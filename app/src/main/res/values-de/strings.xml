@@ -338,14 +338,15 @@
     <string name="profile_name">Name oder Spitzname</string>
     <string name="profile_name_hint">Muss nicht dein echter Name sein. Nur das Team sieht ihn.</string>
     <string name="profile_pronouns">Pronomen (optional)</string>
-    <string name="profile_pronouns_none">Keine Pronomen</string>
+    <string name="profile_pronouns_none">Keine</string>
+    <string name="profile_pronouns_any">Alle</string>
+    <string name="profile_pronouns_any_shown">alle Pronomen</string>
     <string name="profile_pronouns_other">Andere</string>
     <string name="profile_pronouns_own">Deine Pronomen</string>
     <string-array name="pronoun_presets">
         <item>sie/ihr</item>
         <item>er/ihm</item>
         <item>they/them</item>
-        <item>alle Pronomen</item>
     </string-array>
     <string name="settings_profile">Dein Name</string>
     <string name="settings_profile_unset">Nicht festgelegt. Für Team-Meldungen.</string>
