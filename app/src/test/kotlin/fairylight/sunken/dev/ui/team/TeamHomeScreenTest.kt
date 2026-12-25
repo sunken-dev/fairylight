@@ -440,8 +440,7 @@ class TeamHomeScreenTest {
         )
 
         rule.onAllNodes(probablyNotTonight).assertCountEquals(1)
-        rule.onAllNodesWithText("Resolved").assertCountEquals(2)
-        rule.onAllNodesWithText("Resolved")[0].performClick()
+        rule.onNodeWithText("Resolved").performScrollTo().performClick()
         assertEquals(listOf(MessageId(1)), resolved)
     }
 
@@ -677,13 +676,13 @@ class TeamHomeScreenTest {
     fun the_mute_countdown_counts_down_every_second() {
         rule.mainClock.autoAdvance = false
         show(TeamUi.EMPTY.copy(alerts = listOf(alert()), monoNow = now, wallNow = now, muted = mapOf(MessageId(1) to now + 41_200)))
-        rule.onAllNodesWithText("Muted here · 0:42", useUnmergedTree = true).onFirst().assertExists()
+        rule.onAllNodesWithText("0:42", useUnmergedTree = true).onFirst().assertExists()
 
         rule.mainClock.advanceTimeBy(1_200)
-        rule.onAllNodesWithText("Muted here · 0:41", useUnmergedTree = true).onFirst().assertExists()
+        rule.onAllNodesWithText("0:41", useUnmergedTree = true).onFirst().assertExists()
 
         rule.mainClock.advanceTimeBy(10_000)
-        rule.onAllNodesWithText("Muted here · 0:31", useUnmergedTree = true).onFirst().assertExists()
+        rule.onAllNodesWithText("0:31", useUnmergedTree = true).onFirst().assertExists()
     }
 
     @Test
@@ -741,12 +740,35 @@ class TeamHomeScreenTest {
     @Test
     @Config(qualifiers = "w360dp-h780dp")
     fun alert_buttons_show_their_whole_label_on_a_narrow_phone() {
-        show(TeamUi.EMPTY.copy(alerts = listOf(alert()), monoNow = now), TeamActions(find = {}))
+        show(TeamUi.EMPTY.copy(alerts = listOf(alert()), monoNow = now, ringingHere = MessageId(1)), TeamActions(find = {}))
         val coming = rule.onNodeWithText("I'm coming").getBoundsInRoot()
         val find = rule.onNodeWithText("Find").getBoundsInRoot()
-        val resolved = rule.onNodeWithText("Resolved").getBoundsInRoot()
-        assertTrue("the main action has a row of its own", coming.bottom <= find.top && coming.bottom <= resolved.top)
-        assertTrue("the main action spans the card", coming.width >= (resolved.right - find.left) - 1.dp)
+        val mute = rule.onNodeWithContentDescription("Mute 1 min").getBoundsInRoot()
+        assertTrue("the main action has a row of its own", coming.bottom <= find.top && coming.bottom <= mute.top)
+        assertTrue("find $find beside mute $mute", find.right <= mute.left && mute.top < find.bottom)
+        assertTrue("the main action spans the card", coming.width >= (mute.right - find.left) - 1.dp)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h2400dp")
+    fun an_alert_can_be_resolved_only_once_someone_is_coming() {
+        var ui by mutableStateOf(TeamUi.EMPTY.copy(alerts = listOf(alert()), monoNow = now, wallNow = now))
+        rule.setContent { FairylightTheme { TeamHomeScreen(team = team, deviceSecure = true, ui = ui, actions = TeamActions(find = {}), onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {}) } }
+        rule.onNodeWithText("Resolved").assertDoesNotExist()
+
+        ui = ui.copy(alerts = listOf(alert(TeamAlertPhase.COMING)))
+
+        rule.onNodeWithText("Resolved").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h2400dp")
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun an_open_alert_shows_its_place_larger_than_a_closed_one() {
+        show(TeamUi.EMPTY.copy(alerts = listOf(alert(), alert(TeamAlertPhase.RESOLVED).copy(id = MessageId(2), zone = ZoneId(1))), monoNow = now, wallNow = now))
+        val height = { text: String -> rule.onNode(hasText(text) and isPlaced, useUnmergedTree = true).getBoundsInRoot().height }
+
+        assertTrue("${height("Bar")} > ${height("Garden")}", height("Bar") > height("Garden"))
     }
 
     @Test
@@ -755,8 +777,7 @@ class TeamHomeScreenTest {
         val coming = mutableListOf<MessageId>()
         val call = alert().copy(teammate = "Kim", heardAtMillis = now - minute)
         show(TeamUi.EMPTY.copy(alerts = listOf(call), monoNow = now), TeamActions(imComing = { coming += it }))
-        rule.onNodeWithText("Kim needs backup · Bar").assertIsDisplayed()
-        rule.onNodeWithText("Nobody is coming yet.").assertIsDisplayed()
+        rule.onNode(hasText("Bar") and hasText("Kim needs backup · Nobody is coming yet.")).assertIsDisplayed()
         rule.onNodeWithText("I'm coming").performClick()
         assertEquals(listOf(MessageId(1)), coming)
     }
@@ -814,12 +835,12 @@ class TeamHomeScreenTest {
 
     @Test
     fun the_tour_offers_no_find_on_a_ringing_call() {
-        showTour(TeamUi.EMPTY.copy(alerts = listOf(alert()), monoNow = now))
+        showTour(TeamUi.EMPTY.copy(alerts = listOf(alert()), monoNow = now, ringingHere = MessageId(1)))
 
         val coming = rule.onNodeWithText("I'm coming").performScrollTo().assertIsDisplayed().getBoundsInRoot()
-        val resolved = rule.onNodeWithText("Resolved").performScrollTo().assertIsDisplayed().getBoundsInRoot()
+        val mute = rule.onNodeWithContentDescription("Mute 1 min").performScrollTo().assertIsDisplayed().getBoundsInRoot()
         rule.onNodeWithText("Find").assertDoesNotExist()
-        assertTrue("Resolved spans the card alone: $resolved, $coming", resolved.width >= coming.width - 1.dp)
+        assertTrue("Mute spans the card alone: $mute, $coming", mute.width >= coming.width - 1.dp)
     }
 
     @Test

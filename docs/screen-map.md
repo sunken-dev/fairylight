@@ -237,8 +237,8 @@ The default tab. It shows alert cards, "Your zone: …", the buttons "Report" an
 | "Change" (beside "Your zone") | [Dialog: Where are you now?](#dialog-where-are-you-now) |  |
 | "Find" on an open alert card | [Find the person](#find-the-person) | Alerts of others only; not in the tour |
 | "I'm coming" | The same tab. The card shows "You are coming." | Urgent alerts only |
-| "Resolved" | The same tab. The card moves under "Earlier". A snackbar "Marked as resolved." offers "Undo". |  |
-| "Mute 1 min" | The same tab. The card shows "Muted here". | Only where this phone rings |
+| "Resolved" | The same tab. The card moves under "Earlier". A snackbar "Marked as resolved." offers "Undo". | Someone is coming, or the alert came without an event code |
+| "Mute 1 min" | The same tab. The button turns into a muted icon with the time left. | Only where this phone rings |
 | "Found" on a "Missing: …" card | The same tab. A snackbar "Marked as found." offers "Undo". | Missing persons on |
 | Filter chips, tap a report card | The same tab, filtered or folded |  |
 | "Remove" beside a message under "Shown to guests" | [Dialog: Remove from all guest phones?](#dialog-remove-from-all-guest-phones) | A message to all guests is showing; it stands below open alerts |

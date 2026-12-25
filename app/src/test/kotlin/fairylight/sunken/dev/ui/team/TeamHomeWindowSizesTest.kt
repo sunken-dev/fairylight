@@ -309,7 +309,7 @@ class TeamHomeWindowSizesTest {
 
     private fun assertAlertsInReach() {
         assertEveryTextOnScreenInReach()
-        listOf("No screen lock", "Your zone", "Bar", "Nobody coming", "I'm coming", "Find", "Resolved", "Missing: Alex", "Found", "Shown to guests", "Bar closes at 2", "Remove", "Earlier", "Stage", "Cellar")
+        listOf("No screen lock", "Your zone", "Bar", "Nobody coming", "I'm coming", "Find", "Missing: Alex", "Found", "Shown to guests", "Bar closes at 2", "Remove", "Earlier", "Stage", "Cellar")
             .forEach { assertReachable(it, substring = true) }
         assertInFullView("Report")
         assertInFullView("Alert the team")

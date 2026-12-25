@@ -38,6 +38,7 @@ import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 
 /** Every feed card is outlined so it stands apart from the night background; urgent ones in the alarm colour. */
@@ -78,6 +79,7 @@ internal fun FeedCardLayout(
     third: String?,
     modifier: Modifier = Modifier,
     urgent: Boolean = false,
+    titleStyle: TextStyle = MaterialTheme.typography.titleMedium,
     /** Instead of [second] and [third]: one text in their place. */
     body: String? = null,
     /** False when [modifier] already makes the whole card one item for screen readers. */
@@ -125,7 +127,6 @@ internal fun FeedCardLayout(
             Row(if (textsAsOneItem) Modifier.semantics(mergeDescendants = true) { heading() } else Modifier, verticalAlignment = Alignment.Top) {
                 KindBadge(icon, urgent, if (dimmed) Modifier.alpha(DIMMED_ALPHA) else Modifier)
                 Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                    val titleStyle = MaterialTheme.typography.titleMedium
                     val lineStyle = MaterialTheme.typography.bodyMedium
                     // Each line is at least as tall as its style's line, whatever it contains (empty, emoji, ...).
                     val density = LocalDensity.current
