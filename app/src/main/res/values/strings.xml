@@ -280,7 +280,7 @@
     <string name="call_team_title">Alert the team</string>
     <string name="call_team_send">Alert now</string>
     <string name="team_call_mine">You alerted the team</string>
-    <string name="team_call_waiting">Nobody is coming yet.</string>
+    <string name="team_call_waiting">Nobody coming yet.</string>
     <string name="team_call_coming_by">%1$s is coming.</string>
     <string name="alert_zone_unknown">Zone unknown</string>
     <string name="just_now">just now</string>
@@ -289,6 +289,7 @@
         <item quantity="other">%d min ago</item>
     </plurals>
     <string name="alert_guest_number">Wristband number %1$s</string>
+    <string name="alert_guest_number_short">Wristband %1$s</string>
     <string name="alert_guest_name">Name: %1$s (not checked)</string>
     <string name="alert_state_probably_not_tonight">Probably not from tonight</string>
     <string name="alert_no_code">Sent without an event code. It may not be from tonight.</string>

@@ -22,6 +22,10 @@ val ColderBlue = Color(0xFF9FCDF2)
 /** The "I'm okay now" button's text on the green "coming" card: a calm green that reads on every status card (see ContrastTest). */
 val OkayGreen = Color(0xFF9ED7A3)
 
+/** An open alert's card and the quieter buttons on it; text on both is the scheme's onErrorContainer (see ContrastTest). */
+val AlarmContainer = Color(0xFF5A1B19)
+val AlarmButton = Color(0xFF713634)
+
 val ReadyContainer = Color(0xFF1E4A2B)
 val ReadyContent = Color(0xFFD7F5DD)
 

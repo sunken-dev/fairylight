@@ -632,7 +632,7 @@ class TeamHomeScreenTest {
         show(TeamUi.EMPTY.copy(alerts = listOf(alert(guest = "17")), monoNow = now, wallNow = now), TeamActions(imComing = { coming += it }))
         rule.onNodeWithText("Bar").assertIsDisplayed()
         rule.onNodeWithText(clockTime(now - 5 * minute)).assertIsDisplayed()
-        rule.onNodeWithText("Wristband number 17", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("Wristband 17", substring = true).assertIsDisplayed()
         rule.onNodeWithText("I'm coming").performClick()
         assertEquals(listOf(MessageId(1)), coming)
     }
@@ -740,15 +740,85 @@ class TeamHomeScreenTest {
     }
 
     @Test
-    @Config(qualifiers = "w360dp-h780dp")
-    fun alert_buttons_show_their_whole_label_on_a_narrow_phone() {
+    @Config(qualifiers = "de-w360dp-h780dp")
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun the_alert_buttons_stand_in_one_row_on_a_narrow_phone_with_coming_the_widest() {
         show(TeamUi.EMPTY.copy(alerts = listOf(alert()), monoNow = now, ringingHere = MessageId(1)), TeamActions(find = {}))
-        val coming = rule.onNodeWithText("I'm coming").getBoundsInRoot()
+        val coming = rule.onNodeWithText("Ich komme").assertIsDisplayed().getBoundsInRoot()
+        val find = rule.onNodeWithText("Finden").assertIsDisplayed().getBoundsInRoot()
+        val mute = rule.onNodeWithContentDescription("1 Min. stumm").assertIsDisplayed().getBoundsInRoot()
+
+        assertTrue("one row: $coming, $find, $mute", coming.right <= find.left && find.right <= mute.left && mute.top < coming.bottom && find.top < coming.bottom)
+        assertTrue("coming is the widest: $coming, $find, $mute", coming.width > find.width && coming.width > mute.width)
+        assertNotCut("Ich komme")
+        assertNotCut("Finden")
+    }
+
+    @Test
+    @Config(qualifiers = "de-w360dp-h2400dp")
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun the_alert_buttons_wrap_whole_with_large_text() {
+        largeText {
+            TeamHomeScreen(
+                team = team, deviceSecure = true, ui = TeamUi.EMPTY.copy(alerts = listOf(alert()), monoNow = now, ringingHere = MessageId(1)), actions = TeamActions(find = {}),
+                onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {},
+            )
+        }
+
+        listOf("Ich komme", "Finden").forEach { label ->
+            val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+            rule.onAllNodesWithText(label, useUnmergedTree = true).fetchSemanticsNodes().single { it.layoutInfo.isPlaced }
+                .config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action!!.invoke(layouts)
+            assertEquals("'$label' on one line", 1, layouts.single().lineCount)
+            assertNotCut(label)
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun an_alert_box_keeps_its_height_when_someone_answers() {
+        val message = listOf(fairylight.core.ShownPublicAlert(MessageId(5), now, "Bar closes at 2"))
+        var ui by mutableStateOf(TeamUi.EMPTY.copy(alerts = listOf(alert(TeamAlertPhase.RECEIVED, guest = "0427").copy(heardAtMillis = now)), monoNow = now, wallNow = now, ringingHere = MessageId(1), publicAlerts = message))
+        rule.setContent { FairylightTheme { TeamHomeScreen(team = team, deviceSecure = true, ui = ui, actions = TeamActions(find = {}), onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {}) } }
+        rule.onNodeWithText("Nobody coming yet · Wristband 0427", substring = true).assertIsDisplayed()
+        val before = rule.onNode(hasText("Bar closes at 2") and isPlaced).getBoundsInRoot().top
+
+        ui = ui.copy(alerts = listOf(alert(TeamAlertPhase.COMING, guest = "0427", comingIsMe = true).copy(heardAtMillis = now)), ringingHere = null)
+        rule.waitForIdle()
+
+        assertEquals(before.value, rule.onNode(hasText("Bar closes at 2") and isPlaced).getBoundsInRoot().top.value, 0.5f)
+        assertTrue("a low box: $before", before < 235.dp)
         val find = rule.onNodeWithText("Find").getBoundsInRoot()
-        val mute = rule.onNodeWithContentDescription("Mute 1 min").getBoundsInRoot()
-        assertTrue("the main action has a row of its own", coming.bottom <= find.top && coming.bottom <= mute.top)
-        assertTrue("find $find beside mute $mute", find.right <= mute.left && mute.top < find.bottom)
-        assertTrue("the main action spans the card", coming.width >= (mute.right - find.left) - 1.dp)
+        val resolved = rule.onNodeWithText("Resolved").getBoundsInRoot()
+        assertTrue("find $find beside resolved $resolved", find.right <= resolved.left && find.top == resolved.top)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun found_stands_beside_a_missing_person() {
+        val person = fairylight.core.team.MissingPerson(MessageId(9), "Alex", "Red jacket", "Sam", now - minute)
+        show(TeamUi.EMPTY.copy(monoNow = now, wallNow = now, missing = listOf(person)))
+
+        val name = rule.onNode(hasText("Missing: Alex") and isPlaced, useUnmergedTree = true).getBoundsInRoot()
+        val found = rule.onNodeWithText("Found").assertIsDisplayed().getBoundsInRoot()
+        assertTrue("$found beside $name", found.left >= name.right)
+        rule.onNode(hasText("Reported by Sam · ${clockTime(now - minute)}")).assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w850dp-h400dp-land")
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun held_sideways_open_alerts_are_as_wide_as_the_list() {
+        val person = fairylight.core.team.MissingPerson(MessageId(9), "Alex", "", "Sam", now - minute)
+        val message = listOf(fairylight.core.ShownPublicAlert(MessageId(5), now, "Bar closes at 2"))
+        show(TeamUi.EMPTY.copy(alerts = listOf(alert()), monoNow = now, wallNow = now, missing = listOf(person), publicAlerts = message))
+
+        val found = rule.onNode(hasText("Found") and isPlaced).performScrollTo().getUnclippedBoundsInRoot().right
+        rule.onNode(hasScrollToIndexAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).performScrollToNode(hasText("Bar closes at 2"))
+        val remove = rule.onNode(hasContentDescription("Remove “Bar closes at 2”") and isPlaced).getUnclippedBoundsInRoot().right
+        assertTrue("the same edge, but for the buttons' own padding: $found, $remove", kotlin.math.abs((found - remove).value) <= 8f)
     }
 
     @Test
@@ -774,26 +844,12 @@ class TeamHomeScreenTest {
     }
 
     @Test
-    @Config(qualifiers = "w850dp-h400dp-land")
-    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
-    fun held_sideways_open_alerts_are_as_wide_as_the_list() {
-        val person = fairylight.core.team.MissingPerson(MessageId(9), "Alex", "", "Sam", now - minute)
-        val message = listOf(fairylight.core.ShownPublicAlert(MessageId(5), now, "Bar closes at 2"))
-        show(TeamUi.EMPTY.copy(alerts = listOf(alert()), monoNow = now, wallNow = now, missing = listOf(person), publicAlerts = message))
-
-        val found = rule.onNode(hasText("Found") and isPlaced).performScrollTo().getUnclippedBoundsInRoot().right
-        rule.onNode(hasScrollToIndexAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).performScrollToNode(hasText("Bar closes at 2"))
-        val remove = rule.onNode(hasContentDescription("Remove “Bar closes at 2”") and isPlaced).getUnclippedBoundsInRoot().right
-        assertTrue("the same edge, but for the buttons' own padding: $found, $remove", kotlin.math.abs((found - remove).value) <= 8f)
-    }
-
-    @Test
     @Config(qualifiers = "w411dp-h2400dp")
     fun a_teammate_call_names_the_caller_and_can_be_answered() {
         val coming = mutableListOf<MessageId>()
         val call = alert().copy(teammate = "Kim", heardAtMillis = now - minute)
         show(TeamUi.EMPTY.copy(alerts = listOf(call), monoNow = now), TeamActions(imComing = { coming += it }))
-        rule.onNode(hasText("Bar") and hasText("Kim needs backup · Nobody is coming yet.")).assertIsDisplayed()
+        rule.onNode(hasText("Bar") and hasText("Kim needs backup · Nobody coming yet.")).assertIsDisplayed()
         rule.onNodeWithText("I'm coming").performClick()
         assertEquals(listOf(MessageId(1)), coming)
     }
@@ -856,7 +912,7 @@ class TeamHomeScreenTest {
         val coming = rule.onNodeWithText("I'm coming").performScrollTo().assertIsDisplayed().getBoundsInRoot()
         val mute = rule.onNodeWithContentDescription("Mute 1 min").performScrollTo().assertIsDisplayed().getBoundsInRoot()
         rule.onNodeWithText("Find").assertDoesNotExist()
-        assertTrue("Mute spans the card alone: $mute, $coming", mute.width >= coming.width - 1.dp)
+        assertTrue("one row: $coming, $mute", coming.right <= mute.left && mute.top < coming.bottom)
     }
 
     @Test

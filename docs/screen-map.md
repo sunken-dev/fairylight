@@ -238,7 +238,7 @@ The default tab. It shows open alerts first, then one list of closed alerts, rep
 | "Find" on an open alert card | [Find the person](#find-the-person) | Alerts of others only; not in the tour |
 | "I'm coming" | The same tab. The card shows "You are coming." | Urgent alerts only |
 | "Resolved" | The same tab. The card moves into the list. A snackbar "Marked as resolved." offers "Undo". | Someone is coming, or the alert came without an event code |
-| "Mute 1 min" | The same tab. The button turns into a muted icon with the time left. | Only where this phone rings |
+| Crossed-out bell ("Mute 1 min") | The same tab. The bell shows the time left. | Only where this phone rings |
 | "Found" on a "Missing: …" card | The same tab. A snackbar "Marked as found." offers "Undo". | Missing persons on |
 | Icon "Filter" (top right) | A menu with "All", "Alerts", "Reports" and "Guests" | Something is listed below the open alerts; "Guests" only when the event allows messages to all guests |
 | Chip of the active filter | The same tab, showing everything again | A filter is active |

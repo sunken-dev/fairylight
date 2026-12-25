@@ -35,6 +35,8 @@ class ContrastTest {
             "surfaceContainerHighest" to (s.onSurface to s.surfaceContainerHighest),
             "error" to (s.onError to s.error),
             "errorContainer" to (s.onErrorContainer to s.errorContainer),
+            "alarm" to (s.onErrorContainer to AlarmContainer),
+            "alarmButton" to (s.onErrorContainer to AlarmButton),
             "practiceBanner" to (PracticeBannerContent to PracticeBannerContainer),
             "readyBanner" to (ReadyContent to ReadyContainer),
         )

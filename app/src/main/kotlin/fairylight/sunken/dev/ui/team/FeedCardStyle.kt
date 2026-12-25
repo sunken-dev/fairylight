@@ -19,7 +19,12 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.FlowRowScope
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.padding
@@ -34,35 +39,41 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.material3.ButtonColors
+import androidx.compose.material3.Button
+import androidx.compose.ui.text.style.TextAlign
+import fairylight.sunken.dev.ui.theme.AlarmButton
+import fairylight.sunken.dev.ui.theme.AlarmContainer
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 
-/** Every feed card is outlined so it stands apart from the night background; urgent ones in the alarm colour. */
+/** Feed cards are outlined so they stand apart from the night background; urgent ones stand out by their colour alone. */
 @Composable
-internal fun feedCardBorder(urgent: Boolean) = BorderStroke(
-    1.dp,
-    if (urgent) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outlineVariant,
-)
+internal fun feedCardBorder(urgent: Boolean) = if (urgent) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
 
-/** The main button on an urgent (red) card: in the card's own alarm colours rather than the app's lavender. */
+/** The buttons below a card's text: in one row while every label fits on one line, otherwise wrapped below each other. */
 @Composable
-internal fun urgentButtonColors(): ButtonColors = ButtonDefaults.buttonColors(
-    containerColor = MaterialTheme.colorScheme.error,
-    contentColor = MaterialTheme.colorScheme.onError,
-)
+internal fun CardButtons(content: @Composable FlowRowScope.() -> Unit) {
+    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically, content = content)
+}
 
-/** Secondary buttons on an urgent card: outlined in the card's text colour. */
+/** A card's button; [main]: the one thing to do now, in the card's strongest colour. */
 @Composable
-internal fun urgentOutlinedColors(): ButtonColors = ButtonDefaults.outlinedButtonColors(
-    contentColor = MaterialTheme.colorScheme.onErrorContainer,
-)
-
-@Composable
-internal fun urgentOutlinedBorder() = BorderStroke(1.dp, MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.6f))
+internal fun CardButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, urgent: Boolean = false, main: Boolean = false) {
+    val scheme = MaterialTheme.colorScheme
+    val colors = when {
+        urgent && main -> ButtonDefaults.buttonColors(scheme.error, scheme.onError)
+        urgent -> ButtonDefaults.buttonColors(AlarmButton, scheme.onErrorContainer)
+        main -> ButtonDefaults.buttonColors(scheme.primaryContainer, scheme.onPrimaryContainer)
+        else -> ButtonDefaults.buttonColors(scheme.surfaceContainerHighest, scheme.onSurface)
+    }
+    Button(onClick = onClick, colors = colors, contentPadding = PaddingValues(horizontal = 16.dp), modifier = modifier.heightIn(min = 44.dp)) {
+        // As wide as its whole label at least, so a row that is too narrow wraps between buttons, not inside one.
+        Text(label, textAlign = TextAlign.Center, modifier = Modifier.width(IntrinsicSize.Max))
+    }
+}
 
 /**
  * Every item in the alert list has the same shape: the kind's icon, a title with the time at the
@@ -86,7 +97,7 @@ internal fun FeedCardLayout(
     textsAsOneItem: Boolean = true,
     /** A card most likely not from this event: muted colours and a state TalkBack announces. */
     dimmed: Boolean = false,
-    container: Color = if (dimmed) MaterialTheme.colorScheme.surface else if (urgent) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceContainer,
+    container: Color = if (dimmed) MaterialTheme.colorScheme.surface else if (urgent) AlarmContainer else MaterialTheme.colorScheme.surfaceContainer,
     content: Color = if (dimmed) MaterialTheme.colorScheme.onSurfaceVariant else if (urgent) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSurface,
     actions: (@Composable ColumnScope.() -> Unit)? = null,
     /** Makes the whole card one tap target; its tap effect follows the card's rounded shape. */
@@ -120,7 +131,7 @@ internal fun FeedCardLayout(
         colors = CardDefaults.cardColors(containerColor = container, contentColor = content),
     ) {
         Column(
-            (if (reducedMotion) Modifier else Modifier.animateContentSize()).padding(16.dp),
+            (if (reducedMotion) Modifier else Modifier.animateContentSize()).padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             // The texts are read as one item; the buttons stay separate actions.

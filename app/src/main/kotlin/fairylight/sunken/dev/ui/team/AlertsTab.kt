@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -40,10 +39,8 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -78,6 +75,7 @@ import fairylight.core.event.TeamCode
 import fairylight.core.team.TeamAlert
 import fairylight.core.team.TeamAlertPhase
 import fairylight.sunken.dev.R
+import fairylight.sunken.dev.ui.theme.AlarmButton
 import fairylight.sunken.dev.ui.theme.LocalReducedMotion
 
 /** One list of everything the team needs to act on or know (spec: Alerts tab): open calls first, then sightings and closed calls by time. */
@@ -321,21 +319,31 @@ private fun AlertCard(team: TeamCode, wallOffset: Long, monoNow: Long, alert: Te
     val open = alert.open
     val urgent = alert.rings
     val toAnswer = open && !alert.mine
-    val guest = alert.guest?.let {
-        stringResource(if (isWristNumber(team.event.identity, it)) R.string.alert_guest_number else R.string.alert_guest_name, it)
-    }
     val noCode = if (alert.hasEventCode) null else stringResource(R.string.alert_no_code)
+    // One line says it all on an open alert, unless there is the missing event code to explain.
+    val oneLine = toAnswer && noCode == null
+    val guest = alert.guest?.let {
+        val number = if (oneLine) R.string.alert_guest_number_short else R.string.alert_guest_number
+        stringResource(if (isWristNumber(team.event.identity, it)) number else R.string.alert_guest_name, it)
+    }
+    val guestBesideState = guest.takeIf { oneLine }
     FeedCardLayout(
         icon = painterResource(if (alert.teammate != null) R.drawable.ic_kind_backup else R.drawable.ic_kind_help),
         // Someone has to go there: the place stands out, and who calls is said below it.
         title = if (toAnswer) zoneName(team.event, alert.zone) else alertTitle(team, alert),
         titleStyle = if (toAnswer) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleMedium,
         time = clockTime(alert.heardAtMillis + wallOffset),
-        second = listOfNotNull(
-            alert.teammate?.takeIf { toAnswer }?.let { stringResource(R.string.ringing_title_team, it) },
-            phaseText(alert, monoNow),
-        ).joinToString(" · "),
-        third = listOfNotNull(guest, noCode).joinToString(" · "),
+        second = if (toAnswer) {
+            val state = phaseText(alert, monoNow)
+            listOfNotNull(
+                alert.teammate?.let { stringResource(R.string.ringing_title_team, it) },
+                if (guestBesideState != null) state.removeSuffix(".") else state,
+                guestBesideState,
+            ).joinToString(" · ")
+        } else {
+            phaseText(alert, monoNow)
+        },
+        third = listOfNotNull(guest.takeIf { guestBesideState == null }, noCode).joinToString(" · "),
         urgent = urgent,
         dimmed = !alert.hasEventCode,
         modifier = if (pending) Modifier.alpha(PENDING_ALPHA) else Modifier,
@@ -345,38 +353,25 @@ private fun AlertCard(team: TeamCode, wallOffset: Long, monoNow: Long, alert: Te
             }
             toAnswer -> {
                 {
-                    // The main action alone at full width, so its label fits on narrow phones. Find only where there
-                    // is a Find screen; Resolved only once someone is coming, or where nobody can answer.
+                    // Find only where there is a Find screen; Resolved only once someone is coming, or where nobody can answer.
                     val find = actions.find
-                    if (urgent) {
-                        Button(onClick = { actions.imComing(alert.id) }, colors = urgentButtonColors(), modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.alert_coming)) }
-                        // Mute only where it changes something: this phone rings for the alert, or it is muted.
-                        val mutable = ringsHere || mutedUntil != null
-                        if (find != null || mutable) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                                if (find != null) {
-                                    OutlinedButton(onClick = { find(alert) }, colors = urgentOutlinedColors(), border = urgentOutlinedBorder(), modifier = Modifier.weight(1f)) { Text(stringResource(R.string.alert_find)) }
-                                }
-                                if (mutable) {
-                                    MuteAction(
-                                        mutedUntil?.let { it - monoNow },
-                                        ringsAgainAt = mutedUntil?.let { clockTime(it + wallOffset) },
-                                        onMute = { actions.mute(alert.id) },
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                }
+                    CardButtons {
+                        if (urgent) {
+                            CardButton(stringResource(R.string.alert_coming), { actions.imComing(alert.id) }, Modifier.weight(1f), urgent = true, main = true)
+                            if (find != null) CardButton(stringResource(R.string.alert_find), { find(alert) }, urgent = true)
+                            // Mute only where it changes something: this phone rings for the alert, or it is muted.
+                            if (ringsHere || mutedUntil != null) {
+                                MuteAction(mutedUntil?.let { it - monoNow }, ringsAgainAt = mutedUntil?.let { clockTime(it + wallOffset) }, onMute = { actions.mute(alert.id) })
                             }
+                        } else {
+                            if (find != null) CardButton(stringResource(R.string.alert_find), { find(alert) }, Modifier.weight(1f), main = true)
+                            CardButton(stringResource(R.string.alert_resolve), { actions.resolve(alert.id) }, Modifier.weight(1f))
                         }
-                    } else {
-                        if (find != null) {
-                            FilledTonalButton(onClick = { find(alert) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.alert_find)) }
-                        }
-                        OutlinedButton(onClick = { actions.resolve(alert.id) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.alert_resolve)) }
                     }
                 }
             }
             open -> {
-                { OutlinedButton(onClick = { actions.resolve(alert.id) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.alert_resolve)) } }
+                { CardButton(stringResource(R.string.alert_resolve), { actions.resolve(alert.id) }, Modifier.fillMaxWidth()) }
             }
             else -> null
         },
@@ -385,12 +380,12 @@ private fun AlertCard(team: TeamCode, wallOffset: Long, monoNow: Long, alert: Te
 
 /**
  * Mutes a ringing alert on this phone only. While muted ([mutedForMillis] not null) the same place
- * shows a muted icon with the time left instead, so the card keeps its size; one live region for both,
+ * shows the time left beside the icon instead; one live region for both,
  * so TalkBack says when the mute starts and ends. TalkBack hears the clock time it rings again
  * ([ringsAgainAt]), which stays the same while muted, not the countdown, which would be read anew at every step.
  */
 @Composable
-private fun MuteAction(mutedForMillis: Long?, ringsAgainAt: String?, onMute: () -> Unit, modifier: Modifier = Modifier) {
+private fun MuteAction(mutedForMillis: Long?, ringsAgainAt: String?, onMute: () -> Unit) {
     val label = stringResource(if (mutedForMillis != null) R.string.alert_muted else R.string.alert_mute)
     val actionLabel = stringResource(R.string.alert_mute_action)
     // Counts down by itself between the updates that bring [mutedForMillis], on each whole second.
@@ -407,7 +402,7 @@ private fun MuteAction(mutedForMillis: Long?, ringsAgainAt: String?, onMute: () 
     val content = MaterialTheme.colorScheme.onErrorContainer
     Box(
         contentAlignment = Alignment.Center,
-        modifier = modifier.heightIn(min = 48.dp).clearAndSetSemantics {
+        modifier = Modifier.heightIn(min = 48.dp).clearAndSetSemantics {
             contentDescription = label
             liveRegion = LiveRegionMode.Polite
             if (ringsAgain != null) {
@@ -418,22 +413,19 @@ private fun MuteAction(mutedForMillis: Long?, ringsAgainAt: String?, onMute: () 
             }
         },
     ) {
-        // Stays laid out while muted, unseen, so the card keeps its height however its label wraps.
-        TextButton(
+        Button(
             onClick = onMute,
             enabled = secondsLeft == null,
-            colors = ButtonDefaults.textButtonColors(contentColor = content),
-            modifier = Modifier.fillMaxWidth().alpha(if (secondsLeft == null) 1f else 0f),
-        ) { Text(label, textAlign = TextAlign.Center) }
-        if (secondsLeft != null) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                val iconSize = with(LocalDensity.current) { 18.sp.toDp() }
-                Icon(painterResource(R.drawable.ic_muted), contentDescription = null, tint = content, modifier = Modifier.size(iconSize))
+            colors = ButtonDefaults.buttonColors(AlarmButton, content, AlarmButton, content),
+            contentPadding = PaddingValues(horizontal = 12.dp),
+            modifier = Modifier.heightIn(min = 44.dp),
+        ) {
+            Icon(painterResource(R.drawable.ic_muted), contentDescription = null, modifier = Modifier.size(with(LocalDensity.current) { 20.sp.toDp() }))
+            if (secondsLeft != null) {
                 Text(
                     "%d:%02d".format(secondsLeft / 60, secondsLeft % 60),
                     style = MaterialTheme.typography.labelLarge.merge(TabularNumbers),
-                    color = content,
-                    modifier = Modifier.padding(start = 8.dp),
+                    modifier = Modifier.padding(start = 6.dp),
                 )
             }
         }
@@ -447,7 +439,7 @@ internal fun KindBadge(icon: Painter, urgent: Boolean, modifier: Modifier = Modi
         shape = MaterialTheme.shapes.medium,
         color = if (urgent) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.secondaryContainer,
         contentColor = if (urgent) MaterialTheme.colorScheme.onError else MaterialTheme.colorScheme.onSecondaryContainer,
-        modifier = modifier.size(44.dp),
+        modifier = modifier.size(40.dp),
     ) {
         Box(contentAlignment = Alignment.Center) { Icon(icon, contentDescription = null) }
     }
@@ -476,6 +468,6 @@ private fun phaseText(alert: TeamAlert, monoNow: Long): String = when {
         alert.comingBy?.let { stringResource(R.string.team_call_coming_by, it) } ?: stringResource(R.string.alert_state_coming)
     alert.teammate != null -> stringResource(R.string.team_call_waiting)
     alert.phase == TeamAlertPhase.NEW -> stringResource(R.string.alert_state_new)
-    alert.phase == TeamAlertPhase.RECEIVED -> stringResource(R.string.alert_state_received)
+    alert.phase == TeamAlertPhase.RECEIVED -> stringResource(R.string.team_call_waiting)
     else -> stringResource(R.string.alert_state_coming)
 }

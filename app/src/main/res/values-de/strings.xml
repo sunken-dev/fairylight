@@ -288,6 +288,7 @@
         <item quantity="other">vor %d Min.</item>
     </plurals>
     <string name="alert_guest_number">Armbandnummer %1$s</string>
+    <string name="alert_guest_number_short">Armband %1$s</string>
     <string name="alert_guest_name">Name: %1$s (nicht geprüft)</string>
     <string name="alert_state_probably_not_tonight">Wahrscheinlich nicht von heute</string>
     <string name="alert_no_code">Ohne Veranstaltungscode gesendet. Vielleicht nicht von heute.</string>
