@@ -25,6 +25,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -62,7 +63,7 @@ internal fun fittingEventName(name: String, fits: (String) -> Boolean): String {
 @Composable
 internal fun TeamTitle(eventName: String) {
     val pattern = stringResource(R.string.team_title_event)
-    val style = MaterialTheme.typography.titleMedium
+    val style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold)
     val measurer = rememberTextMeasurer()
     BoxWithConstraints {
         val room = constraints.maxWidth
@@ -91,11 +92,11 @@ internal fun TitleWithZone(fullTitle: String, zone: String?, onChangeZone: () ->
         title()
         CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.primary) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clearAndSetSemantics {}) {
-                val iconSize = with(LocalDensity.current) { 16.sp.toDp() }
+                val iconSize = with(LocalDensity.current) { 14.sp.toDp() }
                 Icon(Icons.Filled.Place, contentDescription = null, modifier = Modifier.size(iconSize))
                 Text(
                     zone ?: stringResource(R.string.my_zone_set),
-                    style = MaterialTheme.typography.labelLarge,
+                    style = MaterialTheme.typography.labelMedium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false).padding(start = 4.dp),
@@ -109,6 +110,6 @@ internal fun TitleWithZone(fullTitle: String, zone: String?, onChangeZone: () ->
 /** Room for the event's title and the zone below it at any font size, and for the bar's round buttons. */
 @Composable
 internal fun titleWithZoneHeight(): Dp {
-    val lines = with(LocalDensity.current) { MaterialTheme.typography.titleMedium.lineHeight.toDp() + MaterialTheme.typography.labelLarge.lineHeight.toDp() }
+    val lines = with(LocalDensity.current) { MaterialTheme.typography.titleSmall.lineHeight.toDp() + MaterialTheme.typography.labelMedium.lineHeight.toDp() }
     return maxOf(lines, 48.dp) + 4.dp
 }

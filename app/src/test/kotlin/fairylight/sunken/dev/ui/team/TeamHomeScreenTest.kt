@@ -985,7 +985,11 @@ class TeamHomeScreenTest {
 
         val title = rule.onNode(hasText("Team", substring = true) and hasText(" · ", substring = true), useUnmergedTree = true).getUnclippedBoundsInRoot()
         val first = rule.onNode(hasText("Bar closes at 2") and isPlaced).getUnclippedBoundsInRoot()
-        assertTrue("title $title", title.height <= 24.dp)
+        val block = rule.onNodeWithContentDescription("Your zone", substring = true).getUnclippedBoundsInRoot()
+        val profile = rule.onNodeWithContentDescription("Profile", substring = true).getUnclippedBoundsInRoot()
+        assertTrue("title $title", title.height <= 20.dp)
+        assertTrue("title and zone together no taller than the profile icon: $block", block.height <= 36.dp)
+        assertEquals("in one line with the profile", (profile.top + profile.bottom).value / 2, (block.top + block.bottom).value / 2, 1f)
         assertTrue("the list starts right below the bar: $first", first.top <= 80.dp)
     }
 
