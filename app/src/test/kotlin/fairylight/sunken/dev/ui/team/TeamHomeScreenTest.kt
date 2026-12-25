@@ -794,6 +794,42 @@ class TeamHomeScreenTest {
         assertTrue("find $find beside resolved $resolved", find.right <= resolved.left && find.top == resolved.top)
     }
 
+    private fun assertChatBarAsHighAsTheAlertsBar() {
+        val report = rule.onNode(hasText("Report") and hasClickAction()).getUnclippedBoundsInRoot()
+        openChat()
+        val input = rule.onNode(hasText("Message to the team") and hasSetTextAction())
+        val empty = input.getUnclippedBoundsInRoot()
+        assertEquals("input as high as a button's touch area", 48f, empty.height.value, 0.5f)
+        assertEquals("both bars stand on the tabs, so the same middle is the same height", (report.top + report.bottom).value / 2, (empty.top + empty.bottom).value / 2, 0.5f)
+
+        input.performTextInput("On my way")
+
+        assertEquals("typing keeps the height", empty, input.getUnclippedBoundsInRoot())
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun the_chat_bar_is_as_high_as_the_alerts_bar() {
+        show()
+
+        assertChatBarAsHighAsTheAlertsBar()
+    }
+
+    @Test
+    @Config(qualifiers = "w600dp-h891dp")
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun the_chat_bar_is_as_high_as_the_alerts_bar_with_large_text() {
+        rule.setContent {
+            val density = androidx.compose.ui.platform.LocalDensity.current
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(density.density, 1.5f)) {
+                FairylightTheme { TeamHomeScreen(team = team, deviceSecure = true, ui = TeamUi.EMPTY.copy(monoNow = now), onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {}) }
+            }
+        }
+
+        assertChatBarAsHighAsTheAlertsBar()
+    }
+
     @Test
     @Config(qualifiers = "w411dp-h891dp")
     @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)

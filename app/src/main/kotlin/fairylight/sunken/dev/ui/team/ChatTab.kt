@@ -1,5 +1,15 @@
 package fairylight.sunken.dev.ui.team
 
+import kotlin.math.floor
+import kotlin.math.ceil
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import fairylight.sunken.dev.ui.common.StickyBar
 import fairylight.sunken.dev.ui.common.EmptyState
 import androidx.compose.foundation.layout.Arrangement
@@ -24,7 +34,6 @@ import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -368,15 +377,7 @@ internal fun ChatTab(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            OutlinedTextField(
-                value = chat.draft,
-                onValueChange = chat::type,
-                // A label, not a placeholder: it stays once text is typed.
-                label = { Text(stringResource(R.string.team_broadcast_label)) },
-                shape = RoundedCornerShape(24.dp),
-                maxLines = 4,
-                modifier = Modifier.weight(1f).focusRequester(input),
-            )
+            ChatInput(chat.draft, onChange = chat::type, modifier = Modifier.weight(1f).focusRequester(input))
             FilledIconButton(onClick = send, enabled = chat.draft.isNotBlank()) {
                 if (chat.editing != null) {
                     Icon(Icons.Filled.Check, contentDescription = stringResource(R.string.chat_edit_save))
@@ -390,6 +391,57 @@ internal fun ChatTab(
     }
     }
 }
+
+/** The message field: one line is as high as a button, so the bar is as high as the one on Alerts; it grows up to four lines. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ChatInput(text: String, onChange: (String) -> Unit, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    val style = MaterialTheme.typography.bodyLarge.copy(color = scheme.onSurface)
+    // In proportion to the letters, as text is laid out: large text scales a bigger sp value less than a smaller one.
+    // Whole pixels, rounded down: the field's least height makes up for the rest.
+    val padding = with(LocalDensity.current) {
+        val line = ceil(style.fontSize.toPx() * (style.lineHeight.value / style.fontSize.value))
+        floor((INPUT_HEIGHT.toPx() - line) / 2).toDp()
+    }
+    val interactions = remember { MutableInteractionSource() }
+    BasicTextField(
+        value = text,
+        onValueChange = onChange,
+        textStyle = style,
+        maxLines = 4,
+        cursorBrush = SolidColor(scheme.primary),
+        interactionSource = interactions,
+        modifier = modifier.heightIn(min = INPUT_HEIGHT),
+        decorationBox = { field ->
+            OutlinedTextFieldDefaults.DecorationBox(
+                value = text,
+                innerTextField = {
+                    Box {
+                        // Stays once text is typed, undrawn, so screen readers still hear what the field is for.
+                        Text(
+                            stringResource(R.string.team_broadcast_label),
+                            style = style,
+                            color = scheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.drawWithContent { if (text.isEmpty()) drawContent() },
+                        )
+                        field()
+                    }
+                },
+                enabled = true,
+                singleLine = false,
+                visualTransformation = VisualTransformation.None,
+                interactionSource = interactions,
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = padding.coerceAtLeast(4.dp)),
+                container = { OutlinedTextFieldDefaults.Container(enabled = true, isError = false, interactionSource = interactions, shape = RoundedCornerShape(24.dp)) },
+            )
+        },
+    )
+}
+
+private val INPUT_HEIGHT = 48.dp
 
 /**
  * How long the announcer line stays silent before a message: well beyond the 100 ms over which

@@ -386,8 +386,9 @@ class TeamHomeWindowSizesTest {
     }
 
     private fun assertChatInReach() {
-        assertEveryTextOnScreenInReach()
+        // Before anything scrolls: the chat opens at the newest message.
         assertInFullView("Newest message")
+        assertEveryTextOnScreenInReach()
         assertInFullView("Message to the team")
         listOf("No screen lock", "Oldest message").forEach { assertReachable(it, substring = true) }
     }
