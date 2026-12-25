@@ -1,5 +1,7 @@
 package fairylight.sunken.dev.ui.team
 
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.ui.text.TextStyle
 import kotlin.math.floor
 import kotlin.math.ceil
 import androidx.compose.ui.text.input.VisualTransformation
@@ -398,11 +400,13 @@ internal fun ChatTab(
 private fun ChatInput(text: String, onChange: (String) -> Unit, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
     val style = MaterialTheme.typography.bodyLarge.copy(color = scheme.onSurface)
-    // In proportion to the letters, as text is laid out: large text scales a bigger sp value less than a smaller one.
-    // Whole pixels, rounded down: the field's least height makes up for the rest.
-    val padding = with(LocalDensity.current) {
-        val line = ceil(style.fontSize.toPx() * (style.lineHeight.value / style.fontSize.value))
-        floor((INPUT_HEIGHT.toPx() - line) / 2).toDp()
+    val buttonLabel = MaterialTheme.typography.labelLarge
+    val (height, padding) = with(LocalDensity.current) {
+        // In proportion to the letters, as text is laid out: large text scales a bigger sp value less than a smaller one.
+        fun line(style: TextStyle) = ceil(style.fontSize.toPx() * (style.lineHeight.value / style.fontSize.value))
+        val height = maxOf(LEAST_INPUT_HEIGHT.toPx(), line(buttonLabel) + ButtonDefaults.ContentPadding.run { calculateTopPadding() + calculateBottomPadding() }.toPx())
+        // Whole pixels, rounded down: the field's least height makes up for the rest.
+        height.toDp() to floor((height - maxOf(line(style), LEAST_LINE_HEIGHT.toPx())) / 2).toDp()
     }
     val interactions = remember { MutableInteractionSource() }
     BasicTextField(
@@ -412,12 +416,12 @@ private fun ChatInput(text: String, onChange: (String) -> Unit, modifier: Modifi
         maxLines = 4,
         cursorBrush = SolidColor(scheme.primary),
         interactionSource = interactions,
-        modifier = modifier.heightIn(min = INPUT_HEIGHT),
+        modifier = modifier.heightIn(min = height),
         decorationBox = { field ->
             OutlinedTextFieldDefaults.DecorationBox(
                 value = text,
                 innerTextField = {
-                    Box {
+                    Box(contentAlignment = Alignment.CenterStart) {
                         // Stays once text is typed, undrawn, so screen readers still hear what the field is for.
                         Text(
                             stringResource(R.string.team_broadcast_label),
@@ -441,7 +445,11 @@ private fun ChatInput(text: String, onChange: (String) -> Unit, modifier: Modifi
     )
 }
 
-private val INPUT_HEIGHT = 48.dp
+/** A button's touch area. */
+private val LEAST_INPUT_HEIGHT = 48.dp
+
+/** Material's text fields keep this much for a line, however small the text. */
+private val LEAST_LINE_HEIGHT = 24.dp
 
 /**
  * How long the announcer line stays silent before a message: well beyond the 100 ms over which
