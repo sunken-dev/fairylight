@@ -222,26 +222,28 @@ A practice run of the guest screen. Nothing is sent. A coach mark guides four st
 
 ## Team
 
-A phone that joined with the team code shows the team home. It has the bottom bar "Alerts", "Chat" (only when the event has team chat) and "People". A horizontal swipe also cycles the tabs. The title is "<event> · Team"; a name of several words that does not fit is shortened to its initials. The round icon "Profile" is on every tab. It shows the first letter of the name, with a green dot while free; while busy it is only an outline with a purple dot.
+A phone that joined with the team code shows the team home. It has the bottom bar "Alerts", "Chat" (only when the event has team chat) and "People". A horizontal swipe also cycles the tabs. The title is "<event> · Team"; a name of several words that does not fit is shortened to its initials. Below it stands the zone this phone is in, or "Set your zone"; a tap on the title or the zone opens [Dialog: Where are you now?](#dialog-where-are-you-now). The tour shows no zone. The round icon "Profile" is on every tab. It shows the first letter of the name, with a green dot while free; while busy it is only an outline with a purple dot.
 
 ### Team home: Alerts
 
 <img src="screen-map/team-home-alerts.webp" width="220" alt="Alerts tab with a ringing alert card"> <img src="screen-map/team-home-alerts-land.webp" width="440" alt="Alerts tab with a ringing alert card, held sideways"> <img src="screen-map/team-home-alerts-coming.webp" width="220" alt="Alerts tab after I'm coming"> <img src="screen-map/team-home-alerts-coming-land.webp" width="440" alt="Alerts tab after I'm coming, held sideways"> <img src="screen-map/team-home-alerts-nocode.webp" width="220" alt="Alerts tab with greyed-out alerts without an event code"> <img src="screen-map/team-home-alerts-nocode-land.webp" width="440" alt="Alerts tab with greyed-out alerts without an event code, held sideways"> <img src="screen-map/team-home-alerts-message.webp" width="220" alt="Alerts tab with a message shown to guests"> <img src="screen-map/team-home-alerts-message-land.webp" width="440" alt="Alerts tab with a message shown to guests, held sideways">
 
-The default tab. It shows alert cards, "Your zone: …", the buttons "Report" and "Alert the team", and the filter chips "All", "Alerts" and "Reports". The second screenshot shows the card after "I'm coming". An alert that came without an event code this phone can read is greyed out and says "Sent without an event code. It may not be from tonight."; the third screenshot shows two of them on a phone in another event. Messages to all guests that are showing are listed under "Shown to guests"; see the last screenshot. Held sideways, the tabs move to a rail on the left.
+The default tab. It shows open alerts first, then one list of closed alerts, reports and the messages now showing on guest phones, newest first, and the buttons "Report" and "Alert the team". The filter icon beside "Profile" shows only "Alerts", "Reports" or "Guests"; an active filter stands as a chip above the list, and open alerts always show. The second screenshot shows the card after "I'm coming". An alert that came without an event code this phone can read is greyed out and says "Sent without an event code. It may not be from tonight."; the third screenshot shows two of them on a phone in another event. The last screenshot shows a message to all guests in the list. Held sideways, the tabs move to a rail on the left.
 
 | Button or gesture | Leads to | Condition |
 |---|---|---|
 | "Alert the team" | [Dialog: Alert the team](#dialog-alert-the-team) |  |
 | "Report" | [Dialog: Report someone](#dialog-report-someone) |  |
-| "Change" (beside "Your zone") | [Dialog: Where are you now?](#dialog-where-are-you-now) |  |
+| Title or zone below it | [Dialog: Where are you now?](#dialog-where-are-you-now) | Not in the tour |
 | "Find" on an open alert card | [Find the person](#find-the-person) | Alerts of others only; not in the tour |
 | "I'm coming" | The same tab. The card shows "You are coming." | Urgent alerts only |
-| "Resolved" | The same tab. The card moves under "Earlier". A snackbar "Marked as resolved." offers "Undo". | Someone is coming, or the alert came without an event code |
+| "Resolved" | The same tab. The card moves into the list. A snackbar "Marked as resolved." offers "Undo". | Someone is coming, or the alert came without an event code |
 | "Mute 1 min" | The same tab. The button turns into a muted icon with the time left. | Only where this phone rings |
 | "Found" on a "Missing: …" card | The same tab. A snackbar "Marked as found." offers "Undo". | Missing persons on |
-| Filter chips, tap a report card | The same tab, filtered or folded |  |
-| "Remove" beside a message under "Shown to guests" | [Dialog: Remove from all guest phones?](#dialog-remove-from-all-guest-phones) | A message to all guests is showing; it stands below open alerts |
+| Icon "Filter" (top right) | A menu with "All", "Alerts", "Reports" and "Guests" | Something is listed below the open alerts; "Guests" only when the event allows messages to all guests |
+| Chip of the active filter | The same tab, showing everything again | A filter is active |
+| Tap a report card | The same tab, its reports folded in or out |  |
+| "Remove" beside a message that says "Shown to guests" | [Dialog: Remove from all guest phones?](#dialog-remove-from-all-guest-phones) | A message to all guests is showing |
 | Bottom bar "Chat", "People" | [Team home: Chat](#team-home-chat), [Team home: People](#team-home-people) | "Chat" only with team chat on |
 | Round icon "Profile" (top right) | [Profile](#profile) |  |
 | Banner "Fix" | [Setup guide](#setup-guide) | A setup step is missing |
@@ -268,7 +270,7 @@ A full-screen sheet to report a person without an alarm.
 
 | Button or gesture | Leads to | Condition |
 |---|---|---|
-| "Send" | [Team home: Alerts](#team-home-alerts) | The report card appears under "Earlier" |
+| "Send" | [Team home: Alerts](#team-home-alerts) | The report card appears in the list |
 
 #### Dialog: Where are you now?
 
@@ -396,7 +398,7 @@ No screenshot. "Send to all guest phones?" with "Send to all guests" and "Cancel
 
 | Button or gesture | Leads to | Condition |
 |---|---|---|
-| "Send to all guests" | [Team home: Alerts](#team-home-alerts) | A snackbar says "Message sent. See it under Alerts."; the message is listed under "Shown to guests" |
+| "Send to all guests" | [Team home: Alerts](#team-home-alerts) | A snackbar says "Message sent. See it under Alerts."; the message is in the list and says "Shown to guests" |
 
 #### Dialog: Remove from all guest phones?
 

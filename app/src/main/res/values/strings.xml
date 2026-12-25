@@ -277,7 +277,6 @@
     <string name="team_profile_save">Save</string>
     <string name="team_tab_alerts">Alerts</string>
     <string name="alerts_empty">Nothing yet.</string>
-    <string name="feed_earlier">Earlier</string>
     <string name="report_button">Report</string>
     <string name="call_team_title">Alert the team</string>
     <string name="call_team_send">Alert now</string>
@@ -352,8 +351,8 @@
     <string name="settings_profile">Your name</string>
     <string name="settings_profile_unset">Not set. Used for team reports.</string>
     <string name="my_zone">Your zone: %1$s</string>
+    <string name="my_zone_set">Set your zone</string>
     <string name="my_zone_unknown">not set</string>
-    <string name="my_zone_change">Change</string>
     <string name="my_zone_title">Where are you now?</string>
     <string name="sighting_where_fixed">%1$s (your last zone)</string>
     <string name="organizer_reporter_zone">Reporters can change the zone</string>
@@ -494,6 +493,9 @@
     <string name="feed_all">All</string>
     <string name="feed_alerts">Alerts</string>
     <string name="feed_reports">Reports</string>
+    <string name="feed_guests">Guests</string>
+    <string name="feed_filter">Filter</string>
+    <string name="feed_filter_active">Only %1$s. Show all</string>
     <string name="feed_filtered_empty">Nothing here yet.</string>
     <string name="missing_card_title">Missing: %1$s</string>
     <string name="anchor_explain">Leave this phone plugged in at one spot. It tells the team where alerts come from. It never rings.</string>

@@ -260,7 +260,7 @@ class TeamHomeWindowSizesTest {
      * list's room, while it fits there; otherwise it starts below the zone row and scrolls.
      */
     private fun assertNoAlertsYetCentred() {
-        val zoneRow = listOf(shown("Your zone", substring = true), shown("Change", substring = false)).maxOf { it.getBoundsInRoot().bottom }
+        val zoneRow = rule.onNodeWithContentDescription("Your zone", substring = true, useUnmergedTree = true).getBoundsInRoot().bottom
         val list = rule.onNode((hasScrollToIndexAction() and androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange)) and isPlaced).getBoundsInRoot()
         // Tile and text with even padding round them, so its middle is theirs.
         val state = rule.onNode(hasTestTag(NO_ALERTS_YET) and isPlaced, useUnmergedTree = true).getUnclippedBoundsInRoot()
@@ -309,7 +309,7 @@ class TeamHomeWindowSizesTest {
 
     private fun assertAlertsInReach() {
         assertEveryTextOnScreenInReach()
-        listOf("No screen lock", "Your zone", "Bar", "Nobody coming", "I'm coming", "Find", "Missing: Alex", "Found", "Shown to guests", "Bar closes at 2", "Remove", "Earlier", "Stage", "Cellar")
+        listOf("No screen lock", "Bar", "Nobody coming", "I'm coming", "Find", "Missing: Alex", "Found", "Shown to guests", "Bar closes at 2", "Remove", "Stage", "Cellar")
             .forEach { assertReachable(it, substring = true) }
         assertInFullView("Report")
         assertInFullView("Alert the team")

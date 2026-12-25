@@ -124,6 +124,8 @@ internal fun ChatSearchBar(
         onNewer()
     }
     TopAppBar(
+        // As high as the team home's title it stands in for, so the messages stay where they are.
+        expandedHeight = titleWithZoneHeight(),
         navigationIcon = {
             IconButton(onClick = onClose) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.chat_search_close))

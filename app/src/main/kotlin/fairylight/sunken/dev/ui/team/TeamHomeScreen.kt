@@ -58,6 +58,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
@@ -140,6 +141,11 @@ fun TeamHomeScreen(
     LifecycleResumeEffect(visible) {
         onVisibleTab(visible)
         onPauseOrDispose { onVisibleTab(null) }
+    }
+    var filter by rememberSaveable { mutableStateOf(FeedFilter.ALL) }
+    var changingZone by rememberSaveable { mutableStateOf(false) }
+    if (changingZone) {
+        MyZoneDialog(team, ui.myZone, onSelect = { changingZone = false; actions.setMyZone(it) }, onDismiss = { changingZone = false })
     }
     val openAlerts = ui.alerts.count { it.open && !it.mine } + ui.missing.count { it.open }
     // What was on each tab when it was last open; anything beyond that gets a dot.
@@ -227,6 +233,7 @@ fun TeamHomeScreen(
     // What was reported or sent from the People tab shows up under Alerts, which opens and says so.
     val showUnderAlerts = { notice: String ->
         tab = TeamTab.ALERTS.ordinal
+        filter = FeedFilter.ALL
         scope.launch { notices.showSnackbar(notice) }
     }
     val missingReported = stringResource(R.string.team_missing_reported)
@@ -277,7 +284,12 @@ fun TeamHomeScreen(
                     Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
                 } else AppTopBar(
                     title = title,
-                    titleContent = { if (practice) PracticeTitle() else TeamTitle(team.event.name) },
+                    titleContent = {
+                        if (practice) PracticeTitle() else TitleWithZone(title, ui.myZone?.value?.let(team.event.zones::getOrNull), onChangeZone = { changingZone = true }) {
+                            TeamTitle(team.event.name)
+                        }
+                    },
+                    height = if (practice) TopAppBarDefaults.TopAppBarExpandedHeight else titleWithZoneHeight(),
                     navigationIcon = {
                         if (onClose != null) {
                             IconButton(onClick = onClose) {
@@ -286,14 +298,16 @@ fun TeamHomeScreen(
                         }
                     },
                     actions = {
-                        // The chat menu goes before Settings, so Settings stays at the edge on every tab.
+                        // The chat's menu and the filter share a place before the profile, which stays at the edge on every tab.
                         if (current == TeamTab.CHAT) {
                             ChatMenu(onSearch = {
                                 chatQuery = ""
                                 chatPosition = 0
                             })
-                        } else if (!practice && team.event.teamChat) {
-                            // The menu's place stays free, so the title has the same room and place on every tab.
+                        } else if (current == TeamTab.ALERTS && (ui.hasListed || filter != FeedFilter.ALL)) {
+                            FeedFilterMenu(filter, guests = team.event.publicAlerts, onChange = { filter = it })
+                        } else {
+                            // That place stays free otherwise, so the title has the same room and place on every tab.
                             Spacer(Modifier.width(48.dp))
                         }
                         if (!practice) {
@@ -384,7 +398,7 @@ fun TeamHomeScreen(
                     // Only the tab in front hosts the snackbars, so a swipe never shows them twice.
                     val pageSnackbar = if (entry == current) snackbar else NoSnackbar
                     when (entry) {
-                    TeamTab.ALERTS -> AlertsTab(team, shown, actions, warnings, pageSnackbar)
+                    TeamTab.ALERTS -> AlertsTab(team, shown, actions, filter, onFilter = { filter = it }, warnings, pageSnackbar)
                     TeamTab.CHAT -> ChatTab(
                         ui.broadcasts, ui.myMember, actions, warnings, pageSnackbar,
                         searchQuery = chatQuery?.takeIf { it.isNotBlank() },

@@ -1,15 +1,35 @@
 package fairylight.sunken.dev.ui.team
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Place
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import fairylight.sunken.dev.R
 
 /** The first letter of every word in capitals, numbers whole and set apart ("SCP 2026"); null with fewer than two words. */
@@ -38,18 +58,57 @@ internal fun fittingEventName(name: String, fits: (String) -> Boolean): String {
         .firstOrNull(fits) ?: "…"
 }
 
-/** The event's name and "Team" on one line, the name shortened to the room there is; screen readers hear it in full. */
+/** The event's name and "Team" on one line, the name shortened to the room there is. */
 @Composable
 internal fun TeamTitle(eventName: String) {
     val pattern = stringResource(R.string.team_title_event)
-    val style = MaterialTheme.typography.titleLarge
+    val style = MaterialTheme.typography.titleMedium
     val measurer = rememberTextMeasurer()
     BoxWithConstraints {
         val room = constraints.maxWidth
         val shown = remember(eventName, pattern, style, measurer, room) {
             pattern.format(fittingEventName(eventName) { measurer.measure(pattern.format(it), style, maxLines = 1, softWrap = false).size.width <= room })
         }
-        val full = pattern.format(eventName)
-        Text(shown, style = style, maxLines = 1, softWrap = false, modifier = if (shown == full) Modifier else Modifier.semantics { contentDescription = full })
+        Text(shown, style = style, maxLines = 1, softWrap = false)
     }
+}
+
+/**
+ * [title] with this member's zone below it, as one button that changes the zone. Screen readers hear
+ * [fullTitle] and the zone, both uncut. Its height is [titleWithZoneHeight].
+ */
+@Composable
+internal fun TitleWithZone(fullTitle: String, zone: String?, onChangeZone: () -> Unit, title: @Composable () -> Unit) {
+    val spokenZone = stringResource(R.string.my_zone, zone ?: stringResource(R.string.my_zone_unknown))
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .clip(MaterialTheme.shapes.medium)
+            .clickable(onClickLabel = stringResource(R.string.my_zone_change_description), role = Role.Button, onClick = onChangeZone)
+            .semantics { contentDescription = "$fullTitle, $spokenZone" }
+            .padding(horizontal = 8.dp),
+    ) {
+        title()
+        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.primary) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clearAndSetSemantics {}) {
+                val iconSize = with(LocalDensity.current) { 16.sp.toDp() }
+                Icon(Icons.Filled.Place, contentDescription = null, modifier = Modifier.size(iconSize))
+                Text(
+                    zone ?: stringResource(R.string.my_zone_set),
+                    style = MaterialTheme.typography.labelLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false).padding(start = 4.dp),
+                )
+                Icon(Icons.Filled.ArrowDropDown, contentDescription = null, modifier = Modifier.size(iconSize))
+            }
+        }
+    }
+}
+
+/** Room for the event's title and the zone below it at any font size, and for the bar's round buttons. */
+@Composable
+internal fun titleWithZoneHeight(): Dp {
+    val lines = with(LocalDensity.current) { MaterialTheme.typography.titleMedium.lineHeight.toDp() + MaterialTheme.typography.labelLarge.lineHeight.toDp() }
+    return maxOf(lines, 48.dp) + 4.dp
 }

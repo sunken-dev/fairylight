@@ -276,7 +276,6 @@
     <string name="team_profile_save">Speichern</string>
     <string name="team_tab_alerts">Alarme</string>
     <string name="alerts_empty">Noch nichts.</string>
-    <string name="feed_earlier">Früher</string>
     <string name="report_button">Melden</string>
     <string name="call_team_title">Alarm geben</string>
     <string name="call_team_send">Jetzt Alarm geben</string>
@@ -350,8 +349,8 @@
     <string name="settings_profile">Dein Name</string>
     <string name="settings_profile_unset">Nicht festgelegt. Für Team-Meldungen.</string>
     <string name="my_zone">Deine Zone: %1$s</string>
+    <string name="my_zone_set">Deine Zone festlegen</string>
     <string name="my_zone_unknown">nicht festgelegt</string>
-    <string name="my_zone_change">Ändern</string>
     <string name="my_zone_title">Wo bist du gerade?</string>
     <string name="sighting_where_fixed">%1$s (deine letzte Zone)</string>
     <string name="organizer_reporter_zone">Meldende können die Zone ändern</string>
@@ -492,6 +491,9 @@
     <string name="feed_all">Alle</string>
     <string name="feed_alerts">Alarme</string>
     <string name="feed_reports">Meldungen</string>
+    <string name="feed_guests">Gäste</string>
+    <string name="feed_filter">Filter</string>
+    <string name="feed_filter_active">Nur %1$s. Alle anzeigen</string>
     <string name="feed_filtered_empty">Hier ist noch nichts.</string>
     <string name="missing_card_title">Vermisst: %1$s</string>
     <string name="anchor_explain">Lass dieses Handy an einem Ort am Strom. Es zeigt dem Team, von wo Alarme kommen. Es klingelt nie.</string>

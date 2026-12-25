@@ -10,8 +10,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.LaunchedEffect
 import fairylight.sunken.dev.ui.common.StickyBar
-import fairylight.sunken.dev.ui.common.SectionHeader
-import fairylight.sunken.dev.ui.common.ChoiceChips
 import fairylight.sunken.dev.ui.common.EmptyState
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.foundation.layout.Arrangement
@@ -37,7 +35,6 @@ import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.Place
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
@@ -62,6 +59,7 @@ import androidx.compose.ui.res.pluralStringResource
 import fairylight.sunken.dev.team.escalatesAtMillis
 import fairylight.core.team.MissingPerson
 import fairylight.core.MessageId
+import fairylight.core.ShownPublicAlert
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -76,7 +74,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalDensity
-import fairylight.core.ZoneId
 import fairylight.core.event.TeamCode
 import fairylight.core.team.TeamAlert
 import fairylight.core.team.TeamAlertPhase
@@ -98,24 +95,24 @@ private sealed interface FeedItem {
     data class Missing(val person: MissingPerson) : FeedItem {
         override val key get() = "m" + person.id.value
     }
-}
 
-/** Which earlier items to show: alerts are calls for help, backup and missing persons; reports are sightings. */
-internal enum class FeedFilter(val label: Int) { ALL(R.string.feed_all), ALERTS(R.string.feed_alerts), REPORTS(R.string.feed_reports) }
+    data class GuestMessage(val message: ShownPublicAlert) : FeedItem {
+        override val key get() = "g" + message.id.value
+    }
+}
 
 private fun FeedItem.shownFor(filter: FeedFilter) = when (filter) {
     FeedFilter.ALL -> true
-    FeedFilter.ALERTS -> this !is FeedItem.Sighting
+    FeedFilter.ALERTS -> this is FeedItem.Alert || this is FeedItem.Missing
     FeedFilter.REPORTS -> this is FeedItem.Sighting
+    FeedFilter.GUESTS -> this is FeedItem.GuestMessage
 }
 
 @Composable
 /** [top]: warnings shown first, scrolling with the list; it applies the gap it is given while it shows any. */
-internal fun AlertsTab(team: TeamCode, ui: TeamUi, actions: TeamActions, top: @Composable (gap: Modifier) -> Unit = {}, snackbar: @Composable () -> Unit = {}) {
+internal fun AlertsTab(team: TeamCode, ui: TeamUi, actions: TeamActions, filter: FeedFilter, onFilter: (FeedFilter) -> Unit, top: @Composable (gap: Modifier) -> Unit = {}, snackbar: @Composable () -> Unit = {}) {
     var reporting by rememberSaveable { mutableStateOf(false) }
     var calling by rememberSaveable { mutableStateOf(false) }
-    var changingZone by rememberSaveable { mutableStateOf(false) }
-    var filter by rememberSaveable { mutableStateOf(FeedFilter.ALL) }
     var removing by rememberSaveable { mutableStateOf<Long?>(null) }
     // Wall time = monotonic time + this offset; it only changes when the phone clock is set.
     val wallOffset = ui.wallNow - ui.monoNow
@@ -124,10 +121,11 @@ internal fun AlertsTab(team: TeamCode, ui: TeamUi, actions: TeamActions, top: @C
         ui.alerts.filter { it.open }.map { FeedItem.Alert(it) } +
             ui.missing.filter { it.open }.sortedByDescending { it.atWall }.map { FeedItem.Missing(it) }
     }
-    val allEarlier = remember(ui.alerts, ui.missing, ui.sightings, wallOffset) {
+    val allEarlier = remember(ui.alerts, ui.missing, ui.sightings, ui.publicAlerts, wallOffset) {
         (ui.alerts.filter { !it.open }.map { it.heardAtMillis + wallOffset to FeedItem.Alert(it) } +
             ui.missing.filter { !it.open }.map { it.atWall to FeedItem.Missing(it) } +
-            ui.sightings.map { it.entry.atWall to FeedItem.Sighting(it) })
+            ui.sightings.map { it.entry.atWall to FeedItem.Sighting(it) } +
+            ui.publicAlerts.map { it.atWall to FeedItem.GuestMessage(it) })
             .sortedByDescending { it.first }
             .map { it.second }
     }
@@ -153,11 +151,19 @@ internal fun AlertsTab(team: TeamCode, ui: TeamUi, actions: TeamActions, top: @C
     }?.let { (index, item) -> IndexedValue<Any>(index, item.key) }
     val reducedMotion = LocalReducedMotion.current
     val card: @Composable (FeedItem) -> Unit = { item ->
-        if (item is FeedItem.Sighting) {
-            val folded = if (foldedReports.firstOrNull()?.id == item.row.entry.id) foldedReports else emptyList()
-            SightingCard(team, item.row, folded = folded, onToggle = { toggleFold(item.row.entry) })
-        } else {
-            FeedCard(team, wallOffset, ui.monoNow, item, actions, ui.held, ui.muted, ui.ringingHere)
+        when (item) {
+            is FeedItem.Alert -> AlertCard(
+                team, wallOffset, ui.monoNow, item.alert, actions,
+                pending = ui.held == Held(HeldKind.RESOLVED, item.alert.id),
+                mutedUntil = ui.muted[item.alert.id],
+                ringsHere = item.alert.id == ui.ringingHere,
+            )
+            is FeedItem.Sighting -> {
+                val folded = if (foldedReports.firstOrNull()?.id == item.row.entry.id) foldedReports else emptyList()
+                SightingCard(team, item.row, folded = folded, onToggle = { toggleFold(item.row.entry) })
+            }
+            is FeedItem.Missing -> MissingCard(item.person, onFound = { actions.markFound(item.person.id) }, pending = ui.held == Held(HeldKind.FOUND, item.person.id))
+            is FeedItem.GuestMessage -> GuestMessageCard(item.message, onRemove = { removing = item.message.id.value })
         }
     }
     Column(Modifier.fillMaxSize()) {
@@ -169,17 +175,9 @@ internal fun AlertsTab(team: TeamCode, ui: TeamUi, actions: TeamActions, top: @C
             reveal = reveal,
             onRevealed = { sentAfter = null },
             header = {
-                Column {
-                    top(Modifier.padding(bottom = 12.dp))
-                    MyZoneRow(team, ui.myZone, onChange = { changingZone = true })
-                }
+                top(Modifier)
                 open.forEach { item -> key(item.key) { card(item) } }
-                // Below what needs someone now, so a message never pushes an alert down.
-                if (ui.publicAlerts.isNotEmpty()) ShownToGuests(ui.publicAlerts, onRemove = { removing = it.value })
-                if (allEarlier.isNotEmpty()) {
-                    SectionHeader(stringResource(R.string.feed_earlier), Modifier.padding(top = 8.dp))
-                    FeedFilterRow(filter, onChange = { filter = it })
-                }
+                if (filter != FeedFilter.ALL) ActiveFilter(filter, onClear = { onFilter(FeedFilter.ALL) })
             },
             items = { room ->
                 if (empty) {
@@ -220,12 +218,10 @@ internal fun AlertsTab(team: TeamCode, ui: TeamUi, actions: TeamActions, top: @C
     if (reporting) {
         ReportDialog(team, ui.myZone, onSend = { who, zone, note ->
             reporting = false
+            if (filter != FeedFilter.REPORTS) onFilter(FeedFilter.ALL)
             sentAfter = ui.sightings.mapTo(mutableSetOf()) { it.entry.id }
             actions.report(who, zone, note)
         }, onDismiss = { reporting = false })
-    }
-    if (changingZone) {
-        MyZoneDialog(team, ui.myZone, onSelect = { changingZone = false; actions.setMyZone(it) }, onDismiss = { changingZone = false })
     }
 }
 
@@ -250,20 +246,8 @@ private fun NoAlertsYet(room: Dp) {
     }
 }
 
-@Composable
-private fun FeedCard(team: TeamCode, wallOffset: Long, monoNow: Long, item: FeedItem, actions: TeamActions, held: Held?, muted: Map<MessageId, Long>, ringingHere: MessageId?) = when (item) {
-    is FeedItem.Alert -> AlertCard(
-        team, wallOffset, monoNow, item.alert, actions,
-        pending = held == Held(HeldKind.RESOLVED, item.alert.id),
-        mutedUntil = muted[item.alert.id],
-        ringsHere = item.alert.id == ringingHere,
-    )
-    is FeedItem.Sighting -> SightingCard(team, item.row)
-    is FeedItem.Missing -> MissingCard(item.person, onFound = { actions.markFound(item.person.id) }, pending = held == Held(HeldKind.FOUND, item.person.id))
-}
-
 /**
- * The header (zone, open alerts, filter) stays put and only [items] scroll below it; they get the
+ * The header (warnings, open alerts, active filter) stays put and only [items] scroll below it; they get the
  * list's room, its height inside its padding. When the header leaves less than [minListHeight] for
  * the list, everything scrolls together instead, so nothing is ever out of reach, and the room is 0.
  * [reveal] (an item's index in [items] and its key) is scrolled fully into view, then [onRevealed] is called.
@@ -280,7 +264,7 @@ private fun PinnedHeaderList(
     val state = rememberLazyListState()
     val reducedMotion = LocalReducedMotion.current
     val headerColumn: @Composable () -> Unit = {
-        Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = header)
+        Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = header)
     }
     val listPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp)
     SubcomposeLayout(modifier) { constraints ->
@@ -327,30 +311,9 @@ private suspend fun LazyListState.reveal(index: Int, key: Any, reducedMotion: Bo
     if (reducedMotion) scrollBy(distance) else animateScrollBy(distance)
 }
 
-@Composable
-private fun FeedFilterRow(filter: FeedFilter, onChange: (FeedFilter) -> Unit) {
-    ChoiceChips(FeedFilter.entries, filter, label = { stringResource(it.label) }, onSelect = onChange, modifier = Modifier.fillMaxWidth())
-}
-
 /** Items slide to their new place instead of jumping; with reduced motion they move at once. */
 private fun Modifier.feedPlacement(scope: LazyItemScope, reducedMotion: Boolean): Modifier =
     if (reducedMotion) this else with(scope) { this@feedPlacement.animateItem() }
-
-@Composable
-private fun MyZoneRow(team: TeamCode, zone: ZoneId?, onChange: () -> Unit) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Icon(Icons.Filled.Place, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
-        Text(
-            stringResource(R.string.my_zone, zone?.value?.let(team.event.zones::getOrNull) ?: stringResource(R.string.my_zone_unknown)),
-            style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.weight(1f).padding(start = 8.dp),
-        )
-        val changeLabel = stringResource(R.string.my_zone_change_description)
-        TextButton(onClick = onChange, modifier = Modifier.clearAndSetSemantics { contentDescription = changeLabel; role = Role.Button; onClick { onChange(); true } }) {
-            Text(stringResource(R.string.my_zone_change))
-        }
-    }
-}
 
 @Composable
 private fun AlertCard(team: TeamCode, wallOffset: Long, monoNow: Long, alert: TeamAlert, actions: TeamActions, pending: Boolean = false, mutedUntil: Long? = null, ringsHere: Boolean = false) {

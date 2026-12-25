@@ -145,7 +145,7 @@ class TeamHomeScreenTest {
         showNamed("Summer closing party in the garden")
 
         rule.onNodeWithText("SCPITG · Team").assertIsDisplayed()
-        rule.onNodeWithContentDescription("Summer closing party in the garden · Team").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Summer closing party in the garden · Team", substring = true).assertIsDisplayed()
     }
 
     @Test
@@ -461,7 +461,6 @@ class TeamHomeScreenTest {
 
         assertNotCut("Alarm geben")
         assertNotCut("Melden")
-        assertNotCut("Meldungen")
     }
 
     private fun largeText(content: @androidx.compose.runtime.Composable () -> Unit) {
@@ -478,13 +477,15 @@ class TeamHomeScreenTest {
     @Test
     @Config(qualifiers = "w360dp-h740dp")
     @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
-    fun my_zone_is_shown_in_full_with_large_text() {
+    fun my_zone_is_read_out_in_full_with_large_text_and_stays_below_the_title() {
         val longZones = EventKeys.newEvent(EventInfo(EventId(3), "Kellerparty", 0, 3_600_000, 2, listOf("Bar", longZone)))
         largeText {
             TeamHomeScreen(team = longZones, deviceSecure = true, ui = TeamUi.EMPTY.copy(monoNow = now, myZone = ZoneId(1)), onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {})
         }
 
-        assertNotCut("Your zone: $longZone")
+        val title = rule.onNode(hasText(" · Team", substring = true), useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val both = rule.onNodeWithContentDescription("Your zone: $longZone", substring = true).assertIsDisplayed().getUnclippedBoundsInRoot()
+        assertTrue("room for the zone below the title: $both, $title", both.bottom >= title.bottom + 30.dp)
     }
 
     @Test
@@ -575,7 +576,8 @@ class TeamHomeScreenTest {
 
         // One that scrolls up and down; the tabs themselves turn sideways.
         rule.onAllNodes(androidx.compose.ui.test.hasScrollAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).assertCountEquals(1)
-        rule.onNode(hasText("Message 12") and isPlaced).performScrollTo().assertIsDisplayed()
+        rule.onNode(hasScrollToIndexAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).performScrollToNode(hasText("Message 12"))
+        rule.onNode(hasText("Message 12") and isPlaced).assertIsDisplayed()
     }
 
     @Test
@@ -844,6 +846,14 @@ class TeamHomeScreenTest {
     }
 
     @Test
+    fun the_tour_shows_no_zone_under_its_title() {
+        showTour(TeamUi.EMPTY.copy(monoNow = now))
+
+        rule.onNodeWithText("Nothing is sent").assertIsDisplayed()
+        rule.onNode(hasContentDescription("Your zone", substring = true)).assertDoesNotExist()
+    }
+
+    @Test
     fun the_tour_offers_no_find_on_an_answered_call() {
         showTour(TeamUi.EMPTY.copy(alerts = listOf(alert(TeamAlertPhase.COMING)), monoNow = now))
 
@@ -957,17 +967,33 @@ class TeamHomeScreenTest {
     }
 
     @Test
-    fun change_button_says_what_it_changes() {
-        show()
-        rule.onNode(hasContentDescription("Change your zone")).assertExists()
+    fun the_zone_under_the_title_says_what_a_tap_changes_on_every_tab() {
+        show(TeamUi.EMPTY.copy(monoNow = now, myZone = ZoneId(0)))
+
+        listOf("Alerts", "Chat", "People").forEach { tab ->
+            rule.onNode(hasText(tab) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)).performClick()
+            rule.onNode(hasContentDescription("Your zone: Bar", substring = true) and hasClickLabel("Change your zone")).assertIsDisplayed()
+        }
+    }
+
+    /** The bar is as high as its two lines need, so the list starts right below. */
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun the_title_and_the_zone_take_little_height() {
+        show(somethingOfEach.copy(alerts = emptyList()))
+
+        val title = rule.onNode(hasText("Team", substring = true) and hasText(" · ", substring = true), useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val first = rule.onNode(hasText("Bar closes at 2") and isPlaced).getUnclippedBoundsInRoot()
+        assertTrue("title $title", title.height <= 24.dp)
+        assertTrue("the list starts right below the bar: $first", first.top <= 80.dp)
     }
 
     @Test
-    fun my_zone_can_be_changed_from_the_sightings_tab() {
+    fun my_zone_can_be_changed_from_the_title() {
         val changes = mutableListOf<ZoneId>()
         show(TeamUi.EMPTY.copy(myZone = null, monoNow = now), TeamActions(setMyZone = { changes += it }))
-        rule.onNodeWithText("Your zone: not set", substring = true).assertExists()
-        rule.onNode(hasContentDescription("Change your zone")).performClick()
+        rule.onNode(hasContentDescription("Your zone: not set", substring = true) and hasClickLabel("Change your zone")).performClick()
         rule.onNodeWithText("Garden").performClick()
         assertEquals(listOf(ZoneId(1)), changes)
     }
@@ -1077,16 +1103,16 @@ class TeamHomeScreenTest {
 
     @Test
     @Config(qualifiers = "w411dp-h891dp")
-    fun messages_to_guests_stand_below_the_open_alerts_and_above_the_earlier_ones_whatever_the_filter() {
-        val resolved = alert(TeamAlertPhase.RESOLVED).copy(id = MessageId(2))
-        show(TeamUi.EMPTY.copy(alerts = listOf(alert(), resolved), monoNow = now, wallNow = now, publicAlerts = listOf(fairylight.core.ShownPublicAlert(MessageId(5), now, "Bar closes at 2"))))
+    fun messages_to_guests_stand_in_the_list_below_the_open_alerts_by_time() {
+        val resolved = alert(TeamAlertPhase.RESOLVED).copy(id = MessageId(2), resolvedBy = "Kim")
+        val messages = listOf(fairylight.core.ShownPublicAlert(MessageId(5), now, "Bar closes at 2"), fairylight.core.ShownPublicAlert(MessageId(6), now - 60 * minute, "Welcome"))
+        show(TeamUi.EMPTY.copy(alerts = listOf(alert(), resolved), monoNow = now, wallNow = now, publicAlerts = messages))
         val top = { text: String -> rule.onNode(hasText(text) and isPlaced).getUnclippedBoundsInRoot().top }
 
-        assertTrue(top("I'm coming") < top("Shown to guests"))
-        assertTrue(top("Shown to guests") < top("Bar closes at 2"))
-        assertTrue(top("Bar closes at 2") < top("Earlier"))
-        rule.onNode(hasText("Reports") and isFilterChoice and isPlaced).performClick()
-        rule.onNode(hasText("Bar closes at 2") and isPlaced).assertIsDisplayed()
+        assertTrue(top("I'm coming") < top("Bar closes at 2"))
+        assertTrue(top("Bar closes at 2") < top("Resolved by Kim."))
+        assertTrue(top("Resolved by Kim.") < top("Welcome"))
+        rule.onNodeWithText("${clockTime(now)} · Shown to guests").assertIsDisplayed()
         rule.onNode(hasText("Alerts") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab) and SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "1 open alert")).assertExists()
     }
 
@@ -1094,7 +1120,7 @@ class TeamHomeScreenTest {
     fun without_messages_to_guests_alerts_says_nothing_about_them() {
         show()
 
-        rule.onAllNodesWithText("Shown to guests").assertCountEquals(0)
+        rule.onAllNodesWithText("Shown to guests", substring = true).assertCountEquals(0)
     }
 
     @Test
@@ -1105,7 +1131,10 @@ class TeamHomeScreenTest {
         show(TeamUi.EMPTY.copy(alerts = listOf(alert()), monoNow = now, wallNow = now, publicAlerts = messages))
 
         rule.onNode(hasText("I'm coming") and isPlaced).assertIsDisplayed()
-        (1..3).forEach { rule.onNode(hasText("Number $it ", substring = true) and isPlaced).performScrollTo().assertIsDisplayed() }
+        (1..3).forEach {
+            rule.onNode(hasScrollToIndexAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).performScrollToNode(hasText("Number $it ", substring = true))
+            rule.onNode(hasText("Number $it ", substring = true) and isPlaced).assertIsDisplayed()
+        }
     }
 
     private fun showMessage(text: String, fontScale: Float = 1f) {
@@ -1203,10 +1232,10 @@ class TeamHomeScreenTest {
         }
 
         val guide = rule.onNodeWithText("An alert arrives", substring = true).assertIsDisplayed().getBoundsInRoot()
-        val zone = rule.onNodeWithText("Your zone", substring = true).assertIsDisplayed().getBoundsInRoot()
+        val nothing = rule.onNodeWithText("Nothing yet.").assertIsDisplayed().getBoundsInRoot()
         val call = rule.onNodeWithText("Alert the team").assertIsDisplayed().getBoundsInRoot()
         assertTrue("guide $guide beside the tab's buttons $call", guide.left >= call.right)
-        assertTrue("the tab starts beside the guide, not below it: $zone, $guide", zone.top < guide.bottom)
+        assertTrue("the tab starts beside the guide, not below it: $nothing, $guide", nothing.right <= guide.left)
         rule.onNodeWithText("Skip").assertIsDisplayed()
     }
 
@@ -1332,15 +1361,93 @@ class TeamHomeScreenTest {
         rule.onNodeWithText("Missing: Alex").assertIsDisplayed()
         rule.onNodeWithText("Wristband number 42").assertIsDisplayed()
 
-        rule.onNode(hasText("Reports") and isFilterChoice).performClick()
+        filterBy("Reports")
         rule.onNodeWithText("Wristband number 42").assertIsDisplayed()
         rule.onNodeWithText("Resolved by Kim.").assertDoesNotExist()
         rule.onNodeWithText("Missing: Alex").assertDoesNotExist()
 
-        rule.onNode(hasText("Alerts") and isFilterChoice).performClick()
+        filterBy("Alerts")
         rule.onNodeWithText("Resolved by Kim.").assertIsDisplayed()
         rule.onNodeWithText("Missing: Alex").assertIsDisplayed()
         rule.onNodeWithText("Wristband number 42").assertDoesNotExist()
+    }
+
+    private fun filterBy(label: String) {
+        rule.onNodeWithContentDescription("Filter").performClick()
+        rule.onNode(hasText(label) and isFilterChoice).performClick()
+        rule.waitForIdle()
+    }
+
+    private val somethingOfEach = TeamUi.EMPTY.copy(
+        alerts = listOf(alert(), alert(TeamAlertPhase.RESOLVED).copy(id = MessageId(2), resolvedBy = "Kim")),
+        sightings = listOf(SightingRow(SightingEntry(MessageId(3), "42", ZoneId(1), "Sam", now - 2 * minute), emptyList())),
+        publicAlerts = listOf(fairylight.core.ShownPublicAlert(MessageId(5), now, "Bar closes at 2")),
+        monoNow = now, wallNow = now,
+    )
+
+    @Test
+    @Config(qualifiers = "w411dp-h2400dp")
+    fun the_guests_filter_shows_only_messages_to_guests_and_the_open_alerts() {
+        show(somethingOfEach)
+
+        filterBy("Guests")
+
+        rule.onNodeWithText("Bar closes at 2").assertIsDisplayed()
+        rule.onNodeWithText("I'm coming").assertIsDisplayed()
+        rule.onNodeWithText("Resolved by Kim.").assertDoesNotExist()
+        rule.onNodeWithText("Wristband number 42").assertDoesNotExist()
+        filterBy("Alerts")
+        rule.onNodeWithText("Bar closes at 2").assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h2400dp")
+    fun an_active_filter_shows_above_the_list_and_a_tap_on_it_shows_everything_again() {
+        show(somethingOfEach)
+        rule.onNodeWithContentDescription("Only Reports. Show all").assertDoesNotExist()
+        filterBy("Reports")
+
+        rule.onNodeWithContentDescription("Only Reports. Show all").assertIsDisplayed().performClick()
+
+        rule.onNodeWithText("Bar closes at 2").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Only Reports. Show all").assertDoesNotExist()
+    }
+
+    @Test
+    fun an_event_without_messages_to_guests_has_no_guests_filter() {
+        val none = EventKeys.newEvent(EventInfo(EventId(4), "Quiet", 0, 3_600_000, 1, listOf("Bar", "Garden"), publicAlerts = false))
+        rule.setContent { FairylightTheme { TeamHomeScreen(team = none, deviceSecure = true, ui = somethingOfEach.copy(publicAlerts = emptyList()), onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {}) } }
+
+        rule.onNodeWithContentDescription("Filter").performClick()
+
+        rule.onNode(hasText("Reports") and isFilterChoice).assertIsDisplayed()
+        rule.onNode(hasText("Guests") and isFilterChoice).assertDoesNotExist()
+    }
+
+    @Test
+    fun the_filter_shows_only_on_alerts_and_only_with_something_to_filter() {
+        var ui by mutableStateOf(TeamUi.EMPTY.copy(alerts = listOf(alert()), monoNow = now, wallNow = now))
+        rule.setContent { FairylightTheme { TeamHomeScreen(team = team, deviceSecure = true, ui = ui, onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {}) } }
+        rule.onNodeWithContentDescription("Filter").assertDoesNotExist()
+
+        ui = somethingOfEach
+        rule.onNodeWithContentDescription("Filter").assertIsDisplayed()
+
+        rule.onNodeWithText("People").performClick()
+        rule.onNodeWithContentDescription("Filter").assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h2400dp")
+    fun a_report_just_sent_shows_whatever_was_filtered_before() {
+        show(somethingOfEach.copy(myZone = ZoneId(1)))
+        filterBy("Guests")
+
+        rule.onNode(hasText("Report") and hasClickAction()).performClick()
+        rule.onNodeWithText("Wristband number").performTextInput("17")
+        rule.onNodeWithText("Send").performClick()
+
+        rule.onNodeWithText("Wristband number 42").assertIsDisplayed()
     }
 
     @Test
@@ -1350,7 +1457,6 @@ class TeamHomeScreenTest {
         val person = fairylight.core.team.MissingPerson(MessageId(9), "Alex", "Red jacket", "Sam", now - 10 * minute)
         show(TeamUi.EMPTY.copy(missing = listOf(person), monoNow = now, wallNow = now), TeamActions(markFound = { found += it }))
         rule.onNodeWithText("Missing: Alex").assertIsDisplayed()
-        rule.onNodeWithText("Earlier").assertDoesNotExist()
         rule.onNodeWithText("Found").performClick()
         assertEquals(listOf(MessageId(9)), found)
     }
