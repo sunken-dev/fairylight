@@ -1,5 +1,7 @@
 package fairylight.sunken.dev.ui.profile
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -19,6 +21,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.sp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import fairylight.sunken.dev.profile.UserProfile
@@ -43,9 +46,9 @@ class ProfileDialogTest {
     }
 
     @Test
-    fun says_it_can_be_a_nickname_and_saves_name_with_pronouns() {
+    fun saves_name_with_pronouns_and_has_no_line_under_the_name() {
         show()
-        rule.onNodeWithText("Doesn't have to be your real name", substring = true).assertExists()
+        rule.onNodeWithText("real name", substring = true).assertDoesNotExist()
         rule.onNodeWithText("Save").assertIsNotEnabled()
         rule.onNodeWithText("Name or nickname").performTextInput("Kim")
         rule.onNodeWithText("they/them").performScrollTo().performClick()
@@ -147,9 +150,24 @@ class ProfileDialogTest {
         assertEquals(13.sp, style.fontSize)
     }
 
-    /** A Pixel 7 Pro held sideways: the dialog opens without the keyboard and shows the field, every choice and Save at once. */
     @Test
-    @Config(qualifiers = "w914dp-h411dp-land-xxhdpi")
+    @Config(qualifiers = "de-w891dp-h350dp-land")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun held_sideways_with_large_text_the_label_of_the_name_stays_on_one_line() {
+        rule.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 1.5f)) {
+                FairylightTheme { ProfileDialog(initial = UserProfile("Kim", null), onSave = {}, onDismiss = {}) }
+            }
+        }
+        val layouts = mutableListOf<TextLayoutResult>()
+        rule.onNodeWithText("Name oder Spitzname", useUnmergedTree = true).fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!.invoke(layouts)
+
+        assertEquals(1, layouts.single().lineCount)
+    }
+
+    /** The room a Pixel 7 Pro held sideways has between its system bars: the dialog opens without the keyboard and shows the field, every choice and Save at once. */
+    @Test
+    @Config(qualifiers = "w891dp-h350dp-land-xxhdpi")
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun held_sideways_it_opens_without_the_keyboard_and_shows_every_choice_and_save() {
         rule.setContent { FairylightTheme { ProfileDialog(initial = UserProfile("Kim", null), onSave = {}, onDismiss = {}) } }

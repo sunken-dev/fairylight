@@ -337,7 +337,6 @@
     <string name="team_notifications_off">Notifications are off, so this phone can\'t ring. Turn them on in the app settings.</string>
     <string name="profile_title">Your name</string>
     <string name="profile_name">Name or nickname</string>
-    <string name="profile_name_hint">Doesn\'t have to be your real name. Only the team sees it.</string>
     <string name="profile_pronouns">Pronouns (optional)</string>
     <string name="profile_pronouns_none">none</string>
     <string name="profile_pronouns_any">any</string>

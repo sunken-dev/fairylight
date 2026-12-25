@@ -634,7 +634,7 @@ The round icon on the join screen, guest home and team home opens it. The name i
 
 <img src="screen-map/dialog-profile.webp" width="220" alt="Your name dialog"> <img src="screen-map/dialog-profile-land.webp" width="440" alt="Your name dialog, held sideways">
 
-Edit your name and pick pronouns from left-aligned pills in two equal columns (three held sideways). The keyboard opens only when you tap the field.
+Edit your name and pick pronouns from left-aligned pills in two equal columns (three held sideways, beside the name). The keyboard opens only when you tap the field.
 
 | Button or gesture | Leads to | Condition |
 |---|---|---|

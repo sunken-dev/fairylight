@@ -2,6 +2,7 @@ package fairylight.sunken.dev.ui.profile
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -50,39 +51,54 @@ fun ProfileDialog(initial: UserProfile?, onSave: (UserProfile) -> Unit, onDismis
         onDismissRequest = { onDismiss?.invoke() },
         title = { Text(stringResource(R.string.profile_title)) },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            val window = LocalWindowInfo.current.containerDpSize
+            val sideways = window.width > window.height
+            val nameField = @Composable { modifier: Modifier ->
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = typedName(it) },
                     label = { Text(stringResource(R.string.profile_name)) },
-                    supportingText = { Text(stringResource(R.string.profile_name_hint)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, autoCorrectEnabled = false),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = modifier,
                 )
-                Text(stringResource(R.string.profile_pronouns), style = MaterialTheme.typography.titleSmall)
-                val none = stringResource(R.string.profile_pronouns_none)
-                val anyLabel = stringResource(R.string.profile_pronouns_any)
-                val own = stringResource(R.string.profile_pronouns_other)
-                val others = listOf(NONE, any, OTHER)
-                val window = LocalWindowInfo.current.containerDpSize
-                // The grid fills row by row: three columns held sideways, two upright.
-                val options = if (window.width > window.height) pronounSets + others else others.zip(pronounSets).flatMap { it.toList() }
-                ChoiceChips(
-                    options = options,
-                    selected = choice,
-                    label = { when (it) { NONE -> none; any -> anyLabel; OTHER -> own; else -> it } },
-                    onSelect = { choice = it },
-                    grid = true,
-                )
-                if (choice == OTHER) {
-                    OutlinedTextField(
-                        value = other,
-                        onValueChange = { other = cut(it.filterNot(Char::isISOControl), UserProfile.MAX_OWN_PRONOUNS_LENGTH) },
-                        label = { Text(stringResource(R.string.profile_pronouns_own)) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
+            }
+            val pronounFields = @Composable { modifier: Modifier ->
+                Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(stringResource(R.string.profile_pronouns), style = MaterialTheme.typography.titleSmall)
+                    val none = stringResource(R.string.profile_pronouns_none)
+                    val anyLabel = stringResource(R.string.profile_pronouns_any)
+                    val own = stringResource(R.string.profile_pronouns_other)
+                    val others = listOf(NONE, any, OTHER)
+                    ChoiceChips(
+                        // The grid fills row by row: three columns held sideways, two upright.
+                        options = if (sideways) pronounSets + others else others.zip(pronounSets).flatMap { it.toList() },
+                        selected = choice,
+                        label = { when (it) { NONE -> none; any -> anyLabel; OTHER -> own; else -> it } },
+                        onSelect = { choice = it },
+                        grid = true,
                     )
+                    if (choice == OTHER) {
+                        OutlinedTextField(
+                            value = other,
+                            onValueChange = { other = cut(it.filterNot(Char::isISOControl), UserProfile.MAX_OWN_PRONOUNS_LENGTH) },
+                            label = { Text(stringResource(R.string.profile_pronouns_own)) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+            }
+            // Held sideways the height is short: the name stands beside the pronouns, so every choice shows without scrolling.
+            if (sideways) {
+                Row(Modifier.verticalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                    nameField(Modifier.weight(3f))
+                    pronounFields(Modifier.weight(5f))
+                }
+            } else {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    nameField(Modifier.fillMaxWidth())
+                    pronounFields(Modifier.fillMaxWidth())
                 }
             }
         },
