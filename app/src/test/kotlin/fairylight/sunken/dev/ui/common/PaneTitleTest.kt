@@ -45,7 +45,7 @@ class PaneTitleTest {
         val team = EventKeys.newEvent(EventInfo(EventId(1), "Party", 0, 3_600_000, 1, listOf("Bar")))
         rule.setContent { FairylightTheme { TeamHomeScreen(team = team, deviceSecure = true, onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {}) } }
 
-        assertPaneTitle("Party · Team")
+        assertPaneTitle("Party")
     }
 
     @Test

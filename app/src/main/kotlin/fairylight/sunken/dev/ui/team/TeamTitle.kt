@@ -59,16 +59,15 @@ internal fun fittingEventName(name: String, fits: (String) -> Boolean): String {
         .firstOrNull(fits) ?: "…"
 }
 
-/** The event's name and "Team" on one line, the name shortened to the room there is. */
+/** The event's name on one line, shortened to the room there is. */
 @Composable
-internal fun TeamTitle(eventName: String) {
-    val pattern = stringResource(R.string.team_title_event)
+internal fun EventTitle(eventName: String) {
     val style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold)
     val measurer = rememberTextMeasurer()
     BoxWithConstraints {
         val room = constraints.maxWidth
-        val shown = remember(eventName, pattern, style, measurer, room) {
-            pattern.format(fittingEventName(eventName) { measurer.measure(pattern.format(it), style, maxLines = 1, softWrap = false).size.width <= room })
+        val shown = remember(eventName, style, measurer, room) {
+            fittingEventName(eventName) { measurer.measure(it, style, maxLines = 1, softWrap = false).size.width <= room }
         }
         Text(shown, style = style, maxLines = 1, softWrap = false)
     }

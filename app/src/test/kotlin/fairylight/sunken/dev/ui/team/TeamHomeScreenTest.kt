@@ -132,7 +132,7 @@ class TeamHomeScreenTest {
 
         val places = listOf("Alerts", "Chat", "People").map { tab ->
             rule.onNode(hasText(tab) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)).performClick()
-            rule.onNodeWithText("Sommernacht · Team").assertIsDisplayed().getUnclippedBoundsInRoot()
+            rule.onNodeWithText("Sommernacht").assertIsDisplayed().getUnclippedBoundsInRoot()
         }
 
         assertEquals(1, places.distinct().size)
@@ -142,19 +142,19 @@ class TeamHomeScreenTest {
     @Config(qualifiers = "w360dp-h640dp")
     @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
     fun a_long_event_name_becomes_its_initials_and_is_read_out_in_full() {
-        showNamed("Summer closing party in the garden")
+        showNamed("Summer closing party in the garden behind the house")
 
-        rule.onNodeWithText("SCPITG · Team").assertIsDisplayed()
-        rule.onNodeWithContentDescription("Summer closing party in the garden · Team", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("SCPITGBTH").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Summer closing party in the garden behind the house", substring = true).assertIsDisplayed()
     }
 
     @Test
     @Config(qualifiers = "w360dp-h640dp")
     @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
-    fun one_very_long_word_keeps_team_whole_with_large_text() {
+    fun one_very_long_word_is_cut_within_the_bar_with_large_text() {
         showNamed("M".repeat(60), fontScale = 1.5f)
 
-        val title = rule.onNodeWithText("… · Team", substring = true).assertIsDisplayed().fetchSemanticsNode()
+        val title = rule.onNodeWithText("…", substring = true).assertIsDisplayed().fetchSemanticsNode()
         val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
         title.config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action!!(layouts)
         val layout = layouts.single()
@@ -483,7 +483,7 @@ class TeamHomeScreenTest {
             TeamHomeScreen(team = longZones, deviceSecure = true, ui = TeamUi.EMPTY.copy(monoNow = now, myZone = ZoneId(1)), onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {})
         }
 
-        val title = rule.onNode(hasText(" · Team", substring = true), useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val title = rule.onNode(hasText("Kel", substring = true), useUnmergedTree = true).getUnclippedBoundsInRoot()
         val both = rule.onNodeWithContentDescription("Your zone: $longZone", substring = true).assertIsDisplayed().getUnclippedBoundsInRoot()
         assertTrue("room for the zone below the title: $both, $title", both.bottom >= title.bottom + 30.dp)
     }
@@ -983,7 +983,7 @@ class TeamHomeScreenTest {
     fun the_title_and_the_zone_take_little_height() {
         show(somethingOfEach.copy(alerts = emptyList()))
 
-        val title = rule.onNode(hasText("Team", substring = true) and hasText(" · ", substring = true), useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val title = rule.onNode(hasText("Kellerparty"), useUnmergedTree = true).getUnclippedBoundsInRoot()
         val first = rule.onNode(hasText("Bar closes at 2") and isPlaced).getUnclippedBoundsInRoot()
         val block = rule.onNodeWithContentDescription("Your zone", substring = true).getUnclippedBoundsInRoot()
         val profile = rule.onNodeWithContentDescription("Profile", substring = true).getUnclippedBoundsInRoot()

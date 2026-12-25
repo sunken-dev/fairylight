@@ -189,7 +189,6 @@
     <string name="scan_no_camera">This phone has no camera. Ask the team for help.</string>
     <string name="guest_scan_hint">Scan the guest code to see when the team has your alert.</string>
     <string name="guest_scan_action">Scan code</string>
-    <string name="team_title_event">%1$s · Team</string>
     <string name="team_fallback_name">Team</string>
     <string name="team_show_codes">Show codes</string>
     <string name="settings_scan">Scan a code</string>

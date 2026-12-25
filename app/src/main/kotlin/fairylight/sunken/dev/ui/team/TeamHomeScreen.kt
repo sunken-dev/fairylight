@@ -257,7 +257,7 @@ fun TeamHomeScreen(
     // window behind it sees the keyboard as open (WindowInsets.isVisible: "regardless of whether it overlaps").
     var focusHere by remember { mutableStateOf(false) }
     val cramped = keyboardOpen && focusHere && window.height < CRAMPED_WINDOW_HEIGHT
-    val title = if (practice) stringResource(R.string.settings_practice) else stringResource(R.string.team_title_event, team.event.name)
+    val title = if (practice) stringResource(R.string.settings_practice) else team.event.name
     Scaffold(
         modifier = Modifier.onFocusChanged { focusHere = it.hasFocus },
         containerColor = Color.Transparent,
@@ -286,7 +286,7 @@ fun TeamHomeScreen(
                     title = title,
                     titleContent = {
                         if (practice) PracticeTitle() else TitleWithZone(title, ui.myZone?.value?.let(team.event.zones::getOrNull), onChangeZone = { changingZone = true }) {
-                            TeamTitle(team.event.name)
+                            EventTitle(team.event.name)
                         }
                     },
                     height = if (practice) TopAppBarDefaults.TopAppBarExpandedHeight else titleWithZoneHeight(),

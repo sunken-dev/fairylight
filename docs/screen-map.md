@@ -222,7 +222,7 @@ A practice run of the guest screen. Nothing is sent. A coach mark guides four st
 
 ## Team
 
-A phone that joined with the team code shows the team home. It has the bottom bar "Alerts", "Chat" (only when the event has team chat) and "People". A horizontal swipe also cycles the tabs. The title is "<event> · Team"; a name of several words that does not fit is shortened to its initials. Below it stands the zone this phone is in, or "Set your zone"; a tap on the title or the zone opens [Dialog: Where are you now?](#dialog-where-are-you-now). The tour shows no zone. The round icon "Profile" is on every tab. It shows the first letter of the name, with a green dot while free; while busy it is only an outline with a purple dot.
+A phone that joined with the team code shows the team home. It has the bottom bar "Alerts", "Chat" (only when the event has team chat) and "People". A horizontal swipe also cycles the tabs. The title is the event's name; a name of several words that does not fit is shortened to its initials. Below it stands the zone this phone is in, or "Set your zone"; a tap on the title or the zone opens [Dialog: Where are you now?](#dialog-where-are-you-now). The tour shows no zone. The round icon "Profile" is on every tab. It shows the first letter of the name, with a green dot while free; while busy it is only an outline with a purple dot.
 
 ### Team home: Alerts
 
