@@ -263,16 +263,17 @@ private fun PinnedHeaderList(
 ) {
     val state = rememberLazyListState()
     val reducedMotion = LocalReducedMotion.current
-    val headerColumn: @Composable () -> Unit = {
-        Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = header)
+    val headerColumn: @Composable (PaddingValues) -> Unit = { padding ->
+        Column(Modifier.fillMaxWidth().padding(padding), verticalArrangement = Arrangement.spacedBy(12.dp), content = header)
     }
+    val pinnedPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 12.dp)
     val listPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp)
     SubcomposeLayout(modifier) { constraints ->
         val loose = constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity)
         // Measured only, never placed or announced: it decides whether the header can stay put.
-        val probe = subcompose("probe") { Box(Modifier.clearAndSetSemantics {}) { headerColumn() } }.single().measure(loose)
+        val probe = subcompose("probe") { Box(Modifier.clearAndSetSemantics {}) { headerColumn(pinnedPadding) } }.single().measure(loose)
         if (probe.height + minListHeight.roundToPx() <= constraints.maxHeight) {
-            val head = subcompose("header", headerColumn).single().measure(loose)
+            val head = subcompose("header") { headerColumn(pinnedPadding) }.single().measure(loose)
             val listHeight = constraints.maxHeight - head.height
             val room = listHeight.toDp() - listPadding.calculateTopPadding() - listPadding.calculateBottomPadding()
             val list = subcompose("list") {
@@ -285,10 +286,10 @@ private fun PinnedHeaderList(
             }
         } else {
             val all = subcompose("all") {
-                // The header is the list's first item here.
+                // The header is the list's first item here, inside the list's own padding.
                 if (reveal != null) LaunchedEffect(reveal) { state.reveal(reveal.index + 1, reveal.value, reducedMotion); onRevealed() }
                 LazyColumn(state = state, contentPadding = listPadding, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    item(key = "header", contentType = "header") { headerColumn() }
+                    item(key = "header", contentType = "header") { headerColumn(PaddingValues(top = 4.dp)) }
                     items(0.dp)
                 }
             }.single().measure(constraints)

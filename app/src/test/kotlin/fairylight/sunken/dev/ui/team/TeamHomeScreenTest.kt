@@ -774,6 +774,20 @@ class TeamHomeScreenTest {
     }
 
     @Test
+    @Config(qualifiers = "w850dp-h400dp-land")
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun held_sideways_open_alerts_are_as_wide_as_the_list() {
+        val person = fairylight.core.team.MissingPerson(MessageId(9), "Alex", "", "Sam", now - minute)
+        val message = listOf(fairylight.core.ShownPublicAlert(MessageId(5), now, "Bar closes at 2"))
+        show(TeamUi.EMPTY.copy(alerts = listOf(alert()), monoNow = now, wallNow = now, missing = listOf(person), publicAlerts = message))
+
+        val found = rule.onNode(hasText("Found") and isPlaced).performScrollTo().getUnclippedBoundsInRoot().right
+        rule.onNode(hasScrollToIndexAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).performScrollToNode(hasText("Bar closes at 2"))
+        val remove = rule.onNode(hasContentDescription("Remove “Bar closes at 2”") and isPlaced).getUnclippedBoundsInRoot().right
+        assertTrue("the same edge, but for the buttons' own padding: $found, $remove", kotlin.math.abs((found - remove).value) <= 8f)
+    }
+
+    @Test
     @Config(qualifiers = "w411dp-h2400dp")
     fun a_teammate_call_names_the_caller_and_can_be_answered() {
         val coming = mutableListOf<MessageId>()
