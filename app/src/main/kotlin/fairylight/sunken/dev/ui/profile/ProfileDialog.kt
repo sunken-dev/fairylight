@@ -17,6 +17,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -30,11 +31,11 @@ import fairylight.sunken.dev.profile.UserProfile
 @Composable
 fun ProfileDialog(initial: UserProfile?, onSave: (UserProfile) -> Unit, onDismiss: (() -> Unit)?) {
     val any = stringResource(R.string.profile_pronouns_any_shown)
-    val presets = stringArrayResource(R.array.pronoun_presets).toList() + any
+    val pronounSets = stringArrayResource(R.array.pronoun_presets).toList()
     var name by rememberSaveable { mutableStateOf(typedName(initial?.name.orEmpty())) }
     val initialChoice = when (val p = initial?.pronouns) {
         null -> NONE
-        in presets -> p
+        any, in pronounSets -> p
         else -> OTHER
     }
     var choice by rememberSaveable { mutableStateOf(initialChoice) }
@@ -63,8 +64,12 @@ fun ProfileDialog(initial: UserProfile?, onSave: (UserProfile) -> Unit, onDismis
                 val none = stringResource(R.string.profile_pronouns_none)
                 val anyLabel = stringResource(R.string.profile_pronouns_any)
                 val own = stringResource(R.string.profile_pronouns_other)
+                val others = listOf(NONE, any, OTHER)
+                val window = LocalWindowInfo.current.containerDpSize
+                // The grid fills row by row: three columns held sideways, two upright.
+                val options = if (window.width > window.height) pronounSets + others else others.zip(pronounSets).flatMap { it.toList() }
                 ChoiceChips(
-                    options = listOf(NONE) + presets + OTHER,
+                    options = options,
                     selected = choice,
                     label = { when (it) { NONE -> none; any -> anyLabel; OTHER -> own; else -> it } },
                     onSelect = { choice = it },

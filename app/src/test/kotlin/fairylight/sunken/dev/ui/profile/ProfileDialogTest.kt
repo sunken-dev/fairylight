@@ -56,7 +56,7 @@ class ProfileDialogTest {
     @Test
     fun pronouns_are_optional_and_can_be_typed() {
         show(UserProfile("Kim", null))
-        rule.onNodeWithText("Other").performScrollTo().performClick()
+        rule.onNodeWithText("other").performScrollTo().performClick()
         rule.onNodeWithText("Your pronouns").performTextInput("xe/xem")
         rule.onNodeWithText("Save").performClick()
         assertEquals(UserProfile("Kim", "xe/xem"), saved)
@@ -74,7 +74,7 @@ class ProfileDialogTest {
     @Test
     fun own_pronouns_have_at_most_10_characters() {
         show(UserProfile("Kim", null))
-        rule.onNodeWithText("Other").performScrollTo().performClick()
+        rule.onNodeWithText("other").performScrollTo().performClick()
         rule.onNodeWithText("Your pronouns").performTextInput("they/them/theirs")
         rule.onNodeWithText("Save").performClick()
 
@@ -84,8 +84,8 @@ class ProfileDialogTest {
     @Test
     fun any_is_short_to_pick_and_spelled_out_for_the_team() {
         show(UserProfile("Kim", null))
-        rule.onNodeWithText("None").assertIsSelected()
-        rule.onNodeWithText("Any").performScrollTo().performClick()
+        rule.onNodeWithText("none").assertIsSelected()
+        rule.onNodeWithText("any").performScrollTo().performClick()
         rule.onNodeWithText("Save").performClick()
 
         assertEquals(UserProfile("Kim", "any pronouns"), saved)
@@ -96,8 +96,36 @@ class ProfileDialogTest {
     fun in_german_none_and_any_are_keine_and_alle() {
         show(UserProfile("Kim", "alle Pronomen"))
 
-        rule.onNodeWithText("Keine").assertExists()
-        rule.onNodeWithText("Alle").assertIsSelected()
+        rule.onNodeWithText("keine").assertExists()
+        rule.onNodeWithText("alle").assertIsSelected()
+    }
+
+    /** The choices as rows from top to bottom, each from the start to the end. */
+    private fun rows(vararg choices: String): List<List<String>> = choices.map { it to rule.onNodeWithText(it).getUnclippedBoundsInRoot() }
+        .groupBy { (_, bounds) -> bounds.top }.toSortedMap().values.map { row -> row.sortedBy { (_, bounds) -> bounds.left }.map { it.first } }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun upright_none_any_and_other_are_on_the_left_and_the_pronouns_on_the_right() {
+        show()
+
+        assertEquals(
+            listOf(listOf("none", "she/her"), listOf("any", "he/him"), listOf("other", "they/them")),
+            rows("none", "any", "other", "she/her", "he/him", "they/them"),
+        )
+    }
+
+    @Test
+    @Config(qualifiers = "de-w914dp-h411dp-land")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun held_sideways_the_pronouns_are_above_none_any_and_other() {
+        show()
+
+        assertEquals(
+            listOf(listOf("sie/ihr", "er/ihm", "they/them"), listOf("keine", "alle", "andere")),
+            rows("keine", "alle", "andere", "sie/ihr", "er/ihm", "they/them"),
+        )
     }
 
     @Test
@@ -130,7 +158,7 @@ class ProfileDialogTest {
         rule.onNode(hasSetTextAction() and isFocused()).assertDoesNotExist()
         val inDialog = hasAnyAncestor(isDialog())
         val room = rule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange) and inDialog).getUnclippedBoundsInRoot()
-        val shown = listOf("Name or nickname", "None", "she/her", "he/him", "they/them", "Any", "Other")
+        val shown = listOf("Name or nickname", "none", "she/her", "he/him", "they/them", "any", "other")
         shown.forEach { label ->
             val node = rule.onNode(hasText(label) and inDialog).getUnclippedBoundsInRoot()
             assertTrue("$label: $node within $room", node.top >= room.top && node.bottom <= room.bottom)
