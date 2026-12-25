@@ -1028,7 +1028,7 @@ class TeamHomeScreenTest {
 
     @Test
     @Config(qualifiers = "w411dp-h891dp")
-    fun calling_teammates_shows_all_twenty_zones_at_once() {
+    fun calling_teammates_reaches_all_twenty_zones_and_keeps_the_button_in_view() {
         val big = EventKeys.newEvent(EventInfo(EventId(2), "Big", 0, 3_600_000, 1, (1..20).map { "Zone $it" }))
         val called = mutableListOf<ZoneId>()
         rule.setContent {
@@ -1038,7 +1038,8 @@ class TeamHomeScreenTest {
         }
         rule.onNodeWithText("Alert the team").performClick()
         rule.onNodeWithText("Zone 1").assertIsDisplayed()
-        rule.onNodeWithText("Zone 20").assertIsDisplayed().performClick()
+        rule.onNodeWithText("Alert now").assertIsDisplayed()
+        rule.onNodeWithText("Zone 20").performScrollTo().assertIsDisplayed().performClick()
         rule.onNodeWithText("Alert now").assertIsDisplayed().performClick()
         assertEquals(listOf(ZoneId(19)), called)
     }

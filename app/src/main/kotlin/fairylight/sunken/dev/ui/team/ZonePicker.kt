@@ -15,7 +15,7 @@ import fairylight.sunken.dev.R
 import fairylight.sunken.dev.ui.common.ChoiceChips
 import fairylight.sunken.dev.ui.common.dialogWidth
 
-/** All zones at once as bordered pills with a radio dot in equal columns (two upright, three held sideways), so picking is one look and one tap. */
+/** All zones at once as bordered pills with a radio dot, one per line upright and in three columns held sideways, so picking is one look and one tap. */
 @Composable
 fun ZonePicker(zones: List<String>, selected: Int?, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
     ChoiceChips<Int?>(
@@ -25,6 +25,7 @@ fun ZonePicker(zones: List<String>, selected: Int?, onSelect: (Int) -> Unit, mod
         onSelect = { onSelect(it!!) },
         modifier = modifier,
         grid = true,
+        uprightColumns = 1,
     )
 }
 

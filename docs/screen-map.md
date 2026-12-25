@@ -276,7 +276,7 @@ A full-screen sheet to report a person without an alarm.
 
 <img src="screen-map/dialog-my-zone.webp" width="220" alt="Where are you now dialog"> <img src="screen-map/dialog-my-zone-land.webp" width="440" alt="Where are you now dialog, held sideways">
 
-Pick the zone where you stand. The zones are left-aligned pills in two equal columns, three held sideways, as in every zone choice ("Alert the team", "Report someone", "Where does this phone stay?").
+Pick the zone where you stand. The zones are left-aligned pills, one per line, three per line held sideways, as in every zone choice ("Alert the team", "Report someone", "Where does this phone stay?").
 
 | Button or gesture | Leads to | Condition |
 |---|---|---|

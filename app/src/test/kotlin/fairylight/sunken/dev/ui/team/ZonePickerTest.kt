@@ -16,6 +16,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
 
 @RunWith(AndroidJUnit4::class)
 class ZonePickerTest {
@@ -39,5 +40,24 @@ class ZonePickerTest {
         rule.onNodeWithText("Garten").assertIsSelected()
         rule.onNodeWithText("Bühne").performClick()
         assertEquals(2, picked)
+    }
+
+    private fun places() = zones.map { rule.onNodeWithText(it).getUnclippedBoundsInRoot() }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun upright_every_zone_has_a_line_of_its_own() {
+        rule.setContent { FairylightTheme { ZonePicker(zones, null, onSelect = {}) } }
+
+        assertEquals("one below the other", 1, places().map { it.left to it.right }.distinct().size)
+        places().zipWithNext { above, below -> assertTrue("$below below $above", below.top >= above.bottom) }
+    }
+
+    @Test
+    @Config(qualifiers = "w891dp-h411dp-land")
+    fun held_sideways_three_zones_share_a_line() {
+        rule.setContent { FairylightTheme { ZonePicker(zones, null, onSelect = {}) } }
+
+        assertEquals(listOf(3, 1), places().groupBy { it.top }.toSortedMap().values.map { it.size })
     }
 }

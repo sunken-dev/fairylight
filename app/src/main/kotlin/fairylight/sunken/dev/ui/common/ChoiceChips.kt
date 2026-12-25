@@ -34,14 +34,14 @@ import androidx.compose.ui.unit.sp
 /**
  * One choice out of a few short options as pills with a radio dot (never a check mark: exactly
  * one is picked) that wrap onto the next line when the text is large, so no label is ever cut.
- * With [grid] they fill equal columns, two upright and three held sideways, row by row, their labels at the start in small regular text.
+ * With [grid] they fill equal columns, [uprightColumns] upright and three held sideways, row by row, their labels at the start in small regular text.
  */
 @Composable
-fun <T> ChoiceChips(options: List<T>, selected: T, label: @Composable (T) -> String, onSelect: (T) -> Unit, modifier: Modifier = Modifier, grid: Boolean = false) {
+fun <T> ChoiceChips(options: List<T>, selected: T, label: @Composable (T) -> String, onSelect: (T) -> Unit, modifier: Modifier = Modifier, grid: Boolean = false, uprightColumns: Int = 2) {
     val typography = MaterialTheme.typography
     if (grid) {
         val window = LocalWindowInfo.current.containerDpSize
-        val columns = if (window.width > window.height) 3 else 2
+        val columns = if (window.width > window.height) 3 else uprightColumns
         Column(modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             options.chunked(columns).forEach { row ->
                 Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
