@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import fairylight.sunken.dev.R
+import fairylight.sunken.dev.ui.common.lineHeightPx
 
 /** The first letter of every word in capitals, numbers whole and set apart ("SCP 2026"); null with fewer than two words. */
 internal fun eventInitials(name: String): String? {
@@ -106,9 +107,13 @@ internal fun TitleWithZone(fullTitle: String, zone: String?, onChangeZone: () ->
     }
 }
 
+/** How high the event's title and the zone below it are together; the profile icon beside them is as high. */
+@Composable
+internal fun titleWithZoneTextHeight(): Dp {
+    val typography = MaterialTheme.typography
+    return with(LocalDensity.current) { (lineHeightPx(typography.titleSmall) + lineHeightPx(typography.labelMedium)).toDp() }
+}
+
 /** Room for the event's title and the zone below it at any font size, and for the bar's round buttons. */
 @Composable
-internal fun titleWithZoneHeight(): Dp {
-    val lines = with(LocalDensity.current) { MaterialTheme.typography.titleSmall.lineHeight.toDp() + MaterialTheme.typography.labelMedium.lineHeight.toDp() }
-    return maxOf(lines, 48.dp) + 4.dp
-}
+internal fun titleWithZoneHeight(): Dp = maxOf(titleWithZoneTextHeight(), 48.dp) + 4.dp

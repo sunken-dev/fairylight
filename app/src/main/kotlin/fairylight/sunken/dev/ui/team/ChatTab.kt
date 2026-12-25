@@ -1,9 +1,7 @@
 package fairylight.sunken.dev.ui.team
 
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.ui.text.TextStyle
 import kotlin.math.floor
-import kotlin.math.ceil
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.SolidColor
@@ -13,6 +11,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import fairylight.sunken.dev.ui.common.StickyBar
+import fairylight.sunken.dev.ui.common.lineHeightPx
 import fairylight.sunken.dev.ui.common.EmptyState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -402,11 +401,9 @@ private fun ChatInput(text: String, onChange: (String) -> Unit, modifier: Modifi
     val style = MaterialTheme.typography.bodyLarge.copy(color = scheme.onSurface)
     val buttonLabel = MaterialTheme.typography.labelLarge
     val (height, padding) = with(LocalDensity.current) {
-        // In proportion to the letters, as text is laid out: large text scales a bigger sp value less than a smaller one.
-        fun line(style: TextStyle) = ceil(style.fontSize.toPx() * (style.lineHeight.value / style.fontSize.value))
-        val height = maxOf(LEAST_INPUT_HEIGHT.toPx(), line(buttonLabel) + ButtonDefaults.ContentPadding.run { calculateTopPadding() + calculateBottomPadding() }.toPx())
+        val height = maxOf(LEAST_INPUT_HEIGHT.toPx(), lineHeightPx(buttonLabel) + ButtonDefaults.ContentPadding.run { calculateTopPadding() + calculateBottomPadding() }.toPx())
         // Whole pixels, rounded down: the field's least height makes up for the rest.
-        height.toDp() to floor((height - maxOf(line(style), LEAST_LINE_HEIGHT.toPx())) / 2).toDp()
+        height.toDp() to floor((height - maxOf(lineHeightPx(style), LEAST_LINE_HEIGHT.toPx())) / 2).toDp()
     }
     val interactions = remember { MutableInteractionSource() }
     BasicTextField(

@@ -23,6 +23,7 @@ import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
@@ -1117,6 +1118,51 @@ class TeamHomeScreenTest {
         assertTrue("title and zone together no taller than the profile icon: $block", block.height <= 36.dp)
         assertEquals("in one line with the profile", (profile.top + profile.bottom).value / 2, (block.top + block.bottom).value / 2, 1f)
         assertTrue("the list starts right below the bar: $first", first.top <= 80.dp)
+    }
+
+    @Test
+    @Config(qualifiers = "w600dp-h891dp-xhdpi")
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun the_profile_icon_is_as_high_as_the_title_and_zone_with_small_text() {
+        showScaled(0.85f)
+
+        val text = rule.onNodeWithContentDescription("Your zone", substring = true).getUnclippedBoundsInRoot()
+        val icon = rule.onNodeWithTag(fairylight.sunken.dev.ui.common.ACCOUNT_ICON, useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertEquals("top of $icon and $text", text.top.value, icon.top.value, 1f)
+        assertEquals("bottom of $icon and $text", text.bottom.value, icon.bottom.value, 1f)
+        assertEquals("round", icon.height.value, icon.width.value, 0.5f)
+        val button = rule.onNodeWithContentDescription("Profile", substring = true).getUnclippedBoundsInRoot()
+        assertTrue("$icon inside its button $button", button.top <= icon.top && button.bottom >= icon.bottom && button.left <= icon.left && button.right >= icon.right)
+    }
+
+    @Test
+    @Config(qualifiers = "w600dp-h891dp-xhdpi")
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun the_profile_icon_is_as_high_as_the_title_and_zone_with_normal_text() {
+        showScaled(1f)
+
+        val text = rule.onNodeWithContentDescription("Your zone", substring = true).getUnclippedBoundsInRoot()
+        val icon = rule.onNodeWithTag(fairylight.sunken.dev.ui.common.ACCOUNT_ICON, useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertEquals("top of $icon and $text", text.top.value, icon.top.value, 1f)
+        assertEquals("bottom of $icon and $text", text.bottom.value, icon.bottom.value, 1f)
+        assertEquals("round", icon.height.value, icon.width.value, 0.5f)
+        val button = rule.onNodeWithContentDescription("Profile", substring = true).getUnclippedBoundsInRoot()
+        assertTrue("$icon inside its button $button", button.top <= icon.top && button.bottom >= icon.bottom && button.left <= icon.left && button.right >= icon.right)
+    }
+
+    @Test
+    @Config(qualifiers = "w600dp-h891dp-xhdpi")
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun the_profile_icon_is_as_high_as_the_title_and_zone_with_the_largest_text() {
+        showScaled(2f)
+
+        val text = rule.onNodeWithContentDescription("Your zone", substring = true).getUnclippedBoundsInRoot()
+        val icon = rule.onNodeWithTag(fairylight.sunken.dev.ui.common.ACCOUNT_ICON, useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertEquals("top of $icon and $text", text.top.value, icon.top.value, 1f)
+        assertEquals("bottom of $icon and $text", text.bottom.value, icon.bottom.value, 1f)
+        assertEquals("round", icon.height.value, icon.width.value, 0.5f)
+        val button = rule.onNodeWithContentDescription("Profile", substring = true).getUnclippedBoundsInRoot()
+        assertTrue("$icon inside its button $button", button.top <= icon.top && button.bottom >= icon.bottom && button.left <= icon.left && button.right >= icon.right)
     }
 
     @Test

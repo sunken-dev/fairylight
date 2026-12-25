@@ -34,10 +34,13 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import fairylight.sunken.dev.R
 import fairylight.sunken.dev.ui.theme.Lavender
+import kotlin.math.ceil
 
 /** Colours for every top bar: transparent so the night backdrop shows through. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -46,6 +49,9 @@ fun transparentBarColors() = TopAppBarDefaults.topAppBarColors(containerColor = 
 
 /** Names the screen for screen readers, which announce it when the screen opens. */
 fun Modifier.screenTitle(title: String): Modifier = semantics { paneTitle = title }
+
+/** How high [style]'s line is laid out, in pixels: in proportion to its letters, as large text scales a bigger sp value less than a smaller one. */
+fun Density.lineHeightPx(style: TextStyle): Float = ceil(style.fontSize.toPx() * (style.lineHeight.value / style.fontSize.value))
 
 /** Transparent, centred top bar so the night backdrop shows through; it names the screen ([screenTitle]). */
 @OptIn(ExperimentalMaterial3Api::class)

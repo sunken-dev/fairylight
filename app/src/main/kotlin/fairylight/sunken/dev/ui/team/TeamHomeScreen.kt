@@ -311,7 +311,7 @@ fun TeamHomeScreen(
                             Spacer(Modifier.width(48.dp))
                         }
                         if (!practice) {
-                            AccountButton(myName, onOpenSettings, ui.busy)
+                            AccountButton(myName, onOpenSettings, ui.busy, iconSize = titleWithZoneTextHeight())
                         }
                     },
                 )

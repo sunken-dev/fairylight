@@ -156,4 +156,21 @@ class AccountIconTest {
         assertEquals(pixels("none"), pixels("blank"))
         assertFalse(pixels("none") == pixels("kim"))
     }
+
+    @Test
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun a_large_button_shows_the_whole_status_dot() {
+        var free = Color.Unspecified
+        rule.setContent {
+            FairylightTheme {
+                free = MaterialTheme.colorScheme.tertiary
+                AccountButton("Kim", onClick = {}, busy = false, iconSize = 68.dp)
+            }
+        }
+
+        val image = rule.onNodeWithTag(ACCOUNT_ICON, useUnmergedTree = true).captureToImage()
+        // Towards the corner from the dot's middle, outside the round icon.
+        val nearCorner = image.toPixelMap()[(image.width * 0.93f).toInt(), (image.height * 0.93f).toInt()]
+        assertEquals(free, nearCorner)
+    }
 }
