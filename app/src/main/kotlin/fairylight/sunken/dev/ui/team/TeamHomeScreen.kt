@@ -145,7 +145,7 @@ fun TeamHomeScreen(
     var filter by rememberSaveable { mutableStateOf(FeedFilter.ALL) }
     var changingZone by rememberSaveable { mutableStateOf(false) }
     if (changingZone) {
-        MyZoneDialog(team, ui.myZone, onSelect = { changingZone = false; actions.setMyZone(it) }, onDismiss = { changingZone = false })
+        MyZoneDialog(team, ui.myZone, ui.nearZone, onSelect = { changingZone = false; actions.setMyZone(it) }, onDismiss = { changingZone = false })
     }
     val openAlerts = ui.alerts.count { it.open && !it.mine } + ui.missing.count { it.open }
     // What was on each tab when it was last open; anything beyond that gets a dot.

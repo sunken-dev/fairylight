@@ -80,7 +80,7 @@ internal fun SightingCard(team: TeamCode, row: SightingRow, folded: List<Sightin
 }
 
 @Composable
-internal fun ReportDialog(team: TeamCode, lastZone: ZoneId?, onSend: (who: String, zone: ZoneId, note: String?) -> Unit, onDismiss: () -> Unit) {
+internal fun ReportDialog(team: TeamCode, lastZone: ZoneId?, nearZone: ZoneId?, onSend: (who: String, zone: ZoneId, note: String?) -> Unit, onDismiss: () -> Unit) {
     val identity = team.event.identity
     var who by rememberSaveable { mutableStateOf("") }
     var note by rememberSaveable { mutableStateOf("") }
@@ -116,7 +116,7 @@ internal fun ReportDialog(team: TeamCode, lastZone: ZoneId?, onSend: (who: Strin
         )
         Text(stringResource(R.string.sighting_where), style = MaterialTheme.typography.titleSmall)
         if (canPick) {
-            ZonePicker(team.event.zones, zone, onSelect = { zone = it })
+            ZonePicker(team.event.zones, zone, onSelect = { zone = it }, last = known, near = nearZone?.value)
         } else {
             Text(stringResource(R.string.sighting_where_fixed, team.event.zones[known!!]), style = MaterialTheme.typography.bodyLarge)
         }
@@ -132,13 +132,13 @@ internal fun ReportDialog(team: TeamCode, lastZone: ZoneId?, onSend: (who: Strin
 }
 
 @Composable
-internal fun MyZoneDialog(team: TeamCode, current: ZoneId?, onSelect: (ZoneId) -> Unit, onDismiss: () -> Unit) {
-    ZoneDialog(stringResource(R.string.my_zone_title), team.event.zones, current?.value, onSelect = { onSelect(ZoneId(it)) }, onDismiss = onDismiss)
+internal fun MyZoneDialog(team: TeamCode, current: ZoneId?, nearZone: ZoneId?, onSelect: (ZoneId) -> Unit, onDismiss: () -> Unit) {
+    ZoneDialog(stringResource(R.string.my_zone_title), team.event.zones, current?.value, onSelect = { onSelect(ZoneId(it)) }, onDismiss = onDismiss, last = current?.value, near = nearZone?.value)
 }
 
 /** Calls the team to the reporter's last known zone, or to a picked one under the same rules as a sighting. */
 @Composable
-internal fun CallTeamDialog(team: TeamCode, lastZone: ZoneId?, onCall: (ZoneId) -> Unit, onDismiss: () -> Unit) {
+internal fun CallTeamDialog(team: TeamCode, lastZone: ZoneId?, nearZone: ZoneId?, onCall: (ZoneId) -> Unit, onDismiss: () -> Unit) {
     val known = lastZone?.value?.takeIf { it in team.event.zones.indices }
     var zone by rememberSaveable { mutableStateOf(known) }
     val canPick = team.event.reporterPicksZone || known == null
@@ -152,7 +152,7 @@ internal fun CallTeamDialog(team: TeamCode, lastZone: ZoneId?, onCall: (ZoneId) 
     ) {
         Text(stringResource(R.string.sighting_where), style = MaterialTheme.typography.titleSmall)
         if (canPick) {
-            ZonePicker(team.event.zones, zone, onSelect = { zone = it })
+            ZonePicker(team.event.zones, zone, onSelect = { zone = it }, last = known, near = nearZone?.value, startAt = known)
         } else {
             Text(stringResource(R.string.sighting_where_fixed, team.event.zones[known!!]), style = MaterialTheme.typography.bodyLarge)
         }

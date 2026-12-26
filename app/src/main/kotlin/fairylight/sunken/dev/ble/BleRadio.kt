@@ -115,7 +115,7 @@ class BleRadio(
 
     fun rssi(peer: PeerId): Int? = peerTable.rssi(peer)
 
-    /** Zone of the strongest anchor heard in the last 30 s, for a guest alert. */
+    /** Zone of the strongest anchor heard in the last 30 s, for a guest alert and as a hint where a team member is. */
     fun strongestAnchorZone(): ZoneId? {
         val event = ownEvent() ?: return null
         return peerTable.strongestAnchor(ANCHOR_MAX_AGE_MILLIS, eventTag(event))

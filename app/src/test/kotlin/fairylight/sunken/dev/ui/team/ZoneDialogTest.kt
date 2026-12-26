@@ -1,7 +1,11 @@
 package fairylight.sunken.dev.ui.team
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasText
@@ -9,6 +13,7 @@ import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import fairylight.sunken.dev.ui.theme.FairylightTheme
 import org.junit.Assert.assertEquals
@@ -70,5 +75,22 @@ class ZoneDialogTest {
         show(fontScale = 1f, onSelect = { picked = it })
         rule.onNodeWithText("Bühne").performClick()
         assertEquals(2, picked)
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h780dp-xxhdpi")
+    fun with_the_largest_text_a_mark_goes_below_its_zone_and_is_not_cut() {
+        val names = listOf("Smoking area", "Toilets basement", "Parking lot", "Main room", "Bar")
+        RuntimeEnvironment.setFontScale(2f)
+        var marked by mutableIntStateOf(0)
+        rule.setContent { FairylightTheme { ZoneDialog("Where are you now?", names, null, onSelect = {}, onDismiss = {}, last = marked) } }
+
+        names.indices.forEach { index ->
+            marked = index
+            rule.waitForIdle()
+            val pill = rule.onNode(hasText(names[index]) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected)).performScrollTo().getUnclippedBoundsInRoot()
+            val mark = rule.onNodeWithText("Last zone", useUnmergedTree = true).assertIsDisplayed().getUnclippedBoundsInRoot()
+            assertTrue("${names[index]}: $mark within $pill", mark.top >= pill.top && mark.bottom <= pill.bottom && mark.right <= pill.right)
+        }
     }
 }

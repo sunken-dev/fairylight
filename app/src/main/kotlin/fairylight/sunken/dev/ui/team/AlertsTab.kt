@@ -211,10 +211,10 @@ internal fun AlertsTab(team: TeamCode, ui: TeamUi, actions: TeamActions, filter:
         RemoveMessageDialog(message, onRemove = { removing = null; actions.withdrawPublicAlert(message.id) }, onDismiss = { removing = null })
     }
     if (calling) {
-        CallTeamDialog(team, ui.myZone, onCall = { zone -> calling = false; actions.callTeam(zone) }, onDismiss = { calling = false })
+        CallTeamDialog(team, ui.myZone, ui.nearZone, onCall = { zone -> calling = false; actions.callTeam(zone) }, onDismiss = { calling = false })
     }
     if (reporting) {
-        ReportDialog(team, ui.myZone, onSend = { who, zone, note ->
+        ReportDialog(team, ui.myZone, ui.nearZone, onSend = { who, zone, note ->
             reporting = false
             if (filter != FeedFilter.REPORTS) onFilter(FeedFilter.ALL)
             sentAfter = ui.sightings.mapTo(mutableSetOf()) { it.entry.id }

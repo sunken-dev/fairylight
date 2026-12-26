@@ -46,6 +46,8 @@ class TeamViewModel(
     private val undoMillis: Long = UNDO_MILLIS,
     /** Told each emoji this phone reacts with, for its last-used reactions. */
     private val onReactionUsed: (String) -> Unit = {},
+    /** Zone of the strongest beacon this phone hears, or null; asked anew at every tick. */
+    private val nearZone: () -> ZoneId? = { null },
 ) : ViewModel() {
     private val ticks = flow {
         while (true) {
@@ -80,6 +82,7 @@ class TeamViewModel(
             alerts = alerts,
             sightings = entries.map { SightingRow(it, session.sightings.history(it)) },
             myZone = zone,
+            nearZone = nearZone(),
             monoNow = monoNow,
             wallNow = wallNow,
             broadcasts = part.broadcasts,

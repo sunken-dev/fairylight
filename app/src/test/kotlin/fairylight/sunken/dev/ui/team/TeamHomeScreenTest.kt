@@ -1,5 +1,7 @@
 package fairylight.sunken.dev.ui.team
 
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -1042,6 +1044,76 @@ class TeamHomeScreenTest {
         rule.onNodeWithText("Zone 20").performScrollTo().assertIsDisplayed().performClick()
         rule.onNodeWithText("Alert now").assertIsDisplayed().performClick()
         assertEquals(listOf(ZoneId(19)), called)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun with_twenty_zones_my_zone_opens_at_the_one_with_a_beacon_nearby() {
+        val big = EventKeys.newEvent(EventInfo(EventId(2), "Big", 0, 3_600_000, 1, (1..20).map { "Zone $it" }))
+        rule.setContent {
+            FairylightTheme { TeamHomeScreen(team = big, deviceSecure = true, ui = TeamUi.EMPTY.copy(monoNow = now, myZone = ZoneId(2), nearZone = ZoneId(17)), onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {}) }
+        }
+
+        rule.onNodeWithContentDescription("Your zone", substring = true).performClick()
+
+        rule.onNode(hasText("Zone 18") and hasText("Beacon nearby")).assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h780dp-xxhdpi")
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun with_twenty_zones_my_zone_opens_at_the_beacon_on_a_small_sharp_screen() {
+        val big = EventKeys.newEvent(EventInfo(EventId(2), "Big", 0, 3_600_000, 1, (1..20).map { "Zone $it" }))
+        rule.setContent {
+            FairylightTheme { TeamHomeScreen(team = big, deviceSecure = true, ui = TeamUi.EMPTY.copy(monoNow = now, myZone = ZoneId(2), nearZone = ZoneId(17)), onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {}) }
+        }
+
+        rule.onNodeWithContentDescription("Your zone", substring = true).performClick()
+
+        rule.onNode(hasText("Zone 18") and hasText("Beacon nearby")).assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w780dp-h360dp-land-xxhdpi")
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun with_twenty_zones_my_zone_opens_at_the_beacon_held_sideways() {
+        val big = EventKeys.newEvent(EventInfo(EventId(2), "Big", 0, 3_600_000, 1, (1..20).map { "Zone $it" }))
+        rule.setContent {
+            FairylightTheme { TeamHomeScreen(team = big, deviceSecure = true, ui = TeamUi.EMPTY.copy(monoNow = now, myZone = ZoneId(2), nearZone = ZoneId(17)), onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {}) }
+        }
+
+        rule.onNodeWithContentDescription("Your zone", substring = true).performClick()
+
+        rule.onNode(hasText("Zone 18") and hasContentDescription("Beacon nearby")).assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h780dp-xxhdpi")
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun with_twenty_zones_a_call_opens_at_the_zone_it_goes_out_with() {
+        val big = EventKeys.newEvent(EventInfo(EventId(2), "Big", 0, 3_600_000, 1, (1..20).map { "Zone $it" }))
+        rule.setContent {
+            FairylightTheme { TeamHomeScreen(team = big, deviceSecure = true, ui = TeamUi.EMPTY.copy(monoNow = now, myZone = ZoneId(16)), onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {}) }
+        }
+
+        rule.onNodeWithText("Alert the team").performClick()
+
+        rule.onNode(hasText("Zone 17") and hasText("Last zone")).assertIsSelected().assertIsDisplayed()
+        val button = rule.onNodeWithText("Alert now").getUnclippedBoundsInRoot()
+        assertTrue(rule.onNodeWithText("Zone 17").getUnclippedBoundsInRoot().bottom <= button.top)
+    }
+
+    @Test
+    fun a_report_and_a_call_start_with_the_own_zone_and_mark_the_one_with_a_beacon_nearby() {
+        show(TeamUi.EMPTY.copy(monoNow = now, myZone = ZoneId(0), nearZone = ZoneId(1)))
+
+        for (action in listOf("Report", "Alert the team")) {
+            rule.onNodeWithText(action).performClick()
+            rule.onNode(hasText(team.event.zones[0]) and hasClickAction()).assertIsSelected()
+            rule.onNode(hasText("Beacon nearby")).assertIsNotSelected()
+            rule.onNodeWithContentDescription("Cancel").performClick()
+        }
     }
 
     @Test

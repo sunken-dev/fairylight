@@ -3,6 +3,10 @@ package fairylight.sunken.dev.ui.team
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -59,5 +63,33 @@ class ZonePickerTest {
         rule.setContent { FairylightTheme { ZonePicker(zones, null, onSelect = {}) } }
 
         assertEquals(listOf(3, 1), places().groupBy { it.top }.toSortedMap().values.map { it.size })
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun without_a_beacon_nearby_the_last_zone_is_marked() {
+        rule.setContent { FairylightTheme { ZonePicker(zones, null, onSelect = {}, last = 1) } }
+
+        rule.onNode(hasText("Garten") and hasText("Last zone")).assertExists()
+        rule.onAllNodesWithText("Last zone").assertCountEquals(1)
+        rule.onNodeWithText("Beacon nearby").assertDoesNotExist()
+    }
+
+    @Test
+    fun with_a_beacon_nearby_only_its_zone_is_marked() {
+        rule.setContent { FairylightTheme { ZonePicker(zones, null, onSelect = {}, last = 1, near = 3) } }
+
+        rule.onNode(hasText("Hauptraum Nord") and hasText("Beacon nearby")).assertExists()
+        rule.onAllNodesWithText("Beacon nearby").assertCountEquals(1)
+        rule.onNodeWithText("Last zone").assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = "w891dp-h411dp-land")
+    fun held_sideways_the_mark_is_a_symbol_that_is_read_out() {
+        rule.setContent { FairylightTheme { ZonePicker(zones, null, onSelect = {}, last = 1) } }
+
+        rule.onNode(hasText("Garten") and hasContentDescription("Last zone")).assertExists()
+        rule.onNodeWithText("Last zone").assertDoesNotExist()
     }
 }

@@ -45,6 +45,8 @@ data class TeamUi(
     val muted: Map<MessageId, Long> = emptyMap(),
     /** The alert this phone rings for now (see ringPlan); null while it rings for none. */
     val ringingHere: MessageId? = null,
+    /** Zone of the strongest beacon this phone hears; null while it hears none. */
+    val nearZone: ZoneId? = null,
 ) {
     fun wallTimeOf(monoMillis: Long): Long = wallNow - (monoNow - monoMillis)
 

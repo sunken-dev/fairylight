@@ -68,6 +68,30 @@ class TeamViewModelTest {
     )
 
     @Test
+    fun the_zone_of_the_beacon_nearby_follows_what_the_phone_hears() = runTest(dispatcher) {
+        val (session, _) = sessionWithNode(eventId = 9)
+        var heard: ZoneId? = null
+        val vm = TeamViewModel(
+            sessions = MutableStateFlow(session),
+            myZone = MutableStateFlow(null),
+            onZoneUsed = {},
+            clock = MonotonicClock { testScheduler.currentTime },
+            wallClock = { 0L },
+            nearZone = { heard },
+        )
+        backgroundScope.launch { vm.ui.collect {} }
+        runCurrent()
+        val before = vm.ui.value.nearZone
+
+        heard = ZoneId(0)
+        advanceTimeBy(10_001)
+
+        assertEquals(null, before)
+        assertEquals(ZoneId(0), vm.ui.value.nearZone)
+        vm.viewModelScope.cancel()
+    }
+
+    @Test
     fun a_longer_time_to_take_action_keeps_the_undo_offer_longer() = runTest(dispatcher) {
         val (session, node) = sessionWithNode(eventId = 6)
         val vm = holdingViewModel(session, backgroundScope, undoMillis = 20_000)
