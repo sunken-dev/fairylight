@@ -170,7 +170,7 @@
     <string name="nfc_invite_service">Fairylight-Veranstaltungscodes</string>
     <string name="codes_share">Teilen</string>
     <string name="codes_go_to_event">Zur Veranstaltung</string>
-    <string name="codes_team_warning">Wer den Code hat, tritt als Team auf.</string>
+    <string name="codes_team_warning">Wer den Code hat, gehört zum Team.</string>
     <string name="codes_team_share">Team-Code teilen oder drucken</string>
     <string name="codes_nfc_start">Per NFC teilen</string>
     <string name="codes_nfc_sharing">Wird per NFC geteilt</string>

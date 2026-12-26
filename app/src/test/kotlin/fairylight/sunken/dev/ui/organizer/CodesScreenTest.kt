@@ -489,7 +489,7 @@ class CodesScreenTest {
         swipe(-300f)
         rule.onNodeWithText("Team code").assert(selected)
         rule.onNodeWithContentDescription("Team code for Kellerparty").assertDoesNotExist()
-        rule.onNodeWithText("Anyone with the code acts as the team", substring = true).assertExists()
+        rule.onNodeWithText("Anyone with the code is on the team", substring = true).assertExists()
         rule.onNodeWithText("Tap to show the team code").assertIsDisplayed().performClick()
         rule.onNodeWithContentDescription("Team code for Kellerparty").assertIsDisplayed()
         swipe(-300f)
@@ -724,7 +724,7 @@ class CodesScreenTest {
         show()
         rule.onNodeWithContentDescription("Guest code for Kellerparty").assertIsDisplayed()
         rule.onNodeWithText("Share").performScrollTo().performClick()
-        rule.onNodeWithText("Anyone with the code acts as the team", substring = true).assertDoesNotExist()
+        rule.onNodeWithText("Anyone with the code is on the team", substring = true).assertDoesNotExist()
         assertEquals(listOf("share"), calls)
     }
 
@@ -758,7 +758,7 @@ class CodesScreenTest {
     fun a_new_version_needs_the_lock_out_warning_and_a_full_slide() {
         show()
         showTeamCode()
-        rule.onNodeWithText("Anyone with the code acts as the team", substring = true).performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Anyone with the code is on the team", substring = true).performScrollTo().assertIsDisplayed()
         rule.onNodeWithText("Share").assertDoesNotExist()
         rule.onNodeWithText("Version 1", substring = true).performScrollTo().assertIsDisplayed()
         rule.onNodeWithText("New team code version").performScrollTo().performClick()
@@ -829,7 +829,7 @@ class CodesScreenTest {
         }
         showTeamCode()
         assertWholeCodeFillsTheHeight("Team code for Kellerparty")
-        rule.onNodeWithText("Anyone with the code acts as the team", substring = true).performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Anyone with the code is on the team", substring = true).performScrollTo().assertIsDisplayed()
         assertBeside("Team code for Kellerparty", "Share or print the team code")
         assertBeside("Team code for Kellerparty", "New team code version")
         if (nfc) {

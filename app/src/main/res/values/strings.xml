@@ -171,7 +171,7 @@
     <string name="nfc_invite_service">Fairylight event codes</string>
     <string name="codes_share">Share</string>
     <string name="codes_go_to_event">Go to event</string>
-    <string name="codes_team_warning">Anyone with the code acts as the team.</string>
+    <string name="codes_team_warning">Anyone with the code is on the team.</string>
     <string name="codes_team_share">Share or print the team code</string>
     <string name="codes_nfc_start">Share by NFC</string>
     <string name="codes_nfc_sharing">Sharing by NFC</string>
