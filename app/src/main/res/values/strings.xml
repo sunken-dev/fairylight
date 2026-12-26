@@ -394,6 +394,7 @@
     <string name="team_old_code">Someone still uses an old team code. Show them the new one.</string>
     <string name="public_alert_open">Message to all guests</string>
     <string name="public_alert_label">Your message</string>
+    <string name="public_alert_count">%1$d / %2$d</string>
     <string name="public_alert_calm">Write calmly. Nothing that could cause panic, like “fire” or “run”. In an emergency, follow the evacuation plan.</string>
     <string name="public_alert_confirm_title">Send to all guest phones?</string>
     <string name="public_alert_confirm_text">“%1$s”\n\nOnly phones with Fairylight and Bluetooth on get this. It never replaces the evacuation plan.</string>

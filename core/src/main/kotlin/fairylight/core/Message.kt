@@ -89,7 +89,11 @@ class PublicAlert(val atWall: Long, val text: String, val signature: ByteArray) 
     override fun toString(): String = "PublicAlert(atWall=$atWall)"
 
     companion object {
+        /** What guest phones accept. */
         const val MAX_TEXT_LENGTH = 200
+
+        /** What the team can write: short enough to be read at a glance. */
+        const val MAX_NEW_TEXT_LENGTH = 100
     }
 }
 

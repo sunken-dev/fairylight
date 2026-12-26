@@ -1273,6 +1273,23 @@ class TeamSessionTest {
     }
 
     @Test
+    fun a_message_to_all_guests_has_at_most_a_hundred_characters() = runTest {
+        val world = World(this)
+        val guestNode = world.node(1)
+        val teamNode = world.node(2)
+        world.air.link(PeerId(1), PeerId(2))
+        val log = guestLog()
+        backgroundScope.launch { guestNode.delivered.collect(log::onDelivered) }
+        val kim = session(world, teamNode, "Kim")
+        runCurrent()
+
+        assertTrue(kim.sendPublicAlert("m".repeat(150)))
+        runCurrent()
+
+        assertEquals("m".repeat(100), log.alerts.value.single().text)
+    }
+
+    @Test
     fun public_alerts_reach_guests_only_when_signed() = runTest {
         val world = World(this)
         val guestNode = world.node(1)

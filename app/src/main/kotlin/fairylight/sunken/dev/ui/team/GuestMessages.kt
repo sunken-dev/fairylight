@@ -1,5 +1,7 @@
 package fairylight.sunken.dev.ui.team
 
+import fairylight.core.PublicAlert
+import fairylight.core.event.fitText
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -84,8 +86,9 @@ internal fun PublicAlertDialog(onSend: (String) -> Unit, onDismiss: () -> Unit) 
                     WarningBanner(stringResource(R.string.public_alert_calm))
                     OutlinedTextField(
                         value = text,
-                        onValueChange = { text = it.take(fairylight.core.PublicAlert.MAX_TEXT_LENGTH) },
+                        onValueChange = { text = fitText(it, PublicAlert.MAX_NEW_TEXT_LENGTH) },
                         label = { Text(stringResource(R.string.public_alert_label)) },
+                        supportingText = { Text(stringResource(R.string.public_alert_count, text.length, PublicAlert.MAX_NEW_TEXT_LENGTH)) },
                         modifier = Modifier.fillMaxWidth().focusOnShow(),
                     )
                 }

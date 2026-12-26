@@ -1452,6 +1452,22 @@ class TeamHomeScreenTest {
     }
 
     @Test
+    fun a_message_to_all_guests_stops_at_a_hundred_characters_and_counts_them() {
+        val sent = mutableListOf<String>()
+        show(actions = TeamActions(sendPublicAlert = { sent += it }))
+        openPeople()
+        rule.onNodeWithText("Message to all guests").performScrollTo().performClick()
+        rule.onNodeWithText("0 / 100", useUnmergedTree = true).assertExists()
+
+        rule.onNodeWithText("Your message").performTextInput("m".repeat(150))
+
+        rule.onNodeWithText("100 / 100", useUnmergedTree = true).assertExists()
+        rule.onNodeWithText("Next").performClick()
+        rule.onNodeWithText("Send to all guests").performClick()
+        assertEquals(listOf("m".repeat(100)), sent)
+    }
+
+    @Test
     fun a_note_to_a_report_stops_at_two_hundred_characters() {
         val notes = mutableListOf<String?>()
         show(TeamUi.EMPTY.copy(myZone = ZoneId(0), monoNow = now), TeamActions(report = { _, _, note -> notes += note }))
