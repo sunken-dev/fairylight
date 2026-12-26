@@ -162,7 +162,7 @@ Needs two or three phones on the same build: one guest phone, one or two team ph
 
 - [ ] With the team app in the background on phone B: a new report, a chat message, a missing person, a teammate turning busy/free, joining or leaving each show a notification on B (not for B's own actions); tapping opens the right tab (Alerts, Chat, People).
 - [ ] A guest alert rings; once someone is coming the alarm stops and a quiet "Someone needs help · Zone – Kim is coming." stays until **Resolved**, then disappears by itself. The same for a teammate's backup alert.
-- [ ] A missing person's notification disappears when someone taps **Found**; reports go when Alerts is opened, chat when Chat is opened.
+- [ ] A missing person's notification disappears when someone taps **Found**. Opening **Alerts** removes the notifications about alerts, reports and missing persons, **Chat** the one about the chat, **People** those about teammates; the dot on the app's icon goes with the last of them. A phone switched to guest mode and back does not list itself under **People**.
 - [ ] Nothing pops up for the tab that is open on screen, and no burst of old news appears on joining or after a restart.
 - [ ] Team home: swipe left and right anywhere on a tab: it follows the finger to the next or previous tab, upright and sideways, and goes round (left from **People** is **Alerts**, right from **Alerts** is **People**). In the chat, swiping a message towards the middle still replies; the other way turns the tab. Without team chat, swiping skips it.
 - [ ] Guest phone: a message to all guests shows a notification; **Remove** on a team phone makes it disappear. Leaving the event removes all of them.
