@@ -12,7 +12,6 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -75,7 +74,7 @@ internal fun ChatMenu(onSearch: () -> Unit) {
         IconButton(onClick = { open = true }) {
             Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.chat_more_options))
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        BarMenu(expanded = open, onDismiss = { open = false }) {
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.chat_search)) },
                 leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },

@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -54,7 +53,7 @@ internal fun FeedFilterMenu(filter: FeedFilter, guests: Boolean, count: (FeedFil
                 tint = if (filter == FeedFilter.ALL) LocalContentColor.current else MaterialTheme.colorScheme.primary,
             )
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        BarMenu(expanded = open, onDismiss = { open = false }) {
             FeedFilter.entries.filter { it != FeedFilter.GUESTS || guests }.forEach { choice ->
                 DropdownMenuItem(
                     text = { Text(stringResource(choice.label)) },
