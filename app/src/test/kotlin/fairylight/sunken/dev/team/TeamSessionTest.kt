@@ -613,6 +613,28 @@ class TeamSessionTest {
     }
 
     @Test
+    fun back_from_guest_mode_a_member_is_not_in_their_own_list_and_on_duty_for_the_others() = runTest {
+        val world = World(this)
+        val a = world.node(1)
+        world.air.link(PeerId(1), PeerId(2))
+        val sam = session(world, world.node(2), "Sam", seed = 2)
+        val before = session(world, a, "Kim")
+        runCurrent()
+        before.announceGuestMode()
+        runCurrent()
+        val away = sam.board.statuses.value.single { it.name == "Kim" }.offDuty
+        before.close()
+        advanceTimeBy(100)
+
+        val back = session(world, a, "Kim")
+        runCurrent()
+
+        assertEquals(true, away)
+        assertEquals(listOf("Sam"), back.board.statuses.value.map { it.name })
+        assertEquals(false, sam.board.statuses.value.single { it.name == "Kim" }.offDuty)
+    }
+
+    @Test
     fun broadcast_status_and_missing_persons_reach_the_other_phone() = runTest {
         val world = World(this)
         val a = world.node(2)

@@ -452,7 +452,7 @@ class TeamSession(
 
     override fun close() = job.cancel()
 
-    /** Own status is not put on this phone's board: the list shows the others. [repeat]: unchanged, only to show this member is still here. */
+    /** [repeat]: unchanged, only to show this member is still here. */
     private suspend fun announceStatus(left: Boolean = false, offDuty: Boolean = false, repeat: Boolean = false) {
         if (anchor() != false) return
         val me = storedProfile()
@@ -489,9 +489,14 @@ class TeamSession(
         if (!TeamTime.plausible(message.atWall, current.team.event, wallClock())) return
         when (message) {
             is TeamMessage.Neighbors -> network.onReport(message)
-            is TeamMessage.Status -> board.onMessage(message)
+            is TeamMessage.Status -> onStatus(message)
             else -> Unit
         }
+    }
+
+    /** The list shows the others: a status this phone sent itself, still held from an earlier session, stays off it. */
+    private fun onStatus(status: TeamMessage.Status) {
+        if (status.member != memberId) board.onMessage(status)
     }
 
     private fun onTeamPayload(payload: TeamPayload, env: Envelope) {
@@ -534,7 +539,8 @@ class TeamSession(
                 board.onMessage(message)
                 onChat(message)
             }
-            is TeamMessage.Status, is TeamMessage.Missing, is TeamMessage.Found -> board.onMessage(message)
+            is TeamMessage.Status -> onStatus(message)
+            is TeamMessage.Missing, is TeamMessage.Found -> board.onMessage(message)
         }
     }
 
