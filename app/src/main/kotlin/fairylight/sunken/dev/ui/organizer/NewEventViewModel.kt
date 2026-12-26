@@ -18,7 +18,7 @@ import java.time.Instant
 import java.time.LocalTime
 import java.time.ZoneId
 
-enum class NewEventError { NAME_MISSING, NAME_TOO_LONG, END_IN_PAST, TOO_LONG, NO_ZONES, NO_SCREEN_LOCK, NOT_SAVED }
+enum class NewEventError { NAME_MISSING, NAME_TOO_LONG, END_IN_PAST, TOO_LONG, TOO_FEW_ZONES, NO_SCREEN_LOCK, NOT_SAVED }
 
 /** The organizer's rule how team phones ring: only vibrating, as each phone is set, or all at full volume. */
 enum class AlertRing { SILENT, PERSONAL, LOUD }
@@ -211,7 +211,7 @@ class NewEventViewModel(
             if (name.length > EventInfo.MAX_NAME_LENGTH) add(NewEventError.NAME_TOO_LONG)
             if (state.endMillis <= now) add(NewEventError.END_IN_PAST)
             if (state.expiresAtMillis - now > EventInfo.MAX_SPAN_MILLIS) add(NewEventError.TOO_LONG)
-            if (state.zones.isEmpty()) add(NewEventError.NO_ZONES)
+            if (state.zones.size < EventInfo.MIN_NEW_ZONES) add(NewEventError.TOO_FEW_ZONES)
         }
         return state.copy(errors = errors)
     }

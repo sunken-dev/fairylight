@@ -62,16 +62,15 @@ class NewEventScreenTest {
 
     @Test
     @org.robolectric.annotation.Config(qualifiers = "w360dp-h640dp")
-    fun create_without_zones_shows_the_problem_at_the_zones() {
+    fun create_with_a_single_zone_shows_the_problem_at_the_zones() {
         val vm = newViewModel()
         rule.setContent { FairylightTheme { NewEventScreen(vm, deviceSecure = { true }, onCreated = {}, onBack = {}) } }
         toStep(3)
         vm.removeZone("Meeting point")
-        vm.removeZone("Bar")
 
         rule.onNodeWithText("Create event").performClick()
 
-        rule.onNodeWithText("Add at least one zone.").assertIsDisplayed()
+        rule.onNodeWithText("Add at least two zones.").assertIsDisplayed()
     }
 
     @Test
@@ -167,12 +166,11 @@ class NewEventScreenTest {
 
     @Test
     @org.robolectric.annotation.Config(qualifiers = "w360dp-h640dp")
-    fun a_failed_create_moves_the_focus_to_the_zones_when_there_are_none() {
+    fun a_failed_create_moves_the_focus_to_the_zones_when_there_are_too_few() {
         val vm = newViewModel()
         rule.setContent { FairylightTheme { NewEventScreen(vm, deviceSecure = { true }, onCreated = {}, onBack = {}) } }
         toStep(3)
         vm.removeZone("Meeting point")
-        vm.removeZone("Bar")
 
         rule.onNodeWithText("Create event").performClick()
 

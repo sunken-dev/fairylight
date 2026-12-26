@@ -134,7 +134,7 @@ class NewEventViewModelTest {
     @Test
     fun a_draft_without_the_newer_choices_loads_with_their_defaults() {
         val saved = androidx.lifecycle.SavedStateHandle(
-            mapOf("draft.name" to "Kellerparty", "draft.endMillis" to now + 6 * hour, "draft.zones" to arrayListOf("Bar"), "draft.teamChat" to false),
+            mapOf("draft.name" to "Kellerparty", "draft.endMillis" to now + 6 * hour, "draft.zones" to arrayListOf("Bar", "Garden"), "draft.teamChat" to false),
         )
 
         val restored = NewEventViewModel(repo, wallClock = { now }, defaultZones = zones, defaultEnd = now + 6 * hour, saved = saved).state.value
@@ -261,10 +261,14 @@ class NewEventViewModelTest {
     }
 
     @Test
-    fun removing_all_zones_is_an_error() {
+    fun an_event_needs_at_least_two_zones() {
         vm.setName("P")
-        listOf("Meeting point", "Bar", "Main room").forEach(vm::removeZone)
-        assertTrue(NewEventError.NO_ZONES in errors())
+        vm.removeZone("Meeting point")
+        assertEquals(emptySet<NewEventError>(), errors())
+        vm.removeZone("Bar")
+        assertEquals(setOf(NewEventError.TOO_FEW_ZONES), errors())
+        vm.removeZone("Main room")
+        assertEquals(setOf(NewEventError.TOO_FEW_ZONES), errors())
     }
 
     @Test

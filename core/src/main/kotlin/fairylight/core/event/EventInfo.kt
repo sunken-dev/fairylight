@@ -42,6 +42,9 @@ data class EventInfo(
         const val MAX_ZONES = 32
         const val MAX_ZONE_LENGTH = 24
 
+        /** With a single zone there is nothing to tell apart when reporting. */
+        const val MIN_NEW_ZONES = 2
+
         /** What a new event may have: few and short zones fit on one screen when reporting. */
         const val MAX_NEW_ZONES = 20
         const val MAX_NEW_ZONE_LENGTH = 20

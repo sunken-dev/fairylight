@@ -128,7 +128,7 @@ One pass with TalkBack on, on a guest phone and a team phone; note what is said,
 - [ ] Guest: hold the firefly. "Sent" is announced on its own, then "Received", then "Someone is coming" (at once, not after the current speech), each once.
 - [ ] Team phone on **Alerts**: switch Bluetooth off. The warning is announced once, the warning text said once (not again with its fix). Explore by touch straight onto the fix button: after its name, the hint names the warning it fixes. Repeat on a small phone with the largest font size, on **Alerts** and on **People** with the warnings scrolled out of view: the warning is still announced.
 - [ ] Tour (guest and team): each new step of the guide is announced when it changes.
-- [ ] New event: tap **Create event** while it cannot be created (e.g. no screen lock): the problem is announced. With the zones removed and step 3 reached by swiping, it turns back to the zones and says what is missing.
+- [ ] New event: tap **Create event** while it cannot be created (e.g. no screen lock): the problem is announced. With fewer than two zones and step 3 reached by swiping, it turns back to the zones and says what is missing.
 - [ ] New event held sideways: the question and the step count share the title row; while typing the title row is gone and the field is in full view above the keyboard.
 - [ ] Chat open: a teammate's message is announced once as "Message from &lt;name&gt;: &lt;text&gt;"; the same words sent again are announced again; your own messages are not announced.
 - [ ] Swipe through each screen above (guest home, Alerts, People, Chat, tour, new event): every message area (alert status, warnings, tour step, chat messages) is reached exactly once, and there is no extra silent or repeated stop after the chat list.

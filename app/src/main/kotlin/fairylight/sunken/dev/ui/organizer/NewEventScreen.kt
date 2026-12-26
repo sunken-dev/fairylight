@@ -128,7 +128,7 @@ private enum class NewEventStep(val title: Int) {
 private val NewEventError.step: NewEventStep?
     get() = when (this) {
         NewEventError.NAME_MISSING, NewEventError.NAME_TOO_LONG, NewEventError.END_IN_PAST, NewEventError.TOO_LONG -> NewEventStep.EVENT
-        NewEventError.NO_ZONES -> NewEventStep.ZONES
+        NewEventError.TOO_FEW_ZONES -> NewEventStep.ZONES
         NewEventError.NO_SCREEN_LOCK, NewEventError.NOT_SAVED -> null
     }
 
@@ -186,7 +186,7 @@ fun NewEventScreen(
         val target = when {
             NewEventError.NAME_MISSING in errors || NewEventError.NAME_TOO_LONG in errors -> nameTarget
             NewEventError.END_IN_PAST in errors || NewEventError.TOO_LONG in errors -> endTarget
-            NewEventError.NO_ZONES in errors -> zonesTarget
+            NewEventError.TOO_FEW_ZONES in errors -> zonesTarget
             else -> return@LaunchedEffect
         }
         val page = (if (target === zonesTarget) NewEventStep.ZONES else NewEventStep.EVENT).ordinal
@@ -310,7 +310,7 @@ fun NewEventScreen(
                             zoneProblem = null
                         },
                         onAdd = addZone,
-                        problem = zoneProblem?.let { zoneProblemText(it) } ?: shown(NewEventError.NO_ZONES)?.let { errorText(it) },
+                        problem = zoneProblem?.let { zoneProblemText(it) } ?: shown(NewEventError.TOO_FEW_ZONES)?.let { errorText(it) },
                         target = zonesTarget,
                     )
                     NewEventStep.TEAM -> TeamStep(state, viewModel)
@@ -636,7 +636,7 @@ private fun errorText(error: NewEventError): String = when (error) {
     NewEventError.NAME_TOO_LONG -> pluralStringResource(R.plurals.organizer_error_name_long, EventInfo.MAX_NAME_LENGTH, EventInfo.MAX_NAME_LENGTH)
     NewEventError.END_IN_PAST -> stringResource(R.string.organizer_error_past)
     NewEventError.TOO_LONG -> stringResource(R.string.organizer_error_too_long)
-    NewEventError.NO_ZONES -> stringResource(R.string.organizer_error_zones)
+    NewEventError.TOO_FEW_ZONES -> stringResource(R.string.organizer_error_zones)
     NewEventError.NO_SCREEN_LOCK -> stringResource(R.string.scan_no_screen_lock)
     NewEventError.NOT_SAVED -> stringResource(R.string.scan_not_saved)
 }

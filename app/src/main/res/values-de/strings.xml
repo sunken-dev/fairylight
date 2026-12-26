@@ -150,7 +150,7 @@
     </plurals>
     <string name="organizer_error_past">Das Ende muss in der Zukunft liegen.</string>
     <string name="organizer_error_too_long">Die Veranstaltung kann höchstens einen Monat ab heute enden.</string>
-    <string name="organizer_error_zones">Füge mindestens eine Zone hinzu.</string>
+    <string name="organizer_error_zones">Füge mindestens zwei Zonen hinzu.</string>
     <string name="organizer_zone_blank">Gib einen Zonennamen ein.</string>
     <string name="organizer_zone_duplicate">Diese Zone gibt es schon.</string>
     <plurals name="organizer_zone_long">

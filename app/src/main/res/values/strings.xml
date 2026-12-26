@@ -151,7 +151,7 @@
     </plurals>
     <string name="organizer_error_past">The end must be in the future.</string>
     <string name="organizer_error_too_long">The event can end at most a month from today.</string>
-    <string name="organizer_error_zones">Add at least one zone.</string>
+    <string name="organizer_error_zones">Add at least two zones.</string>
     <string name="organizer_zone_blank">Type a zone name.</string>
     <string name="organizer_zone_duplicate">This zone already exists.</string>
     <plurals name="organizer_zone_long">
