@@ -51,7 +51,7 @@ class TeamNotesTest {
     fun reports_go_when_the_alerts_are_looked_at() {
         notes.update(empty)
         notes.update(TeamState(sightings = listOf(SightingEntry(MessageId(1), "17", ZoneId(0), "Sam", 10))))
-        assertEquals(listOf("report:1"), cancelled(notes.seen(NoteTab.ALERTS)))
+        assertTrue(NoteChange.CancelAll("report:") in notes.seen(NoteTab.ALERTS))
     }
 
     @Test
@@ -139,7 +139,7 @@ class TeamNotesTest {
     fun looking_at_people_clears_the_guest_mode_note_too() {
         notes.update(TeamState(statuses = listOf(MemberStatus(3, "Kim", false, 10))))
         notes.update(TeamState(statuses = listOf(MemberStatus(3, "Kim", false, 20, offDuty = true))))
-        assertEquals(listOf("status:3"), notes.seen(NoteTab.TEAM).filterIsInstance<NoteChange.Cancel>().map { it.tag })
+        assertEquals(listOf(NoteChange.CancelAll("status:")), notes.seen(NoteTab.TEAM))
     }
 
     @Test
@@ -150,11 +150,38 @@ class TeamNotesTest {
     }
 
     @Test
-    fun a_missing_person_stays_until_found() {
+    fun a_missing_persons_note_goes_when_they_are_found() {
         notes.update(empty)
         val person = MissingPerson(MessageId(9), "Alex", "", "Sam", 10)
         assertEquals(listOf("missing:9"), shown(notes.update(TeamState(missing = listOf(person)))).map { it.tag })
         assertEquals(listOf("missing:9"), cancelled(notes.update(TeamState(missing = listOf(person.copy(foundBy = "Kim", foundAtWall = 20))))))
+    }
+
+    @Test
+    fun an_alert_taken_while_the_alerts_are_looked_at_is_not_announced_then_or_later() {
+        notes.update(empty)
+        notes.visibleTab = NoteTab.ALERTS
+        val taken = TeamState(alerts = listOf(alert(1, TeamAlertPhase.COMING, comingBy = "Kim")))
+
+        val whileLooking = notes.update(taken)
+        notes.visibleTab = null
+        val afterwards = notes.update(taken)
+
+        assertEquals(emptyList<Note>(), shown(whileLooking) + shown(afterwards))
+    }
+
+    @Test
+    fun an_open_alert_that_was_looked_at_is_announced_again_only_once_someone_else_takes_it() {
+        notes.update(empty)
+        val kim = TeamState(alerts = listOf(alert(1, TeamAlertPhase.COMING, comingBy = "Kim")))
+        notes.update(kim)
+        notes.seen(NoteTab.ALERTS)
+
+        val same = notes.update(kim)
+        val other = notes.update(TeamState(alerts = listOf(alert(1, TeamAlertPhase.COMING, comingBy = "Sam"))))
+
+        assertEquals(emptyList<Note>(), shown(same))
+        assertEquals(listOf("alert:1"), shown(other).map { it.tag })
     }
 
     @Test

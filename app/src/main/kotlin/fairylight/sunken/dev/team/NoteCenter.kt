@@ -25,8 +25,10 @@ class NoteCenter(private val poster: NotePoster, private val now: () -> Long) {
 
     @Synchronized
     fun startTeam(myMember: Long, isOwn: (MessageId) -> Boolean) {
-        team = TeamNotes(myMember, isOwn).also { it.visibleTab = visibleTab }
+        val notes = TeamNotes(myMember, isOwn).also { it.visibleTab = visibleTab }
+        team = notes
         teamSince = now()
+        visibleTab?.let { poster.apply(notes.seen(it)) }
     }
 
     @Synchronized

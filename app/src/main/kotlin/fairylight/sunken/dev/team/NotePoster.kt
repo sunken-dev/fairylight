@@ -34,6 +34,7 @@ class NotePoster(private val context: Context, private val event: () -> EventInf
                 when (change) {
                     is NoteChange.Show -> compat.notify(change.note.tag, NOTE_ID, build(change.note))
                     is NoteChange.Cancel -> compat.cancel(change.tag, NOTE_ID)
+                    is NoteChange.CancelAll -> cancelShown { it.startsWith(change.prefix) }
                 }
             } catch (_: SecurityException) {
             }
@@ -41,8 +42,10 @@ class NotePoster(private val context: Context, private val event: () -> EventInf
     }
 
     /** Removes every notification shown here, e.g. when the phone leaves the event. */
-    fun clearAll() {
-        manager.activeNotifications.filter { it.id == NOTE_ID }.forEach { NotificationManagerCompat.from(context).cancel(it.tag, NOTE_ID) }
+    fun clearAll() = cancelShown { true }
+
+    private fun cancelShown(which: (tag: String) -> Boolean) {
+        manager.activeNotifications.filter { it.id == NOTE_ID && which(it.tag.orEmpty()) }.forEach { manager.cancel(it.tag, NOTE_ID) }
     }
 
     private fun build(note: Note): android.app.Notification {
@@ -60,7 +63,7 @@ class NotePoster(private val context: Context, private val event: () -> EventInf
                     alert.phase == TeamAlertPhase.COMING -> context.getString(R.string.alert_state_coming)
                     else -> context.getString(R.string.alert_state_received)
                 }
-                // Stays until the alert is resolved; quiet, the alarm already rang for it.
+                // Quiet: the alarm already rang for it.
                 builder.setContentTitle(title).setContentText(text).setOnlyAlertOnce(true).setSilent(true)
                     .setContentIntent(OpenTarget.TEAM_ALERTS.pendingIntent(context))
             }

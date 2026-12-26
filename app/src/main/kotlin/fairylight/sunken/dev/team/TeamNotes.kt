@@ -25,15 +25,15 @@ sealed interface Note {
 
 /** An alert or a teammate's backup call that is no longer ringing but still open. */
 data class AlertNote(val alert: TeamAlert) : Note {
-    override val tag get() = "alert:" + alert.id.value
+    override val tag get() = ALERT_TAG + alert.id.value
 }
 
 data class MissingNote(val person: MissingPerson) : Note {
-    override val tag get() = "missing:" + person.id.value
+    override val tag get() = MISSING_TAG + person.id.value
 }
 
 data class ReportNote(val entry: SightingEntry) : Note {
-    override val tag get() = "report:" + entry.id.value
+    override val tag get() = REPORT_TAG + entry.id.value
 }
 
 /** The chat messages from others not seen yet, oldest first. */
@@ -44,7 +44,7 @@ data class ChatNote(val messages: List<ChatMessage>) : Note {
 enum class StatusChange { JOINED, FREE, BUSY, LEFT, GUEST_MODE }
 
 data class StatusNote(val status: MemberStatus, val change: StatusChange) : Note {
-    override val tag get() = "status:" + status.member
+    override val tag get() = STATUS_TAG + status.member
 }
 
 /** A message the team shows on every guest phone. */
@@ -56,11 +56,18 @@ sealed interface NoteChange {
     data class Show(val note: Note) : NoteChange
 
     data class Cancel(val tag: String) : NoteChange
+
+    /** Removes every note whose tag starts with [prefix], also one shown before the app restarted. */
+    data class CancelAll(val prefix: String) : NoteChange
 }
 
 /** The tabs whose news a notification is about. */
 enum class NoteTab { ALERTS, CHAT, TEAM }
 
+private const val ALERT_TAG = "alert:"
+private const val MISSING_TAG = "missing:"
+private const val REPORT_TAG = "report:"
+private const val STATUS_TAG = "status:"
 private const val CHAT_TAG = "chat"
 
 /**
@@ -68,8 +75,8 @@ private const val CHAT_TAG = "chat"
  * The first state is only remembered: what was there before (e.g. on joining or after a restart)
  * is not announced. Own messages are never announced, nor news for the tab being looked at.
  * Alerts that ring are left to the alarm; once nobody needs to come any more, they show
- * quietly until resolved. Missing persons show until found, reports until the alerts are looked
- * at, the chat until it is looked at, status changes until tapped.
+ * quietly. Every note goes once its tab is looked at, so the phone's notification dot never stands
+ * for something already seen; an alert's note goes earlier when it is resolved, a missing person's when found.
  */
 class TeamNotes(private val myMember: Long?, private val isOwn: (MessageId) -> Boolean) {
     /** The tab on screen right now, if the team home is in front; its news is not announced. */
@@ -78,7 +85,6 @@ class TeamNotes(private val myMember: Long?, private val isOwn: (MessageId) -> B
 
     private var previous: TeamState? = null
     private val alertShown = HashMap<MessageId, TeamAlert>()
-    private val reportsShown = LinkedHashSet<String>()
     private val unseenChat = ArrayList<ChatMessage>()
 
     @Synchronized
@@ -98,9 +104,7 @@ class TeamNotes(private val myMember: Long?, private val isOwn: (MessageId) -> B
         }
         val sightingsBefore = before.sightings.map { it.id }.toSet()
         state.sightings.filter { it.id !in sightingsBefore && !isOwn(it.id) && visibleTab != NoteTab.ALERTS }.forEach {
-            val note = ReportNote(it)
-            reportsShown += note.tag
-            changes += NoteChange.Show(note)
+            changes += NoteChange.Show(ReportNote(it))
         }
         val chatBefore = before.broadcasts.map { it.id }.toSet()
         val newChat = state.broadcasts.filter { it.id !in chatBefore && it.member != myMember && !it.deleted }.sortedBy { it.atWall }.map(::withoutReactions)
@@ -134,7 +138,8 @@ class TeamNotes(private val myMember: Long?, private val isOwn: (MessageId) -> B
                     else -> null
                 }
                 if (change != null) changes += NoteChange.Show(StatusNote(status, change))
-            }        }
+            }
+        }
         return changes
     }
 
@@ -142,18 +147,18 @@ class TeamNotes(private val myMember: Long?, private val isOwn: (MessageId) -> B
         val open = state.alerts.filter { it.open }.associateBy { it.id }
         alertShown.keys.filter { it !in open }.forEach { id ->
             alertShown.remove(id)
-            changes += NoteChange.Cancel("alert:" + id.value)
+            changes += NoteChange.Cancel(ALERT_TAG + id.value)
         }
         open.values.forEach { alert ->
             if (alert.rings || alert.mine) return@forEach
             val shownBefore = alertShown[alert.id]
             if (shownBefore != null && shownBefore.phase == alert.phase && shownBefore.comingBy == alert.comingBy) return@forEach
             alertShown[alert.id] = alert
-            changes += NoteChange.Show(AlertNote(alert))
+            if (visibleTab != NoteTab.ALERTS) changes += NoteChange.Show(AlertNote(alert))
         }
         // Resolved alerts may stay in the list; their note goes.
         state.alerts.filter { it.phase == TeamAlertPhase.RESOLVED && alertShown.remove(it.id) != null }.forEach {
-            changes += NoteChange.Cancel("alert:" + it.id.value)
+            changes += NoteChange.Cancel(ALERT_TAG + it.id.value)
         }
     }
 
@@ -162,20 +167,19 @@ class TeamNotes(private val myMember: Long?, private val isOwn: (MessageId) -> B
     fun settle(state: TeamState) {
         previous = state
         unseenChat.clear()
-        reportsShown.clear()
         alertShown.clear()
         state.alerts.filter { it.open && !it.rings && !it.mine }.forEach { alertShown[it.id] = it }
     }
 
-    /** The user looked at [tab]: its notes that are only news go away. */
+    /** The user looked at [tab]: its notes go away. */
     @Synchronized
     fun seen(tab: NoteTab): List<NoteChange> = when (tab) {
         NoteTab.CHAT -> {
             unseenChat.clear()
             listOf(NoteChange.Cancel(CHAT_TAG))
         }
-        NoteTab.ALERTS -> reportsShown.map { NoteChange.Cancel(it) }.also { reportsShown.clear() }
-        NoteTab.TEAM -> (previous?.statuses ?: emptyList()).map { NoteChange.Cancel("status:" + it.member) }
+        NoteTab.ALERTS -> listOf(ALERT_TAG, MISSING_TAG, REPORT_TAG).map(NoteChange::CancelAll)
+        NoteTab.TEAM -> listOf(NoteChange.CancelAll(STATUS_TAG))
     }
 }
 
