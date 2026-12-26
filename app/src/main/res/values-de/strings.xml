@@ -359,7 +359,7 @@
     <string name="zone_mark_near">Beacon in der Nähe</string>
     <string name="sighting_where_fixed">%1$s (deine letzte Zone)</string>
     <string name="organizer_reporter_zone">Meldende können die Zone ändern</string>
-    <string name="organizer_reporter_zone_hint">Sonst gilt ihre letzte Zone.</string>
+    <string name="organizer_reporter_zone_hint">Sonst gilt die letzte bekannte Zone.</string>
     <string name="organizer_public_alerts">Nachrichten an alle Gäste</string>
     <string name="organizer_public_alerts_hint">Erscheint auf allen Gäste-Handys.</string>
     <plurals name="organizer_zone_count">
@@ -636,7 +636,6 @@
     <string name="organizer_ring_silent">Lautlos</string>
     <string name="organizer_ring_personal">Individuell</string>
     <string name="organizer_ring_loud">Laut</string>
-    <string name="organizer_more">Weitere Optionen</string>
     <plurals name="organizer_expiry">
         <item quantity="one">Codes gelten bis %1$d Stunde nach dem Ende.</item>
         <item quantity="other">Codes gelten bis %1$d Stunden nach dem Ende.</item>
@@ -727,7 +726,7 @@
         <item quantity="one">jede Minute</item>
         <item quantity="other">alle %1$d Min.</item>
     </plurals>
-    <string name="organizer_heartbeat_hint">Kürzer braucht mehr Akku. 5 Min. passen meist.</string>
+    <string name="organizer_heartbeat_hint">Kürzer braucht mehr Akku, 5 Min. passen meist.</string>
     <string name="tile_label">Alarm geben</string>
     <string name="tile_ready">Tippen, dann Glühwürmchen halten</string>
     <string name="tile_no_code">Erst den Gäste-Code scannen</string>

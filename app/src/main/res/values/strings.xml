@@ -361,7 +361,7 @@
     <string name="zone_mark_near">Beacon nearby</string>
     <string name="sighting_where_fixed">%1$s (your last zone)</string>
     <string name="organizer_reporter_zone">Reporters can change the zone</string>
-    <string name="organizer_reporter_zone_hint">Otherwise their last zone is used.</string>
+    <string name="organizer_reporter_zone_hint">Otherwise the last known zone is used.</string>
     <string name="organizer_public_alerts">Messages to all guests</string>
     <string name="organizer_public_alerts_hint">Shows on every guest phone.</string>
     <plurals name="organizer_zone_count">
@@ -638,7 +638,6 @@
     <string name="organizer_ring_silent">Silent</string>
     <string name="organizer_ring_personal">Personal</string>
     <string name="organizer_ring_loud">Loud</string>
-    <string name="organizer_more">More options</string>
     <plurals name="organizer_expiry">
         <item quantity="one">Codes work till %1$d hour after the event.</item>
         <item quantity="other">Codes work till %1$d hours after the event.</item>
@@ -729,7 +728,7 @@
         <item quantity="one">every minute</item>
         <item quantity="other">every %1$d min</item>
     </plurals>
-    <string name="organizer_heartbeat_hint">Shorter uses more battery. 5 min fits most.</string>
+    <string name="organizer_heartbeat_hint">Shorter uses more battery, 5 min fits most.</string>
     <string name="tile_label">Alert the team</string>
     <string name="tile_ready">Tap, then hold the firefly</string>
     <string name="tile_no_code">Scan the guest code first</string>

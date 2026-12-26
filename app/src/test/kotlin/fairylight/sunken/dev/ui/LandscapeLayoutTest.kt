@@ -179,7 +179,7 @@ class LandscapeLayoutTest {
         rule.onNodeWithText("Next").assertIsDisplayed().performClick()
         rule.onNodeWithText("New zone").performScrollTo().assertIsDisplayed()
         rule.onNodeWithText("Next").assertIsDisplayed().performClick()
-        rule.onNodeWithText("More options").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Network report every 5 min").performScrollTo().assertIsDisplayed()
         rule.onNodeWithText("Create event").assertIsDisplayed()
     }
 }

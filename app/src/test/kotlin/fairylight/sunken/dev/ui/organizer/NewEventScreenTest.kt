@@ -262,9 +262,8 @@ class NewEventScreenTest {
         val vm = NewEventViewModel(EventRepository(EventStore(null, aead)) { 0L }, wallClock = { 0L }, defaultZones = listOf("Meeting point", "Bar", "Main room"), defaultEnd = 3_600_000L)
         rule.setContent { FairylightTheme { NewEventScreen(vm, deviceSecure = { true }, onCreated = {}, onBack = {}) } }
         toStep(3)
-        rule.onNodeWithText("More options").performScrollTo().performClick()
         rule.onNodeWithText("Network report every 5 min").performScrollTo()
-        rule.onNodeWithText("Shorter uses more battery. 5 min fits most.").performScrollTo()
+        rule.onNodeWithText("Shorter uses more battery, 5 min fits most.").performScrollTo()
         vm.setHeartbeatMinutes(2)
         rule.onNodeWithText("Network report every 2 min").performScrollTo()
         rule.onNode(androidx.compose.ui.test.hasContentDescription("Network report") and androidx.compose.ui.test.SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.StateDescription, "every 2 min")).assertExists()
@@ -315,11 +314,9 @@ class NewEventScreenTest {
         val vm = NewEventViewModel(EventRepository(EventStore(null, aead)) { 0L }, wallClock = { 0L }, defaultZones = listOf("Bar"), defaultEnd = 3_600_000L)
 
         rule.setContent { FairylightTheme { NewEventScreen(vm, deviceSecure = { true }, onCreated = {}, onBack = {}) } }
-        toStep(3)
-        rule.onNodeWithText("More options").performScrollTo().performClick()
 
         rule.onNodeWithText("Reporters can change the zone").performScrollTo()
-        rule.onNodeWithText("Otherwise their last zone is used.").performScrollTo()
+        rule.onNodeWithText("Otherwise the last known zone is used.").performScrollTo()
     }
 
     @Test
@@ -559,19 +556,13 @@ class NewEventScreenTest {
     }
 
     @Test
-    fun rare_options_wait_behind_more_options() {
-        val vm = newViewModel()
-        show(vm)
+    fun the_sound_follows_the_way_the_team_is_notified_and_the_network_report_comes_last() {
+        show(newViewModel())
         toStep(3)
-        rule.onNodeWithText("Messages to all guests").assertExists()
-        rule.onNodeWithText("Reporters can change the zone").assertDoesNotExist()
 
-        rule.onNodeWithText("More options").performScrollTo().performClick()
-
-        rule.onNodeWithText("Reporters can change the zone").performScrollTo().performClick()
-        rule.onNodeWithText("Use the Fairylight sound").assertExists()
-        rule.onNodeWithText("Network report every 5 min").assertExists()
-        org.junit.Assert.assertEquals(false, vm.state.value.reporterPicksZone)
+        val top = { text: String -> rule.onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode().positionInRoot.y }
+        val order = listOf("Personal", "Use the Fairylight sound", "Messages to all guests", "Team chat", "Missing persons", "Network report every 5 min")
+        org.junit.Assert.assertEquals(order, order.sortedBy(top))
     }
 
     @Test
@@ -595,15 +586,15 @@ class NewEventScreenTest {
         show(newViewModel())
         assertOneLine(resources.getQuantityString(R.plurals.organizer_expiry, 4, 4))
         assertOneLine(text(R.string.organizer_identity_hint))
+        assertOneLine(text(R.string.organizer_reporter_zone_hint))
         rule.onNodeWithText(text(R.string.action_next)).performClick()
         assertOneLine(text(R.string.organizer_help_point_hint))
         assertOneLine(resources.getQuantityString(R.plurals.organizer_zone_count, 20, 2, 20, 20))
         rule.onNodeWithText(text(R.string.action_next)).performClick()
         listOf(R.string.organizer_ring_silent, R.string.organizer_ring_personal, R.string.organizer_ring_loud).forEach { assertOneLine(text(it)) }
-        rule.onNodeWithText(text(R.string.organizer_more)).performClick()
         listOf(
             R.string.organizer_public_alerts_hint, R.string.organizer_team_chat_hint, R.string.organizer_missing_persons_hint,
-            R.string.organizer_reporter_zone_hint, R.string.organizer_default_alarm_sound_hint, R.string.organizer_heartbeat_hint,
+            R.string.organizer_default_alarm_sound_hint, R.string.organizer_heartbeat_hint,
         ).forEach { assertOneLine(text(it)) }
     }
 }

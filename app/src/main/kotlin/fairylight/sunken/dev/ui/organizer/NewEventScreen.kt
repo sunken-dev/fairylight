@@ -11,8 +11,6 @@ import java.time.ZonedDateTime
 import fairylight.sunken.dev.ui.theme.LocalReducedMotion
 import fairylight.sunken.dev.ui.common.StepProgress
 import fairylight.sunken.dev.ui.common.BigButton
-import androidx.compose.ui.semantics.expand
-import androidx.compose.ui.semantics.collapse
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.material3.HorizontalDivider
@@ -21,11 +19,8 @@ import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenu
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.clickable
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.imePadding
@@ -48,7 +43,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.heightIn
 import fairylight.core.event.EventInfo
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
@@ -466,6 +460,7 @@ private fun EventStep(
             IdentityChip(stringResource(R.string.identity_wrist_number), number) { pickIdentity(GuestIdentity.of(name = name, number = !number)) }
         }
     }
+    SwitchRow(R.string.organizer_reporter_zone, R.string.organizer_reporter_zone_hint, state.reporterPicksZone, viewModel::setReporterPicksZone)
 }
 
 @Composable
@@ -549,23 +544,15 @@ private fun TeamStep(state: NewEventState, viewModel: NewEventViewModel) {
     Section(stringResource(R.string.organizer_ring)) {
         RingChoice(state.ring, viewModel::setRing)
     }
+    // Greyed out while alerts are silent: there is no sound to choose then.
+    SwitchRow(
+        R.string.organizer_default_alarm_sound, R.string.organizer_default_alarm_sound_hint,
+        checked = state.defaultAlarmSound && !state.silentAlarms, onChange = viewModel::setDefaultAlarmSound, enabled = !state.silentAlarms,
+    )
     SwitchRow(R.string.organizer_public_alerts, R.string.organizer_public_alerts_hint, state.publicAlerts, viewModel::setPublicAlerts)
     SwitchRow(R.string.organizer_team_chat, R.string.organizer_team_chat_hint, state.teamChat, viewModel::setTeamChat)
     SwitchRow(R.string.organizer_missing_persons, R.string.organizer_missing_persons_hint, state.missingPersons, viewModel::setMissingPersons)
-    var more by rememberSaveable { mutableStateOf(false) }
-    Column {
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button) { more = !more }.semantics {
-                if (more) collapse { more = false; true } else expand { more = true; true }
-            },
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(stringResource(R.string.organizer_more), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
-            Icon(if (more) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-        }
-    }
-    if (more) MoreOptions(state, viewModel)
+    NetworkReport(state.heartbeatMinutes, viewModel::setHeartbeatMinutes)
 }
 
 private val AlertRing.label: Int
@@ -611,33 +598,23 @@ private fun SwitchRow(title: Int, hint: Int, checked: Boolean, onChange: (Boolea
 }
 
 @Composable
-private fun MoreOptions(state: NewEventState, viewModel: NewEventViewModel) {
-    val view = remember { BringIntoViewRequester() }
-    LaunchedEffect(Unit) { view.bringIntoView() }
-    Column(Modifier.bringIntoViewRequester(view), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-        SwitchRow(R.string.organizer_reporter_zone, R.string.organizer_reporter_zone_hint, state.reporterPicksZone, viewModel::setReporterPicksZone)
-        // Greyed out while alerts are silent: there is no sound to choose then.
-        SwitchRow(
-            R.string.organizer_default_alarm_sound, R.string.organizer_default_alarm_sound_hint,
-            checked = state.defaultAlarmSound && !state.silentAlarms, onChange = viewModel::setDefaultAlarmSound, enabled = !state.silentAlarms,
+private fun NetworkReport(minutes: Int, onChange: (Int) -> Unit) {
+    Column {
+        Text(pluralStringResource(R.plurals.organizer_heartbeat, minutes, minutes), style = MaterialTheme.typography.titleMedium)
+        Hint(stringResource(R.string.organizer_heartbeat_hint))
+        val range = EventInfo.HEARTBEAT_MINUTES
+        val name = stringResource(R.string.history_network)
+        val value = pluralStringResource(R.plurals.organizer_heartbeat_value, minutes, minutes)
+        Slider(
+            modifier = Modifier.semantics {
+                contentDescription = name
+                stateDescription = value
+            },
+            value = minutes.toFloat(),
+            onValueChange = { onChange(it.roundToInt()) },
+            valueRange = range.first.toFloat()..range.last.toFloat(),
+            steps = range.last - range.first - 1,
         )
-        Column {
-            Text(pluralStringResource(R.plurals.organizer_heartbeat, state.heartbeatMinutes, state.heartbeatMinutes), style = MaterialTheme.typography.titleMedium)
-            Hint(stringResource(R.string.organizer_heartbeat_hint))
-            val range = EventInfo.HEARTBEAT_MINUTES
-            val name = stringResource(R.string.history_network)
-            val value = pluralStringResource(R.plurals.organizer_heartbeat_value, state.heartbeatMinutes, state.heartbeatMinutes)
-            Slider(
-                modifier = Modifier.semantics {
-                    contentDescription = name
-                    stateDescription = value
-                },
-                value = state.heartbeatMinutes.toFloat(),
-                onValueChange = { viewModel.setHeartbeatMinutes(it.roundToInt()) },
-                valueRange = range.first.toFloat()..range.last.toFloat(),
-                steps = range.last - range.first - 1,
-            )
-        }
     }
 }
 
