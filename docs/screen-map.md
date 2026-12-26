@@ -198,7 +198,7 @@ No screenshot. This confirm dialog appears only when a screen reader activates t
 
 #### Messages to all guests (guest view)
 
-No screenshot (the test event had the switch off). When the team sends a message to all guests, a one-line "Message from the team" appears on the guest home. The line can show "+N" for more messages.
+No screenshot (the test event had the switch off). When the team sends a message to all guests, a one-line "Message from the team" appears under the event's name, above the firefly (held sideways at the top beside it). The line can show "+N" for more messages.
 
 | Button or gesture | Leads to | Condition |
 |---|---|---|

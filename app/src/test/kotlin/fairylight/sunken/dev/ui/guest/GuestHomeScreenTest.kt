@@ -395,12 +395,12 @@ class GuestHomeScreenTest {
     @Test
     @Config(qualifiers = "w360dp-h740dp")
     fun held_upright_the_firefly_only_gets_smaller_to_make_room_for_more_below_it() {
-        val seen = everyScene().mapValues { it.value.firefly }
+        val seen = everyScene(scenes = scenes().filter { it.alerts.isEmpty() }).mapValues { it.value.firefly }
         val idle = seen.getValue("idle")
 
         val moved = seen.filterValues { kotlin.math.abs((it.top - idle.top).value) > 0.5f || !it.copy(top = idle.top, bottom = idle.bottom).sameAs(idle) || it.bottom > idle.bottom + Dp(0.5f) }
         assertEquals("idle at $idle", emptyMap<String, androidx.compose.ui.unit.DpRect>(), moved)
-        assertTrue("more than a usual alert makes the firefly smaller: ${seen.getValue("everything at once")}", seen.getValue("everything at once").bottom < idle.bottom)
+        assertTrue("more than a usual alert makes the firefly smaller: ${seen.getValue("every warning")}", seen.getValue("every warning").bottom < idle.bottom)
     }
 
     // A Pixel 7 without its status bar and navigation bar, upright and sideways.
@@ -429,10 +429,21 @@ class GuestHomeScreenTest {
 
     @Test
     @Config(qualifiers = "w360dp-h740dp")
-    fun held_upright_a_message_to_all_guests_or_a_lost_connection_does_not_move_the_waiting_firefly() {
-        assertFireflyNeverMoves(scenes = named("idle", "public message", "not reachable"))
+    fun held_upright_a_lost_connection_does_not_move_the_waiting_firefly() {
+        assertFireflyNeverMoves(scenes = named("idle", "not reachable"))
     }
 
+
+    @Test
+    @Config(qualifiers = "w360dp-h740dp")
+    fun on_a_small_phone_a_message_to_all_guests_makes_the_firefly_smaller_from_its_top_only() {
+        val seen = everyScene(scenes = named("idle", "public message")).mapValues { it.value.firefly }
+        val idle = seen.getValue("idle")
+        val withMessage = seen.getValue("public message")
+
+        assertEquals("what is below the firefly stays in place", idle.bottom.value, withMessage.bottom.value, 0.5f)
+        assertTrue("$withMessage gives way from the top of $idle", withMessage.top >= idle.top)
+    }
     @Test
     @Config(qualifiers = "w360dp-h640dp")
     @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE) // Real text measurement: texts take their real room.
@@ -540,7 +551,7 @@ class GuestHomeScreenTest {
         }
     }
 
-    /** Opens the messages to all guests in full: the one-line message under the firefly says it does that. */
+    /** Opens the messages to all guests in full: the one-line message says it does that. */
     private fun openMessages() {
         rule.onNode(androidx.compose.ui.test.hasClickAction() and SemanticsMatcher("shows messages in full") { it.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.OnClick)?.label?.startsWith("Show") == true })
             .performScrollTo().performClick()
@@ -549,15 +560,24 @@ class GuestHomeScreenTest {
 
     @Test
     @Config(qualifiers = "w360dp-h640dp")
-    fun on_a_small_phone_a_message_to_all_guests_is_in_view_during_a_call_without_scrolling() {
+    fun on_a_small_phone_a_message_to_all_guests_is_above_the_firefly_during_a_call() {
         showMessages(state(GuestPhase.SENT), listOf(fairylight.core.ShownPublicAlert(MessageId(1), 10, longMessage)))
 
         val root = rule.onRoot().getBoundsInRoot()
         val firefly = rule.onNodeWithContentDescription("Alert the awareness team").getBoundsInRoot()
         val message = rule.onNode(hasText(longMessage) and androidx.compose.ui.test.hasClickAction()).assertIsDisplayed().getBoundsInRoot()
 
-        assertTrue("$message below $firefly", message.top >= firefly.bottom)
-        assertTrue("$message on the screen $root", message.bottom <= root.bottom)
+        val name = rule.onNodeWithText("Kellerparty", useUnmergedTree = true).getBoundsInRoot()
+        assertTrue("$message below the event's name $name", message.top >= name.bottom)
+        assertTrue("$message above $firefly", message.bottom <= firefly.top)
+        assertTrue("$firefly on the screen $root", firefly.bottom <= root.bottom)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h840dp")
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE) // Real text measurement: texts take their real room.
+    fun a_message_to_all_guests_takes_the_free_room_above_the_firefly_and_does_not_move_it() {
+        assertFireflyNeverMoves(scenes = named("idle", "public message"))
     }
 
     @Test

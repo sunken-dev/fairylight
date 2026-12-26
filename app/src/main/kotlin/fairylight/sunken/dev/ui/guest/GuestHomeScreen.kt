@@ -185,7 +185,7 @@ fun GuestHomeScreen(
         }
         @Composable
         fun shownStatus(measuredOnly: Boolean = false) =
-            status(shown = alert, step = setupStep, teamMessages = publicAlerts, found = beingFound, wristSent = ui.wristNumberSent, offersOkay = onImOkay != null && alert.canCancel, measuredOnly = measuredOnly)
+            status(shown = alert, step = setupStep, teamMessages = if (sideways) publicAlerts else emptyList(), found = beingFound, wristSent = ui.wristNumberSent, offersOkay = onImOkay != null && alert.canCancel, measuredOnly = measuredOnly)
         val below = @Composable { shownStatus() }
         if (sideways) {
             // Held sideways: the firefly centred on one side, as large as the height allows; the page
@@ -197,6 +197,7 @@ fun GuestHomeScreen(
                 FireflyPage(
                     room = pageHeight,
                     title = title,
+                    messages = {},
                     firefly = firefly,
                     below = {},
                     belowProbe = {},
@@ -241,6 +242,7 @@ fun GuestHomeScreen(
             FireflyPage(
                 room = maxHeight,
                 title = title,
+                messages = { PublicAlerts(publicAlerts) },
                 firefly = firefly,
                 below = below,
                 belowProbe = { Box(Modifier.clearAndSetSemantics {}) { shownStatus(measuredOnly = true) } },
@@ -271,7 +273,7 @@ fun GuestHomeScreen(
 
 /**
  * Everything but the title and the firefly, left-aligned under the firefly (beside it when held
- * sideways), the team's messages first, so they stay in view also during an alert. Its messages,
+ * sideways, with the team's messages first, which held upright stand above the firefly). Its messages,
  * the warning too, are the page's one live region, always there, so each status is announced, also
  * the first; the team's messages (announced by their own card), the scan card, the wristband field
  * and the quiet line that someone is finding the guest are not part of it. That line comes last,
@@ -478,12 +480,15 @@ private fun Boolean.thenText(text: Int): String? = if (this) stringResource(text
  * the screen, the text size and the title; with very large text the warning may move it. When
  * [below] is taller, the firefly gives way, first its air, then its size down to its smallest, so
  * the page does not scroll; only when even that is not enough (very large text with several
- * messages) the page scrolls rather than cut text off.
+ * messages) the page scrolls rather than cut text off. The team's [messages] stand under the title
+ * in the air above the firefly; where that is too low for them, the firefly gives way from its top,
+ * so what is below it stays in place.
  */
 @Composable
 private fun FireflyPage(
     room: Dp,
     title: (@Composable () -> Unit)?,
+    messages: @Composable () -> Unit,
     firefly: @Composable () -> Unit,
     below: @Composable () -> Unit,
     /** [below] again, measured only, for its height without the room it is stretched to. */
@@ -493,9 +498,10 @@ private fun FireflyPage(
     gap: Dp,
     modifier: Modifier = Modifier,
 ) {
-    Layout(contents = listOf({ if (title != null) title() }, firefly, below, belowProbe, plainAlert, usualAlert), modifier = modifier) { parts, constraints ->
+    Layout(contents = listOf({ if (title != null) title() }, firefly, below, belowProbe, plainAlert, usualAlert, messages), modifier = modifier) { parts, constraints ->
         val (titles, fireflies, belows, probes, plain) = parts
         val usual = parts[5]
+        val messages = parts[6]
         val width = constraints.maxWidth
         val fill = Constraints.fixedWidth(width)
         val gap = gap.roundToPx()
@@ -514,22 +520,30 @@ private fun FireflyPage(
         val belowHeight = probes.sumOf { it.measure(fill).height }
         val free = room - titleHeight - roomFor(maxOf(belowHeight, reserve))
         val lift = minOf((reserve * LIFT_SHARE).toInt(), usualFree - fireflyKept, free - fireflyLeast).coerceAtLeast(0)
-        val fireflyPlaced = fireflies.map { it.measure(fill.copy(maxHeight = maxOf(free - lift, fireflyLeast))) }
+        val messagesPlaced = messages.map { it.measure(fill) }
+        // Without a gap: the firefly's own room begins with air.
+        val messagesHeight = messagesPlaced.sumOf { it.height }
+        val fireflyPlaced = fireflies.map { it.measure(fill.copy(maxHeight = maxOf(free - maxOf(lift, messagesHeight), fireflyLeast))) }
         val fireflyHeight = fireflyPlaced.maxOfOrNull { it.height } ?: 0
         val fireflyRoom = maxOf(fireflyHeight, minOf(free - lift, fireflyHeight + MAX_AIR.roundToPx()))
-        val fireflyTop = titleHeight + lift
-        val belowTop = fireflyTop + fireflyRoom + gap
+        val fireflyTop = titleHeight + maxOf(lift + (fireflyRoom - fireflyHeight) / 2, messagesHeight)
+        val belowTop = maxOf(titleHeight + lift + fireflyRoom, fireflyTop + fireflyHeight) + gap
         // The one shown fills the room down to the screen's bottom, so its warning sits there.
         val belowPlaced = belows.map { it.measure(fill.copy(minHeight = (room - belowTop - gap).coerceAtLeast(0), maxHeight = Constraints.Infinity)) }
         val belowShown = belowPlaced.sumOf { it.height }
-        val height = if (belowHeight > 0 || reserve > 0) belowTop + belowShown + gap else fireflyTop + fireflyRoom
+        val height = if (belowHeight > 0 || reserve > 0) belowTop + belowShown + gap else belowTop - gap
         layout(width, maxOf(height, room)) {
             var y = 0
             for (placeable in titlePlaced) {
                 placeable.placeRelative(0, y)
                 y += placeable.height
             }
-            fireflyPlaced.forEach { it.placeRelative(0, fireflyTop + (fireflyRoom - it.height) / 2) }
+            y = titleHeight
+            for (placeable in messagesPlaced) {
+                placeable.placeRelative(0, y)
+                y += placeable.height
+            }
+            fireflyPlaced.forEach { it.placeRelative(0, fireflyTop) }
             y = belowTop
             for (placeable in belowPlaced) {
                 placeable.placeRelative(0, y)
