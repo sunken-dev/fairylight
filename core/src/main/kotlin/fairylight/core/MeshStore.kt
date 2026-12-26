@@ -14,7 +14,7 @@ import fairylight.core.ble.digestOf
  */
 class MeshStore(
     private val clock: MonotonicClock,
-    private val maxHops: Int = 8,
+    private val maxHops: Int = MAX_HOPS,
     private val capacity: Int = 2_000,
     private val ownAlertsPerMinute: Int = 3,
 ) {
@@ -172,6 +172,9 @@ class MeshStore(
     }
 
     companion object {
+        /** How many phones a message passes at most. */
+        const val MAX_HOPS = 8
+
         /** A network report older than this says nothing about the network now. */
         const val HEARTBEAT_LIFETIME_MILLIS = 15 * 60_000L
         private const val RATE_WINDOW_MILLIS = 60_000L

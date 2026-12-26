@@ -27,7 +27,6 @@ data class TeamAlert(
     val phase: TeamAlertPhase,
     val comingIsMe: Boolean,
     val guest: String?,
-    val hasEventCode: Boolean,
     val resolvedBy: String?,
     /** The guest's phone, for the warmer/colder meter. */
     val origin: PeerId = PeerId(0),
@@ -46,16 +45,14 @@ data class TeamAlert(
 ) {
     val open: Boolean get() = phase != TeamAlertPhase.RESOLVED && phase != TeamAlertPhase.CANCELLED
 
-    /** Open, nobody coming yet, trustworthy (event code or a teammate) and not this phone's own call. */
-    val rings: Boolean get() = hasEventCode && !mine && (phase == TeamAlertPhase.NEW || phase == TeamAlertPhase.RECEIVED)
+    /** Open, nobody coming yet and not this phone's own call. */
+    val rings: Boolean get() = !mine && (phase == TeamAlertPhase.NEW || phase == TeamAlertPhase.RECEIVED)
 }
 
 /**
- * Guest alerts of tonight's event on a team phone. Replies only count when [verifier] accepts
+ * Guest alerts of tonight's event on a team phone; those of other events are ignored. Replies only count when [verifier] accepts
  * them. Messages can arrive in any order over the mesh, so replies, guest texts and
- * resolutions for alerts not heard yet are kept and applied when the alert arrives.
- * Alerts without an event code are listed (spec) but never ring: anyone could send them.
- */
+ * resolutions for alerts not heard yet are kept and applied when the alert arrives. */
 class TeamAlertInbox(
     private val eventId: EventId,
     private val verifier: ReplyVerifier,
@@ -77,7 +74,7 @@ class TeamAlertInbox(
         when (val body = env.body) {
             is GuestAlert -> onAlert(env, body)
             is AlertReply -> if (env.eventId == eventId && verifier.verify(body, env.eventId)) onReply(body)
-            is GuestCancel -> if ((env.eventId == null || env.eventId == eventId) && CancelProof.proves(body.alertId, body.secret)) {
+            is GuestCancel -> if (env.eventId == eventId && CancelProof.proves(body.alertId, body.secret)) {
                 // Anyone can make a valid cancel for a made-up call, so early ones get a small list of their own.
                 if (body.alertId in byId) update(body.alertId, Pending(phase = TeamAlertPhase.CANCELLED)) else earlyCancels += body.alertId
             }
@@ -111,7 +108,6 @@ class TeamAlertInbox(
             phase = TeamAlertPhase.NEW,
             comingIsMe = false,
             guest = null,
-            hasEventCode = true,
             resolvedBy = null,
             origin = origin,
             heardDirectly = hops <= 1,
@@ -140,21 +136,19 @@ class TeamAlertInbox(
 
     /** Whether this phone should confirm receipt: nobody has yet, and the alert belongs to this event. */
     @Synchronized
-    fun needsReceived(alertId: MessageId): Boolean = byId[alertId]?.let { it.teammate == null && it.hasEventCode && it.phase == TeamAlertPhase.NEW } == true
+    fun needsReceived(alertId: MessageId): Boolean = byId[alertId]?.let { it.teammate == null && it.phase == TeamAlertPhase.NEW } == true
 
     private fun onAlert(env: Envelope, body: GuestAlert) {
-        if (env.eventId != null && env.eventId != eventId) return
+        if (env.eventId != eventId) return
         if (env.id in byId) return
         var alert = TeamAlert(
             id = env.id,
-            // Zone numbers count in the sender's event; without an event code that may not be this one.
-            zone = body.zone.takeIf { env.eventId != null },
+            zone = body.zone,
             heardAtMillis = clock.nowMillis() - env.ageMillis,
             arrivedAtMillis = clock.nowMillis(),
             phase = TeamAlertPhase.NEW,
             comingIsMe = false,
             guest = null,
-            hasEventCode = env.eventId != null,
             resolvedBy = null,
             origin = env.origin,
             heardDirectly = env.hops <= 1,
@@ -162,7 +156,6 @@ class TeamAlertInbox(
         pending.remove(env.id)?.let { alert = it.applyTo(alert) }
         if (earlyCancels.remove(env.id)) alert = Pending(phase = TeamAlertPhase.CANCELLED).applyTo(alert)
         byId[env.id] = alert
-        if (!alert.hasEventCode) dropOldestWithoutCode()
         publish()
     }
 
@@ -177,12 +170,6 @@ class TeamAlertInbox(
         }
         byId[alertId] = change.applyTo(current)
         publish()
-    }
-
-    /** Anyone can send alerts without an event code, so only the newest few are kept. */
-    private fun dropOldestWithoutCode() {
-        val withoutCode = byId.values.filter { !it.hasEventCode }
-        if (withoutCode.size > MAX_WITHOUT_CODE) withoutCode.minByOrNull { it.heardAtMillis }?.let { byId.remove(it.id) }
     }
 
     /** What is known about an alert before (or besides) the alert itself: plain data, so it stays small. */
@@ -244,7 +231,6 @@ class TeamAlertInbox(
             aAt < bAt || (aAt == bAt && a.value <= b.value) -> a to aAt
             else -> b to bAt
         }
-        const val MAX_WITHOUT_CODE = 20
     }
 
     private fun publish() {

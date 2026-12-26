@@ -84,7 +84,7 @@ class LandscapeLayoutTest {
 
     @Test
     fun the_team_reaches_an_open_call_and_its_buttons() {
-        val alert = TeamAlert(MessageId(1), ZoneId(0), now - 5 * minute, TeamAlertPhase.NEW, false, null, hasEventCode = true, resolvedBy = null)
+        val alert = TeamAlert(MessageId(1), ZoneId(0), now - 5 * minute, TeamAlertPhase.NEW, false, null, resolvedBy = null)
         rule.setContent {
             FairylightTheme {
                 TeamHomeScreen(team = team, deviceSecure = true, ui = TeamUi.EMPTY.copy(alerts = listOf(alert), monoNow = now), actions = TeamActions(), onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {})

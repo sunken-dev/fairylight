@@ -67,8 +67,8 @@ class TeamHomeWindowSizesTest {
     private val busy = quiet.copy(
         myMember = 7,
         alerts = listOf(
-            TeamAlert(MessageId(1), ZoneId(0), now - 5 * minute, TeamAlertPhase.NEW, false, "17", hasEventCode = true, resolvedBy = null),
-            TeamAlert(MessageId(2), ZoneId(2), now - 30 * minute, TeamAlertPhase.RESOLVED, false, "23", hasEventCode = true, resolvedBy = "Sam"),
+            TeamAlert(MessageId(1), ZoneId(0), now - 5 * minute, TeamAlertPhase.NEW, false, "17", resolvedBy = null),
+            TeamAlert(MessageId(2), ZoneId(2), now - 30 * minute, TeamAlertPhase.RESOLVED, false, "23", resolvedBy = "Sam"),
         ),
         sightings = listOf(SightingRow(SightingEntry(MessageId(3), "42", ZoneId(3), "Sam", now - 40 * minute), emptyList())),
         statuses = listOf(MemberStatus(3, "Kim", busy = false, lastHeardWall = now), MemberStatus(4, "Sam", busy = true, lastHeardWall = now - minute)),

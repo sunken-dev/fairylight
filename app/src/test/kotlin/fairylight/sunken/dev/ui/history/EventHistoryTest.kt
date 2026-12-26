@@ -1,7 +1,9 @@
 package fairylight.sunken.dev.ui.history
 
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.hasContentDescription
@@ -40,7 +42,7 @@ class EventHistoryTest {
 
     @Test
     fun newest_first_with_its_time_and_unreadable_team_messages_marked_encrypted() {
-        val items = historyOf(held, nowWall = now, readTeam = { null }, readWrist = { null })
+        val items = historyOf(held, EventId(1), nowWall = now, readTeam = { null }, readWrist = { null })
         assertEquals(listOf(4L, 3L, 2L, 1L), items.map { it.id })
         assertEquals(now - 60_000, items.last().atWall)
         val team = items.single { it.id == 3L }
@@ -51,7 +53,7 @@ class EventHistoryTest {
     @Test
     fun a_team_phone_reads_its_team_messages() {
         val chat = TeamMessage.Broadcast(MessageId(9), now, "Meet at the bar", "Kim", member = 3)
-        val items = historyOf(held, nowWall = now, readTeam = { chat }, readWrist = { null })
+        val items = historyOf(held, EventId(1), nowWall = now, readTeam = { chat }, readWrist = { null })
         val team = items.single { it.id == 3L }
         assertEquals("it was sent encrypted", true, team.encrypted)
         assertEquals(true, team.readable)
@@ -63,7 +65,7 @@ class EventHistoryTest {
         val status = TeamMessage.Status(member = 3, atWall = now, name = "Kim", busy = false)
         val heartbeat = env(5, 10_000, fairylight.core.TeamHeartbeat(1, byteArrayOf(4, 5, 6)))
 
-        val item = historyOf(listOf(heartbeat), nowWall = now, readTeam = { status }, readWrist = { null }).single()
+        val item = historyOf(listOf(heartbeat), EventId(1), nowWall = now, readTeam = { status }, readWrist = { null }).single()
 
         assertEquals(HistoryKind.TEAM, item.kind)
         assertEquals(status, item.team)
@@ -72,7 +74,7 @@ class EventHistoryTest {
     @Test
     fun a_team_phone_shows_what_an_encrypted_message_says_and_keeps_the_lock() {
         val chat = TeamMessage.Broadcast(MessageId(9), now, "Meet at the bar", "Kim", member = 3)
-        val items = historyOf(held, nowWall = now, readTeam = { chat }, readWrist = { null })
+        val items = historyOf(held, EventId(1), nowWall = now, readTeam = { chat }, readWrist = { null })
         rule.setContent { FairylightTheme { EventHistoryScreen(items, zones = listOf("Bar"), onBack = {}) } }
         rule.onNode(hasText("Chat · Kim: Meet at the bar") and hasContentDescription("Encrypted")).assertIsDisplayed()
         rule.onNodeWithText("Encrypted · team only").assertDoesNotExist()
@@ -80,7 +82,7 @@ class EventHistoryTest {
 
     @Test
     fun the_screen_lists_what_was_received_and_says_what_is_encrypted() {
-        val items = historyOf(held, nowWall = now, readTeam = { null }, readWrist = { null })
+        val items = historyOf(held, EventId(1), nowWall = now, readTeam = { null }, readWrist = { null })
         rule.setContent { FairylightTheme { EventHistoryScreen(items, zones = listOf("Bar"), onBack = {}) } }
         rule.onNodeWithText("Help alert").assertIsDisplayed()
         rule.onNodeWithText("Encrypted · team only").assertIsDisplayed()
@@ -93,7 +95,7 @@ class EventHistoryTest {
     /** [messages] as team payloads held by this phone, each [minute] newer than the one before. */
     private fun teamHistory(vararg messages: TeamMessage): List<HistoryItem> {
         val held = messages.mapIndexed { i, _ -> env(10L + i, (messages.size - i) * minute, TeamPayload(1, byteArrayOf(i.toByte()))) }
-        return historyOf(held, nowWall = now, readTeam = { body -> messages[(body as TeamPayload).ciphertext.single().toInt()] }, readWrist = { null })
+        return historyOf(held, EventId(1), nowWall = now, readTeam = { body -> messages[(body as TeamPayload).ciphertext.single().toInt()] }, readWrist = { null })
     }
 
     private fun show(items: List<HistoryItem>) = rule.setContent { FairylightTheme { EventHistoryScreen(items, zones = listOf("Bar"), onBack = {}) } }
@@ -159,8 +161,23 @@ class EventHistoryTest {
 
     @Test
     fun a_guests_cancel_is_listed_without_its_secret() {
-        val items = historyOf(listOf(env(5, 10_000, fairylight.core.GuestCancel(MessageId(1), ByteArray(16)))), nowWall = now, readTeam = { null }, readWrist = { null })
+        val items = historyOf(listOf(env(5, 10_000, fairylight.core.GuestCancel(MessageId(1), ByteArray(16)))), EventId(1), nowWall = now, readTeam = { null }, readWrist = { null })
         assertEquals(HistoryKind.CANCELLED, items.single().kind)
         assertEquals(null, items.single().text)
+    }
+
+    @Test
+    fun an_alert_passed_on_for_another_event_says_so_and_names_no_zone_of_this_one() {
+        val others = listOf(
+            env(6, 10_000, GuestAlert(ZoneId(0))).copy(eventId = EventId(2)),
+            env(7, 20_000, PublicAlert(now, "Secret show at 3", ByteArray(64))).copy(eventId = EventId(2)),
+        )
+
+        show(historyOf(others, EventId(1), nowWall = now, readTeam = { null }, readWrist = { null }))
+
+        rule.onNodeWithText("Help alert").assertIsDisplayed()
+        rule.onAllNodesWithText("From another event").assertCountEquals(2)
+        rule.onNodeWithText("Bar").assertDoesNotExist()
+        rule.onNodeWithText("Secret show at 3").assertDoesNotExist()
     }
 }

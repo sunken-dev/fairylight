@@ -277,8 +277,12 @@ class BleRadio(
                 _samples.tryEmit(advert.peer to result.rssi)
             }
             is AlertAdvert -> {
-                val env = fastPath.toEnvelope(advert) ?: return
-                _incoming.tryEmit(Received(env, from = PeerId(result.device.address.hashCode())))
+                val env = fastPath.toEnvelope(advert)
+                if (env != null) {
+                    _incoming.tryEmit(Received(env, from = PeerId(result.device.address.hashCode())))
+                } else if (fastPath.passOn(advert)) {
+                    log("alert of another event passed on")
+                }
             }
         }
     }

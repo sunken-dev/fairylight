@@ -105,19 +105,16 @@ class GuestCallerTest {
     }
 
     @Test
-    fun a_call_without_an_event_code_carries_no_zone() = runTest {
+    fun without_an_event_no_call_goes_out() = runTest {
         val air = InMemoryAir()
         val guest = MeshNode(PeerId(1), air.radioFor(PeerId(1)), MeshStore(clock), backgroundScope)
-        val team = MeshNode(PeerId(2), air.radioFor(PeerId(2)), MeshStore(clock), backgroundScope)
-        air.link(PeerId(1), PeerId(2))
-        val atTeam = mutableListOf<fairylight.core.Envelope>()
-        backgroundScope.launch { team.delivered.collect { atTeam += it } }
-        val caller = GuestCaller(guest, GuestAlertTracker(clock) { _, _ -> true }, eventId = { null }, zoneHint = { ZoneId(2) })
-        testScheduler.runCurrent()
+        val tracker = GuestAlertTracker(clock) { _, _ -> true }
+        val caller = GuestCaller(guest, tracker, eventId = { null }, zoneHint = { ZoneId(2) })
 
-        assertTrue(caller.call())
-        testScheduler.runCurrent()
+        assertFalse(caller.canCall())
+        assertFalse(caller.call())
 
-        assertEquals(null, (atTeam.single { it.body is GuestAlert }.body as GuestAlert).zone)
+        assertEquals(GuestPhase.IDLE, tracker.state.value.phase)
+        assertTrue(guest.held().isEmpty())
     }
 }

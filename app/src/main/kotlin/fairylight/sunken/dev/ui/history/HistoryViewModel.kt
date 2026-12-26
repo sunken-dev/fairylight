@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import fairylight.core.Body
 import fairylight.core.Envelope
+import fairylight.core.EventId
 import fairylight.core.WristNumber
 import fairylight.core.team.TeamMessage
 import kotlinx.coroutines.CoroutineDispatcher
@@ -28,6 +29,8 @@ class HistoryViewModel(
     private val delivered: Flow<Envelope>,
     /** Changes when what this phone can open changes (team phone or not); everything is opened again then. */
     private val keys: Flow<Any?>,
+    /** Messages of any other event are only passed on by this phone and marked so. */
+    private val ownEvent: () -> EventId?,
     private val readTeam: (Body) -> TeamMessage?,
     private val readWrist: (WristNumber) -> String?,
     private val wallClock: () -> Long,
@@ -57,7 +60,7 @@ class HistoryViewModel(
         val current = held()
         opened.keys.retainAll(current.mapTo(HashSet()) { it.id.value })
         current.map { env ->
-            val item = opened.getOrPut(env.id.value) { historyItemOf(env, now, readTeam, readWrist) }
+            val item = opened.getOrPut(env.id.value) { historyItemOf(env, ownEvent(), now, readTeam, readWrist) }
             item.copy(atWall = now - env.ageMillis)
         }.filter { item -> item.team?.let(allowed) != false }.sortedByDescending { it.atWall }.let(::withChatState)
     }

@@ -1,5 +1,6 @@
 package fairylight.core.practice
 
+import fairylight.core.EventId
 import fairylight.core.GuestAlertTracker
 import fairylight.core.InMemoryAir
 import fairylight.core.MeshNode
@@ -20,6 +21,9 @@ class PracticeSession(parent: CoroutineScope, clock: MonotonicClock) : AutoClose
     private val job = SupervisorJob(parent.coroutineContext[Job])
     private val scope = CoroutineScope(parent.coroutineContext + job)
     private val air = InMemoryAir()
+
+    /** The made-up event practised in: without one no alert goes out. */
+    val eventId = EventId(1)
 
     val guestNode = MeshNode(GUEST, air.radioFor(GUEST), MeshStore(clock), scope)
     val tracker = GuestAlertTracker(clock, PracticeKeys.verifier)

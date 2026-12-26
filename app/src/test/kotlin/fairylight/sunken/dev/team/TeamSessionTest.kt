@@ -1411,35 +1411,31 @@ class TeamSessionTest {
     }
 
     @Test
-    fun a_guest_outside_an_event_takes_back_the_alert_and_team_phones_close_it() = runTest {
+    fun an_alert_sent_outside_an_event_reaches_no_team() = runTest {
         val world = World(this)
         val guestNode = world.node(1)
         world.air.link(PeerId(1), PeerId(2))
         val kim = session(world, world.node(2), "Kim")
         runCurrent()
-        val secret = fairylight.core.CancelProof.newSecret(Random(7))
-        val alert = guestNode.send(GuestAlert(null), eventId = null, id = fairylight.core.CancelProof.alertIdFor(secret))
-        runCurrent()
-        assertEquals(TeamAlertPhase.NEW, kim.inbox.alerts.value.single().phase)
 
-        guestNode.send(fairylight.core.GuestCancel(alert.id, secret), eventId = null)
+        guestNode.send(GuestAlert(null), eventId = null)
         runCurrent()
 
-        assertEquals(TeamAlertPhase.CANCELLED, kim.inbox.alerts.value.single().phase)
+        assertTrue(kim.inbox.alerts.value.isEmpty())
     }
 
     @Test
-    fun a_made_up_cancel_does_not_close_an_alert_sent_without_an_event_code() = runTest {
+    fun a_made_up_cancel_does_not_close_an_alert() = runTest {
         val world = World(this)
         val guestNode = world.node(1)
         world.air.link(PeerId(1), PeerId(2))
         val kim = session(world, world.node(2), "Kim")
         runCurrent()
         val secret = fairylight.core.CancelProof.newSecret(Random(7))
-        val alert = guestNode.send(GuestAlert(null), eventId = null, id = fairylight.core.CancelProof.alertIdFor(secret))
+        val alert = guestNode.send(GuestAlert(null), eventId = team.event.eventId, id = fairylight.core.CancelProof.alertIdFor(secret))
         runCurrent()
 
-        guestNode.send(fairylight.core.GuestCancel(alert.id, fairylight.core.CancelProof.newSecret(Random(8))), eventId = null)
+        guestNode.send(fairylight.core.GuestCancel(alert.id, fairylight.core.CancelProof.newSecret(Random(8))), eventId = team.event.eventId)
         runCurrent()
 
         assertEquals(TeamAlertPhase.NEW, kim.inbox.alerts.value.single().phase)

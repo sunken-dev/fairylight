@@ -8,12 +8,13 @@ import fairylight.core.ReplyKind
 import fairylight.core.ReplyVerifier
 import fairylight.core.FakeClock
 import fairylight.core.GuestAlert
+import fairylight.core.MeshStore
 import fairylight.core.MessageId
-import fairylight.core.PeerId
 import fairylight.core.ZoneId
 import fairylight.core.envelope
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -125,11 +126,52 @@ class FastPathTest {
         assertEquals(2, env.hops)
     }
 
+    private val foreign = AlertAdvert(MessageId(3), ZoneId(1), hops = 1, eventTag = eventTag(EventId(8)))
+
     @Test
-    fun alert_of_another_event_keeps_no_event() {
+    fun an_alert_of_another_event_is_no_message_of_this_event() {
+        assertNull(FastPath(clock) { EventId(7) }.toEnvelope(foreign))
+        assertNull(FastPath(clock) { null }.toEnvelope(foreign))
+    }
+
+    @Test
+    fun an_alert_of_another_event_is_passed_on_for_that_event() {
         val fast = FastPath(clock) { EventId(7) }
-        val env = fast.toEnvelope(AlertAdvert(MessageId(3), null, 0, eventTag = eventTag(EventId(8))))!!
-        assertNull(env.eventId)
-        assertEquals(PeerId(0), env.origin)
+
+        assertTrue(fast.passOn(foreign))
+
+        assertEquals(listOf(foreign.copy(hops = 2)), fast.current())
+        assertFalse(fast.passOn(foreign), "it is already passed on")
+    }
+
+    @Test
+    fun an_alert_of_another_event_is_not_passed_on_again_after_five_minutes() {
+        val fast = FastPath(clock) { EventId(7) }
+        fast.passOn(foreign)
+        clock.advance(MeshTiming.ALERT_RELAY_MILLIS)
+        fast.current()
+
+        assertFalse(fast.passOn(foreign), "two phones would keep it going between them forever")
+        assertTrue(fast.current().isEmpty())
+    }
+
+    @Test
+    fun an_alert_that_travelled_too_far_or_names_no_event_is_not_passed_on() {
+        val fast = FastPath(clock) { EventId(7) }
+
+        assertFalse(fast.passOn(foreign.copy(hops = MeshStore.MAX_HOPS)))
+        assertFalse(fast.passOn(foreign.copy(eventTag = eventTag(null))))
+        assertTrue(fast.current().isEmpty())
+    }
+
+    @Test
+    fun alerts_of_other_events_never_push_out_one_of_this_event() {
+        val fast = FastPath(clock) { EventId(7) }
+        fast.relay(alert())
+
+        repeat(100) { fast.passOn(foreign.copy(alertId = MessageId(100L + it))) }
+
+        assertEquals(FastPath.MAX_RELAYED, fast.current().size)
+        assertTrue(alertId in fast.current().map { it.alertId })
     }
 }

@@ -85,7 +85,6 @@ class TeamAlertInboxTest {
         assertEquals(TeamAlertPhase.NEW, only().phase)
         assertEquals(ZoneId(2), only().zone)
         assertEquals(70_000, only().heardAtMillis)
-        assertTrue(only().hasEventCode)
         assertTrue(inbox.ringing.value)
         assertTrue(inbox.needsReceived(MessageId(1)))
     }
@@ -98,15 +97,9 @@ class TeamAlertInboxTest {
     }
 
     @Test
-    fun an_alert_without_event_code_gets_no_zone_name_of_this_event() {
-        inbox.onDelivered(guestAlert(1, eventId = null, zone = 2))
-        assertNull(only().zone, "its zone number may belong to another event")
-    }
-
-    @Test
-    fun alert_without_event_code_is_listed_but_does_not_ring() {
+    fun an_alert_without_an_event_is_ignored() {
         inbox.onDelivered(guestAlert(1, eventId = null))
-        assertFalse(only().hasEventCode)
+        assertTrue(inbox.alerts.value.isEmpty())
         assertFalse(inbox.ringing.value)
         assertFalse(inbox.needsReceived(MessageId(1)))
     }
@@ -194,12 +187,6 @@ class TeamAlertInboxTest {
     fun updates_for_alerts_never_heard_are_capped() {
         repeat(10_000) { inbox.onGuestText(MessageId(it.toLong() + 1_000), "x") }
         assertTrue(inbox.pendingCount() <= TeamAlertInbox.MAX_PENDING)
-    }
-
-    @Test
-    fun alerts_without_event_code_are_capped() {
-        repeat(500) { inbox.onDelivered(guestAlert(it.toLong() + 1, eventId = null)) }
-        assertEquals(TeamAlertInbox.MAX_WITHOUT_CODE, inbox.alerts.value.size)
     }
 
     @Test
@@ -312,24 +299,9 @@ class TeamAlertInboxTest {
     }
 
     @Test
-    fun a_proven_cancel_closes_an_alert_sent_without_an_event_code() {
-        inbox.onDelivered(guestAlert(proven.value, eventId = null))
+    fun a_cancel_without_an_event_is_ignored() {
+        inbox.onDelivered(guestAlert(proven.value))
         inbox.onDelivered(cancel(eventId = null))
-        assertEquals(TeamAlertPhase.CANCELLED, only().phase)
-        assertFalse(only().open)
-    }
-
-    @Test
-    fun a_proven_cancel_without_an_event_code_closes_an_alert_that_came_later() {
-        inbox.onDelivered(cancel(eventId = null))
-        inbox.onDelivered(guestAlert(proven.value, eventId = null))
-        assertEquals(TeamAlertPhase.CANCELLED, only().phase)
-    }
-
-    @Test
-    fun a_cancel_without_a_valid_proof_leaves_an_alert_without_an_event_code_open() {
-        inbox.onDelivered(guestAlert(proven.value, eventId = null))
-        inbox.onDelivered(cancel(with = fairylight.core.CancelProof.newSecret(kotlin.random.Random(4)), eventId = null))
         assertEquals(TeamAlertPhase.NEW, only().phase)
     }
 }

@@ -247,7 +247,7 @@ The default tab. It shows open alerts first, then one list of closed alerts, rep
 | Title or zone below it | [Dialog: Where are you now?](#dialog-where-are-you-now) | Not in the tour |
 | "Find" on an open alert card | [Find the person](#find-the-person) | Alerts of others only; not in the tour |
 | "I'm coming" | The same tab. The card shows "You are coming." | Urgent alerts only |
-| "Resolved" | The same tab. The card moves into the list. A snackbar "Marked as resolved." offers "Undo". | Someone is coming, or the alert came without an event code |
+| "Resolved" | The same tab. The card moves into the list. A snackbar "Marked as resolved." offers "Undo". | Someone is coming |
 | Crossed-out bell ("Mute 1 min") | The same tab. The bell shows the time left. | Only where this phone rings |
 | "Found" on a "Missing: …" card | The same tab. A snackbar "Marked as found." offers "Undo". | Missing persons on |
 | Icon "Filter" (top right) | A menu with "All", "Alerts", "Reports" and "Public", each with how many there are | "Public" only when the event allows messages to all guests |

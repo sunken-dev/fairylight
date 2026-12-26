@@ -70,7 +70,7 @@ class TeamHomeScreenTest {
     private val now = 100 * minute
 
     private fun alert(phase: TeamAlertPhase = TeamAlertPhase.NEW, comingIsMe: Boolean = false, guest: String? = null) =
-        TeamAlert(MessageId(1), ZoneId(0), now - 5 * minute, phase, comingIsMe, guest, hasEventCode = true, resolvedBy = null)
+        TeamAlert(MessageId(1), ZoneId(0), now - 5 * minute, phase, comingIsMe, guest, resolvedBy = null)
 
     private val isFilterChoice = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton)
 
@@ -428,32 +428,6 @@ class TeamHomeScreenTest {
 
         assertNotCut("Missing: $who")
         assertNotCut(note)
-    }
-
-    private val probablyNotTonight = SemanticsMatcher("is marked as probably not from tonight") {
-        it.config.getOrNull(SemanticsProperties.StateDescription) == "Probably not from tonight"
-    }
-
-    @Test
-    fun an_alert_without_an_event_code_is_marked_as_probably_not_from_tonight_and_keeps_its_buttons() {
-        val resolved = mutableListOf<MessageId>()
-        show(
-            TeamUi.EMPTY.copy(alerts = listOf(alert().copy(hasEventCode = false), alert().copy(id = MessageId(2))), monoNow = now, wallNow = now),
-            TeamActions(resolve = { resolved += it }),
-        )
-
-        rule.onAllNodes(probablyNotTonight).assertCountEquals(1)
-        rule.onNodeWithText("Resolved").performScrollTo().performClick()
-        assertEquals(listOf(MessageId(1)), resolved)
-    }
-
-    @Test
-    @Config(qualifiers = "w360dp-h740dp")
-    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
-    fun the_guest_and_the_no_code_warning_of_a_call_are_shown_in_full() {
-        show(TeamUi.EMPTY.copy(alerts = listOf(alert(guest = "1234").copy(hasEventCode = false)), monoNow = now, wallNow = now))
-
-        assertNotCut("Wristband number 1234 · Sent without an event code. It may not be from tonight.")
     }
 
     @Test

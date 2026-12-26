@@ -24,7 +24,7 @@ class NoteCenterTest {
     private val manager = app.getSystemService(NotificationManager::class.java)
     private var now = 0L
     private val everything = TeamState(
-        alerts = listOf(TeamAlert(MessageId(1), ZoneId(0), 0, TeamAlertPhase.COMING, comingIsMe = false, guest = null, hasEventCode = true, resolvedBy = null, comingBy = "Kim")),
+        alerts = listOf(TeamAlert(MessageId(1), ZoneId(0), 0, TeamAlertPhase.COMING, comingIsMe = false, guest = null, resolvedBy = null, comingBy = "Kim")),
         sightings = listOf(SightingEntry(MessageId(2), "17", ZoneId(0), "Sam", 10)),
         missing = listOf(MissingPerson(MessageId(3), "Alex", "", "Sam", 10)),
         broadcasts = listOf(ChatMessage(MessageId(4), 10, "Meet at the bar", "Kim", member = 3)),

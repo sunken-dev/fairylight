@@ -298,8 +298,6 @@
     <string name="alert_guest_number">Armbandnummer %1$s</string>
     <string name="alert_guest_number_short">Armband %1$s</string>
     <string name="alert_guest_name">Name: %1$s (nicht geprüft)</string>
-    <string name="alert_state_probably_not_tonight">Wahrscheinlich nicht von heute</string>
-    <string name="alert_no_code">Ohne Veranstaltungscode gesendet. Vielleicht nicht von heute.</string>
     <string name="alert_state_new">Noch keine Antwort.</string>
     <string name="alert_state_received">Empfangen. Noch kommt niemand.</string>
     <string name="alert_state_coming">Jemand kommt.</string>
@@ -670,6 +668,7 @@
     <string name="history_summary">Alles, was dieses Handy heute empfangen hat</string>
     <string name="history_empty">Noch nichts empfangen.</string>
     <string name="history_encrypted">Verschlüsselt · nur fürs Team</string>
+    <string name="history_other_event">Von einer anderen Veranstaltung</string>
     <string name="history_help_call">Hilfe-Alarm</string>
     <string name="history_received">Vom Team empfangen</string>
     <string name="history_coming">Jemand kommt</string>

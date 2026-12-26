@@ -322,14 +322,11 @@ private fun AlertCard(team: TeamCode, wallOffset: Long, monoNow: Long, alert: Te
     val open = alert.open
     val urgent = alert.rings
     val toAnswer = open && !alert.mine
-    val noCode = if (alert.hasEventCode) null else stringResource(R.string.alert_no_code)
-    // One line says it all on an open alert, unless there is the missing event code to explain.
-    val oneLine = toAnswer && noCode == null
     val guest = alert.guest?.let {
-        val number = if (oneLine) R.string.alert_guest_number_short else R.string.alert_guest_number
+        val number = if (toAnswer) R.string.alert_guest_number_short else R.string.alert_guest_number
         stringResource(if (isWristNumber(team.event.identity, it)) number else R.string.alert_guest_name, it)
     }
-    val guestBesideState = guest.takeIf { oneLine }
+    val guestBesideState = guest.takeIf { toAnswer }
     FeedCardLayout(
         icon = painterResource(if (alert.teammate != null) R.drawable.ic_kind_backup else R.drawable.ic_kind_help),
         // Someone has to go there: the place stands out, and who calls is said below it.
@@ -346,9 +343,8 @@ private fun AlertCard(team: TeamCode, wallOffset: Long, monoNow: Long, alert: Te
         } else {
             phaseText(alert, monoNow)
         },
-        third = listOfNotNull(guest.takeIf { guestBesideState == null }, noCode).joinToString(" · "),
+        third = guest.takeIf { guestBesideState == null },
         urgent = urgent,
-        dimmed = !alert.hasEventCode,
         modifier = if (pending) Modifier.alpha(PENDING_ALPHA) else Modifier,
         actions = when {
             pending -> {

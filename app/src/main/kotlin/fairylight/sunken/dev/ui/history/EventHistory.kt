@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import fairylight.core.AlertReply
 import fairylight.core.Body
 import fairylight.core.Envelope
+import fairylight.core.EventId
 import fairylight.core.GuestAlert
 import fairylight.core.GuestCancel
 import fairylight.core.PublicAlert
@@ -65,17 +66,20 @@ data class HistoryItem(
     val team: TeamMessage? = null,
     /** For a chat message: how the team's chat shows it now, after its sender's edits or delete. */
     val chat: ChatMessage? = null,
+    /** Only passed on by this phone: it belongs to another event, so nothing of its content is shown. */
+    val otherEvent: Boolean = false,
 )
 
 /**
  * Everything this phone holds for tonight, newest first. Team messages and wrist numbers are read
  * with [readTeam] / [readWrist] (a team phone's keys); what they cannot open stays encrypted.
  */
-fun historyOf(held: List<Envelope>, nowWall: Long, readTeam: (Body) -> TeamMessage?, readWrist: (WristNumber) -> String?): List<HistoryItem> =
-    held.map { historyItemOf(it, nowWall, readTeam, readWrist) }.sortedByDescending { it.atWall }.let(::withChatState)
+fun historyOf(held: List<Envelope>, ownEvent: EventId?, nowWall: Long, readTeam: (Body) -> TeamMessage?, readWrist: (WristNumber) -> String?): List<HistoryItem> =
+    held.map { historyItemOf(it, ownEvent, nowWall, readTeam, readWrist) }.sortedByDescending { it.atWall }.let(::withChatState)
 
 /** One held message as the history shows it, read like in [historyOf], before [withChatState]. */
-fun historyItemOf(env: Envelope, nowWall: Long, readTeam: (Body) -> TeamMessage?, readWrist: (WristNumber) -> String?): HistoryItem {
+fun historyItemOf(env: Envelope, ownEvent: EventId?, nowWall: Long, readTeam: (Body) -> TeamMessage?, readWrist: (WristNumber) -> String?): HistoryItem {
+    if (env.eventId != ownEvent) return ofOtherEvent(historyItemOf(env, env.eventId, nowWall, readTeam = { null }, readWrist = { null }))
     val at = nowWall - env.ageMillis
     val id = env.id.value
     return when (val body = env.body) {
@@ -93,6 +97,8 @@ fun historyItemOf(env: Envelope, nowWall: Long, readTeam: (Body) -> TeamMessage?
         is GuestCancel -> HistoryItem(id, at, HistoryKind.CANCELLED, encrypted = false)
     }
 }
+
+private fun ofOtherEvent(item: HistoryItem): HistoryItem = item.copy(otherEvent = true, zone = null, text = null)
 
 /**
  * Chat messages as the team's chat shows them (TeamBoard): a message's row has its latest text or
@@ -153,7 +159,11 @@ private fun HistoryRow(item: HistoryItem, zones: List<String>) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(stringResource(kindLabel(item.kind)), style = MaterialTheme.typography.titleSmall)
                 // Sent encrypted: the lock stays; a team phone that can open it shows what it says.
-                val shown = if (item.encrypted && !item.readable) stringResource(R.string.history_encrypted) else detail(item, zones)
+                val shown = when {
+                    item.otherEvent -> stringResource(R.string.history_other_event)
+                    item.encrypted && !item.readable -> stringResource(R.string.history_encrypted)
+                    else -> detail(item, zones)
+                }
                 if (item.encrypted || shown != null) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         if (item.encrypted) {

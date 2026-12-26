@@ -20,7 +20,7 @@ class TeamNotesTest {
     private val empty = TeamState()
 
     private fun alert(id: Long, phase: TeamAlertPhase, comingBy: String? = null, teammate: String? = null) =
-        TeamAlert(MessageId(id), ZoneId(0), 0, phase, comingIsMe = false, guest = null, hasEventCode = true, resolvedBy = null, teammate = teammate, comingBy = comingBy)
+        TeamAlert(MessageId(id), ZoneId(0), 0, phase, comingIsMe = false, guest = null, resolvedBy = null, teammate = teammate, comingBy = comingBy)
 
     private fun shown(changes: List<NoteChange>) = changes.filterIsInstance<NoteChange.Show>().map { it.note }
     private fun cancelled(changes: List<NoteChange>) = changes.filterIsInstance<NoteChange.Cancel>().map { it.tag }

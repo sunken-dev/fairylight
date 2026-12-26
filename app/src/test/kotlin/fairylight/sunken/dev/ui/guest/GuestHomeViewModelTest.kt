@@ -66,7 +66,7 @@ class GuestHomeViewModelTest {
         scope: TestScope,
         saved: SavedStateHandle = SavedStateHandle(),
         sealer: WristNumberSealer? = PracticeWristSealer,
-        eventId: EventId? = null,
+        eventId: EventId? = EventId(7),
         zoneHint: fairylight.core.ZoneId? = null,
         savedNumber: () -> String? = { null },
         saveNumber: (suspend (EventId, String) -> Unit)? = null,
@@ -179,9 +179,21 @@ class GuestHomeViewModelTest {
         now += fairylight.core.GuestAlertTracker.RECEIVE_TIMEOUT_MILLIS
         f.tracker.tick()
         // Another call, e.g. from the lock-screen tile, which does not go through this screen.
-        assertTrue(fairylight.sunken.dev.guest.GuestCaller(f.guest, f.tracker, { null }, { null }).call())
+        assertTrue(fairylight.sunken.dev.guest.GuestCaller(f.guest, f.tracker, { EventId(7) }, { null }).call())
         runCurrent()
         assertFalse(f.vm.ui.value.wristNumberSent)
+    }
+
+    @Test
+    fun an_alert_in_the_tour_is_answered_by_the_simulated_team() = runTest(dispatcher) {
+        val session = fairylight.core.practice.PracticeSession(backgroundScope) { testScheduler.currentTime }
+        val vm = GuestHomeViewModel(session.guestNode, session.tracker, MutableStateFlow(PracticeWristSealer), MutableStateFlow(session.eventId), saved = null, haptics = CountingHaptics())
+        runCurrent()
+
+        vm.onBulbTriggered()
+        testScheduler.advanceTimeBy(6_001)
+
+        assertEquals(GuestPhase.COMING, vm.ui.value.alert.phase)
     }
 
     @Test

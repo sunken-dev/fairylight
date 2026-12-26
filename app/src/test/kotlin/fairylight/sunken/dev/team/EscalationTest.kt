@@ -13,7 +13,7 @@ import org.junit.Test
 
 class EscalationTest {
     private fun alert(id: Long, heardAt: Long, phase: TeamAlertPhase = TeamAlertPhase.NEW, arrivedAt: Long = heardAt) =
-        TeamAlert(MessageId(id), ZoneId(0), heardAt, phase, comingIsMe = false, guest = null, hasEventCode = true, resolvedBy = null, arrivedAtMillis = arrivedAt)
+        TeamAlert(MessageId(id), ZoneId(0), heardAt, phase, comingIsMe = false, guest = null, resolvedBy = null, arrivedAtMillis = arrivedAt)
 
     @Test
     fun the_muted_alert_shown_is_the_newest_one_that_still_needs_someone() {

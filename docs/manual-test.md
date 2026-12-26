@@ -31,7 +31,8 @@ Record device model, Android version and app version for every run.
 - [ ] A confirm vibration is felt when sending; the screen stays dark and silent.
 - [ ] Without other phones: a grey note says "Need help now? Go to the help point: …. The team can't be reached from here right now." at once. After alerting, the status is red, says the same and never "Sent."; below it "Your alert goes out by itself once there's a connection."
 - [ ] Red shows only when something has to be done now; the battery hints are grey.
-- [ ] Without the event code: the alert stays at "Sent" and the scan hint is shown.
+- [ ] Without an event no alert can be sent: the app shows the join screen, and the tile, the widget and the lock-screen call do not call.
+- [ ] Two events side by side, a guest of event A alerts: the team of event A rings. A team phone of event B between them shows nothing on Alerts and does not ring; its Event history lists "Help alert · From another event", its debug log "alert of another event passed on".
 - [ ] After 2 minutes without "Received": the hint "Go to the help point: <name>." appears with the help point the organizer picked; for an event without one it says "Look for someone from the team."
 - [ ] Turning Bluetooth off shows the red banner; "Fix" opens the guide.
 - [ ] Process death: with an alert open, turn on Developer options › "Don't keep activities" (or run `adb shell am kill fairylight.sunken.dev` with the app in the background), return to the app: it still shows "Sent", not the idle screen.

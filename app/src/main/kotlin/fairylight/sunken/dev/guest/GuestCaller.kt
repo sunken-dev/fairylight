@@ -36,8 +36,9 @@ class GuestCaller(
     /** The last call a saved wristband number went out with. */
     val numberSentWith: StateFlow<MessageId?> = _numberSentWith.asStateFlow()
 
-    /** A call can go out when nothing is open, someone is coming, or the wait is overdue. */
+    /** A call can go out in an event only: when nothing is open, someone is coming, or the wait is overdue. */
     fun canCall(): Boolean {
+        if (eventId() == null) return false
         val state = tracker.state.value
         val waiting = state.phase == GuestPhase.SENT || state.phase == GuestPhase.RECEIVED
         return !sending.get() && (!waiting || state.showFallback)
@@ -45,12 +46,11 @@ class GuestCaller(
 
     /** Sends a call; false when one may not go out now (see [canCall]). */
     suspend fun call(): Boolean {
+        val event = eventId() ?: return false
         if (!canCall() || !sending.compareAndSet(false, true)) return false
         try {
             val secret = CancelProof.newSecret(random)
-            val event = eventId()
-            // A zone number only means something within its event.
-            val sent = node.send(GuestAlert(zone = event?.let { zoneHint() }), eventId = event, id = CancelProof.alertIdFor(secret))
+            val sent = node.send(GuestAlert(zone = zoneHint()), eventId = event, id = CancelProof.alertIdFor(secret))
             tracker.onSent(sent, secret)
             val alertId = sent.id
             // Saved ahead, so the guest need not type it now; sealed to this call like a typed one.
