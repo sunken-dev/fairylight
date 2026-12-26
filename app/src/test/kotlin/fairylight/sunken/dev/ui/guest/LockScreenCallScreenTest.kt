@@ -13,7 +13,6 @@ import fairylight.core.GuestAlertState
 import fairylight.core.GuestPhase
 import fairylight.sunken.dev.ui.theme.FairylightTheme
 import androidx.compose.ui.test.getBoundsInRoot
-import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -267,6 +266,35 @@ class LockScreenCallScreenTest {
         rule.onNodeWithText("The team got your alert").assertExists()
     }
 
+    private fun captions(tag: String) = rule.onAllNodes(
+        androidx.compose.ui.test.hasTestTag(tag) and androidx.compose.ui.test.SemanticsMatcher("is placed") { it.layoutInfo.isPlaced },
+        useUnmergedTree = true,
+    ).fetchSemanticsNodes().size
+
+    @Test
+    fun after_calling_the_status_takes_the_place_of_the_holding_instruction() {
+        show(keepOpen = true)
+        assertEquals(1, captions(LOCK_CAPTION_TAG))
+        val before = firefly().getBoundsInRoot()
+
+        call.value = GuestAlertState(phase = GuestPhase.SENT)
+        rule.mainClock.advanceTimeBy(1_000)
+
+        assertEquals(0, captions(LOCK_CAPTION_TAG))
+        assertEquals(before, firefly().getBoundsInRoot())
+    }
+
+    @Test
+    fun without_an_answer_it_says_that_holding_the_firefly_alerts_again() {
+        show(start = GuestAlertState(phase = GuestPhase.SENT))
+        assertEquals(0, captions(HOLD_CAPTION_TAG))
+
+        call.value = GuestAlertState(phase = GuestPhase.SENT, showFallback = true)
+        rule.mainClock.advanceTimeBy(1_000)
+
+        assertEquals(1, captions(HOLD_CAPTION_TAG))
+    }
+
     @Test
     fun with_talkback_it_does_not_close_by_itself() {
         show(keepOpen = true)
@@ -290,7 +318,7 @@ class LockScreenCallScreenTest {
 
         val root = rule.onRoot().getBoundsInRoot()
         val firefly = rule.onNodeWithContentDescription("Alert the awareness team").getBoundsInRoot()
-        val caption = rule.onNodeWithTag(LOCK_CAPTION_TAG).assertIsDisplayed().getBoundsInRoot()
+        val caption = rule.onNode(androidx.compose.ui.test.hasTestTag(LOCK_CAPTION_TAG) and androidx.compose.ui.test.SemanticsMatcher("is placed") { it.layoutInfo.isPlaced }, useUnmergedTree = true).assertIsDisplayed().getBoundsInRoot()
         assertTrue("$caption beside $firefly", caption.left >= firefly.right)
         assertTrue("$caption in the right half of $root", caption.left >= root.right / 2)
         assertTrue("$firefly in the left half of $root", firefly.right <= root.right / 2)

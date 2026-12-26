@@ -9,6 +9,8 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -84,17 +86,10 @@ fun LockScreenCallScreen(
                     modifier = Modifier.fillMaxWidth().clearAndSetSemantics { testTag = LOCK_CAPTION_TAG },
                 )
             }
-            val firefly = @Composable { withCaption: Boolean ->
-                // The activity vibrates once the call is really out (SentHaptics).
-                BulbButton(
-                    onTriggered = onCall,
-                    enabled = canCall,
-                    onHoldingChange = { holding = it },
-                    vibrateOnCall = false,
-                    caption = caption.takeIf { withCaption },
-                )
-            }
-            val status = @Composable {
+            // The status takes the caption's place once an alert is open; the room for both is always
+            // kept, so the firefly never moves.
+            val canAlertAgain = canCall && call.showFallback && call.phase != GuestPhase.COMING
+            val message = @Composable {
                 // Always there, also before a call, so its first status is announced too.
                 val (tone, announce) = when {
                     setupProblem -> StatusTone.WARNING to LiveRegionMode.Assertive
@@ -103,9 +98,32 @@ fun LockScreenCallScreen(
                 }
                 val lines = status.map { stringResource(it) }
                 val said = if (lines.size == 2) stringResource(R.string.lock_status_and_fix, lines[0], lines[1]) else lines.singleOrNull().orEmpty()
-                Box(Modifier.fillMaxWidth().heightIn(min = STATUS_MIN_HEIGHT).liveArea(announce), contentAlignment = Alignment.Center) {
-                    if (said.isNotEmpty()) GuestStatusCard(said, tone, inLiveArea = true)
-                }
+                RoomForAll(
+                    modifier = Modifier.liveArea(announce),
+                    shown = {
+                        Column(verticalArrangement = Arrangement.spacedBy(MESSAGE_GAP)) {
+                            if (call.phase == GuestPhase.IDLE) caption()
+                            if (said.isNotEmpty()) GuestStatusCard(said, tone, inLiveArea = true)
+                            if (canAlertAgain) AlertAgain()
+                        }
+                    },
+                    others = {
+                        Column {
+                            caption()
+                            Spacer(Modifier.height(MESSAGE_GAP + STATUS_MIN_HEIGHT))
+                        }
+                    },
+                )
+            }
+            val firefly = @Composable { withMessage: Boolean ->
+                // The activity vibrates once the call is really out (SentHaptics).
+                BulbButton(
+                    onTriggered = onCall,
+                    enabled = canCall,
+                    onHoldingChange = { holding = it },
+                    vibrateOnCall = false,
+                    caption = message.takeIf { withMessage },
+                )
             }
             BoxWithConstraints(Modifier.fillMaxSize().padding(24.dp)) {
                 if (maxWidth > maxHeight) {
@@ -122,8 +140,7 @@ fun LockScreenCallScreen(
                             verticalArrangement = Arrangement.spacedBy(24.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
-                            caption()
-                            status()
+                            message()
                         }
                     }
                 } else {
@@ -134,7 +151,6 @@ fun LockScreenCallScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         firefly(true)
-                        status()
                     }
                 }
             }
@@ -148,8 +164,11 @@ fun LockScreenCallScreen(
 
 internal const val LOCK_CAPTION_TAG = "lockScreenCaption"
 
-/** The height of one status card, kept while there is none so the live region stays in place. */
+/** The height of one status card, kept while there is none so the firefly stays in place. */
 private val STATUS_MIN_HEIGHT = 56.dp
+
+/** Between what to do and how the alert is going. */
+private val MESSAGE_GAP = 16.dp
 
 /** What CallTile.lockScreenStatus says about a setup problem; it comes last. */
 private val SETUP_TEXTS = setOf(R.string.lock_permissions, R.string.lock_location, R.string.lock_bluetooth)

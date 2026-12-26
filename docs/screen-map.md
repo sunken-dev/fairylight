@@ -788,7 +788,7 @@ Entry points from outside the app. A tapped notification or widget clears the ba
 
 <img src="screen-map/lock-screen-call.webp" width="220" alt="Lock-screen call"> <img src="screen-map/lock-screen-call-land.webp" width="440" alt="Lock-screen call, held sideways">
 
-A separate activity with only the firefly and "Hold for 2 seconds to alert the awareness team". It shows over the lock screen. Held sideways, the firefly is on the left and the text on the right. It closes by itself when no hold starts in time, unless an alert is open or a screen reader keeps it open.
+A separate activity with only the firefly and "Hold for 2 seconds to alert the awareness team". It shows over the lock screen. Held sideways, the firefly is on the left and the text on the right. Once an alert is sent, how it is going takes the place of the text. It closes by itself when no hold starts in time, unless an alert is open or a screen reader keeps it open.
 
 | Button or gesture | Leads to | Condition |
 |---|---|---|
