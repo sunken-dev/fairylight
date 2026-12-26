@@ -91,6 +91,8 @@ fun GuestHomeScreen(
     eventName: String? = null,
     /** "I'm okay now": takes back an open call; offered inside the call's status card, never required. */
     onImOkay: (() -> Unit)? = null,
+    /** The guest has read that the team resolved the alert: the page is ready for a new one. */
+    onResolvedRead: () -> Unit = {},
     /** A team phone is finding this phone by UWB; shown as one quiet line, never announced. */
     beingFound: Boolean = false,
     /** Tonight's help point, where the warning sends the guest when the team cannot be reached or does not answer. */
@@ -103,7 +105,7 @@ fun GuestHomeScreen(
     val alert = ui.alert
     val open = alert.phase == GuestPhase.SENT || alert.phase == GuestPhase.RECEIVED
     val canCall = !open || alert.showFallback
-    val canAlertAgain = open && alert.showFallback
+    val canAlertAgain = (open && alert.showFallback) || alert.phase == GuestPhase.RESOLVED
     val guestStatus = GuestStatus.of(setupStep, alert)
     val prefix = if (practiceBanner) stringResource(R.string.practice_prefix) else null
     // Held sideways the guide sits beside the firefly instead of taking the little height there is.
@@ -180,6 +182,7 @@ fun GuestHomeScreen(
                 onScanCode = onScanCode,
                 onFixSetup = onFixSetup,
                 onAskOkay = { confirmOkay = true },
+                onResolvedRead = onResolvedRead,
                 onWristNumberSubmitted = onWristNumberSubmitted,
             )
         }
@@ -300,6 +303,7 @@ private fun StatusArea(
     onScanCode: (() -> Unit)?,
     onFixSetup: () -> Unit,
     onAskOkay: () -> Unit,
+    onResolvedRead: () -> Unit,
     onWristNumberSubmitted: (String) -> Unit,
 ) {
     val open = alert.phase == GuestPhase.SENT || alert.phase == GuestPhase.RECEIVED
@@ -310,13 +314,13 @@ private fun StatusArea(
     val warning = GuestWarning.of(setupStep, alert)
     val warningText = warning?.let { warningText(it, alert.phase, helpPoint) }
     val wristInfo = when {
-        alert.phase == GuestPhase.IDLE -> null
+        alert.phase == GuestPhase.IDLE || alert.phase == GuestPhase.RESOLVED -> null
         wristNumberSent -> stringResource(sentText(identity))
         !canAddWristNumber -> stringResource(R.string.wrist_needs_code)
         else -> null
     }
     val hasStatus = listOfNotNull(sendsItself, takenBack, noCode, warningText, wristInfo).isNotEmpty()
-    val asksForWrist = alert.phase != GuestPhase.IDLE && wristInfo == null
+    val asksForWrist = alert.phase != GuestPhase.IDLE && alert.phase != GuestPhase.RESOLVED && wristInfo == null
     val hasAlerts = publicAlerts.isNotEmpty()
     // What the guest can do about the alert, between the messages and the warning.
     @Composable
@@ -336,7 +340,11 @@ private fun StatusArea(
     @Composable
     fun alertActions(copy: Boolean) = AlertActions(
         gap = gap,
-        okay = if (offersOkay && alert.phase != GuestPhase.IDLE) { { OkayButton(onAskOkay, it) } } else null,
+        okay = when {
+            alert.phase == GuestPhase.RESOLVED -> { { PageButton(R.string.guest_resolved_ok, onResolvedRead, it) } }
+            offersOkay && alert.phase != GuestPhase.IDLE -> { { PageButton(R.string.guest_im_okay, onAskOkay, it) } }
+            else -> null
+        },
         wristField = if (asksForWrist) { { wristField(copy, it) } } else null,
     )
 
@@ -624,8 +632,8 @@ private fun AlertActions(gap: Dp, okay: (@Composable (Modifier) -> Unit)?, wrist
 }
 
 @Composable
-private fun OkayButton(onClick: () -> Unit, modifier: Modifier) {
-    FilledTonalButton(onClick = onClick, modifier = modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.guest_im_okay)) }
+private fun PageButton(label: Int, onClick: () -> Unit, modifier: Modifier) {
+    FilledTonalButton(onClick = onClick, modifier = modifier.heightIn(min = 48.dp)) { Text(stringResource(label)) }
 }
 
 @Composable

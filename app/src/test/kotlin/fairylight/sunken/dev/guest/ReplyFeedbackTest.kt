@@ -26,6 +26,9 @@ class ReplyFeedbackTest {
         override fun coming() {
             events += "vibrate-coming"
         }
+        override fun resolved() {
+            events += "vibrate-resolved"
+        }
     }
 
     private val tracker = GuestAlertTracker(MonotonicClock { 0 }) { _, _ -> true }
@@ -46,7 +49,9 @@ class ReplyFeedbackTest {
         runCurrent()
         tracker.onReceived(reply(ReplyKind.COMING))
         runCurrent()
-        assertEquals(listOf("vibrate-received", "notify-RECEIVED", "vibrate-coming", "notify-COMING"), haptics.events)
+        tracker.onReceived(reply(ReplyKind.RESOLVED))
+        runCurrent()
+        assertEquals(listOf("vibrate-received", "notify-RECEIVED", "vibrate-coming", "notify-COMING", "vibrate-resolved", "notify-RESOLVED"), haptics.events)
     }
 
     @Test

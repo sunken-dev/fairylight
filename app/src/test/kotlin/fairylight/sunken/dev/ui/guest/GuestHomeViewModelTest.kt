@@ -48,11 +48,15 @@ class GuestHomeViewModelTest {
     private class CountingHaptics : ReplyHaptics {
         var received = 0
         var coming = 0
+        var resolved = 0
         override fun received() {
             received++
         }
         override fun coming() {
             coming++
+        }
+        override fun resolved() {
+            resolved++
         }
     }
 

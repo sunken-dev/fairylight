@@ -53,4 +53,12 @@ class GuestStatusTest {
     fun a_battery_hint_does_not_change_the_status() {
         assertEquals(status(GuestPhase.SENT), status(GuestPhase.SENT, setup = SetupStep.BATTERY))
     }
+
+    @Test
+    fun a_resolved_alert_says_who_ended_it_and_that_help_is_still_there() {
+        val resolved = GuestStatus(R.string.guest_state_resolved, StatusTone.INFO, detail = R.string.guest_resolved_detail)
+
+        assertEquals(resolved, status(GuestPhase.RESOLVED))
+        assertEquals(resolved, status(GuestPhase.RESOLVED, noPeers = true))
+    }
 }

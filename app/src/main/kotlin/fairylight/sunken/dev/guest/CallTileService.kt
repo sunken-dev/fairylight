@@ -76,7 +76,7 @@ class CallTileService : TileService() {
         val subtitle = getString(CallTile.subtitle(mode, call, container.radio.state.value.running))
         tile.state = when {
             mode != TileMode.READY -> Tile.STATE_UNAVAILABLE
-            call.phase != GuestPhase.IDLE -> Tile.STATE_ACTIVE
+            call.phase != GuestPhase.IDLE && call.phase != GuestPhase.RESOLVED -> Tile.STATE_ACTIVE
             else -> Tile.STATE_INACTIVE
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {

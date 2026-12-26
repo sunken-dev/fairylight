@@ -159,8 +159,15 @@ class TeamAlertInbox(
         publish()
     }
 
-    private fun onReply(reply: AlertReply) =
-        update(reply.alertId, Pending(phase = if (reply.kind == ReplyKind.COMING) TeamAlertPhase.COMING else TeamAlertPhase.RECEIVED))
+    private fun onReply(reply: AlertReply) {
+        val phase = when (reply.kind) {
+            ReplyKind.RECEIVED -> TeamAlertPhase.RECEIVED
+            ReplyKind.COMING -> TeamAlertPhase.COMING
+            // Meant for the guest; the team reads its own message, which names who resolved it.
+            ReplyKind.RESOLVED -> return
+        }
+        update(reply.alertId, Pending(phase = phase))
+    }
 
     private fun update(alertId: MessageId, change: Pending) {
         val current = byId[alertId]

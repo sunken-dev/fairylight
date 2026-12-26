@@ -26,6 +26,7 @@ data class GuestStatus(val text: Int, val tone: StatusTone, val detail: Int? = n
             }
             GuestPhase.RECEIVED -> if (alert.showFallback) actNow(R.string.guest_nobody_coming) else GuestStatus(R.string.guest_state_received, StatusTone.PROGRESS)
             GuestPhase.COMING -> GuestStatus(R.string.guest_state_coming, StatusTone.GOOD)
+            GuestPhase.RESOLVED -> GuestStatus(R.string.guest_state_resolved, StatusTone.INFO, detail = R.string.guest_resolved_detail)
         }
 
         private fun actNow(reason: Int) = GuestStatus(reason, StatusTone.WARNING, goForHelp = true)

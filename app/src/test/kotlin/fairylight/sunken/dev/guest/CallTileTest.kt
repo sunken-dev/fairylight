@@ -84,4 +84,11 @@ class CallTileTest {
         val replies = listOf(fairylight.sunken.dev.haptics.VibratorReplyHaptics.RECEIVED, fairylight.sunken.dev.haptics.VibratorReplyHaptics.COMING)
         replies.forEach { org.junit.Assert.assertFalse(it.contentEquals(fairylight.sunken.dev.haptics.SentHaptics.SENT)) }
     }
+
+    @Test
+    fun a_resolved_alert_says_so_also_without_a_connection() {
+        assertEquals(R.string.tile_resolved, says(phase = GuestPhase.RESOLVED))
+        assertEquals(R.string.tile_resolved, says(phase = GuestPhase.RESOLVED, noPeers = true))
+        assertEquals(listOf(R.string.tile_resolved), lockScreen(phase = GuestPhase.RESOLVED))
+    }
 }

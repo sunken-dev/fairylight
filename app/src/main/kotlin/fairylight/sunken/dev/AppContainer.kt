@@ -512,7 +512,7 @@ class AppContainer(
             if (restoreOpenAlert(realTracker, saved, boot, currentEvent)) {
                 // The mesh store lives in memory: offer the restored alert to nearby phones again.
                 val alert = Envelope(saved.alertId, saved.eventId, realNode.self, hops = 0, ageMillis = 0, body = GuestAlert(zone = saved.zone))
-                appScope.launch { realNode.resend(alert) }
+                if (saved.phase != GuestPhase.RESOLVED) appScope.launch { realNode.resend(alert) }
             } else {
                 withContext(io) { openAlerts.clear() }
             }
@@ -652,11 +652,11 @@ private data class AnchorSetting(val zone: ZoneId?)
 
 /**
  * The guest's phone advertises its call (faster, and findable with the meter) while nobody has
- * come yet, and for a while after "someone is coming" so the helper can still find it. The
- * guest never hears when the team resolves a call, so this window is what ends it.
+ * come yet, and for a while after "someone is coming" so the helper can still find it. That window
+ * also ends it when the team's "resolved" never reaches this phone.
  */
 internal fun advertisesOpenCall(state: fairylight.core.GuestAlertState, now: Long): Boolean = when (state.phase) {
-    GuestPhase.IDLE -> false
+    GuestPhase.IDLE, GuestPhase.RESOLVED -> false
     GuestPhase.SENT, GuestPhase.RECEIVED -> true
     GuestPhase.COMING -> state.comingAtMillis.let { it == null || now - it < FINDABLE_AFTER_COMING_MILLIS }
 }

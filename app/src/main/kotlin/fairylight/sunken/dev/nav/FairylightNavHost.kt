@@ -428,6 +428,7 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                         onBulbTriggered = vm::onBulbTriggered,
                         onWristNumberSubmitted = vm::onWristNumberSubmitted,
                         onImOkay = vm::onImOkay,
+                        onResolvedRead = vm::onResolvedRead,
                         beingFound = beingFound,
                         onOpenSettings = { backStack.add(Route.Settings) },
                         setupStep = setup.step,

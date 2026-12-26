@@ -149,6 +149,15 @@ The status turns green and reads "Someone is coming." after a team member taps "
 |---|---|---|
 | "I'm okay now" | [Dialog: Are you okay?](#dialog-are-you-okay) |  |
 
+#### Guest alert resolved
+
+The status reads "Resolved by the team. Still need help? Alert again." after a team member marked the alert as resolved.
+
+| Button or gesture | Leads to | Condition |
+|---|---|---|
+| "OK" | [Guest home](#guest-home) |  |
+| Hold the firefly again | [Guest alert sent](#guest-alert-sent) |  |
+
 #### Guest alert taken back
 
 <img src="screen-map/guest-alert-withdrawn.webp" width="220" alt="Guest home: Alert taken back"> <img src="screen-map/guest-alert-withdrawn-land.webp" width="440" alt="Guest home: Alert taken back, held sideways">

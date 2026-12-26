@@ -71,6 +71,7 @@ class GuestHomeViewModel(
                     when (state.phase) {
                         GuestPhase.RECEIVED -> haptics.received()
                         GuestPhase.COMING -> haptics.coming()
+                        GuestPhase.RESOLVED -> haptics.resolved()
                         else -> Unit
                     }
                     previous = state.phase
@@ -92,6 +93,12 @@ class GuestHomeViewModel(
         if (cancels.isEmpty()) return
         setWristSent(false)
         viewModelScope.launch { cancels.forEach { node.send(it, eventId = eventId.value) } }
+    }
+
+    /** The guest has read that the team resolved the alert. */
+    fun onResolvedRead() {
+        tracker.dismissResolved()
+        setWristSent(false)
     }
 
     fun onWristNumberSubmitted(number: String) {

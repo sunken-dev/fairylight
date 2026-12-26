@@ -174,4 +174,14 @@ class FastPathTest {
         assertEquals(FastPath.MAX_RELAYED, fast.current().size)
         assertTrue(alertId in fast.current().map { it.alertId })
     }
+
+    @Test
+    fun a_signed_resolved_reply_ends_the_relay_of_its_alert() {
+        val fast = pathTrusting(signed = true)
+        fast.relay(alert())
+
+        fast.relay(envelope(AlertReply(alertId, ReplyKind.RESOLVED, ByteArray(64)), eventId = EventId(7)))
+
+        assertTrue(fast.current().isEmpty())
+    }
 }

@@ -34,6 +34,7 @@ object CallTile {
         mode == TileMode.NO_CODE -> R.string.tile_no_code
         mode == TileMode.TEAM -> R.string.tile_team
         call.phase == GuestPhase.IDLE -> R.string.tile_ready
+        call.phase == GuestPhase.RESOLVED -> R.string.tile_resolved
         !radioRunning && call.phase == GuestPhase.SENT -> R.string.tile_open_app
         else -> when (GuestWarning.callProblem(call)) {
             CallProblem.NO_CONNECTION_NO_ANSWER -> R.string.tile_no_connection_no_answer
@@ -62,6 +63,7 @@ object CallTile {
             call.showFallback -> R.string.tile_no_answer
             call.phase == GuestPhase.SENT -> R.string.lock_not_sent
             call.phase == GuestPhase.RECEIVED -> R.string.tile_received
+            call.phase == GuestPhase.RESOLVED -> R.string.tile_resolved
             else -> R.string.tile_coming
         }
         return listOfNotNull(progress, fix)

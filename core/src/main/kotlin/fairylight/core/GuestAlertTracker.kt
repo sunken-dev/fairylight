@@ -5,7 +5,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
-enum class GuestPhase { IDLE, SENT, RECEIVED, COMING }
+enum class GuestPhase { IDLE, SENT, RECEIVED, COMING, RESOLVED }
 
 data class GuestAlertState(
     val phase: GuestPhase = GuestPhase.IDLE,
@@ -27,11 +27,11 @@ data class GuestAlertState(
     val sentCancels: List<GuestCancel> = emptyList(),
 ) {
     /** An open call that this phone can take back. */
-    val canCancel: Boolean get() = phase != GuestPhase.IDLE && calls.any { it.provable }
+    val canCancel: Boolean get() = phase != GuestPhase.IDLE && phase != GuestPhase.RESOLVED && calls.any { it.provable }
 }
 
 /**
- * The guest's view of their own alert. RECEIVED and COMING are only entered on a reply
+ * The guest's view of their own alert. RECEIVED, COMING and RESOLVED are only entered on a reply
  * that names this alert and passes [verifier]; without a verifier (no event code
  * scanned yet) the alert stays SENT.
  */
@@ -45,7 +45,7 @@ class GuestAlertTracker(
     @Synchronized
     fun onSent(alert: Envelope, cancelSecret: ByteArray? = null) {
         _state.update {
-            val earlier = if (it.phase == GuestPhase.IDLE) emptyList() else it.calls
+            val earlier = if (it.phase == GuestPhase.IDLE || it.phase == GuestPhase.RESOLVED) emptyList() else it.calls
             it.copy(
                 calls = (earlier + listOfNotNull(cancelSecret?.let { secret -> OwnCall(alert.id, secret) })).takeLast(MAX_OWN_CALLS),
                 cancelledAtMillis = null,
@@ -64,7 +64,7 @@ class GuestAlertTracker(
     fun onReceived(env: Envelope) {
         val reply = env.body as? AlertReply ?: return
         val current = _state.value
-        if (current.alertId != reply.alertId || current.phase == GuestPhase.IDLE) return
+        if (current.alertId != reply.alertId || current.phase == GuestPhase.IDLE || current.phase == GuestPhase.RESOLVED) return
         val verifier = verifier ?: return
         if (!verifier.verify(reply, env.eventId)) return
         when (reply.kind) {
@@ -76,6 +76,7 @@ class GuestAlertTracker(
             ReplyKind.COMING -> if (current.phase != GuestPhase.COMING) {
                 _state.update { it.copy(phase = GuestPhase.COMING, showFallback = false, comingAtMillis = clock.nowMillis()) }
             }
+            ReplyKind.RESOLVED -> _state.update { it.copy(phase = GuestPhase.RESOLVED, showFallback = false) }
         }
     }
 
@@ -94,6 +95,14 @@ class GuestAlertTracker(
             )
         }
         return cancels
+    }
+
+    /** Back to no alert once the guest has read that the team resolved it; an alert still open stays. */
+    @Synchronized
+    fun dismissResolved() {
+        _state.update {
+            if (it.phase != GuestPhase.RESOLVED) it else GuestAlertState(noPeersNearby = it.noPeersNearby, hasEventCode = it.hasEventCode, sentCancels = it.sentCancels)
+        }
     }
 
     /** Cancels sent before a restart, to keep offering them. */

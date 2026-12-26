@@ -477,6 +477,30 @@ class TeamSessionTest {
     }
 
     @Test
+    fun the_guest_learns_that_the_alert_was_resolved_and_a_teammates_call_sends_no_reply() = runTest {
+        val world = World(this)
+        val guestNode = world.node(1)
+        world.air.link(PeerId(1), PeerId(2))
+        val kim = session(world, world.node(2), "Kim")
+        val tracker = fairylight.core.GuestAlertTracker(world.clock, TinkReplyVerifier(entrance))
+        backgroundScope.followNode(tracker, guestNode)
+        runCurrent()
+        val alert = guestNode.send(GuestAlert(null), eventId).also { tracker.onSent(it) }
+        runCurrent()
+
+        kim.resolve(alert.id)
+        runCurrent()
+
+        assertEquals(fairylight.core.GuestPhase.RESOLVED, tracker.state.value.phase)
+        fun replies() = guestNode.held().count { (it.body as? fairylight.core.AlertReply)?.kind == fairylight.core.ReplyKind.RESOLVED }
+        assertEquals(1, replies())
+        kim.callTeam(ZoneId(0))
+        kim.resolve(kim.inbox.alerts.value.first { it.teammate != null }.id)
+        runCurrent()
+        assertEquals("a guest has nothing to do with it", 1, replies())
+    }
+
+    @Test
     fun replayed_team_payloads_do_not_add_sightings() = runTest {
         val world = World(this)
         val a = world.node(2)

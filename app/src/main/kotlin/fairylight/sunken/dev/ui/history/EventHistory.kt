@@ -52,7 +52,7 @@ import fairylight.sunken.dev.ui.common.AppTopBar
 import fairylight.sunken.dev.ui.team.TabularNumbers
 import fairylight.sunken.dev.ui.team.clockTime
 
-enum class HistoryKind { HELP_CALL, RECEIVED, COMING, CANCELLED, IDENTITY, TEAM, NETWORK, PUBLIC, PUBLIC_REMOVED }
+enum class HistoryKind { HELP_CALL, RECEIVED, COMING, RESOLVED, CANCELLED, IDENTITY, TEAM, NETWORK, PUBLIC, PUBLIC_REMOVED }
 
 /** One message this phone holds, as the event history shows it; [encrypted]: sent encrypted; [readable]: this phone could open it. */
 data class HistoryItem(
@@ -84,7 +84,7 @@ fun historyItemOf(env: Envelope, ownEvent: EventId?, nowWall: Long, readTeam: (B
     val id = env.id.value
     return when (val body = env.body) {
         is GuestAlert -> HistoryItem(id, at, HistoryKind.HELP_CALL, encrypted = false, zone = body.zone)
-        is AlertReply -> HistoryItem(id, at, if (body.kind == ReplyKind.COMING) HistoryKind.COMING else HistoryKind.RECEIVED, encrypted = false)
+        is AlertReply -> HistoryItem(id, at, replyHistoryKind(body.kind), encrypted = false)
         is WristNumber -> readWrist(body).let { HistoryItem(id, at, HistoryKind.IDENTITY, encrypted = true, readable = it != null, text = it) }
         is TeamPayload -> readTeam(body).let { HistoryItem(id, at, HistoryKind.TEAM, encrypted = true, readable = it != null, team = it) }
         is TeamHeartbeat -> readTeam(body).let {
@@ -96,6 +96,12 @@ fun historyItemOf(env: Envelope, ownEvent: EventId?, nowWall: Long, readTeam: (B
         is PublicAlertWithdrawal -> HistoryItem(id, at, HistoryKind.PUBLIC_REMOVED, encrypted = false)
         is GuestCancel -> HistoryItem(id, at, HistoryKind.CANCELLED, encrypted = false)
     }
+}
+
+private fun replyHistoryKind(kind: ReplyKind): HistoryKind = when (kind) {
+    ReplyKind.RECEIVED -> HistoryKind.RECEIVED
+    ReplyKind.COMING -> HistoryKind.COMING
+    ReplyKind.RESOLVED -> HistoryKind.RESOLVED
 }
 
 private fun ofOtherEvent(item: HistoryItem): HistoryItem = item.copy(otherEvent = true, zone = null, text = null)
@@ -182,6 +188,7 @@ private fun kindLabel(kind: HistoryKind): Int = when (kind) {
     HistoryKind.HELP_CALL -> R.string.history_help_call
     HistoryKind.RECEIVED -> R.string.history_received
     HistoryKind.COMING -> R.string.history_coming
+    HistoryKind.RESOLVED -> R.string.tile_resolved
     HistoryKind.IDENTITY -> R.string.history_identity
     HistoryKind.TEAM -> R.string.history_team
     HistoryKind.NETWORK -> R.string.history_network

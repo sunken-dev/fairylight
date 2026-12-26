@@ -19,7 +19,7 @@ import fairylight.core.ReplyVerifier
  * phone's event when the tags match; its origin is unknown. One of another event is only passed on
  * ([passOn]): which event it belongs to is not known here, and the full message comes by sync.
  *
- * A call stops being repeated once it is settled: someone is coming (a reply signed with the
+ * A call stops being repeated once it is settled: someone is coming or it is resolved (a reply signed with the
  * event key, checked with [replyVerifier]; null without an event code), the guest took it back
  * (proven by the call's secret), or the team resolved it ([settle]). Phones that arrive later
  * get such a call by sync only.
@@ -39,7 +39,7 @@ class FastPath(
         when (val body = envelope.body) {
             is GuestAlert -> relayAlert(envelope, body)
             is GuestCancel -> if (CancelProof.proves(body.alertId, body.secret)) settle(body.alertId)
-            is AlertReply -> if (body.kind == ReplyKind.COMING && replyVerifier()?.verify(body, envelope.eventId) == true) settle(body.alertId)
+            is AlertReply -> if (body.kind != ReplyKind.RECEIVED && replyVerifier()?.verify(body, envelope.eventId) == true) settle(body.alertId)
             else -> Unit
         }
     }

@@ -275,4 +275,77 @@ class GuestAlertTrackerTest {
         tracker.tick()
         assertNull(tracker.state.value.cancelledAtMillis)
     }
+
+    @Test
+    fun a_signed_resolved_reply_ends_the_alert_from_any_open_phase() {
+        for (before in listOf(emptyList(), listOf(ReplyKind.RECEIVED), listOf(ReplyKind.RECEIVED, ReplyKind.COMING))) {
+            val tracker = GuestAlertTracker(clock, verifier)
+            val a = alert().also { tracker.onSent(it, CancelProof.newSecret(kotlin.random.Random(1))) }
+            before.forEach { tracker.onReceived(reply(a.id, it, validSignature)) }
+
+            tracker.onReceived(reply(a.id, ReplyKind.RESOLVED, validSignature))
+
+            assertEquals(GuestPhase.RESOLVED, tracker.state.value.phase)
+            assertFalse(tracker.state.value.canCancel, "there is nothing left to take back")
+        }
+    }
+
+    @Test
+    fun a_resolved_reply_for_another_alert_or_without_a_valid_signature_changes_nothing() {
+        val a = sentAlert()
+
+        tracker.onReceived(reply(MessageId(999), ReplyKind.RESOLVED, validSignature))
+        tracker.onReceived(reply(a.id, ReplyKind.RESOLVED, byteArrayOf(0)))
+
+        assertEquals(GuestPhase.SENT, phase())
+    }
+
+    @Test
+    fun a_reply_that_comes_after_resolved_does_not_open_the_alert_again() {
+        val a = sentAlert()
+        tracker.onReceived(reply(a.id, ReplyKind.RESOLVED, validSignature))
+
+        tracker.onReceived(reply(a.id, ReplyKind.RECEIVED, validSignature))
+        tracker.onReceived(reply(a.id, ReplyKind.COMING, validSignature))
+
+        assertEquals(GuestPhase.RESOLVED, phase())
+    }
+
+    @Test
+    fun a_resolved_alert_never_asks_to_go_to_the_help_point() {
+        val a = sentAlert()
+        clock.advance(GuestAlertTracker.RECEIVE_TIMEOUT_MILLIS)
+        tracker.tick()
+        tracker.onReceived(reply(a.id, ReplyKind.RESOLVED, validSignature))
+        assertFalse(tracker.state.value.showFallback)
+
+        clock.advance(GuestAlertTracker.COMING_TIMEOUT_MILLIS)
+        tracker.tick()
+
+        assertFalse(tracker.state.value.showFallback)
+    }
+
+    @Test
+    fun the_resolved_note_goes_when_the_guest_has_read_it_and_an_open_alert_stays() {
+        val a = sentAlert()
+        tracker.dismissResolved()
+        assertEquals(GuestPhase.SENT, phase())
+        tracker.onReceived(reply(a.id, ReplyKind.RESOLVED, validSignature))
+
+        tracker.dismissResolved()
+
+        assertEquals(GuestPhase.IDLE, phase())
+        assertNull(tracker.state.value.alertId)
+    }
+
+    @Test
+    fun a_new_alert_after_a_resolved_one_starts_over_and_only_it_can_be_taken_back() {
+        val first = alert().also { tracker.onSent(it, CancelProof.newSecret(kotlin.random.Random(1))) }
+        tracker.onReceived(reply(first.id, ReplyKind.RESOLVED, validSignature))
+
+        val second = alert().also { tracker.onSent(it, CancelProof.newSecret(kotlin.random.Random(2))) }
+
+        assertEquals(GuestPhase.SENT, phase())
+        assertEquals(listOf(second.id), tracker.state.value.calls.map { it.id })
+    }
 }

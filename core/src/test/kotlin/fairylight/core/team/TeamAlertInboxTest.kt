@@ -304,4 +304,11 @@ class TeamAlertInboxTest {
         inbox.onDelivered(cancel(eventId = null))
         assertEquals(TeamAlertPhase.NEW, only().phase)
     }
+
+    @Test
+    fun a_resolved_reply_for_the_guest_changes_nothing_here_the_team_message_names_who_resolved_it() {
+        inbox.onDelivered(guestAlert(1))
+        inbox.onDelivered(reply(MessageId(1), ReplyKind.RESOLVED, good))
+        assertEquals(TeamAlertPhase.NEW, only().phase)
+    }
 }

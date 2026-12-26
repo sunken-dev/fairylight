@@ -40,6 +40,10 @@ class ReplyFeedback(
                             haptics.coming()
                             notify(GuestPhase.COMING)
                         }
+                        GuestPhase.RESOLVED -> {
+                            haptics.resolved()
+                            notify(GuestPhase.RESOLVED)
+                        }
                         else -> Unit
                     }
                     previous = state.phase
@@ -64,7 +68,11 @@ class ReplyNotifier(private val context: Context) {
                 enableVibration(false)
             },
         )
-        val text = context.getString(if (phase == GuestPhase.COMING) R.string.guest_state_coming else R.string.reply_received)
+        val text = when (phase) {
+            GuestPhase.COMING -> context.getString(R.string.guest_state_coming)
+            GuestPhase.RESOLVED -> context.getString(R.string.guest_state_resolved) + " " + context.getString(R.string.guest_resolved_detail)
+            else -> context.getString(R.string.reply_received)
+        }
         val open = OpenTarget.HOME.pendingIntent(context)
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_launcher_monochrome)

@@ -10,12 +10,15 @@ import android.os.VibratorManager
 interface ReplyHaptics {
     fun received()
     fun coming()
+    fun resolved()
 }
 
 object NoReplyHaptics : ReplyHaptics {
     override fun received() = Unit
 
     override fun coming() = Unit
+
+    override fun resolved() = Unit
 }
 
 class VibratorReplyHaptics(context: Context) : ReplyHaptics {
@@ -25,9 +28,12 @@ class VibratorReplyHaptics(context: Context) : ReplyHaptics {
 
     override fun coming() = vibrator.play(COMING)
 
+    override fun resolved() = vibrator.play(RESOLVED)
+
     companion object {
         val RECEIVED = longArrayOf(0, 80, 120, 80)
         val COMING = longArrayOf(0, 300, 100, 300)
+        val RESOLVED = longArrayOf(0, 80, 120, 80, 120, 300)
     }
 }
 

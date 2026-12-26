@@ -31,6 +31,7 @@ Record device model, Android version and app version for every run.
 - [ ] A confirm vibration is felt when sending; the screen stays dark and silent.
 - [ ] Without other phones: a grey note says "Need help now? Go to the help point: …. The team can't be reached from here right now." at once. After alerting, the status is red, says the same and never "Sent."; below it "Your alert goes out by itself once there's a connection."
 - [ ] Red shows only when something has to be done now; the battery hints are grey.
+- [ ] The team marks the alert as resolved: about 5 s later (the undo time) the guest phone vibrates and shows "Resolved by the team. Still need help? Alert again.", also as a notification with the app closed. Holding the firefly sends a new alert that rings on the team phones; OK puts the note away. Undo on the team phone sends the guest nothing.
 - [ ] Without an event no alert can be sent: the app shows the join screen, and the tile, the widget and the lock-screen call do not call.
 - [ ] Two events side by side, a guest of event A alerts: the team of event A rings. A team phone of event B between them shows nothing on Alerts and does not ring; its Event history lists "Help alert · From another event", its debug log "alert of another event passed on".
 - [ ] After 2 minutes without "Received": the hint "Go to the help point: <name>." appears with the help point the organizer picked; for an event without one it says "Look for someone from the team."

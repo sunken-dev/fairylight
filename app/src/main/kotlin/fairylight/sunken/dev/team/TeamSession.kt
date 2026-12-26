@@ -202,7 +202,7 @@ class TeamSession(
 
     init {
         // Before any message is read: a call this phone saw resolved before a restart may come back
-        // (its guest never learns it was resolved) and must not ring again.
+        // (its guest may not have heard yet that it was resolved) and must not ring again.
         resolvedBefore.forEach(::apply)
         // Shown only: these were applied and kept before the restart, so nothing is sent or handed on again.
         board.onMessages(chatBefore)
@@ -296,7 +296,10 @@ class TeamSession(
     }
 
     suspend fun resolve(alertId: MessageId) {
+        val ofGuest = inbox.alerts.value.firstOrNull { it.id == alertId }?.teammate == null
         sendAndApply(TeamMessage.AlertResolved(alertId, wallClock(), plainName()))
+        // The guest cannot read the team's message and may still need help: only they know.
+        if (ofGuest) reply(alertId, ReplyKind.RESOLVED)
     }
 
     /** [who] in the event's guest identity, or null when unknown; false when the report is not valid. */

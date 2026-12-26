@@ -37,6 +37,9 @@
     <string name="guest_state_waiting">Waiting for the team.</string>
     <string name="guest_state_received">The team got your alert.</string>
     <string name="guest_state_coming">Someone is coming.</string>
+    <string name="guest_state_resolved">Resolved by the team.</string>
+    <string name="guest_resolved_detail">Still need help? Alert again.</string>
+    <string name="guest_resolved_ok">OK</string>
     <string name="guest_no_peers">Need help now? %1$s The team can\'t be reached from here right now.</string>
     <string name="guest_unreachable">The team can\'t be reached from here right now.</string>
     <string name="guest_sends_itself">Your alert goes out by itself once there\'s a connection.</string>
@@ -741,6 +744,7 @@
     <string name="tile_sent">Sent</string>
     <string name="tile_received">The team got your alert</string>
     <string name="tile_coming">Someone is coming</string>
+    <string name="tile_resolved">Resolved by the team</string>
     <string name="tile_no_answer">No answer yet</string>
     <string name="tile_no_connection">Team not reachable yet</string>
     <string name="tile_no_connection_no_answer">Team not reachable, no answer yet</string>

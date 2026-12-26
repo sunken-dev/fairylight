@@ -34,7 +34,7 @@ class GuestCancel(val alertId: MessageId, val secret: ByteArray) : Body {
 }
 
 /** [wire] is part of signed bytes and must never change for an existing kind. */
-enum class ReplyKind(val wire: Byte) { RECEIVED(1), COMING(2) }
+enum class ReplyKind(val wire: Byte) { RECEIVED(1), COMING(2), RESOLVED(3) }
 
 /** A team reply to a guest alert, signed with the event's signing key. */
 class AlertReply(val alertId: MessageId, val kind: ReplyKind, val signature: ByteArray) : Body {

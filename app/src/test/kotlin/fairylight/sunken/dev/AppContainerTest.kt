@@ -781,4 +781,19 @@ class AppContainerTest {
         /** Longer than the first heartbeat of a new team session takes. */
         const val HEARTBEAT_WAIT_MILLIS = 20_000L
     }
+
+    @Test
+    fun a_resolved_alert_is_still_shown_after_a_restart_but_not_sent_to_nearby_phones_again() {
+        val aead = newAead()
+        storeEvent(aead, entranceText(EventKeys.newEvent(info(9))))
+        OpenAlertStore(File(tmp.root, "open-alert"))
+            .save(OpenAlert(MessageId(43), GuestPhase.RESOLVED, sentAt = 1, receivedAt = null, boot = 0, eventId = EventId(9)))
+
+        withContainer(aead) { container ->
+            runCurrent()
+
+            assertEquals(GuestPhase.RESOLVED, container.realTracker.state.value.phase)
+            assertTrue(container.realNode.held().none { it.body is GuestAlert })
+        }
+    }
 }

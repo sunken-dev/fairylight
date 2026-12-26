@@ -88,7 +88,7 @@ fun LockScreenCallScreen(
             }
             // The status takes the caption's place once an alert is open; the room for both is always
             // kept, so the firefly never moves.
-            val canAlertAgain = canCall && call.showFallback && call.phase != GuestPhase.COMING
+            val canAlertAgain = canCall && ((call.showFallback && call.phase != GuestPhase.COMING) || call.phase == GuestPhase.RESOLVED)
             val message = @Composable {
                 // Always there, also before a call, so its first status is announced too.
                 val (tone, announce) = when {
@@ -177,5 +177,6 @@ private val SETUP_TEXTS = setOf(R.string.lock_permissions, R.string.lock_locatio
 private fun statusStyle(text: Int): Pair<StatusTone, LiveRegionMode> = when (text) {
     R.string.tile_open_app, R.string.tile_no_connection, R.string.tile_no_answer, R.string.tile_no_connection_no_answer -> StatusTone.WARNING to LiveRegionMode.Assertive
     R.string.tile_coming -> StatusTone.GOOD to LiveRegionMode.Assertive
+    R.string.tile_resolved -> StatusTone.INFO to LiveRegionMode.Polite
     else -> StatusTone.PROGRESS to LiveRegionMode.Polite
 }

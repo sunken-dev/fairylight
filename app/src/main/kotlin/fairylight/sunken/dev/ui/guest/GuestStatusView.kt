@@ -50,7 +50,7 @@ internal fun HoldOrStatus(status: GuestStatus?, canAlertAgain: Boolean, helpPoin
         },
         others = {
             HoldInstruction(MaterialTheme.typography.headlineSmall)
-            all.forEach { StatusAndAgain(it, canAlertAgain = it.goForHelp, helpPoint) }
+            all.forEach { StatusAndAgain(it, canAlertAgain = it.goForHelp || it.text == R.string.guest_state_resolved, helpPoint) }
         },
     )
 }
@@ -149,6 +149,7 @@ private fun StatusCard(status: GuestStatus, helpPoint: String?, verticalPadding:
 
 private val usualStatuses = listOf(GuestPhase.SENT, GuestPhase.RECEIVED, GuestPhase.COMING).mapNotNull { statusOf(it, late = false) }
 private val lateStatuses = listOfNotNull(
+    statusOf(GuestPhase.RESOLVED, late = false),
     statusOf(GuestPhase.SENT, late = true),
     statusOf(GuestPhase.SENT, late = false, unreachable = true),
     statusOf(GuestPhase.RECEIVED, late = true),

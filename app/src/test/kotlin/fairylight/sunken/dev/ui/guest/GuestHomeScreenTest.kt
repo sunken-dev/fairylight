@@ -165,7 +165,7 @@ class GuestHomeScreenTest {
         assertEquals(before, fieldTop())
     }
 
-    private fun show(ui: GuestUi, fontScale: Float = 1f, onScanCode: (() -> Unit)? = null, onImOkay: (() -> Unit)? = null, helpPoint: String? = null) {
+    private fun show(ui: GuestUi, fontScale: Float = 1f, onScanCode: (() -> Unit)? = null, onImOkay: (() -> Unit)? = null, helpPoint: String? = null, onResolvedRead: () -> Unit = {}) {
         rule.setContent {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
@@ -179,6 +179,7 @@ class GuestHomeScreenTest {
                         onScanCode = onScanCode,
                         onImOkay = onImOkay,
                         helpPoint = helpPoint,
+                        onResolvedRead = onResolvedRead,
                     )
                 }
             }
@@ -277,7 +278,7 @@ class GuestHomeScreenTest {
         val alerts: List<fairylight.core.ShownPublicAlert> = emptyList(),
         val usual: Boolean = true,
         val beingFound: Boolean = false,
-        /** Shows the warning that can come right with a usual alert; with very large text it may move the firefly. */
+        /** Says more than a usual alert, a warning or how to alert again; with very large text it may move the firefly. */
         val warns: Boolean = false,
     )
 
@@ -288,6 +289,7 @@ class GuestHomeScreenTest {
         Scene("sent with the wristband field", state(GuestPhase.SENT)),
         Scene("received", state(GuestPhase.RECEIVED)),
         Scene("coming", state(GuestPhase.COMING)),
+        Scene("resolved", state(GuestPhase.RESOLVED), warns = true),
         Scene("wristband number sent", state(GuestPhase.RECEIVED).copy(wristNumberSent = true)),
         Scene("call taken back", state(GuestPhase.IDLE).let { it.copy(alert = it.alert.copy(cancelledAtMillis = 5)) }),
         Scene("sent, can't reach the team, being found", state(GuestPhase.SENT, noPeers = true), beingFound = true, warns = true),
@@ -838,6 +840,7 @@ class GuestHomeScreenTest {
             state(GuestPhase.SENT) to "Sent.",
             state(GuestPhase.RECEIVED) to "The team got your alert.",
             state(GuestPhase.COMING) to "Someone is coming.",
+            state(GuestPhase.RESOLVED) to "Resolved by the team.",
         ).map { (next, text) ->
             ui.value = next
             rule.waitForIdle()
@@ -1208,5 +1211,33 @@ class GuestHomeScreenTest {
     @Config(qualifiers = "w360dp-h740dp")
     fun im_okay_does_not_move_the_firefly_with_large_text() {
         fireflyTop(fontScale = 2f, withOkay = true)
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h740dp")
+    fun a_resolved_alert_can_be_sent_again_or_put_away() {
+        var read = 0
+        show(state(GuestPhase.RESOLVED), onImOkay = {}, onResolvedRead = { read++ })
+
+        rule.onNodeWithText("Resolved by the team.").assertIsDisplayed()
+        rule.onNodeWithText("Still need help? Alert again.").assertIsDisplayed()
+        rule.onNode(placedText("Hold the firefly for 2 seconds to alert again."), useUnmergedTree = true).assertIsDisplayed()
+        rule.onNodeWithContentDescription("Alert the awareness team").assertIsEnabled()
+        rule.onNodeWithText("I'm okay now").assertDoesNotExist()
+        rule.onNodeWithText("Wristband number (optional)").assertDoesNotExist()
+
+        rule.onNodeWithText("OK").performClick()
+
+        assertEquals(1, read)
+    }
+
+    @Test
+    @Config(qualifiers = "w800dp-h360dp-land")
+    fun held_sideways_a_resolved_alert_also_shows_how_to_alert_again() {
+        show(state(GuestPhase.RESOLVED))
+
+        rule.onNodeWithText("Resolved by the team.").assertIsDisplayed()
+        rule.onNode(placedText("Hold the firefly for 2 seconds to alert again."), useUnmergedTree = true).assertIsDisplayed()
+        rule.onNodeWithText("OK").assertIsDisplayed()
     }
 }
