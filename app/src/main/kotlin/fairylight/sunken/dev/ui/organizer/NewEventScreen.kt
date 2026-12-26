@@ -460,7 +460,6 @@ private fun EventStep(
             IdentityChip(stringResource(R.string.identity_wrist_number), number) { pickIdentity(GuestIdentity.of(name = name, number = !number)) }
         }
     }
-    SwitchRow(R.string.organizer_reporter_zone, R.string.organizer_reporter_zone_hint, state.reporterPicksZone, viewModel::setReporterPicksZone)
 }
 
 @Composable
@@ -481,6 +480,9 @@ private fun ZonesStep(state: NewEventState, viewModel: NewEventViewModel, input:
     }
     Column {
         SectionHeader(stringResource(R.string.organizer_zones))
+        Spacer(Modifier.height(8.dp))
+        SwitchRow(R.string.organizer_reporter_zone, R.string.organizer_reporter_zone_hint, state.reporterPicksZone, viewModel::setReporterPicksZone)
+        Spacer(Modifier.height(8.dp))
         // The input sits above the list, so adding zones never moves it.
         Row(Modifier.bringIntoViewRequester(target.area), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(

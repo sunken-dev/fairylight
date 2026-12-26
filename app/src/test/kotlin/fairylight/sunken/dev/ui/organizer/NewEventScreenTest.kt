@@ -314,9 +314,14 @@ class NewEventScreenTest {
         val vm = NewEventViewModel(EventRepository(EventStore(null, aead)) { 0L }, wallClock = { 0L }, defaultZones = listOf("Bar"), defaultEnd = 3_600_000L)
 
         rule.setContent { FairylightTheme { NewEventScreen(vm, deviceSecure = { true }, onCreated = {}, onBack = {}) } }
+        toStep(2)
 
         rule.onNodeWithText("Reporters can change the zone").performScrollTo()
         rule.onNodeWithText("Otherwise the last known zone is used.").performScrollTo()
+
+        val top = { text: String -> rule.onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode().positionInRoot.y }
+        val order = listOf("Zones", "Reporters can change the zone", "New zone")
+        org.junit.Assert.assertEquals(order, order.sortedBy(top))
     }
 
     @Test
@@ -586,9 +591,9 @@ class NewEventScreenTest {
         show(newViewModel())
         assertOneLine(resources.getQuantityString(R.plurals.organizer_expiry, 4, 4))
         assertOneLine(text(R.string.organizer_identity_hint))
-        assertOneLine(text(R.string.organizer_reporter_zone_hint))
         rule.onNodeWithText(text(R.string.action_next)).performClick()
         assertOneLine(text(R.string.organizer_help_point_hint))
+        assertOneLine(text(R.string.organizer_reporter_zone_hint))
         assertOneLine(resources.getQuantityString(R.plurals.organizer_zone_count, 20, 2, 20, 20))
         rule.onNodeWithText(text(R.string.action_next)).performClick()
         listOf(R.string.organizer_ring_silent, R.string.organizer_ring_personal, R.string.organizer_ring_loud).forEach { assertOneLine(text(it)) }

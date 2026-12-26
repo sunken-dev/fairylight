@@ -542,7 +542,7 @@ A warning sign in a red circle and a refusal text, for example "This is not a Fa
 
 <img src="screen-map/new-event.webp" width="220" alt="New event, step 1: the event"> <img src="screen-map/new-event-zones.webp" width="220" alt="New event, step 2: zones"> <img src="screen-map/new-event-team.webp" width="220" alt="New event, step 3: the team"> <img src="screen-map/new-event-land.webp" width="440" alt="New event, step 1, held sideways">
 
-A guide in three steps to create an event: its name, end, how guests are identified and whether reporters can change the zone; the help point and the zones; how the team is notified and works. It opens only while no event is joined.
+A guide in three steps to create an event: its name, end and how guests are identified; the help point, whether reporters can change the zone, and the zones; how the team is notified and works. It opens only while no event is joined.
 
 | Button or gesture | Leads to | Condition |
 |---|---|---|
