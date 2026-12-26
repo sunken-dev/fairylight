@@ -300,7 +300,7 @@ private fun prefsText(prefs: AlertPrefs): String {
         AlertPrefs.PHONE_ALARM -> "phone alarm sound"
         else -> "chosen sound"
     }
-    return "${prefs.sound.name.lowercase().replace('_', ' ')} · $sound · ring when silent ${yesNo(prefs.ringWhenSilent)}"
+    return "${prefs.sound.name.lowercase().replace('_', ' ')} · $sound · ring when silent ${yesNo(prefs.ringWhenSilent)} · always vibrate ${yesNo(prefs.vibratesAlways)}"
 }
 
 private fun yesNo(value: Boolean?): String = when (value) {

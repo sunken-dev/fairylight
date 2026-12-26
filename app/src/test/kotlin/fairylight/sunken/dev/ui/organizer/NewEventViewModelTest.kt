@@ -502,4 +502,17 @@ class NewEventViewModelTest {
 
         assertEquals(null, (repo.mode.value as EventMode.Team).team.event.helpPoint)
     }
+
+    @Test
+    fun always_vibrating_is_a_choice_of_its_own_and_fixed_for_silent_alarms() {
+        vm.setName("Party")
+        assertEquals(false, vm.state.value.vibratesAlways)
+        vm.setRing(AlertRing.SILENT)
+        assertEquals(true, vm.state.value.vibratesAlways)
+        vm.setRing(AlertRing.LOUD)
+        assertEquals(false, vm.state.value.vibratesAlways)
+        vm.setAlwaysVibrate(true)
+        vm.createNow(deviceSecure = true)
+        assertEquals(true, (repo.mode.value as EventMode.Team).team.event.alwaysVibrate)
+    }
 }

@@ -37,7 +37,22 @@ class AlertPrefsTest {
     @Test
     fun an_escalation_rings_loud_even_in_silent_mode_unless_the_organizer_chose_silent_alarms() {
         val quiet = AlertPrefs(ringWhenSilent = false, sound = AlertSound.VIBRATE_ONLY)
-        assertEquals(AlertPrefs(ringWhenSilent = true, sound = AlertSound.FULL_VOLUME), quiet.escalatedWithin(event))
+        assertEquals(AlertPrefs(ringWhenSilent = true, sound = AlertSound.FULL_VOLUME, alwaysVibrate = true), quiet.escalatedWithin(event))
         assertEquals(AlertSound.VIBRATE_ONLY, quiet.escalatedWithin(event.copy(silentAlarms = true)).sound)
+    }
+
+    @Test
+    fun the_organizer_can_make_every_phone_vibrate_but_not_stop_one_that_does() {
+        assertEquals(true, mine.within(event.copy(alwaysVibrate = true)).vibratesAlways)
+        assertEquals(true, mine.within(event.copy(alwaysVibrate = true, loudAlarms = true)).vibratesAlways)
+        assertEquals(true, mine.copy(alwaysVibrate = true).within(event).vibratesAlways)
+        assertEquals(false, mine.within(event).vibratesAlways)
+    }
+
+    @Test
+    fun a_phone_that_only_vibrates_keeps_vibrating_when_the_event_or_an_escalation_makes_it_loud() {
+        val quiet = AlertPrefs(sound = AlertSound.VIBRATE_ONLY)
+        assertEquals(true, quiet.within(event.copy(loudAlarms = true)).vibratesAlways)
+        assertEquals(true, quiet.escalatedWithin(event).vibratesAlways)
     }
 }

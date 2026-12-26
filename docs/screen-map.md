@@ -750,7 +750,8 @@ Sound, volume and silent mode for alerts. The organizer can fix some options for
 | Button or gesture | Leads to | Condition |
 |---|---|---|
 | "Other sound…" | System ringtone picker |  |
-| "Full volume", "Alarm volume", "Vibrate only", "Fairylight sound", "Phone's alarm sound", "Ring in silent mode" | The same screen |  |
+| "Full volume", "Alarm volume", "Vibrate only", "Fairylight sound", "Phone's alarm sound", "Always vibrate", "Ring in silent mode" | The same screen |  |
+| "Open Do Not Disturb" | System Do Not Disturb settings | Do Not Disturb blocks alarms |
 | Back arrow or system back | [This phone](#this-phone) |  |
 
 ### Event history

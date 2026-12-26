@@ -335,6 +335,7 @@
     </plurals>
     <string name="my_zone_change_description">Change your zone</string>
     <string name="ringing_channel">Alerts for the team</string>
+    <string name="ringing_channel_app_vibrates">Alerts that always vibrate</string>
     <string name="ringing_channel_backup">Alerts for the team (backup sound)</string>
     <string name="ringing_title">Someone needs help</string>
     <string name="ringing_title_team">%1$s needs backup</string>
@@ -605,6 +606,10 @@
     <string name="setup_next_step">Next step</string>
     <string name="settings_ring_silent">Ring in silent mode</string>
     <string name="settings_ring_silent_summary">Rings even when the phone is on silent.</string>
+    <string name="settings_always_vibrate">Always vibrate</string>
+    <string name="settings_always_vibrate_summary">Even in silent mode or Do Not Disturb.</string>
+    <string name="alarms_blocked">Do Not Disturb is blocking alerts. This phone neither rings nor vibrates.</string>
+    <string name="alarms_blocked_change">Open Do Not Disturb</string>
     <string name="settings_alert_sound">How alerts ring</string>
     <string name="alert_sound_alarm">Alarm volume</string>
     <string name="alert_sound_full">Full volume</string>
@@ -651,6 +656,8 @@
     </plurals>
     <string name="organizer_default_alarm_sound">Use the Fairylight sound</string>
     <string name="organizer_default_alarm_sound_hint">The same sound on every phone.</string>
+    <string name="organizer_always_vibrate">Always vibrate</string>
+    <string name="organizer_always_vibrate_hint">Even in silent mode or Do Not Disturb.</string>
     <string name="alert_tone_app">Fairylight sound</string>
     <string name="alert_tone_app_play">Play the Fairylight sound</string>
     <string name="alert_tone_app_stop">Stop the Fairylight sound</string>
@@ -659,6 +666,7 @@
     <string name="alert_tone_other_named">Other: %1$s</string>
     <string name="alert_rule_silent">For tonight\'s event the organizer set alerts to vibrate only.</string>
     <string name="alert_rule_loud">For tonight\'s event the organizer set alerts to full volume, even in silent mode.</string>
+    <string name="alert_rule_vibrate">The organizer chose that every phone vibrates.</string>
     <string name="alert_rule_app_sound">For tonight\'s event the organizer set alerts to the Fairylight sound.</string>
     <string name="note_channel_team">Team news</string>
     <string name="note_channel_guest">Messages from the awareness team</string>

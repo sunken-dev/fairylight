@@ -130,10 +130,13 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
             ringWhenSilent = it[ALERT_RING_WHEN_SILENT] ?: true,
             sound = it[ALERT_SOUND]?.let { name -> AlertSound.entries.firstOrNull { sound -> sound.name == name } } ?: AlertSound.FULL_VOLUME,
             soundUri = it[ALERT_SOUND_URI],
+            alwaysVibrate = it[ALERT_ALWAYS_VIBRATE] ?: false,
         )
     }
 
     suspend fun setRingWhenSilent(value: Boolean) = set(ALERT_RING_WHEN_SILENT, value)
+
+    suspend fun setAlwaysVibrate(value: Boolean) = set(ALERT_ALWAYS_VIBRATE, value)
 
     suspend fun setAlertSound(sound: AlertSound) = dataStore.edit { it[ALERT_SOUND] = sound.name }
 
@@ -286,6 +289,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         val USER_NAME = stringPreferencesKey("user_name")
         val USER_PRONOUNS = stringPreferencesKey("user_pronouns")
         val ALERT_RING_WHEN_SILENT = booleanPreferencesKey("alert_ring_when_silent")
+        val ALERT_ALWAYS_VIBRATE = booleanPreferencesKey("alert_always_vibrate")
         val ALERT_SOUND = stringPreferencesKey("alert_sound")
         val ALERT_SOUND_URI = stringPreferencesKey("alert_sound_uri")
         val TEAM_BUSY_EVENT = intPreferencesKey("team_busy_event")

@@ -557,6 +557,10 @@ private fun TeamStep(state: NewEventState, viewModel: NewEventViewModel) {
     Section(stringResource(R.string.organizer_ring)) {
         RingChoice(state.ring, viewModel::setRing)
     }
+    SwitchRow(
+        R.string.organizer_always_vibrate, R.string.organizer_always_vibrate_hint,
+        checked = state.vibratesAlways, onChange = viewModel::setAlwaysVibrate, enabled = !state.silentAlarms,
+    )
     // Greyed out while alerts are silent: there is no sound to choose then.
     SwitchRow(
         R.string.organizer_default_alarm_sound, R.string.organizer_default_alarm_sound_hint,

@@ -542,4 +542,43 @@ class AlertRingerTest {
         ringer.update(MessageId(3), place = "Bar")
         assertTrue(shadowOf(manager).allNotifications.isEmpty())
     }
+
+    private val vibrator = shadowOf(app.getSystemService(android.os.Vibrator::class.java))
+
+    @Test
+    fun always_vibrating_is_done_by_the_app_as_an_alarm_until_ringing_stops() {
+        for (prefs in listOf(AlertPrefs(sound = AlertSound.VIBRATE_ONLY), AlertPrefs(alwaysVibrate = true), AlertPrefs(ringWhenSilent = false, alwaysVibrate = true))) {
+            val ringer = AlertRinger(app, prefs = { prefs })
+            ringer.update(MessageId(1), place = "Bar")
+
+            assertTrue("$prefs", vibrator.isVibrating)
+            assertEquals("$prefs repeats", 0, vibrator.repeat)
+            assertEquals(android.os.VibrationAttributes.USAGE_ALARM, (vibrator.vibrationAttributesFromLastVibration as android.os.VibrationAttributes).usage)
+            val channel = manager.getNotificationChannel(shadowOf(manager).allNotifications.single().channelId)
+            assertEquals("not twice at once", false, channel.shouldVibrate())
+
+            ringer.update(null, place = null)
+            assertEquals("$prefs", false, vibrator.isVibrating)
+        }
+    }
+
+    @Test
+    fun without_always_vibrating_the_notification_vibrates_as_the_phone_allows() {
+        AlertRinger(app).update(MessageId(1), place = "Bar")
+
+        assertEquals(false, vibrator.isVibrating)
+        assertTrue(manager.getNotificationChannel(shadowOf(manager).allNotifications.single().channelId).shouldVibrate())
+    }
+
+    @Test
+    fun a_silent_alert_can_be_muted_and_then_no_longer_vibrates() {
+        val intent = android.app.PendingIntent.getActivity(app, 1, android.content.Intent("mute"), android.app.PendingIntent.FLAG_IMMUTABLE)
+        val ringer = AlertRinger(app, prefs = { AlertPrefs(sound = AlertSound.VIBRATE_ONLY) }, muteIntent = { intent })
+        ringer.update(MessageId(1), place = "Bar")
+        assertEquals("Mute", shadowOf(manager).allNotifications.single().actions.single().title.toString().take(4))
+
+        ringer.showMuted(MessageId(1), place = "Bar", teammate = null, ringsAgainAt = 60_000)
+
+        assertEquals(false, vibrator.isVibrating)
+    }
 }

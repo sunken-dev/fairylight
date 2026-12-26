@@ -1,6 +1,8 @@
 package fairylight.sunken.dev.ui.settings
 
 import androidx.compose.ui.draw.alpha
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Surface
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.foundation.Canvas
@@ -65,6 +67,7 @@ fun AlertSettingsScreen(
     prefs: AlertPrefs,
     customSoundName: String?,
     onRingWhenSilent: (Boolean) -> Unit,
+    onAlwaysVibrate: (Boolean) -> Unit,
     onAlertSound: (AlertSound) -> Unit,
     onUseAppSound: () -> Unit,
     onUsePhoneSound: () -> Unit,
@@ -77,6 +80,11 @@ fun AlertSettingsScreen(
     onBack: () -> Unit,
     /** Set when tonight's organizer decided how alerts ring; says so above the options. */
     ruleNote: String? = null,
+    /** The organizer decided that every phone vibrates, so the switch is on and fixed. */
+    vibratesByEvent: Boolean = false,
+    /** Do Not Disturb lets no alarm through now, whatever is chosen here. */
+    alarmsBlocked: Boolean = false,
+    onAllowAlarms: () -> Unit = {},
 ) {
     Scaffold(
         containerColor = Color.Transparent,
@@ -95,6 +103,18 @@ fun AlertSettingsScreen(
             Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            if (alarmsBlocked) {
+                Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.errorContainer, modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 4.dp)) {
+                        Text(stringResource(R.string.alarms_blocked), style = MaterialTheme.typography.bodyMedium)
+                        TextButton(
+                            onClick = onAllowAlarms,
+                            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onErrorContainer),
+                            modifier = Modifier.align(Alignment.End),
+                        ) { Text(stringResource(R.string.alarms_blocked_change)) }
+                    }
+                }
+            }
             if (ruleNote != null) {
                 Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.fillMaxWidth()) {
                     Text(ruleNote, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(16.dp))
@@ -138,6 +158,16 @@ fun AlertSettingsScreen(
                 }
             }
             SettingsGroup(stringResource(R.string.settings_silent_mode)) {
+                val vibrates = prefs.vibratesAlways || vibratesByEvent
+                val canChoose = !vibratesByEvent && prefs.sound != AlertSound.VIBRATE_ONLY
+                ListItem(
+                    headlineContent = { Text(stringResource(R.string.settings_always_vibrate)) },
+                    supportingContent = { Text(stringResource(R.string.settings_always_vibrate_summary)) },
+                    trailingContent = { Switch(checked = vibrates, enabled = canChoose, onCheckedChange = null) },
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                    modifier = Modifier.toggleable(value = vibrates, enabled = canChoose, role = Role.Switch, onValueChange = onAlwaysVibrate)
+                        .alpha(if (canChoose) 1f else 0.38f),
+                )
                 ListItem(
                     headlineContent = { Text(stringResource(R.string.settings_ring_silent)) },
                     supportingContent = { Text(stringResource(R.string.settings_ring_silent_summary)) },

@@ -201,6 +201,7 @@ Needs two or three phones on the same build: one guest phone, one or two team ph
 - [ ] Profile › Help and app › About shows "Version … · Build … · <commit>"; seven taps on it open the debug screen with no event, as guest and as team.
 - [ ] New event: the name is "Party on <weekday>" ("Party am <Wochentag>" in German); "Wristband number" is selected under "How guests are identified".
 - [ ] New event: "How the team is notified" is one choice of **Silent**, **Personal** (at first) and **Loud**. With **Loud**, a team phone on silent rings at full volume; Alert sound names the organizer's rule.
+- [ ] **Always vibrate** (Alert sound, or the third step of a new event for every phone; fixed on with **Silent**): a guest alert vibrates until someone comes with the phone on silent, on vibrate and in Do Not Disturb with alarms allowed, with the screen off too. **Mute 1 min** on the notification and on the alert card stops it for a minute. With Do Not Disturb on total silence the phone stays quiet and Alert sound says so.
 - [ ] A guest on an older build that scans a guest code of this build is told to update the app; a guest code printed by an older build still works on this one.
 - [ ] Team: tap a person's report with earlier reports: the card opens smoothly with an arrow pointing up; the tap effect stays inside the rounded card. Tap again: it closes.
 - [ ] Leave event on a team phone: the app is back without the event at once; a teammate sees the member leave within seconds.

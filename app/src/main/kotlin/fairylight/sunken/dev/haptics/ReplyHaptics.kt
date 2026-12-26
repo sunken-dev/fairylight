@@ -73,7 +73,7 @@ class TrendHaptics(context: Context) {
     }
 }
 
-private fun systemVibrator(context: Context): Vibrator =
+internal fun systemVibrator(context: Context): Vibrator =
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         context.getSystemService(VibratorManager::class.java).defaultVibrator
     } else {

@@ -280,7 +280,7 @@ class CodeFormatTest {
 
     @Test
     fun unknown_format_version_is_unsupported() {
-        val bytes = payload(CodeFormat.encodeTeam(team)).also { it[0] = 9 }
+        val bytes = payload(CodeFormat.encodeTeam(team)).also { it[0] = 10 }
         assertEquals(DecodedCode.Invalid(InvalidReason.UNSUPPORTED_VERSION), CodeFormat.decode("FLT1:" + b64(bytes)))
     }
 
@@ -400,4 +400,17 @@ class CodeFormatTest {
     private fun payload(text: String): ByteArray = Base64.getUrlDecoder().decode(text.substringAfter('#').substringAfter("FLT1:"))
     private fun b64(bytes: ByteArray) = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
     private fun entranceText(bytes: ByteArray) = "https://${CodeFormat.ENTRANCE_HOST}/e#" + b64(bytes)
+
+    @Test
+    fun always_vibrating_round_trips_in_team_codes_of_a_format_of_its_own_and_stays_out_of_guest_codes() {
+        assertEquals(false, info.alwaysVibrate)
+        for (event in listOf(info, info.copy(missingPersons = false, helpPoint = ZoneId(1), heartbeatMinutes = 7, loudAlarms = true))) {
+            val vibrating = TeamCode(event.copy(alwaysVibrate = true), team.teamKey, team.signingKey, team.wristPrivateKey)
+            val text = CodeFormat.encodeTeam(vibrating)
+            assertEquals(DecodedCode.Team(vibrating), CodeFormat.decode(text))
+            assertEquals(9, payload(text)[0].toInt())
+        }
+        val guest = EntranceCode(guestInfo.copy(alwaysVibrate = true), entrance.verifyKey, entrance.wristKey)
+        assertEquals(CodeFormat.encodeEntrance(entrance), CodeFormat.encodeEntrance(guest))
+    }
 }

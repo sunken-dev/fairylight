@@ -40,12 +40,17 @@ data class NewEventState(
     /** Never together with [silentAlarms]; see [ring]. */
     val loudAlarms: Boolean = false,
     val defaultAlarmSound: Boolean = false,
+    /** The organizer's own choice; [vibratesAlways] is what applies. */
+    val alwaysVibrate: Boolean = false,
     val heartbeatMinutes: Int = EventInfo.DEFAULT_HEARTBEAT_MINUTES,
     /** One of [zones], where guests are sent when nobody answers; null when the organizer picked none. */
     val helpPoint: String? = null,
     /** The organizer chose "none" on purpose, so adding a zone does not pick one for them. */
     val helpPointNone: Boolean = false,
 ) {
+    /** Silent alarms always vibrate, or nobody would notice them. */
+    val vibratesAlways: Boolean get() = alwaysVibrate || silentAlarms
+
     val ring: AlertRing get() = if (silentAlarms) AlertRing.SILENT else if (loudAlarms) AlertRing.LOUD else AlertRing.PERSONAL
     val expiresAtMillis: Long get() = EventRules.defaultExpiry(endMillis)
 }
@@ -116,6 +121,8 @@ class NewEventViewModel(
     fun setMissingPersons(on: Boolean) = change { it.copy(missingPersons = on) }
 
     fun setRing(ring: AlertRing) = change { it.copy(silentAlarms = ring == AlertRing.SILENT, loudAlarms = ring == AlertRing.LOUD) }
+
+    fun setAlwaysVibrate(on: Boolean) = change { it.copy(alwaysVibrate = on) }
 
     fun setDefaultAlarmSound(on: Boolean) = change { it.copy(defaultAlarmSound = on) }
 
@@ -206,6 +213,7 @@ class NewEventViewModel(
                 loudAlarms = current.loudAlarms && !current.silentAlarms,
                 // With silent alarms there is no sound to fix.
                 defaultAlarmSound = current.defaultAlarmSound && !current.silentAlarms,
+                alwaysVibrate = current.vibratesAlways,
                 heartbeatMinutes = current.heartbeatMinutes,
                 helpPoint = current.helpPoint?.let { current.zones.indexOf(it) }?.takeIf { it >= 0 }?.let { fairylight.core.ZoneId(it) },
             ),
@@ -283,6 +291,7 @@ class NewEventViewModel(
             "silentAlarms" to silentAlarms,
             "loudAlarms" to loudAlarms,
             "defaultAlarmSound" to defaultAlarmSound,
+            "alwaysVibrate" to alwaysVibrate,
             "heartbeatMinutes" to heartbeatMinutes,
             "helpPoint" to helpPoint,
             "helpPointNone" to helpPointNone,
@@ -300,6 +309,7 @@ class NewEventViewModel(
                 silentAlarms = get("silentAlarms") as? Boolean ?: silentAlarms,
                 loudAlarms = get("loudAlarms") as? Boolean ?: loudAlarms,
                 defaultAlarmSound = get("defaultAlarmSound") as? Boolean ?: defaultAlarmSound,
+                alwaysVibrate = get("alwaysVibrate") as? Boolean ?: alwaysVibrate,
                 heartbeatMinutes = get("heartbeatMinutes") as? Int ?: heartbeatMinutes,
                 helpPoint = (get("helpPoint") as? String)?.takeIf { it in zones } ?: if (none) null else defaultHelpPoint(zones),
                 helpPointNone = none,

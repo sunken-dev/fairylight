@@ -334,6 +334,7 @@
     </plurals>
     <string name="my_zone_change_description">Deine Zone ändern</string>
     <string name="ringing_channel">Alarme fürs Team</string>
+    <string name="ringing_channel_app_vibrates">Alarme, die immer vibrieren</string>
     <string name="ringing_channel_backup">Alarme fürs Team (Ersatzton)</string>
     <string name="ringing_title">Jemand braucht Hilfe</string>
     <string name="ringing_title_team">%1$s braucht Unterstützung</string>
@@ -603,6 +604,10 @@
     <string name="setup_next_step">Nächster Schritt</string>
     <string name="settings_ring_silent">Auch im Lautlos-Modus klingeln</string>
     <string name="settings_ring_silent_summary">Klingelt auch, wenn das Handy lautlos ist.</string>
+    <string name="settings_always_vibrate">Immer vibrieren</string>
+    <string name="settings_always_vibrate_summary">Auch lautlos oder bei „Bitte nicht stören“.</string>
+    <string name="alarms_blocked">„Bitte nicht stören“ blockiert Alarme. Dieses Handy klingelt und vibriert nicht.</string>
+    <string name="alarms_blocked_change">„Bitte nicht stören“ öffnen</string>
     <string name="settings_alert_sound">Wie Alarme klingeln</string>
     <string name="alert_sound_alarm">Wecker-Lautstärke</string>
     <string name="alert_sound_full">Volle Lautstärke</string>
@@ -649,6 +654,8 @@
     </plurals>
     <string name="organizer_default_alarm_sound">Fairylight-Ton verwenden</string>
     <string name="organizer_default_alarm_sound_hint">Derselbe Ton auf jedem Handy.</string>
+    <string name="organizer_always_vibrate">Immer vibrieren</string>
+    <string name="organizer_always_vibrate_hint">Auch lautlos oder bei „Bitte nicht stören“.</string>
     <string name="alert_tone_app">Fairylight-Ton</string>
     <string name="alert_tone_app_play">Fairylight-Ton abspielen</string>
     <string name="alert_tone_app_stop">Fairylight-Ton stoppen</string>
@@ -657,6 +664,7 @@
     <string name="alert_tone_other_named">Anderer: %1$s</string>
     <string name="alert_rule_silent">Für die heutige Veranstaltung vibrieren Alarme nur (Vorgabe der Organisation).</string>
     <string name="alert_rule_loud">Für die heutige Veranstaltung klingeln Alarme mit voller Lautstärke, auch im Lautlos-Modus (Vorgabe der Organisation).</string>
+    <string name="alert_rule_vibrate">Der Organisator hat festgelegt, dass jedes Handy vibriert.</string>
     <string name="alert_rule_app_sound">Für die heutige Veranstaltung klingeln Alarme mit dem Fairylight-Ton (Vorgabe der Organisation).</string>
     <string name="note_channel_team">Team-Neuigkeiten</string>
     <string name="note_channel_guest">Nachrichten vom Awareness-Team</string>

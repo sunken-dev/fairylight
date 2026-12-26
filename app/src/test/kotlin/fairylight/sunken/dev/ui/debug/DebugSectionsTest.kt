@@ -71,7 +71,7 @@ class DebugSectionsTest {
         assertEquals("every 3 min", event["heartbeat"])
         assertEquals("2, next ends in 42s", alarm["muted here"])
         assertEquals("1", alarm["silenced here"])
-        assertEquals("full volume · chosen sound · ring when silent yes", alarm["with the event's rules"])
+        assertEquals("full volume · chosen sound · ring when silent yes · always vibrate no", alarm["with the event's rules"])
     }
 
     @Test
@@ -95,7 +95,7 @@ class DebugSectionsTest {
     fun the_alarm_part_tells_how_it_rings_and_the_phones_sound_state() {
         val alarm = debugSections(facts()).lines(DebugTopic.ALARM)
 
-        assertEquals("alarm volume · chosen sound · ring when silent yes", alarm["setting"])
+        assertEquals("alarm volume · chosen sound · ring when silent yes · always vibrate no", alarm["setting"])
         assertEquals("notification sound", alarm["ringing"])
         assertEquals("refused", alarm["audio focus"])
         assertEquals("3 of 7", alarm["alarm volume"])

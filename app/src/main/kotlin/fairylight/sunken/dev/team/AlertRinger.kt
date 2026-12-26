@@ -14,6 +14,8 @@ import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.media.MediaPlayer
 import android.os.PowerManager
+import android.os.VibrationAttributes
+import android.os.VibrationEffect
 import android.net.Uri
 import android.media.RingtoneManager
 import android.os.Build
@@ -22,13 +24,15 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import fairylight.core.MessageId
 import fairylight.sunken.dev.R
+import fairylight.sunken.dev.haptics.systemVibrator
 
 /**
  * Rings a team phone while a guest alert or a teammate's call is open and nobody is coming: a
  * high-importance notification that vibrates until it is cancelled (FLAG_INSISTENT), and the alert
  * sound played by the app itself as an alarm, looping until ringing stops. The app plays the sound so
  * that nothing in the notification system (rate limits, cooldowns, other apps' hints, a channel set
- * to silent) can mute it; Do Not Disturb still decides about alarms. When Android refuses the app
+ * to silent) can mute it; Do Not Disturb still decides about alarms. Where [AlertPrefs.vibratesAlways], the
+ * app also vibrates itself, as an alarm, on a notification that does not vibrate. When Android refuses the app
  * audio focus, or no sound plays in the app, the notification rings with the sound instead (a sound channel, see playSound and onSoundFailed). [prefs] decide between sound and
  * vibration only, and whether the alarm volume is raised to full while ringing; [escalatedPrefs]
  * apply once nobody has come for a while. An alarm volume of 0 is raised to the lowest step while
@@ -48,6 +52,8 @@ class AlertRinger(
 ) {
     private val manager = context.getSystemService(NotificationManager::class.java)
     private val audio = context.getSystemService(AudioManager::class.java)
+    private val vibrator = systemVibrator(context)
+    private var vibrating = false
     private var showing: MessageId? = null
     private var showingLoud = false
 
@@ -114,6 +120,7 @@ class AlertRinger(
             mutedShown = null
             rung.clear()
             stopSound()
+            stopVibration()
             restoreVolume()
             report(state.copy(how = RingingHow.QUIET))
             return
@@ -137,9 +144,10 @@ class AlertRinger(
             alreadyRung && player != null -> true
             else -> playSound(soundOf(choice.soundUri))
         }
-        val channelId = if (withSound && !playedHere) ensureSoundChannel(choice.soundUri) else ensureChannel()
+        val channelId = if (withSound && !playedHere) ensureSoundChannel(choice.soundUri) else ensureChannel(vibrates = !choice.vibratesAlways)
         val ring = Shown(alertId, place, teammate, choice.soundUri)
         if (post(ring, channelId, onlyAlertOnce = alreadyRung)) {
+            if (choice.vibratesAlways) startVibration() else stopVibration()
             showing = alertId
             showingLoud = loud
             mutedShown = null
@@ -164,6 +172,7 @@ class AlertRinger(
     fun showMuted(alertId: MessageId, place: String?, teammate: String?, ringsAgainAt: Long) {
         if (stopped || mutedShown == alertId) return
         stopSound()
+        stopVibration()
         restoreVolume()
         rung.clear()
         shown = null
@@ -221,6 +230,7 @@ class AlertRinger(
             true
         } catch (_: SecurityException) {
             stopSound()
+            stopVibration()
             false
         }
     }
@@ -260,17 +270,39 @@ class AlertRinger(
         }
     }
 
-    private fun ensureChannel(): String {
-        if (manager.getNotificationChannel(CHANNEL_ID) != null) return CHANNEL_ID
+    /** The silent channel, on which Android [vibrates]; without that the app vibrates itself. */
+    private fun ensureChannel(vibrates: Boolean = true): String {
+        val id = if (vibrates) CHANNEL_ID else APP_VIBRATES_CHANNEL_ID
+        if (manager.getNotificationChannel(id) != null) return id
+        val name = context.getString(if (vibrates) R.string.ringing_channel else R.string.ringing_channel_app_vibrates)
         manager.createNotificationChannel(
-            NotificationChannel(CHANNEL_ID, context.getString(R.string.ringing_channel), NotificationManager.IMPORTANCE_HIGH).apply {
+            NotificationChannel(id, name, NotificationManager.IMPORTANCE_HIGH).apply {
                 setSound(null, null)
-                enableVibration(true)
-                vibrationPattern = VIBRATION
+                enableVibration(vibrates)
+                if (vibrates) vibrationPattern = VIBRATION
                 lockscreenVisibility = Notification.VISIBILITY_PUBLIC
             },
         )
-        return CHANNEL_ID
+        return id
+    }
+
+    /** Vibrates as an alarm until [stopVibration], so neither silent mode nor the notification settings keep it back. */
+    private fun startVibration() {
+        if (vibrating) return
+        vibrating = true
+        val effect = VibrationEffect.createWaveform(VIBRATION, 0)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            vibrator.vibrate(effect, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ALARM))
+        } else {
+            @Suppress("DEPRECATION")
+            vibrator.vibrate(effect, ALARM)
+        }
+    }
+
+    private fun stopVibration() {
+        if (!vibrating) return
+        vibrating = false
+        vibrator.cancel()
     }
 
     /**
@@ -377,13 +409,15 @@ class AlertRinger(
 
         /** The ringing channels that exist on this phone, by id, with the importance each has now (the user may lower it). */
         fun channelImportances(manager: NotificationManager): Map<String, Int> = manager.notificationChannels
-            .filter { it.id == CHANNEL_ID || isSoundChannel(it.id) }
+            .filter { it.id == CHANNEL_ID || it.id == APP_VIBRATES_CHANNEL_ID || isSoundChannel(it.id) }
             .associate { it.id to it.importance }
 
         private fun isSoundChannel(id: String) = id == PHONE_ALARM_CHANNEL_ID || id == APP_SOUND_CHANNEL_ID || id.startsWith(SOUND_CHANNEL_PREFIX)
 
         /** The app plays the alert sound itself, so this channel only vibrates. */
         private const val CHANNEL_ID = "alert_ringing"
+        /** Neither sound nor vibration: the app does both itself. */
+        private const val APP_VIBRATES_CHANNEL_ID = "alert_ringing_app"
         /** The vibrate-only channel of older app versions; removed so it is not left over. */
         private const val OLD_VIBRATE_CHANNEL_ID = "alerts_vibrate"
         /** Channels with the alert sound, used only when the app may not play it (ensureSoundChannel). */

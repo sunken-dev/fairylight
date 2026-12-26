@@ -22,6 +22,8 @@ data class EventInfo(
     val silentAlarms: Boolean = false,
     /** The organizer's rule: every team phone rings at full volume, even in silent mode. Only team codes carry it. */
     val loudAlarms: Boolean = false,
+    /** The organizer's rule: every team phone vibrates for alerts, also in silent mode and Do Not Disturb. Only team codes carry it. */
+    val alwaysVibrate: Boolean = false,
     /** Whether team phones can report missing persons and show them. Only team codes carry it. */
     val missingPersons: Boolean = true,
     /** The organizer's rule: every team phone rings with the app's own alarm sound. */

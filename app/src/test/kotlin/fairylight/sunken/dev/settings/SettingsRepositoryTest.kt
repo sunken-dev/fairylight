@@ -199,11 +199,12 @@ class SettingsRepositoryTest {
         withRepository { repo ->
             assertEquals(fairylight.sunken.dev.team.AlertPrefs(), repo.alertPrefs.first())
             repo.setRingWhenSilent(false)
+            repo.setAlwaysVibrate(true)
             repo.setAlertSound(fairylight.sunken.dev.team.AlertSound.VIBRATE_ONLY)
             repo.setAlertSoundUri("content://media/internal/audio/media/11")
         }
         withRepository { repo ->
-            assertEquals(fairylight.sunken.dev.team.AlertPrefs(ringWhenSilent = false, sound = fairylight.sunken.dev.team.AlertSound.VIBRATE_ONLY, soundUri = "content://media/internal/audio/media/11"), repo.alertPrefs.first())
+            assertEquals(fairylight.sunken.dev.team.AlertPrefs(ringWhenSilent = false, sound = fairylight.sunken.dev.team.AlertSound.VIBRATE_ONLY, soundUri = "content://media/internal/audio/media/11", alwaysVibrate = true), repo.alertPrefs.first())
         }
     }
 

@@ -50,6 +50,8 @@ class AlertSettingsViewModel(
 
     fun setRingWhenSilent(ring: Boolean) = save { setRingWhenSilent(ring) }
 
+    fun setAlwaysVibrate(on: Boolean) = save { setAlwaysVibrate(on) }
+
     fun setAlertSound(sound: AlertSound) = save { setAlertSound(sound) }
 
     fun useAppSound() = save { setAlertSoundUri(null) }

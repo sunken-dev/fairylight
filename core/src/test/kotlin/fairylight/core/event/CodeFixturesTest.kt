@@ -31,6 +31,7 @@ class CodeFixturesTest {
         "team-no-missing-persons" to DecodedCode.Team(team(event.copy(missingPersons = false))),
         "team-no-missing-persons-help-point" to DecodedCode.Team(team(event.copy(missingPersons = false, helpPoint = ZoneId(0)))),
         "team-no-missing-persons-loud-alarms-heartbeat-7-minutes" to DecodedCode.Team(team(event.copy(missingPersons = false, loudAlarms = true, heartbeatMinutes = 7))),
+        "team-always-vibrate" to DecodedCode.Team(team(event.copy(alwaysVibrate = true))),
     )
 
     private fun encode(code: DecodedCode): String = when (code) {
@@ -65,6 +66,7 @@ class CodeFixturesTest {
                 "team-heartbeat-2-minutes" to 4, "team-loud-alarms" to 5, "team-loud-alarms-heartbeat-7-minutes" to 5,
                 "entrance-help-point" to 8, "team-help-point" to 6, "team-help-point-loud-alarms-heartbeat-7-minutes" to 6,
                 "team-no-missing-persons" to 7, "team-no-missing-persons-help-point" to 7, "team-no-missing-persons-loud-alarms-heartbeat-7-minutes" to 7,
+                "team-always-vibrate" to 9,
             ),
             formats,
         )

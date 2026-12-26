@@ -611,6 +611,7 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                     listOfNotNull(
                         if (event?.loudAlarms == true) stringResource(R.string.alert_rule_loud) else null,
                         if (event?.defaultAlarmSound == true) stringResource(R.string.alert_rule_app_sound) else null,
+                        if (event?.alwaysVibrate == true) stringResource(R.string.alert_rule_vibrate) else null,
                     ).joinToString(" ").ifEmpty { null }
                 }
                 val picker = rememberLauncherForActivityResult(PickAlertSound()) { picked ->
@@ -620,10 +621,14 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                 DisposableEffect(Unit) { onDispose { preview.stop() } }
                 val previewPlaying by preview.playing.collectAsStateWithLifecycle()
                 LaunchedEffect(prefs.sound) { if (prefs.sound == fairylight.sunken.dev.team.AlertSound.VIBRATE_ONLY) preview.stop() }
+                // Do Not Disturb is changed in the quick settings or the phone's settings; both take the focus.
+                val focused = androidx.compose.ui.platform.LocalWindowInfo.current.isWindowFocused
+                val blocked = remember(focused) { fairylight.sunken.dev.team.alarmsBlocked(appContext.getSystemService(android.app.NotificationManager::class.java)) }
                 AlertSettingsScreen(
                     prefs = prefs,
                     customSoundName = alertUi.customSoundName,
                     onRingWhenSilent = vm::setRingWhenSilent,
+                    onAlwaysVibrate = vm::setAlwaysVibrate,
                     onAlertSound = vm::setAlertSound,
                     onUseAppSound = vm::useAppSound,
                     onUsePhoneSound = vm::usePhoneSound,
@@ -634,6 +639,11 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                     onPreviewEnded = preview::stop,
                     onBack = { backStack.removeLastOrNull() },
                     ruleNote = ruleNote,
+                    alarmsBlocked = blocked,
+                    onAllowAlarms = {
+                        runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_ZEN_MODE_PRIORITY_SETTINGS)) }
+                    },
+                    vibratesByEvent = event?.alwaysVibrate == true || event?.silentAlarms == true,
                 )
             }
             entry<Route.ThisPhone> {

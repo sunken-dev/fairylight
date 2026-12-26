@@ -33,6 +33,8 @@ enum class InvalidReason { NOT_FAIRYLIGHT, UNSUPPORTED_VERSION, MALFORMED }
  * Version 8 is for entrance codes only: the layout of version 6 without the creation time, the team
  * code version and the heartbeat interval, which guests have no use for. Every entrance code is
  * written in it; in older ones those fields are read and dropped ([EventInfo.forGuests]).
+ * Version 9 has the layout of version 6 too; only team codes whose phones always vibrate use it (bit 7,
+ * the last free one of the flags byte).
  */
 object CodeFormat {
     const val ENTRANCE_HOST = "fairylight.sunken.dev"
@@ -41,6 +43,8 @@ object CodeFormat {
     /** Placeholder host of codes made before the app had its own domain; still accepted. */
     private const val LEGACY_ENTRANCE_PREFIX = "https://fairylight.example/e#"
     private const val TEAM_PREFIX = "FLT1:"
+    /** Same layout as [FORMAT_VERSION_WITH_HELP_POINT]; only team codes with [FLAG_ALWAYS_VIBRATE] use it, so older apps say "update" instead of "invalid". */
+    private const val FORMAT_VERSION_WITH_ALWAYS_VIBRATE: Byte = 9
     private const val FORMAT_VERSION_FOR_GUESTS: Byte = 8
     /** Same layout as [FORMAT_VERSION_WITH_HELP_POINT]; only team codes without missing persons use it, so older apps say "update" instead of "invalid". */
     private const val FORMAT_VERSION_WITHOUT_MISSING_PERSONS: Byte = 7
@@ -60,9 +64,11 @@ object CodeFormat {
     private const val FLAG_LOUD_ALARMS = 32
     /** Team codes only, in format [FORMAT_VERSION_WITHOUT_MISSING_PERSONS], set only when missing persons are off: guests never see them. */
     private const val FLAG_NO_MISSING_PERSONS = 64
+    /** Team codes only, in format [FORMAT_VERSION_WITH_ALWAYS_VIBRATE]: guests are not alerted. */
+    private const val FLAG_ALWAYS_VIBRATE = 128
     private const val FLAGS_BEFORE_THE_BYTE = FLAG_REPORTER_PICKS_ZONE or FLAG_PUBLIC_ALERTS
     private const val KNOWN_FLAGS = FLAG_REPORTER_PICKS_ZONE or FLAG_PUBLIC_ALERTS or FLAG_NO_TEAM_CHAT or FLAG_SILENT_ALARMS or FLAG_DEFAULT_ALARM_SOUND or FLAG_LOUD_ALARMS or
-        FLAG_NO_MISSING_PERSONS
+        FLAG_NO_MISSING_PERSONS or FLAG_ALWAYS_VIBRATE
     private const val KIND_ENTRANCE: Byte = 1
     private const val KIND_TEAM: Byte = 2
     private const val MAX_KEY_BYTES = 4_096
@@ -135,7 +141,8 @@ object CodeFormat {
                 (if (event.silentAlarms) FLAG_SILENT_ALARMS else 0) or
                 (if (event.defaultAlarmSound) FLAG_DEFAULT_ALARM_SOUND else 0) or
                 (if (event.loudAlarms && !forGuests) FLAG_LOUD_ALARMS else 0) or
-                (if (!event.missingPersons && !forGuests) FLAG_NO_MISSING_PERSONS else 0)).toByte(),
+                (if (!event.missingPersons && !forGuests) FLAG_NO_MISSING_PERSONS else 0) or
+                (if (event.alwaysVibrate && !forGuests) FLAG_ALWAYS_VIBRATE else 0)).toByte(),
         )
         if (withHeartbeat) buffer.put(event.heartbeatMinutes.toByte())
         if (withHelpPoint) buffer.put(event.helpPoint?.let { it.value + 1 }?.toByte() ?: NO_HELP_POINT)
@@ -149,6 +156,7 @@ object CodeFormat {
     /** The lowest format that carries everything [event] uses in a code of [kind]. */
     private fun formatFor(kind: Byte, event: EventInfo): Byte = when {
         kind == KIND_ENTRANCE -> FORMAT_VERSION_FOR_GUESTS
+        event.alwaysVibrate -> FORMAT_VERSION_WITH_ALWAYS_VIBRATE
         !event.missingPersons -> FORMAT_VERSION_WITHOUT_MISSING_PERSONS
         event.helpPoint != null -> FORMAT_VERSION_WITH_HELP_POINT
         event.loudAlarms -> FORMAT_VERSION_WITH_LOUD_ALARMS
@@ -158,7 +166,7 @@ object CodeFormat {
 
     private fun read(buffer: ByteBuffer, expectedKind: Byte): DecodedCode {
         val format = buffer.get()
-        if (format !in FORMAT_VERSION_WITHOUT_IDENTITY..FORMAT_VERSION_FOR_GUESTS) return DecodedCode.Invalid(InvalidReason.UNSUPPORTED_VERSION)
+        if (format !in FORMAT_VERSION_WITHOUT_IDENTITY..FORMAT_VERSION_WITH_ALWAYS_VIBRATE) return DecodedCode.Invalid(InvalidReason.UNSUPPORTED_VERSION)
         require(buffer.get() == expectedKind) { "Kind does not match prefix" }
         val forGuests = format == FORMAT_VERSION_FOR_GUESTS
         require(!forGuests || expectedKind == KIND_ENTRANCE) { "Guest format in a team code" }
@@ -177,7 +185,8 @@ object CodeFormat {
         }
         // Codes from before the flags byte meant: reporters pick the zone, public alerts allowed.
         val flags = if (format <= FORMAT_VERSION_WITHOUT_FLAGS) FLAGS_BEFORE_THE_BYTE else buffer.get().toInt() and 0xFF
-        require(flags and KNOWN_FLAGS.inv() == 0) { "Unknown event flags" }
+        val known = if (format == FORMAT_VERSION_WITH_ALWAYS_VIBRATE) KNOWN_FLAGS else KNOWN_FLAGS and FLAG_ALWAYS_VIBRATE.inv()
+        require(flags and known.inv() == 0) { "Unknown event flags" }
         val heartbeat = if (!forGuests && format >= FORMAT_VERSION_WITH_HEARTBEAT) buffer.get().toInt() and 0xFF else EventInfo.DEFAULT_HEARTBEAT_MINUTES
         val helpPoint = if (format >= FORMAT_VERSION_WITH_HELP_POINT) (buffer.get().toInt() and 0xFF).takeIf { it != 0 }?.let { ZoneId(it - 1) } else null
         val event = EventInfo(
@@ -188,6 +197,7 @@ object CodeFormat {
             silentAlarms = flags and FLAG_SILENT_ALARMS != 0,
             defaultAlarmSound = flags and FLAG_DEFAULT_ALARM_SOUND != 0,
             loudAlarms = flags and FLAG_LOUD_ALARMS != 0,
+            alwaysVibrate = flags and FLAG_ALWAYS_VIBRATE != 0,
             missingPersons = flags and FLAG_NO_MISSING_PERSONS == 0,
             heartbeatMinutes = heartbeat,
             helpPoint = helpPoint,

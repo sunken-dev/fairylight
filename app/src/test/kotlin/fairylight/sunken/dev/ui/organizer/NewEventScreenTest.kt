@@ -608,7 +608,7 @@ class NewEventScreenTest {
         toStep(3)
 
         val top = { text: String -> rule.onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode().positionInRoot.y }
-        val order = listOf("Personal", "Use the Fairylight sound", "Messages to all guests", "Team chat", "Missing persons", "Network report every 5 min")
+        val order = listOf("Personal", "Always vibrate", "Use the Fairylight sound", "Messages to all guests", "Team chat", "Missing persons", "Network report every 5 min")
         org.junit.Assert.assertEquals(order, order.sortedBy(top))
     }
 

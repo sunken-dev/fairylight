@@ -80,6 +80,8 @@ play in total silence, nor when alarms are switched off in DND or in a mode (Sle
 - Samsung: Settings › Accessibility › Hearing enhancements › **Mute all sounds** mutes everything.
 - The event can set **How the team is notified** to **Silent** (vibrate only, set by the organizer). The Alert sound page then
   says so. A phone in silent or vibrate mode only vibrates when **Ring in silent mode** is off.
+- With **Always vibrate** (or vibrate only) the app vibrates itself as an alarm, on the channel **Alerts that always vibrate**,
+  so the notification settings above do not stop it; Do Not Disturb without alarms does.
 
 ## 5. Android 17 and later: the service was started in the background
 

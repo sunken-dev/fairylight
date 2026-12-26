@@ -18,6 +18,9 @@ import org.junit.Assert.assertTrue
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertWidthIsEqualTo
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.dp
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -30,24 +33,29 @@ class AlertSettingsScreenTest {
     private val calls = mutableListOf<String>()
 
     private fun show(prefs: AlertPrefs, previewPlaying: Boolean = false, previewProgress: Float = 0.5f) {
-        rule.setContent {
-            FairylightTheme {
-                AlertSettingsScreen(
-                    prefs = prefs,
-                    customSoundName = "Bright morning",
-                    onRingWhenSilent = { calls += "silent:$it" },
-                    onAlertSound = { calls += "sound:$it" },
-                    onPickSound = { calls += "pick" },
-                    onUseAppSound = { calls += "app sound" },
-                    onUsePhoneSound = { calls += "phone sound" },
-                    previewPlaying = previewPlaying,
-                    previewProgress = { previewProgress },
-                    onPreviewAppSound = { calls += "preview" },
-                    onPreviewEnded = { calls += "preview ended" },
-                    onBack = {},
-                )
-            }
-        }
+        rule.setContent { FairylightTheme { Screen(prefs, previewPlaying, previewProgress) } }
+    }
+
+    @androidx.compose.runtime.Composable
+    private fun Screen(prefs: AlertPrefs, previewPlaying: Boolean = false, previewProgress: Float = 0.5f, vibratesByEvent: Boolean = false, alarmsBlocked: Boolean = false) {
+        AlertSettingsScreen(
+            prefs = prefs,
+            customSoundName = "Bright morning",
+            onRingWhenSilent = { calls += "silent:$it" },
+            onAlwaysVibrate = { calls += "vibrate:$it" },
+            onAlertSound = { calls += "sound:$it" },
+            onPickSound = { calls += "pick" },
+            onUseAppSound = { calls += "app sound" },
+            onUsePhoneSound = { calls += "phone sound" },
+            previewPlaying = previewPlaying,
+            previewProgress = { previewProgress },
+            onPreviewAppSound = { calls += "preview" },
+            onPreviewEnded = { calls += "preview ended" },
+            onBack = {},
+            vibratesByEvent = vibratesByEvent,
+            alarmsBlocked = alarmsBlocked,
+            onAllowAlarms = { calls += "allow alarms" },
+        )
     }
 
     @Test
@@ -117,5 +125,31 @@ class AlertSettingsScreenTest {
         show(AlertPrefs(), previewPlaying = true, previewProgress = 1f)
         rule.waitForIdle()
         assertEquals(listOf("preview ended"), calls)
+    }
+
+    @Test
+    fun always_vibrating_is_a_switch() {
+        show(AlertPrefs())
+        rule.onNodeWithText("Always vibrate").performScrollTo().performClick()
+        assertEquals(listOf("vibrate:true"), calls)
+    }
+
+    @Test
+    fun always_vibrating_is_fixed_when_alerts_only_vibrate_or_the_organizer_chose_it() {
+        var prefs by androidx.compose.runtime.mutableStateOf(AlertPrefs(sound = AlertSound.VIBRATE_ONLY))
+        var byEvent by androidx.compose.runtime.mutableStateOf(false)
+        rule.setContent { FairylightTheme { Screen(prefs, vibratesByEvent = byEvent) } }
+        rule.onNodeWithText("Always vibrate").performScrollTo().assertIsNotEnabled().assertIsOn()
+        prefs = AlertPrefs()
+        byEvent = true
+        rule.onNodeWithText("Always vibrate").performScrollTo().assertIsNotEnabled().assertIsOn()
+    }
+
+    @Test
+    fun a_do_not_disturb_that_blocks_alarms_is_named_with_the_way_to_change_it() {
+        rule.setContent { FairylightTheme { Screen(AlertPrefs(), alarmsBlocked = true) } }
+        rule.onNodeWithText("Do Not Disturb is blocking alerts", substring = true).assertExists()
+        rule.onNodeWithText("Open Do Not Disturb").performClick()
+        assertEquals(listOf("allow alarms"), calls)
     }
 }
