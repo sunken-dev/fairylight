@@ -500,7 +500,7 @@
     <string name="feed_all">Alle</string>
     <string name="feed_alerts">Alarme</string>
     <string name="feed_reports">Meldungen</string>
-    <string name="feed_guests">Gäste</string>
+    <string name="feed_public">Öffentlich</string>
     <string name="feed_filter">Filter</string>
     <string name="feed_filter_active">Nur %1$s. Alle anzeigen</string>
     <string name="feed_filtered_empty">Hier ist noch nichts.</string>

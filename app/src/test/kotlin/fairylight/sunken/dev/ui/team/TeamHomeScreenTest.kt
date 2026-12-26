@@ -1636,10 +1636,10 @@ class TeamHomeScreenTest {
 
     @Test
     @Config(qualifiers = "w411dp-h2400dp")
-    fun the_guests_filter_shows_only_messages_to_guests_and_the_open_alerts() {
+    fun the_public_filter_shows_only_messages_to_all_guests_and_the_open_alerts() {
         show(somethingOfEach)
 
-        filterBy("Guests")
+        filterBy("Public")
 
         rule.onNodeWithText("Bar closes at 2").assertIsDisplayed()
         rule.onNodeWithText("I'm coming").assertIsDisplayed()
@@ -1663,23 +1663,19 @@ class TeamHomeScreenTest {
     }
 
     @Test
-    fun an_event_without_messages_to_guests_has_no_guests_filter() {
+    fun an_event_without_messages_to_guests_has_no_public_filter() {
         val none = EventKeys.newEvent(EventInfo(EventId(4), "Quiet", 0, 3_600_000, 1, listOf("Bar", "Garden"), publicAlerts = false))
         rule.setContent { FairylightTheme { TeamHomeScreen(team = none, deviceSecure = true, ui = somethingOfEach.copy(publicAlerts = emptyList()), onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {}) } }
 
         rule.onNodeWithContentDescription("Filter").performClick()
 
         rule.onNode(hasText("Reports") and isFilterChoice).assertIsDisplayed()
-        rule.onNode(hasText("Guests") and isFilterChoice).assertDoesNotExist()
+        rule.onNode(hasText("Public") and isFilterChoice).assertDoesNotExist()
     }
 
     @Test
-    fun the_filter_shows_only_on_alerts_and_only_with_something_to_filter() {
-        var ui by mutableStateOf(TeamUi.EMPTY.copy(alerts = listOf(alert()), monoNow = now, wallNow = now))
-        rule.setContent { FairylightTheme { TeamHomeScreen(team = team, deviceSecure = true, ui = ui, onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {}) } }
-        rule.onNodeWithContentDescription("Filter").assertDoesNotExist()
-
-        ui = somethingOfEach
+    fun the_filter_is_always_on_alerts_also_with_nothing_there_and_on_no_other_tab() {
+        show()
         rule.onNodeWithContentDescription("Filter").assertIsDisplayed()
 
         rule.onNodeWithText("People").performClick()
@@ -1687,10 +1683,35 @@ class TeamHomeScreenTest {
     }
 
     @Test
+    fun every_filter_says_how_many_there_are_with_the_open_alerts() {
+        val open = alert()
+        val closed = alert(TeamAlertPhase.RESOLVED).copy(id = MessageId(2), resolvedBy = "Kim")
+        val missing = fairylight.core.team.MissingPerson(MessageId(9), "Alex", "", "Sam", now - 10 * minute)
+        val report = { id: Long -> SightingRow(SightingEntry(MessageId(id), "${id}7", ZoneId(1), "Sam", now - id * minute), emptyList()) }
+        show(TeamUi.EMPTY.copy(alerts = listOf(open, closed), missing = listOf(missing), sightings = listOf(report(3), report(4)), monoNow = now, wallNow = now))
+
+        rule.onNodeWithContentDescription("Filter").performClick()
+
+        listOf("All" to "5", "Alerts" to "3", "Reports" to "2", "Public" to "0").forEach { (label, count) ->
+            rule.onNode(hasText(label) and hasText(count) and isFilterChoice).assertIsDisplayed()
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h2400dp")
+    fun a_filter_with_nothing_to_show_says_so_below_an_open_alert() {
+        show(TeamUi.EMPTY.copy(alerts = listOf(alert()), monoNow = now, wallNow = now))
+
+        filterBy("Reports")
+
+        rule.onNodeWithText("Nothing here yet.").assertIsDisplayed()
+    }
+
+    @Test
     @Config(qualifiers = "w411dp-h2400dp")
     fun a_report_just_sent_shows_whatever_was_filtered_before() {
         show(somethingOfEach.copy(myZone = ZoneId(1)))
-        filterBy("Guests")
+        filterBy("Public")
 
         rule.onNode(hasText("Report") and hasClickAction()).performClick()
         rule.onNodeWithText("Wristband number").performTextInput("17")

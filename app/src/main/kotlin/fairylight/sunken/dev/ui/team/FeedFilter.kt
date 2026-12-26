@@ -31,14 +31,19 @@ import androidx.compose.ui.semantics.stateDescription
 import fairylight.sunken.dev.R
 
 /** Which items the list shows below the open alerts: alerts are calls for help, backup and missing persons; reports are sightings; guests are messages to all guests. */
-internal enum class FeedFilter(val label: Int) { ALL(R.string.feed_all), ALERTS(R.string.feed_alerts), REPORTS(R.string.feed_reports), GUESTS(R.string.feed_guests) }
+internal enum class FeedFilter(val label: Int) { ALL(R.string.feed_all), ALERTS(R.string.feed_alerts), REPORTS(R.string.feed_reports), GUESTS(R.string.feed_public) }
 
-/** Whether the list has anything below the open alerts. */
-internal val TeamUi.hasListed get() = sightings.isNotEmpty() || publicAlerts.isNotEmpty() || alerts.any { !it.open } || missing.any { !it.open }
+/** How many items of the kind there are, with the open ones, which show whatever the filter. */
+internal fun TeamUi.count(filter: FeedFilter): Int = when (filter) {
+    FeedFilter.ALL -> FeedFilter.entries.filter { it != FeedFilter.ALL }.sumOf { count(it) }
+    FeedFilter.ALERTS -> alerts.size + missing.size
+    FeedFilter.REPORTS -> sightings.size
+    FeedFilter.GUESTS -> publicAlerts.size
+}
 
-/** The filter icon in the team home's top bar with its menu; [guests]: the event allows messages to guests. */
+/** The filter icon in the team home's top bar with its menu, which says how many items each choice has; [guests]: the event allows messages to guests. */
 @Composable
-internal fun FeedFilterMenu(filter: FeedFilter, guests: Boolean, onChange: (FeedFilter) -> Unit) {
+internal fun FeedFilterMenu(filter: FeedFilter, guests: Boolean, count: (FeedFilter) -> Int, onChange: (FeedFilter) -> Unit) {
     var open by remember { mutableStateOf(false) }
     val state = stringResource(filter.label)
     Box {
@@ -53,7 +58,8 @@ internal fun FeedFilterMenu(filter: FeedFilter, guests: Boolean, onChange: (Feed
             FeedFilter.entries.filter { it != FeedFilter.GUESTS || guests }.forEach { choice ->
                 DropdownMenuItem(
                     text = { Text(stringResource(choice.label)) },
-                    trailingIcon = { if (choice == filter) Icon(Icons.Filled.Check, contentDescription = null) },
+                    leadingIcon = { if (choice == filter) Icon(Icons.Filled.Check, contentDescription = null) },
+                    trailingIcon = { Text(count(choice).toString(), style = MaterialTheme.typography.bodyMedium.merge(TabularNumbers)) },
                     onClick = {
                         open = false
                         onChange(choice)

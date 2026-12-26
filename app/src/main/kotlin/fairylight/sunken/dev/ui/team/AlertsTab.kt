@@ -182,7 +182,7 @@ internal fun AlertsTab(team: TeamCode, ui: TeamUi, actions: TeamActions, filter:
                     // Centred in the room below the zone row while it fits; with large text it scrolls.
                     item(key = "empty", contentType = "empty") { NoAlertsYet(room) }
                 }
-                if (allEarlier.isNotEmpty() && earlier.isEmpty()) {
+                if (!empty && filter != FeedFilter.ALL && earlier.isEmpty()) {
                     item(key = "filtered-empty", contentType = "hint") {
                         Text(stringResource(R.string.feed_filtered_empty), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }

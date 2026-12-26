@@ -502,7 +502,7 @@
     <string name="feed_all">All</string>
     <string name="feed_alerts">Alerts</string>
     <string name="feed_reports">Reports</string>
-    <string name="feed_guests">Guests</string>
+    <string name="feed_public">Public</string>
     <string name="feed_filter">Filter</string>
     <string name="feed_filter_active">Only %1$s. Show all</string>
     <string name="feed_filtered_empty">Nothing here yet.</string>

@@ -304,8 +304,8 @@ fun TeamHomeScreen(
                                 chatQuery = ""
                                 chatPosition = 0
                             })
-                        } else if (current == TeamTab.ALERTS && (ui.hasListed || filter != FeedFilter.ALL)) {
-                            FeedFilterMenu(filter, guests = team.event.publicAlerts, onChange = { filter = it })
+                        } else if (current == TeamTab.ALERTS) {
+                            FeedFilterMenu(filter, guests = team.event.publicAlerts, count = ui::count, onChange = { filter = it })
                         } else {
                             // That place stays free otherwise, so the title has the same room and place on every tab.
                             Spacer(Modifier.width(48.dp))
