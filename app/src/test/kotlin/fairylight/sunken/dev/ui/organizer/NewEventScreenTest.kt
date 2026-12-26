@@ -1,5 +1,7 @@
 package fairylight.sunken.dev.ui.organizer
 
+import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -70,6 +72,33 @@ class NewEventScreenTest {
         rule.onNodeWithText("Create event").performClick()
 
         rule.onNodeWithText("Add at least one zone.").assertIsDisplayed()
+    }
+
+    @Test
+    fun a_tap_outside_a_field_ends_typing_on_every_step() {
+        show(newViewModel())
+        rule.onNodeWithText("Event name").performClick().assertIsFocused()
+
+        rule.onNodeWithText("Event ends").performClick()
+
+        rule.onNodeWithText("Event name").assertIsNotFocused()
+        rule.onNodeWithText("Next").performClick()
+        rule.onNodeWithText("New zone").performScrollTo().performClick().assertIsFocused()
+
+        rule.onNodeWithText("Zones").performScrollTo().performClick()
+
+        rule.onNodeWithText("New zone").assertIsNotFocused()
+    }
+
+    @Test
+    fun adding_a_zone_keeps_the_field_ready_for_the_next_one() {
+        show(newViewModel())
+        toStep(2)
+        rule.onNodeWithText("New zone").performScrollTo().performClick().performTextInput("Garden")
+
+        rule.onNodeWithText("Add").performClick()
+
+        rule.onNodeWithText("New zone").assertIsFocused()
     }
 
     @Test

@@ -1,5 +1,7 @@
 package fairylight.sunken.dev.ui.organizer
 
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.isImeVisible
@@ -225,6 +227,8 @@ fun NewEventScreen(
     val low = window.width > window.height && window.height < 480.dp
 
     Scaffold(
+        // A tap beside a field ends typing and closes the keyboard; buttons and switches keep their own taps.
+        modifier = Modifier.pointerInput(Unit) { detectTapGestures { focusManager.clearFocus() } },
         containerColor = Color.Transparent,
         topBar = {
             val progress = @Composable { modifier: Modifier ->
