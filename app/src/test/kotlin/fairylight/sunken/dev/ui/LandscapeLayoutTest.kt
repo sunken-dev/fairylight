@@ -127,9 +127,9 @@ class LandscapeLayoutTest {
         }
 
         assertFullyOnScreen("Alert the awareness team")
-        assertWhollyOnScreen("Sent. Waiting for the team.")
+        assertWhollyOnScreen("Waiting for the team.")
         val firefly = rule.onNodeWithContentDescription("Alert the awareness team").getBoundsInRoot()
-        val status = rule.onNodeWithText("Sent. Waiting for the team.").getBoundsInRoot()
+        val status = rule.onNodeWithText("Waiting for the team.").getBoundsInRoot()
         assertTrue("$firefly beside $status", firefly.right <= status.left)
     }
 

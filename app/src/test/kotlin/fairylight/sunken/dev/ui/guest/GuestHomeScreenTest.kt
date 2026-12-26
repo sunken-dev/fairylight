@@ -505,16 +505,16 @@ class GuestHomeScreenTest {
         val welcome = rule.onNodeWithText("Welcome to", useUnmergedTree = true).assertIsDisplayed().getBoundsInRoot()
         val name = rule.onNodeWithText("Kellerparty", useUnmergedTree = true).assertIsDisplayed().getBoundsInRoot()
         val firefly = rule.onNodeWithContentDescription("Alert the awareness team").getBoundsInRoot()
-        val status = rule.onNode(placedText("Sent. Waiting for the team."), useUnmergedTree = true).getBoundsInRoot()
+        val status = rule.onNode(placedText("Look for someone from the team."), useUnmergedTree = true).getBoundsInRoot()
         val warning = rule.onNode(placedText("Bluetooth is off", substring = true), useUnmergedTree = true).getBoundsInRoot()
 
         assertEquals("welcome at the page's left edge", 16f, welcome.left.value, 0.5f)
         assertEquals("name at the page's left edge", 16f, name.left.value, 0.5f)
         assertTrue("the name is not centred: $name in $root", name.right < (root.left + root.right) / 2)
         assertTrue("the title is above the firefly", name.bottom <= firefly.top)
-        assertTrue("the status is below the firefly", status.top >= firefly.bottom)
+        assertTrue("the status is part of the firefly's area, in the place of its caption: $status in $firefly", status.top > firefly.top && status.bottom <= firefly.bottom + Dp(0.5f))
         assertTrue("the warning is below the firefly", warning.top >= firefly.bottom)
-        assertTrue("status and warning start at the left: $status, $warning", status.left < firefly.left + (firefly.right - firefly.left) / 2 && warning.left < status.left + Dp(1f))
+        assertTrue("status and warning start at the left: $status, $warning", status.left < firefly.left + (firefly.right - firefly.left) / 2 && warning.left < firefly.left + (firefly.right - firefly.left) / 2)
     }
 
     @Test
@@ -526,7 +526,7 @@ class GuestHomeScreenTest {
         val welcome = rule.onNodeWithText("Welcome to", useUnmergedTree = true).assertIsDisplayed().getBoundsInRoot()
         val name = rule.onNodeWithText("Kellerparty", useUnmergedTree = true).assertIsDisplayed().getBoundsInRoot()
         val firefly = rule.onNodeWithContentDescription("Alert the awareness team").getBoundsInRoot()
-        val status = rule.onNode(placedText("Sent. Waiting for the team."), useUnmergedTree = true).getBoundsInRoot()
+        val status = rule.onNode(placedText("Waiting for the team."), useUnmergedTree = true).getBoundsInRoot()
 
         assertTrue("$welcome above $firefly", name.bottom <= firefly.top)
         assertEquals("welcome and name start at one edge", welcome.left.value, name.left.value, 0.5f)
@@ -701,8 +701,7 @@ class GuestHomeScreenTest {
         canAddWristNumber = canAddWrist,
     )
 
-    /** The status area's live region, below the one of the setup warning. */
-    private fun liveRegion() = rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion)).onLast()
+    private fun liveRegions() = rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion)).fetchSemanticsNodes().map { it.id }
 
     private fun showChanging(initial: GuestUi, practice: Boolean = false): androidx.compose.runtime.MutableState<GuestUi> {
         val ui = androidx.compose.runtime.mutableStateOf(initial)
@@ -717,26 +716,27 @@ class GuestHomeScreenTest {
     @Test
     fun the_first_call_status_is_announced_by_the_live_region_that_was_already_there() {
         val ui = showChanging(state(GuestPhase.IDLE))
-        val before = liveRegion().fetchSemanticsNode().id
+        val before = liveRegions()
 
         ui.value = state(GuestPhase.SENT)
         rule.waitForIdle()
 
-        val region = rule.onNode(liveAreaSaying("Sent. Waiting for the team.")).fetchSemanticsNode()
-        assertEquals(before, region.id)
+        val region = rule.onNode(liveAreaSaying("Sent.", substring = true)).fetchSemanticsNode()
+        assertTrue("${region.id} in $before", region.id in before)
+        assertEquals("Sent. Waiting for the team.", region.said())
     }
 
     @Test
     fun a_warning_that_appears_is_announced_by_the_same_live_region() {
         val ui = showChanging(state(GuestPhase.SENT))
-        val before = liveRegion().fetchSemanticsNode().id
+        val before = rule.onNode(liveAreaSaying("Sent.", substring = true)).fetchSemanticsNode().id
 
         ui.value = state(GuestPhase.SENT, fallback = true)
         rule.waitForIdle()
 
-        val region = rule.onNode(liveAreaSaying("No answer yet. Look for someone from the team.")).fetchSemanticsNode()
+        val region = rule.onNode(liveAreaSaying("No answer yet.", substring = true)).fetchSemanticsNode()
         assertEquals(before, region.id)
-        assertEquals("Sent. Waiting for the team. No answer yet. Look for someone from the team.", region.said())
+        assertEquals("Look for someone from the team. No answer yet. Hold the firefly for 2 seconds to alert again.", region.said())
     }
 
     @Test
@@ -767,8 +767,76 @@ class GuestHomeScreenTest {
             }
         }
 
-        assertEquals(listOf("I'm okay now", "Fix"), rule.controlsInLiveRegions())
+        assertEquals(listOf("Fix"), rule.controlsInLiveRegions())
         rule.onNode(hasText("Fix") and fairylight.sunken.dev.ui.common.hasClickLabel("Fix. Bluetooth is off")).assertExists()
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun held_upright_the_status_takes_the_place_of_the_holding_instruction() {
+        val ui = showChanging(state(GuestPhase.IDLE))
+        fun shown() = rule.onAllNodes(androidx.compose.ui.test.hasTestTag(HOLD_CAPTION_TAG) and SemanticsMatcher("is placed") { it.layoutInfo.isPlaced }, useUnmergedTree = true).fetchSemanticsNodes().size
+        assertEquals(1, shown())
+
+        for (phase in listOf(GuestPhase.SENT, GuestPhase.RECEIVED, GuestPhase.COMING)) {
+            ui.value = state(phase)
+            rule.waitForIdle()
+            assertEquals("$phase", 0, shown())
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w800dp-h360dp-land")
+    fun held_sideways_the_holding_instruction_shows_only_while_holding_works() {
+        val ui = showChanging(state(GuestPhase.IDLE))
+        fun shown() = rule.onAllNodes(androidx.compose.ui.test.hasTestTag(HOLD_CAPTION_TAG) and SemanticsMatcher("is placed") { it.layoutInfo.isPlaced }, useUnmergedTree = true).fetchSemanticsNodes().size
+        assertEquals(1, shown())
+
+        ui.value = state(GuestPhase.SENT)
+        rule.waitForIdle()
+        assertEquals(0, shown())
+
+        ui.value = state(GuestPhase.SENT, fallback = true)
+        rule.waitForIdle()
+        assertEquals(1, shown())
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h740dp")
+    fun im_okay_now_is_a_button_as_wide_as_the_page() {
+        show(state(GuestPhase.SENT), onImOkay = { okay++ })
+
+        val button = rule.onNode(hasText("I'm okay now") and androidx.compose.ui.test.hasClickAction()).assertIsDisplayed().getBoundsInRoot()
+
+        assertEquals(328f, (button.right - button.left).value, 0.5f)
+        assertTrue("$button", button.height >= 48.dp)
+    }
+
+    @Test
+    fun a_lost_connection_before_an_alert_says_first_where_to_go() {
+        show(state(GuestPhase.IDLE, noPeers = true), helpPoint = "Bar")
+
+        rule.onNodeWithText("Need help now? Go to the help point: Bar. The team can't be reached from here right now.").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun an_alert_that_waits_for_a_connection_says_it_goes_out_by_itself() {
+        show(state(GuestPhase.SENT, noPeers = true), helpPoint = "Bar")
+
+        rule.onNode(liveAreaSaying("Your alert goes out by itself once there's a connection.", substring = true)).assertExists()
+        assertEquals("Go to the help point: Bar. The team can't be reached from here right now.", rule.onNode(liveAreaSaying("Go to the help point: Bar.", substring = true)).fetchSemanticsNode().said())
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun a_long_wait_says_that_holding_the_firefly_alerts_again() {
+        val ui = showChanging(state(GuestPhase.SENT))
+        rule.onNode(placedText("Hold the firefly for 2 seconds to alert again."), useUnmergedTree = true).assertDoesNotExist()
+
+        ui.value = state(GuestPhase.SENT, fallback = true)
+        rule.waitForIdle()
+
+        rule.onNode(placedText("Hold the firefly for 2 seconds to alert again."), useUnmergedTree = true).assertIsDisplayed()
     }
 
     private fun showWithSetup(ui: GuestUi, step: fairylight.sunken.dev.setup.SetupStep, eventName: String? = null) {
@@ -790,17 +858,17 @@ class GuestHomeScreenTest {
     @Test
     @Config(qualifiers = "w411dp-h891dp")
     fun during_an_alert_the_warning_sits_at_the_bottom_below_the_wristband_field() {
-        show(state(GuestPhase.SENT, noPeers = true))
+        show(state(GuestPhase.RECEIVED, noPeers = true))
 
         val field = rule.onNode(placedText("Wristband number (optional)"), useUnmergedTree = true).getBoundsInRoot()
-        val warning = rule.onNode(placedText("Can't reach the team", substring = true), useUnmergedTree = true).getBoundsInRoot()
+        val warning = rule.onNode(placedText("The team can't be reached", substring = true), useUnmergedTree = true).getBoundsInRoot()
         assertTrue("warning at ${warning.top}, field ends at ${field.bottom}", warning.top > field.bottom)
         assertNearTheBottom(warning.bottom)
     }
 
     @Test
     @Config(qualifiers = "w411dp-h891dp")
-    fun during_an_alert_the_status_and_the_wristband_field_sit_at_the_bottom() {
+    fun during_an_alert_the_wristband_field_sits_at_the_bottom() {
         show(state(GuestPhase.RECEIVED))
 
         val status = rule.onNode(placedText("The team got your alert", substring = true), useUnmergedTree = true).getBoundsInRoot()
@@ -826,7 +894,7 @@ class GuestHomeScreenTest {
         ui = state(GuestPhase.RECEIVED, fallback = true)
         rule.mainClock.advanceTimeBy(2_000)
 
-        val status = rule.onNode(placedText("The team got your alert", substring = true), useUnmergedTree = true).fetchSemanticsNode()
+        val status = rule.onNode(placedText("No one is coming yet."), useUnmergedTree = true).fetchSemanticsNode()
         val field = rule.onNode(placedText("Wristband number (optional)"), useUnmergedTree = true).fetchSemanticsNode()
         val card = generateSequence(status.parent) { it.parent }.first { it.size.height > status.size.height }
         assertTrue("field at ${field.positionInRoot.y}, status ends at ${card.positionInRoot.y + card.size.height}", field.positionInRoot.y >= card.positionInRoot.y + card.size.height - 1)
@@ -841,30 +909,33 @@ class GuestHomeScreenTest {
     fun not_reachable_and_no_answer_show_as_one_message() {
         show(state(GuestPhase.SENT, noPeers = true, fallback = true))
 
-        rule.onNodeWithText("No answer yet, and the team can't be reached from here right now. Look for someone from the team.")
-            .performScrollTo().assertIsDisplayed()
-        rule.onNodeWithText("No answer yet. Look for someone from the team.").assertDoesNotExist()
-        rule.onNodeWithText("Can't reach the team", substring = true).assertDoesNotExist()
+        rule.onNode(liveAreaSaying("The team can't be reached from here right now.", substring = true)).performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("No answer yet.", substring = true).assertDoesNotExist()
+        rule.onNodeWithText("Sent.", substring = true).assertDoesNotExist()
+        assertEquals(1, rule.onAllNodes(placedText("Look for someone", substring = true), useUnmergedTree = true).fetchSemanticsNodes().size)
     }
 
     @Test
-    fun a_setup_problem_and_the_calls_problem_show_as_one_message_with_its_fix() {
+    fun a_setup_problem_during_an_alert_says_once_where_to_go_and_offers_its_fix() {
         showWithSetup(state(GuestPhase.SENT, noPeers = true, fallback = true), fairylight.sunken.dev.setup.SetupStep.BLUETOOTH)
 
-        rule.onNodeWithText("Bluetooth is off. Alerts are not passed on. No answer yet. Look for someone from the team.").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Bluetooth is off. Alerts are not passed on.").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Sent.", substring = true).assertDoesNotExist()
         assertEquals(1, rule.onAllNodes(placedText("Bluetooth is off", substring = true), useUnmergedTree = true).fetchSemanticsNodes().size)
         assertEquals(1, rule.onAllNodes(placedText("Look for someone", substring = true), useUnmergedTree = true).fetchSemanticsNodes().size)
         rule.onNodeWithText("Fix").assertExists()
     }
 
     @Test
-    fun every_message_of_the_page_is_said_by_one_live_area() {
+    fun the_alert_and_the_warning_are_said_by_one_live_area_each() {
         showWithSetup(state(GuestPhase.SENT, fallback = true), fairylight.sunken.dev.setup.SetupStep.BLUETOOTH)
 
         val regions = rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion)).fetchSemanticsNodes()
 
-        assertEquals(1, regions.size)
-        assertEquals("Sent. Waiting for the team. Bluetooth is off. Alerts are not passed on. No answer yet. Look for someone from the team.", regions.single().said())
+        assertEquals(
+            listOf("Look for someone from the team. The team can't be reached from here right now. Hold the firefly for 2 seconds to alert again.", "Bluetooth is off. Alerts are not passed on."),
+            regions.map { it.said() },
+        )
     }
 
     @Test
@@ -874,14 +945,14 @@ class GuestHomeScreenTest {
         ui.value = state(GuestPhase.COMING)
         rule.waitForIdle()
 
-        liveRegion().assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, androidx.compose.ui.semantics.LiveRegionMode.Assertive))
+        rule.onNode(liveAreaSaying("Someone is coming.")).assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, androidx.compose.ui.semantics.LiveRegionMode.Assertive))
     }
 
     @Test
     fun a_practice_status_is_announced_as_practice() {
         showChanging(state(GuestPhase.SENT), practice = true)
 
-        val said = liveRegion().fetchSemanticsNode().said()
+        val said = rule.onNode(liveAreaSaying("Sent.")).fetchSemanticsNode().said()
 
         assertTrue(said, said.startsWith("Tour: "))
     }
@@ -890,15 +961,15 @@ class GuestHomeScreenTest {
     fun a_status_shown_in_the_live_region_stays_readable() {
         show(state(GuestPhase.SENT))
 
-        rule.onNode(liveAreaSaying("Sent. Waiting for the team.")).assertExists()
-        rule.onNode(placedText("Sent. Waiting for the team."), useUnmergedTree = true)
+        rule.onNode(liveAreaSaying("Sent.")).assertExists()
+        rule.onNode(placedText("Sent."), useUnmergedTree = true)
             .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.HideFromAccessibility))
     }
 
     @Test
     fun shows_sent_state_text() {
         show(state(GuestPhase.SENT))
-        rule.onNodeWithText("Sent. Waiting for the team.").performScrollTo().assertIsDisplayed()
+        rule.onNode(liveAreaSaying("Waiting for the team.")).performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -916,19 +987,19 @@ class GuestHomeScreenTest {
     @Test
     fun says_the_team_cannot_be_reached_when_no_fairylight_device_is_near() {
         show(state(GuestPhase.IDLE, noPeers = true))
-        rule.onNodeWithText("Can't reach the team from here right now. An alert goes out by itself once there's a connection. Need help now? Look for someone from the team.").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Need help now? Look for someone from the team. The team can't be reached from here right now.").performScrollTo().assertIsDisplayed()
     }
 
     @Test
     fun fallback_card_visible_when_overdue() {
         show(state(GuestPhase.SENT, fallback = true))
-        rule.onNodeWithText("No answer yet. Look for someone from the team.").performScrollTo().assertIsDisplayed()
+        rule.onNode(liveAreaSaying("No answer yet.", substring = true)).performScrollTo().assertIsDisplayed()
     }
 
     @Test
     fun the_fallback_sends_the_guest_to_the_help_point_of_the_event() {
         show(state(GuestPhase.SENT, fallback = true), helpPoint = "Garden")
-        rule.onNodeWithText("No answer yet. Go to the help point: Garden.").performScrollTo().assertIsDisplayed()
+        rule.onNode(liveAreaSaying("Go to the help point: Garden.")).performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -979,7 +1050,7 @@ class GuestHomeScreenTest {
     fun renders_at_font_scale_2() {
         show(state(GuestPhase.SENT, fallback = true), fontScale = 2f)
         rule.onNodeWithContentDescription("Alert the awareness team").performScrollTo().assertIsDisplayed()
-        rule.onNodeWithText("No answer yet. Look for someone from the team.").performScrollTo().assertIsDisplayed()
+        rule.onNode(liveAreaSaying("No answer yet.", substring = true)).performScrollTo().assertIsDisplayed()
         rule.onNodeWithContentDescription("Profile").assertIsDisplayed()
     }
 
@@ -1045,7 +1116,7 @@ class GuestHomeScreenTest {
             useUnmergedTree = true,
         ).fetchSemanticsNodes().last().config[androidx.compose.ui.semantics.SemanticsProperties.Shape]
 
-        val shapes = listOf(shapeOf("Exit B is closed"), shapeOf("Bluetooth is off"), shapeOf("Sent. Waiting for the team."))
+        val shapes = listOf(shapeOf("Exit B is closed"), shapeOf("Bluetooth is off"), shapeOf("Look for someone from the team."))
 
         assertEquals(shapes.toString(), 1, shapes.toSet().size)
     }

@@ -106,7 +106,7 @@ The setup guide has one page per step. Each step shows its icon in a circle, "St
 
 <img src="screen-map/guest-home.webp" width="220" alt="Guest home"> <img src="screen-map/guest-home-land.webp" width="440" alt="Guest home, held sideways">
 
-The home of a guest phone: "Welcome to <event>", the firefly and the line "Hold for 2 seconds to alert the awareness team". Status lines and warning banners sit below the firefly. Held sideways, the firefly is on the left and the status lines on the right.
+The home of a guest phone: "Welcome to <event>", the firefly and the line "Hold for 2 seconds to alert the awareness team". Once an alert is sent, a large status takes the place of that line. A warning sits at the bottom of the screen: red when alerts cannot leave this phone, grey for a hint that can wait. Without a connection it reads "Need help now? Go to the help point: <name>. The team can't be reached from here right now." Held sideways, the firefly is on the left and the status and the warnings on the right.
 
 | Button or gesture | Leads to | Condition |
 |---|---|---|
@@ -121,7 +121,17 @@ The home of a guest phone: "Welcome to <event>", the firefly and the line "Hold 
 
 <img src="screen-map/guest-alert-open.webp" width="220" alt="Guest home with an open alert"> <img src="screen-map/guest-alert-open-land.webp" width="440" alt="Guest home with an open alert, held sideways">
 
-Shown after the 2-second hold: "Sent. Waiting for the team." and then "The team got your alert.". A wristband or name field and "I'm okay now" appear. On these purple cards "I'm okay now" is lavender; on the green "Someone is coming." card it is green. With a saved wristband number the line "Wristband number sent" shows instead of the field. After a while without an answer the screen adds "No answer yet. Go to the help point: <name>." and the firefly works again.
+Shown after the 2-second hold, large under the firefly: "Sent." with "Waiting for the team.", then "The team got your alert.". The button "I'm okay now" and a wristband or name field appear at the bottom. With a saved wristband number the line "Wristband number sent" shows instead of the field.
+
+When the guest should not wait any longer, the status turns red and says first where to go: "Go to the help point: <name>." The reason stands below it:
+
+| Reason | When |
+|---|---|
+| "No answer yet." | Sent, and no answer for a while |
+| "No one is coming yet." | The team got the alert, but nobody has said they are coming for a while |
+| "The team can't be reached from here right now." | Sent without a connection, or while Bluetooth, location or a permission is missing. Without a connection the screen adds "Your alert goes out by itself once there's a connection." |
+
+After a while without an answer the firefly works again: "Hold the firefly for 2 seconds to alert again."
 
 | Button or gesture | Leads to | Condition |
 |---|---|---|
@@ -133,7 +143,7 @@ Shown after the 2-second hold: "Sent. Waiting for the team." and then "The team 
 
 <img src="screen-map/guest-alert-coming.webp" width="220" alt="Guest home: Someone is coming"> <img src="screen-map/guest-alert-coming-land.webp" width="440" alt="Guest home: Someone is coming, held sideways">
 
-The status line turns green and reads "Someone is coming." after a team member taps "I'm coming".
+The status turns green and reads "Someone is coming." after a team member taps "I'm coming".
 
 | Button or gesture | Leads to | Condition |
 |---|---|---|
@@ -153,14 +163,14 @@ The status line reads "Alert taken back." for a few seconds after "I'm okay".
 
 <img src="screen-map/guest-being-found.webp" width="220" alt="Guest home: Someone from the team is finding you"> <img src="screen-map/guest-being-found-land.webp" width="440" alt="Guest home: Someone from the team is finding you, held sideways">
 
-The line "Someone from the team is finding you." appears above the status while a team member has Find open for this guest.
+The line "Someone from the team is finding you." appears above "I'm okay now" while a team member has Find open for this guest.
 
 
 #### Guest warning banner
 
 <img src="screen-map/guest-warning.webp" width="220" alt="Guest home with a warning banner"> <img src="screen-map/guest-warning-land.webp" width="440" alt="Guest home with a warning banner, held sideways">
 
-A red banner such as "Bluetooth is off. Alerts are not passed on." appears whenever a setup step is missing, also as soon as Bluetooth or location is switched off.
+A red banner such as "Bluetooth is off. Alerts are not passed on." appears when alerts cannot leave this phone, also as soon as Bluetooth or location is switched off. Hints about battery saving are grey.
 
 | Button or gesture | Leads to | Condition |
 |---|---|---|

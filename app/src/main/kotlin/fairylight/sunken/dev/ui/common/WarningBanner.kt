@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -23,7 +24,7 @@ import androidx.compose.ui.unit.dp
 import fairylight.sunken.dev.ui.theme.card
 
 /**
- * The one look of a problem the user should fix: warning colours, icon and text, and the fix as a
+ * The one look of a problem the user should fix: warning colours (calm ones unless [urgent]), icon and text, and the fix as a
  * text button inside the card, below the text so it never squeezes it. Without [actionLabel] the
  * card only informs. Inside a [liveArea] the banner is [inLiveArea]: its text is merged into that
  * area's stop, and its fix, a stop of its own, names the warning in its click label, which screen
@@ -36,25 +37,31 @@ fun WarningBanner(
     actionLabel: String? = null,
     onAction: () -> Unit = {},
     inLiveArea: Boolean = false,
+    /** False for a hint that can wait: calm colours, so red stays for what has to be done now. */
+    urgent: Boolean = true,
 ) {
     val colors = MaterialTheme.colorScheme
     Card(
         modifier = modifier.fillMaxWidth().then(if (inLiveArea) Modifier else Modifier.semantics(mergeDescendants = true) {}),
         shape = MaterialTheme.shapes.card,
-        colors = CardDefaults.cardColors(containerColor = colors.errorContainer, contentColor = colors.onErrorContainer),
+        colors = if (urgent) {
+            CardDefaults.cardColors(containerColor = colors.errorContainer, contentColor = colors.onErrorContainer)
+        } else {
+            CardDefaults.cardColors(containerColor = colors.surfaceContainerHigh, contentColor = colors.onSurface)
+        },
     ) {
         Column(
             Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 16.dp, bottom = if (actionLabel != null) 4.dp else 16.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Row(Modifier.padding(end = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Filled.Warning, contentDescription = null)
+                Icon(if (urgent) Icons.Filled.Warning else Icons.Filled.Info, contentDescription = null)
                 Text(text, style = MaterialTheme.typography.bodyLarge)
             }
             if (actionLabel != null) {
                 TextButton(
                     onClick = onAction,
-                    colors = ButtonDefaults.textButtonColors(contentColor = colors.onErrorContainer),
+                    colors = ButtonDefaults.textButtonColors(contentColor = if (urgent) colors.onErrorContainer else colors.primary),
                     modifier = Modifier.align(Alignment.End).then(
                         if (inLiveArea) Modifier.semantics { onClick(label = "$actionLabel. $text") { onAction(); true } } else Modifier,
                     ),

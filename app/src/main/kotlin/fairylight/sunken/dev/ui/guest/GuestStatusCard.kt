@@ -106,7 +106,7 @@ private fun ActionRow(modifier: Modifier, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun toneStyle(tone: StatusTone): Triple<Color, Color, ImageVector> {
+internal fun toneStyle(tone: StatusTone): Triple<Color, Color, ImageVector> {
     val s = MaterialTheme.colorScheme
     return when (tone) {
         StatusTone.PROGRESS -> Triple(s.primaryContainer, s.onPrimaryContainer, Icons.AutoMirrored.Filled.Send)

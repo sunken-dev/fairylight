@@ -8,7 +8,6 @@ import fairylight.sunken.dev.ui.common.transparentBarColors
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.mutableStateOf
@@ -45,9 +44,7 @@ import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import fairylight.core.GuestAlertState
 import fairylight.core.GuestPhase
@@ -55,12 +52,16 @@ import fairylight.core.ShownPublicAlert
 import androidx.compose.ui.semantics.semantics
 import fairylight.core.event.GuestIdentity
 import fairylight.sunken.dev.R
-import fairylight.sunken.dev.ui.theme.OkayGreen
 import fairylight.sunken.dev.ui.theme.card
 import fairylight.sunken.dev.ui.common.WarningBanner
 import fairylight.sunken.dev.ui.common.liveArea
 import fairylight.sunken.dev.setup.SetupStep
+import fairylight.sunken.dev.guest.GuestStatus
 import fairylight.sunken.dev.guest.GuestWarning
+import fairylight.sunken.dev.guest.stopsCalls
+import fairylight.sunken.dev.ui.setup.setupBannerText
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.Alignment
 
 /** Where a guest goes for help in person: tonight's [helpPoint], or anyone from the team when there is none. */
 @Composable
@@ -102,6 +103,8 @@ fun GuestHomeScreen(
     val alert = ui.alert
     val open = alert.phase == GuestPhase.SENT || alert.phase == GuestPhase.RECEIVED
     val canCall = !open || alert.showFallback
+    val canAlertAgain = open && alert.showFallback
+    val guestStatus = GuestStatus.of(setupStep, alert)
     val prefix = if (practiceBanner) stringResource(R.string.practice_prefix) else null
     // Held sideways the guide sits beside the firefly instead of taking the little height there is.
     BoxWithConstraints {
@@ -149,12 +152,11 @@ fun GuestHomeScreen(
         }
         val firefly = @Composable {
             BulbButton(onTriggered = onBulbTriggered, enabled = canCall, caption = {
-                Text(
-                    stringResource(R.string.bulb_label),
-                    style = if (sideways) MaterialTheme.typography.titleMedium else MaterialTheme.typography.headlineSmall,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().clearAndSetSemantics {},
-                )
+                if (sideways) {
+                    HoldCaption(guestStatus, canAlertAgain)
+                } else {
+                    HoldOrStatus(guestStatus, canAlertAgain, helpPoint, prefix)
+                }
             })
         }
         @Composable
@@ -174,6 +176,7 @@ fun GuestHomeScreen(
                 wristValue = wristValue,
                 onWristValueChange = { wristTyped = it },
                 measuredOnly = measuredOnly,
+                statusBeside = sideways,
                 onScanCode = onScanCode,
                 onFixSetup = onFixSetup,
                 onAskOkay = { confirmOkay = true },
@@ -290,44 +293,52 @@ private fun StatusArea(
     wristValue: String,
     onWristValueChange: (String) -> Unit,
     measuredOnly: Boolean,
+    /** Held sideways the status is part of this area instead of under the firefly. */
+    statusBeside: Boolean,
     onScanCode: (() -> Unit)?,
     onFixSetup: () -> Unit,
     onAskOkay: () -> Unit,
     onWristNumberSubmitted: (String) -> Unit,
 ) {
     val open = alert.phase == GuestPhase.SENT || alert.phase == GuestPhase.RECEIVED
-    val phaseText = stateText(alert.phase)?.let { (text, tone) -> stringResource(text) to tone }
+    val status = GuestStatus.of(setupStep, alert)
     val takenBack = (alert.phase == GuestPhase.IDLE && alert.cancelledAtMillis != null).thenText(R.string.guest_okay_sent)
     val noCode = (open && !alert.hasEventCode).thenText(R.string.guest_no_code)
-    // Setup and alert problems are one message (GuestWarning), never two warnings at once.
+    val sendsItself = (alert.phase == GuestPhase.SENT && alert.noPeersNearby && !setupStep.stopsCalls).thenText(R.string.guest_sends_itself)
     val warning = GuestWarning.of(setupStep, alert)
-    val helpSentence = goForHelp(helpPoint)
-    val warningText = warning?.texts?.map { if (it == warning.callText) stringResource(it, helpSentence) else stringResource(it) }?.joinToString(" ")
+    val warningText = warning?.let { warningText(it, alert.phase, helpPoint) }
     val wristInfo = when {
         alert.phase == GuestPhase.IDLE -> null
         wristNumberSent -> stringResource(sentText(identity))
         !canAddWristNumber -> stringResource(R.string.wrist_needs_code)
         else -> null
     }
-    val hasStatus = listOfNotNull(phaseText, takenBack, noCode, warningText, wristInfo).isNotEmpty()
+    val hasStatus = listOfNotNull(sendsItself, takenBack, noCode, warningText, wristInfo).isNotEmpty()
     val asksForWrist = alert.phase != GuestPhase.IDLE && wristInfo == null
     val hasAlerts = publicAlerts.isNotEmpty()
-    // The wristband field, between the status and the warning.
+    // What the guest can do about the alert, between the messages and the warning.
     @Composable
-    fun wristField(copy: Boolean) {
+    fun wristField(copy: Boolean, modifier: Modifier) {
         if (asksForWrist) {
             WristNumberField(
                 value = wristValue,
                 onValueChange = onWristValueChange,
                 onSubmit = onWristNumberSubmitted,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = modifier,
                 identity = identity,
                 liftsAboveKeyboard = !copy,
             )
         }
     }
 
-    // Above the status: it comes late in an alert, and there it moves nothing below it.
+    @Composable
+    fun alertActions(copy: Boolean) = AlertActions(
+        gap = gap,
+        okay = if (offersOkay && alert.phase != GuestPhase.IDLE) { { OkayButton(onAskOkay, it) } } else null,
+        wristField = if (asksForWrist) { { wristField(copy, it) } } else null,
+    )
+
+    // Above the messages: it comes late in an alert, and there it moves nothing below it.
     @Composable
     fun beingFoundLine() {
         if (beingFound) {
@@ -348,27 +359,21 @@ private fun StatusArea(
             {
                 Column {
                     PublicAlerts(publicAlerts)
-                    if (onScanCode != null) Box(if (hasAlerts) Modifier.padding(top = gap) else Modifier) { ScanCodeCard(onScanCode) }
+                    if (statusBeside) StatusBeside(status, helpPoint, prefix, if (hasAlerts && status != null) Modifier.padding(top = gap) else Modifier)
+                    if (onScanCode != null) Box(if (hasAlerts || (statusBeside && status != null)) Modifier.padding(top = gap) else Modifier) { ScanCodeCard(onScanCode) }
                 }
             },
             { beingFoundLine() },
-            { wristField(measuredOnly) },
+            { alertActions(measuredOnly) },
             {
                 MessagesAndWarning(
                     gap = gap,
                     places = places,
                     aboveRoom = { beingFoundLine() },
-                    middleRoom = { wristField(true) },
-                    modifier = Modifier.fillMaxWidth().liveArea(if (alert.phase == GuestPhase.COMING || alert.showFallback) LiveRegionMode.Assertive else LiveRegionMode.Polite, prefix = prefix.takeIf { hasStatus }),
+                    middleRoom = { alertActions(true) },
+                    modifier = Modifier.fillMaxWidth().liveArea(prefix = prefix.takeIf { hasStatus }),
                     messages = {
-                        phaseText?.let { (text, tone) ->
-                            GuestStatusCard(
-                                text = text,
-                                tone = tone,
-                                inLiveArea = true,
-                                action = if (offersOkay) { { TextButton(onClick = onAskOkay, colors = ButtonDefaults.textButtonColors(contentColor = okayColor(tone))) { Text(stringResource(R.string.guest_im_okay)) } } } else null,
-                            )
-                        }
+                        sendsItself?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                         takenBack?.let { GuestStatusCard(it, StatusTone.GOOD, inLiveArea = true) }
                         noCode?.let { GuestStatusCard(it, StatusTone.INFO, inLiveArea = true) }
                         wristInfo?.let { GuestStatusCard(it, StatusTone.INFO, inLiveArea = true) }
@@ -376,9 +381,9 @@ private fun StatusArea(
                     warning = {
                         if (warning != null && warningText != null) {
                             if (warning.fixable) {
-                                WarningBanner(warningText, actionLabel = stringResource(R.string.banner_fix), onAction = onFixSetup, inLiveArea = true)
+                                WarningBanner(warningText, actionLabel = stringResource(R.string.banner_fix), onAction = onFixSetup, inLiveArea = true, urgent = warning.urgent)
                             } else {
-                                WarningBanner(warningText, inLiveArea = true)
+                                WarningBanner(warningText, inLiveArea = true, urgent = warning.urgent)
                             }
                         }
                     },
@@ -558,6 +563,12 @@ private val MIN_FIREFLY_SIDE = 200.dp
 /** Most room around the firefly beyond its own height, so on tall screens what is below it stays in view. */
 private val MAX_AIR = 300.dp
 
+/** From this width the actions of an alert sit side by side. */
+private val ACTIONS_BESIDE_FROM = 480.dp
+
+/** Side by side, the button's share of the width; the field needs more for its label. */
+private const val OKAY_SHARE = 0.4f
+
 /** The firefly's least size where the page keeps room for the warning that can come with an alert. */
 private val KEPT_FIREFLY = 160.dp
 
@@ -570,15 +581,37 @@ private fun sentText(identity: GuestIdentity): Int = when (identity) {
     GuestIdentity.NAME_OR_NUMBER -> R.string.name_or_number_sent
 }
 
-/** "I'm okay now" in the card's own accent: green on the green "coming" card, lavender on the purple ones. */
 @Composable
-private fun okayColor(tone: StatusTone): Color = if (tone == StatusTone.GOOD) OkayGreen else MaterialTheme.colorScheme.primary
+private fun warningText(warning: GuestWarning, phase: GuestPhase, helpPoint: String?): String = listOfNotNull(
+    when {
+        !warning.unreachable -> null
+        phase == GuestPhase.IDLE -> stringResource(R.string.guest_no_peers, goForHelp(helpPoint))
+        else -> stringResource(R.string.guest_unreachable)
+    },
+    warning.setup?.let(::setupBannerText)?.let { stringResource(it) },
+).joinToString(" ")
 
-private fun stateText(phase: GuestPhase): Pair<Int, StatusTone>? = when (phase) {
-    GuestPhase.IDLE -> null
-    GuestPhase.SENT -> R.string.guest_state_sent to StatusTone.PROGRESS
-    GuestPhase.RECEIVED -> R.string.guest_state_received to StatusTone.PROGRESS
-    GuestPhase.COMING -> R.string.guest_state_coming to StatusTone.GOOD
+/** The page's actions during an alert, each over the full width; side by side where the page is wide and low. */
+@Composable
+private fun AlertActions(gap: Dp, okay: (@Composable (Modifier) -> Unit)?, wristField: (@Composable (Modifier) -> Unit)?) {
+    BoxWithConstraints {
+        if (maxWidth >= ACTIONS_BESIDE_FROM) {
+            Row(horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.CenterVertically) {
+                okay?.invoke(Modifier.weight(OKAY_SHARE))
+                wristField?.invoke(Modifier.weight(1f - OKAY_SHARE))
+            }
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+                okay?.invoke(Modifier.fillMaxWidth())
+                wristField?.invoke(Modifier.fillMaxWidth())
+            }
+        }
+    }
+}
+
+@Composable
+private fun OkayButton(onClick: () -> Unit, modifier: Modifier) {
+    FilledTonalButton(onClick = onClick, modifier = modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.guest_im_okay)) }
 }
 
 @Composable
