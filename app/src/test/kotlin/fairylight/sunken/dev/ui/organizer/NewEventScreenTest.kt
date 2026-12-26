@@ -90,6 +90,21 @@ class NewEventScreenTest {
     }
 
     @Test
+    fun choosing_the_date_or_the_time_ends_typing_the_name() {
+        show(newViewModel())
+        val pickers = listOf(hasText("1970", substring = true), hasText(":", substring = true))
+        for (picker in pickers) {
+            rule.onNodeWithText("Event name").performClick().assertIsFocused()
+
+            rule.onNode(picker and hasClickAction()).performScrollTo().performClick()
+            rule.onNodeWithText("OK").performClick()
+
+            rule.onNodeWithText("Event name").assertIsNotFocused()
+            rule.onNode(isFocused()).assertDoesNotExist()
+        }
+    }
+
+    @Test
     fun adding_a_zone_keeps_the_field_ready_for_the_next_one() {
         show(newViewModel())
         toStep(2)

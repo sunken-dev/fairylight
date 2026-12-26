@@ -298,8 +298,15 @@ fun NewEventScreen(
                         endError = shown(NewEventError.END_IN_PAST, NewEventError.TOO_LONG)?.let { errorText(it) },
                         nameTarget = nameTarget,
                         endTarget = endTarget,
-                        onPickDate = { pickDate = true },
-                        onPickTime = { pickTime = true },
+                        // Closing a dialog gives the focus back to what had it, so the keyboard would open again.
+                        onPickDate = {
+                            focusManager.clearFocus()
+                            pickDate = true
+                        },
+                        onPickTime = {
+                            focusManager.clearFocus()
+                            pickTime = true
+                        },
                     )
                     NewEventStep.ZONES -> ZonesStep(
                         state = state,
