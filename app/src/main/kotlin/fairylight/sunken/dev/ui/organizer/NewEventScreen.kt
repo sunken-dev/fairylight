@@ -1,5 +1,32 @@
 package fairylight.sunken.dev.ui.organizer
 
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
+import kotlinx.coroutines.launch
+import java.time.ZonedDateTime
+import fairylight.sunken.dev.ui.theme.LocalReducedMotion
+import fairylight.sunken.dev.ui.common.StepProgress
+import fairylight.sunken.dev.ui.common.BigButton
+import androidx.compose.ui.semantics.expand
+import androidx.compose.ui.semantics.collapse
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenu
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.clickable
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.imePadding
 import fairylight.sunken.dev.ui.common.screenTitle
@@ -17,13 +44,11 @@ import fairylight.sunken.dev.ui.common.transparentBarColors
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import fairylight.core.event.EventInfo
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
@@ -43,7 +68,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -97,65 +121,149 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.time.temporal.WeekFields
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** The pages of the "New event" guide, in order. */
+private enum class NewEventStep(val title: Int) {
+    EVENT(R.string.organizer_step_event),
+    ZONES(R.string.organizer_step_zones),
+    TEAM(R.string.organizer_step_team),
+}
+
+/** The step where a problem is solved; null for one that belongs to creating itself. */
+private val NewEventError.step: NewEventStep?
+    get() = when (this) {
+        NewEventError.NAME_MISSING, NewEventError.NAME_TOO_LONG, NewEventError.END_IN_PAST, NewEventError.TOO_LONG -> NewEventStep.EVENT
+        NewEventError.NO_ZONES -> NewEventStep.ZONES
+        NewEventError.NO_SCREEN_LOCK, NewEventError.NOT_SAVED -> null
+    }
+
+/** A part of a step a problem can lead to: brought into view and focused, so a screen reader says it. */
+private class Target {
+    val area = BringIntoViewRequester()
+    val focus = FocusRequester()
+}
+
+/**
+ * A guide in three steps: the event, its zones, how the team works. "Next" stays on a step with a
+ * problem; swiping does not, so "Create event" on the last step turns back to the first problem.
+ */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun NewEventScreen(viewModel: NewEventViewModel, deviceSecure: () -> Boolean, onCreated: () -> Unit, onBack: () -> Unit) {
+fun NewEventScreen(
+    viewModel: NewEventViewModel,
+    deviceSecure: () -> Boolean,
+    onCreated: () -> Unit,
+    onBack: () -> Unit,
+    keyboardOpen: Boolean = WindowInsets.isImeVisible,
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val created by viewModel.created.collectAsStateWithLifecycle()
     LaunchedEffect(created) { if (created) onCreated() }
+    val steps = NewEventStep.entries
+    val pager = rememberPagerState { steps.size }
+    val scope = rememberCoroutineScope()
+    val reducedMotion = LocalReducedMotion.current
+    val focusManager = LocalFocusManager.current
+    suspend fun showPage(page: Int) = if (reducedMotion) pager.scrollToPage(page) else pager.animateScrollToPage(page)
+    val turnTo = { page: Int ->
+        focusManager.clearFocus()
+        scope.launch { showPage(page) }
+        Unit
+    }
+    // The step a swipe ended on, so the bar does not change mid-drag.
+    val step = steps[pager.settledPage.coerceIn(steps.indices)]
+
     var zoneInput by rememberSaveable { mutableStateOf("") }
     var zoneProblem by rememberSaveable { mutableStateOf<ZoneProblem?>(null) }
     var pickDate by rememberSaveable { mutableStateOf(false) }
     var pickTime by rememberSaveable { mutableStateOf(false) }
-    var triedToCreate by rememberSaveable { mutableStateOf(false) }
-    var createTaps by rememberSaveable { mutableIntStateOf(0) }
-    var triedNoIdentity by rememberSaveable { mutableStateOf(false) }
-    val nameArea = remember { BringIntoViewRequester() }
-    val endArea = remember { BringIntoViewRequester() }
-    val zonesArea = remember { BringIntoViewRequester() }
-    val nameFocus = remember { FocusRequester() }
-    val endFocus = remember { FocusRequester() }
-    val zonesFocus = remember { FocusRequester() }
-    fun shown(vararg errors: NewEventError) = if (triedToCreate) state.errors.firstOrNull { it in errors } else null
-    val nameError = shown(NewEventError.NAME_MISSING, NewEventError.NAME_TOO_LONG)
-    val endError = shown(NewEventError.END_IN_PAST, NewEventError.TOO_LONG)
-    val zonesError = shown(NewEventError.NO_ZONES)
-    val createError = shown(NewEventError.NO_SCREEN_LOCK, NewEventError.NOT_SAVED)
-    // A tap on Create that fails brings the first problem into view and moves the focus there, so a
-    // screen reader says it; the bar itself names the rest.
-    LaunchedEffect(createTaps) {
-        if (createTaps == 0) return@LaunchedEffect
+    // Problems show from a step on once "Next" or "Create event" was tapped there; -1: nowhere yet.
+    var tried by rememberSaveable { mutableIntStateOf(-1) }
+    var failedTaps by remember { mutableIntStateOf(0) }
+    val nameTarget = remember { Target() }
+    val endTarget = remember { Target() }
+    val zonesTarget = remember { Target() }
+    fun shown(vararg errors: NewEventError) = state.errors.firstOrNull { it in errors && (it.step ?: NewEventStep.TEAM).ordinal <= tried }
+    // A tap that fails turns to the first problem and moves the focus there.
+    LaunchedEffect(failedTaps) {
+        if (failedTaps == 0) return@LaunchedEffect
         val errors = viewModel.state.value.errors
-        val (area, focus) = when {
-            errors.any { it == NewEventError.NAME_MISSING || it == NewEventError.NAME_TOO_LONG } -> nameArea to nameFocus
-            errors.any { it == NewEventError.END_IN_PAST || it == NewEventError.TOO_LONG } -> endArea to endFocus
-            NewEventError.NO_ZONES in errors -> zonesArea to zonesFocus
+        val target = when {
+            NewEventError.NAME_MISSING in errors || NewEventError.NAME_TOO_LONG in errors -> nameTarget
+            NewEventError.END_IN_PAST in errors || NewEventError.TOO_LONG in errors -> endTarget
+            NewEventError.NO_ZONES in errors -> zonesTarget
             else -> return@LaunchedEffect
         }
-        area.bringIntoView()
-        focus.requestFocus()
+        val page = (if (target === zonesTarget) NewEventStep.ZONES else NewEventStep.EVENT).ordinal
+        if (pager.currentPage != page) showPage(page)
+        target.area.bringIntoView()
+        target.focus.requestFocus()
     }
+    val addZone = {
+        zoneProblem = viewModel.addZone(zoneInput)
+        if (zoneProblem == null) zoneInput = ""
+    }
+    // A zone typed but not added counts too; false when it cannot be added.
+    val takeTypedZone = {
+        if (zoneInput.isNotBlank()) addZone()
+        zoneProblem == null || zoneInput.isBlank()
+    }
+    val next: () -> Unit = {
+        tried = maxOf(tried, step.ordinal)
+        if (step != NewEventStep.ZONES || takeTypedZone()) {
+            if (viewModel.state.value.errors.any { it.step == step }) failedTaps++ else turnTo(step.ordinal + 1)
+        }
+    }
+    val create: () -> Unit = {
+        tried = steps.lastIndex
+        if (takeTypedZone()) {
+            viewModel.create(deviceSecure())
+            failedTaps++
+        } else {
+            turnTo(NewEventStep.ZONES.ordinal)
+        }
+    }
+    val back = { if (step.ordinal > 0) turnTo(step.ordinal - 1) else onBack() }
+    BackHandler(enabled = step.ordinal > 0) { back() }
     val zone = ZoneId.systemDefault()
     val end = Instant.ofEpochMilli(state.endMillis).atZone(zone)
+    val window = LocalWindowInfo.current.containerDpSize
+    // A phone held sideways: the question and the step count move into the title row, to leave height for the step.
+    val low = window.width > window.height && window.height < 480.dp
 
     Scaffold(
         containerColor = Color.Transparent,
         topBar = {
-            CenterAlignedTopAppBar(
-                colors = transparentBarColors(),
-                modifier = Modifier.screenTitle(stringResource(R.string.organizer_new_event)),
-                title = { Text(stringResource(R.string.organizer_new_event)) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.navigate_back))
-                    }
-                },
-            )
+            val progress = @Composable { modifier: Modifier ->
+                StepProgress(
+                    pager,
+                    dots = steps.size,
+                    done = { it <= pager.currentPage },
+                    count = stringResource(R.string.setup_step_of, step.ordinal + 1, steps.size),
+                    title = stringResource(step.title),
+                    onTurn = turnTo,
+                    modifier = modifier,
+                )
+            }
+            // The keyboard leaves so little height on a low screen that the title row would cover the field.
+            if (!(low && keyboardOpen)) Column {
+                CenterAlignedTopAppBar(
+                    colors = transparentBarColors(),
+                    modifier = Modifier.screenTitle(stringResource(R.string.organizer_new_event)),
+                    title = { Text(stringResource(if (low) step.title else R.string.organizer_new_event)) },
+                    navigationIcon = {
+                        IconButton(onClick = back) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.navigate_back))
+                        }
+                    },
+                    actions = { if (low) progress(Modifier.padding(horizontal = 16.dp)) },
+                )
+                if (!low) progress(Modifier.padding(horizontal = 16.dp))
+            }
         },
-        // Always in reach, however many zones the list holds.
         bottomBar = {
-            val createErrorText = createError?.let { errorText(it) }
-            StickyBar {
+            val createErrorText = shown(NewEventError.NO_SCREEN_LOCK, NewEventError.NOT_SAVED)?.let { errorText(it) }
+            // Held sideways the keyboard leaves no room for the bar as well.
+            StickyBar(aboveKeyboard = window.height > window.width) {
                 // The problem's live region is there from the start, so its first problem is announced too.
                 Column(Modifier.fillMaxWidth()) {
                     Box(Modifier.fillMaxWidth().liveArea()) {
@@ -168,236 +276,53 @@ fun NewEventScreen(viewModel: NewEventViewModel, deviceSecure: () -> Boolean, on
                             )
                         }
                     }
-                    Button(
-                        onClick = {
-                            triedToCreate = true
-                            viewModel.create(deviceSecure())
-                            createTaps++
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) { Text(stringResource(R.string.organizer_create)) }
+                    if (step == steps.last()) {
+                        BigButton(stringResource(R.string.organizer_create), create)
+                    } else {
+                        BigButton(stringResource(R.string.action_next), next)
+                    }
                 }
             }
         },
     ) { padding ->
-        Column(
-            Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            OutlinedTextField(
-                value = state.name,
-                onValueChange = viewModel::setName,
-                label = { Text(stringResource(R.string.organizer_name)) },
-                isError = nameError != null,
-                supportingText = nameError?.let { { Text(errorText(it)) } },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth().bringIntoViewRequester(nameArea).focusRequester(nameFocus),
-            )
-            Column(Modifier.bringIntoViewRequester(endArea), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                SectionHeader(stringResource(R.string.organizer_end))
-                val endErrorText = endError?.let { errorText(it) }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(
-                        onClick = { pickDate = true },
-                        // Focusable also by touch, so a failed Create can move the focus here.
-                        modifier = Modifier.focusRequester(endFocus).focusProperties { canFocus = true }.semantics { if (endErrorText != null) error(endErrorText) },
-                    ) {
-                        Text(end.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)))
-                    }
-                    OutlinedButton(onClick = { pickTime = true }) {
-                        Text(end.format(fairylight.sunken.dev.ui.team.CLOCK_24H))
-                    }
-                }
-                if (endErrorText != null) {
-                    Text(endErrorText, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
-                }
-            }
-            Text(
-                pluralStringResource(R.plurals.organizer_expiry, EXPIRY_HOURS, EXPIRY_HOURS),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            SectionHeader(stringResource(R.string.organizer_identity))
-            // Name first; both can be on. At least one stays on: the last one keeps its selected look,
-            // and switching it off only says so.
-            val pickIdentity = { identity: GuestIdentity? ->
-                triedNoIdentity = identity == null
-                identity?.let(viewModel::setIdentity)
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(
-                    selected = state.identity.allowsName,
-                    onClick = { pickIdentity(GuestIdentity.of(name = !state.identity.allowsName, number = state.identity.allowsNumber)) },
-                    label = { Text(stringResource(R.string.identity_name)) },
-                    leadingIcon = if (state.identity.allowsName) ({ Icon(Icons.Filled.Check, contentDescription = null) }) else null,
-                )
-                FilterChip(
-                    selected = state.identity.allowsNumber,
-                    onClick = { pickIdentity(GuestIdentity.of(name = state.identity.allowsName, number = !state.identity.allowsNumber)) },
-                    label = { Text(stringResource(R.string.identity_wrist_number)) },
-                    leadingIcon = if (state.identity.allowsNumber) ({ Icon(Icons.Filled.Check, contentDescription = null) }) else null,
-                )
-            }
-            Text(
-                stringResource(R.string.organizer_identity_hint) + if (triedNoIdentity) " " + stringResource(R.string.organizer_identity_one_on) else "",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-            )
-            Row(
-                Modifier.fillMaxWidth().toggleable(value = state.reporterPicksZone, role = Role.Switch, onValueChange = viewModel::setReporterPicksZone),
-                verticalAlignment = Alignment.CenterVertically,
+        HorizontalPager(pager, Modifier.padding(padding).consumeWindowInsets(padding).fillMaxSize()) { page ->
+            Column(
+                Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
-                Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.organizer_reporter_zone), style = MaterialTheme.typography.titleMedium)
-                    Text(stringResource(R.string.organizer_reporter_zone_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Switch(checked = state.reporterPicksZone, onCheckedChange = null)
-            }
-            Row(
-                Modifier.fillMaxWidth().toggleable(value = state.publicAlerts, role = Role.Switch, onValueChange = viewModel::setPublicAlerts),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.organizer_public_alerts), style = MaterialTheme.typography.titleMedium)
-                    Text(stringResource(R.string.organizer_public_alerts_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Switch(checked = state.publicAlerts, onCheckedChange = null)
-            }
-            Row(
-                Modifier.fillMaxWidth().toggleable(value = state.teamChat, role = Role.Switch, onValueChange = viewModel::setTeamChat),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.organizer_team_chat), style = MaterialTheme.typography.titleMedium)
-                    Text(stringResource(R.string.organizer_team_chat_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Switch(checked = state.teamChat, onCheckedChange = null)
-            }
-            Row(
-                Modifier.fillMaxWidth().toggleable(value = state.missingPersons, role = Role.Switch, onValueChange = viewModel::setMissingPersons),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.organizer_missing_persons), style = MaterialTheme.typography.titleMedium)
-                    Text(stringResource(R.string.organizer_missing_persons_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Switch(checked = state.missingPersons, onCheckedChange = null)
-            }
-            Row(
-                Modifier.fillMaxWidth().toggleable(value = state.silentAlarms, role = Role.Switch, onValueChange = viewModel::setSilentAlarms),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.organizer_silent_alarms), style = MaterialTheme.typography.titleMedium)
-                    Text(stringResource(R.string.organizer_silent_alarms_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Switch(checked = state.silentAlarms, onCheckedChange = null)
-            }
-            // The opposite of silent alarms; the view model keeps only one of the two on.
-            Row(
-                Modifier.fillMaxWidth().toggleable(value = state.loudAlarms, role = Role.Switch, onValueChange = viewModel::setLoudAlarms),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.organizer_loud_alarms), style = MaterialTheme.typography.titleMedium)
-                    Text(stringResource(R.string.organizer_loud_alarms_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Switch(checked = state.loudAlarms, onCheckedChange = null)
-            }
-            // Greyed out while alarms are silent: there is no sound to choose then.
-            Row(
-                Modifier.fillMaxWidth().toggleable(
-                    value = state.defaultAlarmSound && !state.silentAlarms,
-                    enabled = !state.silentAlarms,
-                    role = Role.Switch,
-                    onValueChange = viewModel::setDefaultAlarmSound,
-                ),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                val dim = if (state.silentAlarms) 0.38f else 1f
-                Column(Modifier.weight(1f).alpha(dim)) {
-                    Text(stringResource(R.string.organizer_default_alarm_sound), style = MaterialTheme.typography.titleMedium)
-                    Text(stringResource(R.string.organizer_default_alarm_sound_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Switch(checked = state.defaultAlarmSound && !state.silentAlarms, enabled = !state.silentAlarms, onCheckedChange = null)
-            }
-            Column {
-                Text(
-                    pluralStringResource(R.plurals.organizer_heartbeat, state.heartbeatMinutes, state.heartbeatMinutes),
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                Text(stringResource(R.string.organizer_heartbeat_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                val range = EventInfo.HEARTBEAT_MINUTES
-                val name = stringResource(R.string.history_network)
-                val value = pluralStringResource(R.plurals.organizer_heartbeat_value, state.heartbeatMinutes, state.heartbeatMinutes)
-                Slider(
-                    modifier = Modifier.semantics {
-                        contentDescription = name
-                        stateDescription = value
-                    },
-                    value = state.heartbeatMinutes.toFloat(),
-                    onValueChange = { viewModel.setHeartbeatMinutes(it.roundToInt()) },
-                    valueRange = range.first.toFloat()..range.last.toFloat(),
-                    steps = range.last - range.first - 1,
-                )
-            }
-            SectionHeader(stringResource(R.string.organizer_zones))
-            // The input sits above the list, so adding zones never moves it.
-            Row(Modifier.bringIntoViewRequester(zonesArea), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                val add = {
-                    zoneProblem = viewModel.addZone(zoneInput)
-                    if (zoneProblem == null) zoneInput = ""
-                }
-                OutlinedTextField(
-                    value = zoneInput,
-                    onValueChange = {
-                        zoneInput = it.take(EventInfo.MAX_NEW_ZONE_LENGTH)
-                        zoneProblem = null
-                    },
-                    label = { Text(stringResource(R.string.organizer_add_zone)) },
-                    isError = zoneProblem != null || zonesError != null,
-                    supportingText = {
-                        Text(
-                            zoneProblem?.let { zoneProblemText(it) }
-                                ?: zonesError?.let { errorText(it) }
-                                ?: pluralStringResource(R.plurals.organizer_zone_count, EventInfo.MAX_NEW_ZONE_LENGTH, state.zones.size, EventInfo.MAX_NEW_ZONES, EventInfo.MAX_NEW_ZONE_LENGTH),
-                        )
-                    },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { add() }),
-                    modifier = Modifier.weight(1f).focusRequester(zonesFocus),
-                )
-                Button(onClick = add, enabled = state.zones.size < EventInfo.MAX_NEW_ZONES, modifier = Modifier.padding(top = 8.dp)) { Text(stringResource(R.string.organizer_add)) }
-            }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                state.zones.forEach { z ->
-                    InputChip(
-                        selected = false,
-                        onClick = { viewModel.removeZone(z) },
-                        label = { Text(z) },
-                        trailingIcon = {
-                            Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.organizer_remove_zone, z))
-                        },
+                if (!low) Text(stringResource(steps[page].title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
+                when (steps[page]) {
+                    NewEventStep.EVENT -> EventStep(
+                        state = state,
+                        viewModel = viewModel,
+                        end = end,
+                        nameError = shown(NewEventError.NAME_MISSING, NewEventError.NAME_TOO_LONG)?.let { errorText(it) },
+                        endError = shown(NewEventError.END_IN_PAST, NewEventError.TOO_LONG)?.let { errorText(it) },
+                        nameTarget = nameTarget,
+                        endTarget = endTarget,
+                        onPickDate = { pickDate = true },
+                        onPickTime = { pickTime = true },
                     )
+                    NewEventStep.ZONES -> ZonesStep(
+                        state = state,
+                        viewModel = viewModel,
+                        input = zoneInput,
+                        onInput = {
+                            zoneInput = it.take(EventInfo.MAX_NEW_ZONE_LENGTH)
+                            zoneProblem = null
+                        },
+                        onAdd = addZone,
+                        problem = zoneProblem?.let { zoneProblemText(it) } ?: shown(NewEventError.NO_ZONES)?.let { errorText(it) },
+                        target = zonesTarget,
+                    )
+                    NewEventStep.TEAM -> TeamStep(state, viewModel)
                 }
             }
-            SectionHeader(stringResource(R.string.organizer_help_point))
-            Text(stringResource(R.string.organizer_help_point_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            ChoiceChips(
-                options = state.zones + null,
-                selected = state.helpPoint,
-                label = { it ?: stringResource(R.string.organizer_help_point_none) },
-                onSelect = viewModel::setHelpPoint,
-                modifier = Modifier.fillMaxWidth(),
-            )
         }
     }
 
     if (pickDate) {
         val range = remember { viewModel.endDates(zone) }
-        val window = LocalWindowInfo.current.containerDpSize
         val sideways = window.width > window.height
         val dateState = rememberDatePickerState(
             initialSelectedDateMillis = end.toLocalDate().atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
@@ -461,6 +386,265 @@ fun NewEventScreen(viewModel: NewEventViewModel, deviceSecure: () -> Boolean, on
             },
             dismissButton = { TextButton(onClick = { pickTime = false }) { Text(stringResource(R.string.bulb_confirm_cancel)) } },
         ) { TimePicker(state = timeState) }
+    }
+}
+
+/** A heading with its [hint] right below and the [content] they are about. */
+@Composable
+private fun Section(title: String, hint: @Composable () -> Unit, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column {
+            SectionHeader(title)
+            hint()
+        }
+        content()
+    }
+}
+
+@Composable
+private fun Hint(text: String, modifier: Modifier = Modifier) {
+    Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = modifier)
+}
+
+@Composable
+private fun EventStep(
+    state: NewEventState,
+    viewModel: NewEventViewModel,
+    end: ZonedDateTime,
+    nameError: String?,
+    endError: String?,
+    nameTarget: Target,
+    endTarget: Target,
+    onPickDate: () -> Unit,
+    onPickTime: () -> Unit,
+) {
+    OutlinedTextField(
+        value = state.name,
+        onValueChange = viewModel::setName,
+        label = { Text(stringResource(R.string.organizer_name)) },
+        isError = nameError != null,
+        supportingText = nameError?.let { { Text(it) } },
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth().bringIntoViewRequester(nameTarget.area).focusRequester(nameTarget.focus),
+    )
+    Section(
+        stringResource(R.string.organizer_end),
+        hint = { Hint(pluralStringResource(R.plurals.organizer_expiry, EXPIRY_HOURS, EXPIRY_HOURS)) },
+        modifier = Modifier.bringIntoViewRequester(endTarget.area),
+    ) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(
+                onClick = onPickDate,
+                // Focusable also by touch, so a failed tap can move the focus here.
+                modifier = Modifier.focusRequester(endTarget.focus).focusProperties { canFocus = true }.semantics { if (endError != null) error(endError) },
+            ) {
+                Text(end.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)))
+            }
+            OutlinedButton(onClick = onPickTime) { Text(end.format(fairylight.sunken.dev.ui.team.CLOCK_24H)) }
+        }
+        if (endError != null) Text(endError, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+    }
+    // Both can be on. At least one stays on: the last one keeps its selected look, and switching it off only says so.
+    var triedNoIdentity by rememberSaveable { mutableStateOf(false) }
+    val pickIdentity = { identity: GuestIdentity? ->
+        triedNoIdentity = identity == null
+        identity?.let(viewModel::setIdentity)
+    }
+    Section(
+        stringResource(R.string.organizer_identity),
+        hint = {
+            Hint(
+                stringResource(if (triedNoIdentity) R.string.organizer_identity_one_on else R.string.organizer_identity_hint),
+                Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        },
+    ) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val name = state.identity.allowsName
+            val number = state.identity.allowsNumber
+            IdentityChip(stringResource(R.string.identity_name), name) { pickIdentity(GuestIdentity.of(name = !name, number = number)) }
+            IdentityChip(stringResource(R.string.identity_wrist_number), number) { pickIdentity(GuestIdentity.of(name = name, number = !number)) }
+        }
+    }
+}
+
+@Composable
+private fun IdentityChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = { Text(label) },
+        leadingIcon = if (selected) ({ Icon(Icons.Filled.Check, contentDescription = null) }) else null,
+    )
+}
+
+/** The help point comes first: with many zones it would be out of sight below them. */
+@Composable
+private fun ZonesStep(state: NewEventState, viewModel: NewEventViewModel, input: String, onInput: (String) -> Unit, onAdd: () -> Unit, problem: String?, target: Target) {
+    Section(stringResource(R.string.organizer_help_point), hint = { Hint(stringResource(R.string.organizer_help_point_hint)) }) {
+        HelpPointField(state.zones, state.helpPoint, viewModel::setHelpPoint)
+    }
+    Column {
+        SectionHeader(stringResource(R.string.organizer_zones))
+        // The input sits above the list, so adding zones never moves it.
+        Row(Modifier.bringIntoViewRequester(target.area), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(
+                value = input,
+                onValueChange = onInput,
+                label = { Text(stringResource(R.string.organizer_add_zone)) },
+                isError = problem != null,
+                supportingText = {
+                    Text(problem ?: pluralStringResource(R.plurals.organizer_zone_count, EventInfo.MAX_NEW_ZONE_LENGTH, state.zones.size, EventInfo.MAX_NEW_ZONES, EventInfo.MAX_NEW_ZONE_LENGTH))
+                },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { onAdd() }),
+                modifier = Modifier.weight(1f).focusRequester(target.focus),
+            )
+            Button(onClick = onAdd, enabled = state.zones.size < EventInfo.MAX_NEW_ZONES, modifier = Modifier.padding(top = 12.dp)) { Text(stringResource(R.string.organizer_add)) }
+        }
+        Spacer(Modifier.height(8.dp))
+        state.zones.forEach { zone ->
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(zone, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                IconButton(onClick = { viewModel.removeZone(zone) }) {
+                    Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.organizer_remove_zone, zone))
+                }
+            }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun HelpPointField(zones: List<String>, helpPoint: String?, onSelect: (String?) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val none = stringResource(R.string.organizer_help_point_none)
+    ExposedDropdownMenuBox(expanded = open, onExpandedChange = { open = it }) {
+        OutlinedTextField(
+            value = helpPoint ?: none,
+            onValueChange = {},
+            readOnly = true,
+            singleLine = true,
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = open) },
+            modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
+        )
+        ExposedDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            (zones + null).forEach { zone ->
+                DropdownMenuItem(
+                    text = { Text(zone ?: none) },
+                    onClick = {
+                        open = false
+                        onSelect(zone)
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TeamStep(state: NewEventState, viewModel: NewEventViewModel) {
+    Section(stringResource(R.string.organizer_ring), hint = { Hint(stringResource(state.ring.hint)) }) {
+        RingChoice(state.ring, viewModel::setRing)
+    }
+    SwitchRow(R.string.organizer_public_alerts, R.string.organizer_public_alerts_hint, state.publicAlerts, viewModel::setPublicAlerts)
+    SwitchRow(R.string.organizer_team_chat, R.string.organizer_team_chat_hint, state.teamChat, viewModel::setTeamChat)
+    SwitchRow(R.string.organizer_missing_persons, R.string.organizer_missing_persons_hint, state.missingPersons, viewModel::setMissingPersons)
+    var more by rememberSaveable { mutableStateOf(false) }
+    Column {
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button) { more = !more }.semantics {
+                if (more) collapse { more = false; true } else expand { more = true; true }
+            },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(stringResource(R.string.organizer_more), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
+            Icon(if (more) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+        }
+    }
+    if (more) MoreOptions(state, viewModel)
+}
+
+private val AlertRing.label: Int
+    get() = when (this) {
+        AlertRing.SILENT -> R.string.organizer_ring_silent
+        AlertRing.PERSONAL -> R.string.organizer_ring_personal
+        AlertRing.LOUD -> R.string.organizer_ring_loud
+    }
+
+private val AlertRing.hint: Int
+    get() = when (this) {
+        AlertRing.SILENT -> R.string.organizer_ring_silent_hint
+        AlertRing.PERSONAL -> R.string.organizer_ring_personal_hint
+        AlertRing.LOUD -> R.string.organizer_ring_loud_hint
+    }
+
+/** One bar of three; with large text, where the bar would break the words, pills that wrap. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun RingChoice(ring: AlertRing, onSelect: (AlertRing) -> Unit) {
+    if (LocalDensity.current.fontScale > 1.1f) {
+        ChoiceChips(AlertRing.entries, ring, label = { stringResource(it.label) }, onSelect = onSelect)
+        return
+    }
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+        AlertRing.entries.forEachIndexed { index, choice ->
+            SegmentedButton(
+                selected = choice == ring,
+                onClick = { onSelect(choice) },
+                shape = SegmentedButtonDefaults.itemShape(index, AlertRing.entries.size),
+                icon = {},
+            ) { Text(stringResource(choice.label)) }
+        }
+    }
+}
+
+@Composable
+private fun SwitchRow(title: Int, hint: Int, checked: Boolean, onChange: (Boolean) -> Unit, enabled: Boolean = true) {
+    Row(
+        Modifier.fillMaxWidth().toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onChange),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(Modifier.weight(1f).alpha(if (enabled) 1f else 0.38f)) {
+            Text(stringResource(title), style = MaterialTheme.typography.titleMedium)
+            Hint(stringResource(hint))
+        }
+        Switch(checked = checked, enabled = enabled, onCheckedChange = null)
+    }
+}
+
+@Composable
+private fun MoreOptions(state: NewEventState, viewModel: NewEventViewModel) {
+    val view = remember { BringIntoViewRequester() }
+    LaunchedEffect(Unit) { view.bringIntoView() }
+    Column(Modifier.bringIntoViewRequester(view), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        SwitchRow(R.string.organizer_reporter_zone, R.string.organizer_reporter_zone_hint, state.reporterPicksZone, viewModel::setReporterPicksZone)
+        // Greyed out while alerts are silent: there is no sound to choose then.
+        SwitchRow(
+            R.string.organizer_default_alarm_sound, R.string.organizer_default_alarm_sound_hint,
+            checked = state.defaultAlarmSound && !state.silentAlarms, onChange = viewModel::setDefaultAlarmSound, enabled = !state.silentAlarms,
+        )
+        Column {
+            Text(pluralStringResource(R.plurals.organizer_heartbeat, state.heartbeatMinutes, state.heartbeatMinutes), style = MaterialTheme.typography.titleMedium)
+            Hint(stringResource(R.string.organizer_heartbeat_hint))
+            val range = EventInfo.HEARTBEAT_MINUTES
+            val name = stringResource(R.string.history_network)
+            val value = pluralStringResource(R.plurals.organizer_heartbeat_value, state.heartbeatMinutes, state.heartbeatMinutes)
+            Slider(
+                modifier = Modifier.semantics {
+                    contentDescription = name
+                    stateDescription = value
+                },
+                value = state.heartbeatMinutes.toFloat(),
+                onValueChange = { viewModel.setHeartbeatMinutes(it.roundToInt()) },
+                valueRange = range.first.toFloat()..range.last.toFloat(),
+                steps = range.last - range.first - 1,
+            )
+        }
     }
 }
 

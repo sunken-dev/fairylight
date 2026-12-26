@@ -20,6 +20,9 @@ import java.time.ZoneId
 
 enum class NewEventError { NAME_MISSING, NAME_TOO_LONG, END_IN_PAST, TOO_LONG, NO_ZONES, NO_SCREEN_LOCK, NOT_SAVED }
 
+/** The organizer's rule how team phones ring: only vibrating, as each phone is set, or all at full volume. */
+enum class AlertRing { SILENT, PERSONAL, LOUD }
+
 enum class ZoneProblem { BLANK, DUPLICATE, TOO_LONG, TOO_MANY }
 
 data class NewEventState(
@@ -34,7 +37,7 @@ data class NewEventState(
     val teamChat: Boolean = true,
     val missingPersons: Boolean = true,
     val silentAlarms: Boolean = false,
-    /** Excludes [silentAlarms]: switching one on switches the other off. */
+    /** Never together with [silentAlarms]; see [ring]. */
     val loudAlarms: Boolean = false,
     val defaultAlarmSound: Boolean = false,
     val heartbeatMinutes: Int = EventInfo.DEFAULT_HEARTBEAT_MINUTES,
@@ -43,6 +46,7 @@ data class NewEventState(
     /** The organizer chose "none" on purpose, so adding a zone does not pick one for them. */
     val helpPointNone: Boolean = false,
 ) {
+    val ring: AlertRing get() = if (silentAlarms) AlertRing.SILENT else if (loudAlarms) AlertRing.LOUD else AlertRing.PERSONAL
     val expiresAtMillis: Long get() = EventRules.defaultExpiry(endMillis)
 }
 
@@ -108,9 +112,7 @@ class NewEventViewModel(
 
     fun setMissingPersons(on: Boolean) = change { it.copy(missingPersons = on) }
 
-    fun setSilentAlarms(on: Boolean) = change { it.copy(silentAlarms = on, loudAlarms = it.loudAlarms && !on) }
-
-    fun setLoudAlarms(on: Boolean) = change { it.copy(loudAlarms = on, silentAlarms = it.silentAlarms && !on) }
+    fun setRing(ring: AlertRing) = change { it.copy(silentAlarms = ring == AlertRing.SILENT, loudAlarms = ring == AlertRing.LOUD) }
 
     fun setDefaultAlarmSound(on: Boolean) = change { it.copy(defaultAlarmSound = on) }
 

@@ -35,6 +35,8 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertTrue
+import androidx.compose.ui.test.assertCountEquals
+import fairylight.sunken.dev.R
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -50,11 +52,20 @@ class NewEventScreenTest {
         return NewEventViewModel(EventRepository(EventStore(null, aead)) { now }, wallClock = { now }, defaultZones = zones, defaultEnd = end)
     }
 
+    /** Turns to the given step (1 to 3) with "Next". */
+    private fun toStep(step: Int) = repeat(step - 1) { rule.onNodeWithText("Next").performClick() }
+
+    private fun show(vm: NewEventViewModel, deviceSecure: Boolean = true) =
+        rule.setContent { FairylightTheme { NewEventScreen(vm, deviceSecure = { deviceSecure }, onCreated = {}, onBack = {}) } }
+
     @Test
     @org.robolectric.annotation.Config(qualifiers = "w360dp-h640dp")
     fun create_without_zones_shows_the_problem_at_the_zones() {
-        val vm = newViewModel(zones = emptyList())
+        val vm = newViewModel()
         rule.setContent { FairylightTheme { NewEventScreen(vm, deviceSecure = { true }, onCreated = {}, onBack = {}) } }
+        toStep(3)
+        vm.removeZone("Meeting point")
+        vm.removeZone("Bar")
 
         rule.onNodeWithText("Create event").performClick()
 
@@ -64,9 +75,10 @@ class NewEventScreenTest {
     @Test
     @org.robolectric.annotation.Config(qualifiers = "w360dp-h640dp")
     fun create_with_an_end_in_the_past_shows_the_problem_at_the_end_and_scrolls_back_to_it() {
-        val vm = newViewModel(now = 10 * 3_600_000L, end = 3_600_000L)
+        val vm = newViewModel()
         rule.setContent { FairylightTheme { NewEventScreen(vm, deviceSecure = { true }, onCreated = {}, onBack = {}) } }
-        rule.onNodeWithText("New zone").performScrollTo()
+        toStep(3)
+        vm.setEnd(-1L)
 
         rule.onNodeWithText("Create event").performClick()
 
@@ -77,8 +89,9 @@ class NewEventScreenTest {
     @org.robolectric.annotation.Config(qualifiers = "w360dp-h640dp")
     fun create_without_a_name_marks_the_name() {
         val vm = newViewModel()
-        vm.setName("")
         rule.setContent { FairylightTheme { NewEventScreen(vm, deviceSecure = { true }, onCreated = {}, onBack = {}) } }
+        toStep(3)
+        vm.setName("")
 
         rule.onNodeWithText("Create event").performClick()
 
@@ -90,6 +103,7 @@ class NewEventScreenTest {
     fun create_without_a_screen_lock_says_so_next_to_the_button() {
         val vm = newViewModel()
         rule.setContent { FairylightTheme { NewEventScreen(vm, deviceSecure = { false }, onCreated = {}, onBack = {}) } }
+        toStep(3)
 
         rule.onNodeWithText("Create event").performClick()
 
@@ -100,8 +114,9 @@ class NewEventScreenTest {
     @org.robolectric.annotation.Config(qualifiers = "w360dp-h640dp")
     fun a_failed_create_moves_the_focus_to_the_missing_name() {
         val vm = newViewModel()
-        vm.setName("")
         rule.setContent { FairylightTheme { NewEventScreen(vm, deviceSecure = { true }, onCreated = {}, onBack = {}) } }
+        toStep(3)
+        vm.setName("")
 
         rule.onNodeWithText("Create event").performClick()
 
@@ -111,8 +126,10 @@ class NewEventScreenTest {
     @Test
     @org.robolectric.annotation.Config(qualifiers = "w360dp-h640dp")
     fun a_failed_create_moves_the_focus_to_the_end_in_the_past_and_names_the_problem_there() {
-        val vm = newViewModel(now = 10 * 3_600_000L, end = 3_600_000L)
+        val vm = newViewModel()
         rule.setContent { FairylightTheme { NewEventScreen(vm, deviceSecure = { true }, onCreated = {}, onBack = {}) } }
+        toStep(3)
+        vm.setEnd(-1L)
 
         rule.onNodeWithText("Create event").performClick()
 
@@ -122,8 +139,11 @@ class NewEventScreenTest {
     @Test
     @org.robolectric.annotation.Config(qualifiers = "w360dp-h640dp")
     fun a_failed_create_moves_the_focus_to_the_zones_when_there_are_none() {
-        val vm = newViewModel(zones = emptyList())
+        val vm = newViewModel()
         rule.setContent { FairylightTheme { NewEventScreen(vm, deviceSecure = { true }, onCreated = {}, onBack = {}) } }
+        toStep(3)
+        vm.removeZone("Meeting point")
+        vm.removeZone("Bar")
 
         rule.onNodeWithText("Create event").performClick()
 
@@ -134,6 +154,7 @@ class NewEventScreenTest {
     fun the_problem_next_to_the_button_is_announced_by_the_live_region_that_was_already_there() {
         val vm = newViewModel()
         rule.setContent { FairylightTheme { NewEventScreen(vm, deviceSecure = { false }, onCreated = {}, onBack = {}) } }
+        toStep(3)
         val regions = rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion)).fetchSemanticsNodes().map { it.id }
 
         rule.onNodeWithText("Create event").performClick()
@@ -146,6 +167,7 @@ class NewEventScreenTest {
     fun the_problem_next_to_the_button_is_announced_without_the_button() {
         val vm = newViewModel()
         rule.setContent { FairylightTheme { NewEventScreen(vm, deviceSecure = { false }, onCreated = {}, onBack = {}) } }
+        toStep(3)
 
         rule.onNodeWithText("Create event").performClick()
 
@@ -191,27 +213,34 @@ class NewEventScreenTest {
         }
 
         org.junit.Assert.assertEquals(scheme!!.primary, colorOf("Event ends"))
-        org.junit.Assert.assertEquals(scheme!!.primary, colorOf("Zones"))
-        org.junit.Assert.assertEquals(scheme!!.onSurfaceVariant, colorOf("Otherwise a report gets the reporter's last zone."))
         org.junit.Assert.assertEquals(scheme!!.onSurfaceVariant, colorOf("Optional. Only the team can read it."))
+        toStep(2)
+        org.junit.Assert.assertEquals(scheme!!.primary, colorOf("Zones"))
+        toStep(2)
+        org.junit.Assert.assertEquals(scheme!!.onSurfaceVariant, colorOf("The team can report missing people."))
     }
 
     @Test
-    fun says_that_the_codes_last_beyond_the_party_end_and_why() {
+    fun says_under_the_end_that_the_codes_last_beyond_it() {
         val aead = KeysetHandle.generateNew(PredefinedAeadParameters.AES256_GCM, EventKeys.config).getPrimitive(EventKeys.config, Aead::class.java)
         val vm = NewEventViewModel(EventRepository(EventStore(null, aead)) { 0L }, wallClock = { 0L }, defaultZones = listOf("Meeting point", "Bar", "Main room"), defaultEnd = 3_600_000L)
         rule.setContent { FairylightTheme { NewEventScreen(vm, deviceSecure = { true }, onCreated = {}, onBack = {}) } }
-        rule.onNodeWithText("keeps working 4 hours after the event ends", substring = true).performScrollTo()
+        rule.onNodeWithText("Codes work till 4 hours after the event.", substring = true).performScrollTo()
     }
 
     @Test
-    fun loud_alarms_switch_off_silent_ones() {
+    fun team_phones_ring_silent_personal_or_loud() {
         val aead = KeysetHandle.generateNew(PredefinedAeadParameters.AES256_GCM, EventKeys.config).getPrimitive(EventKeys.config, Aead::class.java)
         val vm = NewEventViewModel(EventRepository(EventStore(null, aead)) { 0L }, wallClock = { 0L }, defaultZones = listOf("Meeting point", "Bar", "Main room"), defaultEnd = 3_600_000L)
         rule.setContent { FairylightTheme { NewEventScreen(vm, deviceSecure = { true }, onCreated = {}, onBack = {}) } }
-        rule.onNodeWithText("Silent alerts").performScrollTo().performClick()
-        rule.onNodeWithText("Phones ring at full volume, even in silent mode.").performScrollTo()
-        rule.onNodeWithText("Loud alerts").performScrollTo().performClick()
+        toStep(3)
+        rule.onNodeWithText("Personal").assertIsSelected()
+        rule.onNodeWithText("Each phone's own setting, else loud.").assertExists()
+        rule.onNodeWithText("Silent").performClick().assertIsSelected()
+        rule.onNodeWithText("Phones only vibrate.").assertExists()
+        org.junit.Assert.assertEquals(true, vm.state.value.silentAlarms)
+        rule.onNodeWithText("Loud").performClick().assertIsSelected()
+        rule.onNodeWithText("Full volume, even in silent mode.").assertExists()
         org.junit.Assert.assertEquals(false, vm.state.value.silentAlarms)
         org.junit.Assert.assertEquals(true, vm.state.value.loudAlarms)
     }
@@ -221,8 +250,9 @@ class NewEventScreenTest {
         val aead = KeysetHandle.generateNew(PredefinedAeadParameters.AES256_GCM, EventKeys.config).getPrimitive(EventKeys.config, Aead::class.java)
         val vm = NewEventViewModel(EventRepository(EventStore(null, aead)) { 0L }, wallClock = { 0L }, defaultZones = listOf("Meeting point", "Bar", "Main room"), defaultEnd = 3_600_000L)
         rule.setContent { FairylightTheme { NewEventScreen(vm, deviceSecure = { true }, onCreated = {}, onBack = {}) } }
+        toStep(3)
         val row = hasText("Missing persons") and SemanticsMatcher.expectValue(SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Switch)
-        rule.onNodeWithText("Team phones can report missing people.").performScrollTo()
+        rule.onNodeWithText("The team can report missing people.").performScrollTo()
         rule.onNode(row).assertIsOn().performClick()
         rule.onNode(row).assertIsOff()
         org.junit.Assert.assertEquals(false, vm.state.value.missingPersons)
@@ -233,6 +263,8 @@ class NewEventScreenTest {
         val aead = KeysetHandle.generateNew(PredefinedAeadParameters.AES256_GCM, EventKeys.config).getPrimitive(EventKeys.config, Aead::class.java)
         val vm = NewEventViewModel(EventRepository(EventStore(null, aead)) { 0L }, wallClock = { 0L }, defaultZones = listOf("Meeting point", "Bar", "Main room"), defaultEnd = 3_600_000L)
         rule.setContent { FairylightTheme { NewEventScreen(vm, deviceSecure = { true }, onCreated = {}, onBack = {}) } }
+        toStep(3)
+        rule.onNodeWithText("More options").performScrollTo().performClick()
         rule.onNodeWithText("Network report every 5 min").performScrollTo()
         rule.onNodeWithText("Shorter uses more battery. 5 min fits most.").performScrollTo()
         vm.setHeartbeatMinutes(2)
@@ -248,8 +280,9 @@ class NewEventScreenTest {
         val vm = NewEventViewModel(EventRepository(EventStore(null, aead)) { 0L }, wallClock = { 0L }, defaultZones = listOf("Meeting point", "Bar", "Main room"), defaultEnd = 3_600_000L)
         repeat(EventInfo.MAX_NEW_ZONES - vm.state.value.zones.size) { vm.addZone("Zone $it") }
         rule.setContent { FairylightTheme { NewEventScreen(vm, deviceSecure = { true }, onCreated = {}, onBack = {}) } }
+        toStep(2)
 
-        rule.onNodeWithText("Zones: ${EventInfo.MAX_NEW_ZONES} / ${EventInfo.MAX_NEW_ZONES} · max. ${EventInfo.MAX_NEW_ZONE_LENGTH} characters").performScrollTo()
+        rule.onNodeWithText("${EventInfo.MAX_NEW_ZONES} / ${EventInfo.MAX_NEW_ZONES} · max. ${EventInfo.MAX_NEW_ZONE_LENGTH} characters").performScrollTo()
         rule.onNodeWithText("New zone").performTextInput("One more")
         rule.onNodeWithText("New zone").performImeAction()
 
@@ -263,7 +296,7 @@ class NewEventScreenTest {
         vm.setName("x".repeat(EventInfo.MAX_NAME_LENGTH + 1))
         rule.setContent { FairylightTheme { NewEventScreen(vm, deviceSecure = { true }, onCreated = {}, onBack = {}) } }
 
-        rule.onNodeWithText("Create event").performClick()
+        rule.onNodeWithText("Next").performClick()
 
         rule.onNodeWithText("The name can have at most ${EventInfo.MAX_NAME_LENGTH} characters.").performScrollTo()
     }
@@ -284,9 +317,11 @@ class NewEventScreenTest {
         val vm = NewEventViewModel(EventRepository(EventStore(null, aead)) { 0L }, wallClock = { 0L }, defaultZones = listOf("Bar"), defaultEnd = 3_600_000L)
 
         rule.setContent { FairylightTheme { NewEventScreen(vm, deviceSecure = { true }, onCreated = {}, onBack = {}) } }
+        toStep(3)
+        rule.onNodeWithText("More options").performScrollTo().performClick()
 
         rule.onNodeWithText("Reporters can change the zone").performScrollTo()
-        rule.onNodeWithText("Otherwise a report gets the reporter's last zone.").performScrollTo()
+        rule.onNodeWithText("Otherwise their last zone is used.").performScrollTo()
     }
 
     @Test
@@ -294,14 +329,15 @@ class NewEventScreenTest {
         val vm = newViewModel(zones = listOf("Meeting point", "Bar"))
         vm.setHelpPoint("Bar")
         rule.setContent { FairylightTheme { NewEventScreen(vm, deviceSecure = { true }, onCreated = {}, onBack = {}) } }
-        rule.onNodeWithText("Guests are told to go here when the team cannot be reached or does not answer.", substring = true).performScrollTo()
-        val helpPoint = { name: String -> hasText(name) and SemanticsMatcher.expectValue(SemanticsProperties.Role, androidx.compose.ui.semantics.Role.RadioButton) }
+        toStep(2)
+        rule.onNodeWithText("No answer? Guests go here. Keep it staffed.").assertIsDisplayed()
 
-        rule.onNode(helpPoint("Bar")).performScrollTo().assertIsSelected()
-        rule.onNode(helpPoint("None")).performScrollTo().performClick()
+        rule.onNode(hasSetTextAction().not() and hasText("Bar") and hasClickAction()).performClick()
+        rule.onAllNodes(hasText("Meeting point") and hasAnyAncestor(androidx.compose.ui.test.isPopup())).assertCountEquals(1)
+        rule.onNode(hasText("None") and hasAnyAncestor(androidx.compose.ui.test.isPopup())).performClick()
 
         org.junit.Assert.assertEquals(null, vm.state.value.helpPoint)
-        rule.onNode(helpPoint("None")).assertIsSelected()
+        rule.onNode(hasText("None") and hasClickAction()).assertIsDisplayed()
     }
 
     private fun openEndPicker(button: SemanticsMatcher, end: Long = 3_600_000L, now: Long = 0L) {
@@ -412,5 +448,170 @@ class NewEventScreenTest {
             assertInside(rule.onNode(hasContentDescription(part, substring = part.startsWith("Select"))).assertIsDisplayed().getBoundsInRoot(), dialog, part)
         }
         assertInside(rule.onNode(hasText("OK") and hasAnyAncestor(isDialog())).assertIsDisplayed().getBoundsInRoot(), dialog, "OK")
+    }
+
+    @Test
+    fun the_steps_follow_each_other_and_only_the_last_one_creates() {
+        show(newViewModel())
+
+        rule.onNodeWithText("Step 1 of 3").assertIsDisplayed()
+        rule.onNodeWithText("What and until when?").assertIsDisplayed()
+        rule.onNodeWithText("Create event").assertDoesNotExist()
+        rule.onNodeWithText("Next").performClick()
+        rule.onNodeWithText("Step 2 of 3").assertIsDisplayed()
+        rule.onNodeWithText("Where can people be?").assertIsDisplayed()
+        rule.onNodeWithText("Next").performClick()
+        rule.onNodeWithText("Step 3 of 3").assertIsDisplayed()
+        rule.onNodeWithText("How does the team work?").assertIsDisplayed()
+        rule.onNodeWithText("Create event").assertIsDisplayed()
+        rule.onNodeWithText("Next").assertDoesNotExist()
+    }
+
+    @Test
+    fun back_turns_to_the_step_before_and_leaves_only_from_the_first() {
+        val vm = newViewModel()
+        var left = 0
+        lateinit var system: androidx.activity.OnBackPressedDispatcher
+        rule.setContent {
+            system = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current!!.onBackPressedDispatcher
+            FairylightTheme { NewEventScreen(vm, deviceSecure = { true }, onCreated = {}, onBack = { left++ }) }
+        }
+        toStep(3)
+
+        rule.onNode(hasContentDescription("Back")).performClick()
+        rule.onNodeWithText("Step 2 of 3").assertIsDisplayed()
+        rule.runOnUiThread { system.onBackPressed() }
+        rule.onNodeWithText("Step 1 of 3").assertIsDisplayed()
+        org.junit.Assert.assertEquals(0, left)
+
+        rule.onNode(hasContentDescription("Back")).performClick()
+        org.junit.Assert.assertEquals(1, left)
+    }
+
+    @Test
+    fun next_stays_on_a_step_with_a_problem_and_names_it_there() {
+        val vm = newViewModel()
+        vm.setName("")
+        show(vm)
+        rule.onNodeWithText("Give the event a name.").assertDoesNotExist()
+
+        rule.onNodeWithText("Next").performClick()
+
+        rule.onNodeWithText("Step 1 of 3").assertIsDisplayed()
+        rule.onNodeWithText("Give the event a name.").assertIsDisplayed()
+        rule.onNode(isFocused()).assert(hasText("Event name"))
+    }
+
+    @Test
+    fun a_zone_typed_but_not_added_is_added_by_next() {
+        val vm = newViewModel()
+        show(vm)
+        toStep(2)
+        rule.onNodeWithText("New zone").performTextInput("Garden")
+
+        rule.onNodeWithText("Next").performClick()
+
+        org.junit.Assert.assertEquals(listOf("Meeting point", "Bar", "Garden"), vm.state.value.zones)
+        rule.onNodeWithText("Step 3 of 3").assertIsDisplayed()
+    }
+
+    @Test
+    fun a_typed_zone_that_cannot_be_added_keeps_the_step_and_says_why() {
+        show(newViewModel())
+        toStep(2)
+        rule.onNodeWithText("New zone").performTextInput("bar")
+
+        rule.onNodeWithText("Next").performClick()
+
+        rule.onNodeWithText("Step 2 of 3").assertIsDisplayed()
+        rule.onNodeWithText("This zone already exists.").assertIsDisplayed()
+    }
+
+    @Test
+    @org.robolectric.annotation.Config(qualifiers = "w780dp-h360dp-land-xxhdpi")
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun held_sideways_the_question_and_the_step_count_share_the_title_row() {
+        show(newViewModel())
+        toStep(3)
+
+        val title = rule.onNodeWithText("How does the team work?").assertIsDisplayed().getBoundsInRoot()
+        val count = rule.onNodeWithText("Step 3 of 3").assertIsDisplayed().getBoundsInRoot()
+        assertTrue("$count beside $title", count.left >= title.right && count.top < title.bottom && count.bottom > title.top)
+        rule.onNodeWithText("New event").assertDoesNotExist()
+        assertInside(rule.onNodeWithText("Personal").getBoundsInRoot(), rule.onNode(androidx.compose.ui.test.isRoot()).getBoundsInRoot(), "Personal")
+        assertTrue("the ring choice is in full view", rule.onNodeWithText("Personal").getBoundsInRoot().bottom <= rule.onNodeWithText("Create event").getBoundsInRoot().top)
+    }
+
+    @Test
+    @org.robolectric.annotation.Config(qualifiers = "w780dp-h360dp-land-xxhdpi")
+    fun typing_held_sideways_leaves_the_room_of_the_title_row_to_the_field() {
+        rule.setContent { FairylightTheme { NewEventScreen(newViewModel(), deviceSecure = { true }, onCreated = {}, onBack = {}, keyboardOpen = true) } }
+
+        rule.onNodeWithText("Event name").assertIsDisplayed()
+        rule.onNodeWithText("What and until when?").assertDoesNotExist()
+        rule.onNode(hasContentDescription("Back")).assertDoesNotExist()
+    }
+
+    @Test
+    @org.robolectric.annotation.Config(qualifiers = "w360dp-h780dp-port-xxhdpi")
+    fun typing_upright_keeps_the_title_row() {
+        rule.setContent { FairylightTheme { NewEventScreen(newViewModel(), deviceSecure = { true }, onCreated = {}, onBack = {}, keyboardOpen = true) } }
+
+        rule.onNodeWithText("New event").assertIsDisplayed()
+    }
+
+    @Test
+    fun rare_options_wait_behind_more_options() {
+        val vm = newViewModel()
+        show(vm)
+        toStep(3)
+        rule.onNodeWithText("Messages to all guests").assertExists()
+        rule.onNodeWithText("Reporters can change the zone").assertDoesNotExist()
+
+        rule.onNodeWithText("More options").performScrollTo().performClick()
+
+        rule.onNodeWithText("Reporters can change the zone").performScrollTo().performClick()
+        rule.onNodeWithText("Use the Fairylight sound").assertExists()
+        rule.onNodeWithText("Network report every 5 min").assertExists()
+        org.junit.Assert.assertEquals(false, vm.state.value.reporterPicksZone)
+    }
+
+    @Test
+    @org.robolectric.annotation.Config(qualifiers = "en-w360dp-h780dp-xxhdpi")
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun every_subtitle_fits_on_one_line() = assertSubtitlesOnOneLine()
+
+    @Test
+    @org.robolectric.annotation.Config(qualifiers = "de-w360dp-h780dp-xxhdpi")
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun every_german_subtitle_fits_on_one_line() = assertSubtitlesOnOneLine()
+
+    private fun assertSubtitlesOnOneLine() {
+        val resources = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>().resources
+        fun text(id: Int) = resources.getString(id)
+        fun assertOneLine(text: String) {
+            val results = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+            rule.onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!.invoke(results)
+            org.junit.Assert.assertEquals(text, 1, results.single().lineCount)
+        }
+        show(newViewModel())
+        assertOneLine(resources.getQuantityString(R.plurals.organizer_expiry, 4, 4))
+        assertOneLine(text(R.string.organizer_identity_hint))
+        rule.onNodeWithText(text(R.string.action_next)).performClick()
+        assertOneLine(text(R.string.organizer_help_point_hint))
+        assertOneLine(resources.getQuantityString(R.plurals.organizer_zone_count, 20, 2, 20, 20))
+        rule.onNodeWithText(text(R.string.action_next)).performClick()
+        listOf(R.string.organizer_ring_silent, R.string.organizer_ring_loud, R.string.organizer_ring_personal).zip(
+            listOf(R.string.organizer_ring_silent_hint, R.string.organizer_ring_loud_hint, R.string.organizer_ring_personal_hint),
+        ).forEach { (choice, hint) ->
+            rule.onNodeWithText(text(choice)).performClick()
+            assertOneLine(text(choice))
+            assertOneLine(text(hint))
+        }
+        rule.onNodeWithText(text(R.string.organizer_more)).performClick()
+        listOf(
+            R.string.organizer_public_alerts_hint, R.string.organizer_team_chat_hint, R.string.organizer_missing_persons_hint,
+            R.string.organizer_reporter_zone_hint, R.string.organizer_default_alarm_sound_hint, R.string.organizer_heartbeat_hint,
+        ).forEach { assertOneLine(text(it)) }
     }
 }

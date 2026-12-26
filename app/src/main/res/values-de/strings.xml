@@ -118,6 +118,9 @@
     <string name="scan_no_screen_lock">Der Team-Modus braucht eine Displaysperre. Dann kann niemand ein verlorenes Handy nutzen.</string>
     <string name="scan_expired">Dieser Code ist abgelaufen.</string>
     <string name="organizer_new_event">Neue Veranstaltung</string>
+    <string name="organizer_step_event">Was und bis wann?</string>
+    <string name="organizer_step_zones">Wo können Leute sein?</string>
+    <string name="organizer_step_team">Wie arbeitet das Team?</string>
     <string name="organizer_name">Name der Veranstaltung</string>
     <string name="organizer_default_name">Party am %1$s</string>
     <string-array name="organizer_default_zones">
@@ -129,7 +132,7 @@
     <string name="organizer_end">Ende der Veranstaltung</string>
     <string name="organizer_zones">Zonen</string>
     <string name="organizer_help_point">Anlaufstelle</string>
-    <string name="organizer_help_point_hint">Hierhin sollen Gäste gehen, wenn das Team nicht erreichbar ist oder nicht antwortet. Dort sollte immer jemand vom Team sein.</string>
+    <string name="organizer_help_point_hint">Keine Antwort? Gäste kommen her. Besetzt halten.</string>
     <string name="organizer_help_point_none">Keine</string>
     <string name="organizer_remove_zone">Zone %1$s entfernen</string>
     <string name="organizer_add_zone">Neue Zone</string>
@@ -250,7 +253,7 @@
     <string name="settings_code">Code</string>
     <string name="settings_code_share">Mit Gästen oder dem Team teilen</string>
     <string name="scan_camera_title">Kamera benötigt</string>
-    <string name="organizer_identity">Was Gäste dem Team mitteilen können</string>
+    <string name="organizer_identity">So werden Gäste erkannt</string>
     <string name="organizer_identity_hint">Optional. Nur das Team kann es lesen.</string>
     <string name="organizer_identity_one_on">Eines davon bleibt an.</string>
     <string name="identity_wrist_number">Armbandnummer</string>
@@ -356,12 +359,12 @@
     <string name="zone_mark_near">Beacon in der Nähe</string>
     <string name="sighting_where_fixed">%1$s (deine letzte Zone)</string>
     <string name="organizer_reporter_zone">Meldende können die Zone ändern</string>
-    <string name="organizer_reporter_zone_hint">Sonst bekommt eine Meldung die letzte Zone der meldenden Person.</string>
+    <string name="organizer_reporter_zone_hint">Sonst gilt ihre letzte Zone.</string>
     <string name="organizer_public_alerts">Nachrichten an alle Gäste</string>
-    <string name="organizer_public_alerts_hint">Das Team kann auf allen Gäste-Handys eine Nachricht zeigen.</string>
+    <string name="organizer_public_alerts_hint">Erscheint auf allen Gäste-Handys.</string>
     <plurals name="organizer_zone_count">
-        <item quantity="one">Zonen: %1$d / %2$d · max. %3$d Zeichen</item>
-        <item quantity="other">Zonen: %1$d / %2$d · max. %3$d Zeichen</item>
+        <item quantity="one">%1$d / %2$d · max. %3$d Zeichen</item>
+        <item quantity="other">%1$d / %2$d · max. %3$d Zeichen</item>
     </plurals>
     <string name="team_tab_team">Team</string>
     <string name="team_free">Frei</string>
@@ -626,19 +629,23 @@
     <string name="network_legend_silent">Still</string>
     <string name="network_legend_broken">Verbindung unterbrochen</string>
     <string name="organizer_team_chat">Team-Chat</string>
-    <string name="organizer_team_chat_hint">Team-Handys können sich gegenseitig schreiben.</string>
+    <string name="organizer_team_chat_hint">Das Team kann sich schreiben.</string>
     <string name="organizer_missing_persons">Vermisste Personen</string>
-    <string name="organizer_missing_persons_hint">Team-Handys können vermisste Personen melden.</string>
+    <string name="organizer_missing_persons_hint">Das Team kann Vermisste melden.</string>
+    <string name="organizer_ring">So klingeln Team-Handys</string>
+    <string name="organizer_ring_silent">Lautlos</string>
+    <string name="organizer_ring_silent_hint">Handys vibrieren nur.</string>
+    <string name="organizer_ring_personal">Individuell</string>
+    <string name="organizer_ring_personal_hint">Wie am Handy eingestellt, sonst laut.</string>
+    <string name="organizer_ring_loud">Laut</string>
+    <string name="organizer_ring_loud_hint">Volle Lautstärke, auch im Lautlos-Modus.</string>
+    <string name="organizer_more">Weitere Optionen</string>
     <plurals name="organizer_expiry">
-        <item quantity="one">Der Code gilt noch %1$d Stunde nach dem Ende der Veranstaltung.</item>
-        <item quantity="other">Der Code gilt noch %1$d Stunden nach dem Ende der Veranstaltung.</item>
+        <item quantity="one">Codes gelten bis %1$d Stunde nach dem Ende.</item>
+        <item quantity="other">Codes gelten bis %1$d Stunden nach dem Ende.</item>
     </plurals>
-    <string name="organizer_silent_alarms">Stumme Alarme</string>
-    <string name="organizer_silent_alarms_hint">Handys vibrieren nur, statt zu klingeln.</string>
-    <string name="organizer_loud_alarms">Laute Alarme</string>
-    <string name="organizer_loud_alarms_hint">Handys klingeln mit voller Lautstärke, auch im Lautlos-Modus.</string>
     <string name="organizer_default_alarm_sound">Fairylight-Ton verwenden</string>
-    <string name="organizer_default_alarm_sound_hint">Handys klingeln mit dem eigenen Ton von Fairylight.</string>
+    <string name="organizer_default_alarm_sound_hint">Derselbe Ton auf jedem Handy.</string>
     <string name="alert_tone_app">Fairylight-Ton</string>
     <string name="alert_tone_app_play">Fairylight-Ton abspielen</string>
     <string name="alert_tone_app_stop">Fairylight-Ton stoppen</string>

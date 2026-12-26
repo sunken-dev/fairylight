@@ -540,15 +540,16 @@ A warning sign in a red circle and a refusal text, for example "This is not a Fa
 
 ### New event
 
-<img src="screen-map/new-event.webp" width="220" alt="New event screen"> <img src="screen-map/new-event-land.webp" width="440" alt="New event screen, held sideways">
+<img src="screen-map/new-event.webp" width="220" alt="New event, step 1: the event"> <img src="screen-map/new-event-zones.webp" width="220" alt="New event, step 2: zones"> <img src="screen-map/new-event-team.webp" width="220" alt="New event, step 3: the team"> <img src="screen-map/new-event-land.webp" width="440" alt="New event, step 1, held sideways">
 
-The form to create an event. It opens only while no event is joined.
+A guide in three steps to create an event: its name, end and how guests are identified; the help point and the zones; how the team works, with rare settings under "More options". It opens only while no event is joined.
 
 | Button or gesture | Leads to | Condition |
 |---|---|---|
-| "Create event" | [Event codes](#event-codes) | The inputs are valid and the phone has a screen lock; otherwise an error shows above the button |
+| "Next" or swiping | The next step | "Next" stays on a step with a problem and shows it |
+| "Create event" | [Event codes](#event-codes) | On the last step. With invalid inputs it turns to the first problem; without a screen lock an error shows above the button |
 | Date or time button under "Event ends" | [Date and time pickers](#date-and-time-pickers) |  |
-| Back arrow or system back | [Profile](#profile) |  |
+| Back arrow or system back | The step before, or [Profile](#profile) from the first step |  |
 
 #### Date and time pickers
 

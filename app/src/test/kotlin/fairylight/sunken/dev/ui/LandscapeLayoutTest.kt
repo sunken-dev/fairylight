@@ -170,12 +170,16 @@ class LandscapeLayoutTest {
     }
 
     @Test
-    fun the_new_event_form_scrolls_and_create_stays_in_reach() {
+    fun each_new_event_step_scrolls_and_its_button_stays_in_reach() {
         val aead = KeysetHandle.generateNew(PredefinedAeadParameters.AES256_GCM, EventKeys.config).getPrimitive(EventKeys.config, Aead::class.java)
         val vm = NewEventViewModel(EventRepository(EventStore(null, aead)) { 0L }, wallClock = { 0L }, defaultZones = listOf("Meeting point", "Bar"), defaultEnd = 3_600_000L)
         rule.setContent { FairylightTheme { NewEventScreen(vm, deviceSecure = { true }, onCreated = {}, onBack = {}) } }
 
-        rule.onNodeWithText("Create event").assertIsDisplayed()
+        rule.onNodeWithText("Wristband number").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Next").assertIsDisplayed().performClick()
         rule.onNodeWithText("New zone").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Next").assertIsDisplayed().performClick()
+        rule.onNodeWithText("More options").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Create event").assertIsDisplayed()
     }
 }

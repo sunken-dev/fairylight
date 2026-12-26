@@ -119,6 +119,9 @@
     <string name="scan_no_screen_lock">Team mode needs a screen lock. Then nobody else can use a lost phone.</string>
     <string name="scan_expired">This code has expired.</string>
     <string name="organizer_new_event">New event</string>
+    <string name="organizer_step_event">What and until when?</string>
+    <string name="organizer_step_zones">Where can people be?</string>
+    <string name="organizer_step_team">How does the team work?</string>
     <string name="organizer_name">Event name</string>
     <string name="organizer_default_name">Party on %1$s</string>
     <string-array name="organizer_default_zones">
@@ -130,7 +133,7 @@
     <string name="organizer_end">Event ends</string>
     <string name="organizer_zones">Zones</string>
     <string name="organizer_help_point">Help point</string>
-    <string name="organizer_help_point_hint">Guests are told to go here when the team cannot be reached or does not answer. Someone from the team should always be there.</string>
+    <string name="organizer_help_point_hint">No answer? Guests go here. Keep it staffed.</string>
     <string name="organizer_help_point_none">None</string>
     <string name="organizer_remove_zone">Remove zone %1$s</string>
     <string name="organizer_add_zone">New zone</string>
@@ -251,7 +254,7 @@
     <string name="settings_code">Code</string>
     <string name="settings_code_share">Share with guests or the team</string>
     <string name="scan_camera_title">Camera needed</string>
-    <string name="organizer_identity">What guests can tell the team</string>
+    <string name="organizer_identity">How guests are identified</string>
     <string name="organizer_identity_hint">Optional. Only the team can read it.</string>
     <string name="organizer_identity_one_on">One of them stays on.</string>
     <string name="identity_wrist_number">Wristband number</string>
@@ -358,12 +361,12 @@
     <string name="zone_mark_near">Beacon nearby</string>
     <string name="sighting_where_fixed">%1$s (your last zone)</string>
     <string name="organizer_reporter_zone">Reporters can change the zone</string>
-    <string name="organizer_reporter_zone_hint">Otherwise a report gets the reporter\'s last zone.</string>
+    <string name="organizer_reporter_zone_hint">Otherwise their last zone is used.</string>
     <string name="organizer_public_alerts">Messages to all guests</string>
-    <string name="organizer_public_alerts_hint">The team can show a message on every guest phone.</string>
+    <string name="organizer_public_alerts_hint">Shows on every guest phone.</string>
     <plurals name="organizer_zone_count">
-        <item quantity="one">Zones: %1$d / %2$d · max. %3$d character</item>
-        <item quantity="other">Zones: %1$d / %2$d · max. %3$d characters</item>
+        <item quantity="one">%1$d / %2$d · max. %3$d character</item>
+        <item quantity="other">%1$d / %2$d · max. %3$d characters</item>
     </plurals>
     <string name="team_tab_team">People</string>
     <string name="team_free">Free</string>
@@ -630,17 +633,21 @@
     <string name="organizer_team_chat">Team chat</string>
     <string name="organizer_team_chat_hint">Team phones can write to each other.</string>
     <string name="organizer_missing_persons">Missing persons</string>
-    <string name="organizer_missing_persons_hint">Team phones can report missing people.</string>
+    <string name="organizer_missing_persons_hint">The team can report missing people.</string>
+    <string name="organizer_ring">How team phones ring</string>
+    <string name="organizer_ring_silent">Silent</string>
+    <string name="organizer_ring_silent_hint">Phones only vibrate.</string>
+    <string name="organizer_ring_personal">Personal</string>
+    <string name="organizer_ring_personal_hint">Each phone\'s own setting, else loud.</string>
+    <string name="organizer_ring_loud">Loud</string>
+    <string name="organizer_ring_loud_hint">Full volume, even in silent mode.</string>
+    <string name="organizer_more">More options</string>
     <plurals name="organizer_expiry">
-        <item quantity="one">The code keeps working %1$d hour after the event ends.</item>
-        <item quantity="other">The code keeps working %1$d hours after the event ends.</item>
+        <item quantity="one">Codes work till %1$d hour after the event.</item>
+        <item quantity="other">Codes work till %1$d hours after the event.</item>
     </plurals>
-    <string name="organizer_silent_alarms">Silent alerts</string>
-    <string name="organizer_silent_alarms_hint">Phones vibrate instead of ringing.</string>
-    <string name="organizer_loud_alarms">Loud alerts</string>
-    <string name="organizer_loud_alarms_hint">Phones ring at full volume, even in silent mode.</string>
     <string name="organizer_default_alarm_sound">Use the Fairylight sound</string>
-    <string name="organizer_default_alarm_sound_hint">Phones ring with Fairylight\'s own sound.</string>
+    <string name="organizer_default_alarm_sound_hint">The same sound on every phone.</string>
     <string name="alert_tone_app">Fairylight sound</string>
     <string name="alert_tone_app_play">Play the Fairylight sound</string>
     <string name="alert_tone_app_stop">Stop the Fairylight sound</string>
