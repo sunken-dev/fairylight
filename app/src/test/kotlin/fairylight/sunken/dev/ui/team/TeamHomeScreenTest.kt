@@ -2194,6 +2194,41 @@ class TeamHomeScreenTest {
     }
 
     @Test
+    fun what_was_seen_gets_no_dot_when_the_home_is_opened_again() {
+        val filled = TeamUi.EMPTY.copy(
+            monoNow = now,
+            wallNow = now,
+            broadcasts = listOf(fairylight.core.team.ChatMessage(MessageId(1), now, "Meet at the bar", "Kim", member = 3)),
+            statuses = listOf(fairylight.core.team.MemberStatus(3, "Kim", busy = false, lastHeardWall = now)),
+        )
+        var stored = emptySet<String>()
+        var opened by mutableStateOf(1)
+        var ui by mutableStateOf(filled)
+        rule.setContent {
+            FairylightTheme {
+                androidx.compose.runtime.key(opened) {
+                    val seen = androidx.compose.runtime.remember { SeenNews(stored) { stored = it } }
+                    TeamHomeScreen(team = team, deviceSecure = true, ui = ui, seen = seen, actions = TeamActions(), onShowCodes = {}, onOpenSettings = {}, onSetScreenLock = {})
+                }
+            }
+        }
+        val isNew = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "New")
+        val tab = { label: String -> hasText(label) and SemanticsMatcher.expectValue(SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Tab) }
+        rule.onNode(tab("Chat")).performClick()
+        rule.onNode(tab("People") and isNew).assertExists()
+
+        // Opened again it starts empty and fills up.
+        ui = TeamUi.EMPTY.copy(monoNow = now, wallNow = now)
+        opened = 2
+        rule.waitForIdle()
+        ui = filled
+        rule.waitForIdle()
+
+        rule.onNode(tab("Chat") and isNew).assertDoesNotExist()
+        rule.onNode(tab("People") and isNew).assertExists()
+    }
+
+    @Test
     @Config(qualifiers = "w411dp-h2400dp")
     fun repeated_person_shows_earlier_sightings() {
         val earlier = SightingEntry(MessageId(1), "17", ZoneId(1), "Sam", now - 30 * minute)

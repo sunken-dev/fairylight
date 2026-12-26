@@ -13,6 +13,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.runtime.rememberCoroutineScope
@@ -64,6 +65,7 @@ import fairylight.sunken.dev.ui.settings.SettingsActions
 import fairylight.sunken.dev.ui.settings.SettingsScreen
 import fairylight.sunken.dev.ui.settings.SettingsViewModel
 import fairylight.sunken.dev.ui.settings.ThisPhoneScreen
+import fairylight.sunken.dev.ui.team.SeenNews
 import fairylight.sunken.dev.ui.team.TeamHomeScreen
 import fairylight.sunken.dev.ui.team.TeamActions
 import fairylight.sunken.dev.ui.profile.ProfileDialog
@@ -349,8 +351,13 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                         val ui by teamVm.ui.collectAsStateWithLifecycle()
                         val recentReactions by container.settings.recentReactions.collectAsStateWithLifecycle(DEFAULT_REACTIONS)
                         val held by teamVm.held.collectAsStateWithLifecycle()
+                        val eventId = currentMode.team.event.eventId
+                        val seen by produceState<SeenNews?>(null, eventId) {
+                            value = SeenNews(container.settings.seenNews(eventId).first()) { container.appScope.launch { container.settings.setSeenNews(eventId, it) } }
+                        }
                         TeamHomeScreen(
                             team = currentMode.team,
+                            seen = seen,
                             deviceSecure = secure,
                             open = teamTabRequest,
                             onVisibleTab = { container.noteCenter.visibleTab = it },

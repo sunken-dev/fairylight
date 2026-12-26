@@ -239,6 +239,17 @@ class SettingsRepositoryTest {
     }
 
     @Test
+    fun the_news_seen_is_kept_per_event_and_forgotten_with_it() {
+        withRepository { repo -> repo.setSeenNews(EventId(1), setOf("a1", "t3:42")) }
+        withRepository { repo ->
+            assertEquals(setOf("a1", "t3:42"), repo.seenNews(EventId(1)).first())
+            assertEquals(emptySet<String>(), repo.seenNews(EventId(2)).first())
+            repo.clearEventData()
+            assertEquals(emptySet<String>(), repo.seenNews(EventId(1)).first())
+        }
+    }
+
+    @Test
     fun tours_are_offered_until_asked_for_the_current_version() {
         withRepository { repo ->
             assertEquals(0, repo.guestTourAsked.first())

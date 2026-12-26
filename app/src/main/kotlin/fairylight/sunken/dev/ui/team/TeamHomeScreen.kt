@@ -112,6 +112,8 @@ fun TeamHomeScreen(
     open: OpenRequest? = null,
     /** The tab on screen while the app is in front, null otherwise; notifications skip and clear its news. */
     onVisibleTab: (NoteTab?) -> Unit = {},
+    /** What was looked at on the tabs, which show a dot for anything else; null while it is still being read. */
+    seen: SeenNews? = remember { SeenNews() },
     /** What the mesh still needs on this phone (setup guide); anything but READY is the first warning. */
     setupStep: SetupStep = SetupStep.READY,
     onFixSetup: () -> Unit = {},
@@ -148,24 +150,17 @@ fun TeamHomeScreen(
         MyZoneDialog(team, ui.myZone, ui.nearZone, onSelect = { changingZone = false; actions.setMyZone(it) }, onDismiss = { changingZone = false })
     }
     val openAlerts = ui.alerts.count { it.open && !it.mine } + ui.missing.count { it.open }
-    // What was on each tab when it was last open; anything beyond that gets a dot.
     val content = remember(ui.alerts, ui.sightings, ui.missing, ui.broadcasts, ui.statuses, ui.myMember) { TabContent.of(ui) }
-    var seenAlerts by rememberSaveable { mutableStateOf(content.alerts.toTypedArray()) }
-    var seenChat by rememberSaveable { mutableStateOf(content.chat.toTypedArray()) }
-    var seenTeam by rememberSaveable { mutableStateOf(content.team.toTypedArray()) }
     val current = TeamTab.entries.getOrElse(tab) { TeamTab.ALERTS }
-    LaunchedEffect(current, content) {
-        when (current) {
-            TeamTab.ALERTS -> seenAlerts = content.alerts.toTypedArray()
-            TeamTab.CHAT -> seenChat = content.chat.toTypedArray()
-            TeamTab.TEAM -> seenTeam = content.team.toTypedArray()
+    val contentOf = { entry: TeamTab ->
+        when (entry) {
+            TeamTab.ALERTS -> content.alerts
+            TeamTab.CHAT -> content.chat
+            TeamTab.TEAM -> content.team
         }
     }
-    val news = mapOf(
-        TeamTab.ALERTS to (current != TeamTab.ALERTS && hasNews(content.alerts, seenAlerts.toSet())),
-        TeamTab.CHAT to (current != TeamTab.CHAT && hasNews(content.chat, seenChat.toSet())),
-        TeamTab.TEAM to (current != TeamTab.TEAM && hasNews(content.team, seenTeam.toSet())),
-    )
+    LaunchedEffect(current, content, seen) { seen?.see(contentOf(current)) }
+    val news = TeamTab.entries.associateWith { it != current && seen?.hasNews(contentOf(it)) == true }
     val newLabel = stringResource(R.string.tab_new)
     val openAlertsLabel = pluralStringResource(R.plurals.team_open_alerts, openAlerts, openAlerts)
     val shownTabs = remember(team.event.teamChat) { TeamTab.entries.filter { it != TeamTab.CHAT || team.event.teamChat } }

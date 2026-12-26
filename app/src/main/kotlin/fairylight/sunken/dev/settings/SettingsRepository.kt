@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import fairylight.core.EventId
 import fairylight.core.ZoneId
 import fairylight.sunken.dev.profile.UserProfile
@@ -93,6 +94,14 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
     suspend fun setTeamBusy(eventId: EventId, busy: Boolean) = dataStore.edit {
         it[TEAM_BUSY_EVENT] = eventId.value
         it[TEAM_BUSY] = busy
+    }
+
+    /** What this team member has looked at on the tabs of the team home at [eventId] (SeenNews); nothing yet at another event. */
+    fun seenNews(eventId: EventId): Flow<Set<String>> = stored.map { if (it[SEEN_NEWS_EVENT] == eventId.value) it[SEEN_NEWS].orEmpty() else emptySet() }
+
+    suspend fun setSeenNews(eventId: EventId, seen: Set<String>) = dataStore.edit {
+        it[SEEN_NEWS_EVENT] = eventId.value
+        it[SEEN_NEWS] = seen
     }
 
     /** Whether this team phone's heartbeat tells the team its battery level (Settings); on unless switched off. */
@@ -194,12 +203,13 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         }
     }
 
-    /** Everything stored for the event just left: zone, anchor, busy choice, wristband number and switch-off. Name and alert settings stay. */
+    /** Everything stored for the event just left: zone, anchor, busy choice, news seen, wristband number and switch-off. Name and alert settings stay. */
     suspend fun clearEventData() = dataStore.edit {
-        listOf(TEAM_EVENT, TEAM_ZONE, ANCHOR_EVENT, ANCHOR_ZONE, TEAM_BUSY_EVENT, WRIST_EVENT).forEach(it::remove)
+        listOf(TEAM_EVENT, TEAM_ZONE, ANCHOR_EVENT, ANCHOR_ZONE, TEAM_BUSY_EVENT, WRIST_EVENT, SEEN_NEWS_EVENT).forEach(it::remove)
         it.remove(WRIST_NUMBER)
         it.remove(ANCHOR_ZONE_AT)
         it.remove(TEAM_BUSY)
+        it.remove(SEEN_NEWS)
         it.remove(SWITCHED_OFF_UNTIL)
         it.remove(LAST_USE)
     }
@@ -280,6 +290,8 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         val ALERT_SOUND_URI = stringPreferencesKey("alert_sound_uri")
         val TEAM_BUSY_EVENT = intPreferencesKey("team_busy_event")
         val TEAM_BUSY = booleanPreferencesKey("team_busy")
+        val SEEN_NEWS_EVENT = intPreferencesKey("seen_news_event")
+        val SEEN_NEWS = stringSetPreferencesKey("seen_news")
         val SHARE_BATTERY = booleanPreferencesKey("share_battery")
         val WIFI_RANGE_EXTENDER = booleanPreferencesKey("wifi_range_extender")
         val RECENT_REACTIONS_KEY = stringPreferencesKey("recent_reactions")
