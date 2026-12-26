@@ -1452,6 +1452,83 @@ class TeamHomeScreenTest {
     }
 
     @Test
+    fun a_note_to_a_report_stops_at_two_hundred_characters() {
+        val notes = mutableListOf<String?>()
+        show(TeamUi.EMPTY.copy(myZone = ZoneId(0), monoNow = now), TeamActions(report = { _, _, note -> notes += note }))
+        rule.onNode(hasText("Report") and hasClickAction()).performClick()
+        rule.onNodeWithText("Wristband number").performTextInput("17")
+
+        rule.onNodeWithText("Anything else? (optional)").performScrollTo().performTextInput("n".repeat(250))
+
+        rule.onNodeWithText("Send").performClick()
+        assertEquals(listOf<String?>("n".repeat(200)), notes)
+    }
+
+    private val longNote = "Red jacket, seemed confused and asked for water twice. ".repeat(3).trim()
+
+    private val androidx.compose.ui.text.TextLayoutResult.isCut get() = (0 until lineCount).any(::isLineEllipsized)
+
+    private fun layoutOf(text: String): androidx.compose.ui.text.TextLayoutResult {
+        val results = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+        rule.onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action!!(results)
+        return results.single()
+    }
+
+    private val isExpandable = SemanticsMatcher("can be expanded") { it.config.getOrNull(SemanticsProperties.StateDescription) in listOf("Expanded", "Collapsed") }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun a_long_note_takes_one_line_until_a_tap_shows_all_of_it() {
+        show(TeamUi.EMPTY.copy(sightings = listOf(SightingRow(SightingEntry(MessageId(3), "42", ZoneId(1), "Sam", now - minute, longNote), emptyList())), monoNow = now, wallNow = now))
+        assertEquals(1, layoutOf(longNote).lineCount)
+        assertTrue(layoutOf(longNote).isCut)
+        rule.onNode(hasStateDescription("Collapsed")).assertExists()
+
+        rule.onNodeWithText("Wristband number 42").performClick()
+
+        assertTrue(layoutOf(longNote).lineCount > 1 && !layoutOf(longNote).isCut)
+        rule.onNode(hasStateDescription("Expanded")).assertExists()
+        rule.onNodeWithText("Wristband number 42").performClick()
+        assertEquals(1, layoutOf(longNote).lineCount)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun a_short_note_shows_in_full_without_an_arrow() {
+        show(TeamUi.EMPTY.copy(sightings = listOf(SightingRow(SightingEntry(MessageId(3), "42", ZoneId(1), "Sam", now - minute, "By the stairs"), emptyList())), monoNow = now, wallNow = now))
+
+        assertTrue(!layoutOf("By the stairs").isCut)
+        rule.onNode(isExpandable).assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun a_long_note_about_an_unknown_person_opens_too() {
+        show(TeamUi.EMPTY.copy(sightings = listOf(SightingRow(SightingEntry(MessageId(3), null, ZoneId(1), "Sam", now - minute, longNote), emptyList())), monoNow = now, wallNow = now))
+
+        rule.onNodeWithText("Unknown person").performClick()
+
+        assertTrue(!layoutOf(longNote).isCut)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun an_opened_person_seen_before_shows_each_note_once_and_in_full() {
+        val earlier = SightingEntry(MessageId(1), "17", ZoneId(1), "Sam", now - 30 * minute)
+        val latest = SightingEntry(MessageId(2), "17", ZoneId(0), "Kim", now - minute, longNote)
+        show(TeamUi.EMPTY.copy(sightings = listOf(SightingRow(latest, listOf(earlier)), SightingRow(earlier, emptyList())), monoNow = now, wallNow = now))
+        assertEquals(1, layoutOf(longNote).lineCount)
+
+        rule.onNodeWithText("Seen 1 time before", substring = true).performClick()
+
+        assertTrue(!layoutOf(longNote).isCut)
+    }
+
+    @Test
     fun public_alert_needs_a_confirmation() {
         val sent = mutableListOf<String>()
         show(actions = TeamActions(sendPublicAlert = { sent += it }))

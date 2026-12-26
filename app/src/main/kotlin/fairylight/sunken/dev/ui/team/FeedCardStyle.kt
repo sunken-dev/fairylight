@@ -1,5 +1,6 @@
 package fairylight.sunken.dev.ui.team
 
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.animation.animateContentSize
 import fairylight.sunken.dev.ui.theme.card
 import androidx.compose.animation.core.animateFloatAsState
@@ -78,7 +79,7 @@ internal fun CardButton(label: String, onClick: () -> Unit, modifier: Modifier =
 /**
  * Every item in the alert list has the same shape: the kind's icon, a title with the time at the
  * end of its first line, and at most two more lines (empty ones left out), so the time is always
- * in the same place. Every text wraps instead of being cut, whatever the font size. Open items add
+ * in the same place. These texts wrap instead of being cut, whatever the font size. Open items add
  * their buttons below in [actions].
  */
 @Composable
@@ -89,6 +90,10 @@ internal fun FeedCardLayout(
     second: String?,
     third: String?,
     modifier: Modifier = Modifier,
+    /** A line of its own below [third], of any length: cut to one line unless [noteOpen]; [onNoteCut] hears whether it is cut. */
+    note: String? = null,
+    noteOpen: Boolean = false,
+    onNoteCut: (Boolean) -> Unit = {},
     urgent: Boolean = false,
     titleStyle: TextStyle = MaterialTheme.typography.titleMedium,
     /** Instead of [second] and [third]: one text in their place. */
@@ -166,6 +171,16 @@ internal fun FeedCardLayout(
                     } else {
                         listOfNotNull(second?.ifBlank { null }, third?.ifBlank { null }).forEach {
                             Text(it, style = lineStyle, modifier = Modifier.heightIn(min = lineHeight))
+                        }
+                        if (note != null) {
+                            Text(
+                                note,
+                                style = lineStyle,
+                                maxLines = if (noteOpen) Int.MAX_VALUE else 1,
+                                overflow = TextOverflow.Ellipsis,
+                                onTextLayout = { onNoteCut(it.isLineEllipsized(it.lineCount - 1)) },
+                                modifier = Modifier.heightIn(min = lineHeight),
+                            )
                         }
                     }
                 }

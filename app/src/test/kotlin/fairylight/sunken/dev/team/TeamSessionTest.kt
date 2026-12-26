@@ -1254,6 +1254,25 @@ class TeamSessionTest {
     }
 
     @Test
+    fun a_note_that_is_too_long_is_cut_so_the_report_still_arrives() = runTest {
+        val world = World(this)
+        val a = world.node(1)
+        val b = world.node(2)
+        world.air.link(PeerId(1), PeerId(2))
+        val kim = session(world, a, "Kim")
+        val sam = session(world, b, "Sam")
+        runCurrent()
+
+        assertTrue(kim.reportSighting("17", ZoneId(1), "n".repeat(300)))
+        assertTrue(kim.reportSighting("18", ZoneId(1), "😀".repeat(100)))
+        runCurrent()
+
+        val notes = sam.sightings.entries.value.associate { it.who to it.note }
+        assertEquals("n".repeat(200), notes["17"])
+        assertEquals("as many as fit into the message", "😀".repeat(63), notes["18"])
+    }
+
+    @Test
     fun public_alerts_reach_guests_only_when_signed() = runTest {
         val world = World(this)
         val guestNode = world.node(1)

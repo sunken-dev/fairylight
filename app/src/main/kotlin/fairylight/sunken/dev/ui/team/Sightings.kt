@@ -1,5 +1,7 @@
 package fairylight.sunken.dev.ui.team
 
+import androidx.compose.ui.text.input.ImeAction
+import fairylight.core.event.fitText
 import fairylight.core.team.SightingEntry
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -43,6 +45,10 @@ import fairylight.sunken.dev.R
 import fairylight.core.team.TeamMessage
 import fairylight.sunken.dev.ui.common.BigButton
 
+/**
+ * A report. Its note takes one line, cut with an ellipsis; opened by a tap the card shows all of it,
+ * and with several reports of the person ([folded], newest first) each of them with its note.
+ */
 @Composable
 internal fun SightingCard(team: TeamCode, row: SightingRow, folded: List<SightingEntry> = emptyList(), onToggle: (() -> Unit)? = null) {
     val entry = row.entry
@@ -51,19 +57,24 @@ internal fun SightingCard(team: TeamCode, row: SightingRow, folded: List<Sightin
             ": ${clockTime(last.atWall)} ${zoneName(team.event, last.zone)}"
     }
     val repeated = before != null
+    val open = folded.isNotEmpty()
+    val several = folded.size > 1
+    var noteCut by rememberSaveable(entry.id.value) { mutableStateOf(false) }
     FeedCardLayout(
         icon = painterResource(R.drawable.ic_kind_sighting),
         title = personText(team.event.identity, entry.who),
         time = clockTime(entry.atWall),
         second = stringResource(R.string.sighting_where_by, zoneName(team.event, entry.zone), entry.reporter),
-        third = listOfNotNull(before, entry.note).joinToString(" · "),
+        third = before,
+        note = entry.note.takeUnless { several },
+        noteOpen = open,
+        onNoteCut = { if (!open) noteCut = it },
         container = if (repeated) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
         content = if (repeated) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
         onClick = onToggle,
         onClickLabel = stringResource(if (folded.isEmpty()) R.string.sighting_show_all else R.string.sighting_show_less),
-        expanded = if (onToggle != null && (repeated || folded.isNotEmpty())) folded.isNotEmpty() else null,
-        // Folded in: every report of this person, newest first.
-        actions = if (folded.isEmpty()) null else {
+        expanded = if (onToggle != null && (repeated || several || noteCut)) open else null,
+        actions = if (!several) null else {
             {
                 folded.forEach { report ->
                     Column(Modifier.fillMaxWidth()) {
@@ -122,10 +133,10 @@ internal fun ReportDialog(team: TeamCode, lastZone: ZoneId?, nearZone: ZoneId?, 
         }
         OutlinedTextField(
             value = note,
-            onValueChange = { note = it.take(TeamMessage.MAX_SIGHTING_NOTE_LENGTH) },
+            onValueChange = { note = fitText(it, TeamMessage.MAX_SIGHTING_NOTE_LENGTH, TeamMessage.MAX_SIGHTING_NOTE_BYTES) },
             label = { Text(stringResource(R.string.sighting_note)) },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+            maxLines = 4,
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
             modifier = Modifier.fillMaxWidth(),
         )
     }

@@ -116,7 +116,10 @@ sealed interface TeamMessage {
         const val MAX_NOTE_LENGTH = 120
         const val MAX_PRONOUNS_LENGTH = 16
         const val MAX_HEARD = 40
-        const val MAX_SIGHTING_NOTE_LENGTH = 80
+        const val MAX_SIGHTING_NOTE_LENGTH = 200
+
+        /** Its size travels in one byte, so 200 characters fit as long as few of them are emojis or not Latin. */
+        const val MAX_SIGHTING_NOTE_BYTES = 255
     }
 }
 

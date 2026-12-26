@@ -103,6 +103,14 @@ class TeamCodecTest {
     }
 
     @Test
+    fun a_report_carries_a_note_of_two_hundred_characters_and_no_more() {
+        val sighting = TeamMessage.Sighting(MessageId(1), at, "12", ZoneId(1), "Sam", note = "n".repeat(200))
+
+        assertEquals(sighting, TeamCodec.decode(TeamCodec.encode(sighting)))
+        assertNull(TeamCodec.encodeOrNull(sighting.copy(note = "n".repeat(201))))
+    }
+
+    @Test
     fun a_reply_is_its_own_kind_so_a_plain_message_never_reads_as_one() {
         val plain = TeamMessage.Broadcast(MessageId(6), at, "On my way", "Sam", member = 4L)
         val reply = plain.copy(replyTo = MessageId(5))

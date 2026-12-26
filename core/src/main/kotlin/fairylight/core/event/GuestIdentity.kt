@@ -44,6 +44,17 @@ enum class GuestIdentity(val wire: Byte, val maxLength: Int) {
 fun cleanFreeText(input: String, maxLength: Int): String =
     cut(input.map { if (it.isISOControl()) ' ' else it }.joinToString("").replace(Regex("\\s+"), " ").trim(), maxLength)
 
+/** [text] as typed, cut to [maxLength] UTF-16 units and [maxBytes] of UTF-8 without splitting a character in two. */
+fun fitText(text: String, maxLength: Int, maxBytes: Int = Int.MAX_VALUE): String {
+    var end = minOf(text.length, maxLength)
+    while (end > 0) {
+        val splits = end < text.length && Character.isHighSurrogate(text[end - 1])
+        if (!splits && text.substring(0, end).encodeToByteArray().size <= maxBytes) break
+        end--
+    }
+    return text.substring(0, end)
+}
+
 private fun cut(text: String, maxLength: Int): String {
     if (text.length <= maxLength) return text
     val end = if (Character.isHighSurrogate(text[maxLength - 1])) maxLength - 1 else maxLength

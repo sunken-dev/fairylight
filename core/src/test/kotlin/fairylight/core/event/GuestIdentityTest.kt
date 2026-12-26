@@ -21,4 +21,13 @@ class GuestIdentityTest {
         assertEquals(true, GuestIdentity.NAME_OR_NUMBER.allowsNumber)
         assertEquals(false, GuestIdentity.NAME.allowsNumber)
     }
+
+    @Test
+    fun a_text_is_cut_to_its_length_and_its_bytes_without_splitting_a_character() {
+        assertEquals("abc", fitText("abc", 5))
+        assertEquals("ab ", fitText("ab cd", 3))
+        assertEquals("a", fitText("a😀", 2))
+        assertEquals("üü", fitText("üüü", 3, maxBytes = 5))
+        assertEquals("😀", fitText("😀😀", 4, maxBytes = 7))
+    }
 }

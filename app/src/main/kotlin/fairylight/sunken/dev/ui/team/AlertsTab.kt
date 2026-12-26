@@ -99,6 +99,9 @@ private sealed interface FeedItem {
     }
 }
 
+/** What a tap on a report opens: all reports of its person, or only itself when it names nobody. */
+private fun foldKey(entry: fairylight.core.team.SightingEntry): String = personKey(entry.who) ?: ("report " + entry.id.value)
+
 private fun FeedItem.shownFor(filter: FeedFilter) = when (filter) {
     FeedFilter.ALL -> true
     FeedFilter.ALERTS -> this is FeedItem.Alert || this is FeedItem.Missing
@@ -130,7 +133,7 @@ internal fun AlertsTab(team: TeamCode, ui: TeamUi, actions: TeamActions, filter:
     // Tapping a report folds every report of that person into its newest one.
     var foldedPerson by rememberSaveable { mutableStateOf<String?>(null) }
     val foldedReports = remember(ui.sightings, foldedPerson) {
-        foldedPerson?.let { key -> ui.sightings.map { it.entry }.filter { personKey(it.who) == key }.sortedByDescending { it.atWall } }.orEmpty()
+        foldedPerson?.let { key -> ui.sightings.map { it.entry }.filter { foldKey(it) == key }.sortedByDescending { it.atWall } }.orEmpty()
     }
     val earlier = remember(allEarlier, filter, foldedReports) {
         val shownFor = foldedReports.firstOrNull()?.id
@@ -139,8 +142,8 @@ internal fun AlertsTab(team: TeamCode, ui: TeamUi, actions: TeamActions, filter:
         }
     }
     val toggleFold = { entry: fairylight.core.team.SightingEntry ->
-        val key = personKey(entry.who)
-        foldedPerson = if (key == null || key == foldedPerson) null else key
+        val key = foldKey(entry)
+        foldedPerson = if (key == foldedPerson) null else key
     }
     // The sightings there were when this phone sent its report; the first new one is that report, brought into view.
     var sentAfter by remember { mutableStateOf<Set<MessageId>?>(null) }
