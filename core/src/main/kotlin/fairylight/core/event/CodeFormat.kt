@@ -28,8 +28,11 @@ enum class InvalidReason { NOT_FAIRYLIGHT, UNSUPPORTED_VERSION, MALFORMED }
  * Version 6 adds the help point after the interval: 0 for none, otherwise its zone index plus 1.
  * Version 7 has the layout of version 6; only team codes with missing persons switched off use it
  * (bit 6: no missing persons), so older apps say "update" instead of showing missing persons.
- * Each version holds every field of the versions before it, and a code is written in the lowest
- * version that carries what it uses, so codes without a help point stay readable by older apps.
+ * Each of these versions holds every field of the versions before it, and a team code is written in
+ * the lowest version that carries what it uses, so older apps read as many as possible.
+ * Version 8 is for entrance codes only: the layout of version 6 without the creation time, the team
+ * code version and the heartbeat interval, which guests have no use for. Every entrance code is
+ * written in it; in older ones those fields are read and dropped ([EventInfo.forGuests]).
  */
 object CodeFormat {
     const val ENTRANCE_HOST = "fairylight.sunken.dev"
@@ -38,6 +41,7 @@ object CodeFormat {
     /** Placeholder host of codes made before the app had its own domain; still accepted. */
     private const val LEGACY_ENTRANCE_PREFIX = "https://fairylight.example/e#"
     private const val TEAM_PREFIX = "FLT1:"
+    private const val FORMAT_VERSION_FOR_GUESTS: Byte = 8
     /** Same layout as [FORMAT_VERSION_WITH_HELP_POINT]; only team codes without missing persons use it, so older apps say "update" instead of "invalid". */
     private const val FORMAT_VERSION_WITHOUT_MISSING_PERSONS: Byte = 7
     private const val FORMAT_VERSION_WITH_HELP_POINT: Byte = 6
@@ -63,6 +67,9 @@ object CodeFormat {
     private const val KIND_TEAM: Byte = 2
     private const val MAX_KEY_BYTES = 4_096
     private const val NO_HELP_POINT: Byte = 0
+
+    /** The end of the year 9999: no real event ends later, and time arithmetic stays far from overflow. */
+    private const val LATEST_EXPIRY = 253_402_300_799_999
 
     private val encoder = Base64.getUrlEncoder().withoutPadding()
 
@@ -101,19 +108,23 @@ object CodeFormat {
     }
 
     private fun write(kind: Byte, event: EventInfo, vararg keys: ByteArray): ByteArray {
+        val forGuests = kind == KIND_ENTRANCE
         validate(event)
+        if (forGuests) validateExpiry(event) else validateTimes(event)
         val name = event.name.encodeToByteArray()
         val zones = event.zones.map { it.encodeToByteArray() }
         val format = formatFor(kind, event)
-        val withHeartbeat = format >= FORMAT_VERSION_WITH_HEARTBEAT
+        val withHeartbeat = !forGuests && format >= FORMAT_VERSION_WITH_HEARTBEAT
         val withHelpPoint = format >= FORMAT_VERSION_WITH_HELP_POINT
-        val size = 2 + 4 + 2 + name.size + 8 + 8 + 4 + 1 + zones.sumOf { 2 + it.size } + 2 +
+        val size = 2 + 4 + 2 + name.size + 8 + (if (forGuests) 0 else 8 + 4) + 1 + zones.sumOf { 2 + it.size } + 2 +
             (if (withHeartbeat) 1 else 0) + (if (withHelpPoint) 1 else 0) + keys.sumOf { 2 + it.size }
         val buffer = ByteBuffer.allocate(size)
             .put(format).put(kind)
             .putInt(event.eventId.value)
         buffer.putBlob(name)
-        buffer.putLong(event.createdAtMillis).putLong(event.expiresAtMillis).putInt(event.version)
+        if (!forGuests) buffer.putLong(event.createdAtMillis)
+        buffer.putLong(event.expiresAtMillis)
+        if (!forGuests) buffer.putInt(event.version)
         buffer.put(zones.size.toByte())
         zones.forEach { buffer.putBlob(it) }
         buffer.put(event.identity.wire)
@@ -123,10 +134,10 @@ object CodeFormat {
                 (if (event.teamChat) 0 else FLAG_NO_TEAM_CHAT) or
                 (if (event.silentAlarms) FLAG_SILENT_ALARMS else 0) or
                 (if (event.defaultAlarmSound) FLAG_DEFAULT_ALARM_SOUND else 0) or
-                (if (event.loudAlarms && kind == KIND_TEAM) FLAG_LOUD_ALARMS else 0) or
-                (if (!event.missingPersons && kind == KIND_TEAM) FLAG_NO_MISSING_PERSONS else 0)).toByte(),
+                (if (event.loudAlarms && !forGuests) FLAG_LOUD_ALARMS else 0) or
+                (if (!event.missingPersons && !forGuests) FLAG_NO_MISSING_PERSONS else 0)).toByte(),
         )
-        if (withHeartbeat) buffer.put((if (kind == KIND_TEAM) event.heartbeatMinutes else EventInfo.DEFAULT_HEARTBEAT_MINUTES).toByte())
+        if (withHeartbeat) buffer.put(event.heartbeatMinutes.toByte())
         if (withHelpPoint) buffer.put(event.helpPoint?.let { it.value + 1 }?.toByte() ?: NO_HELP_POINT)
         keys.forEach {
             require(it.size in 1..MAX_KEY_BYTES) { "Key size out of range" }
@@ -137,22 +148,25 @@ object CodeFormat {
 
     /** The lowest format that carries everything [event] uses in a code of [kind]. */
     private fun formatFor(kind: Byte, event: EventInfo): Byte = when {
-        kind == KIND_TEAM && !event.missingPersons -> FORMAT_VERSION_WITHOUT_MISSING_PERSONS
+        kind == KIND_ENTRANCE -> FORMAT_VERSION_FOR_GUESTS
+        !event.missingPersons -> FORMAT_VERSION_WITHOUT_MISSING_PERSONS
         event.helpPoint != null -> FORMAT_VERSION_WITH_HELP_POINT
-        kind == KIND_TEAM && event.loudAlarms -> FORMAT_VERSION_WITH_LOUD_ALARMS
-        kind == KIND_TEAM && event.heartbeatMinutes != EventInfo.DEFAULT_HEARTBEAT_MINUTES -> FORMAT_VERSION_WITH_HEARTBEAT
+        event.loudAlarms -> FORMAT_VERSION_WITH_LOUD_ALARMS
+        event.heartbeatMinutes != EventInfo.DEFAULT_HEARTBEAT_MINUTES -> FORMAT_VERSION_WITH_HEARTBEAT
         else -> FORMAT_VERSION
     }
 
     private fun read(buffer: ByteBuffer, expectedKind: Byte): DecodedCode {
         val format = buffer.get()
-        if (format !in FORMAT_VERSION_WITHOUT_IDENTITY..FORMAT_VERSION_WITHOUT_MISSING_PERSONS) return DecodedCode.Invalid(InvalidReason.UNSUPPORTED_VERSION)
+        if (format !in FORMAT_VERSION_WITHOUT_IDENTITY..FORMAT_VERSION_FOR_GUESTS) return DecodedCode.Invalid(InvalidReason.UNSUPPORTED_VERSION)
         require(buffer.get() == expectedKind) { "Kind does not match prefix" }
+        val forGuests = format == FORMAT_VERSION_FOR_GUESTS
+        require(!forGuests || expectedKind == KIND_ENTRANCE) { "Guest format in a team code" }
         val eventId = EventId(buffer.getInt())
         val name = buffer.getBlob().decodeToString()
-        val createdAt = buffer.getLong()
+        val createdAt = if (forGuests) 0 else buffer.getLong()
         val expiresAt = buffer.getLong()
-        val version = buffer.getInt()
+        val version = if (forGuests) 1 else buffer.getInt()
         val zoneCount = buffer.get().toInt() and 0xFF
         require(zoneCount <= EventInfo.MAX_ZONES) { "Too many zones" }
         val zones = List(zoneCount) { buffer.getBlob().decodeToString() }
@@ -164,7 +178,7 @@ object CodeFormat {
         // Codes from before the flags byte meant: reporters pick the zone, public alerts allowed.
         val flags = if (format <= FORMAT_VERSION_WITHOUT_FLAGS) FLAGS_BEFORE_THE_BYTE else buffer.get().toInt() and 0xFF
         require(flags and KNOWN_FLAGS.inv() == 0) { "Unknown event flags" }
-        val heartbeat = if (format >= FORMAT_VERSION_WITH_HEARTBEAT) buffer.get().toInt() and 0xFF else EventInfo.DEFAULT_HEARTBEAT_MINUTES
+        val heartbeat = if (!forGuests && format >= FORMAT_VERSION_WITH_HEARTBEAT) buffer.get().toInt() and 0xFF else EventInfo.DEFAULT_HEARTBEAT_MINUTES
         val helpPoint = if (format >= FORMAT_VERSION_WITH_HELP_POINT) (buffer.get().toInt() and 0xFF).takeIf { it != 0 }?.let { ZoneId(it - 1) } else null
         val event = EventInfo(
             eventId, name, createdAt, expiresAt, version, zones, identity,
@@ -177,9 +191,11 @@ object CodeFormat {
             missingPersons = flags and FLAG_NO_MISSING_PERSONS == 0,
             heartbeatMinutes = heartbeat,
             helpPoint = helpPoint,
-        ).also(::validate)
+        )
+        validate(event)
+        if (forGuests) validateExpiry(event) else validateTimes(event)
         val decoded = if (expectedKind == KIND_ENTRANCE) {
-            DecodedCode.Entrance(EntranceCode(event, buffer.getKey(), buffer.getKey()))
+            DecodedCode.Entrance(EntranceCode(event.forGuests(), buffer.getKey(), buffer.getKey()))
         } else {
             DecodedCode.Team(TeamCode(event, buffer.getKey(), buffer.getKey(), buffer.getKey()))
         }
@@ -191,12 +207,20 @@ object CodeFormat {
         require(event.name.isNotBlank() && event.name.length <= EventInfo.MAX_NAME_LENGTH) { "Bad name" }
         require(event.zones.size <= EventInfo.MAX_ZONES) { "Too many zones" }
         require(event.zones.all { it.isNotBlank() && it.length <= EventInfo.MAX_ZONE_LENGTH }) { "Bad zone" }
-        require(event.createdAtMillis >= 0) { "Creation before 1970" }
-        require(event.expiresAtMillis > event.createdAtMillis) { "Expiry before creation" }
-        require(event.expiresAtMillis - event.createdAtMillis <= EventInfo.MAX_SPAN_MILLIS) { "Event too long" }
         require(event.version >= 1) { "Bad version" }
         require(event.heartbeatMinutes in EventInfo.HEARTBEAT_MINUTES) { "Heartbeat interval out of range" }
         require(event.helpPoint == null || event.helpPoint.value in event.zones.indices) { "Help point is not a zone" }
+    }
+
+    private fun validateTimes(event: EventInfo) {
+        require(event.createdAtMillis >= 0) { "Creation before 1970" }
+        require(event.expiresAtMillis > event.createdAtMillis) { "Expiry before creation" }
+        require(event.expiresAtMillis - event.createdAtMillis <= EventInfo.MAX_SPAN_MILLIS) { "Event too long" }
+    }
+
+    /** A guest code does not say when its event was made, so only an impossible expiry is refused. */
+    private fun validateExpiry(event: EventInfo) {
+        require(event.expiresAtMillis in 1..LATEST_EXPIRY) { "Impossible expiry" }
     }
 
     private fun ByteBuffer.putBlob(bytes: ByteArray) {

@@ -33,7 +33,7 @@ object WireSamples {
     private val signingKey = ByteArray(64) { 2 }
     private val wristPrivateKey = ByteArray(52) { 3 }
 
-    fun entrance(event: EventInfo) = EntranceCode(event, verifyKey, wristKey)
+    fun entrance(event: EventInfo) = EntranceCode(event.forGuests(), verifyKey, wristKey)
 
     fun team(event: EventInfo) = TeamCode(event, teamKey, signingKey, wristPrivateKey)
 

@@ -45,7 +45,7 @@ class EventRepositoryTest {
 
         assertEquals(EventInfo(EventId(123_456), "Kellerparty ✨", 1_765_000_000_000, 1_765_050_000_000, 1, listOf("Bar", "Garden", "Dance floor")), mode.team.event)
         assertTrue(EventKeys.isUsable(mode.team))
-        assertEquals(v010Codes.getValue("entrance"), CodeFormat.encodeEntrance(mode.entrance))
+        assertEquals(CodeFormat.decode(v010Codes.getValue("entrance")), fairylight.core.event.DecodedCode.Entrance(mode.entrance))
         assertTrue("stored event is kept", file().exists())
     }
 
@@ -114,7 +114,7 @@ class EventRepositoryTest {
         val joined = repo().applyScanned(entranceText, deviceSecure = false)
         assertTrue(joined is ScanOutcome.Joined)
         val mode = repo().mode.value
-        assertTrue(mode is EventMode.Guest && mode.entrance.event == team.event)
+        assertTrue(mode is EventMode.Guest && mode.entrance.event == team.event.forGuests())
     }
 
     @Test
@@ -261,7 +261,7 @@ class EventRepositoryTest {
     @Test
     fun clock_warning_when_phone_clock_is_far_before_creation() = runBlocking<Unit> {
         now -= 2 * hour
-        val outcome = repo().applyScanned(entranceText, true) as ScanOutcome.Joined
+        val outcome = repo().applyScanned(teamText, true) as ScanOutcome.Joined
         assertTrue(outcome.clockWarning)
     }
 
@@ -309,7 +309,7 @@ class EventRepositoryTest {
         events.applyScanned(teamText, deviceSecure = true)
         assertTrue(events.switchToGuest())
         val guest = events.mode.value
-        assertTrue(guest is EventMode.Guest && guest.keptTeam == team && guest.entrance.event == team.event)
+        assertTrue(guest is EventMode.Guest && guest.keptTeam == team && guest.entrance.event == team.event.forGuests())
         assertEquals("the choice survives a restart", guest, repo().mode.value)
         assertTrue(events.switchToTeam())
         assertEquals(EventMode.Team(team), events.mode.value)

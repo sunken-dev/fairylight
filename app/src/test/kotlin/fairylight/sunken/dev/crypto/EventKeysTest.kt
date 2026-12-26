@@ -14,6 +14,15 @@ class EventKeysTest {
     private val entrance = EventKeys.entranceFor(team)
 
     @Test
+    fun a_new_team_version_leaves_the_guest_code_as_it_was() {
+        val before = fairylight.core.event.CodeFormat.encodeEntrance(EventKeys.entranceFor(team))
+
+        val after = fairylight.core.event.CodeFormat.encodeEntrance(EventKeys.entranceFor(EventKeys.nextTeamVersion(team)))
+
+        assertEquals(before, after)
+    }
+
+    @Test
     fun next_team_version_counts_up() {
         val next = EventKeys.nextTeamVersion(team)
 
@@ -39,7 +48,7 @@ class EventKeysTest {
     fun entrance_code_is_for_the_same_event() {
         val derived = EventKeys.entranceFor(team)
 
-        assertEquals(team.event, derived.event)
+        assertEquals(team.event.forGuests(), derived.event)
     }
 
     @Test

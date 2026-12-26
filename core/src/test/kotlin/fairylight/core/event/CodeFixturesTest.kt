@@ -56,14 +56,14 @@ class CodeFixturesTest {
     }
 
     @Test
-    fun only_codes_with_a_help_point_or_team_codes_with_another_interval_loud_alarms_or_no_missing_persons_use_a_newer_format() {
+    fun guest_codes_have_a_format_of_their_own_and_team_codes_use_the_lowest_that_fits() {
         val formats = current.mapValues { (_, text) -> formatOf(text) }
 
         assertEquals(
             mapOf(
-                "entrance" to 3, "entrance-strict" to 3, "team" to 3, "team-strict" to 3,
+                "entrance" to 8, "entrance-strict" to 8, "team" to 3, "team-strict" to 3,
                 "team-heartbeat-2-minutes" to 4, "team-loud-alarms" to 5, "team-loud-alarms-heartbeat-7-minutes" to 5,
-                "entrance-help-point" to 6, "team-help-point" to 6, "team-help-point-loud-alarms-heartbeat-7-minutes" to 6,
+                "entrance-help-point" to 8, "team-help-point" to 6, "team-help-point-loud-alarms-heartbeat-7-minutes" to 6,
                 "team-no-missing-persons" to 7, "team-no-missing-persons-help-point" to 7, "team-no-missing-persons-loud-alarms-heartbeat-7-minutes" to 7,
             ),
             formats,
@@ -94,26 +94,18 @@ class CodeFixturesTest {
     }
 
     @Test
-    fun codes_without_a_help_point_stay_byte_for_byte_what_v0_2_0_wrote() {
-        val written = currentCodes.filterKeys { it in v020 }.mapValues { (_, code) -> encode(code) }
+    fun team_codes_without_a_help_point_stay_byte_for_byte_what_v0_2_0_wrote() {
+        val teamCodes = v020.filterKeys { it.startsWith("team") }
+        val written = currentCodes.filterKeys { it in teamCodes }.mapValues { (_, code) -> encode(code) }
 
-        assertEquals(v020, written)
+        assertEquals(teamCodes, written)
     }
 
     @Test
-    fun guest_codes_stay_byte_for_byte_what_v0_1_0_wrote_and_reads() {
-        val written = CodeFormat.encodeEntrance(entrance(event))
-        val strict = CodeFormat.encodeEntrance(entrance(strictEvent))
+    fun what_only_the_team_needs_stays_out_of_guest_codes() {
+        val written = CodeFormat.encodeEntrance(EntranceCode(event.copy(version = 9, createdAtMillis = 1, loudAlarms = true, heartbeatMinutes = 2), entrance(event).verifyKey, entrance(event).wristKey))
 
-        assertEquals(v010.getValue("entrance"), written)
-        assertEquals(v010.getValue("entrance-strict"), strict)
-    }
-
-    @Test
-    fun loud_alarms_and_another_interval_stay_out_of_guest_codes_so_v0_1_0_reads_them() {
-        val written = CodeFormat.encodeEntrance(entrance(event.copy(loudAlarms = true, heartbeatMinutes = 2)))
-
-        assertEquals(v010.getValue("entrance"), written)
+        assertEquals(current.getValue("entrance"), written)
     }
 
     @Test
@@ -150,4 +142,12 @@ class CodeFixturesTest {
         )
     }
 
+    @Test
+    fun a_format_6_guest_code_keeps_its_help_point() {
+        val format6 = Fixtures.load("format-6/event-codes.txt")
+
+        val decoded = format6.mapValues { (_, text) -> CodeFormat.decode(text) }
+
+        assertEquals(mapOf("entrance-help-point" to DecodedCode.Entrance(entrance(event.copy(helpPoint = ZoneId(0))))), decoded)
+    }
 }

@@ -17,7 +17,8 @@ class CodeFormatTest {
         version = 3,
         zones = (1..32).map { "Zone $it" },
     )
-    private val entrance = EntranceCode(info, verifyKey = ByteArray(40) { it.toByte() }, wristKey = ByteArray(50) { (it * 3).toByte() })
+    private val guestInfo = info.forGuests()
+    private val entrance = EntranceCode(guestInfo, verifyKey = ByteArray(40) { it.toByte() }, wristKey = ByteArray(50) { (it * 3).toByte() })
     private val team = TeamCode(info, teamKey = ByteArray(60) { 1 }, signingKey = ByteArray(70) { 2 }, wristPrivateKey = ByteArray(80) { 3 })
 
     @Test
@@ -37,7 +38,7 @@ class CodeFormatTest {
     @Test
     fun public_alerts_switch_round_trips() {
         listOf(true, false).forEach { allowed ->
-            val code = EntranceCode(info.copy(publicAlerts = allowed), entrance.verifyKey, entrance.wristKey)
+            val code = EntranceCode(guestInfo.copy(publicAlerts = allowed), entrance.verifyKey, entrance.wristKey)
             assertEquals(DecodedCode.Entrance(code), CodeFormat.decode(CodeFormat.encodeEntrance(code)))
         }
     }
@@ -46,7 +47,7 @@ class CodeFormatTest {
     fun team_chat_switch_round_trips_and_is_on_unless_switched_off() {
         assertTrue(info.teamChat)
         listOf(true, false).forEach { chat ->
-            val code = EntranceCode(info.copy(teamChat = chat), entrance.verifyKey, entrance.wristKey)
+            val code = EntranceCode(guestInfo.copy(teamChat = chat), entrance.verifyKey, entrance.wristKey)
             assertEquals(DecodedCode.Entrance(code), CodeFormat.decode(CodeFormat.encodeEntrance(code)))
         }
     }
@@ -56,19 +57,19 @@ class CodeFormatTest {
         assertEquals(false, info.silentAlarms)
         assertEquals(false, info.defaultAlarmSound)
         listOf(info.copy(silentAlarms = true), info.copy(defaultAlarmSound = true)).forEach { event ->
-            val code = EntranceCode(event, entrance.verifyKey, entrance.wristKey)
+            val code = EntranceCode(event.forGuests(), entrance.verifyKey, entrance.wristKey)
             assertEquals(DecodedCode.Entrance(code), CodeFormat.decode(CodeFormat.encodeEntrance(code)))
         }
     }
 
     @Test
-    fun loud_alarms_round_trip_in_team_codes_and_stay_out_of_entrance_codes_older_builds_read() {
+    fun loud_alarms_round_trip_in_team_codes_and_stay_out_of_entrance_codes() {
         assertEquals(false, info.loudAlarms)
         val loud = TeamCode(info.copy(loudAlarms = true), team.teamKey, team.signingKey, team.wristPrivateKey)
         assertEquals(DecodedCode.Team(loud), CodeFormat.decode(CodeFormat.encodeTeam(loud)))
         // Guests do not ring: entrance codes never carry the flag.
-        val guest = EntranceCode(info.copy(loudAlarms = true), entrance.verifyKey, entrance.wristKey)
-        assertEquals(DecodedCode.Entrance(EntranceCode(info, entrance.verifyKey, entrance.wristKey)), CodeFormat.decode(CodeFormat.encodeEntrance(guest)))
+        val guest = EntranceCode(guestInfo.copy(loudAlarms = true), entrance.verifyKey, entrance.wristKey)
+        assertEquals(DecodedCode.Entrance(EntranceCode(guestInfo, entrance.verifyKey, entrance.wristKey)), CodeFormat.decode(CodeFormat.encodeEntrance(guest)))
     }
 
     @Test
@@ -101,10 +102,10 @@ class CodeFormatTest {
     }
 
     @Test
-    fun guest_codes_never_carry_the_interval_so_older_guest_phones_read_them() {
-        val guest = EntranceCode(info.copy(heartbeatMinutes = 2), entrance.verifyKey, entrance.wristKey)
+    fun guest_codes_never_carry_the_interval() {
+        val guest = EntranceCode(guestInfo.copy(heartbeatMinutes = 2), entrance.verifyKey, entrance.wristKey)
         val text = CodeFormat.encodeEntrance(guest)
-        assertEquals(3, payload(text)[0].toInt())
+        assertEquals(CodeFormat.encodeEntrance(entrance), text)
         assertEquals(5, (CodeFormat.decode(text) as DecodedCode.Entrance).code.event.heartbeatMinutes)
     }
 
@@ -125,7 +126,7 @@ class CodeFormatTest {
         assertEquals(null, info.helpPoint)
         listOf(ZoneId(0), ZoneId(31)).forEach { zone ->
             val event = info.copy(helpPoint = zone)
-            val guest = EntranceCode(event, entrance.verifyKey, entrance.wristKey)
+            val guest = EntranceCode(event.forGuests(), entrance.verifyKey, entrance.wristKey)
             val staff = TeamCode(event, team.teamKey, team.signingKey, team.wristPrivateKey)
             assertEquals(DecodedCode.Entrance(guest), CodeFormat.decode(CodeFormat.encodeEntrance(guest)))
             assertEquals(DecodedCode.Team(staff), CodeFormat.decode(CodeFormat.encodeTeam(staff)))
@@ -133,22 +134,20 @@ class CodeFormatTest {
     }
 
     @Test
-    fun codes_with_a_help_point_use_a_new_format_so_older_apps_ask_for_an_update() {
+    fun team_codes_with_a_help_point_use_a_new_format_so_older_apps_ask_for_an_update() {
         val event = info.copy(helpPoint = ZoneId(1))
-        val guest = payload(CodeFormat.encodeEntrance(EntranceCode(event, entrance.verifyKey, entrance.wristKey)))
         val staff = payload(CodeFormat.encodeTeam(TeamCode(event, team.teamKey, team.signingKey, team.wristPrivateKey)))
-        assertEquals(6, guest[0].toInt())
         assertEquals(6, staff[0].toInt())
-        assertEquals(3, payload(CodeFormat.encodeEntrance(entrance))[0].toInt())
+        assertEquals(3, payload(CodeFormat.encodeTeam(team))[0].toInt())
     }
 
     @Test
     fun a_help_point_keeps_the_interval_and_loud_alarms_in_team_codes_and_out_of_guest_codes() {
         val event = info.copy(helpPoint = ZoneId(1), heartbeatMinutes = 2, loudAlarms = true)
         val staff = TeamCode(event, team.teamKey, team.signingKey, team.wristPrivateKey)
-        val guest = CodeFormat.decode(CodeFormat.encodeEntrance(EntranceCode(event, entrance.verifyKey, entrance.wristKey)))
+        val guest = CodeFormat.decode(CodeFormat.encodeEntrance(EntranceCode(event.forGuests(), entrance.verifyKey, entrance.wristKey)))
         assertEquals(DecodedCode.Team(staff), CodeFormat.decode(CodeFormat.encodeTeam(staff)))
-        assertEquals(info.copy(helpPoint = ZoneId(1)), (guest as DecodedCode.Entrance).code.event)
+        assertEquals(guestInfo.copy(helpPoint = ZoneId(1)), (guest as DecodedCode.Entrance).code.event)
     }
 
     private fun teamWithout(event: EventInfo) = TeamCode(event.copy(missingPersons = false), team.teamKey, team.signingKey, team.wristPrivateKey)
@@ -173,7 +172,7 @@ class CodeFormatTest {
 
     @Test
     fun guest_codes_never_carry_the_missing_persons_switch() {
-        val guest = EntranceCode(info.copy(missingPersons = false), entrance.verifyKey, entrance.wristKey)
+        val guest = EntranceCode(guestInfo.copy(missingPersons = false), entrance.verifyKey, entrance.wristKey)
         val text = CodeFormat.encodeEntrance(guest)
         assertEquals(CodeFormat.encodeEntrance(entrance), text)
         assertTrue((CodeFormat.decode(text) as DecodedCode.Entrance).code.event.missingPersons)
@@ -194,25 +193,25 @@ class CodeFormatTest {
     @Test
     fun an_event_may_last_a_month() {
         val month = info.copy(expiresAtMillis = info.createdAtMillis + 31L * 24 * 3_600_000 + 4 * 3_600_000)
-        val code = EntranceCode(month, entrance.verifyKey, entrance.wristKey)
-        assertEquals(DecodedCode.Entrance(code), CodeFormat.decode(CodeFormat.encodeEntrance(code)))
+        val code = TeamCode(month, team.teamKey, team.signingKey, team.wristPrivateKey)
+        assertEquals(DecodedCode.Team(code), CodeFormat.decode(CodeFormat.encodeTeam(code)))
     }
 
     @Test
     fun codes_of_earlier_events_with_more_and_longer_zones_still_read() {
-        val earlier = EntranceCode(info.copy(zones = (1..32).map { "Zone number ".padEnd(24, 'x') + "" }.mapIndexed { i, z -> z.take(21) + i }), entrance.verifyKey, entrance.wristKey)
+        val earlier = EntranceCode(guestInfo.copy(zones = (1..32).map { "Zone number ".padEnd(24, 'x') + "" }.mapIndexed { i, z -> z.take(21) + i }), entrance.verifyKey, entrance.wristKey)
         assertEquals(DecodedCode.Entrance(earlier), CodeFormat.decode(CodeFormat.encodeEntrance(earlier)))
     }
 
     @Test
     fun name_or_number_round_trips() {
-        val both = EntranceCode(info.copy(identity = GuestIdentity.NAME_OR_NUMBER), entrance.verifyKey, entrance.wristKey)
+        val both = EntranceCode(guestInfo.copy(identity = GuestIdentity.NAME_OR_NUMBER), entrance.verifyKey, entrance.wristKey)
         assertEquals(DecodedCode.Entrance(both), CodeFormat.decode(CodeFormat.encodeEntrance(both)))
     }
 
     @Test
     fun guest_identity_round_trips() {
-        val byName = EntranceCode(info.copy(identity = GuestIdentity.NAME), entrance.verifyKey, entrance.wristKey)
+        val byName = EntranceCode(guestInfo.copy(identity = GuestIdentity.NAME), entrance.verifyKey, entrance.wristKey)
         assertEquals(DecodedCode.Entrance(byName), CodeFormat.decode(CodeFormat.encodeEntrance(byName)))
         val teamByName = TeamCode(info.copy(identity = GuestIdentity.NAME), team.teamKey, team.signingKey, team.wristPrivateKey)
         assertEquals(DecodedCode.Team(teamByName), CodeFormat.decode(CodeFormat.encodeTeam(teamByName)))
@@ -220,7 +219,7 @@ class CodeFormatTest {
 
     @Test
     fun reporter_zone_choice_round_trips() {
-        val fixed = EntranceCode(info.copy(reporterPicksZone = false), entrance.verifyKey, entrance.wristKey)
+        val fixed = EntranceCode(guestInfo.copy(reporterPicksZone = false), entrance.verifyKey, entrance.wristKey)
         assertEquals(DecodedCode.Entrance(fixed), CodeFormat.decode(CodeFormat.encodeEntrance(fixed)))
     }
 
@@ -330,6 +329,31 @@ class CodeFormatTest {
         val zoneCountAt = 2 + 4 + 2 + info.name.encodeToByteArray().size + 8 + 8 + 4
         assertEquals(EventInfo.MAX_ZONES, bytes[zoneCountAt].toInt())
         bytes[zoneCountAt] = (EventInfo.MAX_ZONES + 1).toByte()
+        assertEquals(DecodedCode.Invalid(InvalidReason.MALFORMED), CodeFormat.decode("FLT1:" + b64(bytes)))
+    }
+
+    @Test
+    fun guest_codes_tell_neither_the_creation_time_nor_the_team_code_version() {
+        val other = EntranceCode(info.copy(createdAtMillis = info.createdAtMillis - 60_000, version = 7), entrance.verifyKey, entrance.wristKey)
+        val same = EntranceCode(info, entrance.verifyKey, entrance.wristKey)
+        assertEquals(CodeFormat.encodeEntrance(same), CodeFormat.encodeEntrance(other))
+    }
+
+    @Test
+    fun a_guest_code_with_an_impossible_expiry_is_malformed() {
+        fun withExpiry(expires: Long): DecodedCode {
+            val bytes = payload(CodeFormat.encodeEntrance(entrance))
+            java.nio.ByteBuffer.wrap(bytes, 8 + info.name.encodeToByteArray().size, 8).putLong(expires)
+            return CodeFormat.decode(entranceText(bytes))
+        }
+        val malformed = DecodedCode.Invalid(InvalidReason.MALFORMED)
+        assertEquals(listOf(malformed, malformed, malformed), listOf(Long.MAX_VALUE, 0, -1).map(::withExpiry))
+        assertIs<DecodedCode.Entrance>(withExpiry(info.expiresAtMillis + 1))
+    }
+
+    @Test
+    fun the_guest_format_in_a_team_code_is_malformed() {
+        val bytes = payload(CodeFormat.encodeTeam(team)).also { it[0] = 8 }
         assertEquals(DecodedCode.Invalid(InvalidReason.MALFORMED), CodeFormat.decode("FLT1:" + b64(bytes)))
     }
 

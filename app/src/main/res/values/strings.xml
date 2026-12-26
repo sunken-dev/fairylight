@@ -168,6 +168,7 @@
     <string name="codes_entrance_description">Guest code for %1$s</string>
     <string name="codes_team_description">Team code for %1$s</string>
     <string name="codes_info">Version %1$d · expires %2$s</string>
+    <string name="codes_info_guest">Expires %1$s</string>
     <string name="nfc_invite_service">Fairylight event codes</string>
     <string name="codes_share">Share</string>
     <string name="codes_go_to_event">Go to event</string>

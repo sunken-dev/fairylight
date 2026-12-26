@@ -1,0 +1,2 @@
+# A guest code with a help point in format 6, which carried the creation time, team code version and heartbeat interval. Never edit.
+entrance-help-point https://fairylight.sunken.dev/e#BgEAAeJAAA9LZWxsZXJwYXJ0eSDinKgAAAGa8jKyAAAAAZr1LaKAAAAAAwMAA0JhcgAGR2FyZGVuAAtEYW5jZSBmbG9vcgEDBQEALAABAgMEBQYHCAkKCwwNDg8QERITFBUWFxgZGhscHR4fICEiIyQlJicoKSorACQAAwYJDA8SFRgbHiEkJyotMDM2OTw_QkVIS05RVFdaXWBjZmk

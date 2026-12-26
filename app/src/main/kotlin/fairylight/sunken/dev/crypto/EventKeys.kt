@@ -43,7 +43,7 @@ object EventKeys {
     )
 
     fun entranceFor(team: TeamCode): EntranceCode = EntranceCode(
-        event = team.event,
+        event = team.event.forGuests(),
         verifyKey = TinkProtoKeysetFormat.serializeKeysetWithoutSecret(secret(team.signingKey).publicKeysetHandle, config),
         wristKey = TinkProtoKeysetFormat.serializeKeysetWithoutSecret(secret(team.wristPrivateKey).publicKeysetHandle, config),
     )

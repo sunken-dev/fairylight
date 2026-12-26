@@ -34,6 +34,12 @@ data class EventInfo(
     /** The name of the [helpPoint] zone; null when there is none. */
     val helpPointName: String? get() = helpPoint?.let { zones.getOrNull(it.value) }
 
+    /**
+     * What a guest code tells of this event: neither when it was made nor its team code version, both
+     * replaced by fixed values, so a new team code leaves the guest code as it is.
+     */
+    fun forGuests(): EventInfo = copy(createdAtMillis = 0, version = 1)
+
     companion object {
         const val DEFAULT_HEARTBEAT_MINUTES = 5
         val HEARTBEAT_MINUTES = 1..10

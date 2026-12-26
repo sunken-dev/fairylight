@@ -474,11 +474,14 @@ class CodesScreenTest {
 
     /** A sideways swipe by [dx] starting on the details below the code. */
     private fun swipe(dx: Float) {
-        rule.onNodeWithText("Version 1", substring = true).performScrollTo().performTouchInput {
+        rule.onNode(details).performScrollTo().performTouchInput {
             swipe(center, center + Offset(dx, 0f), durationMillis = 200)
         }
         rule.waitForIdle()
     }
+
+    /** "Expires …" on the guest code's page, "Version 1 · expires …" on the team code's. */
+    private val details = hasText("expires", substring = true, ignoreCase = true)
 
     private val selected = SemanticsMatcher.expectValue(SemanticsProperties.Selected, true)
 
@@ -617,7 +620,7 @@ class CodesScreenTest {
     @Test
     fun the_team_page_comes_in_under_the_finger_while_dragging() {
         show()
-        rule.onNodeWithText("Version 1", substring = true).performTouchInput {
+        rule.onNode(details).performTouchInput {
             down(center)
             moveBy(Offset(-40f, 0f))
             moveBy(Offset(-60f, 0f))
@@ -659,7 +662,7 @@ class CodesScreenTest {
     @Config(qualifiers = "w360dp-h640dp")
     fun dragging_up_scrolls_the_details_and_keeps_the_tab() {
         showWholeScreen(fontScale = 2f)
-        val version = rule.onNodeWithText("Version 1", substring = true)
+        val version = rule.onNode(details)
         val before = version.getUnclippedBoundsInRoot()
 
         version.performTouchInput { swipeUp(startY = bottom - 1f, endY = bottom - 300f, durationMillis = 300) }

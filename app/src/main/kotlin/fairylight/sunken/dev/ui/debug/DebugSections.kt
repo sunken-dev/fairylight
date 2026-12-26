@@ -173,10 +173,11 @@ private fun appLines(facts: DebugFacts): List<DebugLine> {
 
 private fun eventLines(mode: EventMode, wallNow: Long): List<DebugLine> {
     val event = mode.event ?: return listOf(DebugLine("event", "none"))
-    val common = listOf(
+    val common = listOfNotNull(
         DebugLine("event id", Redaction.shortId(event.eventId.value)),
-        DebugLine("version", event.version.toString()),
-        DebugLine("created", relative(event.createdAtMillis - wallNow)),
+        // A guest code tells neither of the two.
+        DebugLine("version", event.version.toString()).takeIf { mode is EventMode.Team },
+        DebugLine("created", relative(event.createdAtMillis - wallNow)).takeIf { mode is EventMode.Team },
         DebugLine("ends", relative(event.expiresAtMillis - wallNow)),
         DebugLine("zones", event.zones.size.toString()),
         DebugLine("help point", event.helpPoint?.let { "zone ${it.value}" } ?: "none"),

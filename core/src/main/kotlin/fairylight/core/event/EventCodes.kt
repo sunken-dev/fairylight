@@ -1,13 +1,13 @@
 package fairylight.core.event
 
-/** Shown on the entrance poster: public keys only, so a photo of it gives nothing away. */
+/** Shown on the entrance poster: public keys only, so a photo of it gives nothing away. [event] is as [EventInfo.forGuests] has it. */
 class EntranceCode(val event: EventInfo, val verifyKey: ByteArray, val wristKey: ByteArray) {
     override fun equals(other: Any?): Boolean = other is EntranceCode && event == other.event &&
         verifyKey.contentEquals(other.verifyKey) && wristKey.contentEquals(other.wristKey)
 
     override fun hashCode(): Int = (event.hashCode() * 31 + verifyKey.contentHashCode()) * 31 + wristKey.contentHashCode()
 
-    override fun toString(): String = "EntranceCode(event=${event.eventId}, version=${event.version})"
+    override fun toString(): String = "EntranceCode(event=${event.eventId})"
 }
 
 /** Shown on a screen at the meeting point only: holds every secret of the event. */

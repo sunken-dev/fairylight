@@ -289,7 +289,7 @@ fun CodesContent(
     }
     val details = @Composable { page: Int ->
         Text(
-            stringResource(R.string.codes_info, team.event.version, expiry),
+            if (page == 1) stringResource(R.string.codes_info, team.event.version, expiry) else stringResource(R.string.codes_info_guest, expiry),
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

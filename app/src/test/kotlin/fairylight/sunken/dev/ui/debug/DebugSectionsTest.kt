@@ -47,14 +47,12 @@ class DebugSectionsTest {
         val event = sections.lines(DebugTopic.EVENT)
 
         assertEquals("abcd", event["event id"])
-        assertEquals("3", event["version"])
-        assertEquals("1h 00m ago", event["created"])
         assertEquals("in 5h 05m", event["ends"])
         assertEquals("3", event["zones"])
         assertEquals("zone 0", event["help point"])
         assertEquals("yes", event["messages to guests"])
         assertEquals("wrist number", event["guests give"])
-        listOf("missing persons", "team chat", "loud alarms", "heartbeat").forEach { assertNull(it, event[it]) }
+        listOf("version", "created", "missing persons", "team chat", "loud alarms", "heartbeat").forEach { assertNull(it, event[it]) }
         assertEquals("guest", sections.lines(DebugTopic.APP)["role"])
         assertFalse(sections.all(), "muted here" in sections.all() || "silenced here" in sections.all())
     }
@@ -66,6 +64,8 @@ class DebugSectionsTest {
         val alarm = sections.lines(DebugTopic.ALARM)
 
         assertEquals("team", sections.lines(DebugTopic.APP)["role"])
+        assertEquals("3", event["version"])
+        assertEquals("1h 00m ago", event["created"])
         assertEquals("no", event["missing persons"])
         assertEquals("yes", event["loud alarms"])
         assertEquals("every 3 min", event["heartbeat"])
