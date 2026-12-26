@@ -344,7 +344,6 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                                 sends = container.appScope,
                                 undoMillis = undoWindowMillis(context.getSystemService(android.view.accessibility.AccessibilityManager::class.java)),
                                 onReactionUsed = { emoji -> container.appScope.launch { container.settings.useReaction(emoji) } },
-                                nearZone = container.radio::strongestAnchorZone,
                             )
                         }
                         val ui by teamVm.ui.collectAsStateWithLifecycle()

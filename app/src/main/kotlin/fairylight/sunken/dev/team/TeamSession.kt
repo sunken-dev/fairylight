@@ -33,6 +33,7 @@ import fairylight.sunken.dev.crypto.TinkReplySigner
 import fairylight.sunken.dev.crypto.TinkReplyVerifier
 import fairylight.sunken.dev.crypto.TinkTeamCipher
 import fairylight.sunken.dev.profile.UserProfile
+import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
@@ -43,6 +44,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -100,6 +102,10 @@ class TeamSession(
     resolvedBefore: List<TeamMessage.AlertResolved> = emptyList(),
     /** Every chat message applied here, its own and received ones: a broadcast or its edit, delete, reaction or pin. */
     private val onChat: (TeamMessage) -> Unit = {},
+    /** Zone of the strongest beacon this phone hears right now; null while it hears none. */
+    private val strongestBeaconZone: () -> ZoneId? = { null },
+    /** Saves the zone of a beacon that came near as this member's own ([followBeacon]). */
+    private val onNearZone: suspend (ZoneId) -> Unit = {},
     /** Chat messages of tonight's event kept from before a restart (TeamChatStore), shown again as they were. */
     chatBefore: List<TeamMessage> = emptyList(),
 ) : AutoCloseable {
@@ -117,7 +123,6 @@ class TeamSession(
 
     @Volatile private var keys = Keys(team)
     private val team: TeamCode get() = keys.team
-    val zones: List<String> get() = team.event.zones
 
     /** Ciphers of earlier team code versions this phone held, to recognise phones still on them. */
     private val olderCiphers = java.util.concurrent.ConcurrentHashMap<Int, TinkTeamCipher>()
@@ -177,6 +182,14 @@ class TeamSession(
         }
     }
 
+    private val _nearZone = MutableStateFlow<ZoneId?>(null)
+
+    /** Zone of the beacon nearest to this member; null while none is heard. */
+    val nearZone: StateFlow<ZoneId?> = _nearZone.asStateFlow()
+
+    /** A near beacon's zone until it is saved as this member's own ([saveNearZone]). */
+    @Volatile private var switchingTo: ZoneId? = null
+
     private val _busy = MutableStateFlow(false)
     val busy: StateFlow<Boolean> = _busy.asStateFlow()
 
@@ -208,6 +221,12 @@ class TeamSession(
             }
         }
         scope.launch {
+            while (isActive) {
+                followBeacon()
+                delay(NEAR_ZONE_POLL_MILLIS)
+            }
+        }
+        scope.launch {
             while (anchor() == null) delay(SETTING_POLL_MILLIS)
             delay(random.nextLong(0, FIRST_HEARTBEAT_JITTER_MILLIS + 1))
             // The first report knows no neighbours yet; a second one soon after fills in the map.
@@ -217,6 +236,35 @@ class TeamSession(
                 sendHeartbeat()
                 delay(keys.team.event.heartbeatMinutes * 60_000L + random.nextLong(0, HEARTBEAT_JITTER_MILLIS + 1))
             }
+        }
+    }
+
+    /**
+     * Makes the zone of a beacon newly heard as the strongest this member's own; one picked by hand
+     * after that stays until the beacon changes. A phone that is an anchor itself has its own zone.
+     */
+    private fun followBeacon() {
+        val near = strongestBeaconZone()?.takeIf { anchor() == false && it.value in team.event.zones.indices }
+        val before = _nearZone.getAndUpdate { near }
+        if (near == null || near == before) return
+        switchingTo = near
+        scope.launch { saveNearZone(near, instead = zoneForAlerts()) }
+    }
+
+    /** Saves [near] as the own zone until it shows [instead] of the old one, unless the beacon changes or another zone is picked first. */
+    private suspend fun saveNearZone(near: ZoneId, instead: ZoneId?) {
+        fun pending() = _nearZone.value == near && near != instead && zoneForAlerts() == instead
+        try {
+            while (pending()) {
+                try {
+                    onNearZone(near)
+                } catch (_: IOException) {
+                    // Storage may be full or busy: tried again below.
+                }
+                withTimeoutOrNull(NEAR_ZONE_POLL_MILLIS) { while (pending()) delay(SETTING_POLL_MILLIS) }
+            }
+        } finally {
+            if (switchingTo == near) switchingTo = null
         }
     }
 
@@ -507,7 +555,9 @@ class TeamSession(
     private fun addZoneLater(alertId: MessageId) {
         scope.launch {
             delay(random.nextLong(0, ZONE_JITTER_MILLIS + 1))
-            val zone = zoneForAlerts() ?: return@launch
+            // With the screen off the CPU sleeps and the regular check may be long ago.
+            followBeacon()
+            val zone = switchingTo.takeIf { anchor() == false } ?: zoneForAlerts() ?: return@launch
             val alert = inbox.alerts.value.firstOrNull { it.id == alertId } ?: return@launch
             if (alert.zone == null) addAlertZone(alertId, zone)
         }
@@ -570,6 +620,9 @@ class TeamSession(
         const val RECEIVED_JITTER_MILLIS = 1_500L
         const val ZONE_JITTER_MILLIS = 1_000L
         const val SETTING_POLL_MILLIS = 200L
+
+        /** How often a member's phone checks which beacon is nearest. */
+        const val NEAR_ZONE_POLL_MILLIS = 10_000L
         const val STATUS_HEARTBEAT_MILLIS = 15 * 60_000L
         const val HEARTBEAT_JITTER_MILLIS = 30_000L
         const val FIRST_HEARTBEAT_JITTER_MILLIS = 10_000L

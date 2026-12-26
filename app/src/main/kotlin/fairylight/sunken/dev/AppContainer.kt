@@ -370,6 +370,8 @@ class AppContainer(
                 beaconZoneSince = { anchorZoneChangedAt.value },
                 savedBusy = { settings.teamBusy(code.event.eventId).first() },
                 onBusy = { busy -> settings.setTeamBusy(code.event.eventId, busy) },
+                strongestBeaconZone = radio::strongestAnchorZone,
+                onNearZone = { zone -> settings.setTeamZone(code.event.eventId, zone) },
                 // Read from storage each time: the stored choice must count even for the first heartbeat after a start.
                 battery = { if (settings.shareBattery.first()) fairylight.sunken.dev.team.readBattery(context) else null },
                 keepAwake = { timeout -> fairylight.sunken.dev.team.keepAwake(context, timeout) },

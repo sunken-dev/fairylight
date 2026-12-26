@@ -16,6 +16,8 @@ import fairylight.sunken.dev.crypto.EventKeys
 import fairylight.sunken.dev.crypto.HpkeWristSealer
 import fairylight.sunken.dev.crypto.TinkReplyVerifier
 import fairylight.sunken.dev.crypto.eventInfo
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
@@ -1383,5 +1385,159 @@ class TeamSessionTest {
         runCurrent()
 
         assertEquals(TeamAlertPhase.NEW, kim.inbox.alerts.value.single().phase)
+    }
+
+    private fun TestScope.following(world: World, node: MeshNode, zone: MutableStateFlow<ZoneId?>, anchor: Boolean = false, heard: () -> ZoneId?) =
+        TeamSession(team, node, backgroundScope, world.clock, reporterName = { "Kim" }, fallbackName = { "Team" }, random = Random(1), memberId = 1,
+            wallClock = { wallStart + testScheduler.currentTime }, zoneForAlerts = { zone.value }, anchor = { anchor },
+            strongestBeaconZone = heard, onNearZone = { zone.value = it })
+
+    @Test
+    fun a_beacon_coming_near_switches_the_own_zone_and_leaving_it_keeps_that_zone() = runTest {
+        val world = World(this)
+        val zone = MutableStateFlow<ZoneId?>(ZoneId(0))
+        var heard: ZoneId? = null
+        val session = following(world, world.node(2), zone) { heard }
+        runCurrent()
+        assertEquals(ZoneId(0), zone.value)
+
+        heard = ZoneId(1)
+        advanceTimeBy(10_001)
+        assertEquals(ZoneId(1), zone.value)
+        assertEquals(ZoneId(1), session.nearZone.value)
+
+        heard = null
+        advanceTimeBy(10_001)
+        assertEquals(ZoneId(1), zone.value)
+        assertEquals(null, session.nearZone.value)
+    }
+
+    @Test
+    fun a_zone_picked_beside_a_beacon_stays_until_another_beacon_is_nearest() = runTest {
+        val world = World(this)
+        val zone = MutableStateFlow<ZoneId?>(null)
+        var heard: ZoneId? = ZoneId(1)
+        following(world, world.node(2), zone) { heard }
+        runCurrent()
+        assertEquals(ZoneId(1), zone.value)
+
+        zone.value = null
+        advanceTimeBy(60_000)
+        assertEquals("stays while the same beacon is heard", null, zone.value)
+
+        heard = ZoneId(0)
+        advanceTimeBy(10_001)
+        assertEquals(ZoneId(0), zone.value)
+    }
+
+    @Test
+    fun a_beacon_in_a_zone_the_event_does_not_have_is_ignored() = runTest {
+        val world = World(this)
+        val zone = MutableStateFlow<ZoneId?>(ZoneId(0))
+        val session = following(world, world.node(2), zone) { ZoneId(42) }
+        advanceTimeBy(10_001)
+        assertEquals(ZoneId(0), zone.value)
+        assertEquals(null, session.nearZone.value)
+    }
+
+    @Test
+    fun a_phone_that_is_a_beacon_never_follows_another_beacon() = runTest {
+        val world = World(this)
+        val zone = MutableStateFlow<ZoneId?>(ZoneId(0))
+        val session = following(world, world.node(2), zone, anchor = true) { ZoneId(1) }
+        advanceTimeBy(10_001)
+        assertEquals(ZoneId(0), zone.value)
+        assertEquals(null, session.nearZone.value)
+    }
+
+    @Test
+    fun an_alert_without_a_zone_gets_the_zone_of_a_beacon_heard_only_since_the_last_check() = runTest {
+        val world = World(this)
+        val guestNode = world.node(1)
+        world.air.link(PeerId(1), PeerId(2))
+        // Saving a zone takes a moment: the alert must not get the old one meanwhile.
+        val saved = MutableStateFlow<ZoneId?>(ZoneId(0))
+        var heard: ZoneId? = null
+        val session = TeamSession(team, world.node(2), backgroundScope, world.clock, reporterName = { "Kim" }, fallbackName = { "Team" }, random = Random(1), memberId = 1,
+            wallClock = { wallStart + testScheduler.currentTime }, zoneForAlerts = { saved.value },
+            strongestBeaconZone = { heard }, onNearZone = { delay(60_000); saved.value = it })
+        runCurrent()
+
+        heard = ZoneId(1)
+        val alert = guestNode.send(GuestAlert(null), eventId)
+        advanceTimeBy(5_000)
+        runCurrent()
+
+        assertEquals(ZoneId(1), session.inbox.alerts.value.single { it.id == alert.id }.zone)
+    }
+
+    @Test
+    fun a_beacon_heard_again_after_it_was_gone_replaces_a_zone_picked_meanwhile() = runTest {
+        val world = World(this)
+        val zone = MutableStateFlow<ZoneId?>(null)
+        var heard: ZoneId? = ZoneId(1)
+        following(world, world.node(2), zone) { heard }
+        runCurrent()
+        zone.value = ZoneId(0)
+        heard = null
+        advanceTimeBy(10_001)
+        assertEquals(ZoneId(0), zone.value)
+
+        heard = ZoneId(1)
+        advanceTimeBy(10_001)
+        assertEquals(ZoneId(1), zone.value)
+    }
+
+    @Test
+    fun a_zone_that_could_not_be_saved_is_tried_again() = runTest {
+        val world = World(this)
+        val zone = MutableStateFlow<ZoneId?>(ZoneId(0))
+        var full = true
+        TeamSession(team, world.node(2), backgroundScope, world.clock, reporterName = { "Kim" }, fallbackName = { "Team" }, random = Random(1), memberId = 1,
+            wallClock = { wallStart + testScheduler.currentTime }, zoneForAlerts = { zone.value },
+            strongestBeaconZone = { ZoneId(1) }, onNearZone = { if (full) throw java.io.IOException("full"); zone.value = it })
+        advanceTimeBy(5_000)
+        assertEquals(ZoneId(0), zone.value)
+
+        full = false
+        advanceTimeBy(20_001)
+        assertEquals(ZoneId(1), zone.value)
+    }
+
+    @Test
+    fun after_a_failed_save_a_zone_picked_by_hand_counts_for_alerts_and_stays() = runTest {
+        val world = World(this)
+        val guestNode = world.node(1)
+        world.air.link(PeerId(1), PeerId(2))
+        val zone = MutableStateFlow<ZoneId?>(null)
+        var saves = 0
+        val session = TeamSession(team, world.node(2), backgroundScope, world.clock, reporterName = { "Kim" }, fallbackName = { "Team" }, random = Random(1), memberId = 1,
+            wallClock = { wallStart + testScheduler.currentTime }, zoneForAlerts = { zone.value },
+            strongestBeaconZone = { ZoneId(1) }, onNearZone = { saves++; throw java.io.IOException("full") })
+        runCurrent()
+        zone.value = ZoneId(0)
+        advanceTimeBy(1_000)
+        val alert = guestNode.send(GuestAlert(null), eventId)
+        advanceTimeBy(60_000)
+
+        assertEquals(ZoneId(0), session.inbox.alerts.value.single { it.id == alert.id }.zone)
+        assertEquals(1, saves)
+    }
+
+    @Test
+    fun an_alert_right_after_the_save_does_not_get_the_zone_from_before() = runTest {
+        val world = World(this)
+        val guestNode = world.node(1)
+        world.air.link(PeerId(1), PeerId(2))
+        // The stored zone shows a while after the save has returned.
+        val shown = MutableStateFlow<ZoneId?>(ZoneId(0))
+        val session = TeamSession(team, world.node(2), backgroundScope, world.clock, reporterName = { "Kim" }, fallbackName = { "Team" }, random = Random(1), memberId = 1,
+            wallClock = { wallStart + testScheduler.currentTime }, zoneForAlerts = { shown.value },
+            strongestBeaconZone = { ZoneId(1) }, onNearZone = { zone -> backgroundScope.launch { delay(5_000); shown.value = zone } })
+        runCurrent()
+        val alert = guestNode.send(GuestAlert(null), eventId)
+        advanceTimeBy(2_000)
+
+        assertEquals(ZoneId(1), session.inbox.alerts.value.single { it.id == alert.id }.zone)
     }
 }

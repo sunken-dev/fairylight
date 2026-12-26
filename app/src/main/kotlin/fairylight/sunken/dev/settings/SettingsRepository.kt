@@ -146,7 +146,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         }
     }
 
-    /** The last zone this team member reported from or set, for [eventId]; null when unknown. */
+    /** This team member's last zone, picked, reported from or taken from a near beacon, for [eventId]; null when unknown. */
     fun teamZone(eventId: EventId): Flow<ZoneId?> = stored.map {
         if (it[TEAM_EVENT] == eventId.value) it[TEAM_ZONE]?.let(::ZoneId) else null
     }

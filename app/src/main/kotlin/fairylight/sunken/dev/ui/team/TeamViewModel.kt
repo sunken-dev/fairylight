@@ -46,8 +46,6 @@ class TeamViewModel(
     private val undoMillis: Long = UNDO_MILLIS,
     /** Told each emoji this phone reacts with, for its last-used reactions. */
     private val onReactionUsed: (String) -> Unit = {},
-    /** Zone of the strongest beacon this phone hears, or null; asked anew at every tick. */
-    private val nearZone: () -> ZoneId? = { null },
 ) : ViewModel() {
     private val ticks = flow {
         while (true) {
@@ -63,9 +61,9 @@ class TeamViewModel(
         publicAlerts,
         session.network.devices,
         session.board.pinned,
-        combine(session.muted, session.silenced, ::Pair),
-    ) { part, public, devices, pinned, (muted, silenced) ->
-        part.copy(publicAlerts = public, batteries = batteriesOf(devices), heartbeats = heartbeatsOf(devices), pinned = pinned, muted = muted, silenced = silenced)
+        combine(session.muted, session.silenced, session.nearZone, ::Triple),
+    ) { part, public, devices, pinned, (muted, silenced, near) ->
+        part.copy(publicAlerts = public, batteries = batteriesOf(devices), heartbeats = heartbeatsOf(devices), pinned = pinned, muted = muted, silenced = silenced, near = near)
     }
 
     private val empty = TeamUi.EMPTY.copy(monoNow = clock.nowMillis(), wallNow = wallClock())
@@ -73,21 +71,6 @@ class TeamViewModel(
     val ui: StateFlow<TeamUi> = sessions.flatMapLatest { session ->
         if (session == null) flowOf(empty) else uiOf(session, myZone, clock, wallClock)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), empty)
-
-    private var switchedFor: ZoneId? = null
-
-    /**
-     * The zone of the strongest beacon heard, if the event has it. A beacon newly heard as the strongest
-     * makes its zone this member's own; one picked by hand after that stays until the beacon changes.
-     */
-    private fun nearZoneIn(session: TeamSession): ZoneId? {
-        val near = nearZone()?.takeIf { it.value in session.zones.indices }
-        if (near != switchedFor) {
-            switchedFor = near
-            near?.let(onZoneUsed)
-        }
-        return near
-    }
 
     private fun uiOf(session: TeamSession, myZone: StateFlow<ZoneId?>, clock: MonotonicClock, wallClock: () -> Long) =
         combine(session.inbox.alerts, session.sightings.entries, myZone, boardOf(session), ticks) { alerts, entries, zone, part, _ ->
@@ -97,7 +80,7 @@ class TeamViewModel(
             alerts = alerts,
             sightings = entries.map { SightingRow(it, session.sightings.history(it)) },
             myZone = zone,
-            nearZone = nearZoneIn(session),
+            nearZone = part.near,
             monoNow = monoNow,
             wallNow = wallNow,
             broadcasts = part.broadcasts,
@@ -174,6 +157,7 @@ class TeamViewModel(
         val pinned: List<fairylight.core.team.PinnedMessage> = emptyList(),
         val muted: Map<MessageId, Long> = emptyMap(),
         val silenced: Set<MessageId> = emptySet(),
+        val near: ZoneId? = null,
     )
 
     companion object {
