@@ -32,6 +32,9 @@ class AnchorScreenTest {
         rule.onNodeWithText("4", substring = true).assertIsDisplayed()
         rule.onNodeWithText("Plug in", substring = true).assertIsDisplayed()
         rule.onNodeWithText("Stop being a beacon").performClick()
+        rule.onNodeWithText("This phone leaves the event.", substring = true).assertIsDisplayed()
+        assertEquals(0, stopped)
+        rule.onNodeWithText("Leave").performClick()
         assertEquals(1, stopped)
     }
 
@@ -60,7 +63,7 @@ class AnchorScreenTest {
             view = androidx.compose.ui.platform.LocalView.current
             val density = androidx.compose.ui.platform.LocalDensity.current
             androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(density.density, 2f)) {
-                FairylightTheme { AnchorScreen(zone = "Bar", phonesInRange = 3, charging = false, onStop = {}, beaconCode = "FLB1:00000000000000ff") }
+                FairylightTheme { AnchorScreen(zone = "Bar", phonesInRange = 3, charging = false, onStop = {}, beaconCode = "FLB2:AAECAwQFBgcICQoLDA0ODwABAgMEBQYHCAkKCwwNDg8AAQIDBAUGBwgJCgsMDQ4PAAECAwQFBgcICQoLDA0ODw") }
             }
         }
         rule.runOnIdle {
@@ -85,7 +88,7 @@ class AnchorScreenTest {
             val density = androidx.compose.ui.platform.LocalDensity.current
             androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(density.density, fontScale)) {
                 FairylightTheme {
-                    AnchorScreen(zone = "Bar", phonesInRange = 3, charging = false, onStop = { stopped++ }, beaconCode = "FLB1:00000000000000ff", banner = {
+                    AnchorScreen(zone = "Bar", phonesInRange = 3, charging = false, onStop = { stopped++ }, beaconCode = "FLB2:AAECAwQFBgcICQoLDA0ODwABAgMEBQYHCAkKCwwNDg8AAQIDBAUGBwgJCgsMDQ4PAAECAwQFBgcICQoLDA0ODw", banner = {
                         fairylight.sunken.dev.ui.setup.SetupBanner(fairylight.sunken.dev.setup.SetupStep.BLUETOOTH, onFix = {})
                     })
                 }
@@ -104,6 +107,9 @@ class AnchorScreenTest {
             assertTrue("$text right of the code: $code, $node", code.right <= node.left)
         }
         rule.onNodeWithText("Stop being a beacon").performClick()
+        rule.onNodeWithText("This phone leaves the event.", substring = true).assertIsDisplayed()
+        assertEquals(0, stopped)
+        rule.onNodeWithText("Leave").performClick()
         assertEquals(1, stopped)
     }
 
@@ -125,7 +131,7 @@ class AnchorScreenTest {
 
     @Test
     fun upright_the_code_sits_between_the_title_and_stop() {
-        rule.setContent { FairylightTheme { AnchorScreen(zone = "Bar", phonesInRange = 0, charging = true, onStop = {}, beaconCode = "FLB1:00000000000000ff") } }
+        rule.setContent { FairylightTheme { AnchorScreen(zone = "Bar", phonesInRange = 0, charging = true, onStop = {}, beaconCode = "FLB2:AAECAwQFBgcICQoLDA0ODwABAgMEBQYHCAkKCwwNDg8AAQIDBAUGBwgJCgsMDQ4PAAECAwQFBgcICQoLDA0ODw") } }
 
         val title = rule.onNodeWithText("Beacon · Bar").getBoundsInRoot()
         val code = rule.onNodeWithContentDescription("Beacon code", substring = true).getBoundsInRoot()
@@ -137,7 +143,7 @@ class AnchorScreenTest {
 
     @Test
     fun shows_its_beacon_code_permanently() {
-        rule.setContent { FairylightTheme { AnchorScreen(zone = "Bar", phonesInRange = 0, charging = true, onStop = {}, beaconCode = "FLB1:00000000000000ff") } }
+        rule.setContent { FairylightTheme { AnchorScreen(zone = "Bar", phonesInRange = 0, charging = true, onStop = {}, beaconCode = "FLB2:AAECAwQFBgcICQoLDA0ODwABAgMEBQYHCAkKCwwNDg8AAQIDBAUGBwgJCgsMDQ4PAAECAwQFBgcICQoLDA0ODw") } }
         rule.onNodeWithContentDescription("Beacon code", substring = true).assertExists()
     }
 }

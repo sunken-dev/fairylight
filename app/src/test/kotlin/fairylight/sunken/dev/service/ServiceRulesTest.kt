@@ -2,6 +2,7 @@ package fairylight.sunken.dev.service
 
 import fairylight.core.EventId
 import fairylight.core.event.EventInfo
+import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -81,5 +82,38 @@ class ServiceRulesTest {
         val event = fairylight.core.event.EventInfo(fairylight.core.EventId(1), "P", 0, 10 * hour, 1, listOf("Bar"))
         assertEquals(ModeChange.STOP, ServiceLifetime.afterModeChange(null))
         assertEquals(ModeChange.REFRESH_NOTIFICATION, ServiceLifetime.afterModeChange(event))
+    }
+
+    @Test
+    fun a_page_without_an_event_keeps_the_radio_on_until_it_closes() = kotlinx.coroutines.test.runTest {
+        val service = kotlinx.coroutines.flow.MutableStateFlow(false)
+        val radio = mutableListOf<String>()
+        val page = launch { listenWithoutService(service, start = { radio += "start" }, stop = { radio += "stop" }) }
+        testScheduler.runCurrent()
+
+        page.cancel()
+        testScheduler.runCurrent()
+
+        assertEquals(listOf("start", "stop"), radio)
+    }
+
+    @Test
+    fun the_page_leaves_the_radio_to_a_running_service_and_takes_it_back_when_that_ends() = kotlinx.coroutines.test.runTest {
+        val service = kotlinx.coroutines.flow.MutableStateFlow(true)
+        val radio = mutableListOf<String>()
+        val page = launch { listenWithoutService(service, start = { radio += "start" }, stop = { radio += "stop" }) }
+        testScheduler.runCurrent()
+        val whileServiceRuns = radio.toList()
+
+        service.value = false
+        testScheduler.runCurrent()
+        val afterService = radio.toList()
+        service.value = true
+        page.cancel()
+        testScheduler.runCurrent()
+
+        assertEquals(emptyList<String>(), whileServiceRuns)
+        assertEquals(listOf("start"), afterService)
+        assertEquals("the service keeps it", listOf("start"), radio)
     }
 }

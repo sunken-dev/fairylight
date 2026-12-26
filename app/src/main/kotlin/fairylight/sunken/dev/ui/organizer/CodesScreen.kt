@@ -658,9 +658,9 @@ private fun openNfcSettings(context: Context) {
     }
 }
 
-/** The team code must never be captured: no screenshots, no recents preview while it is shown. */
+/** A secret code must never be captured: no screenshots, no recents preview while it is shown. */
 @Composable
-private fun BlockScreenshots() {
+internal fun BlockScreenshots() {
     val window = LocalActivity.current?.window ?: return
     DisposableEffect(window) {
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
@@ -670,7 +670,7 @@ private fun BlockScreenshots() {
 
 /** Codes are read off this screen by other phones: keep it on and at full brightness meanwhile. */
 @Composable
-private fun KeepScreenBright() {
+internal fun KeepScreenBright() {
     val window = LocalActivity.current?.window ?: return
     DisposableEffect(window) {
         val previous = window.attributes.screenBrightness

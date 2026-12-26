@@ -53,6 +53,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
@@ -230,8 +231,14 @@ internal fun QrCamera(onCode: (String) -> Unit, modifier: Modifier) {
     }
 
     AndroidView(
-        factory = { PreviewView(it).apply { this.controller = controller } },
-        modifier = modifier.semantics { contentDescription = description },
+        factory = {
+            PreviewView(it).apply {
+                // The other mode paints the picture on its own surface, beyond the edges of a view with another shape.
+                implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+                this.controller = controller
+            }
+        },
+        modifier = modifier.clipToBounds().semantics { contentDescription = description },
     )
 }
 

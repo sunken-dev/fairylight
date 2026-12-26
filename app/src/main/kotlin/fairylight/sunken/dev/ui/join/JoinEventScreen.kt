@@ -28,13 +28,14 @@ import fairylight.sunken.dev.ui.common.BigButton
 import fairylight.sunken.dev.ui.common.CenteredColumn
 import fairylight.sunken.dev.ui.common.GlowingLogo
 
-enum class Home { JOIN, GUEST, TEAM }
+enum class Home { JOIN, GUEST, TEAM, BEACON }
 
 /** Without tonight's code there is nothing to call; the phone first joins an event. */
 fun homeFor(mode: EventMode): Home = when (mode) {
     EventMode.None -> Home.JOIN
     is EventMode.Guest -> Home.GUEST
     is EventMode.Team -> Home.TEAM
+    is EventMode.Beacon -> Home.BEACON
 }
 
 @Composable

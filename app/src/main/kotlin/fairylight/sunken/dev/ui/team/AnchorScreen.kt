@@ -14,11 +14,17 @@ import fairylight.sunken.dev.ui.codes.QR_MIN_SIZE
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import fairylight.sunken.dev.ui.codes.QrCodeImage
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
@@ -31,7 +37,7 @@ import fairylight.sunken.dev.ui.common.CenteredColumn
 
 /**
  * The quiet screen of an anchor phone: its zone and how many phones it hears. The screen stays
- * on only while charging (an anchor sits on power; on battery it would drain).
+ * on only while charging (an anchor sits on power; on battery it would drain). [onStop] leaves the event, so it is asked first.
  */
 @Composable
 fun AnchorScreen(
@@ -43,6 +49,21 @@ fun AnchorScreen(
     /** A warning above everything else, e.g. that Bluetooth is off and nothing is relayed. */
     banner: @Composable () -> Unit = {},
 ) {
+    var confirmStop by rememberSaveable { mutableStateOf(false) }
+    if (confirmStop) {
+        AlertDialog(
+            onDismissRequest = { confirmStop = false },
+            title = { Text(stringResource(R.string.anchor_stop_title)) },
+            text = { Text(stringResource(R.string.anchor_stop_text)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmStop = false
+                    onStop()
+                }) { Text(stringResource(R.string.settings_leave_confirm)) }
+            },
+            dismissButton = { TextButton(onClick = { confirmStop = false }) { Text(stringResource(R.string.bulb_confirm_cancel)) } },
+        )
+    }
     val view = LocalView.current
     DisposableEffect(view, charging) {
         view.keepScreenOn = charging
@@ -62,7 +83,7 @@ fun AnchorScreen(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
-        OutlinedButton(onClick = onStop, modifier = Modifier.padding(top = 16.dp)) { Text(stringResource(R.string.anchor_stop)) }
+        OutlinedButton(onClick = { confirmStop = true }, modifier = Modifier.padding(top = 16.dp)) { Text(stringResource(R.string.anchor_stop)) }
     }
     // Shown without a Scaffold: keeps clear of the status and navigation bars itself.
     BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
@@ -89,7 +110,7 @@ fun AnchorScreen(
                 banner()
                 title()
                 if (beaconCode != null) {
-                    // Always shown, so a team member can scan it and assign this anchor a zone.
+                    // Always shown, so a team member can scan it and give this beacon another zone.
                     val description = stringResource(R.string.anchor_code)
                     QrCodeImage(beaconCode, contentDescription = description, modifier = Modifier.size(200.dp))
                     caption(description)

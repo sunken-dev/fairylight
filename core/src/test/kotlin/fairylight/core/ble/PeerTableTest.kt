@@ -55,4 +55,12 @@ class PeerTableTest {
         clock.advance(31_000)
         assertNull(table.strongestAnchor(maxAgeMillis = 30_000, eventTag = 1))
     }
+
+    @Test
+    fun the_anchors_of_this_event_are_known() {
+        table.heard(PeerId(1), rssi = -40, presence = anchor(1, zone = 0))
+        table.heard(PeerId(2), rssi = -40, presence = PresenceAdvert(PeerId(2), 1, 0, false))
+        table.heard(PeerId(3), rssi = -40, presence = PresenceAdvert(PeerId(3), eventTag = 9, digest = 0, ownAlertOpen = false, anchorZone = ZoneId(0)))
+        assertEquals(setOf(PeerId(1)), table.anchors(eventTag = 1))
+    }
 }

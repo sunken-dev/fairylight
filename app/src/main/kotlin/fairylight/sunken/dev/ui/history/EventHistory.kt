@@ -32,6 +32,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import fairylight.core.AlertReply
+import fairylight.core.BeaconReport
+import fairylight.core.BeaconSetupMessage
 import fairylight.core.Body
 import fairylight.core.Envelope
 import fairylight.core.EventId
@@ -92,6 +94,11 @@ fun historyItemOf(env: Envelope, ownEvent: EventId?, nowWall: Long, readTeam: (B
             val kind = if (it is TeamMessage.Status) HistoryKind.TEAM else HistoryKind.NETWORK
             HistoryItem(id, at, kind, encrypted = true, readable = it != null, team = it)
         }
+        is BeaconReport -> readTeam(body).let {
+            val kind = if (it is TeamMessage.AlertZone) HistoryKind.TEAM else HistoryKind.NETWORK
+            HistoryItem(id, at, kind, encrypted = true, readable = it != null, team = it)
+        }
+        is BeaconSetupMessage -> HistoryItem(id, at, HistoryKind.NETWORK, encrypted = true, readable = false)
         is PublicAlert -> HistoryItem(id, at, HistoryKind.PUBLIC, encrypted = false, text = body.text)
         is PublicAlertWithdrawal -> HistoryItem(id, at, HistoryKind.PUBLIC_REMOVED, encrypted = false)
         is GuestCancel -> HistoryItem(id, at, HistoryKind.CANCELLED, encrypted = false)
@@ -231,7 +238,6 @@ private fun detail(item: HistoryItem, zones: List<String>): String? {
             is TeamMessage.Coming -> stringResource(R.string.team_call_coming_by, m.by)
             is TeamMessage.AlertResolved -> stringResource(R.string.history_resolved, m.by)
             is TeamMessage.AlertZone -> zone(m.zone)
-            is TeamMessage.BeaconZone -> stringResource(R.string.history_team_beacon, zone(m.zone))
             is TeamMessage.Neighbors, null -> null
         }
         else -> null

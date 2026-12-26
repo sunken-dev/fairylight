@@ -39,7 +39,6 @@ class TeamCodecTest {
             charging = true,
         ),
         TeamMessage.Neighbors(member = 43L, atWall = at, peer = 3, role = TeamMessage.DeviceRole.TEAM, zone = null, name = "Kim (they/them)", othersInRange = 0, heard = emptyList()),
-        TeamMessage.BeaconZone(beaconId = 42L, atWall = at, zone = ZoneId(1), by = "Kim"),
         TeamMessage.Missing(MessageId(9), at, who = "17", note = "Red jacket, last seen near the stairs", by = "Sam"),
         TeamMessage.Found(MessageId(9), at, by = "Kim"),
         TeamMessage.AlertZone(MessageId(3), at, ZoneId(2)),

@@ -51,7 +51,6 @@ class DebugReader(context: Context, private val container: AppContainer, private
             wallNow = container.wallClock(),
             device = DeviceFacts(Build.MANUFACTURER, Build.MODEL, Build.VERSION.RELEASE, sdk, "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"),
             mode = mode,
-            anchorZone = container.anchorZone.value,
             serviceRunning = container.serviceRunning.value,
             service = settings.service.first(),
             setup = SetupFacts(

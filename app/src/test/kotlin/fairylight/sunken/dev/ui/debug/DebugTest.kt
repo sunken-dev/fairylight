@@ -166,6 +166,8 @@ class DebugTest {
         AlertReply(MessageId(1), ReplyKind.COMING, ByteArray(64)),
         TeamPayload(1, byteArrayOf(1)),
         TeamHeartbeat(1, byteArrayOf(1)),
+        fairylight.core.BeaconReport(true, byteArrayOf(1)),
+        fairylight.core.BeaconSetupMessage(1, byteArrayOf(1)),
         PublicAlert(0, "Bar closes at 2", ByteArray(64)),
         PublicAlertWithdrawal(MessageId(1), ByteArray(64)),
         WristNumber(MessageId(1), byteArrayOf(1)),
@@ -178,10 +180,10 @@ class DebugTest {
     fun a_guest_phone_sees_every_team_only_message_as_a_team_message() {
         val lines = rowsOn(teamPhone = false).map { it.line() }
 
-        listOf("TeamPayload", "TeamHeartbeat", "WristNumber").forEach { teamType ->
+        listOf("TeamPayload", "TeamHeartbeat", "WristNumber", "BeaconReport", "BeaconSetupMessage").forEach { teamType ->
             assertTrue(lines.toString(), lines.none { teamType in it })
         }
-        assertEquals(3, lines.count { it.startsWith("team message · ") })
+        assertEquals(5, lines.count { it.startsWith("team message · ") })
         assertEquals("team message · 7s · from abcd · hops 2", lines[3])
         assertTrue(lines.toString(), listOf("GuestAlert", "GuestCancel", "AlertReply", "PublicAlert", "PublicAlertWithdrawal").all { type -> lines.any { it.startsWith("$type · ") } })
     }
@@ -189,7 +191,7 @@ class DebugTest {
     @Test
     fun a_team_phone_sees_the_type_of_every_message() {
         assertEquals(
-            listOf("GuestAlert", "GuestCancel", "AlertReply", "TeamPayload", "TeamHeartbeat", "PublicAlert", "PublicAlertWithdrawal", "WristNumber"),
+            listOf("GuestAlert", "GuestCancel", "AlertReply", "TeamPayload", "TeamHeartbeat", "BeaconReport", "BeaconSetupMessage", "PublicAlert", "PublicAlertWithdrawal", "WristNumber"),
             rowsOn(teamPhone = true).map { it.type },
         )
     }

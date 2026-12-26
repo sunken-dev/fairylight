@@ -22,6 +22,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import fairylight.sunken.dev.crypto.TeamBeacons
 import org.junit.Test
 
 class DebugSectionsTest {
@@ -30,7 +31,7 @@ class DebugSectionsTest {
     private val team = DebugSample.team
     private val guest = DebugSample.guest
 
-    private fun facts(mode: EventMode = guest, teamFacts: TeamFacts? = null, anchorZone: ZoneId? = null) = DebugSample.facts(mode, teamFacts, anchorZone)
+    private fun facts(mode: EventMode = guest, teamFacts: TeamFacts? = null) = DebugSample.facts(mode, teamFacts)
 
     private fun List<DebugSection>.lines(topic: DebugTopic): Map<String, String> = single { it.topic == topic }.lines.associate { it.name to it.value }
 
@@ -75,8 +76,8 @@ class DebugSectionsTest {
     }
 
     @Test
-    fun the_role_tells_an_anchor_and_a_team_phone_in_guest_mode() {
-        assertEquals("anchor (zone 2)", debugSections(facts(mode = EventMode.Team(team), anchorZone = ZoneId(2))).lines(DebugTopic.APP)["role"])
+    fun the_role_tells_a_beacon_and_a_team_phone_in_guest_mode() {
+        assertEquals("beacon (zone 2)", debugSections(facts(mode = EventMode.Beacon(TeamBeacons(team).newBeacon(ZoneId(2), wall)))).lines(DebugTopic.APP)["role"])
         assertEquals("guest (team code kept)", debugSections(facts(mode = EventMode.Guest(guest.entrance, keptTeam = team))).lines(DebugTopic.APP)["role"])
         assertEquals("event: none", debugSections(facts(mode = EventMode.None)).single { it.topic == DebugTopic.EVENT }.lines.single().toString())
     }

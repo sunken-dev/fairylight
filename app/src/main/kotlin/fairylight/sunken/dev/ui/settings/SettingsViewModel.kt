@@ -96,7 +96,7 @@ class SettingsViewModel(
         return SettingsUi(
             event = when (mode) {
                 EventMode.None -> EventSettingsState.NONE
-                is EventMode.Guest -> EventSettingsState.GUEST
+                is EventMode.Guest, is EventMode.Beacon -> EventSettingsState.GUEST
                 is EventMode.Team -> EventSettingsState.TEAM
             },
             info = mode.event,

@@ -16,6 +16,9 @@ data class Envelope(
 sealed interface Body {
     /** Urgent messages are passed on before everything else. */
     val urgent: Boolean
+
+    /** Regular reports: stores drop them after a while and evict them before anything else. */
+    val shortLived: Boolean get() = false
 }
 
 data class GuestAlert(val zone: ZoneId?) : Body {
@@ -63,12 +66,13 @@ class TeamPayload(val keyVersion: Int, val ciphertext: ByteArray) : Body {
 }
 
 /**
- * A team phone's or anchor's periodic report of whom it hears, sealed like [TeamPayload]. It is
+ * A team phone's periodic report of whom it hears, sealed like [TeamPayload]. It is
  * short-lived: stores drop it after a while and evict it before anything else, so regular
  * reports never crowd out alerts, sightings or other team messages.
  */
 class TeamHeartbeat(val keyVersion: Int, val ciphertext: ByteArray) : Body {
     override val urgent: Boolean get() = false
+    override val shortLived: Boolean get() = true
 
     override fun equals(other: Any?): Boolean = other is TeamHeartbeat && keyVersion == other.keyVersion && ciphertext.contentEquals(other.ciphertext)
 
@@ -119,4 +123,31 @@ class WristNumber(val alertId: MessageId, val ciphertext: ByteArray) : Body {
     override fun hashCode(): Int = alertId.hashCode() * 31 + ciphertext.contentHashCode()
 
     override fun toString(): String = "WristNumber(alertId=$alertId)"
+}
+
+/** Sets up the beacon [beaconId] or gives it a new zone: a BeaconSetup sealed so only that beacon can read it. */
+class BeaconSetupMessage(val beaconId: Long, val ciphertext: ByteArray) : Body {
+    override val urgent: Boolean get() = false
+
+    override fun equals(other: Any?): Boolean =
+        other is BeaconSetupMessage && beaconId == other.beaconId && ciphertext.contentEquals(other.ciphertext)
+
+    override fun hashCode(): Int = beaconId.hashCode() * 31 + ciphertext.contentHashCode()
+
+    override fun toString(): String = "BeaconSetupMessage(beaconId=$beaconId)"
+}
+
+/**
+ * What a beacon tells the team, sealed so only team phones can read it (a BeaconReportContent): whom it
+ * hears, regularly and [shortLived], or the zone of an alert that came without one.
+ */
+class BeaconReport(override val shortLived: Boolean, val ciphertext: ByteArray) : Body {
+    override val urgent: Boolean get() = false
+
+    override fun equals(other: Any?): Boolean =
+        other is BeaconReport && shortLived == other.shortLived && ciphertext.contentEquals(other.ciphertext)
+
+    override fun hashCode(): Int = shortLived.hashCode() * 31 + ciphertext.contentHashCode()
+
+    override fun toString(): String = "BeaconReport(${ciphertext.size} bytes)"
 }

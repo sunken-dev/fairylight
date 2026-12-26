@@ -134,31 +134,6 @@ class SettingsRepositoryTest {
     }
 
     @Test
-    fun anchor_zone_remembers_when_it_was_last_changed() {
-        withRepository { repo ->
-            assertEquals(0L, repo.anchorZoneChangedAt(EventId(1)).first())
-            repo.setAnchorZone(EventId(1), ZoneId(2), atWall = 500)
-            assertEquals(500L, repo.anchorZoneChangedAt(EventId(1)).first())
-            assertEquals(0L, repo.anchorZoneChangedAt(EventId(2)).first())
-        }
-    }
-
-    @Test
-    fun anchor_zone_is_kept_per_event_and_cleared_with_it() {
-        withRepository { repo ->
-            assertEquals(null, repo.anchorZone(EventId(1)).first())
-            repo.setAnchorZone(EventId(1), ZoneId(2))
-            assertEquals(ZoneId(2), repo.anchorZone(EventId(1)).first())
-            assertEquals(null, repo.anchorZone(EventId(2)).first())
-            repo.setAnchorZone(EventId(1), null)
-            assertEquals(null, repo.anchorZone(EventId(1)).first())
-            repo.setAnchorZone(EventId(1), ZoneId(3))
-            repo.clearTeamZone()
-            assertEquals(null, repo.anchorZone(EventId(1)).first())
-        }
-    }
-
-    @Test
     fun last_zone_is_kept_per_event_and_cleared() {
         withRepository { repo ->
             assertEquals(null, repo.teamZone(EventId(1)).first())
@@ -214,12 +189,10 @@ class SettingsRepositoryTest {
             repo.setUserProfile(UserProfile("Kim", "they/them"))
             repo.setAlertSound(fairylight.sunken.dev.team.AlertSound.FULL_VOLUME)
             repo.setTeamZone(EventId(1), ZoneId(2))
-            repo.setAnchorZone(EventId(1), ZoneId(1))
             repo.setTeamBusy(EventId(1), true)
             repo.switchOffUntil(99)
             repo.clearEventData()
             assertEquals(null, repo.teamZone(EventId(1)).first())
-            assertEquals(null, repo.anchorZone(EventId(1)).first())
             assertFalse(repo.teamBusy(EventId(1)).first())
             assertEquals(null, repo.service.first().switchedOffUntil)
             assertEquals(UserProfile("Kim", "they/them"), repo.userProfile.first())

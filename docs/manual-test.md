@@ -188,11 +188,15 @@ Needs two or three phones on the same build: one guest phone, one or two team ph
 
 ## Beacons, zones and finding (plan 5)
 
-- [ ] On an old team phone: Profile › Beacons and network › **Use this phone as a beacon** › pick a zone. It shows "Beacon · Zone", phones in range, and "Plug in the charger…"; plugged in, the screen stays on; on battery it may go dark.
+- [ ] **Team phone becomes a beacon:** Profile › Beacons and network › **Use this phone as a beacon** › pick a zone. It asks "Leave the event?"; **Make it a beacon** shows "Beacon · Zone", devices in range, and "Plug in the charger…"; plugged in, the screen stays on; on battery it may go dark. The team sees the phone leave.
+- [ ] **New phone with a code from a team phone:** in no event: Profile › **Make this phone a beacon**. On a team phone: Beacons and network › **Set up a beacon** › zone › **Show the code for a phone**. Scan it: the new phone is the beacon at once, and the team phone says "The beacon in … is running."
+- [ ] **New phone with the team code:** the same scanner takes the team code and asks for the zone. The guest code and another beacon's code are refused with a reason.
+- [ ] **By radio:** the new phone taps **Show this phone's code**; the team phone picks a zone › **Scan the code on a beacon**. The new phone becomes the beacon and the team phone says so.
+- [ ] The beacon shows no alerts, chat or people, and after a restart it is still the beacon. **Stop being a beacon** asks first and leaves the event.
 - [ ] A guest next to the beacon holds the firefly: the team alert shows the beacon's zone right away.
 - [ ] Without beacons nearby, a guest alert first shows "Zone unknown"; within about a second the first beacon or team phone that heard it adds its zone, and all team phones show the same zone.
 - [ ] Beacons never confirm "Received" and never ring; a team member does.
-- [ ] The beacon screen shows its beacon code permanently. On a team phone: Profile › Beacons and network › **Assign beacon zone** › scan the beacon's code: it says where the beacon is now; pick another zone › **Assign zone**: within seconds the beacon shows the new zone. Scanning any other QR code says it is no beacon code.
+- [ ] Another zone for a running beacon: on a team phone, **Change zone** on its card in Beacons and network, or **Set up a beacon** › zone › **Scan the code on a beacon** with the code on its screen: within seconds the beacon shows the new zone. Scanning any other QR code says it is no beacon code.
 - [ ] Profile › **Beacons and network** after 10 minutes with two team phones and one beacon: every device is listed with whom it hears (strong/okay/weak) and how many other phones; switch one phone's Bluetooth off: after three missed heartbeats (about 17 minutes) it is flagged as silent, greyed out in the graph, and its links are drawn as broken (dotted grey with a red cross); carry a beacon out of range: it is flagged as hearing no other device.
 - [ ] **Find** on an open alert: the centre of the ring shows one word and nothing else: walk towards the guest phone – "Warmer", away – "Colder", with a tick; standing still – "Same"; out of range or before the first signal – "Not heard", with "Not heard directly. Go to <zone>." below. There is no distance line under the ring. With the largest text the word shrinks to stay inside the ring, upright and sideways, in English and German. TalkBack reads the word and the closeness as one item, e.g. "Warmer, Closeness: 80%". Leaving the screen stops it.
 

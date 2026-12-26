@@ -52,30 +52,47 @@ class NetworkViewModelTest {
         reporterName = { "Kim" }, fallbackName = { "Team" }, memberId = 11,
     )
 
-    private val saved = mutableListOf<Pair<EventId, ZoneId>>()
+    private val became = mutableListOf<ZoneId>()
+    private var saving = true
 
     private fun TestScope.viewModel(mode: EventMode, session: TeamSession?, wallClock: () -> Long = { 0L }) =
-        NetworkViewModel(MutableStateFlow(mode), MutableStateFlow(session), wallClock, saveBeaconZone = { event, zone -> saved += event to zone }, writes = backgroundScope, tickMillis = 30_000)
+        NetworkViewModel(MutableStateFlow(mode), MutableStateFlow(session), wallClock, becomeBeacon = { zone -> became += zone; saving }, writes = backgroundScope, tickMillis = 30_000)
 
     @Test
-    fun a_beacon_zone_is_saved_even_when_the_screen_closes_at_once() = runTest(dispatcher) {
+    fun this_phone_becomes_a_beacon_even_when_the_screen_closes_at_once() = runTest(dispatcher) {
         val vm = viewModel(EventMode.Team(team), session(node()))
 
         vm.serveAsBeacon(zoneIndex = 1)
         vm.viewModelScope.cancel()
         runCurrent()
 
-        assertEquals(listOf(EventId(1) to ZoneId(1)), saved)
+        assertEquals(listOf(ZoneId(1)), became)
     }
 
     @Test
-    fun a_phone_that_left_the_team_never_becomes_a_beacon() = runTest(dispatcher) {
-        val vm = viewModel(EventMode.None, session = null)
+    fun a_beacon_that_could_not_be_saved_is_told() = runTest(dispatcher) {
+        saving = false
+        val vm = viewModel(EventMode.Team(team), session(node()))
+        val notices = mutableListOf<NetworkNotice>()
+        backgroundScope.launch { vm.notices.collect { notices += it } }
 
         vm.serveAsBeacon(zoneIndex = 1)
         runCurrent()
 
-        assertEquals(emptyList<Pair<EventId, ZoneId>>(), saved)
+        assertEquals(listOf(NetworkNotice.NOT_SWITCHED), notices)
+        vm.viewModelScope.cancel()
+    }
+
+    @Test
+    fun a_new_zone_goes_only_to_a_beacon_that_has_reported() = runTest(dispatcher) {
+        val vm = viewModel(EventMode.Team(team), session(node()))
+        val notices = mutableListOf<NetworkNotice>()
+        backgroundScope.launch { vm.notices.collect { notices += it } }
+
+        vm.changeZone(beaconId = 7, zoneIndex = 1)
+        runCurrent()
+
+        assertEquals(emptyList<NetworkNotice>(), notices)
         vm.viewModelScope.cancel()
     }
 

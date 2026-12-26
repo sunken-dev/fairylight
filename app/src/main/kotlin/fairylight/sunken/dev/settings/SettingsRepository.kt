@@ -206,11 +206,10 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         }
     }
 
-    /** Everything stored for the event just left: zone, anchor, busy choice, news seen, wristband number and switch-off. Name and alert settings stay. */
+    /** Everything stored for the event just left: zone, busy choice, news seen, wristband number and switch-off. Name and alert settings stay. */
     suspend fun clearEventData() = dataStore.edit {
-        listOf(TEAM_EVENT, TEAM_ZONE, ANCHOR_EVENT, ANCHOR_ZONE, TEAM_BUSY_EVENT, WRIST_EVENT, SEEN_NEWS_EVENT).forEach(it::remove)
+        listOf(TEAM_EVENT, TEAM_ZONE, TEAM_BUSY_EVENT, WRIST_EVENT, SEEN_NEWS_EVENT).forEach(it::remove)
         it.remove(WRIST_NUMBER)
-        it.remove(ANCHOR_ZONE_AT)
         it.remove(TEAM_BUSY)
         it.remove(SEEN_NEWS)
         it.remove(SWITCHED_OFF_UNTIL)
@@ -222,35 +221,8 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
             it.remove(TEAM_EVENT)
             it.remove(TEAM_ZONE)
             it.remove(LEGACY_TEAM_NAME)
-            it.remove(ANCHOR_EVENT)
-            it.remove(ANCHOR_ZONE)
-            it.remove(ANCHOR_ZONE_AT)
             it.remove(WRIST_EVENT)
             it.remove(WRIST_NUMBER)
-        }
-    }
-
-    /** The zone this phone serves as an anchor for at [eventId]; null when it is no anchor. */
-    fun anchorZone(eventId: EventId): Flow<ZoneId?> = stored.map {
-        if (it[ANCHOR_EVENT] == eventId.value) it[ANCHOR_ZONE]?.let(::ZoneId) else null
-    }
-
-    /** Sender time of the anchor's current zone (picked here or assigned by its beacon code); 0 when none. */
-    fun anchorZoneChangedAt(eventId: EventId): Flow<Long> = stored.map {
-        if (it[ANCHOR_EVENT] == eventId.value) it[ANCHOR_ZONE_AT] ?: 0L else 0L
-    }
-
-    suspend fun setAnchorZone(eventId: EventId, zone: ZoneId?, atWall: Long = System.currentTimeMillis()) {
-        dataStore.edit {
-            if (zone == null) {
-                it.remove(ANCHOR_EVENT)
-                it.remove(ANCHOR_ZONE)
-                it.remove(ANCHOR_ZONE_AT)
-            } else {
-                it[ANCHOR_EVENT] = eventId.value
-                it[ANCHOR_ZONE] = zone.value
-                it[ANCHOR_ZONE_AT] = atWall
-            }
         }
     }
 
@@ -283,9 +255,6 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         val WRIST_NUMBER = stringPreferencesKey("guest_wrist_number")
         /** Per-event name written by earlier versions; only removed, never read. */
         val LEGACY_TEAM_NAME = stringPreferencesKey("team_profile_name")
-        val ANCHOR_EVENT = intPreferencesKey("anchor_event")
-        val ANCHOR_ZONE = intPreferencesKey("anchor_zone")
-        val ANCHOR_ZONE_AT = longPreferencesKey("anchor_zone_at")
         val USER_NAME = stringPreferencesKey("user_name")
         val USER_PRONOUNS = stringPreferencesKey("user_pronouns")
         val ALERT_RING_WHEN_SILENT = booleanPreferencesKey("alert_ring_when_silent")

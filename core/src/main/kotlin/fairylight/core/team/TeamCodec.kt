@@ -23,7 +23,7 @@ object TeamCodec {
     private const val KIND_TEAM_CALL: Byte = 8
     private const val KIND_COMING: Byte = 9
     private const val KIND_NEIGHBORS: Byte = 10
-    private const val KIND_BEACON_ZONE: Byte = 11
+    // 11 is reserved: released builds read it as something else.
 
     /** A chat message answering another: a kind of its own, so a cut-off reply never reads as a plain message. */
     private const val KIND_REPLY: Byte = 12
@@ -88,7 +88,6 @@ object TeamCodec {
                 .putName(message.name).putReaction(message.emoji)
             is TeamMessage.BroadcastPin -> buffer.put(KIND_BROADCAST_PIN).putLong(message.atWall).putLong(message.broadcastId.value).putLong(message.member)
                 .putName(message.name).put(if (message.pinned) PINNED else UNPINNED)
-            is TeamMessage.BeaconZone -> buffer.put(KIND_BEACON_ZONE).putLong(message.atWall).putLong(message.beaconId).putZone(message.zone).putName(message.by)
         }
         require(buffer.position() <= MAX_PLAIN_BYTES) { "Message too large" }
         return buffer.array().copyOf(buffer.position())
@@ -197,11 +196,6 @@ object TeamCodec {
                         charging = charge == 1
                     }
                     TeamMessage.Neighbors(member, at, peer, role, zone, name, others, heard, battery, charging)
-                }
-                KIND_BEACON_ZONE -> {
-                    val beacon = buffer.getLong()
-                    val zone = ZoneId(buffer.get().toInt() and 0xFF)
-                    TeamMessage.BeaconZone(beacon, at, zone, buffer.getName() ?: return null)
                 }
                 else -> return null
             }

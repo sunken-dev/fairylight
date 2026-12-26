@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -23,6 +24,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -56,11 +58,22 @@ internal fun silentMembers(devices: List<NetworkDevice>, wallNow: Long, event: E
  * The network as the team phones and anchors report it (spec: network view): for each device
  * whom it hears and how well, and which devices are cut off or silent, so an organizer can find
  * reachability problems before guests depend on them. Above it the two ways to set up a beacon:
- * [onAssignBeacon] gives one its zone, [onUseAsBeacon] makes this phone the beacon of a zone (its index).
+ * [onSetUpBeacon] for another device, [onUseAsBeacon] makes this phone the beacon of a zone (its index),
+ * which leaves the event as a team phone. [onChangeZone] moves a beacon that has reported.
  */
 @Composable
-fun NetworkScreen(event: EventInfo, devices: List<NetworkDevice>, wallNow: Long, onBack: () -> Unit, onAssignBeacon: () -> Unit, onUseAsBeacon: (zoneIndex: Int) -> Unit) {
+fun NetworkScreen(
+    event: EventInfo,
+    devices: List<NetworkDevice>,
+    wallNow: Long,
+    onBack: () -> Unit,
+    onSetUpBeacon: () -> Unit,
+    onUseAsBeacon: (zoneIndex: Int) -> Unit,
+    onChangeZone: (beaconId: Long, zoneIndex: Int) -> Unit,
+) {
     var pickingZone by rememberSaveable { mutableStateOf(false) }
+    var confirmingZone by rememberSaveable { mutableStateOf<Int?>(null) }
+    var movingBeacon by rememberSaveable { mutableStateOf<Long?>(null) }
     val sorted = devices.sortedWith(compareBy<NetworkDevice> { it.role != TeamMessage.DeviceRole.ANCHOR }.thenBy { label(event, it) })
     val silent = devices.count { wallNow - it.atWall > silentAfterMillis(event) }
     val isolated = devices.count { it.heard.none { link -> link.member != null } && devices.size > 1 }
@@ -82,7 +95,7 @@ fun NetworkScreen(event: EventInfo, devices: List<NetworkDevice>, wallNow: Long,
         ) {
             item(key = "beacons") {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    OutlinedButton(onClick = onAssignBeacon, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.beacon_assign_title)) }
+                    OutlinedButton(onClick = onSetUpBeacon, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.beacon_setup_title)) }
                     OutlinedButton(onClick = { pickingZone = true }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.settings_anchor)) }
                 }
             }
@@ -100,7 +113,7 @@ fun NetworkScreen(event: EventInfo, devices: List<NetworkDevice>, wallNow: Long,
                 // The overview first, the details of each device below it.
                 item(key = "graph") { NetworkGraph(event, devices, wallNow) }
             }
-            items(sorted, key = { it.member }) { device -> DeviceCard(event, device, devices, wallNow) }
+            items(sorted, key = { it.member }) { device -> DeviceCard(event, device, devices, wallNow, onChangeZone = { movingBeacon = device.member }) }
         }
     }
     if (pickingZone) {
@@ -111,9 +124,35 @@ fun NetworkScreen(event: EventInfo, devices: List<NetworkDevice>, wallNow: Long,
             selected = null,
             onSelect = { index ->
                 pickingZone = false
-                onUseAsBeacon(index)
+                confirmingZone = index
             },
             onDismiss = { pickingZone = false },
+        )
+    }
+    confirmingZone?.let { zone ->
+        AlertDialog(
+            onDismissRequest = { confirmingZone = null },
+            title = { Text(stringResource(R.string.settings_leave_title)) },
+            text = { Text(stringResource(R.string.anchor_leave_text, event.zones.getOrNull(zone).orEmpty())) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmingZone = null
+                    onUseAsBeacon(zone)
+                }) { Text(stringResource(R.string.become_confirm)) }
+            },
+            dismissButton = { TextButton(onClick = { confirmingZone = null }) { Text(stringResource(R.string.bulb_confirm_cancel)) } },
+        )
+    }
+    movingBeacon?.let { beacon ->
+        ZoneDialog(
+            title = stringResource(R.string.beacon_pick_zone),
+            zones = event.zones,
+            selected = devices.firstOrNull { it.member == beacon }?.zone?.value,
+            onSelect = { index ->
+                movingBeacon = null
+                onChangeZone(beacon, index)
+            },
+            onDismiss = { movingBeacon = null },
         )
     }
 }
@@ -128,7 +167,7 @@ internal fun label(event: EventInfo, device: NetworkDevice): String = when (devi
 }
 
 @Composable
-private fun DeviceCard(event: EventInfo, device: NetworkDevice, all: List<NetworkDevice>, wallNow: Long) {
+private fun DeviceCard(event: EventInfo, device: NetworkDevice, all: List<NetworkDevice>, wallNow: Long, onChangeZone: () -> Unit) {
     val silent = wallNow - device.atWall > silentAfterMillis(event)
     val linked = device.heard.mapNotNull { link -> all.firstOrNull { it.member == link.member }?.let { it to link.rssi } }
     val cutOff = linked.isEmpty() && all.size > 1
@@ -169,6 +208,7 @@ private fun DeviceCard(event: EventInfo, device: NetworkDevice, all: List<Networ
             if (device.othersInRange > 0) {
                 Text(pluralStringResource(R.plurals.network_others, device.othersInRange, device.othersInRange), style = MaterialTheme.typography.bodyMedium)
             }
+            if (device.role == TeamMessage.DeviceRole.ANCHOR) OutlinedButton(onClick = onChangeZone) { Text(stringResource(R.string.beacon_change_zone)) }
         }
     }
 }

@@ -95,9 +95,6 @@ sealed interface TeamMessage {
         val charging: Boolean = false,
     ) : TeamMessage
 
-    /** A team member assigns [zone] to the beacon with the permanent code [beaconId]. */
-    data class BeaconZone(val beaconId: Long, override val atWall: Long, val zone: ZoneId, val by: String) : TeamMessage
-
     /** The zone of a guest alert that arrived without one, added by an anchor or team phone that heard it. */
     data class AlertZone(val alertId: MessageId, override val atWall: Long, val zone: ZoneId) : TeamMessage
 

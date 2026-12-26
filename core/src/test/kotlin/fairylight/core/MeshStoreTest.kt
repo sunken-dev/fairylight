@@ -269,4 +269,14 @@ class MeshStoreTest {
     fun forwarding_stops_at_max_hops() {
         assertNull(store.forwardable(alert().copy(hops = 8)))
     }
+
+    @Test
+    fun a_beacons_regular_report_is_as_short_lived_as_a_team_phones_and_the_zone_of_an_alert_stays() {
+        store.offer(envelope(BeaconReport(shortLived = true, byteArrayOf(1)), id = MessageId(1)))
+        store.offer(envelope(BeaconReport(shortLived = false, byteArrayOf(1)), id = MessageId(2)))
+
+        clock.now += MeshStore.HEARTBEAT_LIFETIME_MILLIS
+
+        assertEquals(setOf(MessageId(2)), store.ids())
+    }
 }

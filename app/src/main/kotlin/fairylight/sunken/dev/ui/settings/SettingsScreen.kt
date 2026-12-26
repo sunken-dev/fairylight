@@ -78,6 +78,7 @@ data class SettingsActions(
     val openNetwork: () -> Unit = {},
     val leaveEvent: () -> Unit = {},
     val organize: () -> Unit = {},
+    val becomeBeacon: () -> Unit = {},
     val setBusy: (Boolean) -> Unit = {},
     val openThisPhone: () -> Unit = {},
     val openHelpAndApp: () -> Unit = {},
@@ -93,7 +94,12 @@ fun SettingsScreen(ui: SettingsUi, onBack: () -> Unit, actions: SettingsActions)
         NameCard(ui.profile, ui.status, onEdit = actions.editProfile, onBusy = actions.setBusy)
         if (ui.info == null) {
             SettingsHeading(stringResource(R.string.settings_group_event))
-            TileGrid(listOf(TileSpec(Icons.Filled.Create, stringResource(R.string.settings_organize), stringResource(R.string.settings_organize_summary), onClick = actions.organize)))
+            TileGrid(
+                listOf(
+                    TileSpec(Icons.Filled.Create, stringResource(R.string.settings_organize), stringResource(R.string.settings_organize_summary), onClick = actions.organize),
+                    TileSpec(ImageVector.vectorResource(R.drawable.ic_beacon), stringResource(R.string.settings_become_beacon), stringResource(R.string.settings_become_beacon_summary), onClick = actions.becomeBeacon),
+                ),
+            )
         } else {
             Column {
                 SettingsHeading(stringResource(R.string.settings_current_event, ui.info.name))

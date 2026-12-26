@@ -617,17 +617,45 @@ class AppContainerTest {
     }
 
     @Test
-    fun leaving_a_team_event_forgets_the_beacon_zone_and_the_busy_choice() = withContainer { container ->
+    fun leaving_a_team_event_forgets_the_busy_choice() = withContainer { container ->
         container.events.createEvent(info(23))
-        container.settings.setAnchorZone(EventId(23), ZoneId(0))
         container.settings.setTeamBusy(EventId(23), true)
         runCurrent()
 
         container.leaveEvent()
         runCurrent()
 
-        assertNull(container.settings.anchorZone(EventId(23)).first())
         assertFalse(container.settings.teamBusy(EventId(23)).first())
+    }
+
+    @Test
+    fun a_team_phone_that_becomes_a_beacon_leaves_the_team_and_cannot_alert() = withContainer { container ->
+        container.events.createEvent(info(24))
+        container.settings.setTeamBusy(EventId(24), true)
+        runCurrent()
+
+        val became = container.becomeBeacon(ZoneId(0))
+        runCurrent()
+
+        assertTrue(became)
+        assertTrue(container.events.mode.value is EventMode.Beacon)
+        assertNull(container.team.value)
+        assertNull(container.wristSealer.value)
+        assertFalse(container.guestCaller.call())
+        assertFalse(container.settings.teamBusy(EventId(24)).first())
+        container.leaveEvent()
+        assertEquals(EventMode.None, container.events.mode.value)
+    }
+
+    @Test
+    fun only_a_team_phone_becomes_a_beacon_of_its_event() = withContainer { container ->
+        assertFalse(container.becomeBeacon(ZoneId(0)))
+        container.events.createEvent(info(25))
+        runCurrent()
+
+        assertFalse("no such zone", container.becomeBeacon(ZoneId(30)))
+
+        assertTrue(container.events.mode.value is EventMode.Team)
     }
 
     @Test

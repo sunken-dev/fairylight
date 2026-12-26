@@ -100,9 +100,9 @@ class MeshService : Service() {
         ringing?.cancel()
         ringing = null
         ringer.stop()
-        container.serviceRunning(false)
         container.wifiRunner.stop()
         container.radio.stop()
+        container.serviceRunning(false)
         container.techLog.log("service", "stopped")
         super.onDestroy()
     }
@@ -114,7 +114,7 @@ class MeshService : Service() {
      */
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     private suspend fun ringWhileNeeded() {
-        combine(container.team, container.anchorZone) { session, anchorZone -> session.takeIf { anchorZone == null } }
+        container.team
             .flatMapLatest { session ->
                 if (session == null) {
                     flowOf(Ringing(null, emptySet(), null))
@@ -232,8 +232,9 @@ class MeshService : Service() {
             .setSilent(true)
             .setContentIntent(open)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
-        // Guests leaving early may switch off; team phones stay on duty (spec).
-        if (container.events.mode.value !is EventMode.Team) builder.addAction(0, getString(R.string.service_switch_off), switchOff)
+        // Guests leaving early may switch off; team phones and beacons stay on duty (spec).
+        val mode = container.events.mode.value
+        if (mode !is EventMode.Team && mode !is EventMode.Beacon) builder.addAction(0, getString(R.string.service_switch_off), switchOff)
         return builder.build()
     }
 

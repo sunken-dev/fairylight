@@ -50,5 +50,14 @@ enum class ModeChange {
     REFRESH_NOTIFICATION,
 }
 
+/** Keeps the radio on for a page of a phone without an event; while the service runs, the radio is the service's. */
+suspend fun listenWithoutService(serviceRunning: StateFlow<Boolean>, start: () -> Unit, stop: () -> Unit) {
+    try {
+        serviceRunning.collect { if (!it) start() }
+    } finally {
+        if (!serviceRunning.value) stop()
+    }
+}
+
 /** The first value other than [seen], also when the change came before this call started waiting. */
 suspend fun <T> StateFlow<T>.changeFrom(seen: T): T = first { it != seen }

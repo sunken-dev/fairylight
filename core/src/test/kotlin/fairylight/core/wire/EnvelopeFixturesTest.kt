@@ -28,7 +28,7 @@ class EnvelopeFixturesTest {
     fun envelopes_of_v0_1_0_still_decode() {
         val decoded = v010.mapValues { (_, hex) -> EnvelopeCodec.decode(Fixtures.hex(hex)) }
 
-        assertEquals(WireSamples.envelopes - "guest-cancel", decoded)
+        assertEquals(WireSamples.envelopes.filterKeys { it in v010 }, decoded)
     }
 
     @Test

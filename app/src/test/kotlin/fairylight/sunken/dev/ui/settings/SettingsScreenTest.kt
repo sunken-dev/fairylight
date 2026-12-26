@@ -74,6 +74,7 @@ class SettingsScreenTest {
             openNetwork = { calls += "network" },
             leaveEvent = { calls += "leave" },
             organize = { calls += "organize" },
+            becomeBeacon = { calls += "beacon" },
             setBusy = { calls += "busy $it" },
             openThisPhone = { calls += "this phone" },
             openHelpAndApp = { calls += "help and app" },
@@ -120,13 +121,14 @@ class SettingsScreenTest {
     }
 
     @Test
-    fun without_an_event_one_can_be_organized() {
+    fun without_an_event_one_can_be_organized_or_this_phone_made_a_beacon() {
         show(SettingsUi())
 
         rule.onNodeWithText("Event").assertExists()
-        assertEquals(listOf("Your name", "Organize an event", "This phone", "Help and app"), entries())
+        assertEquals(listOf("Your name", "Organize an event", "Make this phone a beacon", "This phone", "Help and app"), entries())
         tap("Organize an event")
-        assertEquals(listOf("organize"), calls)
+        tap("Make this phone a beacon")
+        assertEquals(listOf("organize", "beacon"), calls)
     }
 
     @Test

@@ -31,6 +31,9 @@ class EnvelopeCodecTest {
         env(PublicAlertWithdrawal(MessageId(31), signature = ByteArray(64) { 5 })),
         env(fairylight.core.TeamHeartbeat(keyVersion = 2, ciphertext = ByteArray(70) { (it * 5).toByte() })),
         env(fairylight.core.GuestCancel(MessageId(9), ByteArray(16) { (it * 11).toByte() })),
+        env(fairylight.core.BeaconSetupMessage(beaconId = -9, ciphertext = ByteArray(600) { it.toByte() })),
+        env(fairylight.core.BeaconReport(shortLived = true, ciphertext = ByteArray(300) { it.toByte() })),
+        env(fairylight.core.BeaconReport(shortLived = false, ciphertext = ByteArray(200) { it.toByte() })),
     )
 
     @Test

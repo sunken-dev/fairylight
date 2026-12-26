@@ -14,6 +14,7 @@ class CallTileTest {
         assertEquals(TapResult.OPEN, CallTile.onTap(TileMode.READY))
         assertEquals(TapResult.NOTHING, CallTile.onTap(TileMode.NO_CODE))
         assertEquals(TapResult.NOTHING, CallTile.onTap(TileMode.TEAM))
+        assertEquals(TapResult.NOTHING, CallTile.onTap(TileMode.BEACON))
     }
 
     @Test
@@ -21,9 +22,9 @@ class CallTileTest {
         val entrance = fairylight.core.event.EntranceCode(fairylight.core.event.EventInfo(fairylight.core.EventId(1), "Party", 0, 1, 1, listOf("Bar")), byteArrayOf(1), byteArrayOf(1))
         val team = fairylight.sunken.dev.crypto.EventKeys.newEvent(entrance.event)
 
-        val modes = listOf(EventMode.Guest(entrance), EventMode.Team(team), EventMode.None).map(CallTile::modeOf)
+        val modes = listOf(EventMode.Guest(entrance), EventMode.Team(team), EventMode.Beacon(fairylight.sunken.dev.crypto.TeamBeacons(team).newBeacon(fairylight.core.ZoneId(0), 0)), EventMode.None).map(CallTile::modeOf)
 
-        assertEquals(listOf(TileMode.READY, TileMode.TEAM, TileMode.NO_CODE), modes)
+        assertEquals(listOf(TileMode.READY, TileMode.TEAM, TileMode.BEACON, TileMode.NO_CODE), modes)
     }
 
     private fun says(mode: TileMode = TileMode.READY, phase: GuestPhase = GuestPhase.IDLE, fallback: Boolean = false, noPeers: Boolean = false, radio: Boolean = true) =
@@ -33,6 +34,7 @@ class CallTileTest {
     fun the_tile_says_what_a_tap_does_or_how_the_call_is_going() {
         assertEquals(R.string.tile_no_code, says(mode = TileMode.NO_CODE))
         assertEquals(R.string.tile_team, says(mode = TileMode.TEAM))
+        assertEquals(R.string.tile_beacon, says(mode = TileMode.BEACON))
         assertEquals(R.string.tile_ready, says())
         assertEquals(R.string.tile_sent, says(phase = GuestPhase.SENT))
         assertEquals(R.string.tile_received, says(phase = GuestPhase.RECEIVED))

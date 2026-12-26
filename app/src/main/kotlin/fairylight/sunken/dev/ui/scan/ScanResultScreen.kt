@@ -215,4 +215,5 @@ fun refusalText(reason: RefusalReason): Int = when (reason) {
     RefusalReason.NO_SCREEN_LOCK -> R.string.scan_no_screen_lock
     RefusalReason.EXPIRED -> R.string.scan_expired
     RefusalReason.NOT_SAVED -> R.string.scan_not_saved
+    RefusalReason.IS_BEACON -> R.string.scan_is_beacon
 }

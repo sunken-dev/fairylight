@@ -168,7 +168,7 @@ class AccessibilityChecksTest {
 
     @Test
     fun beacons_and_network() = check {
-        NetworkScreen(team.event, emptyList(), wallNow = 0, onBack = {}, onAssignBeacon = {}, onUseAsBeacon = {})
+        NetworkScreen(team.event, emptyList(), wallNow = 0, onBack = {}, onSetUpBeacon = {}, onUseAsBeacon = {}, onChangeZone = { _, _ -> })
     }
 
     @Test

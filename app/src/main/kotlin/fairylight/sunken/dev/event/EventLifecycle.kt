@@ -3,9 +3,11 @@ package fairylight.sunken.dev.event
 import fairylight.core.EventId
 import fairylight.core.GuestAlertTracker
 import fairylight.core.MeshNode
+import fairylight.core.event.Beacon
 import fairylight.core.event.TeamCode
 import fairylight.sunken.dev.crypto.TinkReplyVerifier
 import fairylight.sunken.dev.service.Farewell
+import fairylight.sunken.dev.team.BeaconSession
 import fairylight.sunken.dev.team.TeamSession
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -17,8 +19,8 @@ import kotlinx.coroutines.launch
 
 /**
  * What follows when the phone's event or role changes, fed every [EventMode] in order: a team
- * phone runs a [TeamSession], the guest's call is checked with the event's key, and everything of
- * an event that was left is wiped (spec: Data lifetime). A leaving team phone's goodbye
+ * phone runs a [TeamSession], a beacon a [BeaconSession], the guest's call is checked with the event's key, and everything of
+ * an event that was left is wiped (spec: Data lifetime), also when this phone stays as its beacon. A leaving team phone's goodbye
  * ([Farewell]) keeps the old messages until it went out, unless another event is joined first.
  */
 class EventLifecycle(
@@ -27,6 +29,7 @@ class EventLifecycle(
     private val farewell: Farewell,
     private val scope: CoroutineScope,
     private val openSession: (TeamCode) -> TeamSession,
+    private val openBeacon: (Beacon) -> BeaconSession,
     /** Wipes what is stored for the event just left, besides its messages and call. */
     private val onEventLeft: () -> Unit,
 ) {
@@ -39,28 +42,39 @@ class EventLifecycle(
     @Volatile var replyVerifier: TinkReplyVerifier? = null
         private set
 
-    private var previousEvent: EventId? = null
+    private var previous: Place? = null
+    private var beaconSession: BeaconSession? = null
+    private var currentBeacon: Beacon? = null
     private var currentTeam: TeamCode? = null
     private var forgetLater: Job? = null
 
     @Synchronized
     fun onMode(mode: EventMode) {
         followTeam((mode as? EventMode.Team)?.team)
+        followBeacon((mode as? EventMode.Beacon)?.beacon)
         replyVerifier = verifierFor(mode)
         tracker.useVerifier(replyVerifier)
-        val currentEvent = mode.event?.eventId
-        if (previousEvent != null && currentEvent != previousEvent) {
+        val current = mode.event?.let { Place(it.eventId, asBeacon = mode is EventMode.Beacon) }
+        if (previous != null && current != previous) {
             // An open alert belongs to its event: leaving, wiping or replacing the event ends it too.
             tracker.reset()
             forgetMessages()
             onEventLeft()
-        } else if (currentEvent != null && forgetLater?.isActive == true) {
+        } else if (current != null && forgetLater?.isActive == true) {
             // Another event joined during the goodbye: the old messages go before the new ones come.
             forgetLater?.cancel()
             forgetLater = null
             node.forgetAll()
         }
-        previousEvent = currentEvent
+        previous = current
+    }
+
+    /** A new zone is a new setup: the session starts again and tells the team right away. */
+    private fun followBeacon(beacon: Beacon?) {
+        if (beacon == currentBeacon) return
+        beaconSession?.close()
+        beaconSession = beacon?.let(openBeacon)
+        currentBeacon = beacon
     }
 
     private fun followTeam(teamCode: TeamCode?) {
@@ -95,5 +109,10 @@ class EventLifecycle(
         EventMode.None -> null
         is EventMode.Guest -> TinkReplyVerifier(mode.entrance)
         is EventMode.Team -> TinkReplyVerifier(mode.entrance)
+        // A beacon calls nobody, so no reply is for it.
+        is EventMode.Beacon -> null
     }
+
+    /** What this phone is part of; a beacon shares nothing with the phone it was before. */
+    private data class Place(val event: EventId, val asBeacon: Boolean)
 }

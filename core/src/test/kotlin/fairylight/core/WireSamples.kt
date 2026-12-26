@@ -52,6 +52,9 @@ object WireSamples {
         "team-heartbeat" to Envelope(MessageId(14), eventId, PeerId(6), hops = 1, ageMillis = 5_000, TeamHeartbeat(1, bytes(50, 4))),
         "public-alert" to Envelope(MessageId(15), eventId, PeerId(5), hops = 3, ageMillis = 9_000, PublicAlert(AT, "Exit B is closed ✨", bytes(64, 5))),
         "public-alert-withdrawal" to Envelope(MessageId(16), eventId, PeerId(5), hops = 0, ageMillis = 0, PublicAlertWithdrawal(MessageId(15), bytes(64, 6))),
+        "beacon-setup" to Envelope(MessageId(18), eventId, PeerId(5), hops = 1, ageMillis = 4_000, BeaconSetupMessage(0x0011_2233_4455_6677, bytes(70, 8))),
+        "beacon-heartbeat" to Envelope(MessageId(19), eventId, PeerId(7), hops = 0, ageMillis = 0, BeaconReport(shortLived = true, bytes(70, 9))),
+        "beacon-alert-zone" to Envelope(MessageId(20), eventId, PeerId(7), hops = 0, ageMillis = 0, BeaconReport(shortLived = false, bytes(70, 10))),
         "guest-cancel" to Envelope(MessageId(17), eventId, origin, hops = 1, ageMillis = 2_000, GuestCancel(MessageId(0x0102_0304_0506_0708), bytes(16, 7))),
     )
 
@@ -84,7 +87,6 @@ object WireSamples {
             0x0A0B_0C0D_0E0F_1011, AT, peer = 0x1122_3344, role = TeamMessage.DeviceRole.TEAM, zone = null, name = null,
             othersInRange = 3, heard = listOf(TeamMessage.Heard(5, -60)),
         ),
-        "beacon-zone" to TeamMessage.BeaconZone(0x0011_2233_4455_6677, AT, ZoneId(2), by = "Sam"),
     )
 
     val adverts: Map<String, Any> = mapOf(

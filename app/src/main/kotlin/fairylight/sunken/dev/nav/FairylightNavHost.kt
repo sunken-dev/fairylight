@@ -43,7 +43,6 @@ import fairylight.sunken.dev.haptics.NoReplyHaptics
 import fairylight.sunken.dev.event.event
 import fairylight.core.team.allows
 import fairylight.sunken.dev.service.MeshService
-import fairylight.sunken.dev.ui.team.AssignBeaconScreen
 import fairylight.sunken.dev.ui.team.NetworkScreen
 import fairylight.sunken.dev.haptics.VibratorReplyHaptics
 import fairylight.sunken.dev.ui.guest.GuestHomeScreen
@@ -54,7 +53,6 @@ import fairylight.sunken.dev.ui.practice.TutorialViewModel
 import fairylight.sunken.dev.event.EventMode
 import fairylight.sunken.dev.ui.organizer.CodesScreen
 import fairylight.sunken.dev.ui.organizer.CodesViewModel
-import fairylight.sunken.dev.ui.team.AssignBeaconViewModel
 import fairylight.sunken.dev.ui.team.NetworkViewModel
 import fairylight.sunken.dev.ui.organizer.NewEventScreen
 import fairylight.sunken.dev.ui.organizer.NewEventViewModel
@@ -71,6 +69,20 @@ import fairylight.sunken.dev.ui.team.TeamActions
 import fairylight.sunken.dev.ui.profile.ProfileDialog
 import fairylight.sunken.dev.ui.team.TeamViewModel
 import fairylight.sunken.dev.ui.team.AnchorScreen
+import fairylight.sunken.dev.ui.team.BecomeBeaconActions
+import fairylight.sunken.dev.ui.team.BecomeBeaconScreen
+import fairylight.sunken.dev.ui.team.BecomeBeaconUi
+import fairylight.sunken.dev.service.listenWithoutService
+import fairylight.sunken.dev.setup.SetupStep
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import fairylight.sunken.dev.ui.team.BecomeBeaconViewModel
+import fairylight.sunken.dev.ui.team.NetworkNotice
+import fairylight.sunken.dev.ui.team.SetUpBeaconActions
+import fairylight.sunken.dev.ui.team.SetUpBeaconScreen
+import fairylight.sunken.dev.ui.team.SetUpBeaconViewModel
+import fairylight.core.event.BeaconCode
 import fairylight.sunken.dev.ui.team.FindScreen
 import fairylight.sunken.dev.ui.team.FindViewModel
 import fairylight.sunken.dev.team.TeamPracticeSession
@@ -88,6 +100,8 @@ import fairylight.sunken.dev.ui.join.JoinEventScreen
 import fairylight.sunken.dev.ui.join.homeFor
 import fairylight.sunken.dev.ui.theme.LocalReducedMotion
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -114,6 +128,12 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
         if (incoming != null) {
             backStack.openImport(incoming, pendingImports, id = System.nanoTime())
             onIncomingHandled()
+        }
+    }
+    // A beacon has no profile page and nothing that opens from it, also not in a back stack Android restored.
+    LaunchedEffect(container) {
+        container.events.mode.map { it is EventMode.Beacon }.distinctUntilChanged().filter { it }.collect {
+            if (Route.Settings in backStack) backStack.replaceAll(Route.GuestHome)
         }
     }
     val reducedMotion = LocalReducedMotion.current
@@ -298,9 +318,9 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                 val home = viewModel {
                     fairylight.sunken.dev.ui.join.HomeViewModel(
                         mode = container.events.mode,
-                        beaconZone = container.anchorZone,
                         profile = container.userProfileState,
                         settings = container.settings,
+                        leaveEvent = container::leaveEvent,
                         writes = container.appScope,
                     )
                 }
@@ -312,6 +332,17 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                         onOpenSettings = { backStack.add(Route.Settings) },
                         myName = homeUi.profile?.name,
                     )
+                } else if (currentMode is EventMode.Beacon) {
+                    val setupOfBeacon = currentMode.beacon.setup
+                    val phones by container.radio.peers.collectAsStateWithLifecycle()
+                    AnchorScreen(
+                        zone = setupOfBeacon.zoneName,
+                        phonesInRange = phones.size,
+                        charging = rememberCharging(),
+                        onStop = home::stopBeacon,
+                        beaconCode = BeaconCode.encode(setupOfBeacon.beacon),
+                        banner = { SetupBanner(setup.step, onFix = { backStack.add(Route.Setup) }) },
+                    )
                 } else if (currentMode is EventMode.Team) {
                     var secure by remember { mutableStateOf(isDeviceSecure(appContext)) }
                     var notificationsOn by remember { mutableStateOf(androidx.core.app.NotificationManagerCompat.from(appContext).areNotificationsEnabled()) }
@@ -322,19 +353,7 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                     }
                     val session by container.team.collectAsStateWithLifecycle()
                     val current = session
-                    val anchoredAt = homeUi.beaconZone
-                    if (anchoredAt != null) {
-                        // Collected only here: phones coming and going must not redraw the team home.
-                        val anchorPeers by container.radio.peers.collectAsStateWithLifecycle()
-                        AnchorScreen(
-                            zone = currentMode.team.event.zones.getOrElse(anchoredAt.value) { "" },
-                            phonesInRange = anchorPeers.size,
-                            charging = rememberCharging(),
-                            onStop = home::stopBeacon,
-                            beaconCode = current?.let { fairylight.core.event.BeaconCode.encode(it.beaconId) },
-                            banner = { SetupBanner(setup.step, onFix = { backStack.add(Route.Setup) }) },
-                        )
-                    } else if (current != null) {
+                    if (current != null) {
                         val teamVm = viewModel(key = "team") {
                             TeamViewModel(
                                 sessions = container.team,
@@ -521,44 +540,65 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                     )
                 }
             }
-            entry<Route.AssignBeacon> {
-                val vm = viewModel { AssignBeaconViewModel(container.events.mode, container.team, container.appScope) }
-                val assignUi by vm.ui.collectAsStateWithLifecycle()
-                val sent = stringResource(R.string.beacon_assigned)
+            entry<Route.SetUpBeacon> {
+                val vm = viewModel { SetUpBeaconViewModel(container.events.mode, container.team, container.appScope) }
+                val beaconUi by vm.ui.collectAsStateWithLifecycle()
                 LaunchedEffect(vm) {
-                    vm.assigned.collect {
-                        android.widget.Toast.makeText(appContext, sent, android.widget.Toast.LENGTH_SHORT).show()
-                        backStack.removeLastOrNull()
+                    vm.running.collect { zone ->
+                        android.widget.Toast.makeText(appContext, resources.getString(R.string.beacon_running, zone), android.widget.Toast.LENGTH_LONG).show()
+                        backStack.remove(Route.SetUpBeacon)
                     }
                 }
-                val shown = assignUi
+                val shown = beaconUi
                 if (shown == null) {
-                    LaunchedEffect(Unit) { backStack.removeLastOrNull() }
+                    LaunchedEffect(Unit) { backStack.remove(Route.SetUpBeacon) }
                 } else {
-                    AssignBeaconScreen(
-                        event = shown.event,
-                        devices = shown.devices,
-                        onAssign = vm::assign,
-                        onBack = { backStack.removeLastOrNull() },
+                    SetUpBeaconScreen(
+                        ui = shown,
+                        actions = SetUpBeaconActions(pickZone = vm::pickZone, showCode = vm::showCode, scan = vm::scan, scanned = vm::onScanned),
+                        onBack = { if (!vm.back()) backStack.remove(Route.SetUpBeacon) },
                     )
                 }
             }
+            entry<Route.BecomeBeacon> {
+                val vm = viewModel { BecomeBeaconViewModel(container.events::becomeBeacon, container.realNode, container.wallClock, container.appScope) }
+                val beaconUi by vm.ui.collectAsStateWithLifecycle()
+                val setupStep = rememberSetupStatus(container.setupChecker, container.settings).step
+                val deaf = setupStep in listOf(SetupStep.PERMISSIONS, SetupStep.LOCATION, SetupStep.BLUETOOTH)
+                val waiting = beaconUi is BecomeBeaconUi.ShowCode && !deaf
+                val lifecycle = LocalLifecycleOwner.current.lifecycle
+                LaunchedEffect(waiting, lifecycle) {
+                    if (waiting) lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { listenWithoutService(container.serviceRunning, container.radio::start, container.radio::stop) }
+                }
+                BecomeBeaconScreen(
+                    ui = beaconUi,
+                    actions = BecomeBeaconActions(scanned = vm::onScanned, pickZone = vm::pickZone, confirmZone = vm::confirmZone, showCode = vm::showCode),
+                    onBack = { if (!vm.back()) backStack.remove(Route.BecomeBeacon) },
+                    banner = { if (deaf) SetupBanner(setupStep, onFix = { backStack.add(Route.Setup) }) },
+                )
+            }
             entry<Route.Network> {
-                val vm = viewModel { NetworkViewModel(container.events.mode, container.team, wallClock = System::currentTimeMillis, saveBeaconZone = container.settings::setAnchorZone, writes = container.appScope) }
+                val vm = viewModel { NetworkViewModel(container.events.mode, container.team, wallClock = System::currentTimeMillis, becomeBeacon = container::becomeBeacon, writes = container.appScope) }
                 val networkUi by vm.ui.collectAsStateWithLifecycle()
+                LaunchedEffect(vm) {
+                    vm.notices.collect { notice ->
+                        val text = when (notice) {
+                            NetworkNotice.ZONE_SENT -> R.string.beacon_assigned
+                            NetworkNotice.NOT_SWITCHED -> R.string.settings_switch_failed
+                        }
+                        android.widget.Toast.makeText(appContext, text, android.widget.Toast.LENGTH_LONG).show()
+                    }
+                }
                 val shown = networkUi
                 if (shown == null) {
-                    LaunchedEffect(Unit) { backStack.removeLastOrNull() }
+                    LaunchedEffect(Unit) { backStack.remove(Route.Network) }
                 } else {
                     NetworkScreen(
                         shown.event, shown.devices, shown.wallNow,
                         onBack = { backStack.removeLastOrNull() },
-                        onAssignBeacon = { backStack.add(Route.AssignBeacon) },
-                        onUseAsBeacon = { zone ->
-                            vm.serveAsBeacon(zone)
-                            // The home of a phone that serves as a beacon is the beacon's screen.
-                            backStack.replaceAll(Route.GuestHome)
-                        },
+                        onSetUpBeacon = { backStack.add(Route.SetUpBeacon) },
+                        onUseAsBeacon = vm::serveAsBeacon,
+                        onChangeZone = vm::changeZone,
                     )
                 }
             }
@@ -721,6 +761,7 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                         openNetwork = { backStack.add(Route.Network) },
                         leaveEvent = vm::leaveEvent,
                         organize = { backStack.add(Route.NewEvent) },
+                        becomeBeacon = { backStack.add(Route.BecomeBeacon) },
                         setBusy = vm::setBusy,
                         openThisPhone = { backStack.add(Route.ThisPhone) },
                         openHelpAndApp = { backStack.add(Route.HelpAndApp) },

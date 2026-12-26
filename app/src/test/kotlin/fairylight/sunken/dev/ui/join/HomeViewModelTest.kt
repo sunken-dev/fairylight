@@ -6,6 +6,7 @@ import fairylight.core.EventId
 import fairylight.core.ZoneId
 import fairylight.core.event.EventInfo
 import fairylight.sunken.dev.crypto.EventKeys
+import fairylight.sunken.dev.crypto.TeamBeacons
 import fairylight.sunken.dev.event.EventMode
 import fairylight.sunken.dev.profile.ProfileState
 import fairylight.sunken.dev.profile.UserProfile
@@ -41,7 +42,6 @@ class HomeViewModelTest {
     private val team = EventKeys.newEvent(EventInfo(EventId(1), "Party", 0, 3_600_000L, 1, listOf("Bar", "Garden")))
     private val mode = MutableStateFlow<EventMode>(EventMode.None)
     private val profile = MutableStateFlow<ProfileState>(ProfileState.Loaded(null))
-    private val beaconZone = MutableStateFlow<ZoneId?>(null)
 
     @Before
     fun setUp() = Dispatchers.setMain(dispatcher)
@@ -56,7 +56,7 @@ class HomeViewModelTest {
         PreferenceDataStoreFactory.create(scope = CoroutineScope(dispatcher + writes)) { tmp.root.resolve("settings.preferences_pb") },
     )
 
-    private fun TestScope.viewModel() = HomeViewModel(mode, beaconZone, profile, settings, CoroutineScope(dispatcher + writes))
+    private fun TestScope.viewModel() = HomeViewModel(mode, profile, settings, leaveEvent = { mode.value = EventMode.None }, CoroutineScope(dispatcher + writes))
         .also { vm -> backgroundScope.launch { vm.ui.collect {} } }
 
     @Test
@@ -102,16 +102,27 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun stopping_the_beacon_is_saved_even_when_the_screen_closes_at_once() = runTest(dispatcher) {
-        mode.value = EventMode.Team(team)
-        settings.setAnchorZone(EventId(1), ZoneId(1))
+    fun stopping_the_beacon_leaves_the_event_even_when_the_screen_closes_at_once() = runTest(dispatcher) {
+        mode.value = EventMode.Beacon(TeamBeacons(team).newBeacon(ZoneId(1), atWall = 0))
         val vm = viewModel()
 
         vm.stopBeacon()
         vm.viewModelScope.cancel()
         advanceUntilIdle()
 
-        assertEquals(null, settings.anchorZone(EventId(1)).first())
+        assertEquals(EventMode.None, mode.value)
+    }
+
+    @Test
+    fun a_beacon_is_offered_no_tour_and_asked_no_name() = runTest(dispatcher) {
+        mode.value = EventMode.Beacon(TeamBeacons(team).newBeacon(ZoneId(1), atWall = 0))
+        val vm = viewModel()
+
+        advanceUntilIdle()
+
+        assertEquals(HomeUi(mode = mode.value), vm.ui.value)
+        assertEquals(Home.BEACON, homeFor(mode.value))
+        vm.viewModelScope.cancel()
     }
 
     @Test

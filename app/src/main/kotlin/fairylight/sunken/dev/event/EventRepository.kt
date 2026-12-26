@@ -1,5 +1,7 @@
 package fairylight.sunken.dev.event
 
+import fairylight.core.event.Beacon as CoreBeacon
+import fairylight.core.event.BeaconCode
 import fairylight.core.event.CodeFormat
 import fairylight.core.event.DecodedCode
 import fairylight.core.event.EntranceCode
@@ -8,6 +10,7 @@ import fairylight.core.event.EventRules
 import fairylight.core.event.InvalidReason
 import fairylight.core.event.TeamCode
 import fairylight.core.event.TeamCodeDecision
+import fairylight.sunken.dev.crypto.BeaconKeyring
 import fairylight.sunken.dev.crypto.EventKeys
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -27,6 +30,9 @@ sealed interface EventMode {
     data class Team(val team: TeamCode) : EventMode {
         val entrance: EntranceCode by lazy { EventKeys.entranceFor(team) }
     }
+
+    /** This phone only passes messages on and tells where it stands; it has no key of the team. */
+    data class Beacon(val beacon: CoreBeacon) : EventMode
 }
 
 val EventMode.event: EventInfo?
@@ -34,6 +40,7 @@ val EventMode.event: EventInfo?
         EventMode.None -> null
         is EventMode.Guest -> entrance.event
         is EventMode.Team -> team.event
+        is EventMode.Beacon -> beacon.setup.event
     }
 
 sealed interface ScanOutcome {
@@ -41,10 +48,10 @@ sealed interface ScanOutcome {
     data class Refused(val reason: RefusalReason) : ScanOutcome
 }
 
-enum class RefusalReason { INVALID_CODE, UNSUPPORTED_VERSION, OLDER_TEAM_CODE, KEYS_CHANGED, OTHER_EVENT_ACTIVE, NO_SCREEN_LOCK, EXPIRED, NOT_SAVED }
+enum class RefusalReason { INVALID_CODE, UNSUPPORTED_VERSION, OLDER_TEAM_CODE, KEYS_CHANGED, OTHER_EVENT_ACTIVE, NO_SCREEN_LOCK, EXPIRED, NOT_SAVED, IS_BEACON }
 
 /**
- * The phone's role for tonight: no event, guest (entrance code) or team (team code). The stored
+ * The phone's role for tonight: no event, guest (entrance code), team (team code) or beacon. The stored
  * event is read by [load] or before the first change; until then [mode] is [EventMode.None]. Every
  * change is stored first (encrypted) on [io], one at a time; callers may be on the main thread.
  */
@@ -63,7 +70,10 @@ class EventRepository(
 
     suspend fun applyScanned(text: String, deviceSecure: Boolean): ScanOutcome = change { scanned(text, deviceSecure) }
 
-    private fun scanned(text: String, deviceSecure: Boolean): ScanOutcome = when (val decoded = CodeFormat.decode(text)) {
+    private fun scanned(text: String, deviceSecure: Boolean): ScanOutcome =
+        if (_mode.value is EventMode.Beacon) ScanOutcome.Refused(RefusalReason.IS_BEACON) else joinWith(text, deviceSecure)
+
+    private fun joinWith(text: String, deviceSecure: Boolean): ScanOutcome = when (val decoded = CodeFormat.decode(text)) {
         is DecodedCode.Invalid -> ScanOutcome.Refused(
             if (decoded.reason == InvalidReason.UNSUPPORTED_VERSION) RefusalReason.UNSUPPORTED_VERSION else RefusalReason.INVALID_CODE,
         )
@@ -91,6 +101,43 @@ class EventRepository(
     suspend fun switchToTeam(): Boolean = change {
         val kept = (_mode.value as? EventMode.Guest)?.keptTeam
         kept != null && set(EventMode.Team(kept))
+    }
+
+    /** Makes this phone, which is in no event, the beacon the team set up. */
+    suspend fun becomeBeacon(beacon: CoreBeacon): ScanOutcome = change {
+        val refusal = when {
+            !BeaconKeyring.isGenuine(beacon) -> RefusalReason.INVALID_CODE
+            expired(beacon.setup.event) -> RefusalReason.EXPIRED
+            _mode.value is EventMode.Beacon -> RefusalReason.IS_BEACON
+            _mode.value != EventMode.None -> RefusalReason.OTHER_EVENT_ACTIVE
+            else -> null
+        }
+        when {
+            refusal != null -> ScanOutcome.Refused(refusal)
+            set(EventMode.Beacon(beacon)) -> joined(beacon.setup.event)
+            else -> ScanOutcome.Refused(RefusalReason.NOT_SAVED)
+        }
+    }
+
+    /** A team phone turns into [beacon] of its own event, and its team code goes; false when it is no such team phone (any more) or saving failed. */
+    suspend fun switchToBeacon(beacon: CoreBeacon): Boolean = change {
+        val current = _mode.value as? EventMode.Team
+        current != null &&
+            current.team.event.eventId == beacon.setup.eventId &&
+            current.entrance.verifyKey.contentEquals(beacon.setup.verifyKey) &&
+            BeaconKeyring.isGenuine(beacon) &&
+            set(EventMode.Beacon(beacon))
+    }
+
+    /** This beacon takes a newer setup of its event, i.e. another zone; false when it is no longer that beacon, for any other setup, or when saving failed. */
+    suspend fun moveBeacon(newer: CoreBeacon): Boolean = change {
+        val current = (_mode.value as? EventMode.Beacon)?.beacon
+        current != null &&
+            current.keys == newer.keys &&
+            newer.setup.isOfSameEvent(current.setup) &&
+            newer.setup.atWall > current.setup.atWall &&
+            BeaconKeyring.isGenuine(newer) &&
+            set(EventMode.Beacon(newer))
     }
 
     suspend fun leave() = change { clear() }
@@ -127,7 +174,7 @@ class EventRepository(
         val known = when (current) {
             is EventMode.Guest -> current.entrance
             is EventMode.Team -> current.entrance
-            EventMode.None -> null
+            is EventMode.Beacon, EventMode.None -> null
         }
         if (known != null && !known.hasSameKeys(code)) return ScanOutcome.Refused(RefusalReason.KEYS_CHANGED)
         val keepsMode = current is EventMode.Team || (current is EventMode.Guest && current.keptTeam != null)
@@ -175,6 +222,7 @@ class EventRepository(
             EventMode.None -> true.also { store.clear() }
             is EventMode.Guest -> store.write(mode.keptTeam?.let { GUEST_MODE_MARK + CodeFormat.encodeTeam(it) } ?: CodeFormat.encodeEntrance(mode.entrance))
             is EventMode.Team -> store.write(CodeFormat.encodeTeam(mode.team))
+            is EventMode.Beacon -> store.write(BeaconCode.encodeSecret(mode.beacon))
         }
         if (stored) _mode.value = mode
         return stored
@@ -182,6 +230,7 @@ class EventRepository(
 
     private fun stored(): EventMode {
         val text = store.read()
+        text?.let(BeaconCode::decodeSecret)?.takeIf(BeaconKeyring::isGenuine)?.let { return EventMode.Beacon(it) }
         val guestMode = text?.startsWith(GUEST_MODE_MARK) == true
         return when (val decoded = text?.removePrefix(GUEST_MODE_MARK)?.let(CodeFormat::decode)) {
             is DecodedCode.Entrance -> if (EventKeys.isUsable(decoded.code)) EventMode.Guest(decoded.code) else EventMode.None.also { store.clear() }

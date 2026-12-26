@@ -18,7 +18,7 @@ flowchart TD
   start -->|no event| join[Join an event]
   start -->|guest| guest[Guest home]
   start -->|team| team[Team home]
-  start -->|team phone as beacon| anchor[Beacon]
+  start -->|beacon| anchor[Beacon]
   welcome -->|Start setup| setup[Setup guide]
   setup -->|Continue, no event yet| join
   join -->|Scan the code| scan[Scan a code]
@@ -33,6 +33,8 @@ flowchart TD
   settings -->|Code, guest phone| scan
   settings -->|Code, team phone| codes[Event codes]
   settings -->|Organize an event| newev[New event]
+  settings -->|Make this phone a beacon| become[Make this phone a beacon]
+  become -->|beacon code or team code| anchor
   settings -->|Beacons and network| net[Beacons and network]
   settings -->|This phone| phone[This phone]
   settings -->|Help and app| help[Help and app]
@@ -42,14 +44,14 @@ flowchart TD
   help -->|Take a tour, team phone| ttour[Team tour]
   help -->|Event history| hist[Event history]
   help -->|About, 7 taps| debug[Debug]
-  net -->|Assign beacon zone| assign[Assign beacon zone]
-  net -->|Use this phone as a beacon| anchor
+  net -->|Set up a beacon| setupbeacon[Set up a beacon]
+  net -->|Use this phone as a beacon, leaves the event| anchor
   newev -->|Create event| codes
   codes -->|Go to event| team
   team -->|round icon| settings
   team -->|Find| find[Find the person]
   team -->|bottom bar| tabs[Chat, People tabs]
-  anchor -->|Stop being a beacon| team
+  anchor -->|Stop being a beacon| join
   tile([Quick Settings tile or widget]) -->|guest with event| lock[Lock-screen call]
   link([Deep link, share, NFC]) --> imp[Join this event?]
   imp -->|Join| scan
@@ -438,18 +440,19 @@ Helps to walk to the guest by signal strength and direction. The ring fills with
 | "Find the direction" / "Find again" | The same screen (a new compass sweep) |  |
 | Back arrow or system back | [Team home: Alerts](#team-home-alerts) |  |
 
-### Assign beacon zone
+### Set up a beacon
 
-<img src="screen-map/assign-beacon.webp" width="220" alt="Assign beacon zone screen"> <img src="screen-map/assign-beacon-land.webp" width="440" alt="Assign beacon zone screen, held sideways">
+<img src="screen-map/set-up-beacon.webp" width="220" alt="Set up a beacon screen"> <img src="screen-map/set-up-beacon-land.webp" width="440" alt="Set up a beacon screen, held sideways">
 
-Scan the QR code on a beacon phone with the camera, then choose its zone in "Where is this beacon?".
+First the beacon's zone, then one of two ways: a code for a phone that becomes the beacon, or a scan of the code on a beacon, which then gets its zone by radio. The code for a phone is secret; the page blocks screenshots. Once the beacon reports, a toast says that it is running and the page closes.
 
 | Button or gesture | Leads to | Condition |
 |---|---|---|
-| "Assign zone" | [Beacons and network](#beacons-and-network) | A toast says "Zone sent to the beacon." |
-| "Scan another beacon" | The camera again |  |
+| "Show the code for a phone" | The code, on the same page | A zone is picked |
+| "Scan the code on a beacon" | The camera, then "Waiting for the beacon in …" | A zone is picked |
+| The beacon reports | [Beacons and network](#beacons-and-network) |  |
 | Camera refused | [Dialog: Camera needed](#dialog-camera-needed) |  |
-| Back arrow or system back | [Beacons and network](#beacons-and-network) |  |
+| Back arrow or system back | The zones, from there [Beacons and network](#beacons-and-network) |  |
 
 ### Beacons and network
 
@@ -459,19 +462,34 @@ Sets up beacons and shows the phones in the mesh.
 
 | Button or gesture | Leads to | Condition |
 |---|---|---|
-| "Assign beacon zone" | [Assign beacon zone](#assign-beacon-zone) |  |
+| "Set up a beacon" | [Set up a beacon](#set-up-a-beacon) |  |
 | "Use this phone as a beacon" | [Dialog: Where does this phone stay?](#dialog-where-does-this-phone-stay) |  |
+| "Change zone" on a beacon's card | The zones in a dialog, then a toast says "Zone sent to the beacon." | A beacon has reported |
 | Back arrow or system back | [Profile](#profile) |  |
+
+### Make this phone a beacon
+
+<img src="screen-map/become-beacon.webp" width="220" alt="Make this phone a beacon, the phone's own code"> <img src="screen-map/become-beacon-land.webp" width="440" alt="Make this phone a beacon, the phone's own code, held sideways">
+
+Opens with the camera, for the beacon code on a team phone or the team code. With the team code, the zone is picked next; the team code is not kept. The screenshots show the phone's own code, which a team phone scans instead.
+
+| Button or gesture | Leads to | Condition |
+|---|---|---|
+| A beacon code is scanned | [Beacon](#beacon) |  |
+| The team code is scanned, a zone picked, "Make it a beacon" | [Beacon](#beacon) |  |
+| "Show this phone's code" | The code; [Beacon](#beacon) once a team phone sent the setup |  |
+| Camera refused | [Dialog: Camera needed](#dialog-camera-needed) |  |
+| Back arrow or system back | The camera, from there [Profile](#profile) |  |
 
 ### Beacon
 
 <img src="screen-map/team-anchor.webp" width="220" alt="Beacon screen"> <img src="screen-map/team-anchor-land.webp" width="440" alt="Beacon screen, held sideways">
 
-A team phone that stays in one zone as a beacon. It opens after you choose a zone in [Dialog: Where does this phone stay?](#dialog-where-does-this-phone-stay).
+A phone that stays in one zone as a beacon. It passes messages on and tells the team its zone, but holds no team code and cannot read what the team writes.
 
 | Button or gesture | Leads to | Condition |
 |---|---|---|
-| "Stop being a beacon" | [Team home: Alerts](#team-home-alerts) |  |
+| "Stop being a beacon", then "Leave" | [Join an event](#join-an-event) | The phone leaves the event |
 | Banner "Fix" | [Setup guide](#setup-guide) | A setup step is missing |
 
 ### Team tour
@@ -647,6 +665,7 @@ The round icon on the join screen, guest home and team home opens it. The name i
 | "Beacons and network" | [Beacons and network](#beacons-and-network) | Team phone |
 | "Wristband number" (or "Name", "Name or wristband number") | [Dialog: Wristband number](#dialog-wristband-number) | Guest phone whose event asks for it |
 | "Organize an event" | [New event](#new-event) | No event joined |
+| "Make this phone a beacon" | [Make this phone a beacon](#make-this-phone-a-beacon) | No event joined |
 | "Leave event" | [Dialog: Leave the event?](#dialog-leave-the-event) | With an event |
 | "This phone" | [This phone](#this-phone) |  |
 | "Help and app" | [Help and app](#help-and-app) |  |
@@ -702,7 +721,18 @@ Pick the zone the beacon phone stays in.
 
 | Button or gesture | Leads to | Condition |
 |---|---|---|
-| Pick a zone | [Beacon](#beacon) |  |
+| Pick a zone | [Dialog: Leave the event to be a beacon?](#dialog-leave-the-event-to-be-a-beacon) |  |
+| "Cancel" | [Beacons and network](#beacons-and-network) |  |
+
+#### Dialog: Leave the event to be a beacon?
+
+<img src="screen-map/dialog-become-beacon.webp" width="220" alt="Leave the event to be a beacon dialog"> <img src="screen-map/dialog-become-beacon-land.webp" width="440" alt="Leave the event to be a beacon dialog, held sideways">
+
+Says that the phone leaves the event and forgets the team code.
+
+| Button or gesture | Leads to | Condition |
+|---|---|---|
+| "Make it a beacon" | [Beacon](#beacon) | Back stack replaced |
 | "Cancel" | [Beacons and network](#beacons-and-network) |  |
 
 ### This phone

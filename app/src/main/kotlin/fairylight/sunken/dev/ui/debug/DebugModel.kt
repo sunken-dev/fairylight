@@ -1,6 +1,8 @@
 package fairylight.sunken.dev.ui.debug
 
 import fairylight.core.AlertReply
+import fairylight.core.BeaconReport
+import fairylight.core.BeaconSetupMessage
 import fairylight.core.Envelope
 import fairylight.core.GuestAlert
 import fairylight.core.GuestCancel
@@ -27,7 +29,7 @@ data class MessageRow(val type: String, val ageSeconds: Long, val origin: Int, v
 /** The type a debug row shows for [env]: on a phone that is not a team phone, every team-only type is just [TEAM_MESSAGE]. */
 fun messageRowOf(env: Envelope, ageSeconds: Long, teamPhone: Boolean): MessageRow {
     val teamOnly = when (env.body) {
-        is TeamPayload, is TeamHeartbeat, is WristNumber -> true
+        is TeamPayload, is TeamHeartbeat, is WristNumber, is BeaconReport, is BeaconSetupMessage -> true
         is GuestAlert, is GuestCancel, is AlertReply, is PublicAlert, is PublicAlertWithdrawal -> false
     }
     val type = if (teamOnly && !teamPhone) TEAM_MESSAGE else env.body.javaClass.simpleName

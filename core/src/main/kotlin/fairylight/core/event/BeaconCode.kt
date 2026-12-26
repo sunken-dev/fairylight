@@ -1,22 +1,45 @@
 package fairylight.core.event
 
-/**
- * The permanent code on a beacon (an anchor phone's screen or a sticker on hardware): only the
- * beacon's id, nothing secret. Assigning a zone to it is a signed or sealed team action, so
- * knowing the code gives no control over the beacon.
- */
+import java.util.Base64
+
+/** The codes that set up a beacon. */
 object BeaconCode {
-    private const val PREFIX = "FLB1:"
-    private const val HEX_DIGITS = 16
+    private const val PUBLIC_PREFIX = "FLB2:"
+    private const val SECRET_PREFIX = "FLBS:"
 
-    fun encode(id: Long): String = PREFIX + java.lang.Long.toHexString(id).padStart(HEX_DIGITS, '0')
+    /**
+     * The permanent code of a beacon, on its screen or printed on it: just its public keys, so a team
+     * phone needs nothing else to set it up. Not secret: only the event's key makes a setup valid.
+     */
+    fun encode(keys: BeaconKeys): String = PUBLIC_PREFIX + encoder.encodeToString(keys.signKey + keys.sealKey)
 
-    /** The beacon id, or null when [text] is no beacon code. */
-    fun decode(text: String): Long? {
+    /** The beacon's keys, or null when [text] is no beacon code. */
+    fun decode(text: String): BeaconKeys? {
+        val bytes = payload(text, PUBLIC_PREFIX)?.takeIf { it.size == 2 * BeaconKeys.KEY_BYTES } ?: return null
+        return BeaconKeys(bytes.copyOf(BeaconKeys.KEY_BYTES), bytes.copyOfRange(BeaconKeys.KEY_BYTES, bytes.size))
+    }
+
+    /** The code a team phone shows to make one other phone a beacon. Secret: whoever has it can speak as that beacon. */
+    fun encodeSecret(beacon: Beacon): String =
+        SECRET_PREFIX + encoder.encodeToString(beacon.keys.signPrivate + beacon.keys.sealPrivate + beacon.setup.encode())
+
+    /** Null when [text] is no setup code; whether it is genuine is for its signatures to say. */
+    fun decodeSecret(text: String): Beacon? {
+        val bytes = payload(text, SECRET_PREFIX)?.takeIf { it.size > 2 * BeaconKeys.KEY_BYTES } ?: return null
+        val setup = BeaconSetup.decode(bytes.copyOfRange(2 * BeaconKeys.KEY_BYTES, bytes.size)) ?: return null
+        val keys = BeaconPrivateKeys(setup.beacon, bytes.copyOf(BeaconKeys.KEY_BYTES), bytes.copyOfRange(BeaconKeys.KEY_BYTES, 2 * BeaconKeys.KEY_BYTES))
+        return Beacon(setup, keys)
+    }
+
+    private val encoder = Base64.getUrlEncoder().withoutPadding()
+
+    private fun payload(text: String, prefix: String): ByteArray? {
         val trimmed = text.trim()
-        if (!trimmed.startsWith(PREFIX)) return null
-        val hex = trimmed.removePrefix(PREFIX)
-        if (hex.length != HEX_DIGITS || !hex.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }) return null
-        return java.lang.Long.parseUnsignedLong(hex, 16)
+        if (!trimmed.startsWith(prefix)) return null
+        return try {
+            Base64.getUrlDecoder().decode(trimmed.removePrefix(prefix))
+        } catch (_: IllegalArgumentException) {
+            null
+        }
     }
 }

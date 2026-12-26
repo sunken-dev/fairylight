@@ -7,6 +7,7 @@ import fairylight.core.EventId
 import fairylight.core.event.CodeFormat
 import fairylight.core.event.EventInfo
 import fairylight.sunken.dev.crypto.EventKeys
+import fairylight.sunken.dev.crypto.TeamBeacons
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -374,6 +375,112 @@ class EventRepositoryTest {
         assertEquals(EventMode.None, repo().mode.value)
         assertFalse(file().exists())
     }
+
+    private fun beacon(code: fairylight.core.event.TeamCode = team, zone: Int = 0, at: Long = now) =
+        TeamBeacons(code).newBeacon(fairylight.core.ZoneId(zone), at)
+
+    @Test
+    fun a_beacon_persists_and_never_keeps_the_team_code() = runBlocking<Unit> {
+        val repo = repo()
+        repo.applyScanned(teamText, deviceSecure = true)
+        val beacon = beacon()
+
+        assertTrue(repo.switchToBeacon(beacon))
+
+        assertEquals(EventMode.Beacon(beacon), repo().mode.value)
+        assertFalse(repo.switchToTeam())
+        assertEquals(EventMode.Beacon(beacon), repo.mode.value)
+    }
+
+    @Test
+    fun a_beacon_can_be_set_up_without_an_event_but_not_out_of_another_one() = runBlocking<Unit> {
+        val free = repo()
+        assertTrue(free.becomeBeacon(beacon()) is ScanOutcome.Joined)
+        free.leave()
+        free.createEvent(info(id = 2))
+
+        assertEquals(ScanOutcome.Refused(RefusalReason.OTHER_EVENT_ACTIVE), free.becomeBeacon(beacon()))
+    }
+
+    @Test
+    fun a_forged_or_expired_setup_is_refused() = runBlocking<Unit> {
+        val repo = repo()
+        val good = beacon()
+
+        assertEquals(ScanOutcome.Refused(RefusalReason.INVALID_CODE), repo.becomeBeacon(good.copy(setup = good.setup.copy(zoneName = "Elsewhere"))))
+        now += 11 * hour
+        assertEquals(ScanOutcome.Refused(RefusalReason.EXPIRED), repo.becomeBeacon(good))
+        assertEquals(EventMode.None, repo.mode.value)
+    }
+
+    @Test
+    fun a_beacon_takes_only_a_newer_zone_signed_with_the_keys_it_knows() = runBlocking<Unit> {
+        val repo = repo()
+        val two = EventKeys.newEvent(info().copy(zones = listOf("Bar", "Garden")))
+        val first = beacon(two)
+        repo.becomeBeacon(first)
+        fun moved(code: fairylight.core.event.TeamCode, at: Long) =
+            fairylight.core.event.Beacon(TeamBeacons(code).setup(first.keys.public, fairylight.core.ZoneId(1), at), first.keys)
+
+        assertFalse(repo.moveBeacon(moved(two, now - 1)))
+        assertFalse(repo.moveBeacon(moved(EventKeys.newEvent(two.event), now + 1)))
+        assertFalse(repo.moveBeacon(beacon(two, zone = 1, at = now + 1)))
+        assertEquals(EventMode.Beacon(first), repo.mode.value)
+        assertTrue(repo.moveBeacon(moved(two, now + 1)))
+
+        assertEquals("Garden", (repo.mode.value as EventMode.Beacon).beacon.setup.zoneName)
+    }
+
+    @Test
+    fun a_beacon_never_becomes_a_guest_or_team_phone_by_a_scan() = runBlocking<Unit> {
+        val repo = repo()
+        repo.becomeBeacon(beacon())
+
+        assertEquals(ScanOutcome.Refused(RefusalReason.IS_BEACON), repo.applyScanned(teamText, deviceSecure = true))
+        assertEquals(ScanOutcome.Refused(RefusalReason.IS_BEACON), repo.applyScanned(entranceText, deviceSecure = true))
+    }
+
+    @Test
+    fun a_team_phone_stays_one_when_the_beacon_could_not_be_saved() = runBlocking<Unit> {
+        var broken = false
+        val breakable = object : Aead by aead {
+            override fun encrypt(plaintext: ByteArray, associatedData: ByteArray): ByteArray = (if (broken) failingAead else aead).encrypt(plaintext, associatedData)
+        }
+        val repo = EventRepository(EventStore(file(), breakable)) { now }
+        repo.applyScanned(teamText, deviceSecure = true)
+        broken = true
+
+        assertFalse(repo.switchToBeacon(beacon()))
+
+        assertEquals(EventMode.Team(team), repo.mode.value)
+        assertEquals("also after a restart", EventMode.Team(team), repo().mode.value)
+    }
+
+    @Test
+    fun a_beacon_that_left_takes_no_new_zone_and_a_team_phone_that_left_becomes_no_beacon() = runBlocking<Unit> {
+        val repo = repo()
+        val beacon = beacon()
+        repo.becomeBeacon(beacon)
+        repo.leave()
+
+        assertFalse(repo.moveBeacon(fairylight.core.event.Beacon(TeamBeacons(team).setup(beacon.keys.public, fairylight.core.ZoneId(0), now + 1), beacon.keys)))
+        assertFalse(repo.switchToBeacon(beacon()))
+
+        assertEquals(EventMode.None, repo.mode.value)
+    }
+
+    @Test
+    fun a_beacon_or_team_phone_is_set_up_by_nobody_else() = runBlocking<Unit> {
+        val repo = repo()
+        repo.applyScanned(teamText, deviceSecure = true)
+
+        assertEquals(ScanOutcome.Refused(RefusalReason.OTHER_EVENT_ACTIVE), repo.becomeBeacon(beacon()))
+        assertFalse(repo.switchToBeacon(beacon(EventKeys.newEvent(info()))))
+        repo.switchToBeacon(beacon())
+
+        assertEquals(ScanOutcome.Refused(RefusalReason.IS_BEACON), repo.becomeBeacon(beacon()))
+    }
+
 }
 
 private fun fairylight.core.event.TeamCode.copyForTest(version: Int) =

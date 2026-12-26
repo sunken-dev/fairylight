@@ -947,30 +947,6 @@ class TeamSessionTest {
         assertEquals(false, again.inbox.ringing.value)
     }
 
-    @Test
-    fun heartbeats_map_who_hears_whom_without_naming_guests() = runTest {
-        val world = World(this)
-        val a = world.node(2)
-        val b = world.node(3)
-        world.air.link(PeerId(2), PeerId(3))
-        val kim = TeamSession(team, a, backgroundScope, world.clock, reporterName = { "Kim" }, fallbackName = { "Team" }, random = Random(1), memberId = 1,
-            wallClock = { wallStart + testScheduler.currentTime }, neighbours = { mapOf(PeerId(3) to -60, PeerId(77) to -80) })
-        val anchor = TeamSession(team, b, backgroundScope, world.clock, reporterName = { "Anchor" }, fallbackName = { "Team" }, random = Random(2), memberId = 2,
-            wallClock = { wallStart + testScheduler.currentTime }, zoneForAlerts = { ZoneId(1) }, anchor = { true },
-            neighbours = { mapOf(PeerId(2) to -58) })
-        // First reports plus the early second round: the map is complete within two minutes.
-        advanceTimeBy(2 * 60_000)
-        runCurrent()
-        val kimSeen = anchor.network.devices.value.single { it.member == 1L }
-        assertEquals("team members report no zone", null, kimSeen.zone)
-        assertEquals("Kim", kimSeen.name)
-        assertEquals(listOf(2L), kimSeen.heard.map { it.member })
-        assertEquals("the guest phone is only counted", 1, kimSeen.othersInRange)
-        val anchorSeen = kim.network.devices.value.single { it.member == 2L }
-        assertEquals(fairylight.core.team.TeamMessage.DeviceRole.ANCHOR, anchorSeen.role)
-        assertEquals(ZoneId(1), anchorSeen.zone)
-    }
-
     private fun TestScope.batteryOfKim(level: BatteryLevel?): fairylight.core.team.NetworkDevice {
         val world = World(this)
         val a = world.node(2)
@@ -978,11 +954,10 @@ class TeamSessionTest {
         world.air.link(PeerId(2), PeerId(3))
         TeamSession(team, a, backgroundScope, world.clock, reporterName = { "Kim" }, fallbackName = { "Team" }, random = Random(1), memberId = 1,
             wallClock = { wallStart + testScheduler.currentTime }, battery = { level })
-        val anchor = TeamSession(team, b, backgroundScope, world.clock, reporterName = { "Anchor" }, fallbackName = { "Team" }, random = Random(2), memberId = 2,
-            wallClock = { wallStart + testScheduler.currentTime }, zoneForAlerts = { ZoneId(1) }, anchor = { true })
+        val sam = session(world, b, "Sam", seed = 2)
         advanceTimeBy(2 * 60_000)
         runCurrent()
-        return anchor.network.devices.value.single { it.member == 1L }
+        return sam.network.devices.value.single { it.member == 1L }
     }
 
     private fun TestScope.heartbeatsIn10Minutes(minutes: Int): Int {
@@ -1019,62 +994,6 @@ class TeamSessionTest {
     @Test
     fun with_battery_sharing_off_heartbeats_say_unknown() = runTest {
         assertEquals(null, batteryOfKim(null).battery)
-    }
-
-    @Test
-    fun a_team_member_assigns_a_zone_to_an_anchor_by_its_beacon_code() = runTest {
-        val world = World(this)
-        val a = world.node(2)
-        val b = world.node(3)
-        world.air.link(PeerId(2), PeerId(3))
-        val kim = session(world, a, "Kim", seed = 1)
-        val assigned = mutableListOf<ZoneId>()
-        val anchor = TeamSession(team, b, backgroundScope, world.clock, reporterName = { "Anchor" }, fallbackName = { "Team" }, random = Random(2), memberId = 2,
-            wallClock = { wallStart + testScheduler.currentTime }, anchor = { true }, onBeaconZone = { zone, _ -> assigned += zone })
-        runCurrent()
-        assertTrue(kim.assignBeaconZone(anchor.beaconId, ZoneId(1)))
-        assertTrue(kim.assignBeaconZone(99L, ZoneId(0)))
-        assertEquals(false, kim.assignBeaconZone(anchor.beaconId, ZoneId(42)))
-        runCurrent()
-        assertEquals(listOf(ZoneId(1)), assigned)
-    }
-
-    @Test
-    fun an_anchor_ignores_assignments_older_than_its_last_zone_change() = runTest {
-        val world = World(this)
-        val a = world.node(2)
-        val b = world.node(3)
-        world.air.link(PeerId(2), PeerId(3))
-        val kim = session(world, a, "Kim", seed = 1)
-        val assigned = mutableListOf<ZoneId>()
-        // The anchor's zone was changed on the anchor itself after the assignment below was made.
-        val anchor = TeamSession(team, b, backgroundScope, world.clock, reporterName = { "Anchor" }, fallbackName = { "Team" }, random = Random(2), memberId = 2,
-            wallClock = { wallStart + testScheduler.currentTime }, anchor = { true }, onBeaconZone = { zone, _ -> assigned += zone },
-            beaconZoneSince = { wallStart + 10_000 })
-        runCurrent()
-        kim.assignBeaconZone(anchor.beaconId, ZoneId(1))
-        runCurrent()
-        assertTrue(assigned.isEmpty())
-        advanceTimeBy(20_000)
-        assertTrue(kim.assignBeaconZone(anchor.beaconId, ZoneId(0)))
-        runCurrent()
-        assertEquals(listOf(ZoneId(0)), assigned)
-    }
-
-    @Test
-    fun a_team_phone_that_is_no_anchor_ignores_beacon_assignments() = runTest {
-        val world = World(this)
-        val a = world.node(2)
-        val b = world.node(3)
-        world.air.link(PeerId(2), PeerId(3))
-        val kim = session(world, a, "Kim", seed = 1)
-        val assigned = mutableListOf<ZoneId>()
-        val sam = TeamSession(team, b, backgroundScope, world.clock, reporterName = { "Sam" }, fallbackName = { "Team" }, random = Random(2), memberId = 2,
-            wallClock = { wallStart + testScheduler.currentTime }, onBeaconZone = { zone, _ -> assigned += zone })
-        runCurrent()
-        kim.assignBeaconZone(sam.beaconId, ZoneId(1))
-        runCurrent()
-        assertTrue(assigned.isEmpty())
     }
 
     @Test
@@ -1379,48 +1298,6 @@ class TeamSessionTest {
     }
 
     @Test
-    fun an_anchor_adds_its_zone_to_alerts_without_one_and_does_not_confirm() = runTest {
-        val world = World(this)
-        val guestNode = world.node(1)
-        val anchorNode = world.node(2)
-        val teamNode = world.node(3)
-        world.air.link(PeerId(1), PeerId(2))
-        world.air.link(PeerId(2), PeerId(3))
-        val atGuest = mutableListOf<fairylight.core.Envelope>()
-        backgroundScope.launch { guestNode.delivered.collect { atGuest += it } }
-        TeamSession(team, anchorNode, backgroundScope, world.clock, reporterName = { "Anchor" }, fallbackName = { "Team" }, random = Random(1), memberId = 9,
-            wallClock = { wallStart + testScheduler.currentTime }, zoneForAlerts = { ZoneId(1) }, anchor = { true })
-        val member = TeamSession(team, teamNode, backgroundScope, world.clock, reporterName = { "Kim" }, fallbackName = { "Team" }, random = Random(2), memberId = 8,
-            wallClock = { wallStart + testScheduler.currentTime })
-        runCurrent()
-        val alert = guestNode.send(GuestAlert(null), eventId)
-        advanceTimeBy(5_000)
-        runCurrent()
-        assertEquals(ZoneId(1), member.inbox.alerts.value.single { it.id == alert.id }.zone)
-        val receipts = atGuest.count { (it.body as? fairylight.core.AlertReply)?.kind == fairylight.core.ReplyKind.RECEIVED }
-        assertEquals("only the team member confirms", 1, receipts)
-    }
-
-    @Test
-    fun an_anchor_sends_no_status_also_while_its_setting_loads() = runTest {
-        val world = World(this)
-        val a = world.node(2)
-        val b = world.node(3)
-        world.air.link(PeerId(2), PeerId(3))
-        val heard = mutableListOf<fairylight.core.Envelope>()
-        backgroundScope.launch { b.delivered.collect { heard += it } }
-        var anchor: Boolean? = null
-        TeamSession(team, a, backgroundScope, world.clock, reporterName = { "Anchor" }, fallbackName = { "Team" }, random = Random(1), memberId = 9,
-            wallClock = { wallStart + testScheduler.currentTime }, anchor = { anchor })
-        runCurrent()
-        advanceTimeBy(1_000)
-        anchor = true
-        advanceTimeBy(60_000)
-        runCurrent()
-        assertTrue(heard.none { it.body is fairylight.core.TeamPayload })
-    }
-
-    @Test
     fun sightings_with_invalid_zones_from_other_phones_are_ignored() = runTest {
         val world = World(this)
         val a = world.node(2)
@@ -1465,9 +1342,9 @@ class TeamSessionTest {
         assertEquals(TeamAlertPhase.NEW, kim.inbox.alerts.value.single().phase)
     }
 
-    private fun TestScope.following(world: World, node: MeshNode, zone: MutableStateFlow<ZoneId?>, anchor: Boolean = false, heard: () -> ZoneId?) =
+    private fun TestScope.following(world: World, node: MeshNode, zone: MutableStateFlow<ZoneId?>, heard: () -> ZoneId?) =
         TeamSession(team, node, backgroundScope, world.clock, reporterName = { "Kim" }, fallbackName = { "Team" }, random = Random(1), memberId = 1,
-            wallClock = { wallStart + testScheduler.currentTime }, zoneForAlerts = { zone.value }, anchor = { anchor },
+            wallClock = { wallStart + testScheduler.currentTime }, zoneForAlerts = { zone.value },
             strongestBeaconZone = heard, onNearZone = { zone.value = it })
 
     @Test
@@ -1513,16 +1390,6 @@ class TeamSessionTest {
         val world = World(this)
         val zone = MutableStateFlow<ZoneId?>(ZoneId(0))
         val session = following(world, world.node(2), zone) { ZoneId(42) }
-        advanceTimeBy(10_001)
-        assertEquals(ZoneId(0), zone.value)
-        assertEquals(null, session.nearZone.value)
-    }
-
-    @Test
-    fun a_phone_that_is_a_beacon_never_follows_another_beacon() = runTest {
-        val world = World(this)
-        val zone = MutableStateFlow<ZoneId?>(ZoneId(0))
-        val session = following(world, world.node(2), zone, anchor = true) { ZoneId(1) }
         advanceTimeBy(10_001)
         assertEquals(ZoneId(0), zone.value)
         assertEquals(null, session.nearZone.value)

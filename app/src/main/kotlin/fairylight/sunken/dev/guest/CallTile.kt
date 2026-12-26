@@ -7,7 +7,7 @@ import fairylight.sunken.dev.event.EventMode
 import fairylight.sunken.dev.setup.SetupStep
 
 /** What the lock-screen tile can do on this phone. */
-enum class TileMode { NO_CODE, TEAM, READY }
+enum class TileMode { NO_CODE, TEAM, BEACON, READY }
 
 enum class TapResult { OPEN, NOTHING }
 
@@ -16,10 +16,11 @@ enum class TapResult { OPEN, NOTHING }
  * opens the call screen over the lock screen, where the firefly has to be held (LockScreenCallScreen).
  */
 object CallTile {
-    /** A guest phone can call (also a team phone in guest mode); a team phone and a phone without an event cannot. */
+    /** A guest phone can call (also a team phone in guest mode); a team phone, a beacon and a phone without an event cannot. */
     fun modeOf(mode: EventMode): TileMode = when (mode) {
         is EventMode.Guest -> TileMode.READY
         is EventMode.Team -> TileMode.TEAM
+        is EventMode.Beacon -> TileMode.BEACON
         EventMode.None -> TileMode.NO_CODE
     }
 
@@ -33,6 +34,7 @@ object CallTile {
     fun subtitle(mode: TileMode, call: GuestAlertState, radioRunning: Boolean): Int = when {
         mode == TileMode.NO_CODE -> R.string.tile_no_code
         mode == TileMode.TEAM -> R.string.tile_team
+        mode == TileMode.BEACON -> R.string.tile_beacon
         call.phase == GuestPhase.IDLE -> R.string.tile_ready
         call.phase == GuestPhase.RESOLVED -> R.string.tile_resolved
         !radioRunning && call.phase == GuestPhase.SENT -> R.string.tile_open_app

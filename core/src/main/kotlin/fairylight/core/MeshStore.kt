@@ -50,7 +50,7 @@ class MeshStore(
     fun offerResult(envelope: Envelope, from: PeerId? = null, viaSync: Boolean = false): Offer {
         if (envelope.id in seen) return Offer.KNOWN
         if (envelope.hops !in 0..maxHops || envelope.ageMillis < 0) return Offer.INVALID
-        if (envelope.body is TeamHeartbeat && envelope.ageMillis >= HEARTBEAT_LIFETIME_MILLIS) return Offer.INVALID
+        if (envelope.body.shortLived && envelope.ageMillis >= HEARTBEAT_LIFETIME_MILLIS) return Offer.INVALID
         val now = clock.nowMillis()
         dropExpiredHeartbeats(now)
         if (from != null && !admit(from, budgetFor(envelope, from, viaSync), now)) return Offer.OVER_BUDGET
@@ -122,7 +122,7 @@ class MeshStore(
 
     /** Entries are kept in arrival order, so the first match is the earliest stored. */
     private fun evictOldest(): MessageId {
-        val victim = entries.values.firstOrNull { it.envelope.body is TeamHeartbeat }
+        val victim = entries.values.firstOrNull { it.envelope.body.shortLived }
             ?: entries.values.firstOrNull { !it.envelope.body.urgent }
             ?: entries.values.firstOrNull { it.envelope.body !is GuestAlert }
             ?: entries.values.first()
@@ -133,7 +133,7 @@ class MeshStore(
     private fun budgetFor(envelope: Envelope, from: PeerId, viaSync: Boolean): Budget = when {
         viaSync && envelope.body is GuestAlert -> Budget.SYNC_ALERT
         viaSync -> Budget.SYNC_OTHER
-        envelope.body is TeamHeartbeat -> Budget.HEARTBEAT
+        envelope.body.shortLived -> Budget.HEARTBEAT
         envelope.body !is GuestAlert -> Budget.OTHER
         envelope.origin == from -> Budget.OWN_ALERT
         else -> Budget.RELAYED_ALERT
@@ -142,18 +142,18 @@ class MeshStore(
     /** The newest messages, heartbeats only after everything else, so network reports never take another message's place in a sync. */
     private fun syncWindow(limit: Int): List<Envelope> =
         entries.values.map(::aged).filterNot(::expired)
-            .sortedWith(compareBy<Envelope> { it.body is TeamHeartbeat }.thenBy { it.ageMillis })
+            .sortedWith(compareBy<Envelope> { it.body.shortLived }.thenBy { it.ageMillis })
             .take(limit)
 
     /** Urgent first, heartbeats last, newest first within each. */
     private val syncOrder = compareByDescending<Envelope> { it.body.urgent }
-        .thenBy { it.body is TeamHeartbeat }
+        .thenBy { it.body.shortLived }
         .thenBy { it.ageMillis }
 
-    private fun expired(envelope: Envelope): Boolean = envelope.body is TeamHeartbeat && envelope.ageMillis >= HEARTBEAT_LIFETIME_MILLIS
+    private fun expired(envelope: Envelope): Boolean = envelope.body.shortLived && envelope.ageMillis >= HEARTBEAT_LIFETIME_MILLIS
 
     private fun dropExpiredHeartbeats(now: Long): Boolean =
-        entries.values.removeAll { it.envelope.body is TeamHeartbeat && it.envelope.ageMillis + (now - it.receivedAt) >= HEARTBEAT_LIFETIME_MILLIS }
+        entries.values.removeAll { it.envelope.body.shortLived && it.envelope.ageMillis + (now - it.receivedAt) >= HEARTBEAT_LIFETIME_MILLIS }
 
     private fun remember(id: MessageId) {
         seen += id

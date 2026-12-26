@@ -11,10 +11,14 @@ import fairylight.core.MeshStore
 import fairylight.core.MessageId
 import fairylight.core.MonotonicClock
 import fairylight.core.PeerId
+import fairylight.core.ZoneId
+import fairylight.core.event.Beacon
 import fairylight.core.event.EventInfo
 import fairylight.core.event.TeamCode
 import fairylight.sunken.dev.crypto.EventKeys
+import fairylight.sunken.dev.crypto.TeamBeacons
 import fairylight.sunken.dev.service.Farewell
+import fairylight.sunken.dev.team.BeaconSession
 import fairylight.sunken.dev.team.TeamSession
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -39,6 +43,7 @@ class EventLifecycleTest {
         val tracker = GuestAlertTracker(clock, verifier = null)
         val farewell = Farewell(clock::nowMillis)
         val opened = mutableListOf<TeamCode>()
+        val beacons = mutableListOf<Beacon>()
         var eventsLeft = 0
         val lifecycle = EventLifecycle(
             node = node,
@@ -49,6 +54,7 @@ class EventLifecycleTest {
                 opened += code
                 TeamSession(code, node, scope.backgroundScope, clock, reporterName = { "Kim" }, fallbackName = { "Team" })
             },
+            openBeacon = { beacon -> BeaconSession(beacon, node, scope.backgroundScope, wallClock = clock::nowMillis, onSetup = {}).also { beacons += beacon } },
             onEventLeft = { eventsLeft++ },
         )
 
@@ -139,5 +145,36 @@ class EventLifecycleTest {
         world.lifecycle.onMode(EventMode.Guest(EventKeys.entranceFor(otherParty)))
 
         assertEquals(0, world.node.storedCount)
+    }
+
+    @Test
+    fun becoming_a_beacon_of_the_same_event_wipes_everything_like_leaving_it() = runTest {
+        val world = World(this)
+        world.lifecycle.onMode(EventMode.Team(party))
+        world.holdMessage(party.event.eventId)
+        val beacon = TeamBeacons(party).newBeacon(ZoneId(0), atWall = 0)
+
+        world.lifecycle.onMode(EventMode.Beacon(beacon))
+
+        assertNull(world.lifecycle.team.value)
+        assertEquals(0, world.node.storedCount)
+        assertEquals(1, world.eventsLeft)
+        assertEquals(listOf(beacon), world.beacons)
+    }
+
+    @Test
+    fun a_beacon_with_a_new_zone_goes_on_with_what_it_holds() = runTest {
+        val world = World(this)
+        val beacons = TeamBeacons(party)
+        val beacon = beacons.newBeacon(ZoneId(0), atWall = 0)
+        val moved = beacon.copy(setup = beacons.setup(beacon.keys.public, ZoneId(0), atWall = 1))
+        world.lifecycle.onMode(EventMode.Beacon(beacon))
+        world.holdMessage(party.event.eventId)
+
+        world.lifecycle.onMode(EventMode.Beacon(moved))
+
+        assertEquals(1, world.node.storedCount)
+        assertEquals(0, world.eventsLeft)
+        assertEquals(listOf(beacon, moved), world.beacons)
     }
 }

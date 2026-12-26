@@ -121,6 +121,9 @@ class BleRadio(
         return peerTable.strongestAnchor(ANCHOR_MAX_AGE_MILLIS, eventTag(event))
     }
 
+    /** Other beacons of this phone's event. */
+    fun beaconsHeard(): Set<PeerId> = peerTable.anchors(eventTag(ownEvent()))
+
     /** Phones advertising an open call, for the Find meter when the caller is not known. */
     fun openCallers(): Set<PeerId> = peerTable.openAlertPeers(eventTag(ownEvent()))
 

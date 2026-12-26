@@ -180,4 +180,17 @@ class EventHistoryTest {
         rule.onNodeWithText("Bar").assertDoesNotExist()
         rule.onNodeWithText("Secret show at 3").assertDoesNotExist()
     }
+
+    @Test
+    fun a_beacons_reports_read_as_network_news_and_the_zone_it_adds_as_a_team_message() {
+        val report = fairylight.core.BeaconReport(shortLived = false, byteArrayOf(1))
+        val setup = fairylight.core.BeaconSetupMessage(7, byteArrayOf(2))
+        val zone = TeamMessage.AlertZone(MessageId(1), now, fairylight.core.ZoneId(0))
+
+        val read = historyOf(listOf(env(5, 0, report)), EventId(1), nowWall = now, readTeam = { zone }, readWrist = { null }).single()
+        val unread = historyOf(listOf(env(5, 0, report), env(6, 0, setup)), EventId(1), nowWall = now, readTeam = { null }, readWrist = { null })
+
+        assertEquals(HistoryKind.TEAM to zone, read.kind to read.team)
+        assertEquals(List(2) { Triple(HistoryKind.NETWORK, true, false) }, unread.map { Triple(it.kind, it.encrypted, it.readable) })
+    }
 }

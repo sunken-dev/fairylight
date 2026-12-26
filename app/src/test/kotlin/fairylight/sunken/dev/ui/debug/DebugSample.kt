@@ -30,11 +30,10 @@ internal object DebugSample {
     val team = EventKeys.newEvent(event)
     val guest = EventMode.Guest(EventKeys.entranceFor(team))
 
-    fun facts(mode: EventMode = guest, teamFacts: TeamFacts? = null, anchorZone: ZoneId? = null) = DebugFacts(
+    fun facts(mode: EventMode = guest, teamFacts: TeamFacts? = null) = DebugFacts(
         wallNow = wall,
         device = DeviceFacts("Google", "Pixel 7", "16", 36, "0.3.0 (12)"),
         mode = mode,
-        anchorZone = anchorZone,
         serviceRunning = true,
         service = ServicePrefs(switchedOffUntil = null, lastHeartbeatWall = wall - 90_000, lastHeartbeatBoot = 1, serviceExpected = true),
         setup = SetupFacts(

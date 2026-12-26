@@ -69,7 +69,7 @@ object CallWidget {
         }
     }
 
-    /** What a tap opens: the call screen on a guest phone, the code scanner without an event, nothing on a team phone. */
+    /** What a tap opens: the call screen on a guest phone, the code scanner without an event, nothing on a team phone or a beacon. */
     fun tapIntent(context: Context, mode: TileMode): PendingIntent? = when (mode) {
         TileMode.READY -> PendingIntent.getActivity(
             context,
@@ -78,7 +78,7 @@ object CallWidget {
             PendingIntent.FLAG_IMMUTABLE,
         )
         TileMode.NO_CODE -> OpenTarget.SCAN.pendingIntent(context)
-        TileMode.TEAM -> null
+        TileMode.TEAM, TileMode.BEACON -> null
     }
 }
 

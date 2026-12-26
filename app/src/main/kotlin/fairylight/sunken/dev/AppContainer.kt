@@ -70,6 +70,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
+import fairylight.sunken.dev.team.BeaconSession
 import fairylight.sunken.dev.team.TeamSession
 import fairylight.sunken.dev.profile.ProfileState
 import fairylight.core.ZoneId
@@ -143,7 +144,7 @@ class AppContainer(
     /** What both radios tell nearby phones about this one: tonight's event, an open call, the anchor zone. */
     private val ownEvent: () -> EventId? = { events.mode.value.event?.eventId }
     private val ownAlertOpen: () -> Boolean = { advertisesOpenCall(realTracker.state.value, clock.nowMillis()) }
-    private val ownAnchorZone: () -> ZoneId? = { anchorZone.value }
+    private val ownAnchorZone: () -> ZoneId? = { (events.mode.value as? EventMode.Beacon)?.beacon?.setup?.zone }
 
     /** Logs a radio's line to logcat and to the technical log under [area], scrubbed once for both. */
     private fun radioLog(area: String): (String) -> Unit = { line ->
@@ -214,7 +215,8 @@ class AppContainer(
         fairylight.sunken.dev.guest.GuestCaller(
             realNode,
             realTracker,
-            { currentEventId.value },
+            // A beacon never alerts: nobody carries it.
+            { events.mode.value.takeUnless { it is EventMode.Beacon }?.event?.eventId },
             radio::strongestAnchorZone,
             savedWristNumber = {
                 val event = events.mode.value.event
@@ -255,15 +257,6 @@ class AppContainer(
         .map { ProfileState.Loaded(it) }
         .stateIn(appScope, SharingStarted.Eagerly, ProfileState.Loading)
 
-    /** Null until the anchor setting has been read, then whether and where this phone is an anchor. */
-    private val anchorSetting: StateFlow<AnchorSetting?> by lazy {
-        events.mode
-            .flatMapLatest { mode ->
-                if (mode is EventMode.Team) settings.anchorZone(mode.team.event.eventId).map { AnchorSetting(it) } else flowOf(AnchorSetting(null))
-            }
-            .stateIn(appScope, SharingStarted.Eagerly, null)
-    }
-
     /** Shows and removes team and guest notifications; the team home tells it which tab is on screen. */
     val noteCenter: NoteCenter by lazy {
         NoteCenter(NotePoster(context.applicationContext) { events.mode.value.event }, now = { clock.nowMillis() })
@@ -299,16 +292,6 @@ class AppContainer(
     val shareBattery: StateFlow<Boolean?> by lazy {
         settings.shareBattery.map<Boolean, Boolean?> { it }.stateIn(appScope, SharingStarted.Eagerly, null)
     }
-
-    /** The zone this phone serves as an anchor tonight; null when it is no anchor (or not known yet). */
-    val anchorZone: StateFlow<ZoneId?> by lazy {
-        anchorSetting.map { it?.zone }.stateIn(appScope, SharingStarted.Eagerly, null)
-    }
-
-    /** When this anchor's zone last changed at tonight's event (0 when it is no anchor). */
-    private val anchorZoneChangedAt: StateFlow<Long> = events.mode
-        .flatMapLatest { mode -> mode.event?.let { settings.anchorZoneChangedAt(it.eventId) } ?: flowOf(0L) }
-        .stateIn(appScope, SharingStarted.Eagerly, 0L)
 
     /** This team member's last known zone at tonight's event. */
     val teamZone: StateFlow<ZoneId?> = events.mode
@@ -358,8 +341,7 @@ class AppContainer(
                 fallbackName = { context.getString(R.string.team_fallback_name) },
                 profile = { (userProfileState.value as? ProfileState.Loaded)?.profile },
                 memberId = memberIdFor(memberSalt, code.event.eventId),
-                zoneForAlerts = { anchorZone.value ?: teamZone.value },
-                anchor = { anchorSetting.value?.let { it.zone != null } },
+                zoneForAlerts = { teamZone.value },
                 onOwnMessage = { env -> publicLog?.onDelivered(env) },
                 onResolved = { resolved ->
                     radio.stopRelaying(resolved.alertId)
@@ -368,16 +350,27 @@ class AppContainer(
                 resolvedBefore = resolvedAlerts.load(code.event.eventId),
                 onChat = { teamChat.add(code.event.eventId, it) },
                 chatBefore = teamChat.load(code.event.eventId),
-                neighbours = { radio.peers.value.associateWith { peer -> radio.rssi(peer) ?: NO_SIGNAL_DBM } },
-                onBeaconZone = { zone, at -> appScope.launch { settings.setAnchorZone(code.event.eventId, zone, atWall = at) } },
-                beaconZoneSince = { anchorZoneChangedAt.value },
+                neighbours = ::phonesHeard,
                 savedBusy = { settings.teamBusy(code.event.eventId).first() },
                 onBusy = { busy -> settings.setTeamBusy(code.event.eventId, busy) },
                 strongestBeaconZone = radio::strongestAnchorZone,
                 onNearZone = { zone -> settings.setTeamZone(code.event.eventId, zone) },
                 // Read from storage each time: the stored choice must count even for the first heartbeat after a start.
-                battery = { if (settings.shareBattery.first()) fairylight.sunken.dev.team.readBattery(context) else null },
+                battery = { sharedBattery(context) },
                 keepAwake = { timeout -> fairylight.sunken.dev.team.keepAwake(context, timeout) },
+            )
+        },
+        openBeacon = { beacon ->
+            BeaconSession(
+                beacon,
+                realNode,
+                appScope,
+                neighbours = ::phonesHeard,
+                beaconsHeard = radio::beaconsHeard,
+                battery = { sharedBattery(context) },
+                wallClock = wallClock,
+                // The new zone closes this very session, so it is saved outside of it.
+                onSetup = { newer -> appScope.launch { if (!events.moveBeacon(newer)) techLog.log("event", "new zone not taken") } },
             )
         },
         onEventLeft = {
@@ -390,6 +383,10 @@ class AppContainer(
             appScope.launch { settings.clearEventData() }
         },
     )
+
+    private fun phonesHeard(): Map<PeerId, Int> = radio.peers.value.associateWith { peer -> radio.rssi(peer) ?: NO_SIGNAL_DBM }
+
+    private suspend fun sharedBattery(context: Context) = if (settings.shareBattery.first()) fairylight.sunken.dev.team.readBattery(context) else null
 
     /** This phone's UWB; null on phones without it. */
     private val uwbPort = androidUwbPort(context.applicationContext, radioLog("uwb"))
@@ -439,9 +436,9 @@ class AppContainer(
         appScope.launch { start(context, io) }
         appScope.launch(start = CoroutineStart.UNDISPATCHED) { events.mode.collectEach(failed("event lifecycle"), lifecycle::onMode) }
         appScope.launch { events.mode.collect { mode -> forgetUwbFinderUnless((mode as? EventMode.Team)?.team) } }
-        // Notifications for team news and for messages to all guests (anchors stay quiet).
+        // Notifications for team news and for messages to all guests (beacons stay quiet).
         appScope.launch {
-            combine(team, anchorZone) { session, anchored -> session.takeIf { anchored == null } }
+            team
                 .flatMapLatest { session ->
                     if (session == null) {
                         noteCenter.stopTeam()
@@ -572,6 +569,21 @@ class AppContainer(
     }
 
     /**
+     * Turns this team phone into the beacon of [zone]: it leaves the team like [leaveEvent] and keeps no
+     * team key. False when this is no team phone or it could not be saved; the teammates then get the
+     * usual status again.
+     */
+    suspend fun becomeBeacon(zone: ZoneId): Boolean {
+        val session = team.value ?: return false
+        val beacon = session.newBeacon(zone) ?: return false
+        session.announceLeaving()
+        farewell.start()
+        if (events.switchToBeacon(beacon)) return true
+        session.refreshStatus()
+        return false
+    }
+
+    /**
      * Leaves tonight's event once it has expired (an open alert delays this by at most an hour),
      * and tells the user; without an event the background mesh stops (ServiceLifetime).
      */
@@ -616,7 +628,7 @@ class AppContainer(
                 val entrance = when (mode) {
                     is EventMode.Guest -> mode.entrance
                     is EventMode.Team -> mode.entrance
-                    EventMode.None -> null
+                    is EventMode.Beacon, EventMode.None -> null
                 } ?: return@collectLatest
                 val onFailure = failed("public alerts")
                 val log = try {
@@ -648,8 +660,6 @@ class AppContainer(
 
 private const val LOG_TAG = "Fairylight"
 
-private data class AnchorSetting(val zone: ZoneId?)
-
 /**
  * The guest's phone advertises its call (faster, and findable with the meter) while nobody has
  * come yet, and for a while after "someone is coming" so the helper can still find it. That window
@@ -675,4 +685,5 @@ private fun sealerFor(mode: EventMode): WristNumberSealer? = when (mode) {
     EventMode.None -> null
     is EventMode.Guest -> HpkeWristSealer(mode.entrance)
     is EventMode.Team -> HpkeWristSealer(mode.entrance)
+    is EventMode.Beacon -> null
 }

@@ -52,8 +52,6 @@ data class DebugFacts(
     val wallNow: Long,
     val device: DeviceFacts,
     val mode: EventMode,
-    /** The zone this phone serves as an anchor; null when it is none. */
-    val anchorZone: ZoneId?,
     val serviceRunning: Boolean,
     /** Null until read. */
     val service: ServicePrefs?,
@@ -159,7 +157,8 @@ private fun appLines(facts: DebugFacts): List<DebugLine> {
     val role = when (val mode = facts.mode) {
         EventMode.None -> "no event"
         is EventMode.Guest -> if (mode.keptTeam != null) "guest (team code kept)" else "guest"
-        is EventMode.Team -> facts.anchorZone?.let { "anchor (zone ${it.value})" } ?: "team"
+        is EventMode.Team -> "team"
+        is EventMode.Beacon -> "beacon (zone ${mode.beacon.setup.zone.value})"
     }
     val service = facts.service
     return listOfNotNull(

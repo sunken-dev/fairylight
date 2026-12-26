@@ -1,6 +1,8 @@
 package fairylight.core.wire
 
 import fairylight.core.AlertReply
+import fairylight.core.BeaconReport
+import fairylight.core.BeaconSetupMessage
 import fairylight.core.Body
 import fairylight.core.CancelProof
 import fairylight.core.Envelope
@@ -36,6 +38,9 @@ object EnvelopeCodec {
     private const val TYPE_WITHDRAWAL: Byte = 6
     private const val TYPE_HEARTBEAT: Byte = 7
     private const val TYPE_CANCEL: Byte = 8
+    private const val TYPE_BEACON_SETUP: Byte = 9
+    private const val TYPE_BEACON_HEARTBEAT: Byte = 10
+    private const val TYPE_BEACON_REPORT: Byte = 11
     private const val NO_ZONE = 0xFF
     private const val MAX_AGE_SECONDS = 0xFFFF_FFFFL
     private const val HEADER_MAX = 1 + 8 + 1 + 4 + 4 + 1 + 4
@@ -57,6 +62,8 @@ object EnvelopeCodec {
             is PublicAlert -> 8 + 2 + body.text.encodeToByteArray().size + 1 + body.signature.size
             is PublicAlertWithdrawal -> 8 + 1 + body.signature.size
             is GuestCancel -> 8 + CancelProof.SECRET_BYTES
+            is BeaconSetupMessage -> 8 + 2 + body.ciphertext.size
+            is BeaconReport -> 2 + body.ciphertext.size
         }
         require(HEADER_MAX + 1 + bodySize <= MAX_BYTES) { "Envelope too large" }
         val buffer = ByteBuffer.allocate(MAX_BYTES)
@@ -97,6 +104,8 @@ object EnvelopeCodec {
                 require(body.secret.size == CancelProof.SECRET_BYTES) { "Bad cancel secret" }
                 buffer.put(TYPE_CANCEL).putLong(body.alertId.value).put(body.secret)
             }
+            is BeaconSetupMessage -> buffer.put(TYPE_BEACON_SETUP).putLong(body.beaconId).putShort(body.ciphertext.size.toShort()).put(body.ciphertext)
+            is BeaconReport -> buffer.put(if (body.shortLived) TYPE_BEACON_HEARTBEAT else TYPE_BEACON_REPORT).putShort(body.ciphertext.size.toShort()).put(body.ciphertext)
             is PublicAlertWithdrawal -> {
                 require(body.signature.size <= 255) { "Signature too long" }
                 buffer.put(TYPE_WITHDRAWAL).putLong(body.alertId.value).put(body.signature.size.toByte()).put(body.signature)
@@ -171,6 +180,15 @@ object EnvelopeCodec {
             val alertId = MessageId(buffer.getLong())
             PublicAlertWithdrawal(alertId, ByteArray(buffer.get().toInt() and 0xFF).also { buffer.get(it) })
         }
+        TYPE_BEACON_SETUP -> BeaconSetupMessage(buffer.getLong(), buffer.getCiphertext())
+        TYPE_BEACON_HEARTBEAT -> BeaconReport(shortLived = true, buffer.getCiphertext())
+        TYPE_BEACON_REPORT -> BeaconReport(shortLived = false, buffer.getCiphertext())
         else -> null
+    }
+
+    private fun ByteBuffer.getCiphertext(): ByteArray {
+        val length = getShort().toInt() and 0xFFFF
+        if (length > remaining()) throw BufferUnderflowException()
+        return ByteArray(length).also { get(it) }
     }
 }
