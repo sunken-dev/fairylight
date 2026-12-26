@@ -389,9 +389,9 @@ fun NewEventScreen(
     }
 }
 
-/** A heading with its [hint] right below and the [content] they are about. */
+/** A heading, its [hint] right below if it has one, and the [content] they are about. */
 @Composable
-private fun Section(title: String, hint: @Composable () -> Unit, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+private fun Section(title: String, modifier: Modifier = Modifier, hint: @Composable () -> Unit = {}, content: @Composable () -> Unit) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Column {
             SectionHeader(title)
@@ -546,7 +546,7 @@ private fun HelpPointField(zones: List<String>, helpPoint: String?, onSelect: (S
 
 @Composable
 private fun TeamStep(state: NewEventState, viewModel: NewEventViewModel) {
-    Section(stringResource(R.string.organizer_ring), hint = { Hint(stringResource(state.ring.hint)) }) {
+    Section(stringResource(R.string.organizer_ring)) {
         RingChoice(state.ring, viewModel::setRing)
     }
     SwitchRow(R.string.organizer_public_alerts, R.string.organizer_public_alerts_hint, state.publicAlerts, viewModel::setPublicAlerts)
@@ -573,13 +573,6 @@ private val AlertRing.label: Int
         AlertRing.SILENT -> R.string.organizer_ring_silent
         AlertRing.PERSONAL -> R.string.organizer_ring_personal
         AlertRing.LOUD -> R.string.organizer_ring_loud
-    }
-
-private val AlertRing.hint: Int
-    get() = when (this) {
-        AlertRing.SILENT -> R.string.organizer_ring_silent_hint
-        AlertRing.PERSONAL -> R.string.organizer_ring_personal_hint
-        AlertRing.LOUD -> R.string.organizer_ring_loud_hint
     }
 
 /** One bar of three; with large text, where the bar would break the words, pills that wrap. */

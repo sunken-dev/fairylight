@@ -133,7 +133,7 @@
     <string name="organizer_end">Event ends</string>
     <string name="organizer_zones">Zones</string>
     <string name="organizer_help_point">Help point</string>
-    <string name="organizer_help_point_hint">No answer? Guests go here. Keep it staffed.</string>
+    <string name="organizer_help_point_hint">Guests go here if nobody answers.</string>
     <string name="organizer_help_point_none">None</string>
     <string name="organizer_remove_zone">Remove zone %1$s</string>
     <string name="organizer_add_zone">New zone</string>
@@ -255,7 +255,7 @@
     <string name="settings_code_share">Share with guests or the team</string>
     <string name="scan_camera_title">Camera needed</string>
     <string name="organizer_identity">How guests are identified</string>
-    <string name="organizer_identity_hint">Optional. Only the team can read it.</string>
+    <string name="organizer_identity_hint">Only the team can read it.</string>
     <string name="organizer_identity_one_on">One of them stays on.</string>
     <string name="identity_wrist_number">Wristband number</string>
     <string name="identity_name">Name</string>
@@ -634,13 +634,10 @@
     <string name="organizer_team_chat_hint">Team phones can write to each other.</string>
     <string name="organizer_missing_persons">Missing persons</string>
     <string name="organizer_missing_persons_hint">The team can report missing people.</string>
-    <string name="organizer_ring">How team phones ring</string>
+    <string name="organizer_ring">How the team is notified</string>
     <string name="organizer_ring_silent">Silent</string>
-    <string name="organizer_ring_silent_hint">Phones only vibrate.</string>
     <string name="organizer_ring_personal">Personal</string>
-    <string name="organizer_ring_personal_hint">Each phone\'s own setting, else loud.</string>
     <string name="organizer_ring_loud">Loud</string>
-    <string name="organizer_ring_loud_hint">Full volume, even in silent mode.</string>
     <string name="organizer_more">More options</string>
     <plurals name="organizer_expiry">
         <item quantity="one">Codes work till %1$d hour after the event.</item>

@@ -132,7 +132,7 @@
     <string name="organizer_end">Ende der Veranstaltung</string>
     <string name="organizer_zones">Zonen</string>
     <string name="organizer_help_point">Anlaufstelle</string>
-    <string name="organizer_help_point_hint">Keine Antwort? Gäste kommen her. Besetzt halten.</string>
+    <string name="organizer_help_point_hint">Hierhin gehen Gäste, wenn niemand antwortet.</string>
     <string name="organizer_help_point_none">Keine</string>
     <string name="organizer_remove_zone">Zone %1$s entfernen</string>
     <string name="organizer_add_zone">Neue Zone</string>
@@ -254,7 +254,7 @@
     <string name="settings_code_share">Mit Gästen oder dem Team teilen</string>
     <string name="scan_camera_title">Kamera benötigt</string>
     <string name="organizer_identity">So werden Gäste erkannt</string>
-    <string name="organizer_identity_hint">Optional. Nur das Team kann es lesen.</string>
+    <string name="organizer_identity_hint">Nur das Team kann es lesen.</string>
     <string name="organizer_identity_one_on">Eines davon bleibt an.</string>
     <string name="identity_wrist_number">Armbandnummer</string>
     <string name="identity_name">Name</string>
@@ -632,13 +632,10 @@
     <string name="organizer_team_chat_hint">Das Team kann sich schreiben.</string>
     <string name="organizer_missing_persons">Vermisste Personen</string>
     <string name="organizer_missing_persons_hint">Das Team kann Vermisste melden.</string>
-    <string name="organizer_ring">So klingeln Team-Handys</string>
+    <string name="organizer_ring">So wird das Team benachrichtigt</string>
     <string name="organizer_ring_silent">Lautlos</string>
-    <string name="organizer_ring_silent_hint">Handys vibrieren nur.</string>
     <string name="organizer_ring_personal">Individuell</string>
-    <string name="organizer_ring_personal_hint">Wie am Handy eingestellt, sonst laut.</string>
     <string name="organizer_ring_loud">Laut</string>
-    <string name="organizer_ring_loud_hint">Volle Lautstärke, auch im Lautlos-Modus.</string>
     <string name="organizer_more">Weitere Optionen</string>
     <plurals name="organizer_expiry">
         <item quantity="one">Codes gelten bis %1$d Stunde nach dem Ende.</item>

@@ -213,7 +213,7 @@ class NewEventScreenTest {
         }
 
         org.junit.Assert.assertEquals(scheme!!.primary, colorOf("Event ends"))
-        org.junit.Assert.assertEquals(scheme!!.onSurfaceVariant, colorOf("Optional. Only the team can read it."))
+        org.junit.Assert.assertEquals(scheme!!.onSurfaceVariant, colorOf("Only the team can read it."))
         toStep(2)
         org.junit.Assert.assertEquals(scheme!!.primary, colorOf("Zones"))
         toStep(2)
@@ -235,12 +235,10 @@ class NewEventScreenTest {
         rule.setContent { FairylightTheme { NewEventScreen(vm, deviceSecure = { true }, onCreated = {}, onBack = {}) } }
         toStep(3)
         rule.onNodeWithText("Personal").assertIsSelected()
-        rule.onNodeWithText("Each phone's own setting, else loud.").assertExists()
+        rule.onNodeWithText("How the team is notified").assertExists()
         rule.onNodeWithText("Silent").performClick().assertIsSelected()
-        rule.onNodeWithText("Phones only vibrate.").assertExists()
         org.junit.Assert.assertEquals(true, vm.state.value.silentAlarms)
         rule.onNodeWithText("Loud").performClick().assertIsSelected()
-        rule.onNodeWithText("Full volume, even in silent mode.").assertExists()
         org.junit.Assert.assertEquals(false, vm.state.value.silentAlarms)
         org.junit.Assert.assertEquals(true, vm.state.value.loudAlarms)
     }
@@ -302,13 +300,13 @@ class NewEventScreenTest {
     }
 
     @Test
-    fun what_guests_can_tell_the_team_is_optional_and_private() {
+    fun what_identifies_guests_is_for_the_team_only() {
         val aead = KeysetHandle.generateNew(PredefinedAeadParameters.AES256_GCM, EventKeys.config).getPrimitive(EventKeys.config, Aead::class.java)
         val vm = NewEventViewModel(EventRepository(EventStore(null, aead)) { 0L }, wallClock = { 0L }, defaultZones = listOf("Bar"), defaultEnd = 3_600_000L)
 
         rule.setContent { FairylightTheme { NewEventScreen(vm, deviceSecure = { true }, onCreated = {}, onBack = {}) } }
 
-        rule.onNodeWithText("Optional. Only the team can read it.").performScrollTo()
+        rule.onNodeWithText("Only the team can read it.").performScrollTo()
     }
 
     @Test
@@ -330,7 +328,7 @@ class NewEventScreenTest {
         vm.setHelpPoint("Bar")
         rule.setContent { FairylightTheme { NewEventScreen(vm, deviceSecure = { true }, onCreated = {}, onBack = {}) } }
         toStep(2)
-        rule.onNodeWithText("No answer? Guests go here. Keep it staffed.").assertIsDisplayed()
+        rule.onNodeWithText("Guests go here if nobody answers.").assertIsDisplayed()
 
         rule.onNode(hasSetTextAction().not() and hasText("Bar") and hasClickAction()).performClick()
         rule.onAllNodes(hasText("Meeting point") and hasAnyAncestor(androidx.compose.ui.test.isPopup())).assertCountEquals(1)
@@ -601,13 +599,7 @@ class NewEventScreenTest {
         assertOneLine(text(R.string.organizer_help_point_hint))
         assertOneLine(resources.getQuantityString(R.plurals.organizer_zone_count, 20, 2, 20, 20))
         rule.onNodeWithText(text(R.string.action_next)).performClick()
-        listOf(R.string.organizer_ring_silent, R.string.organizer_ring_loud, R.string.organizer_ring_personal).zip(
-            listOf(R.string.organizer_ring_silent_hint, R.string.organizer_ring_loud_hint, R.string.organizer_ring_personal_hint),
-        ).forEach { (choice, hint) ->
-            rule.onNodeWithText(text(choice)).performClick()
-            assertOneLine(text(choice))
-            assertOneLine(text(hint))
-        }
+        listOf(R.string.organizer_ring_silent, R.string.organizer_ring_personal, R.string.organizer_ring_loud).forEach { assertOneLine(text(it)) }
         rule.onNodeWithText(text(R.string.organizer_more)).performClick()
         listOf(
             R.string.organizer_public_alerts_hint, R.string.organizer_team_chat_hint, R.string.organizer_missing_persons_hint,
