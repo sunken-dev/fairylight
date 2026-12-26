@@ -131,6 +131,24 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
     /** [uri] null: back to the phone's default alarm sound. */
     suspend fun setAlertSoundUri(uri: String?) = dataStore.edit { if (uri != null) it[ALERT_SOUND_URI] = uri else it.remove(ALERT_SOUND_URI) }
 
+    /** What the organizer chose for the last event created on this phone, by the names the "New event" guide gives them. */
+    val lastEventChoices: Flow<Map<String, Any>> = stored.map { prefs ->
+        prefs.asMap().entries.filter { it.key.name.startsWith(LAST_EVENT) }.associate { it.key.name.removePrefix(LAST_EVENT) to it.value }
+    }
+
+    /** Replaces all choices kept before; each is a text, a whole number or on/off. */
+    suspend fun setLastEventChoices(choices: Map<String, Any>) = dataStore.edit { prefs ->
+        prefs.asMap().keys.filter { it.name.startsWith(LAST_EVENT) }.forEach { prefs.remove(it) }
+        choices.forEach { (name, value) ->
+            when (value) {
+                is String -> prefs[stringPreferencesKey(LAST_EVENT + name)] = value
+                is Int -> prefs[intPreferencesKey(LAST_EVENT + name)] = value
+                is Boolean -> prefs[booleanPreferencesKey(LAST_EVENT + name)] = value
+                else -> error("Cannot store $name")
+            }
+        }
+    }
+
     /** Name and pronouns from Settings; null until set. */
     val userProfile: Flow<UserProfile?> = stored.map { prefs ->
         prefs[USER_NAME]?.let { UserProfile(it, prefs[USER_PRONOUNS]) }
@@ -266,6 +284,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         val WIFI_RANGE_EXTENDER = booleanPreferencesKey("wifi_range_extender")
         val RECENT_REACTIONS_KEY = stringPreferencesKey("recent_reactions")
         const val RECENT_REACTIONS = 3
+        const val LAST_EVENT = "last_event."
 
         /** Never part of an emoji. */
         const val REACTION_SEPARATOR = "\n"

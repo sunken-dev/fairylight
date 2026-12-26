@@ -47,6 +47,25 @@ class SettingsRepositoryTest {
     }
 
     @Test
+    fun the_choices_of_the_last_event_survive_a_restart_and_leaving_the_event() {
+        withRepository { repo ->
+            assertEquals(emptyMap<String, Any>(), repo.lastEventChoices.first())
+            repo.setLastEventChoices(mapOf("name" to "Kellerparty", "teamChat" to false, "heartbeatMinutes" to 2))
+            repo.clearEventData()
+        }
+        withRepository { repo -> assertEquals(mapOf("name" to "Kellerparty", "teamChat" to false, "heartbeatMinutes" to 2), repo.lastEventChoices.first()) }
+    }
+
+    @Test
+    fun the_choices_of_a_new_event_replace_all_of_the_one_before() {
+        withRepository { repo ->
+            repo.setLastEventChoices(mapOf("name" to "Kellerparty", "teamChat" to false))
+            repo.setLastEventChoices(mapOf("teamChat" to true))
+            assertEquals(mapOf("teamChat" to true), repo.lastEventChoices.first())
+        }
+    }
+
+    @Test
     fun battery_sharing_is_on_by_default_and_can_be_switched_off() {
         withRepository { repo ->
             assertEquals(true, repo.shareBattery.first())

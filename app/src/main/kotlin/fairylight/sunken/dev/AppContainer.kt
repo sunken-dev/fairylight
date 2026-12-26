@@ -330,6 +330,9 @@ class AppContainer(
     /** The organizer's unfinished "New event" form, kept while the app runs. */
     val newEventDraft = MutableStateFlow<fairylight.sunken.dev.ui.organizer.NewEventState?>(null)
 
+    /** What the last event created on this phone was set to, see [SettingsRepository.lastEventChoices]; null until read. */
+    val lastEventChoices: StateFlow<Map<String, Any>?> = settings.lastEventChoices.stateIn(appScope, SharingStarted.Eagerly, null)
+
     private val _publicAlerts = MutableStateFlow<List<fairylight.core.ShownPublicAlert>>(emptyList())
 
     @Volatile private var publicLog: fairylight.core.PublicAlertLog? = null

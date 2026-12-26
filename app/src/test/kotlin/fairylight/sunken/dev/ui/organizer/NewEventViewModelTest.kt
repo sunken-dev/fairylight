@@ -148,6 +148,83 @@ class NewEventViewModelTest {
     }
 
     @Test
+    fun a_new_event_starts_with_the_choices_of_the_last_one_created_on_this_phone() {
+        var last = emptyMap<String, Any>()
+        val first = NewEventViewModel(repo, wallClock = { now }, defaultZones = zones, defaultEnd = now + 6 * hour, remember = { last = it })
+        first.setName("Kellerparty")
+        first.addZone("Garden")
+        first.removeZone("Bar")
+        first.setIdentity(GuestIdentity.NAME)
+        first.setReporterPicksZone(false)
+        first.setPublicAlerts(true)
+        first.setTeamChat(false)
+        first.setMissingPersons(false)
+        first.setRing(AlertRing.LOUD)
+        first.setDefaultAlarmSound(true)
+        first.setHeartbeatMinutes(2)
+        first.setHelpPoint("Garden")
+        assertEquals(true, first.createNow(deviceSecure = true))
+        val week = 7 * 24 * hour
+
+        val next = NewEventViewModel(repo, wallClock = { now + week }, defaultZones = zones, preferredHelpPoint = "Bar", last = last).state.value
+
+        assertEquals("the same time of day a week later", first.state.value.copy(endMillis = now + 6 * hour + week), next)
+    }
+
+    @Test
+    fun the_last_events_end_is_the_next_time_the_clock_shows_it() {
+        var last = emptyMap<String, Any>()
+        val first = NewEventViewModel(repo, wallClock = { now }, defaultZones = zones, defaultEnd = now + 30 * hour, remember = { last = it })
+        first.createNow(deviceSecure = true)
+
+        val next = NewEventViewModel(repo, wallClock = { now }, defaultZones = zones, last = last)
+
+        assertEquals(now + 6 * hour, next.state.value.endMillis)
+    }
+
+    @Test
+    fun an_untouched_name_and_untouched_zones_come_from_today_and_the_language_not_from_the_last_event() {
+        var last = emptyMap<String, Any>()
+        NewEventViewModel(repo, wallClock = { now }, defaultZones = zones, preferredHelpPoint = "Bar", defaultName = "Party on Sunday", remember = { last = it }).createNow(deviceSecure = true)
+
+        val next = NewEventViewModel(repo, wallClock = { now }, defaultZones = listOf("Bar", "Eingang", "Treffpunkt"), preferredHelpPoint = "Bar", defaultName = "Party am Montag", last = last).state.value
+
+        assertEquals("Party am Montag", next.name)
+        assertEquals(listOf("Bar", "Eingang", "Treffpunkt"), next.zones)
+        assertEquals("Bar", next.helpPoint)
+    }
+
+    @Test
+    fun choosing_no_help_point_is_kept_for_the_next_event() {
+        var last = emptyMap<String, Any>()
+        val first = NewEventViewModel(repo, wallClock = { now }, defaultZones = zones, remember = { last = it })
+        first.setHelpPoint(null)
+        first.createNow(deviceSecure = true)
+
+        assertEquals(null, NewEventViewModel(repo, wallClock = { now }, defaultZones = zones, last = last).state.value.helpPoint)
+    }
+
+    @Test
+    fun an_unfinished_event_comes_before_the_last_one_created() {
+        val draft = kotlinx.coroutines.flow.MutableStateFlow<NewEventState?>(null)
+        NewEventViewModel(repo, wallClock = { now }, defaultZones = zones, defaultEnd = now + 6 * hour, draft = draft).setName("Kellerparty")
+
+        val again = NewEventViewModel(repo, wallClock = { now }, defaultZones = zones, defaultEnd = now + 6 * hour, draft = draft, last = mapOf("name" to "Sommernacht"))
+
+        assertEquals("Kellerparty", again.state.value.name)
+    }
+
+    @Test
+    fun an_event_that_was_not_created_is_not_remembered() {
+        var remembered = false
+        val vm = NewEventViewModel(repo, wallClock = { now }, defaultZones = zones, defaultEnd = now + 6 * hour, remember = { remembered = true })
+
+        vm.create(deviceSecure = false)
+
+        assertEquals(false, remembered)
+    }
+
+    @Test
     fun the_network_check_is_every_5_minutes_unless_chosen_between_1_and_10() {
         vm.setName("Party")
         assertEquals(5, vm.state.value.heartbeatMinutes)

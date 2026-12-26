@@ -472,6 +472,8 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                 val defaultName = remember(nameTemplate, locale) {
                     NewEventViewModel.partyName(nameTemplate, System.currentTimeMillis(), java.time.ZoneId.systemDefault(), locale)
                 }
+                val last by container.lastEventChoices.collectAsStateWithLifecycle()
+                val lastChoices = last ?: return@entry
                 val vm = viewModel {
                     NewEventViewModel(
                         container.events,
@@ -481,6 +483,8 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                         defaultName = defaultName,
                         draft = container.newEventDraft,
                         saved = createSavedStateHandle(),
+                        last = lastChoices,
+                        remember = { container.appScope.launch { container.settings.setLastEventChoices(it) } },
                     )
                 }
                 LaunchedEffect(vm, defaultZones, defaultHelpPoint, defaultName) { vm.useDefaults(defaultZones, defaultHelpPoint, defaultName) }

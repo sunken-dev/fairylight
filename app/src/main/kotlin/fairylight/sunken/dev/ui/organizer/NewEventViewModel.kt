@@ -64,9 +64,12 @@ class NewEventViewModel(
     private val draft: MutableStateFlow<NewEventState?> = MutableStateFlow(null),
     /** Keeps what was entered when Android ends the app in the background, as the app-wide [draft] is gone then. */
     private val saved: SavedStateHandle? = null,
+    /** What [remember] was given for the last event created on this phone; a new event starts with it. */
+    last: Map<String, Any> = emptyMap(),
+    private val remember: (Map<String, Any>) -> Unit = {},
 ) : ViewModel() {
     private val _state = MutableStateFlow(
-        validate(draft.value ?: saved?.restoreDraft(::defaultHelpPoint) ?: NewEventState(defaultName, defaultEnd, defaultZones, emptySet(), helpPoint = defaultHelpPoint(defaultZones))),
+        validate(draft.value ?: saved?.restoreDraft(::defaultHelpPoint) ?: NewEventState(defaultName, defaultEnd, defaultZones, emptySet()).like(last)),
     )
     val state: StateFlow<NewEventState> = _state.asStateFlow()
     private var defaultZones = defaultZones
@@ -143,6 +146,24 @@ class NewEventViewModel(
     /** [zone] is one of the zones, or null for none. */
     fun setHelpPoint(zone: String?) = change { if (zone == null || zone in it.zones) it.copy(helpPoint = zone, helpPointNone = zone == null) else it }
 
+    /**
+     * What a next event starts with. The end counts by its time of day; the name and the zones only
+     * where they were changed, as the defaults follow the weekday and the phone's language.
+     */
+    private fun NewEventState.forNextEvent(): Map<String, Any> = buildMap {
+        if (name.trim() != defaultName) put(NAME, name.trim())
+        if (zones != defaultZones) put(ZONES, zones.joinToString(ZONE_SEPARATOR))
+        put(END_OF_DAY, Instant.ofEpochMilli(endMillis).atZone(ZoneId.systemDefault()).toLocalTime().toSecondOfDay())
+        choices().forEach { (key, value) -> if (value != null) put(key, value) }
+    }
+
+    /** This state with everything [last] has from [forNextEvent]. */
+    private fun NewEventState.like(last: Map<String, Any>): NewEventState = copy(
+        name = last[NAME] as? String ?: name,
+        zones = (last[ZONES] as? String)?.split(ZONE_SEPARATOR) ?: zones,
+        endMillis = (last[END_OF_DAY] as? Int)?.let { next(LocalTime.ofSecondOfDay(it.toLong()), wallClock()) } ?: endMillis,
+    ).withChoices(::defaultHelpPoint, last::get)
+
     private fun defaultHelpPoint(zones: List<String>): String? = zones.firstOrNull { it == preferredHelpPoint } ?: zones.firstOrNull()
 
     /** Creates the event in the background; then [created] turns true, otherwise the reasons are in [state]. */
@@ -192,6 +213,7 @@ class NewEventViewModel(
         if (created == null) {
             _state.value = current.copy(errors = setOf(NewEventError.NOT_SAVED))
         } else {
+            remember(current.forNextEvent())
             draft.value = null
             _created.value = true
         }
@@ -228,43 +250,59 @@ class NewEventViewModel(
         private const val DRAFT = "draft."
 
         private fun SavedStateHandle.saveDraft(state: NewEventState) {
-            set(DRAFT + "name", state.name)
-            set(DRAFT + "endMillis", state.endMillis)
-            set(DRAFT + "zones", ArrayList(state.zones))
-            set(DRAFT + "identity", state.identity.name)
-            set(DRAFT + "reporterPicksZone", state.reporterPicksZone)
-            set(DRAFT + "publicAlerts", state.publicAlerts)
-            set(DRAFT + "teamChat", state.teamChat)
-            set(DRAFT + "missingPersons", state.missingPersons)
-            set(DRAFT + "silentAlarms", state.silentAlarms)
-            set(DRAFT + "loudAlarms", state.loudAlarms)
-            set(DRAFT + "defaultAlarmSound", state.defaultAlarmSound)
-            set(DRAFT + "heartbeatMinutes", state.heartbeatMinutes)
-            set(DRAFT + "helpPoint", state.helpPoint)
-            set(DRAFT + "helpPointNone", state.helpPointNone)
+            set(DRAFT + NAME, state.name)
+            set(DRAFT + END, state.endMillis)
+            set(DRAFT + ZONES, ArrayList(state.zones))
+            state.choices().forEach { (key, value) -> set(DRAFT + key, value) }
         }
 
         /** The draft kept by [saveDraft], or null when there is none; without a help point choice it gets [defaultHelpPoint]. */
-        private fun SavedStateHandle.restoreDraft(defaultHelpPoint: (List<String>) -> String?): NewEventState? {
-            val defaults = NewEventState(
-                name = get<String>(DRAFT + "name") ?: return null,
-                endMillis = get<Long>(DRAFT + "endMillis") ?: return null,
-                zones = get<ArrayList<String>>(DRAFT + "zones") ?: return null,
+        private fun SavedStateHandle.restoreDraft(defaultHelpPoint: (List<String>) -> String?): NewEventState? =
+            NewEventState(
+                name = get<String>(DRAFT + NAME) ?: return null,
+                endMillis = get<Long>(DRAFT + END) ?: return null,
+                zones = get<ArrayList<String>>(DRAFT + ZONES) ?: return null,
                 errors = emptySet(),
-            )
-            val helpPointNone = get<Boolean>(DRAFT + "helpPointNone") ?: defaults.helpPointNone
-            return defaults.copy(
-                identity = GuestIdentity.entries.firstOrNull { it.name == get<String>(DRAFT + "identity") } ?: defaults.identity,
-                reporterPicksZone = get<Boolean>(DRAFT + "reporterPicksZone") ?: defaults.reporterPicksZone,
-                publicAlerts = get<Boolean>(DRAFT + "publicAlerts") ?: defaults.publicAlerts,
-                teamChat = get<Boolean>(DRAFT + "teamChat") ?: defaults.teamChat,
-                missingPersons = get<Boolean>(DRAFT + "missingPersons") ?: defaults.missingPersons,
-                silentAlarms = get<Boolean>(DRAFT + "silentAlarms") ?: defaults.silentAlarms,
-                loudAlarms = get<Boolean>(DRAFT + "loudAlarms") ?: defaults.loudAlarms,
-                defaultAlarmSound = get<Boolean>(DRAFT + "defaultAlarmSound") ?: defaults.defaultAlarmSound,
-                heartbeatMinutes = get<Int>(DRAFT + "heartbeatMinutes") ?: defaults.heartbeatMinutes,
-                helpPoint = get<String>(DRAFT + "helpPoint")?.takeIf { it in defaults.zones } ?: if (helpPointNone) null else defaultHelpPoint(defaults.zones),
-                helpPointNone = helpPointNone,
+            ).withChoices(defaultHelpPoint) { get<Any>(DRAFT + it) }
+
+        private const val NAME = "name"
+        private const val END = "endMillis"
+        private const val END_OF_DAY = "endSecondOfDay"
+        private const val ZONES = "zones"
+
+        /** Joins the zones to one text; never part of a zone name, as it cannot be typed. */
+        private val ZONE_SEPARATOR = Char(31).toString()
+
+        /** Everything chosen beside the name, the end and the zones, as plain values by name. */
+        private fun NewEventState.choices(): Map<String, Any?> = mapOf(
+            "identity" to identity.name,
+            "reporterPicksZone" to reporterPicksZone,
+            "publicAlerts" to publicAlerts,
+            "teamChat" to teamChat,
+            "missingPersons" to missingPersons,
+            "silentAlarms" to silentAlarms,
+            "loudAlarms" to loudAlarms,
+            "defaultAlarmSound" to defaultAlarmSound,
+            "heartbeatMinutes" to heartbeatMinutes,
+            "helpPoint" to helpPoint,
+            "helpPointNone" to helpPointNone,
+        )
+
+        /** This state with the [choices] that [get] returns by name; one that is missing keeps its value here. */
+        private fun NewEventState.withChoices(defaultHelpPoint: (List<String>) -> String?, get: (String) -> Any?): NewEventState {
+            val none = get("helpPointNone") as? Boolean ?: helpPointNone
+            return copy(
+                identity = GuestIdentity.entries.firstOrNull { it.name == get("identity") } ?: identity,
+                reporterPicksZone = get("reporterPicksZone") as? Boolean ?: reporterPicksZone,
+                publicAlerts = get("publicAlerts") as? Boolean ?: publicAlerts,
+                teamChat = get("teamChat") as? Boolean ?: teamChat,
+                missingPersons = get("missingPersons") as? Boolean ?: missingPersons,
+                silentAlarms = get("silentAlarms") as? Boolean ?: silentAlarms,
+                loudAlarms = get("loudAlarms") as? Boolean ?: loudAlarms,
+                defaultAlarmSound = get("defaultAlarmSound") as? Boolean ?: defaultAlarmSound,
+                heartbeatMinutes = get("heartbeatMinutes") as? Int ?: heartbeatMinutes,
+                helpPoint = (get("helpPoint") as? String)?.takeIf { it in zones } ?: if (none) null else defaultHelpPoint(zones),
+                helpPointNone = none,
             )
         }
 
@@ -281,11 +319,14 @@ class NewEventViewModel(
         }
 
         /** Parties end in the early morning: default to the next 04:00 local time. */
-        private fun nextFourAm(now: Long): Long {
+        private fun nextFourAm(now: Long): Long = next(LocalTime.of(4, 0), now)
+
+        /** The next moment after [now] when a clock here shows [time]. */
+        private fun next(time: LocalTime, now: Long): Long {
             val zone = ZoneId.systemDefault()
             val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
-            val candidate = today.atTime(LocalTime.of(4, 0)).atZone(zone).toInstant().toEpochMilli()
-            return if (candidate > now) candidate else today.plusDays(1).atTime(LocalTime.of(4, 0)).atZone(zone).toInstant().toEpochMilli()
+            val candidate = today.atTime(time).atZone(zone).toInstant().toEpochMilli()
+            return if (candidate > now) candidate else today.plusDays(1).atTime(time).atZone(zone).toInstant().toEpochMilli()
         }
     }
 }
