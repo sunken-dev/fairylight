@@ -1,5 +1,6 @@
 package fairylight.sunken.dev.ui.setup
 
+import fairylight.sunken.dev.ui.common.StepProgress
 import fairylight.sunken.dev.ui.common.StickyBar
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -7,8 +8,6 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.LocationOn
@@ -26,7 +25,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.text.style.TextAlign
 import fairylight.sunken.dev.ui.common.BigButton
@@ -37,17 +35,12 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.ui.graphics.Color
-import androidx.compose.foundation.layout.navigationBarsPadding
 import fairylight.sunken.dev.ui.common.IconBadge
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -59,11 +52,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.semantics.CustomAccessibilityAction
-import androidx.compose.ui.semantics.customActions
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.liveRegion
 import fairylight.sunken.dev.ui.theme.LocalReducedMotion
 import kotlinx.coroutines.launch
 import androidx.compose.ui.platform.testTag
@@ -112,8 +101,6 @@ fun SetupGuideContent(
     // The page a swipe ended on: the step count and the bottom button do not change mid-drag.
     val inView = pages[pager.settledPage.coerceIn(pages.indices)]
     val stepCount = steps.count { it != SetupStep.READY }
-    val previousLabel = stringResource(R.string.setup_previous_step)
-    val nextLabel = stringResource(R.string.setup_next_step)
     // Same frame as the other screens: title bar with the progress right under it, the step in
     // the middle, and its buttons at the bottom.
     Scaffold(
@@ -129,29 +116,21 @@ fun SetupGuideContent(
                         }
                     },
                 )
-                Column(Modifier.padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    StepDots(pages - SetupStep.READY, inView = pager.currentPage, done)
-                    // Screen readers turn the pages from here, as swiping does, and hear the step they land on.
-                    val count = if (inView == SetupStep.READY) {
-                        stringResource(R.string.setup_all_steps_done)
-                    } else {
-                        stringResource(R.string.setup_step_of, pages.indexOf(inView) + 1, stepCount)
-                    }
-                    val title = stringResource(stepContent(inView, permissionsPermanentlyDenied).title)
-                    Text(
-                        count,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.semantics {
-                            contentDescription = "$count, $title"
-                            liveRegion = LiveRegionMode.Polite
-                            customActions = buildList {
-                                if (pager.currentPage > 0) add(CustomAccessibilityAction(previousLabel) { turnTo(pager.currentPage - 1); true })
-                                if (pager.currentPage < pages.lastIndex) add(CustomAccessibilityAction(nextLabel) { turnTo(pager.currentPage + 1); true })
-                            }
-                        },
-                    )
+                val count = if (inView == SetupStep.READY) {
+                    stringResource(R.string.setup_all_steps_done)
+                } else {
+                    stringResource(R.string.setup_step_of, pages.indexOf(inView) + 1, stepCount)
                 }
+                val dots = pages - SetupStep.READY
+                StepProgress(
+                    pager,
+                    dots = dots.size,
+                    done = { dots[it] in done },
+                    count = count,
+                    title = stringResource(stepContent(inView, permissionsPermanentlyDenied).title),
+                    onTurn = { turnTo(it) },
+                    modifier = Modifier.padding(horizontal = 24.dp),
+                )
             }
         },
         bottomBar = {
@@ -246,26 +225,6 @@ private fun ColumnScope.StepText(
     )
     if (step == SetupStep.VENDOR) VendorInstructions(vendor)
     actions()
-}
-
-/**
- * One dot per page, filled once its step is done; the page in view is drawn wide and follows the
- * finger. Shows at a glance that the guide can be swiped. Hidden from screen readers: the step count
- * and each page say the same in words.
- */
-@Composable
-private fun StepDots(pages: List<SetupStep>, inView: Int, done: Set<SetupStep>) {
-    val doneColor = MaterialTheme.colorScheme.primary
-    val toDoColor = MaterialTheme.colorScheme.onSurfaceVariant
-    Row(Modifier.clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        pages.forEachIndexed { page, step ->
-            Box(
-                Modifier
-                    .size(width = if (page == inView) 24.dp else 8.dp, height = 8.dp)
-                    .then(if (step in done) Modifier.background(doneColor, CircleShape) else Modifier.border(1.5.dp, toDoColor, CircleShape)),
-            )
-        }
-    }
 }
 
 /** "Done" with a tick, or "Still to do". */
