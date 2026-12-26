@@ -74,6 +74,21 @@ class TeamViewModel(
         if (session == null) flowOf(empty) else uiOf(session, myZone, clock, wallClock)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), empty)
 
+    private var switchedFor: ZoneId? = null
+
+    /**
+     * The zone of the strongest beacon heard, if the event has it. A beacon newly heard as the strongest
+     * makes its zone this member's own; one picked by hand after that stays until the beacon changes.
+     */
+    private fun nearZoneIn(session: TeamSession): ZoneId? {
+        val near = nearZone()?.takeIf { it.value in session.zones.indices }
+        if (near != switchedFor) {
+            switchedFor = near
+            near?.let(onZoneUsed)
+        }
+        return near
+    }
+
     private fun uiOf(session: TeamSession, myZone: StateFlow<ZoneId?>, clock: MonotonicClock, wallClock: () -> Long) =
         combine(session.inbox.alerts, session.sightings.entries, myZone, boardOf(session), ticks) { alerts, entries, zone, part, _ ->
         val wallNow = wallClock()
@@ -82,7 +97,7 @@ class TeamViewModel(
             alerts = alerts,
             sightings = entries.map { SightingRow(it, session.sightings.history(it)) },
             myZone = zone,
-            nearZone = nearZone(),
+            nearZone = nearZoneIn(session),
             monoNow = monoNow,
             wallNow = wallNow,
             broadcasts = part.broadcasts,

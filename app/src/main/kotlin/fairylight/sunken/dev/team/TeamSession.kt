@@ -117,6 +117,7 @@ class TeamSession(
 
     @Volatile private var keys = Keys(team)
     private val team: TeamCode get() = keys.team
+    val zones: List<String> get() = team.event.zones
 
     /** Ciphers of earlier team code versions this phone held, to recognise phones still on them. */
     private val olderCiphers = java.util.concurrent.ConcurrentHashMap<Int, TinkTeamCipher>()

@@ -91,6 +91,77 @@ class TeamViewModelTest {
         vm.viewModelScope.cancel()
     }
 
+    private fun TestScope.switchingViewModel(session: TeamSession, zone: MutableStateFlow<ZoneId?>, heard: () -> ZoneId?) = TeamViewModel(
+        sessions = MutableStateFlow(session),
+        myZone = zone,
+        onZoneUsed = { zone.value = it },
+        clock = MonotonicClock { testScheduler.currentTime },
+        wallClock = { 0L },
+        nearZone = heard,
+    )
+
+    private fun TestScope.sessionWithZones(): TeamSession {
+        val clock = MonotonicClock { testScheduler.currentTime }
+        val node = MeshNode(PeerId(1), InMemoryAir().radioFor(PeerId(1)), MeshStore(clock), backgroundScope)
+        val team = EventKeys.newEvent(EventInfo(EventId(10), "Party", 0, 10 * hour, 1, listOf("Bar", "Garden", "Stage")))
+        return TeamSession(team, node, backgroundScope, clock, reporterName = { "Kim" }, fallbackName = { "Team" }, memberId = 11L)
+    }
+
+    @Test
+    fun a_beacon_coming_near_switches_the_own_zone_and_leaving_it_keeps_that_zone() = runTest(dispatcher) {
+        val zone = MutableStateFlow<ZoneId?>(ZoneId(0))
+        var heard: ZoneId? = null
+        val vm = switchingViewModel(sessionWithZones(), zone) { heard }
+        backgroundScope.launch { vm.ui.collect {} }
+        runCurrent()
+        assertEquals(ZoneId(0), zone.value)
+
+        heard = ZoneId(1)
+        advanceTimeBy(10_001)
+        assertEquals(ZoneId(1), zone.value)
+
+        heard = null
+        advanceTimeBy(10_001)
+        assertEquals(ZoneId(1), zone.value)
+        vm.viewModelScope.cancel()
+    }
+
+    @Test
+    fun a_zone_picked_beside_a_beacon_stays_until_another_beacon_is_nearest() = runTest(dispatcher) {
+        val zone = MutableStateFlow<ZoneId?>(null)
+        var heard: ZoneId? = ZoneId(1)
+        val vm = switchingViewModel(sessionWithZones(), zone) { heard }
+        val watching = launch { vm.ui.collect {} }
+        runCurrent()
+
+        zone.value = ZoneId(0)
+        advanceTimeBy(30_001)
+        assertEquals("stays while the same beacon is heard", ZoneId(0), zone.value)
+
+        watching.cancel()
+        advanceTimeBy(60_000)
+        backgroundScope.launch { vm.ui.collect {} }
+        advanceTimeBy(10_001)
+        assertEquals("stays when the screen comes back", ZoneId(0), zone.value)
+
+        heard = ZoneId(2)
+        advanceTimeBy(10_001)
+        assertEquals(ZoneId(2), zone.value)
+        vm.viewModelScope.cancel()
+    }
+
+    @Test
+    fun a_beacon_in_a_zone_the_event_does_not_have_is_ignored() = runTest(dispatcher) {
+        val zone = MutableStateFlow<ZoneId?>(ZoneId(0))
+        val vm = switchingViewModel(sessionWithZones(), zone) { ZoneId(7) }
+        backgroundScope.launch { vm.ui.collect {} }
+        runCurrent()
+
+        assertEquals(ZoneId(0), zone.value)
+        assertEquals(null, vm.ui.value.nearZone)
+        vm.viewModelScope.cancel()
+    }
+
     @Test
     fun a_longer_time_to_take_action_keeps_the_undo_offer_longer() = runTest(dispatcher) {
         val (session, node) = sessionWithNode(eventId = 6)
