@@ -132,7 +132,7 @@
     <string name="organizer_end">Ende der Veranstaltung</string>
     <string name="organizer_zones">Zonen</string>
     <string name="organizer_help_point">Anlaufstelle</string>
-    <string name="organizer_help_point_hint">Hierhin gehen Gäste, wenn niemand antwortet.</string>
+    <string name="organizer_help_point_hint">Falls niemand erreichbar ist.</string>
     <string name="organizer_help_point_none">Keine</string>
     <string name="organizer_remove_zone">Zone %1$s entfernen</string>
     <string name="organizer_add_zone">Neue Zone</string>

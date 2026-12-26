@@ -133,7 +133,7 @@
     <string name="organizer_end">Event ends</string>
     <string name="organizer_zones">Zones</string>
     <string name="organizer_help_point">Help point</string>
-    <string name="organizer_help_point_hint">Guests go here if nobody answers.</string>
+    <string name="organizer_help_point_hint">In case no one can be reached.</string>
     <string name="organizer_help_point_none">None</string>
     <string name="organizer_remove_zone">Remove zone %1$s</string>
     <string name="organizer_add_zone">New zone</string>

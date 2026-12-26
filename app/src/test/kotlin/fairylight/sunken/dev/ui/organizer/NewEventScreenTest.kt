@@ -325,7 +325,7 @@ class NewEventScreenTest {
         vm.setHelpPoint("Bar")
         rule.setContent { FairylightTheme { NewEventScreen(vm, deviceSecure = { true }, onCreated = {}, onBack = {}) } }
         toStep(2)
-        rule.onNodeWithText("Guests go here if nobody answers.").assertIsDisplayed()
+        rule.onNodeWithText("In case no one can be reached.").assertIsDisplayed()
 
         rule.onNode(hasSetTextAction().not() and hasText("Bar") and hasClickAction()).performClick()
         rule.onAllNodes(hasText("Meeting point") and hasAnyAncestor(androidx.compose.ui.test.isPopup())).assertCountEquals(1)
