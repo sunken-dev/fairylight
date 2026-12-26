@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Warning
@@ -109,7 +108,7 @@ private fun ActionRow(modifier: Modifier, content: @Composable () -> Unit) {
 internal fun toneStyle(tone: StatusTone): Triple<Color, Color, ImageVector> {
     val s = MaterialTheme.colorScheme
     return when (tone) {
-        StatusTone.PROGRESS -> Triple(s.primaryContainer, s.onPrimaryContainer, Icons.AutoMirrored.Filled.Send)
+        StatusTone.PROGRESS -> Triple(s.primaryContainer, s.onPrimaryContainer, Icons.Filled.Info)
         StatusTone.GOOD -> Triple(s.tertiaryContainer, s.onTertiaryContainer, Icons.Filled.CheckCircle)
         StatusTone.WARNING -> Triple(s.errorContainer, s.onErrorContainer, Icons.Filled.Warning)
         StatusTone.INFO -> Triple(s.surfaceContainerHigh, s.onSurface, Icons.Filled.Info)

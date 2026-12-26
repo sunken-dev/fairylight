@@ -812,6 +812,34 @@ class GuestHomeScreenTest {
         assertTrue("$button", button.height >= 48.dp)
     }
 
+    private fun assertEveryStatusIsAsTall() {
+        val ui = showChanging(state(GuestPhase.SENT))
+        val heights = listOf(
+            state(GuestPhase.SENT) to "Sent.",
+            state(GuestPhase.RECEIVED) to "The team got your alert.",
+            state(GuestPhase.COMING) to "Someone is coming.",
+        ).map { (next, text) ->
+            ui.value = next
+            rule.waitForIdle()
+            // The innermost shaped node around the text: its card.
+            rule.onAllNodes(
+                androidx.compose.ui.test.hasAnyDescendant(placedText(text)) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Shape),
+                useUnmergedTree = true,
+            ).fetchSemanticsNodes().last().size.height
+        }
+        assertEquals("$heights", 1, heights.toSet().size)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE) // Real text measurement: texts take their real room.
+    fun held_upright_every_status_is_as_tall_as_the_others() = assertEveryStatusIsAsTall()
+
+    @Test
+    @Config(qualifiers = "w891dp-h411dp-land")
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE) // Real text measurement: texts take their real room.
+    fun held_sideways_every_status_is_as_tall_as_the_others() = assertEveryStatusIsAsTall()
+
     @Test
     fun a_lost_connection_before_an_alert_says_first_where_to_go() {
         show(state(GuestPhase.IDLE, noPeers = true), helpPoint = "Bar")

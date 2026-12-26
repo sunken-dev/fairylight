@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -134,7 +135,9 @@ private fun StatusCard(status: GuestStatus, helpPoint: String?, verticalPadding:
         shape = MaterialTheme.shapes.card,
         colors = CardDefaults.cardColors(containerColor = container, contentColor = content),
     ) {
-        Row(Modifier.padding(horizontal = 16.dp, vertical = verticalPadding), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        // As tall as with two lines also when there is only one, so all statuses look alike.
+        val twoLines = with(LocalDensity.current) { (MaterialTheme.typography.titleLarge.lineHeight.toPx() + MaterialTheme.typography.bodyMedium.lineHeight.toPx()).toDp() }
+        Row(Modifier.padding(horizontal = 16.dp, vertical = verticalPadding).heightIn(min = twoLines), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(icon, contentDescription = null)
             Column(Modifier.weight(1f)) {
                 Text(headline, style = MaterialTheme.typography.titleLarge)

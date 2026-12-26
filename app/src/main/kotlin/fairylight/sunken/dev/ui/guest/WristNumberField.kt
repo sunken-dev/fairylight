@@ -57,7 +57,7 @@ fun WristNumberField(
             },
             keyboardActions = KeyboardActions(onSend = { submit() }),
             trailingIcon = {
-                // An arrow, not the paper plane of the "Sent" status above it; in the accent colour once there is something to send.
+                // In the accent colour once there is something to send.
                 IconButton(
                     onClick = submit,
                     enabled = value.isNotBlank(),
