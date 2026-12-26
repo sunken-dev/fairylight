@@ -23,6 +23,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import fairylight.core.GuestAlertState
 import fairylight.core.GuestPhase
@@ -71,7 +72,7 @@ internal fun HoldCaption(status: GuestStatus?, canAlertAgain: Boolean) {
 @Composable
 internal fun StatusBeside(status: GuestStatus?, helpPoint: String?, prefix: String?, modifier: Modifier = Modifier) {
     Box(modifier.fillMaxWidth().statusArea(status, prefix)) {
-        if (status != null) StatusCard(status, helpPoint)
+        if (status != null) StatusCard(status, helpPoint, verticalPadding = 8.dp)
     }
 }
 
@@ -123,7 +124,7 @@ private fun StatusAndAgain(status: GuestStatus, canAlertAgain: Boolean, helpPoin
 
 /** One large message: what matters now, and under it, smaller, what belongs to it. */
 @Composable
-private fun StatusCard(status: GuestStatus, helpPoint: String?) {
+private fun StatusCard(status: GuestStatus, helpPoint: String?, verticalPadding: Dp = 12.dp) {
     val (container, content, icon) = toneStyle(status.tone)
     val reason = stringResource(status.text)
     val headline = if (status.goForHelp) goForHelp(helpPoint) else reason
@@ -133,7 +134,7 @@ private fun StatusCard(status: GuestStatus, helpPoint: String?) {
         shape = MaterialTheme.shapes.card,
         colors = CardDefaults.cardColors(containerColor = container, contentColor = content),
     ) {
-        Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(horizontal = 16.dp, vertical = verticalPadding), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(icon, contentDescription = null)
             Column(Modifier.weight(1f)) {
                 Text(headline, style = MaterialTheme.typography.titleLarge)
