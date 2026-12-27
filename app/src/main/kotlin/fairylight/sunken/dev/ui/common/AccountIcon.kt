@@ -56,7 +56,7 @@ fun AccountIcon(name: String?, modifier: Modifier = Modifier, size: Dp = 32.dp, 
     val circle = if (busy == true) Modifier.border(2.dp, colors.secondary, CircleShape) else Modifier.background(colors.primaryContainer, CircleShape)
     val content = if (busy == true) colors.onSecondaryContainer else colors.onPrimaryContainer
     // Grows with a large circle, so the status stays as easy to see.
-    val dotSize = maxOf(10.dp, size * 0.2f)
+    val dotSize = maxOf(8.dp, size * 0.2f)
     Box(modifier.size(size).clearAndSetSemantics {}) {
         Box((if (busy == null) Modifier else Modifier.dotCutOut(dotSize)).fillMaxSize().then(circle), contentAlignment = Alignment.Center) {
             if (initial == null) {

@@ -134,7 +134,31 @@ class AccountIconTest {
         // Where the circle's edge runs past the dot, on either side.
         for (tag in listOf("free", "busy")) {
             val icon = rule.onNodeWithTag(tag).captureToImage().toPixelMap()
-            for (gap in listOf(icon[21, 29], icon[29, 21])) assertTrue("$tag $gap", minOf(gap.red, gap.green, gap.blue) > 0.98f)
+            for (gap in listOf(icon[22, 29], icon[29, 22])) assertTrue("$tag $gap", minOf(gap.red, gap.green, gap.blue) > 0.98f)
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "xxhdpi")
+    fun the_dot_leaves_wide_letters_whole() {
+        val letters = listOf("K", "M", "Q", "R", "W")
+        lateinit var colors: ColorScheme
+        rule.setContent {
+            FairylightTheme {
+                colors = MaterialTheme.colorScheme
+                Row {
+                    for (letter in letters) {
+                        AccountIcon(letter, Modifier.testTag("$letter plain"))
+                        AccountIcon(letter, Modifier.testTag("$letter free"), busy = false)
+                    }
+                }
+            }
+        }
+
+        for (letter in letters) {
+            val free = pixels("$letter free")
+            val cut = pixels("$letter plain").withIndex().count { (i, color) -> color == colors.onPrimaryContainer && free[i] != color }
+            assertEquals("pixels cut from $letter", 0, cut)
         }
     }
 
