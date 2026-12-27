@@ -1,6 +1,10 @@
 package fairylight.sunken.dev.ui.setup
 
+import android.graphics.Insets
+import android.view.View
+import android.view.WindowInsets
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -33,6 +37,7 @@ import fairylight.sunken.dev.R
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
 
 @RunWith(AndroidJUnit4::class)
 class SetupScreenTest {
@@ -196,6 +201,29 @@ class SetupScreenTest {
     }
 
     private fun isPlaced() = SemanticsMatcher("is placed") { it.layoutInfo.isPlaced }
+
+    @Test
+    @Config(qualifiers = "w891dp-h411dp-land-mdpi")
+    fun held_sideways_the_step_count_keeps_clear_of_the_camera_like_the_title_bar() {
+        lateinit var view: View
+        rule.setContent {
+            view = LocalView.current
+            FairylightTheme {
+                SetupGuideContent(steps, SetupStep.BLUETOOTH, emptySet(), false, VendorFamily.SAMSUNG, onPrimary = {}, onOpenAppSettings = {}, onOpenHelp = {}, onBack = {})
+            }
+        }
+        val count = hasContentDescription("Step", substring = true)
+        val before = rule.onNode(count).getBoundsInRoot().left
+        val backBefore = rule.onNodeWithContentDescription("Back").getBoundsInRoot().left
+
+        rule.runOnUiThread {
+            view.rootView.dispatchApplyWindowInsets(WindowInsets.Builder().setInsets(WindowInsets.Type.displayCutout(), Insets.of(50, 0, 0, 0)).build())
+        }
+        rule.waitForIdle()
+
+        assertEquals(50.dp, rule.onNodeWithContentDescription("Back").getBoundsInRoot().left - backBefore)
+        assertEquals(50.dp, rule.onNode(count).getBoundsInRoot().left - before)
+    }
 
     @Test
     fun once_ready_every_page_offers_continue() {

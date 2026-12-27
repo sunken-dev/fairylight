@@ -7,7 +7,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.LocationOn
@@ -68,6 +73,7 @@ import fairylight.sunken.dev.setup.VendorFamily
  * "You're ready" is the last page once reached and always shows as done; it is not a
  * step, so the step count and the dots never include it.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SetupGuideContent(
     steps: List<SetupStep>,
@@ -129,7 +135,8 @@ fun SetupGuideContent(
                     count = count,
                     title = stringResource(stepContent(inView, permissionsPermanentlyDenied).title),
                     onTurn = { turnTo(it) },
-                    modifier = Modifier.padding(horizontal = 24.dp),
+                    // Beside a camera at the side, as the title bar.
+                    modifier = Modifier.windowInsetsPadding(TopAppBarDefaults.windowInsets.only(WindowInsetsSides.Horizontal)).padding(horizontal = 24.dp),
                 )
             }
         },
