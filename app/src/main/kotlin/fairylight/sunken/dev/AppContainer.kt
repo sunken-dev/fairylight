@@ -1,6 +1,8 @@
 package fairylight.sunken.dev
 
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.conflate
 import fairylight.sunken.dev.team.AlarmPreview
 import fairylight.sunken.dev.team.TeamState
 import fairylight.sunken.dev.team.NotePoster
@@ -21,6 +23,7 @@ import fairylight.core.GuestAlertTracker
 import fairylight.core.GuestPhase
 import fairylight.core.MeshNode
 import fairylight.core.MeshStore
+import fairylight.core.MessageId
 import fairylight.core.MonotonicClock
 import fairylight.core.CombinedRadio
 import fairylight.core.aware.AwareLink
@@ -38,6 +41,7 @@ import fairylight.sunken.dev.event.EventLifecycle
 import fairylight.sunken.dev.event.EventMode
 import fairylight.sunken.dev.event.EventRepository
 import fairylight.sunken.dev.event.EventStore
+import fairylight.sunken.dev.event.MessageStore
 import fairylight.sunken.dev.event.event
 import fairylight.sunken.dev.event.EventEndedNotifier
 import fairylight.sunken.dev.find.UwbFinder
@@ -86,6 +90,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.coroutines.CoroutineContext
 import java.security.SecureRandom
 import kotlin.random.asKotlinRandom
@@ -107,7 +112,7 @@ class AppContainer(
     /** Wall-clock epoch milliseconds, for event times. */
     val wallClock: () -> Long = System::currentTimeMillis,
     settingsStore: DataStore<Preferences> = context.applicationContext.settingsDataStore,
-    /** Where the event, the open call, the taken-back and resolved calls and the team chat are kept. */
+    /** Where the event, the open call, the taken-back and resolved calls, the team chat and all messages are kept. */
     filesDir: File = context.filesDir,
     /** The Wi-Fi Aware port of the mesh's second radio; null uses this phone's own ([AndroidAwarePort]). */
     wifiPort: AwarePort<*>? = null,
@@ -135,8 +140,10 @@ class AppContainer(
     /** The key for data at rest, asked for once and shared by every store that encrypts. */
     private val storageKey = lazy(storageAead)
 
+    private val eventFile = File(filesDir, "event.bin")
+
     val events = EventRepository(
-        EventStore(File(filesDir, "event.bin"), storageKey),
+        EventStore(eventFile, storageKey),
         io,
         wallClock,
     )
@@ -247,6 +254,11 @@ class AppContainer(
     val wristSealer: StateFlow<WristNumberSealer?> =
         events.mode.map(::sealerFor).stateIn(appScope, SharingStarted.Eagerly, sealerFor(events.mode.value))
 
+    private val messages = MessageStore(File(filesDir, "messages"), storageKey, wallClock)
+
+    /** Messages brought back at the start, until the first team session has taken them over. */
+    private val restoredMessages = AtomicReference<Set<MessageId>>(emptySet())
+
     private val openAlerts = OpenAlertStore(File(filesDir, "open-alert"))
     private val resolvedAlerts = fairylight.sunken.dev.team.ResolvedAlertStore(File(filesDir, "resolved-alerts"))
     private val teamChat = fairylight.sunken.dev.team.TeamChatStore(File(filesDir, "team-chat"), storageKey, CoroutineScope(appScope.coroutineContext + io))
@@ -341,6 +353,7 @@ class AppContainer(
                 fallbackName = { context.getString(R.string.team_fallback_name) },
                 profile = { (userProfileState.value as? ProfileState.Loaded)?.profile },
                 memberId = memberIdFor(memberSalt, code.event.eventId),
+                wallClock = wallClock,
                 zoneForAlerts = { teamZone.value },
                 onOwnMessage = { env -> publicLog?.onDelivered(env) },
                 onResolved = { resolved ->
@@ -358,6 +371,8 @@ class AppContainer(
                 // Read from storage each time: the stored choice must count even for the first heartbeat after a start.
                 battery = { sharedBattery(context) },
                 keepAwake = { timeout -> fairylight.sunken.dev.team.keepAwake(context, timeout) },
+                fromBeforeRestart = restoredMessages.getAndSet(emptySet()),
+                awaitMesh = { serviceRunning.first { it } },
             )
         },
         openBeacon = { beacon ->
@@ -378,6 +393,7 @@ class AppContainer(
             techLog.clear()
             resolvedAlerts.clear()
             teamChat.clear()
+            messages.clear()
             leaveReason?.let { techLog.log("event", it) }
             leaveReason = null
             appScope.launch { settings.clearEventData() }
@@ -476,7 +492,7 @@ class AppContainer(
     }
 
     /**
-     * Reads what the last run left (event, open call, taken-back calls) on [io], restores it and
+     * Reads what the last run left (messages, event, open call, taken-back calls) on [io], restores it and
      * then keeps it saved; [ready] turns true at the end, also when that failed. What cannot be
      * read counts as nothing stored, so the splash screen, the tile and the lock-screen call never
      * wait forever.
@@ -493,8 +509,19 @@ class AppContainer(
         val boot = MeshService.bootCount(context)
         val (saved, cancels) = try {
             withContext(io) {
+                // Before the event, whose sessions read the held messages as soon as they start.
+                val kept = messages.load()
+                kept?.let {
+                    realNode.restore(it.messages)
+                    restoredMessages.set(it.messages.mapTo(HashSet()) { message -> message.envelope.id })
+                }
                 events.load()
                 val event = events.mode.value.event?.eventId
+                if (kept != null && kept.event != event) {
+                    realNode.forgetAll()
+                    // An event file that is there but could not be read this time may be read at the next start.
+                    if (event != null || !eventFile.exists()) messages.clear()
+                }
                 openAlerts.load() to event?.let(sentCancels::load).orEmpty()
             }
         } catch (e: CancellationException) {
@@ -507,8 +534,9 @@ class AppContainer(
         val currentEvent = events.mode.value.event?.eventId
         if (saved != null) {
             if (restoreOpenAlert(realTracker, saved, boot, currentEvent)) {
-                // The mesh store lives in memory: offer the restored alert to nearby phones again.
-                val alert = Envelope(saved.alertId, saved.eventId, realNode.self, hops = 0, ageMillis = 0, body = GuestAlert(zone = saved.zone))
+                // Sent again at once, so nearby phones need not sync first.
+                val alert = realNode.held().firstOrNull { it.id == saved.alertId }
+                    ?: Envelope(saved.alertId, saved.eventId, realNode.self, hops = 0, ageMillis = 0, body = GuestAlert(zone = saved.zone))
                 if (saved.phase != GuestPhase.RESOLVED) appScope.launch { realNode.resend(alert) }
             } else {
                 withContext(io) { openAlerts.clear() }
@@ -517,8 +545,10 @@ class AppContainer(
         // Taken-back calls of tonight's event are offered again, like the open alert above.
         if (cancels.isNotEmpty()) {
             realTracker.restoreSentCancels(cancels)
-            appScope.launch { cancels.forEach { realNode.send(it, eventId = currentEvent) } }
+            val held = realNode.held().map { it.body }
+            appScope.launch { cancels.filter { it !in held }.forEach { realNode.send(it, eventId = currentEvent) } }
         }
+        appScope.launch(io) { keepMessagesSaved() }
         appScope.launch(io) {
             realTracker.state
                 .map { it.sentCancels }
@@ -536,6 +566,35 @@ class AppContainer(
         }
         // Event-scoped settings of an event that ended while the app was not running.
         if (currentEvent == null) appScope.launch { settings.clearTeamZone() }
+    }
+
+    /**
+     * Saves the held messages whenever lasting ones came or went; short-lived reports are saved with
+     * them but cause no write of their own, as they come all the time and are soon replaced.
+     */
+    private suspend fun keepMessagesSaved() {
+        var saved: Pair<EventId, Set<MessageId>>? = null
+        combine(currentEventId, realNode.digest) { event, _ -> event }.conflate().collect {
+            var pause = MessageStore.WRITE_DELAY_MILLIS
+            while (true) {
+                delay(pause)
+                val event = events.mode.value.event?.eventId
+                if (event == null) {
+                    // Leaving deletes the file; this catches a write that was under way meanwhile.
+                    if (saved != null) messages.clear()
+                    saved = null
+                    break
+                }
+                val held = realNode.heldMessages()
+                val lasting = event to held.filterNot { it.envelope.body.shortLived }.mapTo(HashSet()) { it.envelope.id }
+                if (lasting == saved) break
+                if (messages.save(event, held)) {
+                    saved = lasting
+                    break
+                }
+                pause = (pause * 2).coerceAtMost(MessageStore.MAX_RETRY_DELAY_MILLIS)
+            }
+        }
     }
 
     /** Suspends until [ready]. */

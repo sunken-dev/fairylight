@@ -109,6 +109,10 @@ class TeamSession(
     private val onNearZone: suspend (ZoneId) -> Unit = {},
     /** Chat messages of tonight's event kept from before a restart (TeamChatStore), shown again as they were. */
     chatBefore: List<TeamMessage> = emptyList(),
+    /** Messages held since before a restart: teammates may have dealt with their alerts since, so these ring only [CATCH_UP_MILLIS] after the mesh runs. */
+    private val fromBeforeRestart: Set<MessageId> = emptySet(),
+    /** Returns once the mesh runs, so phones nearby can tell news. */
+    private val awaitMesh: suspend () -> Unit = {},
 ) : AutoCloseable {
     private val job = SupervisorJob(parent.coroutineContext[Job])
     private val scope = CoroutineScope(parent.coroutineContext + job)
@@ -139,6 +143,9 @@ class TeamSession(
 
     private var lastSetupAt = 0L
 
+    /** Reports, missing persons and chat messages this phone sent. */
+    private val ownIds = java.util.Collections.synchronizedSet(HashSet<MessageId>())
+
     private val _silenced = MutableStateFlow<Set<MessageId>>(emptySet())
 
     /** Calls this phone no longer rings for, though the team may not know yet; the other phones ring on. */
@@ -155,8 +162,11 @@ class TeamSession(
     /** Alerts muted on this phone for [MUTE_MILLIS] ([mute]), with when each mute ends on the monotonic clock. */
     val muted: StateFlow<Map<MessageId, Long>> = _muted.asStateFlow()
 
-    /** Alerts this phone does not ring for right now: [silenced] or [muted]. */
-    val quiet: Flow<Set<MessageId>> = combine(_silenced, _muted) { silenced, muted -> silenced + muted.keys }
+    /** Messages whose alerts wait for news from phones nearby before they ring. */
+    private val catchingUp = MutableStateFlow(fromBeforeRestart)
+
+    /** Alerts this phone does not ring for right now: [silenced], [muted] or [catchingUp]. */
+    val quiet: Flow<Set<MessageId>> = combine(_silenced, _muted, catchingUp) { silenced, muted, waiting -> silenced + muted.keys + waiting }
 
     /**
      * Stops this phone ringing for [alertId] for [MUTE_MILLIS]; the other phones ring on. Afterwards
@@ -171,7 +181,7 @@ class TeamSession(
             if (added) muted + (alertId to clock.nowMillis() + MUTE_MILLIS) else muted
         }
         if (!added) return
-        val awake = keepAwake(MUTE_MILLIS + MUTE_WAKE_MARGIN_MILLIS)
+        val awake = keepAwake(MUTE_MILLIS + WAKE_MARGIN_MILLIS)
         scope.launch {
             try {
                 withTimeoutOrNull(MUTE_MILLIS) {
@@ -209,7 +219,19 @@ class TeamSession(
         scope.launch(start = CoroutineStart.UNDISPATCHED) { node.delivered.collect(::onDelivered) }
         // Messages that arrived before this session existed (e.g. while the phone was a guest, or
         // before a rejoin) are never delivered again: read them once. Readers ignore repeats by id.
-        scope.launch { node.held().forEach { onDelivered(it) } }
+        scope.launch {
+            node.held().forEach {
+                onDelivered(it)
+                if (node.isOwn(it.id)) recallOwn(it)
+            }
+        }
+        if (fromBeforeRestart.isNotEmpty()) {
+            scope.launch {
+                awaitMesh()
+                keepAwake(CATCH_UP_MILLIS + WAKE_MARGIN_MILLIS).use { delay(CATCH_UP_MILLIS) }
+                catchingUp.value = emptySet()
+            }
+        }
         scope.launch {
             // Status is kept by every phone only when it changes; in between it is repeated rarely
             // and as a heartbeat, which stores drop after a while, so repeats never pile up.
@@ -471,7 +493,8 @@ class TeamSession(
             is GuestAlert -> {
                 inbox.onDelivered(env)
                 if (inbox.needsReceived(env.id)) confirmLater(env.id)
-                if (body.zone == null && env.eventId == eventId && env.hops <= 1) addZoneLater(env.id)
+                // Where this phone is after a restart says nothing about an alert it heard before.
+                if (body.zone == null && env.eventId == eventId && env.hops <= 1 && env.id !in fromBeforeRestart) addZoneLater(env.id)
             }
             is AlertReply, is GuestCancel -> inbox.onDelivered(env)
             is WristNumber -> if (env.eventId == eventId) {
@@ -612,18 +635,30 @@ class TeamSession(
     /** For the event history: the wrist number or name a guest added, if this team phone can open it. */
     fun readWrist(body: fairylight.core.WristNumber): String? = keys.opener.open(body.alertId, body.ciphertext)
 
-    private val ownIds = java.util.Collections.synchronizedSet(HashSet<MessageId>())
-
-    /** Whether this phone sent the report, missing person or chat message [id] (since this session started). */
+    /** Whether this phone sent the report, missing person or chat message [id]. */
     fun isOwn(id: MessageId): Boolean = id in ownIds
 
-    private suspend fun sendAndApply(message: TeamMessage): Boolean {
+    private fun rememberOwn(message: TeamMessage) {
         when (message) {
             is TeamMessage.Sighting -> ownIds += message.id
             is TeamMessage.Missing -> ownIds += message.id
             is TeamMessage.Broadcast -> ownIds += message.id
             else -> {}
         }
+    }
+
+    /** What only this phone knows about a message it sent in an earlier session: that it is its own, and that "coming" is this member. */
+    private fun recallOwn(env: Envelope) {
+        if (env.eventId != eventId) return
+        val body = env.body
+        if (body is AlertReply && body.kind == ReplyKind.COMING) inbox.markComing(body.alertId)
+        val message = readTeam(body) ?: return
+        if (message is TeamMessage.Coming) inbox.markComing(message.callId)
+        rememberOwn(message)
+    }
+
+    private suspend fun sendAndApply(message: TeamMessage): Boolean {
+        rememberOwn(message)
         if (!send(message)) return false
         apply(message)
         return true
@@ -645,17 +680,20 @@ class TeamSession(
     /** Name with pronouns, as shown in the chat and when calling teammates for backup. */
     private fun myName(): String = reporterName()?.trim()?.takeIf { it.length in 1..TeamMessage.MAX_NAME_LENGTH } ?: fallbackName()
 
-    private companion object {
-        const val RECEIVED_JITTER_MILLIS = 1_500L
-        const val ZONE_JITTER_MILLIS = 1_000L
-        const val SETTING_POLL_MILLIS = 200L
+    companion object {
+        /** How long alerts from before a restart wait for news from phones nearby before they ring. */
+        const val CATCH_UP_MILLIS = 15_000L
+
+        private const val RECEIVED_JITTER_MILLIS = 1_500L
+        private const val ZONE_JITTER_MILLIS = 1_000L
+        private const val SETTING_POLL_MILLIS = 200L
 
         /** How often a member's phone checks which beacon is nearest. */
-        const val NEAR_ZONE_POLL_MILLIS = 10_000L
-        const val STATUS_HEARTBEAT_MILLIS = 15 * 60_000L
-        const val HEARTBEAT_JITTER_MILLIS = 30_000L
-        const val FIRST_HEARTBEAT_JITTER_MILLIS = 10_000L
-        const val SECOND_HEARTBEAT_MILLIS = 90_000L
-        const val MUTE_WAKE_MARGIN_MILLIS = 5_000L
+        private const val NEAR_ZONE_POLL_MILLIS = 10_000L
+        private const val STATUS_HEARTBEAT_MILLIS = 15 * 60_000L
+        private const val HEARTBEAT_JITTER_MILLIS = 30_000L
+        private const val FIRST_HEARTBEAT_JITTER_MILLIS = 10_000L
+        private const val SECOND_HEARTBEAT_MILLIS = 90_000L
+        private const val WAKE_MARGIN_MILLIS = 5_000L
     }
 }

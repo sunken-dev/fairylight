@@ -28,7 +28,7 @@ class MeshStore(
         Budget.SYNC_ALERT -> MeshTiming.SYNC_ALERTS_PER_MINUTE
         Budget.SYNC_OTHER -> MeshTiming.SYNC_OTHERS_PER_MINUTE
     }
-    private class Entry(val envelope: Envelope, val receivedAt: Long)
+    private class Entry(val envelope: Envelope, val receivedAt: Long, val own: Boolean)
 
     private val entries = LinkedHashMap<MessageId, Entry>()
     private val seen = LinkedHashSet<MessageId>()
@@ -54,11 +54,26 @@ class MeshStore(
         val now = clock.nowMillis()
         dropExpiredHeartbeats(now)
         if (from != null && !admit(from, budgetFor(envelope, from, viaSync), now)) return Offer.OVER_BUDGET
-        remember(envelope.id)
-        entries[envelope.id] = Entry(envelope, now)
-        if (entries.size > capacity && evictOldest() == envelope.id) return Offer.INVALID
-        return Offer.ACCEPTED
+        return if (add(envelope, now, own = from == null)) Offer.ACCEPTED else Offer.INVALID
     }
+
+    /** Stores a new message, evicting another one when full; false when it was the one to go. */
+    private fun add(envelope: Envelope, now: Long, own: Boolean): Boolean {
+        remember(envelope.id)
+        entries[envelope.id] = Entry(envelope, now, own)
+        return entries.size <= capacity || evictOldest() != envelope.id
+    }
+
+    /** Takes back messages held before a restart ([heldMessages]), oldest first; known and expired ones are left out. */
+    @Synchronized
+    fun restore(messages: List<HeldMessage>) {
+        val now = clock.nowMillis()
+        messages.filter { it.envelope.id !in seen && !expired(it.envelope) }.forEach { add(it.envelope, now, it.own) }
+    }
+
+    /** Whether this phone created the held message [id]. */
+    @Synchronized
+    fun isOwn(id: MessageId): Boolean = entries[id]?.own == true
 
     /** Drops heartbeats whose time is up; true when any were dropped. */
     @Synchronized
@@ -80,6 +95,13 @@ class MeshStore(
     fun held(): List<Envelope> {
         dropExpiredHeartbeats(clock.nowMillis())
         return entries.values.map(::aged)
+    }
+
+    /** [held] with which messages this phone created, to keep across a restart ([restore]). */
+    @Synchronized
+    fun heldMessages(): List<HeldMessage> {
+        dropExpiredHeartbeats(clock.nowMillis())
+        return entries.values.map { HeldMessage(aged(it), it.own) }
     }
 
     @Synchronized
@@ -181,3 +203,6 @@ class MeshStore(
         private const val SEEN_FACTOR = 10
     }
 }
+
+/** A message this phone holds; [own] when this phone created it. */
+data class HeldMessage(val envelope: Envelope, val own: Boolean)

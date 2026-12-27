@@ -21,6 +21,7 @@ import fairylight.core.aware.AwareEvent
 import fairylight.core.aware.AwarePort
 import fairylight.core.ble.Adverts
 import fairylight.core.ble.PresenceAdvert
+import fairylight.core.ble.SyncProtocol
 import fairylight.core.ble.eventTag
 import kotlinx.coroutines.flow.MutableSharedFlow
 import fairylight.core.ZoneId
@@ -34,9 +35,11 @@ import fairylight.sunken.dev.event.EventStore
 import fairylight.sunken.dev.guest.OpenAlert
 import fairylight.sunken.dev.guest.OpenAlertStore
 import fairylight.sunken.dev.guest.SentCancelStore
+import fairylight.sunken.dev.event.MessageStore
 import fairylight.sunken.dev.service.Farewell
 import fairylight.sunken.dev.team.NoteCenter
 import fairylight.sunken.dev.team.TeamChatStore
+import fairylight.sunken.dev.team.TeamSession
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -588,6 +591,178 @@ class AppContainerTest {
                 afterRestart.cancel()
             }
         }
+    }
+
+    /**
+     * Runs [before] on a container and [after] on a new one with the same files, as when the app is
+     * stopped and started again [away] milliseconds later; no other phone is nearby.
+     */
+    private fun acrossRestart(away: Long = 0, before: suspend TestScope.(AppContainer) -> Unit, after: suspend TestScope.(AppContainer) -> Unit) = runTest(dispatcher) {
+        val aead = newAead()
+        var stoppedFor = 0L
+        val now = { wall + testScheduler.currentTime + stoppedFor }
+        val firstRun = Job()
+        try {
+            before(virtualTimeContainer(context, dispatcher, firstRun, tmp.root, { aead }, wallClock = now))
+            advanceTimeBy(MessageStore.WRITE_DELAY_MILLIS + 1)
+            runCurrent()
+        } finally {
+            firstRun.cancel()
+        }
+        runCurrent()
+        stoppedFor = away
+        val secondRun = Job()
+        try {
+            val container = virtualTimeContainer(context, dispatcher, secondRun, tmp.root, { aead }, wallClock = now)
+            runCurrent()
+            after(container)
+        } finally {
+            secondRun.cancel()
+        }
+    }
+
+    @Test
+    fun missing_persons_reports_and_messages_to_guests_survive_a_restart() = acrossRestart(
+        before = { container ->
+            container.events.createEvent(info(31))
+            runCurrent()
+            val session = container.team.value!!
+            assertTrue(session.reportMissing("Alex", "red jacket"))
+            assertTrue(session.reportSighting("4711", ZoneId(0), "by the door"))
+            session.sendPublicAlert("Exit B is closed")
+            runCurrent()
+        },
+        after = { container ->
+            val session = container.team.value!!
+            assertEquals(1, session.board.missing.value.count { it.open })
+            assertEquals(listOf("by the door"), session.sightings.entries.value.map { it.note })
+            assertEquals(listOf("Exit B is closed"), container.publicAlerts.value.map { it.text })
+            assertTrue("still this phone's own", session.isOwn(session.board.missing.value.single().id))
+        },
+    )
+
+    @Test
+    fun an_open_alert_survives_a_restart_with_its_age() = acrossRestart(
+        away = 60_000,
+        before = { container ->
+            container.events.createEvent(info(32))
+            runCurrent()
+            container.realNode.send(GuestAlert(ZoneId(0)), EventId(32))
+            runCurrent()
+        },
+        after = { container ->
+            val alert = container.team.value!!.inbox.alerts.value.single()
+            assertTrue(alert.rings)
+            assertTrue("a minute away counts", testScheduler.currentTime - alert.heardAtMillis >= 60_000)
+        },
+    )
+
+    @Test
+    fun an_alert_this_phone_is_coming_to_stays_so_after_a_restart() = acrossRestart(
+        before = { container ->
+            container.events.createEvent(info(33))
+            runCurrent()
+            container.realNode.send(GuestAlert(ZoneId(0)), EventId(33))
+            container.events.switchToGuest()
+            runCurrent()
+            container.events.switchToTeam()
+            runCurrent()
+            val session = container.team.value!!
+            session.imComing(session.inbox.alerts.value.single().id)
+            runCurrent()
+        },
+        after = { container ->
+            assertTrue(container.team.value!!.inbox.alerts.value.single().comingIsMe)
+        },
+    )
+
+    @Test
+    fun an_alert_from_before_the_restart_rings_only_after_phones_nearby_could_tell_news() = acrossRestart(
+        before = { container ->
+            container.events.createEvent(info(34))
+            runCurrent()
+            container.realNode.send(GuestAlert(ZoneId(0)), EventId(34))
+            runCurrent()
+        },
+        after = { container ->
+            val session = container.team.value!!
+            val alert = session.inbox.alerts.value.single().id
+            container.serviceRunning(true)
+            val quietAtFirst = alert in session.quiet.first()
+            advanceTimeBy(TeamSession.CATCH_UP_MILLIS + 1)
+            runCurrent()
+
+            assertTrue(quietAtFirst)
+            assertFalse(alert in session.quiet.first())
+        },
+    )
+
+    @Test
+    fun nothing_known_before_a_restart_is_announced_again() {
+        shadowOf(context).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        var known = emptyList<Envelope>()
+        acrossRestart(
+            before = { container ->
+                container.events.createEvent(info(35))
+                runCurrent()
+                container.team.value!!.reportSighting("4711", ZoneId(0))
+                runCurrent()
+                known = container.realNode.held()
+            },
+            after = { container ->
+                advanceTimeBy(NoteCenter.SETTLE_MILLIS + 1)
+                container.realNode.applySync(SyncProtocol.response(known), from = PeerId(77))
+                runCurrent()
+
+                assertTrue(shadowOf(context.getSystemService(NotificationManager::class.java)).allNotifications.isEmpty())
+            },
+        )
+    }
+
+    @Test
+    fun messages_stay_when_the_storage_key_cannot_be_read_at_one_start() {
+        val aead = newAead()
+        val kept = File(tmp.root, "messages")
+        storeEvent(aead, CodeFormat.encodeTeam(EventKeys.newEvent(info(37))))
+        MessageStore(kept, lazyOf(aead)) { wall }.save(EventId(37), emptyList())
+
+        withContainer(aead = null) {
+            advanceTimeBy(MessageStore.WRITE_DELAY_MILLIS + 1)
+            runCurrent()
+
+            assertTrue(kept.exists())
+        }
+    }
+
+    @Test
+    fun messages_of_an_event_that_is_gone_are_deleted_at_the_start() {
+        val aead = newAead()
+        val kept = File(tmp.root, "messages")
+        MessageStore(kept, lazyOf(aead)) { wall }.save(EventId(37), emptyList())
+
+        withContainer(aead) {
+            runCurrent()
+
+            assertFalse(kept.exists())
+        }
+    }
+
+    @Test
+    fun leaving_the_event_deletes_its_kept_messages() = withContainer { container ->
+        val kept = File(tmp.root, "messages")
+        container.events.createEvent(info(36))
+        runCurrent()
+        container.team.value!!.reportSighting("4711", ZoneId(0))
+        advanceTimeBy(MessageStore.WRITE_DELAY_MILLIS + 1)
+        runCurrent()
+        val keptBefore = kept.exists()
+
+        container.leaveEvent()
+        advanceTimeBy(Farewell.GRACE_MILLIS + MessageStore.WRITE_DELAY_MILLIS + 1)
+        runCurrent()
+
+        assertTrue(keptBefore)
+        assertFalse(kept.exists())
     }
 
     @Test

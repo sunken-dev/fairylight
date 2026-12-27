@@ -81,6 +81,21 @@ class MeshNode(
     /** The messages this phone already holds, for a reader that starts later than they arrived (see [delivered]). */
     fun held(): List<Envelope> = store.held()
 
+    /** What to keep for [restore] after a restart. */
+    fun heldMessages(): List<HeldMessage> = store.heldMessages()
+
+    /**
+     * Takes back what this phone held before a restart. Nothing is sent or [delivered]: readers find
+     * it in [held], and peers see from [digest] what they lack.
+     */
+    fun restore(messages: List<HeldMessage>) {
+        store.restore(messages)
+        refreshDigest()
+    }
+
+    /** Whether this phone created the held message [id], also before a restart. */
+    fun isOwn(id: MessageId): Boolean = store.isOwn(id)
+
     /** Sync request listing what this phone holds. */
     fun syncRequest(): ByteArray = SyncProtocol.request(store.recentIds(MeshTiming.SYNC_MAX_IDS), salt = random.nextInt())
 

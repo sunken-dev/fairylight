@@ -18,6 +18,7 @@ import fairylight.sunken.dev.crypto.TinkReplyVerifier
 import fairylight.sunken.dev.crypto.eventInfo
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
@@ -1484,5 +1485,96 @@ class TeamSessionTest {
         advanceTimeBy(2_000)
 
         assertEquals(ZoneId(1), session.inbox.alerts.value.single { it.id == alert.id }.zone)
+    }
+
+    /** A phone that holds [messages] from before a restart. */
+    private fun restarted(world: World, id: Int, vararg messages: fairylight.core.HeldMessage) = world.node(id).also { it.restore(messages.toList()) }
+
+    private fun TestScope.restartedSession(world: World, node: MeshNode, scope: kotlinx.coroutines.CoroutineScope = backgroundScope, zone: ZoneId? = null, meshRunning: suspend () -> Unit = {}) =
+        TeamSession(team, node, scope, world.clock, reporterName = { "Kim" }, fallbackName = { "Team" }, random = Random(1), memberId = 1,
+            wallClock = { wallStart + testScheduler.currentTime }, zoneForAlerts = { zone },
+            fromBeforeRestart = node.held().map { it.id }.toSet(), awaitMesh = meshRunning)
+
+    private fun oldAlert(zone: ZoneId? = ZoneId(1)) =
+        fairylight.core.HeldMessage(fairylight.core.Envelope(fairylight.core.MessageId(500), eventId, PeerId(1), hops = 1, ageMillis = 30_000, body = GuestAlert(zone)), own = false)
+
+    @Test
+    fun an_alert_from_before_a_restart_never_rings_when_a_teammate_tells_in_time_that_they_are_coming() = runTest {
+        val world = World(this)
+        val samsNode = restarted(world, 3, oldAlert())
+        val sam = session(world, samsNode, "Sam", seed = 2)
+        runCurrent()
+        sam.imComing(oldAlert().envelope.id)
+        runCurrent()
+        val node = restarted(world, 2, oldAlert())
+        val kim = restartedSession(world, node)
+        val plans = ringPlansOf(kim)
+        runCurrent()
+
+        advanceTimeBy(TeamSession.CATCH_UP_MILLIS / 2)
+        node.applySync(samsNode.answerSync(node.syncRequest()), from = PeerId(3))
+        advanceTimeBy(TeamSession.CATCH_UP_MILLIS)
+        runCurrent()
+
+        assertEquals(TeamAlertPhase.COMING, kim.inbox.alerts.value.single().phase)
+        assertEquals(listOf<RingPlan?>(null), plans)
+    }
+
+    @Test
+    fun a_new_alert_rings_at_once_right_after_a_restart() = runTest {
+        val world = World(this)
+        val guest = world.node(1)
+        world.air.link(PeerId(1), PeerId(2))
+        val kim = restartedSession(world, restarted(world, 2, oldAlert()))
+        val plans = ringPlansOf(kim)
+        runCurrent()
+
+        val alert = guest.send(GuestAlert(ZoneId(0)), eventId)
+        runCurrent()
+
+        assertEquals(alert.id, plans.last()?.alert?.id)
+    }
+
+    @Test
+    fun the_wait_for_news_starts_only_once_the_mesh_runs() = runTest {
+        val world = World(this)
+        val running = MutableStateFlow(false)
+        val kim = restartedSession(world, restarted(world, 2, oldAlert()), meshRunning = { running.first { it } })
+        val plans = ringPlansOf(kim)
+        advanceTimeBy(10 * TeamSession.CATCH_UP_MILLIS)
+        running.value = true
+        advanceTimeBy(TeamSession.CATCH_UP_MILLIS - 1)
+        runCurrent()
+        val justBefore = plans.last()
+        advanceTimeBy(1)
+        runCurrent()
+
+        assertEquals(null, justBefore)
+        assertEquals(oldAlert().envelope.id, plans.last()?.alert?.id)
+    }
+
+    @Test
+    fun an_alert_from_before_a_restart_gets_no_zone_from_where_this_phone_is_now() = runTest {
+        val world = World(this)
+        val kim = restartedSession(world, restarted(world, 2, oldAlert(zone = null)), zone = ZoneId(1))
+        advanceTimeBy(5_000)
+        runCurrent()
+
+        assertEquals(null, kim.inbox.alerts.value.single().zone)
+    }
+
+    @Test
+    fun held_messages_can_be_read_while_the_session_is_still_being_built() = runTest {
+        val world = World(this)
+        val before = world.node(2)
+        session(world, before, "Kim").reportSighting("4711", ZoneId(0))
+        val node = restarted(world, 3, *before.heldMessages().toTypedArray(), oldAlert())
+        // Runs every launch at once, inside the constructor, as another thread may.
+        val atOnce = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined + kotlinx.coroutines.Job(backgroundScope.coroutineContext[kotlinx.coroutines.Job]))
+
+        val kim = restartedSession(world, node, scope = atOnce)
+
+        assertTrue(kim.isOwn(kim.sightings.entries.value.single().id))
+        assertEquals(1, kim.inbox.alerts.value.size)
     }
 }

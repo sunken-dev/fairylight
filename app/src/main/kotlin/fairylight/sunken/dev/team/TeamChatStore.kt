@@ -18,9 +18,8 @@ import java.io.IOException
 import java.security.GeneralSecurityException
 
 /**
- * Tonight's team chat with its edits, deletes, reactions and pins, kept across restarts: the mesh
- * holds messages in memory only, so a team phone that restarts with no teammate nearby would show
- * an empty chat. One file for one event, encrypted with the key for data at rest (without a key
+ * Tonight's team chat with its edits, deletes, reactions and pins, kept across restarts: a full mesh
+ * store drops chat messages before alerts, so the chat has a store of its own. One file for one event, encrypted with the key for data at rest (without a key
  * nothing is kept), cleared with the event. Only [load] chooses the event: changes for another
  * event, or after [clear], come too late and are ignored, so a left event's chat never comes back.
  *

@@ -279,4 +279,31 @@ class MeshStoreTest {
 
         assertEquals(setOf(MessageId(2)), store.ids())
     }
+
+    @Test
+    fun restored_messages_keep_their_order_and_whose_they_are_and_are_known_from_then_on() {
+        val own = alert()
+        val received = alert()
+        store.offer(own)
+        store.offer(received, from = PeerId(9))
+        val afterRestart = MeshStore(clock)
+
+        afterRestart.restore(store.heldMessages())
+
+        assertEquals(listOf(own.id, received.id), afterRestart.held().map { it.id })
+        assertTrue(afterRestart.isOwn(own.id))
+        assertFalse(afterRestart.isOwn(received.id))
+        assertFalse(afterRestart.offer(received, from = PeerId(9)), "nothing restored comes in as new")
+    }
+
+    @Test
+    fun restoring_leaves_out_expired_heartbeats_and_messages_already_here() {
+        val known = alert()
+        store.offer(known, from = PeerId(9))
+
+        store.restore(listOf(HeldMessage(known, own = true), HeldMessage(beat(1, age = MeshStore.HEARTBEAT_LIFETIME_MILLIS), own = false)))
+
+        assertEquals(setOf(known.id), store.ids())
+        assertFalse(store.isOwn(known.id))
+    }
 }
