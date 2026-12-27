@@ -876,6 +876,35 @@ class AppContainerTest {
     }
 
     @Test
+    fun a_team_phone_that_could_not_become_a_beacon_tells_the_team_again_that_it_is_there() {
+        var diskFull = false
+        val real = newAead()
+        val aead = object : Aead by real {
+            override fun encrypt(plaintext: ByteArray, associatedData: ByteArray): ByteArray =
+                if (diskFull) throw java.security.GeneralSecurityException("full") else real.encrypt(plaintext, associatedData)
+        }
+        withContainer(aead) { container ->
+            container.events.createEvent(info(40))
+            advanceTimeBy(STATUS_WAIT_MILLIS)
+            runCurrent()
+            val session = container.team.value!!
+            session.setBusy(true)
+            runCurrent()
+            val before = container.realNode.held().map { it.id }.toSet()
+            diskFull = true
+
+            val became = container.becomeBeacon(ZoneId(0))
+            runCurrent()
+
+            val told = container.realNode.held().filter { it.id !in before }.mapNotNull { session.readTeam(it.body) as? TeamMessage.Status }
+            assertFalse(became)
+            assertTrue(container.events.mode.value is EventMode.Team)
+            assertEquals("the goodbye, then there again", listOf(true, false), told.map { it.left })
+            assertTrue("busy as before", told.last().busy)
+        }
+    }
+
+    @Test
     fun leaving_the_event_forgets_its_messages() = withContainer { container ->
         container.events.applyScanned(entranceText(EventKeys.newEvent(info(24))), deviceSecure = false)
         container.realNode.send(GuestAlert(zone = null), eventId = EventId(24))
