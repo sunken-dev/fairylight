@@ -17,9 +17,9 @@ data class UserProfile(val name: String, val pronouns: String?) {
         const val MAX_PRONOUNS_LENGTH = 16
         const val MAX_OWN_PRONOUNS_LENGTH = 10
 
-        private val notInNames = Regex("[^\\p{L}\\p{M} '’.-]")
+        private val notInNames = Regex("[^\\p{L}\\p{M}\\p{Nd} '’.-]")
 
-        /** [text] without what no name has: only letters of any script with their marks, spaces, apostrophes, hyphens and full stops stay. */
+        /** [text] without what no name has: only letters of any script with their marks, digits, spaces, apostrophes, hyphens and full stops stay. */
         fun onlyNameCharacters(text: String): String = text.replace(notInNames, "")
 
         /** Whether [name] can be set: at most [MAX_NAME_LENGTH] name characters, one of them a letter. */

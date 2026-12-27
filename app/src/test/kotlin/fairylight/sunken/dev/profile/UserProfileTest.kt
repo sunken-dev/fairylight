@@ -16,8 +16,16 @@ class UserProfileTest {
     }
 
     @Test
-    fun digits_signs_emojis_and_line_breaks_are_left_out() {
-        assertEquals("Kim", UserProfile.onlyNameCharacters("K1i2m\n🎤_@<>/!"))
+    fun signs_emojis_and_line_breaks_are_left_out() {
+        assertEquals("Kim", UserProfile.onlyNameCharacters("Kim\n🎤_@<>/!"))
+    }
+
+    @Test
+    fun digits_of_any_script_tell_two_people_with_the_same_name_apart() {
+        for (name in listOf("Kim 2", "2Kim", "محمد ٢")) {
+            assertEquals(name, UserProfile.onlyNameCharacters(name))
+            assertTrue(name, UserProfile.validName(name))
+        }
     }
 
     @Test
@@ -25,7 +33,8 @@ class UserProfileTest {
         assertFalse(UserProfile.validName(""))
         assertFalse(UserProfile.validName("  "))
         assertFalse(UserProfile.validName("-.'"))
-        assertFalse(UserProfile.validName("Kim7"))
+        assertFalse(UserProfile.validName("4711"))
+        assertFalse(UserProfile.validName("Kim_"))
         assertTrue(UserProfile.validName("a".repeat(15)))
         assertFalse(UserProfile.validName("a".repeat(16)))
     }

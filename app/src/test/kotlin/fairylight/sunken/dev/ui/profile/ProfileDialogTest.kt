@@ -74,7 +74,7 @@ class ProfileDialogTest {
     @Test
     fun a_name_takes_only_name_characters_and_at_most_15() {
         show()
-        rule.onNodeWithText("Name or nickname").performTextInput("K1im 🎤Annabell-Sophie")
+        rule.onNodeWithText("Name or nickname").performTextInput("K_im 🎤Annabell-Sophie")
         rule.onNodeWithText("Save").performClick()
 
         assertEquals(UserProfile("Kim Annabell-So", null), saved)
