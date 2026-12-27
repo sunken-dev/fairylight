@@ -20,6 +20,7 @@ zxing = "3.5.4"
 camerax = "1.7.0"
 mlkitBarcode = "17.3.0"
 uwb = "1.0.0"
+aboutLibraries = "15.3.0"
 
 [libraries]
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
@@ -60,6 +61,7 @@ mlkit-barcode-scanning = { module = "com.google.mlkit:barcode-scanning", version
 androidx-core-uwb = { module = "androidx.core.uwb:uwb", version.ref = "uwb" }
 
 [plugins]
+about-libraries = { id = "com.mikepenz.aboutlibraries.plugin.android", version.ref = "aboutLibraries" }
 android-application = { id = "com.android.application", version.ref = "agp" }
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }

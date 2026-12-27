@@ -40,6 +40,18 @@ import fairylight.sunken.dev.ui.theme.card
 /** A page of settings that leads back to where it was opened: [content] scrolls as one column. */
 @Composable
 internal fun SettingsPage(title: String, onBack: () -> Unit, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+    SettingsScaffold(title, onBack) { padding ->
+        Column(
+            Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            content = content,
+        )
+    }
+}
+
+/** The frame of a [SettingsPage], for content that scrolls by itself. */
+@Composable
+internal fun SettingsScaffold(title: String, onBack: () -> Unit, content: @Composable (androidx.compose.foundation.layout.PaddingValues) -> Unit) {
     Scaffold(
         containerColor = Color.Transparent,
         topBar = {
@@ -52,13 +64,8 @@ internal fun SettingsPage(title: String, onBack: () -> Unit, content: @Composabl
                 },
             )
         },
-    ) { padding ->
-        Column(
-            Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            content = content,
-        )
-    }
+        content = content,
+    )
 }
 
 @Composable

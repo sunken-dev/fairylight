@@ -8,6 +8,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Face
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.AlertDialog
@@ -38,6 +39,7 @@ fun HelpAndAppScreen(
     onShareApp: () -> Unit,
     onEventHistory: () -> Unit,
     onAboutTapped: () -> Unit,
+    onAttribution: () -> Unit,
 ) {
     val team = event == EventSettingsState.TEAM
     var choosingTour by rememberSaveable { mutableStateOf(false) }
@@ -61,6 +63,7 @@ fun HelpAndAppScreen(
             ) {
                 Text(stringResource(R.string.settings_about))
             }
+            SettingsRow(Icons.Filled.Favorite, stringResource(R.string.attribution_title), stringResource(R.string.attribution_summary), onAttribution)
         }
     }
     if (choosingTour && team) {

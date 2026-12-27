@@ -44,6 +44,7 @@ flowchart TD
   help -->|Take a tour, team phone| ttour[Team tour]
   help -->|Event history| hist[Event history]
   help -->|About, 7 taps| debug[Debug]
+  help -->|Attribution| attribution[Attribution]
   net -->|Set up a beacon| setupbeacon[Set up a beacon]
   net -->|Use this phone as a beacon, leaves the event| anchor
   newev -->|Create event| codes
@@ -759,7 +760,20 @@ What is set for this phone alone.
 | "Share the app" | System share sheet with the APK |  |
 | "Event history" | [Event history](#event-history) | With an event |
 | "About", tapped 7 times | [Debug](#debug) | Hidden; a toast says "Debug screen opened" |
+| "Attribution" | [Attribution](#attribution) |  |
 | Back arrow or system back | [Profile](#profile) |  |
+
+### Attribution
+
+<img src="screen-map/attribution.webp" width="220" alt="Attribution page"> <img src="screen-map/attribution-land.webp" width="440" alt="Attribution page, held sideways">
+
+Who makes the app, the licenses, and every third-party component with its version and license. The build writes the list from the libraries it packs.
+
+| Button or gesture | Leads to | Condition |
+|---|---|---|
+| A license | Its text on a page of its own | Texts shipped with the app |
+| "ML Kit Terms of Service", "Android Software Development Kit License" | External browser | Needs internet |
+| Back arrow or system back | [Help and app](#help-and-app) |  |
 
 #### Dialog: Take a tour
 

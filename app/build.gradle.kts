@@ -2,6 +2,7 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.about.libraries)
     id("fairylight.app-version")
 }
 
@@ -93,6 +94,17 @@ android {
         abortOnError = true
         // Version-update checks need network access and are not defects in the code.
         disable += setOf("GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion")
+    }
+}
+
+// The third-party software on the Attribution page: what is built into each variant, from the libraries' own metadata.
+aboutLibraries {
+    offlineMode = true
+    collect {
+        includePlatform = false
+    }
+    export {
+        excludeFields.addAll("description", "developers", "funding", "organization", "scm", "website")
     }
 }
 

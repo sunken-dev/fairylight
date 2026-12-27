@@ -35,6 +35,14 @@ sealed interface Route : NavKey {
     @Serializable
     data object HelpAndApp : Route
 
+    /** Who makes the app and what it is built with. */
+    @Serializable
+    data object Attribution : Route
+
+    /** The text of one license shipped with the app. */
+    @Serializable
+    data class LicenseText(val id: String) : Route
+
     /** Everything this phone received for tonight's event. */
     @Serializable
     data object EventHistory : Route

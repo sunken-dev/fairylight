@@ -21,6 +21,12 @@
     <string name="settings_language">Sprache</string>
     <string name="settings_language_summary">App-Sprache wählen</string>
     <string name="settings_about">Über die App</string>
+    <string name="attribution_title">Mitwirkende und Lizenzen</string>
+    <string name="attribution_summary">Menschen und Software</string>
+    <string name="attribution_developer">Entwicklung</string>
+    <string name="attribution_quality">Qualitätssicherung</string>
+    <string name="attribution_licenses">Lizenzen</string>
+    <string name="attribution_software">Software von Dritten (%1$d)</string>
     <string name="settings_wrist">Armbandnummer</string>
     <string name="settings_wrist_unset">Noch nicht angegeben</string>
     <string name="settings_wrist_save">Speichern</string>

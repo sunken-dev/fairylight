@@ -36,6 +36,7 @@ class HelpAndAppScreenTest {
                     onShareApp = { calls += "share app" },
                     onEventHistory = { calls += "history" },
                     onAboutTapped = { calls += "about" },
+                    onAttribution = { calls += "attribution" },
                 )
             }
         }
@@ -45,7 +46,7 @@ class HelpAndAppScreenTest {
     fun during_an_event_every_row_is_there_in_order() {
         show(EventSettingsState.GUEST)
 
-        val tops = listOf("Take a tour", "Share the app", "Event history", "About").map { rule.onNodeWithText(it).getUnclippedBoundsInRoot().top }
+        val tops = listOf("Take a tour", "Share the app", "Event history", "About", "Attribution").map { rule.onNodeWithText(it).getUnclippedBoundsInRoot().top }
         assertEquals(tops.sorted().distinct(), tops)
     }
 
@@ -59,8 +60,8 @@ class HelpAndAppScreenTest {
     @Test
     fun the_app_the_history_and_about_can_be_tapped() {
         show(EventSettingsState.TEAM)
-        listOf("Share the app", "Event history", "About").forEach { rule.onNodeWithText(it).performScrollTo().performClick() }
-        assertEquals(listOf("share app", "history", "about"), calls)
+        listOf("Share the app", "Event history", "About", "Attribution").forEach { rule.onNodeWithText(it).performScrollTo().performClick() }
+        assertEquals(listOf("share app", "history", "about", "attribution"), calls)
     }
 
     @Test

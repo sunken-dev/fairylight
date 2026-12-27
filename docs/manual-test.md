@@ -203,6 +203,7 @@ Needs two or three phones on the same build: one guest phone, one or two team ph
 ## Plan 13: quicker leaving, loud alarms, NFC, wristband number up front
 
 - [ ] Profile › Help and app › About shows "Version … · Build … · <commit>"; seven taps on it open the debug screen with no event, as guest and as team.
+- [ ] Profile › Help and app › **Attribution** names the people and lists the third-party software; a license opens its text, the two Google terms open in the browser.
 - [ ] New event: the name is "Party on <weekday>" ("Party am <Wochentag>" in German); "Wristband number" is selected under "How guests are identified".
 - [ ] New event: "How the team is notified" is one choice of **Silent**, **Personal** (at first) and **Loud**. With **Loud**, a team phone on silent rings at full volume; Alert sound names the organizer's rule.
 - [ ] **Always vibrate** (Alert sound, or the third step of a new event for every phone; fixed on with **Silent**): a guest alert vibrates until someone comes with the phone on silent, on vibrate and in Do Not Disturb with alarms allowed, with the screen off too. **Mute 1 min** on the notification and on the alert card stops it for a minute. With Do Not Disturb on total silence the phone stays quiet and Alert sound says so.

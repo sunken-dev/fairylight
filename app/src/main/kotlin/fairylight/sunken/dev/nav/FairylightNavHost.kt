@@ -4,6 +4,9 @@ import fairylight.sunken.dev.OpenRequest
 import fairylight.sunken.dev.OpenTarget
 import androidx.compose.runtime.DisposableEffect
 import androidx.core.net.toUri
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import android.content.Intent
 import fairylight.sunken.dev.ui.settings.AlertSettingsScreen
 import fairylight.sunken.dev.ui.settings.PickAlertSound
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -58,7 +61,12 @@ import fairylight.sunken.dev.ui.organizer.NewEventScreen
 import fairylight.sunken.dev.ui.organizer.NewEventViewModel
 import fairylight.sunken.dev.ui.scan.ScanScreen
 import fairylight.sunken.dev.ui.scan.ScanViewModel
+import fairylight.sunken.dev.ui.settings.AttributionScreen
 import fairylight.sunken.dev.ui.settings.HelpAndAppScreen
+import fairylight.sunken.dev.ui.settings.LicenseScreen
+import fairylight.sunken.dev.ui.settings.ThirdPartySoftware
+import fairylight.sunken.dev.ui.settings.readLicense
+import fairylight.sunken.dev.ui.settings.readThirdPartySoftware
 import fairylight.sunken.dev.ui.settings.SettingsActions
 import fairylight.sunken.dev.ui.settings.SettingsScreen
 import fairylight.sunken.dev.ui.settings.SettingsViewModel
@@ -723,7 +731,29 @@ fun FairylightNavHost(start: Route, container: AppContainer, incoming: String? =
                             backStack.add(Route.Debug)
                         }
                     },
+                    onAttribution = { backStack.add(Route.Attribution) },
                 )
+            }
+            entry<Route.Attribution> {
+                val software by produceState<ThirdPartySoftware?>(null) { value = withContext(Dispatchers.IO) { readThirdPartySoftware(resources) } }
+                AttributionScreen(
+                    software = software,
+                    onBack = { backStack.removeLastOrNull() },
+                    onLicense = { license ->
+                        val url = license.url
+                        if (license.textAsset != null) backStack.add(Route.LicenseText(license.id))
+                        // A phone without a browser stays on the page.
+                        else if (url != null) runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri())) }
+                    },
+                )
+            }
+            entry<Route.LicenseText> { route ->
+                val license = remember(route) { readLicense(resources, route.id) }
+                if (license == null) {
+                    LaunchedEffect(Unit) { backStack.remove(route) }
+                } else {
+                    LicenseScreen(license.first, license.second, onBack = { backStack.removeLastOrNull() })
+                }
             }
             entry<Route.Settings> {
                 val vm = settingsViewModel(container)

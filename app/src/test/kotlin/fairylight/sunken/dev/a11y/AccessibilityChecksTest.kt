@@ -117,7 +117,7 @@ class AccessibilityChecksTest {
 
     @Test
     fun help_and_app() = check {
-        HelpAndAppScreen(EventSettingsState.TEAM, onBack = {}, onGuestTour = {}, onTeamTour = {}, onShareApp = {}, onEventHistory = {}, onAboutTapped = {})
+        HelpAndAppScreen(EventSettingsState.TEAM, onBack = {}, onGuestTour = {}, onTeamTour = {}, onShareApp = {}, onEventHistory = {}, onAboutTapped = {}, onAttribution = {})
     }
 
     private val team = fairylight.sunken.dev.crypto.EventKeys.newEvent(
