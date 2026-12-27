@@ -759,8 +759,8 @@ What is set for this phone alone.
 | "Take a tour" | [Guest tour](#guest-tour); on a team phone [Dialog: Take a tour](#dialog-take-a-tour) |  |
 | "Share the app" | System share sheet with the APK |  |
 | "Event history" | [Event history](#event-history) | With an event |
-| "About", tapped 7 times | [Debug](#debug) | Hidden; a toast says "Debug screen opened" |
 | "Attribution" | [Attribution](#attribution) |  |
+| "About", tapped 7 times | [Debug](#debug) | Hidden; a toast says "Debug screen opened" |
 | Back arrow or system back | [Profile](#profile) |  |
 
 ### Attribution

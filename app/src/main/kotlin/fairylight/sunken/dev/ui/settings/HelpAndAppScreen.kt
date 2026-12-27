@@ -55,6 +55,7 @@ fun HelpAndAppScreen(
             if (event != EventSettingsState.NONE) {
                 SettingsRow(Icons.Filled.DateRange, stringResource(R.string.history_title), stringResource(R.string.history_summary), onEventHistory)
             }
+            SettingsRow(Icons.Filled.Favorite, stringResource(R.string.attribution_title), stringResource(R.string.attribution_summary), onAttribution)
             ListItem(
                 leadingContent = { SettingsBadge(Icons.Filled.Info) },
                 supportingContent = { Text(stringResource(R.string.settings_version, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE, BuildConfig.GIT_SHA)) },
@@ -63,7 +64,6 @@ fun HelpAndAppScreen(
             ) {
                 Text(stringResource(R.string.settings_about))
             }
-            SettingsRow(Icons.Filled.Favorite, stringResource(R.string.attribution_title), stringResource(R.string.attribution_summary), onAttribution)
         }
     }
     if (choosingTour && team) {

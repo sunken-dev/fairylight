@@ -58,7 +58,7 @@ class AttributionTest {
         rule.setContent { FairylightTheme { AttributionScreen(software, onBack = {}, onLicense = { opened += it.id }) } }
 
         rule.onNodeWithText("Dominik Moser").assertIsDisplayed()
-        rule.onNodeWithText("Developer").assertIsDisplayed()
+        rule.onNodeWithText("Software Engineer").assertIsDisplayed()
         rule.onNodeWithText("Vesna Fülle").assertIsDisplayed()
         rule.onNodeWithText("Quality Engineer").assertIsDisplayed()
         val license = hasText("MIT License") and hasClickAction()

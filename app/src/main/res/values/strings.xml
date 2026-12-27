@@ -24,7 +24,7 @@
     <string name="settings_about">About</string>
     <string name="attribution_title">Attribution</string>
     <string name="attribution_summary">People and software</string>
-    <string name="attribution_developer">Developer</string>
+    <string name="attribution_developer">Software Engineer</string>
     <string name="attribution_quality">Quality Engineer</string>
     <string name="attribution_licenses">Licenses</string>
     <string name="attribution_software">Third-party software (%1$d)</string>
