@@ -215,7 +215,7 @@
     <string name="settings_leave">Veranstaltung verlassen</string>
     <string name="settings_leave_title">Veranstaltung verlassen?</string>
     <string name="settings_leave_text_guest">Dieses Handy kann das Team nicht mehr alarmieren und vergisst diese Veranstaltung. Scanne den Gäste-Code, um wieder mitzumachen.</string>
-    <string name="settings_leave_text_team">Dieses Handy klingelt nicht mehr, verlässt den Team-Chat und vergisst diese Veranstaltung. Scanne den Team-Code, um wieder mitzumachen.</string>
+    <string name="settings_leave_text_team">Dieses Handy klingelt nicht mehr, verlässt den Team-Chat und löscht die Nachrichten dieser Veranstaltung. Scanne den Team-Code, um wieder mitzumachen.</string>
     <string name="settings_leave_confirm">Verlassen</string>
     <string name="scan_not_saved">Der Code konnte nicht gespeichert werden. Versuch es noch einmal. Klappt es nicht, starte das Handy neu.</string>
     <string name="scan_is_beacon">Dieses Handy ist ein Beacon. Beende das zuerst.</string>
@@ -260,7 +260,7 @@
     <string name="debug_opened">Debug-Ansicht geöffnet</string>
     <string name="event_ended_channel">Veranstaltungsstatus</string>
     <string name="event_ended_title">Die Veranstaltung ist vorbei</string>
-    <string name="event_ended_text">%1$s ist vorbei. Fairylight hat die Veranstaltung verlassen und ihre Daten gelöscht.</string>
+    <string name="event_ended_text">%1$s ist vorbei. Fairylight hat die Veranstaltung verlassen und ihre Nachrichten und Codes gelöscht.</string>
     <string name="join_title">Der heutigen Veranstaltung beitreten</string>
     <string name="join_text">Scanne den Code am Eingang.</string>
     <string name="join_scan">Code scannen</string>

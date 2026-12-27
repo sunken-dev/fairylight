@@ -216,7 +216,7 @@
     <string name="settings_leave">Leave event</string>
     <string name="settings_leave_title">Leave the event?</string>
     <string name="settings_leave_text_guest">This phone can no longer alert the team and forgets this event. Scan the guest code to join again.</string>
-    <string name="settings_leave_text_team">This phone stops ringing, leaves the team chat and forgets this event. Scan the team code to join again.</string>
+    <string name="settings_leave_text_team">This phone stops ringing, leaves the team chat and deletes this event\'s messages. Scan the team code to join again.</string>
     <string name="settings_leave_confirm">Leave</string>
     <string name="scan_not_saved">The code could not be saved. Try again. If it still fails, restart the phone.</string>
     <string name="scan_is_beacon">This phone is a beacon. Stop being a beacon first.</string>
@@ -261,7 +261,7 @@
     <string name="debug_opened">Debug screen opened</string>
     <string name="event_ended_channel">Event status</string>
     <string name="event_ended_title">The event has ended</string>
-    <string name="event_ended_text">%1$s has ended. Fairylight left the event and deleted its data.</string>
+    <string name="event_ended_text">%1$s has ended. Fairylight left the event and deleted its messages and codes.</string>
     <string name="join_title">Join tonight\'s event</string>
     <string name="join_text">Scan the code at the entrance.</string>
     <string name="join_scan">Scan the code</string>
