@@ -113,6 +113,12 @@ class TeamSession(
     private val fromBeforeRestart: Set<MessageId> = emptySet(),
     /** Returns once the mesh runs, so phones nearby can tell news. */
     private val awaitMesh: suspend () -> Unit = {},
+    /** Earlier team codes of this event kept from before a restart (OlderTeamCodeStore). */
+    olderCodes: List<OlderTeamCode> = emptyList(),
+    /** The code [team] replaced while no session ran, as this phone was in guest mode. */
+    replacedInGuestMode: TeamCode? = null,
+    /** Keeps the earlier team codes whenever a newer one replaces the current one. */
+    private val onOlderCodes: (List<OlderTeamCode>) -> Unit = {},
 ) : AutoCloseable {
     private val job = SupervisorJob(parent.coroutineContext[Job])
     private val scope = CoroutineScope(parent.coroutineContext + job)
@@ -130,8 +136,13 @@ class TeamSession(
     @Volatile private var keys = Keys(team)
     private val team: TeamCode get() = keys.team
 
-    /** Ciphers of earlier team code versions this phone held, to recognise phones still on them. */
-    private val olderCiphers = java.util.concurrent.ConcurrentHashMap<Int, TinkTeamCipher>()
+    private class OlderKeys(val kept: OlderTeamCode) {
+        val version = kept.code.event.version
+        val cipher = TinkTeamCipher(kept.code)
+    }
+
+    /** Earlier team codes this phone held, oldest first: for messages taken in under them and to recognise phones still on them. */
+    @Volatile private var older = olderCodes.filter { it.code.event.eventId == eventId }.map(::OlderKeys)
 
     val inbox = TeamAlertInbox(eventId, TinkReplyVerifier(EventKeys.entranceFor(team)), clock)
     val sightings = SightingLog(team.event.identity)
@@ -211,6 +222,7 @@ class TeamSession(
     val olderCodeSeenAt: StateFlow<Long?> = _olderCodeSeenAt.asStateFlow()
 
     init {
+        replacedInGuestMode?.let(::keepReplaced)
         // Before any message is read: a call this phone saw resolved before a restart may come back
         // (its guest may not have heard yet that it was resolved) and must not ring again.
         resolvedBefore.forEach(::apply)
@@ -293,9 +305,13 @@ class TeamSession(
     /** Takes over a newer team code version of the same event; everything shown stays. */
     fun adopt(newer: TeamCode) {
         require(newer.event.eventId == eventId) { "A different event needs a new session" }
-        val current = keys
-        olderCiphers[current.team.event.version] = current.cipher
+        keepReplaced(team)
         keys = Keys(newer)
+    }
+
+    private fun keepReplaced(code: TeamCode) {
+        older = older + OlderKeys(OlderTeamCode.replaced(code, node.held()))
+        onOlderCodes(older.map { it.kept })
     }
 
     suspend fun imComing(alertId: MessageId) {
@@ -553,15 +569,16 @@ class TeamSession(
     private fun onTeamPayload(payload: TeamPayload, env: Envelope) {
         val current = keys
         val mine = current.team.event.version
-        if (payload.keyVersion < mine) {
+        if (payload.keyVersion > mine) return
+        val message = (if (payload.keyVersion == mine) current.cipher.open(payload.ciphertext)?.let(TeamCodec::decode) else null)
+            ?: older.filter { it.kept.accepts(env) }.openWithOlder(payload.keyVersion, payload.ciphertext)
+        if (message == null) {
             // The version is in clear and could be forged: only a message that really opens with
             // the older key proves that a team phone is still on that code.
-            val older = olderCiphers[payload.keyVersion]?.open(payload.ciphertext)?.let(TeamCodec::decode)
-            if (older != null && TeamTime.plausible(older.atWall, current.team.event, wallClock())) _olderCodeSeenAt.value = wallClock()
+            val onOlderCode = if (payload.keyVersion < mine) older.openWithOlder(payload.keyVersion, payload.ciphertext) else null
+            if (onOlderCode != null && TeamTime.plausible(onOlderCode.atWall, current.team.event, wallClock())) _olderCodeSeenAt.value = wallClock()
             return
         }
-        if (payload.keyVersion > mine) return
-        val message = current.cipher.open(payload.ciphertext)?.let(TeamCodec::decode) ?: return
         if (!TeamTime.plausible(message.atWall, current.team.event, wallClock())) return
         if (message is TeamMessage.TeamCall) {
             if (message.zone.value in current.team.event.zones.indices) inbox.onTeamCall(message, env.origin, env.hops, env.ageMillis, mine = message.member == memberId)
@@ -628,9 +645,13 @@ class TeamSession(
             is fairylight.core.TeamHeartbeat -> body.keyVersion to body.ciphertext
             else -> return null
         }
-        val cipher = if (version == current.team.event.version) current.cipher else olderCiphers[version] ?: return null
-        return cipher.open(sealed)?.let(TeamCodec::decode)
+        val message = if (version == current.team.event.version) current.cipher.open(sealed)?.let(TeamCodec::decode) else null
+        return message ?: older.openWithOlder(version, sealed)
     }
+
+    /** Two codes can have the same version, when two phones issued one at the same time. */
+    private fun List<OlderKeys>.openWithOlder(version: Int, sealed: ByteArray): TeamMessage? =
+        filter { it.version == version }.firstNotNullOfOrNull { it.cipher.open(sealed) }?.let(TeamCodec::decode)
 
     /** For the event history: the wrist number or name a guest added, if this team phone can open it. */
     fun readWrist(body: fairylight.core.WristNumber): String? = keys.opener.open(body.alertId, body.ciphertext)

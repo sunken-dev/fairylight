@@ -1577,4 +1577,81 @@ class TeamSessionTest {
         assertTrue(kim.isOwn(kim.sightings.entries.value.single().id))
         assertEquals(1, kim.inbox.alerts.value.size)
     }
+
+    @Test
+    fun only_messages_taken_in_before_a_new_team_code_count_after_a_restart() = runTest {
+        val world = World(this)
+        val lost = world.node(3)
+        val node = world.node(2)
+        world.air.link(PeerId(2), PeerId(3))
+        var kept = emptyList<OlderTeamCode>()
+        val before = TeamSession(team, node, backgroundScope, world.clock, reporterName = { "Kim" }, fallbackName = { "Team" }, random = Random(1), memberId = 1,
+            wallClock = { wallStart + testScheduler.currentTime }, onOlderCodes = { kept = it })
+        val lostPhone = session(world, lost, "Lost", seed = 3)
+        runCurrent()
+        lostPhone.reportSighting("1", ZoneId(0), "before")
+        runCurrent()
+        val newer = EventKeys.nextTeamVersion(team)
+        before.adopt(newer)
+        lostPhone.reportSighting("2", ZoneId(0), "after")
+        runCurrent()
+
+        val after = TeamSession(newer, restarted(world, 4, *node.heldMessages().toTypedArray()), backgroundScope, world.clock, reporterName = { "Kim" }, fallbackName = { "Team" },
+            random = Random(1), memberId = 1, wallClock = { wallStart + testScheduler.currentTime }, olderCodes = kept)
+        runCurrent()
+
+        assertEquals(listOf("before"), after.sightings.entries.value.map { it.note })
+    }
+
+    /** The session of a phone that knows [code] and tells of the older codes it keeps. */
+    private fun TestScope.keepingSession(world: World, node: MeshNode, code: fairylight.core.event.TeamCode, olderCodes: List<OlderTeamCode> = emptyList(), onOlderCodes: (List<OlderTeamCode>) -> Unit = {}) =
+        TeamSession(code, node, backgroundScope, world.clock, reporterName = { "Kim" }, fallbackName = { "Team" }, random = Random(1), memberId = 1,
+            wallClock = { wallStart + testScheduler.currentTime }, olderCodes = olderCodes, onOlderCodes = onOlderCodes)
+
+    @Test
+    fun a_lost_phone_cannot_reuse_the_id_of_an_earlier_message_after_a_restart() = runTest {
+        val world = World(this)
+        val lost = world.node(3)
+        val node = world.node(2)
+        world.air.link(PeerId(2), PeerId(3))
+        var kept = emptyList<OlderTeamCode>()
+        val before = keepingSession(world, node, team) { kept = it }
+        val lostPhone = session(world, lost, "Lost", seed = 3)
+        runCurrent()
+        lostPhone.reportSighting("1", ZoneId(0), "before")
+        runCurrent()
+        val genuine = node.held().single { (before.readTeam(it.body) as? fairylight.core.team.TeamMessage.Sighting)?.note == "before" }
+        val newer = EventKeys.nextTeamVersion(team)
+        before.adopt(newer)
+        lostPhone.reportSighting("2", ZoneId(0), "forged")
+        runCurrent()
+        val forged = lost.held().single { (lostPhone.readTeam(it.body) as? fairylight.core.team.TeamMessage.Sighting)?.note == "forged" }.copy(id = genuine.id)
+
+        val after = keepingSession(world, restarted(world, 4, fairylight.core.HeldMessage(forged, own = false)), newer, kept)
+        runCurrent()
+
+        assertEquals(emptyList<String>(), after.sightings.entries.value.map { it.note })
+    }
+
+    @Test
+    fun messages_of_two_team_codes_with_the_same_version_survive_a_restart() = runTest {
+        val world = World(this)
+        val node = world.node(2)
+        var kept = emptyList<OlderTeamCode>()
+        val mine = EventKeys.nextTeamVersion(team)
+        val winning = EventKeys.nextTeamVersion(team)
+        val newest = EventKeys.nextTeamVersion(winning)
+        val before = keepingSession(world, node, mine) { kept = it }
+        runCurrent()
+        before.reportSighting("1", ZoneId(0), "mine")
+        before.adopt(winning)
+        before.reportSighting("2", ZoneId(0), "winning")
+        runCurrent()
+        val afterFirst = keepingSession(world, restarted(world, 4, *node.heldMessages().toTypedArray()), winning, kept)
+        before.adopt(newest)
+        val afterSecond = keepingSession(world, restarted(world, 5, *node.heldMessages().toTypedArray()), newest, kept)
+        runCurrent()
+
+        for (after in listOf(afterFirst, afterSecond)) assertEquals(setOf("mine", "winning"), after.sightings.entries.value.map { it.note }.toSet())
+    }
 }

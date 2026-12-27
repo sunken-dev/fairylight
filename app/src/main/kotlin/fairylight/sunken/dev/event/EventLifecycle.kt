@@ -28,7 +28,8 @@ class EventLifecycle(
     private val tracker: GuestAlertTracker,
     private val farewell: Farewell,
     private val scope: CoroutineScope,
-    private val openSession: (TeamCode) -> TeamSession,
+    /** Also told the code this one replaced while the phone was in guest mode, if any. */
+    private val openSession: (code: TeamCode, replaced: TeamCode?) -> TeamSession,
     private val openBeacon: (Beacon) -> BeaconSession,
     /** Wipes what is stored for the event just left, besides its messages and call. */
     private val onEventLeft: () -> Unit,
@@ -46,11 +47,15 @@ class EventLifecycle(
     private var beaconSession: BeaconSession? = null
     private var currentBeacon: Beacon? = null
     private var currentTeam: TeamCode? = null
+
+    /** The team code kept in guest mode; null in every other mode. */
+    private var keptTeam: TeamCode? = null
     private var forgetLater: Job? = null
 
     @Synchronized
     fun onMode(mode: EventMode) {
         followTeam((mode as? EventMode.Team)?.team)
+        keptTeam = (mode as? EventMode.Guest)?.keptTeam
         followBeacon((mode as? EventMode.Beacon)?.beacon)
         replyVerifier = verifierFor(mode)
         tracker.useVerifier(replyVerifier)
@@ -85,7 +90,7 @@ class EventLifecycle(
             running.adopt(teamCode)
         } else {
             running?.close()
-            _team.value = teamCode?.let(openSession)
+            _team.value = teamCode?.let { code -> openSession(code, keptTeam?.takeIf { it.event.eventId == code.event.eventId && it != code }) }
         }
         currentTeam = teamCode
     }

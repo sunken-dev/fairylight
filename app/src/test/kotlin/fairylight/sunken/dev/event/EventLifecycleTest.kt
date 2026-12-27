@@ -50,7 +50,7 @@ class EventLifecycleTest {
             tracker = tracker,
             farewell = farewell,
             scope = scope.backgroundScope,
-            openSession = { code ->
+            openSession = { code, _ ->
                 opened += code
                 TeamSession(code, node, scope.backgroundScope, clock, reporterName = { "Kim" }, fallbackName = { "Team" })
             },

@@ -259,6 +259,7 @@ class AppContainer(
     /** Messages brought back at the start, until the first team session has taken them over. */
     private val restoredMessages = AtomicReference<Set<MessageId>>(emptySet())
 
+    private val olderTeamCodes = fairylight.sunken.dev.team.OlderTeamCodeStore(File(filesDir, "older-team-codes"), storageKey)
     private val openAlerts = OpenAlertStore(File(filesDir, "open-alert"))
     private val resolvedAlerts = fairylight.sunken.dev.team.ResolvedAlertStore(File(filesDir, "resolved-alerts"))
     private val teamChat = fairylight.sunken.dev.team.TeamChatStore(File(filesDir, "team-chat"), storageKey, CoroutineScope(appScope.coroutineContext + io))
@@ -343,7 +344,7 @@ class AppContainer(
         tracker = realTracker,
         farewell = farewell,
         scope = appScope,
-        openSession = { code ->
+        openSession = { code, replaced ->
             TeamSession(
                 code,
                 realNode,
@@ -373,6 +374,9 @@ class AppContainer(
                 keepAwake = { timeout -> fairylight.sunken.dev.team.keepAwake(context, timeout) },
                 fromBeforeRestart = restoredMessages.getAndSet(emptySet()),
                 awaitMesh = { serviceRunning.first { it } },
+                olderCodes = olderTeamCodes.load(code.event.eventId),
+                replacedInGuestMode = replaced,
+                onOlderCodes = { if (!olderTeamCodes.save(it)) techLog.log("event", "older team code not kept") },
             )
         },
         openBeacon = { beacon ->
@@ -394,6 +398,7 @@ class AppContainer(
             resolvedAlerts.clear()
             teamChat.clear()
             messages.clear()
+            olderTeamCodes.clear()
             leaveReason?.let { techLog.log("event", it) }
             leaveReason = null
             appScope.launch { settings.clearEventData() }
@@ -517,6 +522,7 @@ class AppContainer(
                 }
                 events.load()
                 val event = events.mode.value.event?.eventId
+                if (event == null && !eventFile.exists()) olderTeamCodes.clear()
                 if (kept != null && kept.event != event) {
                     realNode.forgetAll()
                     // An event file that is there but could not be read this time may be read at the next start.

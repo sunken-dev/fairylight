@@ -642,6 +642,44 @@ class AppContainerTest {
     )
 
     @Test
+    fun reports_from_before_a_new_team_code_survive_a_restart() = acrossRestart(
+        before = { container ->
+            container.events.createEvent(info(38))
+            runCurrent()
+            container.team.value!!.reportSighting("4711", ZoneId(0), "by the door")
+            runCurrent()
+            container.events.newTeamVersion()
+            runCurrent()
+            container.team.value!!.reportSighting("4712", ZoneId(0), "at the bar")
+            runCurrent()
+        },
+        after = { container ->
+            val session = container.team.value!!
+            assertEquals(setOf("by the door", "at the bar"), session.sightings.entries.value.map { it.note }.toSet())
+            val readable = container.realNode.held().mapNotNull { session.readTeam(it.body) as? TeamMessage.Sighting }
+            assertEquals("the event history reads both", 2, readable.size)
+        },
+    )
+
+    @Test
+    fun reports_from_before_a_new_team_code_scanned_in_guest_mode_stay_readable_also_after_a_restart() = acrossRestart(
+        before = { container ->
+            val code = container.events.createEvent(info(39))!!
+            runCurrent()
+            container.team.value!!.reportSighting("4711", ZoneId(0), "by the door")
+            runCurrent()
+            container.events.switchToGuest()
+            runCurrent()
+            container.events.applyScanned(CodeFormat.encodeTeam(EventKeys.nextTeamVersion(code)), deviceSecure = true)
+            runCurrent()
+            assertEquals(listOf("by the door"), container.team.value!!.sightings.entries.value.map { it.note })
+        },
+        after = { container ->
+            assertEquals(listOf("by the door"), container.team.value!!.sightings.entries.value.map { it.note })
+        },
+    )
+
+    @Test
     fun an_open_alert_survives_a_restart_with_its_age() = acrossRestart(
         away = 60_000,
         before = { container ->
@@ -750,12 +788,15 @@ class AppContainerTest {
     @Test
     fun leaving_the_event_deletes_its_kept_messages() = withContainer { container ->
         val kept = File(tmp.root, "messages")
+        val olderCodes = File(tmp.root, "older-team-codes")
         container.events.createEvent(info(36))
+        runCurrent()
+        container.events.newTeamVersion()
         runCurrent()
         container.team.value!!.reportSighting("4711", ZoneId(0))
         advanceTimeBy(MessageStore.WRITE_DELAY_MILLIS + 1)
         runCurrent()
-        val keptBefore = kept.exists()
+        val keptBefore = kept.exists() && olderCodes.exists()
 
         container.leaveEvent()
         advanceTimeBy(Farewell.GRACE_MILLIS + MessageStore.WRITE_DELAY_MILLIS + 1)
@@ -763,6 +804,7 @@ class AppContainerTest {
 
         assertTrue(keptBefore)
         assertFalse(kept.exists())
+        assertFalse(olderCodes.exists())
     }
 
     @Test
