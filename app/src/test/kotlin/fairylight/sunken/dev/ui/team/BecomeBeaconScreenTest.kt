@@ -34,7 +34,7 @@ class BecomeBeaconScreenTest {
     fun the_scanner_says_which_codes_fit_and_offers_this_phones_own() {
         show(BecomeBeaconUi.Scan())
 
-        rule.onNodeWithText("Scan the beacon code on a team phone, or the team code.").assertIsDisplayed()
+        rule.onNodeWithText("Scan the code from a team member: their “Set up a beacon” code or the team code.").assertIsDisplayed()
         rule.onNodeWithText("Show this phone's code").assertIsDisplayed().performClick()
         assertEquals(listOf("code"), calls)
     }

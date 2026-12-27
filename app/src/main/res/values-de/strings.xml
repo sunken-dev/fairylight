@@ -508,7 +508,7 @@
     <string name="beacon_pick_zone">Wo bleibt das Beacon?</string>
     <string name="beacon_assigned">Zone an das Beacon gesendet.</string>
     <string name="anchor_code">Beacon-Code: Ein Team-Handy scannt ihn, um die Zone zu ändern.</string>
-    <string name="become_scan_hint">Scanne den Beacon-Code auf einem Team-Handy oder den Team-Code.</string>
+    <string name="become_scan_hint">Scanne den Code eines Teammitglieds: den aus „Beacon einrichten“ oder den Team-Code.</string>
     <string name="become_show_code">Code dieses Handys zeigen</string>
     <string name="become_guest_code">Das ist der Gäste-Code. Ein Beacon braucht den Team-Code oder einen Beacon-Code.</string>
     <string name="become_other_beacon">Das ist der Code eines anderen Beacons. Ein Team-Handy muss ihn scannen.</string>

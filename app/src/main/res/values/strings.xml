@@ -510,7 +510,7 @@
     <string name="beacon_pick_zone">Where will the beacon stay?</string>
     <string name="beacon_assigned">Zone sent to the beacon.</string>
     <string name="anchor_code">Beacon code: a team phone scans it to change the zone.</string>
-    <string name="become_scan_hint">Scan the beacon code on a team phone, or the team code.</string>
+    <string name="become_scan_hint">Scan the code from a team member: their “Set up a beacon” code or the team code.</string>
     <string name="become_show_code">Show this phone\'s code</string>
     <string name="become_guest_code">This is the guest code. A beacon needs the team code or a beacon code.</string>
     <string name="become_other_beacon">This is the code of another beacon. A team phone has to scan it.</string>
