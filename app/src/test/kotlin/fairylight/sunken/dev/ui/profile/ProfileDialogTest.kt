@@ -1,12 +1,9 @@
 package fairylight.sunken.dev.ui.profile
 
-import android.graphics.Insets
-import android.view.WindowInsets
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -27,6 +24,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import fairylight.sunken.dev.profile.UserProfile
+import fairylight.sunken.dev.ui.common.assertBetween
+import fairylight.sunken.dev.ui.common.openKeyboard
 import fairylight.sunken.dev.ui.theme.FairylightTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -36,7 +35,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import org.robolectric.shadows.ShadowDialog
 
 @RunWith(AndroidJUnit4::class)
 class ProfileDialogTest {
@@ -189,24 +187,6 @@ class ProfileDialogTest {
         assertTrue("Save: $save below $room", save.top >= room.bottom)
     }
 
-    /** Lets the dialog's window know of a keyboard [height] pixels high. */
-    private fun openKeyboard(height: Int) {
-        val decor = ShadowDialog.getLatestDialog().window!!.decorView
-        rule.runOnUiThread {
-            decor.dispatchApplyWindowInsets(
-                WindowInsets.Builder().setInsets(WindowInsets.Type.ime(), Insets.of(0, 0, 0, height)).setVisible(WindowInsets.Type.ime(), true).build(),
-            )
-        }
-        rule.waitForIdle()
-    }
-
-    private fun assertBetween(label: String, top: Float, bottom: Float) {
-        val bounds = rule.onNodeWithText(label).getBoundsInRoot()
-        val whole = rule.onNodeWithText(label).getUnclippedBoundsInRoot()
-        assertEquals("$label is cut", whole, bounds)
-        assertTrue("$label at $bounds between $top and $bottom", bounds.top.value >= top && bounds.bottom.value <= bottom)
-    }
-
     /** Android would otherwise move the whole window to show the field, and again with every key. */
     @Test
     @Config(qualifiers = "w360dp-h640dp-mdpi")
@@ -214,11 +194,11 @@ class ProfileDialogTest {
     fun on_a_small_screen_the_field_for_own_pronouns_and_save_stay_above_the_keyboard() {
         show(UserProfile("Kim", "xe/xem"))
 
-        openKeyboard(300)
+        rule.openKeyboard(300)
 
         rule.onNodeWithText("Your pronouns").performScrollTo()
-        assertBetween("Your pronouns", 0f, 340f)
-        assertBetween("Save", 0f, 340f)
+        rule.assertBetween("Your pronouns", 0f, 340f)
+        rule.assertBetween("Save", 0f, 340f)
         rule.onNodeWithText("Your name").assertIsDisplayed()
     }
 
@@ -229,13 +209,13 @@ class ProfileDialogTest {
         show(UserProfile("Kim", "xe/xem"))
         rule.onNodeWithText("Your pronouns").performClick()
 
-        openKeyboard(290)
+        rule.openKeyboard(290)
 
         rule.onNodeWithText("Your name").assertDoesNotExist()
         rule.onNodeWithText("Your pronouns").assertIsFocused().performScrollTo()
-        assertBetween("Your pronouns", 0f, 121f)
+        rule.assertBetween("Your pronouns", 0f, 121f)
         rule.onNodeWithText("Save").performScrollTo()
-        assertBetween("Save", 0f, 121f)
+        rule.assertBetween("Save", 0f, 121f)
         rule.onNodeWithText("Save").performClick()
         assertEquals(UserProfile("Kim", "xe/xem"), saved)
     }

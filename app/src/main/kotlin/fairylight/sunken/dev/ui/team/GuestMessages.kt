@@ -29,6 +29,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import fairylight.core.ShownPublicAlert
 import fairylight.sunken.dev.R
+import fairylight.sunken.dev.ui.common.TypingDialog
 import fairylight.sunken.dev.ui.common.WarningBanner
 import fairylight.sunken.dev.ui.common.focusOnShow
 import fairylight.sunken.dev.ui.theme.card
@@ -78,24 +79,25 @@ internal fun PublicAlertDialog(onSend: (String) -> Unit, onDismiss: () -> Unit) 
     var text by rememberSaveable { mutableStateOf("") }
     var confirming by rememberSaveable { mutableStateOf(false) }
     if (!confirming) {
-        AlertDialog(
-            onDismissRequest = onDismiss,
-            title = { Text(stringResource(R.string.public_alert_open)) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    WarningBanner(stringResource(R.string.public_alert_calm))
-                    OutlinedTextField(
-                        value = text,
-                        onValueChange = { text = fitText(it, PublicAlert.MAX_NEW_TEXT_LENGTH) },
-                        label = { Text(stringResource(R.string.public_alert_label)) },
-                        supportingText = { Text(stringResource(R.string.public_alert_count, text.length, PublicAlert.MAX_NEW_TEXT_LENGTH)) },
-                        modifier = Modifier.fillMaxWidth().focusOnShow(),
-                    )
-                }
+        TypingDialog(
+            title = stringResource(R.string.public_alert_open),
+            onDismiss = onDismiss,
+            buttons = {
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.bulb_confirm_cancel)) }
+                TextButton(enabled = text.isNotBlank(), onClick = { confirming = true }) { Text(stringResource(R.string.action_next)) }
             },
-            confirmButton = { TextButton(enabled = text.isNotBlank(), onClick = { confirming = true }) { Text(stringResource(R.string.action_next)) } },
-            dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.bulb_confirm_cancel)) } },
-        )
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                WarningBanner(stringResource(R.string.public_alert_calm))
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = fitText(it, PublicAlert.MAX_NEW_TEXT_LENGTH) },
+                    label = { Text(stringResource(R.string.public_alert_label)) },
+                    supportingText = { Text(stringResource(R.string.public_alert_count, text.length, PublicAlert.MAX_NEW_TEXT_LENGTH)) },
+                    modifier = Modifier.fillMaxWidth().focusOnShow(),
+                )
+            }
+        }
     } else {
         AlertDialog(
             onDismissRequest = onDismiss,
